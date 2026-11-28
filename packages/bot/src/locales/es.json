@@ -13,7 +13,10 @@
             "title": "Enviar comentarios",
             "whatHappenedLabel": "¿Qué pasó?",
             "expectedLabel": "¿Qué esperabas? (opcional)",
-            "categoryLabel": "Categoría"
+            "categoryLabel": "Categoría",
+            "notifyLabel": "¿Avisarte cuando se corrija? (opcional)",
+            "notifyYes": "Sí, avísame",
+            "notifyNo": "No hace falta"
         },
         "categories": {
             "bug": "🐛 Error",
@@ -25,7 +28,10 @@
             "rateLimited": "Ya enviaste algunos reportes. Intenta de nuevo en un rato.",
             "invalidCategory": "Algo salió mal con ese envío. Intenta de nuevo."
         },
-        "thankYou": "¡Gracias por tus comentarios! ¿Necesitas hablar con nosotros directamente? Únete al servidor de soporte: {{url}}"
+        "thankYou": "¡Gracias por tus comentarios! ¿Necesitas hablar con nosotros directamente? Únete al servidor de soporte: {{url}}",
+        "fixNoticePromise": "Te avisaremos cuando salga una nueva versión con la corrección.",
+        "fixNotice": "¡Hola! Salió una nueva versión de Lucky (v{{version}}) con la corrección de lo que reportaste: \"{{excerpt}}\". ¡Gracias por avisarnos!",
+        "fixNoticeChannel": "Salió una nueva versión de Lucky (v{{version}}) con la corrección de lo que reportaste. ¡Gracias por avisarnos!"
     },
     "music": {
         "common": {

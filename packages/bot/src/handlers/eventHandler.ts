@@ -77,6 +77,11 @@ import { startBatchJobWorker } from '../workers/batchJobWorker'
 import { handleFeedbackReportButton } from './feedbackButtonHandler'
 import { FEEDBACK_REPORT_BUTTON_PREFIX } from '../services/feedbackService'
 import {
+    FEEDBACK_FIXED_BUTTON_PREFIX,
+    handleFeedbackFixedButton,
+    notifyFixedFeedbackAuthors,
+} from '../services/feedbackFixNotice'
+import {
     handleReminderStopButton,
     REMINDER_STOP_BUTTON_PREFIX,
 } from '../functions/general/reminderStopButton'
@@ -98,6 +103,14 @@ function handleClientReady(client: Client): void {
         syncGuildsOnReady(client).catch((error) => {
             errorLog({
                 message: 'guildMembershipService: on-ready sync failed',
+                error,
+            })
+        })
+        // Tells feedback authors who opted in that their report's fix shipped,
+        // once per report, on the first boot of the release carrying it.
+        notifyFixedFeedbackAuthors(client).catch((error) => {
+            errorLog({
+                message: 'feedback fix notice: on-ready run failed',
                 error,
             })
         })
@@ -478,6 +491,9 @@ function buttonFamily(id: string): string | null {
     if (id.startsWith(FEEDBACK_REPORT_BUTTON_PREFIX)) {
         return 'feedback_report_button'
     }
+    if (id.startsWith(FEEDBACK_FIXED_BUTTON_PREFIX)) {
+        return 'feedback_fixed_button'
+    }
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         return 'reminder_stop_button'
     }
@@ -580,6 +596,11 @@ async function routeButtonInteraction(
     // commandsHandler.ts's replyExecutionError.
     if (id.startsWith(FEEDBACK_REPORT_BUTTON_PREFIX)) {
         await handleFeedbackReportButton(interaction)
+        return
+    }
+    // "Mark fixed" on a report in the private feedback channel.
+    if (id.startsWith(FEEDBACK_FIXED_BUTTON_PREFIX)) {
+        await handleFeedbackFixedButton(interaction)
         return
     }
     // "Stop this reminder" button on a recurring reminder (#2619).
