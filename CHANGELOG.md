@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.82.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.81.0...v2.82.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** prototype fade-in and fade-out between tracks for listed guilds ([#3404](https://github.com/LucasSantana-Dev/Lucky/issues/3404)) ([676162c](https://github.com/LucasSantana-Dev/Lucky/commit/676162cbb88dadd9d8affde41e310d3086be2b99))
+* **recap:** keep each finished week for a yearly retrospective ([#3403](https://github.com/LucasSantana-Dev/Lucky/issues/3403)) ([1df3a62](https://github.com/LucasSantana-Dev/Lucky/commit/1df3a62ed77b4026ec0463f9c0de4a3a9eab30fa))
+
 ## [2.81.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.80.0...v2.81.0) (2026-11-28)
 
 
