@@ -24,25 +24,29 @@ function queueGuildId(arg: unknown): string | undefined {
  * play to the command. A handler whose first argument is not a queue runs in
  * an empty context, so it never inherits another guild's identity either.
  */
-export function scopeQueueEventLogs<T extends { events: EventsLike }>(
-    player: T,
-): T {
-    const events = player.events
+const SCOPED = Symbol.for('lucky.queueLogContext.scoped')
+
+/**
+ * Patches `on` in place on the player's own emitter, so listeners added
+ * later anywhere (web music, dashboards) are scoped too, and the player
+ * object keeps its prototype. Calling it twice is a no-op.
+ */
+export function scopeQueueEventLogs(player: { events: EventsLike }): void {
+    const events = player.events as EventsLike & { [SCOPED]?: true }
+    if (events[SCOPED]) return
     const on = events.on.bind(events)
-    const scoped: EventsLike = {
-        on: (event, handler) =>
-            on(event, (...args: unknown[]) => {
-                const guildId = queueGuildId(args[0])
-                const ambient = getLogContext()
-                const ctx =
-                    guildId && ambient?.guildId === guildId
-                        ? ambient
-                        : guildId
-                          ? { guildId }
-                          : {}
-                const run = handler as (...a: unknown[]) => unknown
-                return runWithLogContext(ctx, () => run(...args))
-            }),
-    }
-    return { ...player, events: scoped }
+    events.on = (event, handler) =>
+        on(event, (...args: unknown[]) => {
+            const guildId = queueGuildId(args[0])
+            const ambient = getLogContext()
+            const ctx =
+                guildId && ambient?.guildId === guildId
+                    ? ambient
+                    : guildId
+                      ? { guildId }
+                      : {}
+            const run = handler as (...a: unknown[]) => unknown
+            return runWithLogContext(ctx, () => run(...args))
+        })
+    events[SCOPED] = true
 }

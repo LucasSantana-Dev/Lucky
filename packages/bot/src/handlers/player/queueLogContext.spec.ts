@@ -10,9 +10,9 @@ jest.mock('@lucky/shared/utils', () =>
 
 function setup() {
     const emitter = new EventEmitter()
-    const player = { events: emitter, extra: 'kept' }
-    const scoped = scopeQueueEventLogs(player)
-    return { emitter, scoped }
+    const player = { events: emitter }
+    scopeQueueEventLogs(player)
+    return { emitter, scoped: player }
 }
 
 const queueOf = (id: string) => ({ guild: { id } })
@@ -60,7 +60,7 @@ describe('scopeQueueEventLogs', () => {
         expect(seen).toEqual({})
     })
 
-    it('passes every argument through and keeps the other player fields', () => {
+    it('passes every argument through and patches the emitter only once', () => {
         const { emitter, scoped } = setup()
         const received: unknown[] = []
         scoped.events.on('playerSkip', (...args: unknown[]) => {
@@ -71,6 +71,9 @@ describe('scopeQueueEventLogs', () => {
         emitter.emit('playerSkip', queue, 'track', 'reason')
 
         expect(received).toEqual([queue, 'track', 'reason'])
-        expect((scoped as { extra?: string }).extra).toBe('kept')
+
+        const patched = emitter.on
+        scopeQueueEventLogs(scoped)
+        expect(emitter.on).toBe(patched)
     })
 })

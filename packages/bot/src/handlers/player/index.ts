@@ -22,15 +22,15 @@ export const createPlayerWithHandlers = ({
 
     player.events.removeAllListeners()
 
-    // Every handler below logs inside its own queue's guild context.
-    const scoped = scopeQueueEventLogs(
-        player as unknown as {
-            events: { on: (event: string, handler: Function) => void }
-        },
-    )
-    setupErrorHandlers(scoped)
-    setupLifecycleHandlers(scoped)
-    setupTrackHandlers({ player: scoped, client })
+    const handlerTarget = player as unknown as {
+        events: { on: (event: string, handler: Function) => void }
+    }
+    // Every queue event handler, here and registered later, logs inside its
+    // own queue's guild context.
+    scopeQueueEventLogs(handlerTarget)
+    setupErrorHandlers(handlerTarget)
+    setupLifecycleHandlers(handlerTarget)
+    setupTrackHandlers({ player: handlerTarget, client })
     setupVoiceKickDetection(client)
     setupStageSpeaker(client)
     setupVoiceAudibilityCheck(client)
