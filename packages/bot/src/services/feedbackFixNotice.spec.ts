@@ -263,21 +263,32 @@ describe('feedbackFixNotice', () => {
             expect(dmSend).not.toHaveBeenCalled()
         })
 
-        it('caps the batch after the version filter, so rollback rows cannot starve eligible ones', async () => {
+        it('caps the batch at 25 after the version filter, so rollback rows cannot starve eligible ones', async () => {
             const waiting = Array.from({ length: 30 }, (_, i) => ({
                 ...pendingRow,
                 id: `wait-${i}`,
                 fixedOnVersion: '2.80.0',
             }))
-            mockFindMany.mockResolvedValue([...waiting, pendingRow])
+            const eligible = Array.from({ length: 30 }, (_, i) => ({
+                ...pendingRow,
+                id: `ok-${i}`,
+            }))
+            mockFindMany.mockResolvedValue([...waiting, ...eligible])
             const { client, dmSend } = createClient()
 
-            await notifyFixedFeedbackAuthors(client, { sendGapMs: 0 })
+            const sent = await notifyFixedFeedbackAuthors(client, {
+                sendGapMs: 0,
+            })
 
-            expect(mockFindMany).toHaveBeenCalledWith(
-                expect.not.objectContaining({ take: expect.anything() }),
+            expect(sent).toBe(25)
+            expect(dmSend).toHaveBeenCalledTimes(25)
+            const claimedIds = mockUpdateMany.mock.calls.map(
+                ([args]) => args.where.id,
             )
-            expect(dmSend).toHaveBeenCalledTimes(1)
+            expect(claimedIds).toHaveLength(25)
+            expect(claimedIds.every((id: string) => id.startsWith('ok-'))).toBe(
+                true,
+            )
         })
 
         it('skips a report when the running release is older (rollback)', async () => {
