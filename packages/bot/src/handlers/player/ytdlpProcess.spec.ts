@@ -1013,6 +1013,49 @@ describe('streamViaYtDlp – process lifecycle', () => {
         expect(proc.stdout.destroyed).toBe(true)
     })
 
+    // Prod 2026-11-28: discord-player's FFmpeg transcoder forwards unpipe and
+    // drain to ffmpeg's stdio and never emits 'close', so a skip (SIGKILL on
+    // ffmpeg) left the pipe in place and yt-dlp blocked for hours.
+    it('kills yt-dlp when the transcoder process it pipes into exits', async () => {
+        const proc = makeFakeProc()
+        const stream = await startedStream(proc)
+        const transcoderProcess = new EventEmitter()
+        const transcoder = Object.assign(
+            new Writable({
+                highWaterMark: 1,
+                write: () => {
+                    // never calls back: ffmpeg's stdin is full
+                },
+            }),
+            { process: transcoderProcess },
+        )
+        stream.pipe(transcoder)
+        for (let i = 0; i < 64; i++) proc.stdout.write(Buffer.alloc(1024))
+        await tick()
+        expect(proc.kill).not.toHaveBeenCalled()
+        transcoderProcess.emit('exit', null, 'SIGKILL')
+        await tick()
+        expect(proc.kill).toHaveBeenCalledTimes(1)
+        expect(stream.destroyed).toBe(true)
+    })
+
+    it('kills yt-dlp when the reader it pipes into closes', async () => {
+        const proc = makeFakeProc()
+        const stream = await startedStream(proc)
+        const reader = new Writable({
+            highWaterMark: 1,
+            write: () => {
+                // never calls back
+            },
+        })
+        stream.pipe(reader)
+        for (let i = 0; i < 64; i++) proc.stdout.write(Buffer.alloc(1024))
+        await tick()
+        reader.emit('close')
+        await tick()
+        expect(proc.kill).toHaveBeenCalledTimes(1)
+    })
+
     // #3119: a track skipped while its stream was still resolving gets a
     // stream nobody ever reads, so it never pauses or closes.
     it('kills yt-dlp when nobody starts reading the stream', async () => {
