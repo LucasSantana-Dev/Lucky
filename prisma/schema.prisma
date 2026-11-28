@@ -62,47 +62,47 @@ model Guild {
   updatedAt DateTime  @updatedAt
 
   // Relations
-  settings                     GuildSettings?
-  sessions                     GuildSession[]
-  trackHistory                 TrackHistory[]
-  twitchNotifications          TwitchNotification[]
-  scheduledEventNotification   ScheduledEventNotification?
-  rssFeedSubscriptions         RssFeedSubscription[]
-  twitchFollowerRole           TwitchFollowerRole?
-  twitchSubscriberRole         TwitchSubscriberRole?
-  featureToggles               GuildFeatureToggle[]
-  namedQueues                  NamedQueue[]
-  sessionSnapshot              MusicSessionSnapshot?
-  counter                      GuildCounter?
-  trackFeedback                UserTrackFeedback[]
-  roleGrants                   GuildRoleGrant[]
-  automationManifest           GuildAutomationManifest?
-  automationRuns               GuildAutomationRun[]
-  automationDrifts             GuildAutomationDrift[]
-  roleExclusions               RoleExclusion[]
-  moderationCases              ModerationCase[]
-  moderationSettings           ModerationSettings?
-  autoModSettings              AutoModSettings?
-  modDigestConfig              ModDigestConfig?
-  embedTemplates               EmbedTemplate[]
-  autoMessages                 AutoMessage[]
-  customCommands               CustomCommand[]
-  serverLogs                   ServerLog[]
-  starboardEntries             StarboardEntry[]
-  levelConfig                  LevelConfig?
-  memberXPs                    MemberXP[]
-  levelRewards                 LevelReward[]
-  autoRoles                    AutoRole[]
-  memberBirthdays              MemberBirthday[]
-  subscription                 GuildSubscription?
-  reactionRoleMessages         ReactionRoleMessage[]
-  roleGroups                   RoleGroup[]
-  forumThreads                 GuildForumThread[]
-  batchJobs                    BatchJob[]
-afkStatuses                  AfkStatus[]
-  reminders                   Reminder[]
-  supportSessions              SupportSession[]
-  channelCleanupConfigs        ChannelCleanupConfig[]
+  settings                   GuildSettings?
+  sessions                   GuildSession[]
+  trackHistory               TrackHistory[]
+  twitchNotifications        TwitchNotification[]
+  scheduledEventNotification ScheduledEventNotification?
+  rssFeedSubscriptions       RssFeedSubscription[]
+  twitchFollowerRole         TwitchFollowerRole?
+  twitchSubscriberRole       TwitchSubscriberRole?
+  featureToggles             GuildFeatureToggle[]
+  namedQueues                NamedQueue[]
+  sessionSnapshot            MusicSessionSnapshot?
+  counter                    GuildCounter?
+  trackFeedback              UserTrackFeedback[]
+  roleGrants                 GuildRoleGrant[]
+  automationManifest         GuildAutomationManifest?
+  automationRuns             GuildAutomationRun[]
+  automationDrifts           GuildAutomationDrift[]
+  roleExclusions             RoleExclusion[]
+  moderationCases            ModerationCase[]
+  moderationSettings         ModerationSettings?
+  autoModSettings            AutoModSettings?
+  modDigestConfig            ModDigestConfig?
+  embedTemplates             EmbedTemplate[]
+  autoMessages               AutoMessage[]
+  customCommands             CustomCommand[]
+  serverLogs                 ServerLog[]
+  starboardEntries           StarboardEntry[]
+  levelConfig                LevelConfig?
+  memberXPs                  MemberXP[]
+  levelRewards               LevelReward[]
+  autoRoles                  AutoRole[]
+  memberBirthdays            MemberBirthday[]
+  subscription               GuildSubscription?
+  reactionRoleMessages       ReactionRoleMessage[]
+  roleGroups                 RoleGroup[]
+  forumThreads               GuildForumThread[]
+  batchJobs                  BatchJob[]
+  afkStatuses                AfkStatus[]
+  reminders                  Reminder[]
+  supportSessions            SupportSession[]
+  channelCleanupConfigs      ChannelCleanupConfig[]
 
   @@map("guilds")
 }
@@ -226,16 +226,16 @@ model ScheduledEventNotification {
 }
 
 model RssFeedSubscription {
-  id             String   @id @default(cuid())
-  guildId        String
-  guild          Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
-  feedUrl        String
-  channelId      String
-  mentionRoleId  String?
-  lastItemGuid   String?
-  enabled        Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id            String   @id @default(cuid())
+  guildId       String
+  guild         Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
+  feedUrl       String
+  channelId     String
+  mentionRoleId String?
+  lastItemGuid  String?
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@unique([guildId, feedUrl])
   @@map("rss_feed_subscriptions")
@@ -320,15 +320,15 @@ enum SupportSessionStatus {
 }
 
 model SupportSession {
-  id          String   @id @default(cuid())
+  id          String               @id @default(cuid())
   guildId     String
-  guild       Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
-  channelId   String   @unique
+  guild       Guild                @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
+  channelId   String               @unique
   requestorId String
   status      SupportSessionStatus @default(open)
   expiresAt   DateTime
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
 
   @@index([guildId])
   @@index([status, expiresAt])
@@ -993,12 +993,12 @@ model LogSettings {
 }
 
 model StarboardConfig {
-  id        String   @id @default(cuid())
-  guildId   String   @unique
-  channelId String
-  emoji     String   @default("⭐")
-  threshold Int      @default(3)
-  selfStar  Boolean  @default(false)
+  id                 String   @id @default(cuid())
+  guildId            String   @unique
+  channelId          String
+  emoji              String   @default("⭐")
+  threshold          Int      @default(3)
+  selfStar           Boolean  @default(false)
   // Engagement seeding: the bot pre-adds the starboard emoji to messages so
   // members discover the feature. seedChannelIds empty = all channels (the
   // starboard channel itself is always excluded). All per-guild config —
@@ -1008,8 +1008,8 @@ model StarboardConfig {
   // DM a member the first time they star a message, explaining the feature.
   firstStarDm        Boolean  @default(false)
   firstStarDmMessage String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   @@map("starboard_configs")
 }
@@ -1045,19 +1045,19 @@ model StarboardDmSent {
 }
 
 model ChannelCleanupConfig {
-  id              String   @id @default(cuid())
-  guildId         String
-  guild           Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
-  channelId       String
-  mode            String   // "purge_interval" | "ttl"
-  intervalMinutes Int?     // for purge_interval mode, min 60
-  ttlSeconds      Int?     // for ttl mode, min 5 max 86400
-  enabled         Boolean  @default(true)
-  lastRunAt       DateTime?
-  consecutiveFailures Int  @default(0)
-  lastError       String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                  String    @id @default(cuid())
+  guildId             String
+  guild               Guild     @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
+  channelId           String
+  mode                String // "purge_interval" | "ttl"
+  intervalMinutes     Int? // for purge_interval mode, min 60
+  ttlSeconds          Int? // for ttl mode, min 5 max 86400
+  enabled             Boolean   @default(true)
+  lastRunAt           DateTime?
+  consecutiveFailures Int       @default(0)
+  lastError           String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   @@unique([guildId, channelId])
   @@index([guildId])
@@ -1326,9 +1326,9 @@ model GuildForumThread {
 // in-process BullMQ worker; `nextCursor` makes long jobs resumable. See
 // decisions/2026-06-23-batch-operations-bullmq.md.
 model BatchJob {
-  id        String @id @default(cuid())
-  guildId   String
-  guild     Guild  @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
+  id      String @id @default(cuid())
+  guildId String
+  guild   Guild  @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
 
   jobType     String // bulk_ban | bulk_kick | bulk_warn | bulk_add_role | bulk_remove_role | purge_batch
   status      String @default("pending") // pending|in_progress|paused|completed|failed|cancelled
@@ -1374,7 +1374,7 @@ model BatchJobItem {
   job   BatchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   targetId String // Discord id: messageId | userId | roleId | channelId
-  status   String @default("pending") // pending|success|skipped|failed
+  status   String  @default("pending") // pending|success|skipped|failed
   error    String?
 
   attemptedAt    DateTime?
@@ -1399,10 +1399,10 @@ model RssDiscoveredGuide {
 // Weekly digest snapshot — member count tracking for week-over-week delta.
 // Saved each time a weekly digest is posted; used to compute membership growth.
 model WeeklyDigestSnapshot {
-  id        Int      @id @default(autoincrement())
-  guildId   String
+  id          Int      @id @default(autoincrement())
+  guildId     String
   memberCount Int
-  postedAt  DateTime @default(now())
+  postedAt    DateTime @default(now())
 
   @@index([guildId, postedAt])
   @@map("weekly_digest_snapshots")
@@ -1418,7 +1418,7 @@ model AfkStatus {
   guild     Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade, onUpdate: NoAction)
   userId    String
   reason    String?
-  since    DateTime @default(now())
+  since     DateTime @default(now())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1429,13 +1429,13 @@ model AfkStatus {
 
 // User reminders — per-guild, per-user reminders with DM delivery fallback to origin channel.
 model Reminder {
-  id        String   @id @default(cuid())
-  guildId   String
-  guild     Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
-  userId    String
-  channelId String   // Origin channel where /remind was created
-  message   String
-  remindAt  DateTime
+  id               String   @id @default(cuid())
+  guildId          String
+  guild            Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
+  userId           String
+  channelId        String // Origin channel where /remind was created
+  message          String
+  remindAt         DateTime
   delivered        Boolean  @default(false)
   deliveryAttempts Int      @default(0) // gives up after MAX_DELIVERY_ATTEMPTS
   createdAt        DateTime @default(now())
@@ -1464,17 +1464,17 @@ model Reminder {
 
 // Giveaway entries and configuration per guild.
 model Giveaway {
-  id          String   @id @default(cuid())
-  guildId     String
-  channelId   String
-  messageId   String?  @unique
-  prize       String
-  winnersCount Int    @default(1)
-  endsAt      DateTime
-  endedAt     DateTime?
-  winnerIds   String[] @default([])
-  createdBy   String
-  createdAt   DateTime @default(now())
+  id           String    @id @default(cuid())
+  guildId      String
+  channelId    String
+  messageId    String?   @unique
+  prize        String
+  winnersCount Int       @default(1)
+  endsAt       DateTime
+  endedAt      DateTime?
+  winnerIds    String[]  @default([])
+  createdBy    String
+  createdAt    DateTime  @default(now())
 
   entries GiveawayEntry[]
 
@@ -1484,11 +1484,11 @@ model Giveaway {
 }
 
 model GiveawayEntry {
-  id          String   @id @default(cuid())
-  giveawayId  String
-  giveaway    Giveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
-  userId      String
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  giveawayId String
+  giveaway   Giveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
+  userId     String
+  createdAt  DateTime @default(now())
 
   @@unique([giveawayId, userId])
   @@map("giveaway_entries")
@@ -1507,15 +1507,34 @@ enum FeedbackCategory {
   other
 }
 
+enum FeedbackStatus {
+  open
+  fixed
+  notified
+}
+
 model UserFeedback {
-  id        String           @id @default(cuid())
-  guildId   String
-  category  FeedbackCategory
-  text      String
-  context   Json?
-  createdAt DateTime         @default(now())
+  id              String           @id @default(cuid())
+  guildId         String
+  category        FeedbackCategory
+  text            String
+  context         Json?
+  createdAt       DateTime         @default(now())
+  /// Set only when the author ticked "tell me when it is fixed" in the modal.
+  /// Without that opt-in no user id is ever stored (#2477).
+  notifyUserId    String?
+  /// Channel the feedback was sent from: fallback when the author's DMs are closed.
+  notifyChannelId String?
+  status          FeedbackStatus   @default(open)
+  fixedAt         DateTime?
+  /// Bot version running when it was marked fixed. The notice goes out on the
+  /// first boot of a different version, i.e. the batch deploy that ships the fix.
+  fixedOnVersion  String?
+  notifiedAt      DateTime?
+  notifiedVersion String?
 
   @@index([guildId])
   @@index([createdAt])
+  @@index([status])
   @@map("user_feedback")
 }

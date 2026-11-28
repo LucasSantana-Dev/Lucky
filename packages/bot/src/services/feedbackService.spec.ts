@@ -244,6 +244,84 @@ describe('feedbackService', () => {
             expect(createArgs.data).not.toHaveProperty('discordUserId')
         })
 
+        function optedInModalSubmit(overrides: Record<string, unknown> = {}) {
+            return createMockModalSubmit({
+                user: { id: 'user-opted-in' },
+                channelId: 'origin-channel',
+                fields: {
+                    getStringSelectValues: jest
+                        .fn()
+                        .mockImplementation((id: string) =>
+                            id === 'feedback_notify' ? ['yes'] : ['bug'],
+                        ),
+                    getTextInputValue: jest
+                        .fn()
+                        .mockImplementation((id: string) =>
+                            id === 'feedback_what_happened' ? 'It broke' : '',
+                        ),
+                },
+                ...overrides,
+            })
+        }
+
+        it('stores the author and origin channel only when they opt in to the fix notice', async () => {
+            const modalSubmit = optedInModalSubmit()
+
+            await submitFeedback(modalSubmit, {}, t)
+
+            expect(mockUserFeedbackCreate).toHaveBeenCalledWith({
+                data: expect.objectContaining({
+                    notifyUserId: 'user-opted-in',
+                    notifyChannelId: 'origin-channel',
+                }),
+            })
+            expect(mockInteractionReply).toHaveBeenCalledWith({
+                interaction: modalSubmit,
+                content: expect.objectContaining({
+                    content:
+                        'thanks https://discord.gg/test-support\nfeedback.fixNoticePromise',
+                }),
+            })
+        })
+
+        it('treats an empty notify field (throwing getter) as no opt-in', async () => {
+            const modalSubmit = createMockModalSubmit({
+                fields: {
+                    getStringSelectValues: jest
+                        .fn()
+                        .mockImplementation((id: string) => {
+                            if (id === 'feedback_notify')
+                                throw new Error('empty')
+                            return ['bug']
+                        }),
+                    getTextInputValue: jest.fn().mockReturnValue('It broke'),
+                },
+            })
+
+            await submitFeedback(modalSubmit, {}, t)
+
+            const [[createArgs]] = mockUserFeedbackCreate.mock.calls
+            expect(createArgs.data).not.toHaveProperty('notifyUserId')
+        })
+
+        it('adds the feedback id and a "Mark fixed" button to the channel post', async () => {
+            process.env.FEEDBACK_CHANNEL_ID = 'channel-123'
+            await submitFeedback(optedInModalSubmit(), {}, t)
+
+            const [[sendArgs]] = mockChannelSend.mock.calls
+            expect(sendArgs.components).toHaveLength(1)
+            const button = sendArgs.components[0].toJSON().components[0]
+            expect(button.custom_id).toBe('feedback_fixed:fb-1')
+            expect(mockCreateEmbed).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    fields: expect.arrayContaining([
+                        { name: 'ID', value: 'fb-1', inline: true },
+                        { name: 'Fix notice', value: 'yes', inline: true },
+                    ]),
+                }),
+            )
+        })
+
         it('no-ops the channel post and warns when FEEDBACK_CHANNEL_ID is unset', async () => {
             const modalSubmit = createMockModalSubmit()
 

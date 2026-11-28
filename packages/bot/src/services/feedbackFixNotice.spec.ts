@@ -1,0 +1,224 @@
+const mockUpdateMany = jest.fn()
+const mockFindMany = jest.fn()
+const mockInfoLog = jest.fn()
+const mockWarnLog = jest.fn()
+const mockErrorLog = jest.fn()
+
+jest.mock('@lucky/shared/utils', () => ({
+    getPrismaClient: () => ({
+        userFeedback: { updateMany: mockUpdateMany, findMany: mockFindMany },
+    }),
+    infoLog: mockInfoLog,
+    warnLog: mockWarnLog,
+    errorLog: mockErrorLog,
+}))
+
+const mockResolveBotVersion = jest.fn()
+jest.mock('../utils/general/botVersion', () => ({
+    resolveBotVersion: () => mockResolveBotVersion(),
+}))
+
+jest.mock('../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest
+        .fn()
+        .mockResolvedValue(
+            (key: string, o: { version: string; excerpt: string }) =>
+                `${key}|${o.version}|${o.excerpt}`,
+        ),
+}))
+
+import {
+    buildFeedbackFixedButtonRow,
+    handleFeedbackFixedButton,
+    notifyFixedFeedbackAuthors,
+    parseFeedbackFixedCustomId,
+} from './feedbackFixNotice'
+
+function createClient(options: { dmFails?: boolean; channel?: unknown } = {}) {
+    const dmSend = jest
+        .fn()
+        .mockImplementation(() =>
+            options.dmFails
+                ? Promise.reject(new Error('Cannot send messages to this user'))
+                : Promise.resolve(undefined),
+        )
+    const channelSend = jest.fn().mockResolvedValue(undefined)
+    const channel =
+        options.channel === undefined
+            ? { isSendable: () => true, send: channelSend }
+            : options.channel
+    return {
+        dmSend,
+        channelSend,
+        client: {
+            users: { fetch: jest.fn().mockResolvedValue({ send: dmSend }) },
+            channels: { fetch: jest.fn().mockResolvedValue(channel) },
+            guilds: { cache: { get: jest.fn().mockReturnValue(undefined) } },
+        } as any,
+    }
+}
+
+const pendingRow = {
+    id: 'fb-1',
+    guildId: 'guild-1',
+    text: 'The /nowplaying command crashes\n\nExpected: a card',
+    notifyUserId: 'user-1',
+    notifyChannelId: 'channel-1',
+}
+
+describe('feedbackFixNotice', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockResolveBotVersion.mockReturnValue('2.79.0')
+        mockUpdateMany.mockResolvedValue({ count: 1 })
+        mockFindMany.mockResolvedValue([pendingRow])
+        process.env.FEEDBACK_CHANNEL_ID = 'feedback-channel'
+    })
+
+    it('round-trips the button custom id', () => {
+        const row = buildFeedbackFixedButtonRow('abc').toJSON() as any
+        expect(parseFeedbackFixedCustomId(row.components[0].custom_id)).toBe(
+            'abc',
+        )
+        expect(parseFeedbackFixedCustomId('feedback_report:play:')).toBeNull()
+    })
+
+    describe('handleFeedbackFixedButton', () => {
+        function createButton(overrides: Record<string, unknown> = {}) {
+            return {
+                customId: 'feedback_fixed:fb-1',
+                channelId: 'feedback-channel',
+                reply: jest.fn().mockResolvedValue(undefined),
+                update: jest.fn().mockResolvedValue(undefined),
+                ...overrides,
+            } as any
+        }
+
+        it('marks an open report fixed on the running version and disables the button', async () => {
+            mockResolveBotVersion.mockReturnValue('2.78.1')
+            const interaction = createButton()
+
+            await handleFeedbackFixedButton(interaction)
+
+            expect(mockUpdateMany).toHaveBeenCalledWith({
+                where: { id: 'fb-1', status: 'open' },
+                data: expect.objectContaining({
+                    status: 'fixed',
+                    fixedOnVersion: '2.78.1',
+                }),
+            })
+            const [[updateArgs]] = interaction.update.mock.calls
+            expect(updateArgs.components[0].toJSON().components[0]).toEqual(
+                expect.objectContaining({ disabled: true }),
+            )
+        })
+
+        it('refuses outside the feedback channel (forged custom id)', async () => {
+            const interaction = createButton({ channelId: 'other-channel' })
+
+            await handleFeedbackFixedButton(interaction)
+
+            expect(mockUpdateMany).not.toHaveBeenCalled()
+            expect(interaction.reply).toHaveBeenCalledWith(
+                expect.objectContaining({ ephemeral: true }),
+            )
+        })
+
+        it('says so when the report was already marked', async () => {
+            mockUpdateMany.mockResolvedValue({ count: 0 })
+            const interaction = createButton()
+
+            await handleFeedbackFixedButton(interaction)
+
+            expect(interaction.update).not.toHaveBeenCalled()
+            expect(interaction.reply).toHaveBeenCalled()
+        })
+    })
+
+    describe('notifyFixedFeedbackAuthors', () => {
+        it('only picks opted-in reports fixed on another version', async () => {
+            const { client } = createClient()
+
+            await notifyFixedFeedbackAuthors(client, { sendGapMs: 0 })
+
+            expect(mockFindMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: {
+                        status: 'fixed',
+                        notifyUserId: { not: null },
+                        fixedOnVersion: { not: '2.79.0' },
+                    },
+                }),
+            )
+        })
+
+        it('claims the row, then DMs the author with the version and an excerpt', async () => {
+            const { client, dmSend, channelSend } = createClient()
+
+            const sent = await notifyFixedFeedbackAuthors(client, {
+                sendGapMs: 0,
+            })
+
+            expect(sent).toBe(1)
+            expect(mockUpdateMany).toHaveBeenCalledWith({
+                where: { id: 'fb-1', status: 'fixed' },
+                data: expect.objectContaining({
+                    status: 'notified',
+                    notifiedVersion: '2.79.0',
+                }),
+            })
+            expect(dmSend).toHaveBeenCalledWith({
+                content:
+                    'feedback.fixNotice|2.79.0|The /nowplaying command crashes',
+                allowedMentions: { parse: [] },
+            })
+            expect(channelSend).not.toHaveBeenCalled()
+        })
+
+        it('falls back to a mention in the origin channel when DMs are closed', async () => {
+            const { client, channelSend } = createClient({ dmFails: true })
+
+            await notifyFixedFeedbackAuthors(client, { sendGapMs: 0 })
+
+            expect(channelSend).toHaveBeenCalledWith({
+                content: expect.stringMatching(
+                    /^<@user-1> feedback\.fixNotice/,
+                ),
+                allowedMentions: { users: ['user-1'] },
+            })
+        })
+
+        it('logs and moves on when nothing can be delivered', async () => {
+            const { client } = createClient({ dmFails: true, channel: null })
+
+            const sent = await notifyFixedFeedbackAuthors(client, {
+                sendGapMs: 0,
+            })
+
+            expect(sent).toBe(0)
+            expect(mockWarnLog).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: 'feedback fix notice: undeliverable',
+                }),
+            )
+        })
+
+        it('never sends twice: a row another boot already claimed is skipped', async () => {
+            mockUpdateMany.mockResolvedValue({ count: 0 })
+            const { client, dmSend } = createClient()
+
+            await notifyFixedFeedbackAuthors(client, { sendGapMs: 0 })
+
+            expect(dmSend).not.toHaveBeenCalled()
+        })
+
+        it('does nothing when the running version is unknown', async () => {
+            mockResolveBotVersion.mockReturnValue(null)
+            const { client } = createClient()
+
+            await notifyFixedFeedbackAuthors(client, { sendGapMs: 0 })
+
+            expect(mockFindMany).not.toHaveBeenCalled()
+        })
+    })
+})

@@ -13,7 +13,10 @@
             "title": "Send feedback",
             "whatHappenedLabel": "What happened?",
             "expectedLabel": "What did you expect? (optional)",
-            "categoryLabel": "Category"
+            "categoryLabel": "Category",
+            "notifyLabel": "Tell me when it is fixed? (optional)",
+            "notifyYes": "Yes, let me know",
+            "notifyNo": "No need"
         },
         "categories": {
             "bug": "🐛 Bug",
@@ -25,7 +28,9 @@
             "rateLimited": "You've sent a few reports already. Try again in a bit.",
             "invalidCategory": "Something went wrong with that submission. Please try again."
         },
-        "thankYou": "Thanks for the feedback! Need to talk to us directly? Join the support server: {{url}}"
+        "thankYou": "Thanks for the feedback! Need to talk to us directly? Join the support server: {{url}}",
+        "fixNoticePromise": "We'll let you know once a new version with the fix is out.",
+        "fixNotice": "Hi! A new version of Lucky (v{{version}}) is out with the fix for what you reported: \"{{excerpt}}\". Thanks for telling us!"
     },
     "music": {
         "common": {
