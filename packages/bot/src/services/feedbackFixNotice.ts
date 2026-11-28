@@ -2,7 +2,9 @@ import {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
+    PermissionFlagsBits,
     RESTJSONErrorCodes,
+    escapeMarkdown,
     type ButtonInteraction,
     type Client,
 } from 'discord.js'
@@ -69,42 +71,49 @@ function feedbackTable(): FeedbackDelegate {
         .userFeedback
 }
 
-async function replyEphemeral(
+async function followUpEphemeral(
     interaction: ButtonInteraction,
     content: string,
 ): Promise<void> {
-    await interaction.reply({
+    await interaction.followUp({
         content,
         ephemeral: true,
         allowedMentions: { parse: [] },
     })
 }
 
-/**
- * "Mark fixed" on a report in the feedback channel. Only works inside that
- * channel (it is private to the team), so nobody in another server can mark a
- * report fixed with a forged custom id.
- */
+/** Only staff of the support server mark reports fixed: the feedback channel
+ * plus Manage Messages there, so a forged custom id elsewhere does nothing. */
+function canMarkFixed(interaction: ButtonInteraction): boolean {
+    const feedbackChannelId = process.env.FEEDBACK_CHANNEL_ID
+    return (
+        Boolean(feedbackChannelId) &&
+        interaction.channelId === feedbackChannelId &&
+        interaction.memberPermissions?.has(
+            PermissionFlagsBits.ManageMessages,
+        ) === true
+    )
+}
+
+/** "Mark fixed" on a report in the feedback channel. Acknowledged first
+ * (deferUpdate), so a slow database never expires the interaction. */
 export async function handleFeedbackFixedButton(
     interaction: ButtonInteraction,
 ): Promise<void> {
     const feedbackId = parseFeedbackFixedCustomId(interaction.customId)
-    const feedbackChannelId = process.env.FEEDBACK_CHANNEL_ID
-    if (
-        !feedbackId ||
-        !feedbackChannelId ||
-        interaction.channelId !== feedbackChannelId
-    ) {
-        await replyEphemeral(
+    await interaction.deferUpdate()
+
+    if (!feedbackId || !canMarkFixed(interaction)) {
+        await followUpEphemeral(
             interaction,
-            'This button only works in the feedback channel.',
+            'Only the team can mark reports fixed, in the feedback channel.',
         )
         return
     }
 
     const version = resolveBotVersion()
     if (!version) {
-        await replyEphemeral(
+        await followUpEphemeral(
             interaction,
             'Cannot read the running bot version, so the notice could not be scheduled. Try again after the next deploy.',
         )
@@ -117,7 +126,7 @@ export async function handleFeedbackFixedButton(
     })
 
     if (result.count === 0) {
-        await replyEphemeral(
+        await followUpEphemeral(
             interaction,
             'Already marked fixed (or the report no longer exists).',
         )
@@ -128,7 +137,7 @@ export async function handleFeedbackFixedButton(
         message: 'feedback fix notice: marked fixed',
         data: { feedbackId, fixedOnVersion: version },
     })
-    await interaction.update({
+    await interaction.editReply({
         components: [
             buildFeedbackFixedButtonRow(feedbackId, {
                 disabled: true,
@@ -144,6 +153,7 @@ type PendingNotice = {
     text: string
     notifyUserId: string
     notifyChannelId: string | null
+    fixedOnVersion: string | null
 }
 
 function excerpt(text: string): string {
@@ -151,6 +161,23 @@ function excerpt(text: string): string {
     return firstLine.length > FEEDBACK_EXCERPT_MAX_LENGTH
         ? `${firstLine.slice(0, FEEDBACK_EXCERPT_MAX_LENGTH - 1)}…`
         : firstLine
+}
+
+function parseVersion(version: string): number[] | null {
+    const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(version.trim())
+    return match ? match.slice(1, 4).map(Number) : null
+}
+
+/** True when `running` is a later release than `fixedOn`. A rollback to an
+ * older release (or an unparseable version) never sends the notice. */
+export function isLaterVersion(running: string, fixedOn: string): boolean {
+    const a = parseVersion(running)
+    const b = parseVersion(fixedOn)
+    if (!a || !b) return false
+    for (let i = 0; i < 3; i++) {
+        if (a[i] !== b[i]) return a[i] > b[i]
+    }
+    return false
 }
 
 /** Only "this user does not accept DMs from the bot" moves the notice to the
@@ -164,62 +191,63 @@ function isDmClosedError(error: unknown): boolean {
 }
 
 type NoticeMessages = { dm: string; channel: string }
+type Delivery = 'dm' | 'channel' | 'undeliverable'
+
+async function sendDm(
+    client: Client,
+    userId: string,
+    content: string,
+): Promise<'dm' | 'closed' | 'failed'> {
+    try {
+        const user = await client.users.fetch(userId)
+        await user.send({ content, allowedMentions: { parse: [] } })
+        return 'dm'
+    } catch (error) {
+        return isDmClosedError(error) ? 'closed' : 'failed'
+    }
+}
+
+async function sendChannelMention(
+    client: Client,
+    channelId: string,
+    userId: string,
+    content: string,
+): Promise<boolean> {
+    try {
+        const channel = await client.channels.fetch(channelId).catch(() => null)
+        if (!channel || !channel.isSendable()) return false
+        await channel.send({
+            content: `<@${userId}> ${content}`,
+            allowedMentions: { users: [userId] },
+        })
+        return true
+    } catch {
+        return false
+    }
+}
 
 async function deliverNotice(
     client: Client,
     notice: PendingNotice,
     messages: NoticeMessages,
-): Promise<'dm' | 'channel' | 'undeliverable'> {
-    try {
-        const user = await client.users.fetch(notice.notifyUserId)
-        await user.send({
-            content: messages.dm,
-            allowedMentions: { parse: [] },
-        })
-        return 'dm'
-    } catch (error) {
-        if (!isDmClosedError(error)) return 'undeliverable'
-    }
-
-    if (!notice.notifyChannelId) return 'undeliverable'
-    try {
-        const channel = await client.channels
-            .fetch(notice.notifyChannelId)
-            .catch(() => null)
-        if (!channel || !channel.isSendable()) return 'undeliverable'
-        // No excerpt here: the report text stays private to its author.
-        await channel.send({
-            content: `<@${notice.notifyUserId}> ${messages.channel}`,
-            allowedMentions: { users: [notice.notifyUserId] },
-        })
-        return 'channel'
-    } catch {
-        return 'undeliverable'
-    }
+): Promise<Delivery> {
+    const dm = await sendDm(client, notice.notifyUserId, messages.dm)
+    if (dm === 'dm') return 'dm'
+    if (dm === 'failed' || !notice.notifyChannelId) return 'undeliverable'
+    // No excerpt in the channel: the report text stays private to its author.
+    const posted = await sendChannelMention(
+        client,
+        notice.notifyChannelId,
+        notice.notifyUserId,
+        messages.channel,
+    )
+    return posted ? 'channel' : 'undeliverable'
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/**
- * Runs once on boot. Sends the notice for every opted-in report marked fixed
- * on an older version than the one now running. Each row is claimed (fixed to
- * notified) before sending, so two boots can never notify twice; a send that
- * fails after the claim is logged and not retried.
- */
-export async function notifyFixedFeedbackAuthors(
-    client: Client,
-    options: { sendGapMs?: number } = {},
-): Promise<number> {
-    const version = resolveBotVersion()
-    if (!version) {
-        warnLog({
-            message: 'feedback fix notice: unknown bot version, skipping',
-        })
-        return 0
-    }
-
-    const table = feedbackTable()
-    const pending = (await table.findMany({
+async function findPendingNotices(version: string): Promise<PendingNotice[]> {
+    const rows = (await feedbackTable().findMany({
         where: {
             status: 'fixed',
             notifyUserId: { not: null },
@@ -233,53 +261,93 @@ export async function notifyFixedFeedbackAuthors(
             text: true,
             notifyUserId: true,
             notifyChannelId: true,
+            fixedOnVersion: true,
         },
     })) as PendingNotice[]
+    return rows.filter(
+        (row) =>
+            row.fixedOnVersion !== null &&
+            isLaterVersion(version, row.fixedOnVersion),
+    )
+}
 
-    let sent = 0
-    for (const notice of pending) {
-        const claim = await table.updateMany({
-            where: { id: notice.id, status: 'fixed' },
-            data: {
-                status: 'notified',
-                notifiedAt: new Date(),
-                notifiedVersion: version,
-            },
+/** Claims the row (fixed to notified) and drops the stored ids in the same
+ * write: the notice is their only use. The caller already holds them. */
+async function claimNotice(id: string, version: string): Promise<boolean> {
+    const claim = await feedbackTable().updateMany({
+        where: { id, status: 'fixed' },
+        data: {
+            status: 'notified',
+            notifiedAt: new Date(),
+            notifiedVersion: version,
+            notifyUserId: null,
+            notifyChannelId: null,
+        },
+    })
+    return claim.count > 0
+}
+
+async function sendNotice(
+    client: Client,
+    notice: PendingNotice,
+    version: string,
+): Promise<boolean> {
+    try {
+        const t = await translatorForInteraction({
+            guildId: notice.guildId,
+            guild: client.guilds.cache.get(notice.guildId) ?? null,
         })
-        if (claim.count === 0) continue
-
-        try {
-            const t = await translatorForInteraction({
-                guildId: notice.guildId,
-                guild: client.guilds.cache.get(notice.guildId) ?? null,
-            })
-            const via = await deliverNotice(client, notice, {
-                dm: t('feedback.fixNotice', {
-                    version,
-                    excerpt: excerpt(notice.text),
-                }),
-                channel: t('feedback.fixNoticeChannel', { version }),
-            })
-            if (via === 'undeliverable') {
-                warnLog({
-                    message: 'feedback fix notice: undeliverable',
-                    data: { feedbackId: notice.id },
-                })
-            } else {
-                sent++
-                infoLog({
-                    message: 'feedback fix notice: sent',
-                    data: { feedbackId: notice.id, via, version },
-                })
-            }
-        } catch (error) {
-            errorLog({
-                message: 'feedback fix notice: failed',
-                error,
+        const via = await deliverNotice(client, notice, {
+            dm: t('feedback.fixNotice', {
+                version,
+                excerpt: escapeMarkdown(excerpt(notice.text)),
+            }),
+            channel: t('feedback.fixNoticeChannel', { version }),
+        })
+        if (via === 'undeliverable') {
+            warnLog({
+                message: 'feedback fix notice: undeliverable',
                 data: { feedbackId: notice.id },
             })
+            return false
         }
+        infoLog({
+            message: 'feedback fix notice: sent',
+            data: { feedbackId: notice.id, via, version },
+        })
+        return true
+    } catch (error) {
+        errorLog({
+            message: 'feedback fix notice: failed',
+            error,
+            data: { feedbackId: notice.id },
+        })
+        return false
+    }
+}
 
+/**
+ * Runs once on boot. Sends the notice for every opted-in report marked fixed
+ * on an older release than the one now running. Each row is claimed before
+ * sending, so two boots can never notify twice; a send that fails after the
+ * claim is logged and not retried.
+ */
+export async function notifyFixedFeedbackAuthors(
+    client: Client,
+    options: { sendGapMs?: number } = {},
+): Promise<number> {
+    const version = resolveBotVersion()
+    if (!version) {
+        warnLog({
+            message: 'feedback fix notice: unknown bot version, skipping',
+        })
+        return 0
+    }
+
+    let sent = 0
+    for (const notice of await findPendingNotices(version)) {
+        if (!(await claimNotice(notice.id, version))) continue
+        if (await sendNotice(client, notice, version)) sent++
         await sleep(options.sendGapMs ?? FIX_NOTICE_SEND_GAP_MS)
     }
     return sent

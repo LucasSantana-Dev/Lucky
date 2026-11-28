@@ -1,13 +1,20 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolveBotVersion, resetBotVersionCache } from './botVersion'
 
 describe('resolveBotVersion', () => {
     const originalCwd = process.cwd()
+    const createdDirs: string[] = []
+
+    function makeTempDir(prefix: string): string {
+        const dir = mkdtempSync(join(tmpdir(), prefix))
+        createdDirs.push(dir)
+        return dir
+    }
 
     function inDirWith(packageJson: string | null): void {
-        const dir = mkdtempSync(join(tmpdir(), 'bot-version-'))
+        const dir = makeTempDir('bot-version-')
         if (packageJson !== null) {
             writeFileSync(join(dir, 'package.json'), packageJson)
         }
@@ -18,6 +25,9 @@ describe('resolveBotVersion', () => {
     afterEach(() => {
         process.chdir(originalCwd)
         resetBotVersionCache()
+        for (const dir of createdDirs.splice(0)) {
+            rmSync(dir, { recursive: true, force: true })
+        }
     })
 
     it('reads the root package.json version', () => {
@@ -26,7 +36,7 @@ describe('resolveBotVersion', () => {
     })
 
     it('reads the workspace root when started from a package directory', () => {
-        const root = mkdtempSync(join(tmpdir(), 'bot-version-root-'))
+        const root = makeTempDir('bot-version-root-')
         writeFileSync(
             join(root, 'package.json'),
             JSON.stringify({ version: '2.80.0', workspaces: ['packages/*'] }),

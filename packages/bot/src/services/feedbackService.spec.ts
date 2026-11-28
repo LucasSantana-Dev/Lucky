@@ -298,6 +298,26 @@ describe('feedbackService', () => {
             })
         })
 
+        it('stores no author or channel when they pick "No need"', async () => {
+            const modalSubmit = createMockModalSubmit({
+                channelId: 'origin-channel',
+                fields: {
+                    getStringSelectValues: jest
+                        .fn()
+                        .mockImplementation((id: string) =>
+                            id === 'feedback_notify' ? ['no'] : ['bug'],
+                        ),
+                    getTextInputValue: jest.fn().mockReturnValue('It broke'),
+                },
+            })
+
+            await submitFeedback(modalSubmit, {}, t)
+
+            const [[createArgs]] = mockUserFeedbackCreate.mock.calls
+            expect(createArgs.data).not.toHaveProperty('notifyUserId')
+            expect(createArgs.data).not.toHaveProperty('notifyChannelId')
+        })
+
         it('treats an empty notify field (throwing getter) as no opt-in', async () => {
             const modalSubmit = createMockModalSubmit({
                 fields: {

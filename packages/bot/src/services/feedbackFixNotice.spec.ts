@@ -30,6 +30,7 @@ jest.mock('../i18n/translatorForInteraction', () => ({
 import {
     buildFeedbackFixedButtonRow,
     handleFeedbackFixedButton,
+    isLaterVersion,
     notifyFixedFeedbackAuthors,
     parseFeedbackFixedCustomId,
 } from './feedbackFixNotice'
@@ -73,6 +74,7 @@ const pendingRow = {
     text: 'The /nowplaying command crashes\n\nExpected: a card',
     notifyUserId: 'user-1',
     notifyChannelId: 'channel-1',
+    fixedOnVersion: '2.78.1',
 }
 
 describe('feedbackFixNotice', () => {
@@ -97,18 +99,21 @@ describe('feedbackFixNotice', () => {
             return {
                 customId: 'feedback_fixed:fb-1',
                 channelId: 'feedback-channel',
-                reply: jest.fn().mockResolvedValue(undefined),
-                update: jest.fn().mockResolvedValue(undefined),
+                memberPermissions: { has: jest.fn().mockReturnValue(true) },
+                deferUpdate: jest.fn().mockResolvedValue(undefined),
+                followUp: jest.fn().mockResolvedValue(undefined),
+                editReply: jest.fn().mockResolvedValue(undefined),
                 ...overrides,
             } as any
         }
 
-        it('marks an open report fixed on the running version and disables the button', async () => {
+        it('acks first, marks an open report fixed on the running version and disables the button', async () => {
             mockResolveBotVersion.mockReturnValue('2.78.1')
             const interaction = createButton()
 
             await handleFeedbackFixedButton(interaction)
 
+            expect(interaction.deferUpdate).toHaveBeenCalled()
             expect(mockUpdateMany).toHaveBeenCalledWith({
                 where: { id: 'fb-1', status: 'open' },
                 data: expect.objectContaining({
@@ -116,8 +121,8 @@ describe('feedbackFixNotice', () => {
                     fixedOnVersion: '2.78.1',
                 }),
             })
-            const [[updateArgs]] = interaction.update.mock.calls
-            expect(updateArgs.components[0].toJSON().components[0]).toEqual(
+            const [[editArgs]] = interaction.editReply.mock.calls
+            expect(editArgs.components[0].toJSON().components[0]).toEqual(
                 expect.objectContaining({ disabled: true }),
             )
         })
@@ -128,9 +133,19 @@ describe('feedbackFixNotice', () => {
             await handleFeedbackFixedButton(interaction)
 
             expect(mockUpdateMany).not.toHaveBeenCalled()
-            expect(interaction.reply).toHaveBeenCalledWith(
+            expect(interaction.followUp).toHaveBeenCalledWith(
                 expect.objectContaining({ ephemeral: true }),
             )
+        })
+
+        it('refuses a member without Manage Messages', async () => {
+            const interaction = createButton({
+                memberPermissions: { has: jest.fn().mockReturnValue(false) },
+            })
+
+            await handleFeedbackFixedButton(interaction)
+
+            expect(mockUpdateMany).not.toHaveBeenCalled()
         })
 
         it('says so when the report was already marked', async () => {
@@ -139,8 +154,18 @@ describe('feedbackFixNotice', () => {
 
             await handleFeedbackFixedButton(interaction)
 
-            expect(interaction.update).not.toHaveBeenCalled()
-            expect(interaction.reply).toHaveBeenCalled()
+            expect(interaction.editReply).not.toHaveBeenCalled()
+            expect(interaction.followUp).toHaveBeenCalled()
+        })
+    })
+
+    describe('isLaterVersion', () => {
+        it('orders releases numerically', () => {
+            expect(isLaterVersion('2.79.0', '2.78.1')).toBe(true)
+            expect(isLaterVersion('2.10.0', '2.9.9')).toBe(true)
+            expect(isLaterVersion('2.78.1', '2.78.1')).toBe(false)
+            expect(isLaterVersion('2.77.0', '2.78.1')).toBe(false)
+            expect(isLaterVersion('unknown', '2.78.1')).toBe(false)
         })
     })
 
@@ -174,6 +199,8 @@ describe('feedbackFixNotice', () => {
                 data: expect.objectContaining({
                     status: 'notified',
                     notifiedVersion: '2.79.0',
+                    notifyUserId: null,
+                    notifyChannelId: null,
                 }),
             })
             expect(dmSend).toHaveBeenCalledWith({
@@ -233,6 +260,16 @@ describe('feedbackFixNotice', () => {
 
             await notifyFixedFeedbackAuthors(client, { sendGapMs: 0 })
 
+            expect(dmSend).not.toHaveBeenCalled()
+        })
+
+        it('skips a report when the running release is older (rollback)', async () => {
+            mockResolveBotVersion.mockReturnValue('2.77.0')
+            const { client, dmSend } = createClient()
+
+            await notifyFixedFeedbackAuthors(client, { sendGapMs: 0 })
+
+            expect(mockUpdateMany).not.toHaveBeenCalled()
             expect(dmSend).not.toHaveBeenCalled()
         })
 
