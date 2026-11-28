@@ -1,6 +1,7 @@
 import type { Player } from 'discord-player'
 import type { CustomClient } from '../../types'
 import { createPlayer } from './playerFactory'
+import { scopeQueueEventLogs } from './queueLogContext'
 import { setupErrorHandlers } from './errorEventHandlers'
 import {
     setupLifecycleHandlers,
@@ -21,22 +22,15 @@ export const createPlayerWithHandlers = ({
 
     player.events.removeAllListeners()
 
-    setupErrorHandlers(
+    // Every handler below logs inside its own queue's guild context.
+    const scoped = scopeQueueEventLogs(
         player as unknown as {
             events: { on: (event: string, handler: Function) => void }
         },
     )
-    setupLifecycleHandlers(
-        player as unknown as {
-            events: { on: (event: string, handler: Function) => void }
-        },
-    )
-    setupTrackHandlers({
-        player: player as unknown as {
-            events: { on: (event: string, handler: Function) => void }
-        },
-        client,
-    })
+    setupErrorHandlers(scoped)
+    setupLifecycleHandlers(scoped)
+    setupTrackHandlers({ player: scoped, client })
     setupVoiceKickDetection(client)
     setupStageSpeaker(client)
     setupVoiceAudibilityCheck(client)
