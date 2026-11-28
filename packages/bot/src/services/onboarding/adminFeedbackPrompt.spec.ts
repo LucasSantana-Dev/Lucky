@@ -123,6 +123,18 @@ describe('admin feedback prompt', () => {
         expect(buttons[1].url).toBe('https://discord.gg/example')
     })
 
+    it('counts /search as using the music', async () => {
+        const { interaction, followUp } = interactionFor({
+            commandName: 'search',
+        })
+
+        await expect(maybeAskAdminForFeedback(interaction, NOW)).resolves.toBe(
+            true,
+        )
+
+        expect(followUp).toHaveBeenCalledTimes(1)
+    })
+
     it('does not ask a member without Manage Server', async () => {
         const { interaction, followUp } = interactionFor({ admin: false })
 

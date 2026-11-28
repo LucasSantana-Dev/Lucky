@@ -31,6 +31,7 @@ const TRIGGER_COMMANDS: ReadonlySet<string> = new Set([
     'playskip',
     'queue',
     'nowplaying',
+    'search',
 ])
 
 // Guilds checked recently, so a busy guild costs one lookup per hour and not
