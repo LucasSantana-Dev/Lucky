@@ -12,7 +12,10 @@ import {
 } from '../../../utils/command/commandValidations'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
-import { moveNowPlayingPanel } from '../../../handlers/player/nowPlayingDisplay'
+import {
+    moveNowPlayingPanel,
+    type MovePanelResult,
+} from '../../../handlers/player/nowPlayingDisplay'
 import { isAutoplayTrack } from '../../../handlers/player/autoplayOutcomeTracking'
 
 const PANEL_CHANNEL_TYPES = new Set<ChannelType>([
@@ -24,6 +27,12 @@ const PANEL_CHANNEL_TYPES = new Set<ChannelType>([
     ChannelType.PrivateThread,
     ChannelType.AnnouncementThread,
 ])
+
+const RESULT_KEYS: Record<MovePanelResult, string> = {
+    posted: 'music.control.posted',
+    no_access: 'music.control.noAccess',
+    no_track: 'music.control.nothingPlaying',
+}
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -63,12 +72,7 @@ export default new Command({
                 message: 'control: panel moved',
                 data: { guildId: interaction.guildId, result },
             })
-            const key =
-                result === 'posted'
-                    ? 'music.control.posted'
-                    : result === 'no_access'
-                      ? 'music.control.noAccess'
-                      : 'music.control.nothingPlaying'
+            const key = RESULT_KEYS[result]
             await interactionReply({
                 interaction,
                 content: { content: t(key), ephemeral: true },
