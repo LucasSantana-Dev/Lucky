@@ -46,6 +46,7 @@ export {
     getRecapCardTracks,
     type RecapPayload,
     type RecapCardTrack,
+    type RecapIdentity,
 } from './weeklyRecap'
 export {
     guildSettingsService,

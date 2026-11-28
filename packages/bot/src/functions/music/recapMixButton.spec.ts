@@ -53,6 +53,7 @@ import {
     handleRecapMixButton,
     RECAP_MIX_BUTTON_ID,
 } from './recapMixButton'
+import { recapIdentity } from '../../services/recap/recapIdentity'
 
 const TOP_TRACKS = [
     { title: 'Track A', author: 'Artist 1', plays: 10 },
@@ -181,6 +182,15 @@ describe('handleRecapMixButton (#2739)', () => {
         await handleRecapMixButton(interaction as unknown as ButtonInteraction)
         expect(getWeeklyRecapMock).toHaveBeenCalledTimes(2)
         expect(playMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads the recap with the bot identity so uploads add up', async () => {
+        getWeeklyRecapMock.mockResolvedValue({ topTracks: [] })
+        const interaction = makeInteraction()
+        await handleRecapMixButton(interaction as unknown as ButtonInteraction)
+        for (const call of getWeeklyRecapMock.mock.calls) {
+            expect(call[3]).toBe(recapIdentity)
+        }
     })
 
     it('plays the first found track and queues the rest', async () => {
