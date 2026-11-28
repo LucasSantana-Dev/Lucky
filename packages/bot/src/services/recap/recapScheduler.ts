@@ -11,6 +11,7 @@ import {
 } from '../../utils/monitoring/prometheus'
 import { renderRecapCard } from './recapCard'
 import { recapIdentity } from './recapIdentity'
+import { archiveRecapWeeks } from './recapArchive'
 import { buildRecapEmbed } from './recapEmbed'
 import { buildRecapOffRow } from '../../functions/music/recapOffButton'
 import type { RenderFailureReason } from './recapRenderClient'
@@ -132,6 +133,7 @@ type RecapSchedulerOptions = {
 export class RecapScheduler extends IntervalScheduler {
     private readonly clock: () => Date
     private summarizedBoundary: number | undefined
+    private archivedBoundary: number | undefined
 
     constructor(options: RecapSchedulerOptions = {}) {
         super(options.tickIntervalMs ?? HOUR_MS)
@@ -171,6 +173,26 @@ export class RecapScheduler extends IntervalScheduler {
                     outcomes,
                 },
             })
+        }
+        await this.archiveWeeks(boundary)
+    }
+
+    /**
+     * Stores the finished weeks for the yearly retrospective, after the posts
+     * so it never delays them. Once per boundary per process; a failure is
+     * retried on the next tick, and the store skips weeks already kept.
+     */
+    private async archiveWeeks(boundary: Date): Promise<void> {
+        if (this.archivedBoundary === boundary.getTime()) return
+        try {
+            const written = await archiveRecapWeeks(boundary, this.clock())
+            this.archivedBoundary = boundary.getTime()
+            infoLog({
+                message: 'recap: weeks archived',
+                data: { boundary: boundary.toISOString(), written },
+            })
+        } catch (error) {
+            errorLog({ message: 'recap: archive failed', error })
         }
     }
 

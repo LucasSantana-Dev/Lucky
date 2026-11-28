@@ -17,6 +17,8 @@ const fallbackLabelsMock = jest.fn(() => ({ inc: fallbackIncMock }))
 const cardPostedIncMock = jest.fn()
 const warnLogMock = jest.fn()
 const infoLogMock = jest.fn()
+const errorLogMock = jest.fn()
+const archiveRecapWeeksMock = jest.fn()
 
 jest.mock('../feedbackService', () => ({
     buildFeedbackReportCustomId: (name: string) => `feedback_report:${name}:`,
@@ -35,9 +37,13 @@ jest.mock('@lucky/shared/services', () => ({
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
-    errorLog: jest.fn(),
+    errorLog: (...a: unknown[]) => errorLogMock(...a),
     infoLog: (...a: unknown[]) => infoLogMock(...a),
     warnLog: (...a: unknown[]) => warnLogMock(...a),
+}))
+
+jest.mock('./recapArchive', () => ({
+    archiveRecapWeeks: (...a: unknown[]) => archiveRecapWeeksMock(...a),
 }))
 
 jest.mock('./recapCard', () => ({
@@ -152,6 +158,48 @@ describe('RecapScheduler (#2678)', () => {
         claimRecapWeekMock.mockResolvedValue(true)
         claimRecapComebackMock.mockResolvedValue(true)
         disableRecapMock.mockResolvedValue(true)
+        archiveRecapWeeksMock.mockResolvedValue(0)
+    })
+
+    describe('weekly archive', () => {
+        it('stores the weeks after posting, once per boundary', async () => {
+            const scheduler = new RecapScheduler({ clock: () => NOW })
+            ;(scheduler as unknown as { client: unknown }).client =
+                makeClient('text').client
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            archiveRecapWeeksMock.mockResolvedValue(3)
+
+            await scheduler.tick()
+            await scheduler.tick()
+
+            expect(archiveRecapWeeksMock).toHaveBeenCalledTimes(1)
+            expect(archiveRecapWeeksMock).toHaveBeenCalledWith(BOUNDARY, NOW)
+            expect(
+                archiveRecapWeeksMock.mock.invocationCallOrder[0],
+            ).toBeGreaterThan(getWeeklyRecapMock.mock.invocationCallOrder[0])
+            expect(infoLogMock).toHaveBeenCalledWith({
+                message: 'recap: weeks archived',
+                data: { boundary: BOUNDARY.toISOString(), written: 3 },
+            })
+        })
+
+        it('retries on the next tick after a failure, without stopping posts', async () => {
+            listDueRecapsMock.mockResolvedValue([])
+            const scheduler = new RecapScheduler({ clock: () => NOW })
+            ;(scheduler as unknown as { client: unknown }).client =
+                makeClient('text').client
+            archiveRecapWeeksMock
+                .mockRejectedValueOnce(new Error('db'))
+                .mockResolvedValueOnce(0)
+
+            await scheduler.tick()
+            await scheduler.tick()
+
+            expect(archiveRecapWeeksMock).toHaveBeenCalledTimes(2)
+            expect(errorLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({ message: 'recap: archive failed' }),
+            )
+        })
     })
 
     it('asks for guilds due since the latest Sunday 18:00 UTC', async () => {

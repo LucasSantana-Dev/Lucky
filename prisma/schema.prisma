@@ -65,6 +65,7 @@ model Guild {
   settings                     GuildSettings?
   sessions                     GuildSession[]
   trackHistory                 TrackHistory[]
+  recapWeeks                   RecapWeek[]
   twitchNotifications          TwitchNotification[]
   scheduledEventNotification   ScheduledEventNotification?
   rssFeedSubscriptions         RssFeedSubscription[]
@@ -584,6 +585,25 @@ model UserTrackFeedback {
 // song and the same in every guild. Separate from UserTrackFeedback, which is
 // a per-guild autoplay signal that expires after 30 days. No relation to User:
 // those rows only exist for dashboard logins.
+// One week of a guild's listening, kept after the 30-day track history sweep so
+// a yearly retrospective has data. Written by the recap scheduler for every
+// guild with plays that week, opted in or not. No user ids in the payload.
+model RecapWeek {
+  id        String   @id @default(cuid())
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
+  /// End of the week (exclusive): the Sunday 18:00 UTC recap boundary.
+  weekEnd   DateTime
+  plays     Int
+  /// RecapPayload (schemaVersion 1) with up to 50 top tracks and artists.
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, weekEnd])
+  @@index([weekEnd])
+  @@map("recap_weeks")
+}
+
 model LikedTrack {
   id            String   @id @default(cuid())
   discordUserId String
