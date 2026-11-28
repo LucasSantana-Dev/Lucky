@@ -57,6 +57,7 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 }))
 
 import { RecapScheduler, resolveRecapChannel } from './recapScheduler'
+import { recapIdentity } from './recapIdentity'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1])
 const ATTACH_PERMS = ALL_RECAP_PERMS_FOR_CARD()
@@ -170,6 +171,7 @@ describe('RecapScheduler (#2678)', () => {
             'g-1',
             new Date('2026-10-04T18:00:00.000Z'),
             BOUNDARY,
+            recapIdentity,
         )
         expect(claimRecapWeekMock).toHaveBeenCalledWith(
             'g-1',
@@ -242,6 +244,7 @@ describe('RecapScheduler (#2678)', () => {
                 'g-1',
                 new Date('2026-09-13T18:00:00.000Z'),
                 BOUNDARY,
+                recapIdentity,
             )
             expect(claimRecapComebackMock).toHaveBeenCalledWith(
                 'g-1',

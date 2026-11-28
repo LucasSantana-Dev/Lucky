@@ -1,6 +1,7 @@
 import { getRecapCardTracks } from '@lucky/shared/services'
 import type { RecapPayload } from '@lucky/shared/services'
 import { infoLog, warnLog } from '@lucky/shared/utils'
+import { recapIdentity } from './recapIdentity'
 import { fetchCovers, sanitizeCardText, type CoverStats } from './recapCovers'
 import { startLoopLagProbe } from './recapLoopLag'
 import { requestRecapCard, type RenderResult } from './recapRenderClient'
@@ -54,6 +55,7 @@ export async function buildRecapCardPayload(
             recap.guildId,
             new Date(recap.from),
             new Date(recap.to),
+            recapIdentity,
         )
     } catch (error) {
         warnLog({

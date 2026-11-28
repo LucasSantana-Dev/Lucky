@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.81.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.80.0...v2.81.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** add /control to bring the player panel to the current channel ([#3401](https://github.com/LucasSantana-Dev/Lucky/issues/3401)) ([eb96437](https://github.com/LucasSantana-Dev/Lucky/commit/eb96437bdba155ab32719dbff6d77f560e838671))
+
+
+### Bug Fixes
+
+* **bot:** count /search as music use for the admin feedback prompt ([#3399](https://github.com/LucasSantana-Dev/Lucky/issues/3399)) ([02f4f15](https://github.com/LucasSantana-Dev/Lucky/commit/02f4f15f133485575388ab5978580d78a29a96ee))
+* **recap:** add up the uploads of one song before ranking ([#3402](https://github.com/LucasSantana-Dev/Lucky/issues/3402)) ([06da5ba](https://github.com/LucasSantana-Dev/Lucky/commit/06da5ba9b9ee9c25c01d47a70c5047a326fc270d))
+
 ## [2.80.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.79.0...v2.80.0) (2026-11-28)
 
 
@@ -2032,6 +2045,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat(bot): `/play` expands Spotify share links (`spotify.link`, `spotify.app.link`) to the open.spotify.com link, and a Spotify artist link queues that artist's top tracks like `/artist` instead of replying that the link is not supported
 
 ### Fixed
+- fix(recap): the weekly recap, its card and the mix button add up the uploads of one song ("Song (Official Video)" by "ArtistVEVO" and "Song" by "Artist - Topic") and the credits of one artist ("Artist, Guest", "Artist feat. Guest") before ranking the top tracks and artists, using the same song key as dedupe and votes, and show the cleaned title and artist name
 - fix(infra): a deploy no longer restarts a healthy bot while people are listening; it waits until no session has listeners (up to 4 hours), except when the database schema changed or on a rollback, and `force_bot_restart` on a manual deploy skips the wait (#2872)
 - fix(bot): the weekly recap logs how long the card's track query and cover fetch took, how many covers timed out or were skipped, and the event-loop lag during each, to tell a blocked bot from a slow CDN; the bot memory alert now fires at 85% of the limit for 10 min instead of 90% for 15 min (#3309, #2875)
 - fix(bot): bot messages sent to Sentry are titled "<category>: <message>" ("music.youtube-extraction: YouTube extraction exhausted all fallback stages") instead of "captureMessage", reading `category` from tags or extras; an uncategorized message uses "message" as its category, and a categorized message without its own fingerprint is grouped by category and call site (#3344)

@@ -2,6 +2,82 @@ import { getPrismaClient } from '../utils/database/prismaClient'
 
 const TOP_N = 5
 const CARD_TOP_N = 25
+/**
+ * How many raw groups to read. With an identity every group is read: a song
+ * split across uploads can sit far below the raw top N and still win once
+ * added up. Track history keeps 30 days, so a guild's groups stay bounded.
+ */
+function groupTake(
+    identity: RecapIdentity | undefined,
+    n: number,
+): number | undefined {
+    return identity ? undefined : n
+}
+
+/**
+ * Says which stored rows are the same song or artist. History keeps the raw
+ * title and author of each upload, so without one "Song (Official Video)" by
+ * "A" and "Song" by "A - Topic" are ranked as two songs. The bot passes its
+ * normalizer; the label of a merged entry comes from its most played upload.
+ */
+export interface RecapIdentity {
+    track(
+        title: string,
+        author: string,
+    ): { key: string; title: string; author: string }
+    artist(author: string): { key: string; name: string }
+}
+
+type Merged<Row, Label> = { label: Label; plays: number; rows: Row[] }
+
+/**
+ * Adds up rows with the same key, ranked by plays then `sortKey`. `rows`
+ * arrive most played first, so each entry is labelled by its top upload.
+ */
+function mergeRanked<Row extends { _count: { _all: number } }, Label>(
+    rows: Row[],
+    identify: (row: Row) => { key: string; label: Label },
+    sortKey: (label: Label) => string,
+    limit: number,
+): Array<Merged<Row, Label>> {
+    const byKey = new Map<string, Merged<Row, Label>>()
+    for (const row of rows) {
+        const { key, label } = identify(row)
+        const entry = byKey.get(key)
+        if (entry) {
+            entry.plays += row._count._all
+            entry.rows.push(row)
+        } else {
+            byKey.set(key, { label, plays: row._count._all, rows: [row] })
+        }
+    }
+    return [...byKey.values()]
+        .sort((a, b) => {
+            if (b.plays !== a.plays) return b.plays - a.plays
+            const ka = sortKey(a.label)
+            const kb = sortKey(b.label)
+            return ka < kb ? -1 : ka > kb ? 1 : 0
+        })
+        .slice(0, limit)
+}
+
+function trackSortKey(label: { title: string; author: string }): string {
+    return `${label.title}\u0000${label.author}`
+}
+
+function mergeTracks<
+    Row extends { title: string; author: string; _count: { _all: number } },
+>(rows: Row[], identity: RecapIdentity, limit: number) {
+    return mergeRanked(
+        rows,
+        (row) => {
+            const { key, title, author } = identity.track(row.title, row.author)
+            return { key, label: { title, author } }
+        },
+        trackSortKey,
+        limit,
+    )
+}
 
 /**
  * What a guild listened to over one window. Versioned because it is also the
@@ -33,6 +109,7 @@ export async function getWeeklyRecap(
     guildId: string,
     from: Date,
     to: Date,
+    identity?: RecapIdentity,
 ): Promise<RecapPayload> {
     const prisma = getPrismaClient()
     const where = { guildId, playedAt: { gte: from, lt: to } }
@@ -57,16 +134,38 @@ export async function getWeeklyRecap(
                 { title: 'asc' },
                 { author: 'asc' },
             ],
-            take: TOP_N,
+            take: groupTake(identity, TOP_N),
         }),
         prisma.trackHistory.groupBy({
             by: ['author'],
             where: listened,
             _count: { _all: true },
             orderBy: [{ _count: { author: 'desc' } }, { author: 'asc' }],
-            take: TOP_N,
+            take: groupTake(identity, TOP_N),
         }),
     ])
+
+    const topTracks = identity
+        ? mergeTracks(tracks, identity, TOP_N).map((entry) => ({
+              ...entry.label,
+              plays: entry.plays,
+          }))
+        : tracks.map((t) => ({
+              title: t.title,
+              author: t.author,
+              plays: t._count._all,
+          }))
+    const topArtists = identity
+        ? mergeRanked(
+              artists,
+              (row) => {
+                  const { key, name } = identity.artist(row.author)
+                  return { key, label: name }
+              },
+              (name) => name,
+              TOP_N,
+          ).map((entry) => ({ name: entry.label, plays: entry.plays }))
+        : artists.map((a) => ({ name: a.author, plays: a._count._all }))
 
     return {
         schemaVersion: 1,
@@ -77,15 +176,8 @@ export async function getWeeklyRecap(
         skips,
         autoplayPlays,
         listenedSeconds: totals._sum.playDuration ?? 0,
-        topTracks: tracks.map((t) => ({
-            title: t.title,
-            author: t.author,
-            plays: t._count._all,
-        })),
-        topArtists: artists.map((a) => ({
-            name: a.author,
-            plays: a._count._all,
-        })),
+        topTracks,
+        topArtists,
     }
 }
 
@@ -106,11 +198,12 @@ export async function getRecapCardTracks(
     guildId: string,
     from: Date,
     to: Date,
+    identity?: RecapIdentity,
 ): Promise<RecapCardTrack[]> {
     const prisma = getPrismaClient()
     const where = { guildId, playedAt: { gte: from, lt: to } }
 
-    const tracks = await prisma.trackHistory.groupBy({
+    const rows = await prisma.trackHistory.groupBy({
         by: ['title', 'author'],
         where: { ...where, skipped: false },
         _count: { _all: true },
@@ -119,9 +212,18 @@ export async function getRecapCardTracks(
             { title: 'asc' },
             { author: 'asc' },
         ],
-        take: CARD_TOP_N,
+        take: groupTake(identity, CARD_TOP_N),
     })
-    if (tracks.length === 0) return []
+    if (rows.length === 0) return []
+
+    // Without an identity each raw row is its own entry, as before.
+    const tracks = identity
+        ? mergeTracks(rows, identity, CARD_TOP_N)
+        : rows.map((row) => ({
+              label: { title: row.title, author: row.author },
+              plays: row._count._all,
+              rows: [row],
+          }))
 
     const thumbs = await prisma.trackHistory.findMany({
         where: {
@@ -129,7 +231,9 @@ export async function getRecapCardTracks(
             // A play that counts toward the ranking, not a skipped start.
             skipped: false,
             thumbnail: { not: null },
-            OR: tracks.map((t) => ({ title: t.title, author: t.author })),
+            OR: tracks.flatMap((t) =>
+                t.rows.map((row) => ({ title: row.title, author: row.author })),
+            ),
         },
         orderBy: { playedAt: 'desc' },
         distinct: ['title', 'author'],
@@ -139,14 +243,26 @@ export async function getRecapCardTracks(
     // with "a"+"b|c".
     const key = (title: string, author: string) =>
         JSON.stringify([title, author])
-    const byTrack = new Map(
-        thumbs.map((r) => [key(r.title, r.author), r.thumbnail]),
-    )
+    // Rows come newest first: a raw pair's index is how recent its cover is,
+    // and a merged entry takes the newest cover among its uploads.
+    const newest = new Map<string, { at: number; thumbnail: string | null }>()
+    thumbs.forEach((r, at) => {
+        const k = key(r.title, r.author)
+        if (!newest.has(k)) newest.set(k, { at, thumbnail: r.thumbnail })
+    })
+    const cover = (members: Array<{ title: string; author: string }>) => {
+        let best: { at: number; thumbnail: string | null } | undefined
+        for (const m of members) {
+            const found = newest.get(key(m.title, m.author))
+            if (found && (!best || found.at < best.at)) best = found
+        }
+        return best?.thumbnail ?? null
+    }
 
     return tracks.map((t) => ({
-        title: t.title,
-        author: t.author,
-        plays: t._count._all,
-        thumbnail: byTrack.get(key(t.title, t.author)) ?? null,
+        title: t.label.title,
+        author: t.label.author,
+        plays: t.plays,
+        thumbnail: cover(t.rows),
     }))
 }

@@ -12,6 +12,7 @@ import { errorLog } from '@lucky/shared/utils'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { getWeeklyRecap } from '@lucky/shared/services'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
+import { recapIdentity } from '../../services/recap/recapIdentity'
 import {
     comebackWindow,
     latestRecapBoundary,
@@ -55,12 +56,17 @@ export async function handleRecapMixButton(
 
     const boundary = latestRecapBoundary(new Date())
     const { from, to } = recapWindow(boundary)
-    let recap = await getWeeklyRecap(guildId, from, to)
+    let recap = await getWeeklyRecap(guildId, from, to, recapIdentity)
     // A quiet week (the comeback card, or an old recap clicked later): fall
     // back to what the guild played over the last four weeks.
     if (recap.topTracks.length === 0) {
         const month = comebackWindow(boundary)
-        recap = await getWeeklyRecap(guildId, month.from, month.to)
+        recap = await getWeeklyRecap(
+            guildId,
+            month.from,
+            month.to,
+            recapIdentity,
+        )
     }
 
     if (recap.topTracks.length === 0) {
