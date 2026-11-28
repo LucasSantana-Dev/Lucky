@@ -46,10 +46,11 @@ function formatSingleTrack(
 ): string {
     // The title is already markdown-escaped (see escapeTitleBrackets); a cut
     // must not leave a lone backslash that would escape the link bracket.
+    const fullTitle = info.title?.trim() || t('music.messages.unknownTrack')
     const title =
-        info.title.length > 40
-            ? info.title.slice(0, 39).replace(/\\+$/, '') + '\u2026'
-            : info.title
+        fullTitle.length > 40
+            ? fullTitle.slice(0, 39).replace(/\\+$/, '') + '\u2026'
+            : fullTitle
     const name = escapeTitleBrackets(title)
     const link =
         info.url && info.url.startsWith('http')

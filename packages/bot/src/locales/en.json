@@ -13,7 +13,10 @@
             "title": "Send feedback",
             "whatHappenedLabel": "What happened?",
             "expectedLabel": "What did you expect? (optional)",
-            "categoryLabel": "Category"
+            "categoryLabel": "Category",
+            "notifyLabel": "Tell me when it is fixed? (optional)",
+            "notifyYes": "Yes, let me know",
+            "notifyNo": "No need"
         },
         "categories": {
             "bug": "🐛 Bug",
@@ -25,7 +28,10 @@
             "rateLimited": "You've sent a few reports already. Try again in a bit.",
             "invalidCategory": "Something went wrong with that submission. Please try again."
         },
-        "thankYou": "Thanks for the feedback! Need to talk to us directly? Join the support server: {{url}}"
+        "thankYou": "Thanks for the feedback! Need to talk to us directly? Join the support server: {{url}}",
+        "fixNoticePromise": "We'll let you know once a new version with the fix is out.",
+        "fixNotice": "Hi! A new version of Lucky (v{{version}}) is out with the fix for what you reported: \"{{excerpt}}\". Thanks for telling us!",
+        "fixNoticeChannel": "A new version of Lucky (v{{version}}) is out with the fix for the issue you reported. Thanks for telling us!"
     },
     "music": {
         "common": {
@@ -59,9 +65,11 @@
         },
         "nowPlaying": "Now playing {{title}}, don't stop",
         "onboarding": {
-            "title": "🎵 Thanks for adding Lucky!",
-            "description": "`/play <song or url>` — start music in your voice channel\n\nAfter the first song plays (from `/play` or the button below), Lucky posts a Sunday recap of the server's most-played tracks and artists in that text channel, if it can post there. A server admin can turn it off with the button on the recap or `/recap off`.",
-            "playButton": "▶ Start Listening"
+            "title": "🎵 Lucky is ready to play",
+            "description": "Join a voice channel and press **Start Listening**, or use `/play` with a song name or a Spotify link.\n\nWhen the queue ends, Lucky keeps going with similar songs. `/247` keeps it in the voice channel between sessions.\n\nAfter the first song, Lucky posts a Sunday recap of the server's most-played tracks and artists in the text channel where it was requested, if it can post there. A server admin can turn it off with the button on the recap or `/recap off`.",
+            "playButton": "▶ Start Listening",
+            "reminderTitle": "🎧 Lucky hasn't played anything here yet",
+            "reminderDescription": "It takes ten seconds: join a voice channel and press **Start Listening**, or use `/play` with a song name or a Spotify link.\n\nThis is the only reminder Lucky sends."
         },
         "station": {
             "genres": {
@@ -94,7 +102,10 @@
             "more_one": "…and {{count}} more track",
             "more_other": "…and {{count}} more tracks",
             "footer_one": "{{count}} song in queue • Total duration {{duration}}",
-            "footer_other": "{{count}} songs in queue • Total duration {{duration}}"
+            "footer_other": "{{count}} songs in queue • Total duration {{duration}}",
+            "dupesRemoved_one": "🧹 Removed {{count}} repeated song from the queue.",
+            "dupesRemoved_other": "🧹 Removed {{count}} repeated songs from the queue.",
+            "noDupes": "No repeated songs in the queue."
         },
         "recap": {
             "title": "Your server's week in music",
@@ -113,6 +124,7 @@
             "enabled": "📅 The weekly recap will post in <#{{channel}}> every Sunday at 18:00 UTC.",
             "disabled": "🔕 Weekly recap turned off.",
             "offButton": "Turn off weekly recap",
+            "feedbackButton": "What's missing?",
             "inviteButton": "Add Lucky to your server",
             "offHint": "Admins can turn this off with the button below or /recap off",
             "alreadyOff": "The weekly recap is already off.",
@@ -129,9 +141,29 @@
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",
+            "enabledIdle": "Nothing is playing yet: join a voice channel and use `/play` with a song or Spotify link to start.",
             "disabled": "24/7 mode is off. I'll leave the voice channel again when the queue ends or the channel empties.",
             "needManageGuild": "You need the **Manage Server** permission to change 24/7 mode.",
             "failed": "❌ Couldn't update 24/7 mode. Try again in a moment."
+        },
+        "liked": {
+            "saved": "❤️ Saved **{{title}}** to your liked songs. `/liked play` brings them back in any server.",
+            "already": "**{{title}}** is already in your liked songs.",
+            "full": "Your liked songs are full ({{max}}). Remove one with `/liked remove` first.",
+            "failed": "❌ Couldn't save that song. Try again in a moment.",
+            "nothingPlaying": "Nothing is playing to like. Start a song with `/play` first.",
+            "empty": "You haven't liked a song yet. Use `/like` while one is playing.",
+            "listTitle": "❤️ Your liked songs ({{count}})",
+            "listMore": "and {{count}} more",
+            "removed": "Removed **{{title}}** from your liked songs.",
+            "notFound": "That song isn't in your liked songs.",
+            "queued_one": "❤️ Added {{count}} of your liked songs to the queue.",
+            "queued_other": "❤️ Added {{count}} of your liked songs to the queue.",
+            "queuedSkipped_one": "{{count}} could not be found right now.",
+            "queuedSkipped_other": "{{count}} could not be found right now.",
+            "noneQueued": "Couldn't find any of your liked songs right now. Try again in a moment.",
+            "connectFailed": "❌ Couldn't connect to your voice channel.",
+            "unavailable": "❌ Couldn't read your liked songs. Try again in a moment."
         },
         "thumbs": {
             "liked": "👍 Added **{{title}}** to your likes. Autoplay leans toward them on the songs you queue.",
@@ -177,7 +209,17 @@
             "statusRestarting": "⏮️ Restarting track",
             "statusReplayed": "🔄 Replayed",
             "statusSeeked": "⏩ Seeked to {{time}}",
-            "statusJumped": "🎯 Now playing (position {{position}})"
+            "statusJumped": "🎯 Now playing (position {{position}})",
+            "statusForwarded": "⏩ Jumped ahead to {{time}}",
+            "statusRewound": "⏪ Went back to {{time}}",
+            "forwardPastEnd": "That goes past the end of the song. Use `/skip` to move on.",
+            "seekUnsupported": "This track can't be moved forward or back."
+        },
+        "adminPrompt": {
+            "title": "One question for the admin",
+            "description": "You manage this server, so this one is for you: what is Lucky missing to be the music bot here?\n\nAnswers go straight to the developer. Lucky asks this at most once a month.",
+            "feedbackButton": "What's missing?",
+            "supportButton": "Support server"
         }
     }
 }

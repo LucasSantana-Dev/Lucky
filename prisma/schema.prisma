@@ -166,7 +166,7 @@ model ActivationEvent {
   guildDiscordId String
   /// Free-form String on purpose (no enum, avoids enum migrations). Values are
   /// restricted by the CHECK constraint activation_events_kind_check in
-  /// migration 20261018170000_activation_events; keep it in sync with
+  /// migration 20261126140000_first_play_reminder_kind; keep it in sync with
   /// ACTIVATION_EVENT_KINDS (packages/shared/src/constants/invite.ts).
   kind           String
   reason         String?
@@ -578,6 +578,26 @@ model UserTrackFeedback {
   @@index([discordUserId, guildId])
   @@index([expiresAt]) // for lazy-prune query
   @@map("user_track_feedbacks")
+}
+
+// Liked songs (/like, /liked): a member's own list, kept until they remove a
+// song and the same in every guild. Separate from UserTrackFeedback, which is
+// a per-guild autoplay signal that expires after 30 days. No relation to User:
+// those rows only exist for dashboard logins.
+model LikedTrack {
+  id            String   @id @default(cuid())
+  discordUserId String
+  trackKey      String // normalizeTrackKey(title, author)
+  title         String
+  author        String
+  url           String
+  duration      String
+  source        String
+  likedAt       DateTime @default(now())
+
+  @@unique([discordUserId, trackKey])
+  @@index([discordUserId, likedAt])
+  @@map("liked_tracks")
 }
 
 // Music Recommendations
@@ -1479,8 +1499,10 @@ model GiveawayEntry {
 
 // User feedback pipeline (#2477): /feedback command + "Report this" button on
 // command errors, both funneling into this one table. No user id is stored by
-// design (the issue is explicit: nothing beyond what the user typed plus the
-// context below), so a row can never be used to identify who sent it.
+// default (the issue is explicit: nothing beyond what the user typed plus the
+// context below). The one exception is the fix-notice opt-in on the modal:
+// only then `notifyUserId`/`notifyChannelId` hold the author and the channel,
+// used once to tell them the fix shipped, and pruned with the row.
 // `context` carries whatever accompanies the submission: command name, Sentry
 // event id, guild member count, locale. Pruned after 180 days by the existing
 // DataRetentionScheduler (DatabaseService.cleanupOldData).
@@ -1490,15 +1512,34 @@ enum FeedbackCategory {
   other
 }
 
+enum FeedbackStatus {
+  open
+  fixed
+  notified
+}
+
 model UserFeedback {
-  id        String           @id @default(cuid())
-  guildId   String
-  category  FeedbackCategory
-  text      String
-  context   Json?
-  createdAt DateTime         @default(now())
+  id              String           @id @default(cuid())
+  guildId         String
+  category        FeedbackCategory
+  text            String
+  context         Json?
+  createdAt       DateTime         @default(now())
+  /// Set only when the author ticked "tell me when it is fixed" in the modal.
+  /// Without that opt-in no user id is ever stored (#2477).
+  notifyUserId    String?
+  /// Channel the feedback was sent from: fallback when the author's DMs are closed.
+  notifyChannelId String?
+  status          FeedbackStatus   @default(open)
+  fixedAt         DateTime?
+  /// Bot version running when it was marked fixed. The notice goes out on the
+  /// first boot of a different version, i.e. the batch deploy that ships the fix.
+  fixedOnVersion  String?
+  notifiedAt      DateTime?
+  notifiedVersion String?
 
   @@index([guildId])
   @@index([createdAt])
+  @@index([status])
   @@map("user_feedback")
 }

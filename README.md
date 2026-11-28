@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <b>Lucky keeps the call playing and, from your first song, posts a weekly recap of what you listened to every Sunday (an admin can turn it off).</b><br>
-  <strong>Free · Open source · English and Português · No paywall, no premium tier</strong>
+  <b>Free Discord music bot. Play from a song name or a Spotify link, let autoplay keep the call going, and get a recap of what your server listened to every Sunday.</b><br>
+  <strong>Audio effects, uninterrupted autoplay, 24/7 mode and lyrics included · English, Português and Español · No paywall, no premium tier</strong>
 </p>
 
 <p align="center">
@@ -48,6 +48,11 @@ The code is open source (ISC): a TypeScript monorepo with a React 19 dashboard.
 </p>
 
 ### Music Player
+
+<p align="center">
+  <img src="assets/lucky-play-demo.gif" alt="Lucky playing a song, queueing another and filling the queue with autoplay" width="510" />
+</p>
+
 - **Spotify-first search**: find tracks by name or paste Spotify links
 - **Smart autoplay**: Recommendations based on your listening history
 - **Queue management**: Shuffle, repeat, clear, skip, pause/resume
@@ -200,11 +205,15 @@ SENTRY_DSN=...
 | `/stop` | Stop and clear queue |
 | `/queue` | View current queue |
 | `/shuffle` | Randomize queue order |
+| `/removedupes` | Remove repeated songs from the queue |
+| `/forward [seconds]` / `/rewind [seconds]` | Jump ahead or back in the current song (1 to 600 seconds, 10 by default) |
 | `/repeat` | Toggle repeat modes (off / track / queue) |
 | `/lyrics` | Show lyrics for current track |
 | `/autoplay` | Toggle smart recommendations |
 | `/songinfo` | Details on current track |
 | `/history` | Your recently played tracks |
+| `/like` | Save the playing song to your liked songs |
+| `/liked play` / `list` / `remove` | Play, see or edit your liked songs, in any server |
 | `/session` | Save/load playback sessions |
 | `/recap channel` / `/recap off` | Enable or disable the Sunday recap post (requires Manage Guild) |
 

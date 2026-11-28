@@ -28,7 +28,12 @@ const debugLogMock = jest.fn()
 const telemetryLogMock = jest.fn()
 const captureExceptionMock = jest.fn()
 const namedSessionListMock = jest.fn()
+const findLikedTracksMock = jest.fn()
 const searchSpotifyAlbumsMock = jest.fn()
+const suggestTracksMock = jest.fn()
+jest.mock('./trackSuggestions', () => ({
+    suggestTracks: (...args: unknown[]) => suggestTracksMock(...args),
+}))
 const cleanupGuildStateMock = jest.fn()
 const aiDevToolkitStartMock = jest.fn()
 const recordGuildJoinMock = jest.fn(async () => undefined)
@@ -139,6 +144,10 @@ jest.mock('../i18n/translatorForInteraction', () => ({
     ) => translatorForInteractionMock(...args),
 }))
 
+jest.mock('../services/likedTracks', () => ({
+    findLikedTracks: (...args: unknown[]) => findLikedTracksMock(...args),
+}))
+
 jest.mock('../services/musicManagement/namedSessions', () => ({
     namedSessionService: {
         list: (...args: unknown[]) => namedSessionListMock(...args),
@@ -244,6 +253,7 @@ function createAutocompleteInteraction(
     return {
         isAutocomplete: () => true,
         isChatInputCommand: () => false,
+        user: { id: 'user-1' },
         guildId: options.guildId === undefined ? 'guild-1' : options.guildId,
         commandName: options.commandName ?? 'session',
         options: {
@@ -595,6 +605,31 @@ describe('eventHandler', () => {
             ])
         })
 
+        it("offers the member's own liked songs for /liked remove", async () => {
+            findLikedTracksMock.mockResolvedValue([
+                { id: 'liked-1', title: 'Creep', author: 'Radiohead' },
+            ])
+            const respondMock = jest.fn()
+            const interaction = createAutocompleteInteraction({
+                commandName: 'liked',
+                subcommand: 'remove',
+                focusedName: 'song',
+                focusedValue: 'cre',
+                respondMock,
+            })
+
+            await dispatchAutocomplete(interaction)
+
+            expect(findLikedTracksMock).toHaveBeenCalledWith(
+                'user-1',
+                'cre',
+                25,
+            )
+            expect(respondMock).toHaveBeenCalledWith([
+                { name: 'Creep, Radiohead', value: 'liked-1' },
+            ])
+        })
+
         it('responds with session name choices for delete subcommand', async () => {
             namedSessionListMock.mockResolvedValue([{ name: 'party' }])
             const respondMock = jest.fn()
@@ -652,6 +687,30 @@ describe('eventHandler', () => {
 
             expect(respondMock).toHaveBeenCalledWith([])
             expect(namedSessionListMock).not.toHaveBeenCalled()
+        })
+
+        it('answers the /search query option with track suggestions', async () => {
+            const choices = [
+                {
+                    name: 'Creep, Radiohead',
+                    value: 'https://open.spotify.com/track/t1',
+                },
+            ]
+            suggestTracksMock.mockResolvedValue(choices)
+            const respondMock = jest.fn()
+
+            await dispatchAutocomplete(
+                createAutocompleteInteraction({
+                    commandName: 'search',
+                    subcommand: null,
+                    focusedName: 'query',
+                    focusedValue: 'creep',
+                    respondMock,
+                }),
+            )
+
+            expect(suggestTracksMock).toHaveBeenCalledWith('creep')
+            expect(respondMock).toHaveBeenCalledWith(choices)
         })
 
         it('suggests Spotify albums for the /album query option', async () => {

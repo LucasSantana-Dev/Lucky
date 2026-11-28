@@ -33,6 +33,7 @@ import {
     YTDLP_COOKIES_STREAM_START_TIMEOUT_MS,
     YTDLP_KILL_ESCALATION_MS,
     YTDLP_UNREAD_STREAM_GRACE_MS,
+    YTDLP_STALLED_STREAM_KILL_MS,
     YTDLP_SEARCH_RESOLVE_TIMEOUT_MS,
     YTDLP_STREAM_START_TIMEOUT_MS,
     __resetPlainBotCheckStateForTests,
@@ -1013,6 +1014,67 @@ describe('streamViaYtDlp – process lifecycle', () => {
         expect(proc.stdout.destroyed).toBe(true)
     })
 
+    // Prod 2026-11-28: discord-player's FFmpeg transcoder forwards unpipe and
+    // drain to ffmpeg's stdio and never emits 'close', so a skip (SIGKILL on
+    // ffmpeg) left the pipe in place and yt-dlp blocked for hours.
+    it('kills yt-dlp when the transcoder process it pipes into exits', async () => {
+        const proc = makeFakeProc()
+        const stream = await startedStream(proc)
+        const transcoderProcess = new EventEmitter()
+        const transcoder = Object.assign(
+            new Writable({
+                highWaterMark: 1,
+                write: () => {
+                    // never calls back: ffmpeg's stdin is full
+                },
+            }),
+            { process: transcoderProcess },
+        )
+        stream.pipe(transcoder)
+        for (let i = 0; i < 64; i++) proc.stdout.write(Buffer.alloc(1024))
+        await tick()
+        expect(proc.kill).not.toHaveBeenCalled()
+        transcoderProcess.emit('exit', null, 'SIGKILL')
+        await tick()
+        expect(proc.kill).toHaveBeenCalledTimes(1)
+        expect(stream.destroyed).toBe(true)
+    })
+
+    it('does not kill a yt-dlp that finished before its transcoder exits', async () => {
+        const proc = makeFakeProc()
+        const stream = await startedStream(proc)
+        const transcoderProcess = new EventEmitter()
+        const transcoder = Object.assign(new PassThrough(), {
+            process: transcoderProcess,
+        })
+        stream.pipe(transcoder)
+        proc.emit('exit', 0)
+        proc.emit('close', 0)
+        proc.stdout.end()
+        await tick()
+        transcoderProcess.emit('exit', 0, null)
+        transcoder.destroy()
+        await tick()
+        expect(proc.kill).not.toHaveBeenCalled()
+    })
+
+    it('kills yt-dlp when the reader it pipes into closes', async () => {
+        const proc = makeFakeProc()
+        const stream = await startedStream(proc)
+        const reader = new Writable({
+            highWaterMark: 1,
+            write: () => {
+                // never calls back
+            },
+        })
+        stream.pipe(reader)
+        for (let i = 0; i < 64; i++) proc.stdout.write(Buffer.alloc(1024))
+        await tick()
+        reader.emit('close')
+        await tick()
+        expect(proc.kill).toHaveBeenCalledTimes(1)
+    })
+
     // #3119: a track skipped while its stream was still resolving gets a
     // stream nobody ever reads, so it never pauses or closes.
     it('kills yt-dlp when nobody starts reading the stream', async () => {
@@ -1035,6 +1097,60 @@ describe('streamViaYtDlp – process lifecycle', () => {
             const stream = await startedStream(proc)
             stream.pipe(new PassThrough())
             jest.advanceTimersByTime(YTDLP_UNREAD_STREAM_GRACE_MS)
+            expect(proc.kill).not.toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    // Prod 2026-11-28: 6 children blocked on a full stdout for hours, with a
+    // reader still attached but no longer pulling, led to two OOM kills.
+    it('kills yt-dlp and ends the stream when its output stalls', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const stream = await startedStream(proc)
+            stream.on('data', () => undefined)
+            stream.pause()
+            const ended = jest.fn()
+            stream.once('end', ended)
+            jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS)
+            expect(proc.kill).toHaveBeenCalledTimes(1)
+            stream.resume()
+            await tick()
+            expect(ended).toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('keeps yt-dlp alive while its output keeps flowing', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const stream = await startedStream(proc)
+            stream.on('data', () => undefined)
+            for (let i = 0; i < 4; i++) {
+                jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS / 2)
+                proc.stdout.write(Buffer.from('audio'))
+                await tick()
+            }
+            expect(proc.kill).not.toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('does not kill a yt-dlp that already finished', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const stream = await startedStream(proc)
+            stream.on('data', () => undefined)
+            proc.emit('exit', 0)
+            proc.stdout.end()
+            await tick()
+            jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS)
             expect(proc.kill).not.toHaveBeenCalled()
         } finally {
             jest.useRealTimers()

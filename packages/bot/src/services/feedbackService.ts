@@ -25,6 +25,7 @@ import {
 import { interactionReply } from '../utils/general/interactionReply'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { translatorFor } from '../i18n'
+import { buildFeedbackFixedButtonRow } from './feedbackFixNotice'
 
 // Two entry points (`/feedback`, and the "Report this" button on a command
 // error — see commandsHandler.ts) funnel into this one module (#2477).
@@ -36,6 +37,9 @@ export const FEEDBACK_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000
 const FEEDBACK_WHAT_HAPPENED_FIELD_ID = 'feedback_what_happened'
 const FEEDBACK_EXPECTED_FIELD_ID = 'feedback_expected'
 const FEEDBACK_CATEGORY_FIELD_ID = 'feedback_category'
+const FEEDBACK_NOTIFY_FIELD_ID = 'feedback_notify'
+const FEEDBACK_NOTIFY_YES = 'yes'
+const FEEDBACK_NOTIFY_NO = 'no'
 
 /** Prefix for the "Report this" button's custom id. Parsed by
  * feedbackButtonHandler.ts; built by commandsHandler.ts's error reply. */
@@ -170,6 +174,25 @@ export function buildFeedbackModal(
                             },
                         ),
                 ),
+            // Opt-in for the fix notice. Optional and with no default: an
+            // untouched field means "no", so no user id is stored (#2477).
+            new LabelBuilder()
+                .setLabel(t('feedback.modal.notifyLabel'))
+                .setStringSelectMenuComponent(
+                    new StringSelectMenuBuilder()
+                        .setCustomId(FEEDBACK_NOTIFY_FIELD_ID)
+                        .setRequired(false)
+                        .addOptions(
+                            {
+                                label: t('feedback.modal.notifyYes'),
+                                value: FEEDBACK_NOTIFY_YES,
+                            },
+                            {
+                                label: t('feedback.modal.notifyNo'),
+                                value: FEEDBACK_NOTIFY_NO,
+                            },
+                        ),
+                ),
         )
 }
 
@@ -198,6 +221,8 @@ export async function openFeedbackModalAndAwaitSubmit(
 }
 
 type FeedbackChannelPayload = {
+    feedbackId?: string
+    wantsFixNotice: boolean
     guildId: string
     category: FeedbackCategoryValue
     text: string
@@ -211,14 +236,14 @@ type FeedbackChannelPayload = {
 async function postFeedbackToChannel(
     client: ModalSubmitInteraction['client'],
     payload: FeedbackChannelPayload,
-): Promise<void> {
+): Promise<boolean> {
     const channelId = process.env.FEEDBACK_CHANNEL_ID
     if (!channelId) {
         warnLog({
             message:
                 'FEEDBACK_CHANNEL_ID not configured; skipping feedback channel post',
         })
-        return
+        return false
     }
 
     try {
@@ -228,7 +253,7 @@ async function postFeedbackToChannel(
                 message: 'Feedback channel unavailable',
                 data: { channelId },
             })
-            return
+            return false
         }
 
         const fields = [
@@ -261,6 +286,14 @@ async function postFeedbackToChannel(
                       },
                   ]
                 : []),
+            {
+                name: 'Fix notice',
+                value: payload.wantsFixNotice ? 'yes' : 'no',
+                inline: true,
+            },
+            ...(payload.feedbackId
+                ? [{ name: 'ID', value: payload.feedbackId, inline: true }]
+                : []),
             { name: 'Feedback', value: payload.text.slice(0, 1024) },
         ]
 
@@ -273,10 +306,15 @@ async function postFeedbackToChannel(
 
         await channel.send({
             embeds: [embed],
+            components: payload.feedbackId
+                ? [buildFeedbackFixedButtonRow(payload.feedbackId)]
+                : [],
             allowedMentions: { parse: [] },
         })
+        return true
     } catch (error) {
         warnLog({ message: 'Failed to post feedback to channel', error })
+        return false
     }
 }
 
@@ -314,6 +352,20 @@ async function isWithinFeedbackRateLimit(userId: string): Promise<boolean> {
 type ParsedFeedbackFields = {
     category: FeedbackCategoryValue
     text: string
+    wantsFixNotice: boolean
+}
+
+function readFixNoticeOptIn(modalSubmit: ModalSubmitInteraction): boolean {
+    try {
+        return (
+            modalSubmit.fields.getStringSelectValues(
+                FEEDBACK_NOTIFY_FIELD_ID,
+            )[0] === FEEDBACK_NOTIFY_YES
+        )
+    } catch {
+        // Left empty, or a modal from before this field existed.
+        return false
+    }
 }
 
 /** Parses and validates the modal's fields. Returns `null` when the category
@@ -344,6 +396,7 @@ function extractFeedbackFields(
         text: expected
             ? `${whatHappened}\n\nExpected: ${expected}`
             : whatHappened,
+        wantsFixNotice: readFixNoticeOptIn(modalSubmit),
     }
 }
 
@@ -362,35 +415,60 @@ function buildFeedbackContext(
 }
 
 /** The two delivery side effects: the durable row, then the (best-effort)
- * channel post. */
+ * channel post. Resolves to whether the report reached the feedback channel
+ * with its "Mark fixed" button (no button, no fix notice). */
 async function persistFeedback(
     modalSubmit: ModalSubmitInteraction,
     guildId: string,
     fields: ParsedFeedbackFields,
     feedbackContext: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
     const prisma = getPrismaClient()
-    await prisma.userFeedback.create({
+    const created = (await prisma.userFeedback.create({
         data: {
             guildId,
             category: fields.category,
             text: fields.text,
             context: feedbackContext as unknown as Prisma.InputJsonValue,
+            // Only with the author's opt-in: who to tell when it is fixed.
+            ...(fields.wantsFixNotice
+                ? {
+                      notifyUserId: modalSubmit.user.id,
+                      notifyChannelId: modalSubmit.channelId ?? null,
+                  }
+                : {}),
         },
-    })
+    })) as { id?: string } | null
 
-    await postFeedbackToChannel(modalSubmit.client, {
+    const posted = await postFeedbackToChannel(modalSubmit.client, {
+        feedbackId: created?.id,
+        wantsFixNotice: fields.wantsFixNotice,
         guildId,
         category: fields.category,
         text: fields.text,
         context: feedbackContext,
     })
+    const canNotify = posted && Boolean(created?.id)
+    if (fields.wantsFixNotice && !canNotify && created?.id) {
+        // No "Mark fixed" button exists for this report, so the stored ids
+        // could never be used: drop them right away.
+        await prisma.userFeedback
+            .update({
+                where: { id: created.id },
+                data: { notifyUserId: null, notifyChannelId: null },
+            })
+            .catch((error: unknown) =>
+                warnLog({ message: 'Failed to clear fix-notice ids', error }),
+            )
+    }
+    return canNotify
 }
 
 /** Core submission path shared by both entry points: rate limit, persist,
  * deliver to the feedback channel, reply with thanks + the support invite.
- * Never stores a user id (#2477 acceptance) — nothing but guildId, category,
- * text, and the context payload reaches the database or the channel embed. */
+ * Stores no user id (#2477 acceptance) unless the author opts in to the fix
+ * notice in the modal; then only their id and the channel id, used once to tell
+ * them the fix shipped (see feedbackFixNotice.ts). */
 export async function submitFeedback(
     modalSubmit: ModalSubmitInteraction,
     context: FeedbackSubmissionContext,
@@ -414,10 +492,18 @@ export async function submitFeedback(
     }
 
     const feedbackContext = buildFeedbackContext(modalSubmit, context)
-    await persistFeedback(modalSubmit, guildId, fields, feedbackContext)
+    const posted = await persistFeedback(
+        modalSubmit,
+        guildId,
+        fields,
+        feedbackContext,
+    )
 
+    const thankYou = t('feedback.thankYou', { url: SUPPORT_SERVER_INVITE_URL })
     await replyEphemeral(
         modalSubmit,
-        t('feedback.thankYou', { url: SUPPORT_SERVER_INVITE_URL }),
+        fields.wantsFixNotice && posted
+            ? `${thankYou}\n${t('feedback.fixNoticePromise')}`
+            : thankYou,
     )
 }

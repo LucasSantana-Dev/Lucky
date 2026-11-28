@@ -36,7 +36,9 @@ function currentTrackSection(queue: GuildQueue, t: TFunction): string | null {
     const { currentTrack } = queue
     if (!currentTrack) return null
     const metadata = (currentTrack.metadata ?? {}) as { isAutoplay?: boolean }
-    const title = escapeTitleBrackets(currentTrack.title || '')
+    const title = escapeTitleBrackets(
+        currentTrack.title?.trim() || t('music.messages.unknownTrack'),
+    )
     const line = [
         currentTrack.url ? `[${title}](${currentTrack.url})` : title,
         escapeTrackText(currentTrack.author || ''),

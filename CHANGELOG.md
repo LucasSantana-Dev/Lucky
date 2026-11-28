@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.79.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.78.1...v2.79.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** tell feedback authors when the fix for their report ships ([#3392](https://github.com/LucasSantana-Dev/Lucky/issues/3392)) ([84204f9](https://github.com/LucasSantana-Dev/Lucky/commit/84204f946c3d67ea24b9357abdd9d7a24ea85161))
+
+
+### Bug Fixes
+
+* **bot:** stop /nowplaying and /queue breaking on a track with no title ([#3391](https://github.com/LucasSantana-Dev/Lucky/issues/3391)) ([57beb4f](https://github.com/LucasSantana-Dev/Lucky/commit/57beb4f6e6f5bec2222fd12a898f7788b19a3963))
+* **bot:** stop a yt-dlp child whose stream stalls before it fills the container ([#3394](https://github.com/LucasSantana-Dev/Lucky/issues/3394)) ([aa1e613](https://github.com/LucasSantana-Dev/Lucky/commit/aa1e6135a4362e91ca0c727c845457a84209db4e))
+* **bot:** stop yt-dlp when a skip kills the transcoder it feeds ([#3395](https://github.com/LucasSantana-Dev/Lucky/issues/3395)) ([3315884](https://github.com/LucasSantana-Dev/Lucky/commit/331588419ad38998fa42fa3cbcf118186393ab01))
+
+## [2.78.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.78.0...v2.78.1) (2026-11-27)
+
+
+### Bug Fixes
+
+* **bot:** fix /nowplaying avatar crash and add /remove and /clear to the picker ([#3386](https://github.com/LucasSantana-Dev/Lucky/issues/3386)) ([1edb3c9](https://github.com/LucasSantana-Dev/Lucky/commit/1edb3c9c67f7c8b91f710da1e56132ed4bb96732))
+* **bot:** tell the channel when the bot joins voice and cannot be heard ([#3384](https://github.com/LucasSantana-Dev/Lucky/issues/3384)) ([16f8118](https://github.com/LucasSantana-Dev/Lucky/commit/16f81184d3ae2ee63ae9139bcb0b691f64b34473))
+* **support:** replace the support server invite that went invalid ([#3383](https://github.com/LucasSantana-Dev/Lucky/issues/3383)) ([e49bb62](https://github.com/LucasSantana-Dev/Lucky/commit/e49bb624faabdb36d18d4c54e41cc8e735326f30))
+
+## [2.78.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.77.0...v2.78.0) (2026-11-26)
+
+
+### Features
+
+* **observability:** log how sessions end and add the monetization trigger panels ([#3380](https://github.com/LucasSantana-Dev/Lucky/issues/3380)) ([886b427](https://github.com/LucasSantana-Dev/Lucky/commit/886b4270de9fa44e6b921283c5c1668a27753bea))
+
+## [2.77.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.76.0...v2.77.0) (2026-11-26)
+
+
+### Features
+
+* **bot:** add /forward, /rewind and /removedupes ([#3379](https://github.com/LucasSantana-Dev/Lucky/issues/3379)) ([2b43317](https://github.com/LucasSantana-Dev/Lucky/commit/2b43317960cb6a668bfe888701f75aac05adc8de))
+* **bot:** add /like and /liked and show them in the hosted picker ([#3378](https://github.com/LucasSantana-Dev/Lucky/issues/3378)) ([785934a](https://github.com/LucasSantana-Dev/Lucky/commit/785934a48993745841d2e25495564a26d54b908c))
+* **bot:** add /search to pick which result to play ([#3376](https://github.com/LucasSantana-Dev/Lucky/issues/3376)) ([dbc0b77](https://github.com/LucasSantana-Dev/Lucky/commit/dbc0b77fefd7b4b94d8f2ed648553c1f4a8cb77f))
+* **growth:** add a feedback button to the weekly recap ([#3369](https://github.com/LucasSantana-Dev/Lucky/issues/3369)) ([2c0d18d](https://github.com/LucasSantana-Dev/Lucky/commit/2c0d18dd8707817dca2e11ad65ced1e56ca63d78))
+* **growth:** ask server admins what is missing after a music command ([#3375](https://github.com/LucasSantana-Dev/Lucky/issues/3375)) ([74021ee](https://github.com/LucasSantana-Dev/Lucky/commit/74021ee8e6e211d05e6a325df8e93fc0ac549da8))
+* **observability:** add a per-server adoption table and exclude the operator's servers ([#3370](https://github.com/LucasSantana-Dev/Lucky/issues/3370)) ([7364822](https://github.com/LucasSantana-Dev/Lucky/commit/7364822088af618ee9d50f192a6fb37b0049144d))
+* **onboarding:** lead the welcome message with how to start playing ([#3371](https://github.com/LucasSantana-Dev/Lucky/issues/3371)) ([720d77f](https://github.com/LucasSantana-Dev/Lucky/commit/720d77f0bbecbd6bc7156acb90df338736853290))
+* **onboarding:** remind a guild once when it has not played after a day ([#3374](https://github.com/LucasSantana-Dev/Lucky/issues/3374)) ([8063b2c](https://github.com/LucasSantana-Dev/Lucky/commit/8063b2c3ab96d01683e2b1e43feec22d22de9428))
+
 ## [2.76.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.75.2...v2.76.0) (2026-11-26)
 
 

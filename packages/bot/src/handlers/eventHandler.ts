@@ -1,10 +1,9 @@
+import { suggestTracks } from './trackSuggestions'
 import {
     Events,
     ChannelType,
-    PermissionFlagsBits,
     type Client,
     type Guild,
-    type GuildBasedChannel,
     type Interaction,
     type ButtonInteraction,
     type ChatInputCommandInteraction,
@@ -42,6 +41,7 @@ import {
 } from './onboardingStation'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { buildOnboardingEmbed } from './onboardingEmbed'
+import { findOnboardingChannel } from './onboardingChannel'
 import { executeCommand, executeContextMenu } from './commandsHandler'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
 import {
@@ -60,6 +60,7 @@ import {
 import { syncAllGuildFollowerRoles } from '../twitch/followerRoleSync'
 import { aiDevToolkitService } from '../services/AiDevToolkitService'
 import { namedSessionService } from '../services/musicManagement/namedSessions'
+import { findLikedTracks } from '../services/likedTracks'
 import { cleanupGuildState } from './player/nowPlayingDisplay'
 import { clearAutoplayGuildState } from '../services/musicRecommendation/autoplay/replenisher'
 import {
@@ -75,6 +76,11 @@ import { handleForumThreadCreate } from './forumThreadHandler'
 import { startBatchJobWorker } from '../workers/batchJobWorker'
 import { handleFeedbackReportButton } from './feedbackButtonHandler'
 import { FEEDBACK_REPORT_BUTTON_PREFIX } from '../services/feedbackService'
+import {
+    FEEDBACK_FIXED_BUTTON_PREFIX,
+    handleFeedbackFixedButton,
+    notifyFixedFeedbackAuthors,
+} from '../services/feedbackFixNotice'
 import {
     handleReminderStopButton,
     REMINDER_STOP_BUTTON_PREFIX,
@@ -97,6 +103,14 @@ function handleClientReady(client: Client): void {
         syncGuildsOnReady(client).catch((error) => {
             errorLog({
                 message: 'guildMembershipService: on-ready sync failed',
+                error,
+            })
+        })
+        // Tells feedback authors who opted in that their report's fix shipped,
+        // once per report, on the first boot of the release carrying it.
+        notifyFixedFeedbackAuthors(client).catch((error) => {
+            errorLog({
+                message: 'feedback fix notice: on-ready run failed',
                 error,
             })
         })
@@ -126,24 +140,6 @@ function handleClientReady(client: Client): void {
             60 * 60 * 1000,
         )
     })
-}
-
-// First text channel the bot can actually post to (system channel preferred).
-function findOnboardingChannel(guild: Guild): GuildBasedChannel | null {
-    const me = guild.members?.me
-    if (!me) return null
-    const canPost = (ch: GuildBasedChannel | null): boolean =>
-        ch?.type === ChannelType.GuildText &&
-        (ch
-            .permissionsFor(me)
-            ?.has([
-                PermissionFlagsBits.ViewChannel,
-                PermissionFlagsBits.SendMessages,
-                PermissionFlagsBits.EmbedLinks,
-            ]) ??
-            false)
-    if (canPost(guild.systemChannel)) return guild.systemChannel
-    return guild.channels.cache.find((ch) => canPost(ch)) ?? null
 }
 
 // Short, bounded reason for the funnel: Discord's missing-permission codes get
@@ -354,6 +350,25 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
             return
         }
 
+        if (
+            command === 'liked' &&
+            subcommand === 'remove' &&
+            focusedOption.name === 'song'
+        ) {
+            const liked = await findLikedTracks(
+                interaction.user.id,
+                focusedOption.value,
+                25,
+            )
+            await interaction.respond(
+                liked.map((track) => ({
+                    name: `${track.title}, ${track.author}`.slice(0, 100),
+                    value: track.id,
+                })),
+            )
+            return
+        }
+
         if (command === 'album' && focusedOption.name === 'query') {
             const typed = focusedOption.value.trim()
             // A pasted URL already names the album; one letter is too vague.
@@ -403,6 +418,11 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
                     value: album.url,
                 })),
             )
+            return
+        }
+
+        if (command === 'search' && focusedOption.name === 'query') {
+            await interaction.respond(await suggestTracks(focusedOption.value))
             return
         }
 
@@ -470,6 +490,9 @@ function buttonFamily(id: string): string | null {
         return null
     if (id.startsWith(FEEDBACK_REPORT_BUTTON_PREFIX)) {
         return 'feedback_report_button'
+    }
+    if (id.startsWith(FEEDBACK_FIXED_BUTTON_PREFIX)) {
+        return 'feedback_fixed_button'
     }
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         return 'reminder_stop_button'
@@ -573,6 +596,11 @@ async function routeButtonInteraction(
     // commandsHandler.ts's replyExecutionError.
     if (id.startsWith(FEEDBACK_REPORT_BUTTON_PREFIX)) {
         await handleFeedbackReportButton(interaction)
+        return
+    }
+    // "Mark fixed" on a report in the private feedback channel.
+    if (id.startsWith(FEEDBACK_FIXED_BUTTON_PREFIX)) {
+        await handleFeedbackFixedButton(interaction)
         return
     }
     // "Stop this reminder" button on a recurring reminder (#2619).

@@ -13,7 +13,10 @@
             "title": "Enviar feedback",
             "whatHappenedLabel": "O que aconteceu?",
             "expectedLabel": "O que você esperava? (opcional)",
-            "categoryLabel": "Categoria"
+            "categoryLabel": "Categoria",
+            "notifyLabel": "Avisar quando for corrigido? (opcional)",
+            "notifyYes": "Sim, me avise",
+            "notifyNo": "Não precisa"
         },
         "categories": {
             "bug": "🐛 Bug",
@@ -25,7 +28,10 @@
             "rateLimited": "Você já enviou alguns relatos. Tente de novo daqui a pouco.",
             "invalidCategory": "Algo deu errado com esse envio. Tente de novo."
         },
-        "thankYou": "Obrigado pelo feedback! Precisa falar com a gente direto? Entre no servidor de suporte: {{url}}"
+        "thankYou": "Obrigado pelo feedback! Precisa falar com a gente direto? Entre no servidor de suporte: {{url}}",
+        "fixNoticePromise": "Vamos te avisar quando sair uma nova versão com a correção.",
+        "fixNotice": "Oi! Saiu uma nova versão do Lucky (v{{version}}) com a correção do que você relatou: \"{{excerpt}}\". Obrigado por avisar!",
+        "fixNoticeChannel": "Saiu uma nova versão do Lucky (v{{version}}) com a correção do que você relatou. Obrigado por avisar!"
     },
     "music": {
         "common": {
@@ -59,9 +65,11 @@
         },
         "nowPlaying": "Tocando agora {{title}}, não pare",
         "onboarding": {
-            "title": "🎵 Obrigado por adicionar o Lucky!",
-            "description": "`/play <música ou url>` — toque músicas no seu canal de voz\n\nDepois da primeira música (pelo `/play` ou pelo botão abaixo), Lucky publica nesse canal de texto um recap dominical das faixas e artistas mais tocados no servidor, se puder postar nele. Um administrador pode desligar pelo botão no recap ou com `/recap off`.",
-            "playButton": "▶ Ouvir Agora"
+            "title": "🎵 O Lucky está pronto pra tocar",
+            "description": "Entre em um canal de voz e clique em **Ouvir Agora**, ou use `/play` com o nome de uma música ou um link do Spotify.\n\nQuando a fila acaba, o Lucky continua com músicas parecidas. Com `/247` ele fica no canal de voz entre uma sessão e outra.\n\nDepois da primeira música, o Lucky publica aos domingos, no canal de texto onde ela foi pedida, um resumo das faixas e artistas mais tocados no servidor, se puder postar nele. Um administrador pode desligar pelo botão no resumo ou com `/recap off`.",
+            "playButton": "▶ Ouvir Agora",
+            "reminderTitle": "🎧 O Lucky ainda não tocou nada por aqui",
+            "reminderDescription": "Leva dez segundos: entre em um canal de voz e clique em **Ouvir Agora**, ou use `/play` com o nome de uma música ou um link do Spotify.\n\nEste é o único lembrete que o Lucky manda."
         },
         "station": {
             "genres": {
@@ -93,7 +101,10 @@
             "more_one": "…e mais {{count}} música",
             "more_other": "…e mais {{count}} músicas",
             "footer_one": "{{count}} música na fila • Duração total {{duration}}",
-            "footer_other": "{{count}} músicas na fila • Duração total {{duration}}"
+            "footer_other": "{{count}} músicas na fila • Duração total {{duration}}",
+            "dupesRemoved_one": "🧹 {{count}} música repetida saiu da fila.",
+            "dupesRemoved_other": "🧹 {{count}} músicas repetidas saíram da fila.",
+            "noDupes": "A fila não tem músicas repetidas."
         },
         "recap": {
             "title": "A semana musical do seu servidor",
@@ -112,6 +123,7 @@
             "enabled": "📅 O resumo semanal vai sair em <#{{channel}}> todo domingo às 18:00 UTC.",
             "disabled": "🔕 Resumo semanal desligado.",
             "offButton": "Desligar resumo semanal",
+            "feedbackButton": "O que falta?",
             "inviteButton": "Adicionar o Lucky ao seu servidor",
             "offHint": "Administradores podem desligar pelo botão abaixo ou com /recap off",
             "alreadyOff": "O resumo semanal já está desligado.",
@@ -128,9 +140,29 @@
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 ativado. Vou ficar no canal de voz quando a fila acabar ou todos saírem, e pauso enquanto o canal estiver vazio.",
+            "enabledIdle": "Ainda não tem nada tocando: entre num canal de voz e use `/play` com uma música ou um link do Spotify para começar.",
             "disabled": "Modo 24/7 desativado. Volto a sair do canal de voz quando a fila acabar ou o canal esvaziar.",
             "needManageGuild": "Você precisa da permissão **Gerenciar servidor** para mudar o modo 24/7.",
             "failed": "❌ Não consegui atualizar o modo 24/7. Tente de novo em instantes."
+        },
+        "liked": {
+            "saved": "❤️ **{{title}}** foi salva nas suas curtidas. `/liked play` toca elas em qualquer servidor.",
+            "already": "**{{title}}** já está nas suas curtidas.",
+            "full": "Suas curtidas estão cheias ({{max}}). Remova uma com `/liked remove` antes.",
+            "failed": "❌ Não consegui salvar essa música. Tente de novo daqui a pouco.",
+            "nothingPlaying": "Não tem nada tocando pra curtir. Comece uma música com `/play`.",
+            "empty": "Você ainda não curtiu nenhuma música. Use `/like` enquanto uma estiver tocando.",
+            "listTitle": "❤️ Suas curtidas ({{count}})",
+            "listMore": "e mais {{count}}",
+            "removed": "**{{title}}** saiu das suas curtidas.",
+            "notFound": "Essa música não está nas suas curtidas.",
+            "queued_one": "❤️ {{count}} das suas curtidas entrou na fila.",
+            "queued_other": "❤️ {{count}} das suas curtidas entraram na fila.",
+            "queuedSkipped_one": "{{count}} não foi encontrada agora.",
+            "queuedSkipped_other": "{{count}} não foram encontradas agora.",
+            "noneQueued": "Não encontrei nenhuma das suas curtidas agora. Tente de novo daqui a pouco.",
+            "connectFailed": "❌ Não consegui entrar no seu canal de voz.",
+            "unavailable": "❌ Não consegui ler suas curtidas. Tente de novo daqui a pouco."
         },
         "thumbs": {
             "liked": "👍 **{{title}}** foi para as suas curtidas. O autoplay puxa músicas assim nas que você coloca.",
@@ -176,7 +208,17 @@
             "statusRestarting": "⏮️ Reiniciando a faixa",
             "statusReplayed": "🔄 Reproduzida de novo",
             "statusSeeked": "⏩ Avançou para {{time}}",
-            "statusJumped": "🎯 Tocando agora (posição {{position}})"
+            "statusJumped": "🎯 Tocando agora (posição {{position}})",
+            "statusForwarded": "⏩ Avançou para {{time}}",
+            "statusRewound": "⏪ Voltou para {{time}}",
+            "forwardPastEnd": "Isso passa do fim da música. Use `/skip` pra ir pra próxima.",
+            "seekUnsupported": "Não dá pra avançar ou voltar nesta faixa."
+        },
+        "adminPrompt": {
+            "title": "Uma pergunta pra quem administra",
+            "description": "Você administra este servidor, então a pergunta é pra você: o que falta pro Lucky ser o bot de música daqui?\n\nA resposta vai direto pro desenvolvedor. O Lucky pergunta isso no máximo uma vez por mês.",
+            "feedbackButton": "O que falta?",
+            "supportButton": "Servidor de suporte"
         }
     }
 }

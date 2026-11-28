@@ -228,3 +228,39 @@ describe('buildCommandTrackEmbed', () => {
         expect(embed.data.footer).toBeUndefined()
     })
 })
+
+describe('buildTrackEmbed title (Discord rejects empty or >256 titles)', () => {
+    it('falls back when the title is empty, as a restored track can be', () => {
+        const embed = buildTrackEmbed(
+            { title: '', author: '', url: 'https://youtu.be/abc' },
+            'playing',
+            fakeUser,
+        )
+        expect(embed.data.title).toBe('Unknown Track')
+        expect(embed.data.description).toBe('by **Unknown artist**')
+    })
+
+    it('falls back when the title is only whitespace', () => {
+        const embed = buildTrackEmbed({ title: '   ' }, 'playing')
+        expect(embed.data.title).toBe('Unknown Track')
+    })
+
+    it('cuts a title longer than 256 characters', () => {
+        const embed = buildTrackEmbed({ title: 'a'.repeat(300) }, 'playing')
+        expect(embed.data.title).toBe(`${'a'.repeat(255)}\u2026`)
+    })
+
+    it('does not cut an emoji in half or leave a lone backslash', () => {
+        const emoji = buildTrackEmbed(
+            { title: `${'a'.repeat(254)}\u{1F3B5}tail` },
+            'playing',
+        )
+        expect(emoji.data.title).toBe(`${'a'.repeat(254)}\u2026`)
+
+        const escaped = buildTrackEmbed(
+            { title: `${'a'.repeat(254)}\\[Live]` },
+            'playing',
+        )
+        expect(escaped.data.title).toBe(`${'a'.repeat(254)}\u2026`)
+    })
+})
