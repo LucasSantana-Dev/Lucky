@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.81.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.80.0...v2.81.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** add /control to bring the player panel to the current channel ([#3401](https://github.com/LucasSantana-Dev/Lucky/issues/3401)) ([eb96437](https://github.com/LucasSantana-Dev/Lucky/commit/eb96437bdba155ab32719dbff6d77f560e838671))
+
+
+### Bug Fixes
+
+* **bot:** count /search as music use for the admin feedback prompt ([#3399](https://github.com/LucasSantana-Dev/Lucky/issues/3399)) ([02f4f15](https://github.com/LucasSantana-Dev/Lucky/commit/02f4f15f133485575388ab5978580d78a29a96ee))
+* **recap:** add up the uploads of one song before ranking ([#3402](https://github.com/LucasSantana-Dev/Lucky/issues/3402)) ([06da5ba](https://github.com/LucasSantana-Dev/Lucky/commit/06da5ba9b9ee9c25c01d47a70c5047a326fc270d))
+
 ## [2.80.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.79.0...v2.80.0) (2026-11-28)
 
 
