@@ -467,44 +467,79 @@ export function sendNowPlayingEmbed(
 
 export type MovePanelResult = 'posted' | 'no_track' | 'no_access'
 
+function panelChannel(
+    queue: GuildQueue,
+    known: QueueMetadata['channel'],
+    channelId: string,
+): NonNullable<QueueMetadata['channel']> | undefined {
+    if (known?.id === channelId) return known
+    return queue.guild.channels.cache.get(channelId) as
+        NonNullable<QueueMetadata['channel']> | undefined
+}
+
 /**
  * `/control`: brings the live now-playing panel to the bottom of `channel`.
- * The old panel keeps its embed and loses its buttons, so there is still one
- * set of controls, and later tracks update the panel here, because the
- * queue's music channel becomes `channel`. Runs in the same per-guild chain
- * as track updates, so a track change cannot post a second panel meanwhile.
+ * The new panel is posted first; only then does the old one lose its
+ * buttons (it keeps its embed) and the queue's music channel become
+ * `channel`, so later tracks update the panel here. When the post fails,
+ * the old panel and channel stay as they were. Runs in the same per-guild
+ * chain as track updates, so a track change cannot post a second panel
+ * meanwhile, and the autoplay flag is read from the track it renders.
  */
 export function moveNowPlayingPanel(
     queue: GuildQueue,
     channel: NonNullable<QueueMetadata['channel']>,
-    isAutoplay: boolean,
+    isAutoplay: (track: Track) => boolean,
 ): Promise<MovePanelResult> {
     const guildId = queue.guild.id
     return enqueueForGuild(guildId, async () => {
         const track = queue.currentTrack
         if (!track) return 'no_track'
         const metadata = (queue.metadata ?? {}) as QueueMetadata
+        if (!queue.metadata) queue.setMetadata(metadata)
         const previous = getSongInfoMessage(guildId)
+        const previousChannel = metadata.channel
+        const restore = () => {
+            metadata.channel = previousChannel
+            if (previous) {
+                registerNowPlayingMessage(
+                    guildId,
+                    previous.messageId,
+                    previous.channelId,
+                    previous.trackUrl,
+                )
+            }
+        }
+
+        metadata.channel = channel
+        deleteSongInfoMessage(guildId)
+        // Asked for here on purpose: try again even if an earlier post failed.
+        unwritableChannels.delete(unwritableKey(guildId, channel.id))
+        try {
+            // /control answers the caller itself, so no DM to the requester.
+            await sendNowPlayingEmbedNow(queue, track, isAutoplay(track), false)
+        } catch (error) {
+            restore()
+            throw error
+        }
+        if (getSongInfoMessage(guildId)?.channelId !== channel.id) {
+            restore()
+            return 'no_access'
+        }
+
         if (previous) {
-            const oldChannel =
-                metadata.channel?.id === previous.channelId
-                    ? metadata.channel
-                    : (queue.guild.channels.cache.get(previous.channelId) as
-                          NonNullable<QueueMetadata['channel']> | undefined)
+            const oldChannel = panelChannel(
+                queue,
+                previousChannel,
+                previous.channelId,
+            )
+            // If this fails the old buttons stay; they act on the same queue,
+            // so they still work, they are just a second copy.
             if (oldChannel) {
                 await removeButtonsQuietly(oldChannel, previous.messageId)
             }
-            deleteSongInfoMessage(guildId)
         }
-        metadata.channel = channel
-        if (!queue.metadata) queue.setMetadata(metadata)
-        // Asked for here on purpose: try again even if an earlier post failed.
-        unwritableChannels.delete(unwritableKey(guildId, channel.id))
-        // /control answers the caller itself, so no DM to the requester.
-        await sendNowPlayingEmbedNow(queue, track, isAutoplay, false)
-        return getSongInfoMessage(guildId)?.channelId === channel.id
-            ? 'posted'
-            : 'no_access'
+        return 'posted'
     })
 }
 

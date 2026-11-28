@@ -1,5 +1,6 @@
 const requireGuildMock = jest.fn()
 const requireCurrentTrackMock = jest.fn()
+const requireSameVoiceChannelMock = jest.fn()
 const interactionReplyMock = jest.fn()
 const resolveGuildQueueMock = jest.fn()
 const moveNowPlayingPanelMock = jest.fn()
@@ -7,6 +8,8 @@ const moveNowPlayingPanelMock = jest.fn()
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireGuild: (...a: unknown[]) => requireGuildMock(...a),
     requireCurrentTrack: (...a: unknown[]) => requireCurrentTrackMock(...a),
+    requireSameVoiceChannel: (...a: unknown[]) =>
+        requireSameVoiceChannelMock(...a),
 }))
 jest.mock('../../../utils/general/interactionReply', () => ({
     interactionReply: (...a: unknown[]) => interactionReplyMock(...a),
@@ -51,6 +54,7 @@ describe('/control command', () => {
         jest.clearAllMocks()
         requireGuildMock.mockResolvedValue(true)
         requireCurrentTrackMock.mockResolvedValue(true)
+        requireSameVoiceChannelMock.mockResolvedValue(true)
         resolveGuildQueueMock.mockReturnValue({ queue })
         moveNowPlayingPanelMock.mockResolvedValue('posted')
     })
@@ -71,8 +75,13 @@ describe('/control command', () => {
         expect(moveNowPlayingPanelMock).toHaveBeenCalledWith(
             queue,
             textChannel,
-            true,
+            expect.any(Function),
         )
+        const isAutoplay = moveNowPlayingPanelMock.mock.calls[0][2] as (
+            track: unknown,
+        ) => boolean
+        expect(isAutoplay({ auto: true })).toBe(true)
+        expect(isAutoplay({ auto: false })).toBe(false)
         expect(replied()).toEqual({
             content: 'music.control.posted',
             ephemeral: true,
@@ -87,7 +96,34 @@ describe('/control command', () => {
             interaction: interaction(),
         } as any)
 
-        expect(replied().content).toBe('music.control.noAccess')
+        expect(replied()).toEqual({
+            content: 'music.control.noAccess',
+            ephemeral: true,
+        })
+    })
+
+    it('says nothing is playing when the track ended meanwhile', async () => {
+        moveNowPlayingPanelMock.mockResolvedValue('no_track')
+
+        await controlCommand.execute({
+            client,
+            interaction: interaction(),
+        } as any)
+
+        expect(replied()).toEqual({
+            content: 'music.control.nothingPlaying',
+            ephemeral: true,
+        })
+    })
+
+    it('stops for a member outside the voice channel', async () => {
+        requireSameVoiceChannelMock.mockResolvedValue(false)
+        const i = interaction()
+
+        await controlCommand.execute({ client, interaction: i } as any)
+
+        expect(i.deferReply).not.toHaveBeenCalled()
+        expect(moveNowPlayingPanelMock).not.toHaveBeenCalled()
     })
 
     it('stops when nothing is playing', async () => {
@@ -125,6 +161,9 @@ describe('/control command', () => {
             interaction: interaction(),
         } as any)
 
-        expect(replied().content).toBe('music.control.failed')
+        expect(replied()).toEqual({
+            content: 'music.control.failed',
+            ephemeral: true,
+        })
     })
 })

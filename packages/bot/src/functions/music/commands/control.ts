@@ -8,6 +8,7 @@ import { interactionReply } from '../../../utils/general/interactionReply'
 import {
     requireCurrentTrack,
     requireGuild,
+    requireSameVoiceChannel,
 } from '../../../utils/command/commandValidations'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
@@ -18,8 +19,10 @@ const PANEL_CHANNEL_TYPES = new Set<ChannelType>([
     ChannelType.GuildText,
     ChannelType.GuildAnnouncement,
     ChannelType.GuildVoice,
+    ChannelType.GuildStageVoice,
     ChannelType.PublicThread,
     ChannelType.PrivateThread,
+    ChannelType.AnnouncementThread,
 ])
 
 export default new Command({
@@ -30,8 +33,13 @@ export default new Command({
     execute: async ({ client, interaction }: CommandExecuteParams) => {
         if (!(await requireGuild(interaction))) return
         const { queue } = resolveGuildQueue(client, interaction.guildId ?? '')
+        // It moves where the panel lives, like other queue-changing commands.
+        if (!(await requireSameVoiceChannel(queue, interaction))) return
         if (!(await requireCurrentTrack(queue, interaction)) || !queue) return
 
+        // Before the translator, which can hit the database: fetching,
+        // editing and posting can pass Discord's 3 s reply window.
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral })
         const t = await translatorForInteraction(interaction)
         const channel = interaction.channel
         if (!channel || !PANEL_CHANNEL_TYPES.has(channel.type)) {
@@ -45,14 +53,11 @@ export default new Command({
             return
         }
 
-        // Fetching, editing and posting can pass Discord's 3 s reply window.
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral })
-        const track = queue.currentTrack
         try {
             const result = await moveNowPlayingPanel(
                 queue,
                 channel as NonNullable<QueueMetadata['channel']>,
-                track ? isAutoplayTrack(track, client.user?.id) : false,
+                (track) => isAutoplayTrack(track, client.user?.id),
             )
             infoLog({
                 message: 'control: panel moved',

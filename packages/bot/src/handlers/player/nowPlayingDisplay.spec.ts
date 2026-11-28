@@ -880,7 +880,11 @@ describe('nowPlayingDisplay', () => {
             const target = otherChannel(jest.fn().mockResolvedValue(fresh))
 
             await expect(
-                moveNowPlayingPanel(mockQueue as GuildQueue, target, false),
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
             ).resolves.toBe('posted')
 
             expect(old.edit).toHaveBeenCalledWith({ components: [] })
@@ -914,9 +918,73 @@ describe('nowPlayingDisplay', () => {
             )
 
             await expect(
-                moveNowPlayingPanel(mockQueue as GuildQueue, target, false),
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
             ).resolves.toBe('no_access')
             expect(dm).not.toHaveBeenCalled()
+        })
+
+        it('keeps the old panel and channel when the new post fails', async () => {
+            mockGuild.id = 'guild-move-keep'
+            const old = {
+                id: 'kept-panel',
+                edit: jest.fn().mockResolvedValue(undefined),
+                react: jest.fn().mockResolvedValue(undefined),
+            }
+            ;(mockChannel.send as jest.Mock).mockResolvedValueOnce(old)
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+            const target = otherChannel(
+                jest.fn().mockRejectedValue(
+                    Object.assign(new Error('Missing Access'), {
+                        code: 50001,
+                    }),
+                ),
+            )
+
+            await expect(
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
+            ).resolves.toBe('no_access')
+
+            expect(old.edit).not.toHaveBeenCalled()
+            expect(getSongInfoMessage('guild-move-keep')).toEqual(
+                expect.objectContaining({
+                    messageId: 'kept-panel',
+                    channelId: 'channel-456',
+                }),
+            )
+            expect(
+                (mockQueue.metadata as { channel: TextChannel }).channel,
+            ).toBe(mockChannel)
+        })
+
+        it('reads the autoplay flag from the track it renders', async () => {
+            mockGuild.id = 'guild-move-flag'
+            const isAutoplay = jest.fn(() => true)
+            const target = otherChannel(
+                jest.fn().mockResolvedValue({
+                    id: 'flag-panel',
+                    react: jest.fn().mockResolvedValue(undefined),
+                }),
+            )
+
+            await moveNowPlayingPanel(
+                mockQueue as GuildQueue,
+                target,
+                isAutoplay,
+            )
+
+            expect(isAutoplay).toHaveBeenCalledWith(mockTrack)
         })
 
         it('tries again in a channel that failed before, because it was asked for', async () => {
@@ -932,9 +1000,17 @@ describe('nowPlayingDisplay', () => {
                 })
             const target = otherChannel(send)
 
-            await moveNowPlayingPanel(mockQueue as GuildQueue, target, false)
+            await moveNowPlayingPanel(
+                mockQueue as GuildQueue,
+                target,
+                () => false,
+            )
             await expect(
-                moveNowPlayingPanel(mockQueue as GuildQueue, target, false),
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
             ).resolves.toBe('posted')
             expect(send).toHaveBeenCalledTimes(2)
         })
@@ -945,7 +1021,11 @@ describe('nowPlayingDisplay', () => {
             const target = otherChannel(jest.fn())
 
             await expect(
-                moveNowPlayingPanel(mockQueue as GuildQueue, target, false),
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
             ).resolves.toBe('no_track')
             expect(target.send).not.toHaveBeenCalled()
         })
