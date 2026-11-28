@@ -6,6 +6,7 @@ import {
     FADE_TICK_MS,
     fadeFactor,
     isTransitionFadeEnabled,
+    reapplyTransitionFade,
     startTransitionFade,
     stopTransitionFade,
 } from './transitionFade'
@@ -102,6 +103,50 @@ describe('transitionFade', () => {
         jest.advanceTimersByTime(FADE_TICK_MS * 3)
 
         expect(setVolume).toHaveBeenCalledTimes(1)
+        expect(jest.getTimerCount()).toBe(0)
+    })
+
+    it('stops once the queue is deleted', () => {
+        const { queue, setVolume } = fakeQueue()
+        startTransitionFade(queue as never)
+        queue.deleted = true
+
+        jest.advanceTimersByTime(FADE_TICK_MS * 3)
+
+        expect(setVolume).toHaveBeenCalledTimes(1)
+        expect(jest.getTimerCount()).toBe(0)
+    })
+
+    it('replaces the previous ramp when the next track starts', () => {
+        const first = fakeQueue()
+        const second = fakeQueue()
+        startTransitionFade(first.queue as never)
+        startTransitionFade(second.queue as never)
+
+        jest.advanceTimersByTime(FADE_TICK_MS)
+
+        expect(jest.getTimerCount()).toBe(1)
+        expect(first.setVolume).toHaveBeenCalledTimes(1)
+        expect(second.setVolume).toHaveBeenCalledTimes(2)
+    })
+
+    it('applies a /volume change mid-fade at once', () => {
+        const { queue, setVolume, state } = fakeQueue()
+        startTransitionFade(queue as never)
+        state.current = FADE_IN_MS / 2
+        queue.filters._lastFiltersCache.volume = 100
+
+        reapplyTransitionFade(queue as never)
+
+        expect(setVolume).toHaveBeenLastCalledWith(50)
+    })
+
+    it('leaves the volume alone without a running fade', () => {
+        const { queue, setVolume } = fakeQueue()
+
+        reapplyTransitionFade(queue as never)
+
+        expect(setVolume).not.toHaveBeenCalled()
     })
 
     it('does nothing for a guild that is not listed', () => {

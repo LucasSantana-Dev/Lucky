@@ -73,6 +73,20 @@ export function stopTransitionFade(guildId: string): void {
     ticks.delete(guildId)
 }
 
+/**
+ * Re-applies the current fade at once, for a /volume change mid-fade: the
+ * volume it just set is the full level, which would otherwise play until
+ * the next tick.
+ */
+export function reapplyTransitionFade(queue: GuildQueue): void {
+    if (!ticks.has(queue.guild.id)) return
+    try {
+        applyFade(queue as unknown as FadeQueue)
+    } catch (error) {
+        debugLog({ message: 'transition fade reapply failed', error })
+    }
+}
+
 /** Call on every track start; it replaces the previous track's ramp. */
 export function startTransitionFade(queue: GuildQueue): void {
     const guildId = queue.guild.id

@@ -88,7 +88,6 @@ export const setupTrackHandlers = ({
         clearIdleTimer(queue.guild.id)
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
-        startTransitionFade(queue)
         await handlePlayerStart(queue, track, client)
         // After handlePlayerStart: it can replenish an empty autoplay queue,
         // and the prefetch peeks at the next track. The prefetch never throws,
@@ -256,6 +255,13 @@ const handlePlayerStart = async (
         )
         if (queue.node.volume !== constants.VOLUME)
             queue.node.setVolume(constants.VOLUME)
+        // After the reset above, which would otherwise overwrite the fade's
+        // silent start. A fade failure must not skip the bookkeeping below.
+        try {
+            startTransitionFade(queue)
+        } catch (error) {
+            errorLog({ message: 'Error starting transition fade:', error })
+        }
 
         const isAutoplay = isAutoplayTrack(track, client.user?.id)
         if (!isAutoplay) {
