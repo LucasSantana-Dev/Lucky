@@ -203,7 +203,10 @@ export class TrackHistoryService {
     async clearHistory(guildId: string): Promise<boolean> {
         try {
             const prisma = getPrismaClient()
+            // The archived recap weeks are stats built from this history, so
+            // clearing it removes them too.
             await prisma.trackHistory.deleteMany({ where: { guildId } })
+            await prisma.recapWeek.deleteMany({ where: { guildId } })
             this.clearRecentlyPlayed(guildId)
             infoLog({ message: `Cleared track history for guild ${guildId}` })
             return true

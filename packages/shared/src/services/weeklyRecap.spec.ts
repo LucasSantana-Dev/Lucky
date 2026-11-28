@@ -375,6 +375,54 @@ describe('getWeeklyRecap with an identity', () => {
     })
 })
 
+describe('getWeeklyRecap with a longer top list', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('keeps as many entries as asked for, for the weekly archive', async () => {
+        emptyTotals()
+        const rows = Array.from({ length: 12 }, (_, i) => ({
+            title: `T${String(i).padStart(2, '0')}`,
+            author: 'X',
+            _count: { _all: 1 },
+        }))
+        mockGroupBy.mockResolvedValueOnce(rows).mockResolvedValueOnce([])
+
+        const recap = await getWeeklyRecap(GUILD, FROM, TO, identity, 10)
+
+        expect(recap.topTracks).toHaveLength(10)
+    })
+
+    it('asks SQL for that many rows when nothing is merged', async () => {
+        emptyTotals()
+        mockGroupBy.mockResolvedValue([])
+
+        await getWeeklyRecap(GUILD, FROM, TO, undefined, 10)
+
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
+        for (const call of mockGroupBy.mock.calls) {
+            expect(call[0].take).toBe(10)
+        }
+    })
+
+    it.each([
+        [-3, 1],
+        [0, 1],
+        [2.7, 2],
+    ])('clamps a top list size of %p to %p', async (asked, used) => {
+        emptyTotals()
+        mockGroupBy.mockResolvedValue([])
+
+        await getWeeklyRecap(GUILD, FROM, TO, undefined, asked)
+
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
+        for (const call of mockGroupBy.mock.calls) {
+            expect(call[0].take).toBe(used)
+        }
+    })
+})
+
 describe('getRecapCardTracks with an identity', () => {
     beforeEach(() => {
         jest.clearAllMocks()

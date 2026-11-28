@@ -110,7 +110,11 @@ export async function getWeeklyRecap(
     from: Date,
     to: Date,
     identity?: RecapIdentity,
+    /** Entries per top list: 5 for the post, more for the weekly archive. */
+    topN: number = TOP_N,
 ): Promise<RecapPayload> {
+    // A negative take reads from the end of the ordering: keep it 1 or more.
+    topN = Math.max(1, Math.floor(topN))
     const prisma = getPrismaClient()
     const where = { guildId, playedAt: { gte: from, lt: to } }
     // Totals count every start; the top lists rank only what was not skipped,
@@ -134,19 +138,19 @@ export async function getWeeklyRecap(
                 { title: 'asc' },
                 { author: 'asc' },
             ],
-            take: groupTake(identity, TOP_N),
+            take: groupTake(identity, topN),
         }),
         prisma.trackHistory.groupBy({
             by: ['author'],
             where: listened,
             _count: { _all: true },
             orderBy: [{ _count: { author: 'desc' } }, { author: 'asc' }],
-            take: groupTake(identity, TOP_N),
+            take: groupTake(identity, topN),
         }),
     ])
 
     const topTracks = identity
-        ? mergeTracks(tracks, identity, TOP_N).map((entry) => ({
+        ? mergeTracks(tracks, identity, topN).map((entry) => ({
               ...entry.label,
               plays: entry.plays,
           }))
@@ -163,7 +167,7 @@ export async function getWeeklyRecap(
                   return { key, label: name }
               },
               (name) => name,
-              TOP_N,
+              topN,
           ).map((entry) => ({ name: entry.label, plays: entry.plays }))
         : artists.map((a) => ({ name: a.author, plays: a._count._all }))
 

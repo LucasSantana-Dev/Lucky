@@ -159,6 +159,13 @@ describe('DatabaseService.purgeDepartedGuildData', () => {
         expect(second.getData()).toEqual({ guilds: 1, deleted: {} })
     })
 
+    it('purges the archived recap weeks with the rest of the guild data', () => {
+        expect(GUILD_PURGE_TARGETS).toContainEqual({
+            table: 'recap_weeks',
+            model: 'recapWeek',
+        })
+    })
+
     it('never deletes the guilds row or analytics tables', () => {
         const purged = GUILD_PURGE_TARGETS.map((t) => t.table)
         for (const kept of [
