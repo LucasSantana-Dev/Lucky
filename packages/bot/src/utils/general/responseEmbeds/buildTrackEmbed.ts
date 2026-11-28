@@ -64,9 +64,14 @@ const EMBED_TITLE_LIMIT = 256
 
 function embedTitle(title: string | undefined): string {
     const text = title?.trim() || 'Unknown Track'
-    return text.length > EMBED_TITLE_LIMIT
-        ? `${text.slice(0, EMBED_TITLE_LIMIT - 1)}\u2026`
-        : text
+    if (text.length <= EMBED_TITLE_LIMIT) return text
+    // Track titles arrive markdown-escaped: never leave a lone backslash
+    // before the ellipsis, nor half of an emoji's surrogate pair.
+    const cut = text
+        .slice(0, EMBED_TITLE_LIMIT - 1)
+        .replace(/[\uD800-\uDBFF]$/, '')
+        .replace(/\\+$/, '')
+    return `${cut}\u2026`
 }
 
 export function buildTrackEmbed(

@@ -247,7 +247,20 @@ describe('buildTrackEmbed title (Discord rejects empty or >256 titles)', () => {
 
     it('cuts a title longer than 256 characters', () => {
         const embed = buildTrackEmbed({ title: 'a'.repeat(300) }, 'playing')
-        expect(embed.data.title).toHaveLength(256)
-        expect(embed.data.title?.endsWith('…')).toBe(true)
+        expect(embed.data.title).toBe(`${'a'.repeat(255)}\u2026`)
+    })
+
+    it('does not cut an emoji in half or leave a lone backslash', () => {
+        const emoji = buildTrackEmbed(
+            { title: `${'a'.repeat(254)}\u{1F3B5}tail` },
+            'playing',
+        )
+        expect(emoji.data.title).toBe(`${'a'.repeat(254)}\u2026`)
+
+        const escaped = buildTrackEmbed(
+            { title: `${'a'.repeat(254)}\\[Live]` },
+            'playing',
+        )
+        expect(escaped.data.title).toBe(`${'a'.repeat(254)}\u2026`)
     })
 })
