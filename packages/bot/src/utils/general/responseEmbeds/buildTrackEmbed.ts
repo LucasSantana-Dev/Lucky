@@ -59,6 +59,21 @@ export type TrackEmbedOptions = {
     progressBar?: string | null
 }
 
+/** Discord rejects an embed title that is empty or over 256 characters. */
+const EMBED_TITLE_LIMIT = 256
+
+function embedTitle(title: string | undefined): string {
+    const text = title?.trim() || 'Unknown Track'
+    if (text.length <= EMBED_TITLE_LIMIT) return text
+    // Track titles arrive markdown-escaped: never leave a lone backslash
+    // before the ellipsis, nor half of an emoji's surrogate pair.
+    const cut = text
+        .slice(0, EMBED_TITLE_LIMIT - 1)
+        .replace(/[\uD800-\uDBFF]$/, '')
+        .replace(/\\+$/, '')
+    return `${cut}\u2026`
+}
+
 export function buildTrackEmbed(
     track: TrackData,
     kind: TrackEmbedKind,
@@ -83,9 +98,9 @@ export function buildTrackEmbed(
 
     if (track.thumbnail) embed.setThumbnail(track.thumbnail)
 
-    embed.setTitle(track.title ?? 'Unknown Track')
+    embed.setTitle(embedTitle(track.title))
     if (track.url) embed.setURL(track.url)
-    embed.setDescription(`by **${track.author ?? 'Unknown artist'}**`)
+    embed.setDescription(`by **${track.author?.trim() || 'Unknown artist'}**`)
 
     const fields: { name: string; value: string; inline: boolean }[] = []
     if (track.duration && track.duration !== '0:00') {

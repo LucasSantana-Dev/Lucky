@@ -189,6 +189,22 @@ function playbackState(
     return state
 }
 
+/**
+ * A restore looks a track up again by its URL, and the YouTube extractor can
+ * answer that lookup with an empty title and author when YouTube refuses the
+ * info request. The snapshot still has both, so fill them back in: an empty
+ * title broke /nowplaying (Discord rejects an empty embed title) and left a
+ * blank line in /queue.
+ */
+export function backfillTrackText(
+    track: Pick<Track, 'title' | 'author'>,
+    entry: Pick<SnapshotTrack, 'title' | 'author'>,
+): void {
+    if (!track.title?.trim() && entry.title?.trim()) track.title = entry.title
+    if (!track.author?.trim() && entry.author?.trim())
+        track.author = entry.author
+}
+
 function applySnapshotMetadata(
     track: Track,
     snapshotId: string,
@@ -687,6 +703,7 @@ export class MusicSessionSnapshotService {
                     }
                     const track = result.tracks[0]
                     if (!track) continue
+                    backfillTrackText(track as Track, entry)
 
                     applySnapshotMetadata(
                         track as Track,

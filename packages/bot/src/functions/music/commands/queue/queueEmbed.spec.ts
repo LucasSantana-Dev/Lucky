@@ -169,6 +169,19 @@ describe('queueEmbed', () => {
             )
         })
 
+        it('names a track that came back with an empty title instead of a blank link', async () => {
+            const queue = createQueue({
+                currentTrack: createTrack({ title: '' }),
+            })
+
+            await createQueueEmbed(queue as any, defaultOptions, 0, t)
+
+            expect(description()).toContain(
+                '[Unknown track](https://example.com/track)',
+            )
+            expect(description()).not.toContain('[](')
+        })
+
         it('says the queue is empty when nothing is up next', async () => {
             const queue = createQueue()
 
