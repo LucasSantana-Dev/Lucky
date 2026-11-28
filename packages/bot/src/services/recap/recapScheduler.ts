@@ -10,6 +10,7 @@ import {
     renderFallbackTotal,
 } from '../../utils/monitoring/prometheus'
 import { renderRecapCard } from './recapCard'
+import { recapIdentity } from './recapIdentity'
 import { buildRecapEmbed } from './recapEmbed'
 import { buildRecapOffRow } from '../../functions/music/recapOffButton'
 import type { RenderFailureReason } from './recapRenderClient'
@@ -216,7 +217,7 @@ export class RecapScheduler extends IntervalScheduler {
         const guildId = guild.id
         try {
             const { from, to } = comebackWindow(boundary)
-            const month = await getWeeklyRecap(guildId, from, to)
+            const month = await getWeeklyRecap(guildId, from, to, recapIdentity)
             if (month.plays < RECAP_MIN_PLAYS) return 'quiet'
             const now = this.clock()
             const since = new Date(now.getTime() - COMEBACK_WEEKS * WEEK_MS)
@@ -278,7 +279,7 @@ export class RecapScheduler extends IntervalScheduler {
             }
 
             const { from, to } = recapWindow(boundary)
-            const recap = await getWeeklyRecap(guildId, from, to)
+            const recap = await getWeeklyRecap(guildId, from, to, recapIdentity)
             // The card is built before the claim: a crash in the slow render
             // window then leaves the week unclaimed to retry, and a lost claim
             // only wastes the render. A render failure is never a send failure.
