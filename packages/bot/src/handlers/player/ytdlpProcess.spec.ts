@@ -1040,6 +1040,24 @@ describe('streamViaYtDlp – process lifecycle', () => {
         expect(stream.destroyed).toBe(true)
     })
 
+    it('does not kill a yt-dlp that finished before its transcoder exits', async () => {
+        const proc = makeFakeProc()
+        const stream = await startedStream(proc)
+        const transcoderProcess = new EventEmitter()
+        const transcoder = Object.assign(new PassThrough(), {
+            process: transcoderProcess,
+        })
+        stream.pipe(transcoder)
+        proc.emit('exit', 0)
+        proc.emit('close', 0)
+        proc.stdout.end()
+        await tick()
+        transcoderProcess.emit('exit', 0, null)
+        transcoder.destroy()
+        await tick()
+        expect(proc.kill).not.toHaveBeenCalled()
+    })
+
     it('kills yt-dlp when the reader it pipes into closes', async () => {
         const proc = makeFakeProc()
         const stream = await startedStream(proc)
