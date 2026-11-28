@@ -30,7 +30,8 @@
         },
         "thankYou": "Thanks for the feedback! Need to talk to us directly? Join the support server: {{url}}",
         "fixNoticePromise": "We'll let you know once a new version with the fix is out.",
-        "fixNotice": "Hi! A new version of Lucky (v{{version}}) is out with the fix for what you reported: \"{{excerpt}}\". Thanks for telling us!"
+        "fixNotice": "Hi! A new version of Lucky (v{{version}}) is out with the fix for what you reported: \"{{excerpt}}\". Thanks for telling us!",
+        "fixNoticeChannel": "A new version of Lucky (v{{version}}) is out with the fix for the issue you reported. Thanks for telling us!"
     },
     "music": {
         "common": {

@@ -14,7 +14,7 @@
             "whatHappenedLabel": "O que aconteceu?",
             "expectedLabel": "O que você esperava? (opcional)",
             "categoryLabel": "Categoria",
-            "notifyLabel": "Quer ser avisado quando for corrigido? (opcional)",
+            "notifyLabel": "Avisar quando for corrigido? (opcional)",
             "notifyYes": "Sim, me avise",
             "notifyNo": "Não precisa"
         },
@@ -30,7 +30,8 @@
         },
         "thankYou": "Obrigado pelo feedback! Precisa falar com a gente direto? Entre no servidor de suporte: {{url}}",
         "fixNoticePromise": "Vamos te avisar quando sair uma nova versão com a correção.",
-        "fixNotice": "Oi! Saiu uma nova versão do Lucky (v{{version}}) com a correção do que você relatou: \"{{excerpt}}\". Obrigado por avisar!"
+        "fixNotice": "Oi! Saiu uma nova versão do Lucky (v{{version}}) com a correção do que você relatou: \"{{excerpt}}\". Obrigado por avisar!",
+        "fixNoticeChannel": "Saiu uma nova versão do Lucky (v{{version}}) com a correção do que você relatou. Obrigado por avisar!"
     },
     "music": {
         "common": {

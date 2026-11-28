@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolveBotVersion, resetBotVersionCache } from './botVersion'
@@ -23,6 +23,28 @@ describe('resolveBotVersion', () => {
     it('reads the root package.json version', () => {
         inDirWith(JSON.stringify({ version: '2.79.0' }))
         expect(resolveBotVersion()).toBe('2.79.0')
+    })
+
+    it('reads the workspace root when started from a package directory', () => {
+        const root = mkdtempSync(join(tmpdir(), 'bot-version-root-'))
+        writeFileSync(
+            join(root, 'package.json'),
+            JSON.stringify({ version: '2.80.0', workspaces: ['packages/*'] }),
+        )
+        const pkgDir = join(root, 'packages', 'bot')
+        mkdirSync(pkgDir, { recursive: true })
+        writeFileSync(
+            join(pkgDir, 'package.json'),
+            JSON.stringify({ version: '2.17.0' }),
+        )
+        process.chdir(pkgDir)
+        resetBotVersionCache()
+        expect(resolveBotVersion()).toBe('2.80.0')
+    })
+
+    it('treats a padded 0.0.0 placeholder as unknown', () => {
+        inDirWith(JSON.stringify({ version: ' 0.0.0 ' }))
+        expect(resolveBotVersion()).toBeNull()
     })
 
     it('treats the 0.0.0 build placeholder as unknown', () => {

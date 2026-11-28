@@ -236,14 +236,14 @@ type FeedbackChannelPayload = {
 async function postFeedbackToChannel(
     client: ModalSubmitInteraction['client'],
     payload: FeedbackChannelPayload,
-): Promise<void> {
+): Promise<boolean> {
     const channelId = process.env.FEEDBACK_CHANNEL_ID
     if (!channelId) {
         warnLog({
             message:
                 'FEEDBACK_CHANNEL_ID not configured; skipping feedback channel post',
         })
-        return
+        return false
     }
 
     try {
@@ -253,7 +253,7 @@ async function postFeedbackToChannel(
                 message: 'Feedback channel unavailable',
                 data: { channelId },
             })
-            return
+            return false
         }
 
         const fields = [
@@ -311,8 +311,10 @@ async function postFeedbackToChannel(
                 : [],
             allowedMentions: { parse: [] },
         })
+        return true
     } catch (error) {
         warnLog({ message: 'Failed to post feedback to channel', error })
+        return false
     }
 }
 
@@ -413,13 +415,14 @@ function buildFeedbackContext(
 }
 
 /** The two delivery side effects: the durable row, then the (best-effort)
- * channel post. */
+ * channel post. Resolves to whether the report reached the feedback channel
+ * with its "Mark fixed" button (no button, no fix notice). */
 async function persistFeedback(
     modalSubmit: ModalSubmitInteraction,
     guildId: string,
     fields: ParsedFeedbackFields,
     feedbackContext: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
     const prisma = getPrismaClient()
     const created = (await prisma.userFeedback.create({
         data: {
@@ -437,7 +440,7 @@ async function persistFeedback(
         },
     })) as { id?: string } | null
 
-    await postFeedbackToChannel(modalSubmit.client, {
+    const posted = await postFeedbackToChannel(modalSubmit.client, {
         feedbackId: created?.id,
         wantsFixNotice: fields.wantsFixNotice,
         guildId,
@@ -445,6 +448,7 @@ async function persistFeedback(
         text: fields.text,
         context: feedbackContext,
     })
+    return posted && Boolean(created?.id)
 }
 
 /** Core submission path shared by both entry points: rate limit, persist,
@@ -475,12 +479,17 @@ export async function submitFeedback(
     }
 
     const feedbackContext = buildFeedbackContext(modalSubmit, context)
-    await persistFeedback(modalSubmit, guildId, fields, feedbackContext)
+    const posted = await persistFeedback(
+        modalSubmit,
+        guildId,
+        fields,
+        feedbackContext,
+    )
 
     const thankYou = t('feedback.thankYou', { url: SUPPORT_SERVER_INVITE_URL })
     await replyEphemeral(
         modalSubmit,
-        fields.wantsFixNotice
+        fields.wantsFixNotice && posted
             ? `${thankYou}\n${t('feedback.fixNoticePromise')}`
             : thankYou,
     )

@@ -2,6 +2,7 @@ import {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
+    RESTJSONErrorCodes,
     type ButtonInteraction,
     type Client,
 } from 'discord.js'
@@ -44,7 +45,7 @@ export function buildFeedbackFixedButtonRow(
     return new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
             .setCustomId(`${FEEDBACK_FIXED_BUTTON_PREFIX}${feedbackId}`)
-            .setLabel(options.label ?? 'Mark fixed (notify on next release)')
+            .setLabel(options.label ?? 'Mark fixed')
             .setStyle(
                 options.disabled ? ButtonStyle.Secondary : ButtonStyle.Success,
             )
@@ -152,17 +153,32 @@ function excerpt(text: string): string {
         : firstLine
 }
 
+/** Only "this user does not accept DMs from the bot" moves the notice to the
+ * origin channel. Any other failure (user gone, a transient Discord error) is
+ * logged as undeliverable: a public mention there would be noise. */
+function isDmClosedError(error: unknown): boolean {
+    return (
+        (error as { code?: unknown } | null)?.code ===
+        RESTJSONErrorCodes.CannotSendMessagesToThisUser
+    )
+}
+
+type NoticeMessages = { dm: string; channel: string }
+
 async function deliverNotice(
     client: Client,
     notice: PendingNotice,
-    message: string,
+    messages: NoticeMessages,
 ): Promise<'dm' | 'channel' | 'undeliverable'> {
     try {
         const user = await client.users.fetch(notice.notifyUserId)
-        await user.send({ content: message, allowedMentions: { parse: [] } })
+        await user.send({
+            content: messages.dm,
+            allowedMentions: { parse: [] },
+        })
         return 'dm'
-    } catch {
-        // DMs closed or user gone: fall back to the channel they wrote from.
+    } catch (error) {
+        if (!isDmClosedError(error)) return 'undeliverable'
     }
 
     if (!notice.notifyChannelId) return 'undeliverable'
@@ -171,8 +187,9 @@ async function deliverNotice(
             .fetch(notice.notifyChannelId)
             .catch(() => null)
         if (!channel || !channel.isSendable()) return 'undeliverable'
+        // No excerpt here: the report text stays private to its author.
         await channel.send({
-            content: `<@${notice.notifyUserId}> ${message}`,
+            content: `<@${notice.notifyUserId}> ${messages.channel}`,
             allowedMentions: { users: [notice.notifyUserId] },
         })
         return 'channel'
@@ -236,11 +253,13 @@ export async function notifyFixedFeedbackAuthors(
                 guildId: notice.guildId,
                 guild: client.guilds.cache.get(notice.guildId) ?? null,
             })
-            const message = t('feedback.fixNotice', {
-                version,
-                excerpt: excerpt(notice.text),
+            const via = await deliverNotice(client, notice, {
+                dm: t('feedback.fixNotice', {
+                    version,
+                    excerpt: excerpt(notice.text),
+                }),
+                channel: t('feedback.fixNoticeChannel', { version }),
             })
-            const via = await deliverNotice(client, notice, message)
             if (via === 'undeliverable') {
                 warnLog({
                     message: 'feedback fix notice: undeliverable',

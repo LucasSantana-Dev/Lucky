@@ -1496,8 +1496,10 @@ model GiveawayEntry {
 
 // User feedback pipeline (#2477): /feedback command + "Report this" button on
 // command errors, both funneling into this one table. No user id is stored by
-// design (the issue is explicit: nothing beyond what the user typed plus the
-// context below), so a row can never be used to identify who sent it.
+// default (the issue is explicit: nothing beyond what the user typed plus the
+// context below). The one exception is the fix-notice opt-in on the modal:
+// only then `notifyUserId`/`notifyChannelId` hold the author and the channel,
+// used once to tell them the fix shipped, and pruned with the row.
 // `context` carries whatever accompanies the submission: command name, Sentry
 // event id, guild member count, locale. Pruned after 180 days by the existing
 // DataRetentionScheduler (DatabaseService.cleanupOldData).

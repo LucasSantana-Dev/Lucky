@@ -34,14 +34,23 @@ import {
     parseFeedbackFixedCustomId,
 } from './feedbackFixNotice'
 
-function createClient(options: { dmFails?: boolean; channel?: unknown } = {}) {
-    const dmSend = jest
-        .fn()
-        .mockImplementation(() =>
-            options.dmFails
-                ? Promise.reject(new Error('Cannot send messages to this user'))
-                : Promise.resolve(undefined),
-        )
+function createClient(
+    options: { dmFails?: boolean | 'transient'; channel?: unknown } = {},
+) {
+    const dmSend = jest.fn().mockImplementation(() =>
+        options.dmFails
+            ? Promise.reject(
+                  options.dmFails === 'transient'
+                      ? Object.assign(new Error('Service unavailable'), {
+                            code: 0,
+                        })
+                      : Object.assign(
+                            new Error('Cannot send messages to this user'),
+                            { code: 50007 },
+                        ),
+              )
+            : Promise.resolve(undefined),
+    )
     const channelSend = jest.fn().mockResolvedValue(undefined)
     const channel =
         options.channel === undefined
@@ -175,17 +184,32 @@ describe('feedbackFixNotice', () => {
             expect(channelSend).not.toHaveBeenCalled()
         })
 
-        it('falls back to a mention in the origin channel when DMs are closed', async () => {
+        it('falls back to a mention in the origin channel when DMs are closed, without the report text', async () => {
             const { client, channelSend } = createClient({ dmFails: true })
 
             await notifyFixedFeedbackAuthors(client, { sendGapMs: 0 })
 
             expect(channelSend).toHaveBeenCalledWith({
                 content: expect.stringMatching(
-                    /^<@user-1> feedback\.fixNotice/,
+                    /^<@user-1> feedback\.fixNoticeChannel\|2\.79\.0/,
                 ),
                 allowedMentions: { users: ['user-1'] },
             })
+            const [[sendArgs]] = channelSend.mock.calls
+            expect(sendArgs.content).not.toContain('nowplaying')
+        })
+
+        it('does not post in the channel on a transient DM failure', async () => {
+            const { client, channelSend } = createClient({
+                dmFails: 'transient',
+            })
+
+            const sent = await notifyFixedFeedbackAuthors(client, {
+                sendGapMs: 0,
+            })
+
+            expect(sent).toBe(0)
+            expect(channelSend).not.toHaveBeenCalled()
         })
 
         it('logs and moves on when nothing can be delivered', async () => {

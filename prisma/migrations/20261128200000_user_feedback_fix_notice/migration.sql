@@ -20,3 +20,7 @@ ALTER TABLE "user_feedback" ADD COLUMN IF NOT EXISTS "notifiedVersion" TEXT;
 
 -- CreateIndex
 CREATE INDEX IF NOT EXISTS "user_feedback_status_idx" ON "user_feedback"("status");
+
+-- The table now can hold Discord user ids (opt-in): keep it out of the
+-- PostgREST/anon surface like every other table since the baseline.
+ALTER TABLE "public"."user_feedback" ENABLE ROW LEVEL SECURITY;

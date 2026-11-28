@@ -265,6 +265,7 @@ describe('feedbackService', () => {
         }
 
         it('stores the author and origin channel only when they opt in to the fix notice', async () => {
+            process.env.FEEDBACK_CHANNEL_ID = 'channel-123'
             const modalSubmit = optedInModalSubmit()
 
             await submitFeedback(modalSubmit, {}, t)
@@ -280,6 +281,19 @@ describe('feedbackService', () => {
                 content: expect.objectContaining({
                     content:
                         'thanks https://discord.gg/test-support\nfeedback.fixNoticePromise',
+                }),
+            })
+        })
+
+        it('does not promise a notice when the report never reached the feedback channel', async () => {
+            const modalSubmit = optedInModalSubmit()
+
+            await submitFeedback(modalSubmit, {}, t)
+
+            expect(mockInteractionReply).toHaveBeenCalledWith({
+                interaction: modalSubmit,
+                content: expect.objectContaining({
+                    content: 'thanks https://discord.gg/test-support',
                 }),
             })
         })
@@ -302,6 +316,7 @@ describe('feedbackService', () => {
 
             const [[createArgs]] = mockUserFeedbackCreate.mock.calls
             expect(createArgs.data).not.toHaveProperty('notifyUserId')
+            expect(createArgs.data).not.toHaveProperty('notifyChannelId')
         })
 
         it('adds the feedback id and a "Mark fixed" button to the channel post', async () => {
