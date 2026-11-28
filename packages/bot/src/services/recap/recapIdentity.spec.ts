@@ -23,6 +23,13 @@ describe('recapIdentity', () => {
         expect(a).toMatchObject({ title: '🔥', author: 'X' })
     })
 
+    it('does not merge one title by two authors that normalize to nothing', () => {
+        const a = recapIdentity.track('Song', '🔥')
+        const b = recapIdentity.track('Song', '💧')
+
+        expect(a.key).not.toBe(b.key)
+    })
+
     it('credits a featured track to the first artist', () => {
         const solo = recapIdentity.artist('Artist - Topic')
         const duo = recapIdentity.artist('Artist, Guest')

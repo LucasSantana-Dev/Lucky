@@ -324,14 +324,30 @@ describe('getWeeklyRecap with an identity', () => {
         ])
     })
 
-    it('reads past the top 5 so a split song can still climb', async () => {
+    it('reads every raw group, so a split song can climb into the top 5', async () => {
         emptyTotals()
-        mockGroupBy.mockResolvedValue([])
+        mockGroupBy
+            .mockResolvedValueOnce([
+                ...['A', 'B', 'C', 'D', 'E'].map((title) => ({
+                    title,
+                    author: 'X',
+                    _count: { _all: 3 },
+                })),
+                { title: 'Split', author: 'Y', _count: { _all: 2 } },
+                { title: 'Other', author: 'Z', _count: { _all: 2 } },
+                { title: 'Split', author: 'Y - Topic', _count: { _all: 2 } },
+            ])
+            .mockResolvedValueOnce([])
 
-        await getWeeklyRecap(GUILD, FROM, TO, identity)
+        const recap = await getWeeklyRecap(GUILD, FROM, TO, identity)
 
+        expect(recap.topTracks[0]).toEqual({
+            title: 'Split',
+            author: 'Y',
+            plays: 4,
+        })
         for (const call of mockGroupBy.mock.calls) {
-            expect(call[0].take).toBeGreaterThan(5)
+            expect(call[0].take).toBeUndefined()
         }
     })
 

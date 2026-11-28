@@ -3,11 +3,16 @@ import { getPrismaClient } from '../utils/database/prismaClient'
 const TOP_N = 5
 const CARD_TOP_N = 25
 /**
- * Raw title/author groups read when an identity merges them. A song split
- * across uploads can sit below the raw top 5 and still win once added up, so
- * the merge needs more than the top N; the tail past this adds nothing.
+ * How many raw groups to read. With an identity every group is read: a song
+ * split across uploads can sit far below the raw top N and still win once
+ * added up. Track history keeps 30 days, so a guild's groups stay bounded.
  */
-const MERGE_SCAN = 500
+function groupTake(
+    identity: RecapIdentity | undefined,
+    n: number,
+): number | undefined {
+    return identity ? undefined : n
+}
 
 /**
  * Says which stored rows are the same song or artist. History keeps the raw
@@ -129,14 +134,14 @@ export async function getWeeklyRecap(
                 { title: 'asc' },
                 { author: 'asc' },
             ],
-            take: identity ? MERGE_SCAN : TOP_N,
+            take: groupTake(identity, TOP_N),
         }),
         prisma.trackHistory.groupBy({
             by: ['author'],
             where: listened,
             _count: { _all: true },
             orderBy: [{ _count: { author: 'desc' } }, { author: 'asc' }],
-            take: identity ? MERGE_SCAN : TOP_N,
+            take: groupTake(identity, TOP_N),
         }),
     ])
 
@@ -207,7 +212,7 @@ export async function getRecapCardTracks(
             { title: 'asc' },
             { author: 'asc' },
         ],
-        take: identity ? MERGE_SCAN : CARD_TOP_N,
+        take: groupTake(identity, CARD_TOP_N),
     })
     if (rows.length === 0) return []
 
