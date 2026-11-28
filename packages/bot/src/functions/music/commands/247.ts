@@ -42,6 +42,22 @@ function canManageGuild(interaction: ChatInputCommandInteraction): boolean {
  * channel empties, instead of leaving. Playback still pauses in an empty
  * channel (discord-player's pauseOnEmpty), so it never streams to nobody.
  */
+// A queue kept alive by 24/7 after playback ended still exists, so look at
+// what it holds, not just whether it is there.
+function isPlaying(
+    queue:
+        | {
+              deleted?: boolean
+              currentTrack?: unknown
+              tracks?: { size?: number }
+          }
+        | null
+        | undefined,
+): boolean {
+    if (!queue || queue.deleted) return false
+    return Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0
+}
+
 export default new Command({
     data: new SlashCommandBuilder()
         .setName('247')
@@ -102,10 +118,10 @@ export default new Command({
                 message: `24/7 mode turned ${enabled ? 'on' : 'off'}`,
                 data: { guildId, liveQueue: Boolean(queue) },
             })
-            // 24/7 alone never joins a channel: a server that turns it on
+            // 24/7 alone never joins a channel: a guild that turns it on
             // before playing anything needs to be told how to start.
             const idleHint =
-                enabled && !queue
+                enabled && !isPlaying(queue)
                     ? `\n${t('music.stayConnected.enabledIdle')}`
                     : ''
             await reply(
