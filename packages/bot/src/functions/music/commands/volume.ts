@@ -17,6 +17,7 @@ import {
     requireSameVoiceChannel,
 } from '../../../utils/command/commandValidations'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
+import { reapplyTransitionFade } from '../../../handlers/player/transitionFade'
 
 /**
  * Validate volume value
@@ -62,6 +63,7 @@ async function setVolume(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
     queue.node.setVolume(value)
+    reapplyTransitionFade(queue)
     await interactionReply({
         interaction,
         content: {

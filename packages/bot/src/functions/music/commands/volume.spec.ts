@@ -40,6 +40,10 @@ jest.mock('../../../utils/general/embeds', () => ({
         createErrorEmbedMock(...args),
 }))
 
+const reapplyTransitionFadeMock = jest.fn()
+jest.mock('../../../handlers/player/transitionFade', () => ({
+    reapplyTransitionFade: (...a: unknown[]) => reapplyTransitionFadeMock(...a),
+}))
 jest.mock('../../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
 }))
@@ -155,6 +159,8 @@ describe('volume command', () => {
         } as any)
 
         expect(queue.node.setVolume).toHaveBeenCalledWith(80)
+        // A running fade picks the new level up at once.
+        expect(reapplyTransitionFadeMock).toHaveBeenCalledWith(queue)
         expect(createSuccessEmbedMock).toHaveBeenCalledWith(
             'Volume changed',
             expect.stringContaining('80%'),

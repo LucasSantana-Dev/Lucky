@@ -1,4 +1,5 @@
 import type { Track, GuildQueue } from 'discord-player'
+import { startTransitionFade, stopTransitionFade } from './transitionFade'
 import { QueueRepeatMode } from 'discord-player'
 import {
     infoLog,
@@ -128,6 +129,7 @@ export const setupTrackHandlers = ({
         markResumed(queue.guild.id, Date.now())
     })
     player.events.on('queueDelete', async (queue: GuildQueue) => {
+        stopTransitionFade(queue.guild.id)
         await handleQueueDelete(queue)
     })
 }
@@ -253,6 +255,13 @@ const handlePlayerStart = async (
         )
         if (queue.node.volume !== constants.VOLUME)
             queue.node.setVolume(constants.VOLUME)
+        // After the reset above, which would otherwise overwrite the fade's
+        // silent start. A fade failure must not skip the bookkeeping below.
+        try {
+            startTransitionFade(queue)
+        } catch (error) {
+            errorLog({ message: 'Error starting transition fade:', error })
+        }
 
         const isAutoplay = isAutoplayTrack(track, client.user?.id)
         if (!isAutoplay) {
