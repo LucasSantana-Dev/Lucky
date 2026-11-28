@@ -80,4 +80,20 @@ describe('scopeQueueEventLogs', () => {
         scopeQueueEventLogs(scoped)
         expect(emitter.on).toBe(patched)
     })
+
+    it('removes the wrapper when the original handler is turned off', () => {
+        const { emitter, scoped } = setup()
+        let calls = 0
+        const handler = () => {
+            calls += 1
+        }
+        scoped.events.on('playerSkip', handler)
+        expect(emitter.listenerCount('playerSkip')).toBe(1)
+
+        emitter.off('playerSkip', handler)
+
+        expect(emitter.listenerCount('playerSkip')).toBe(0)
+        emitter.emit('playerSkip', queueOf('g1'))
+        expect(calls).toBe(0)
+    })
 })

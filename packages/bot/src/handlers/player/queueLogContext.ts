@@ -26,17 +26,28 @@ function queueGuildId(arg: unknown): string | undefined {
  */
 const SCOPED = Symbol.for('lucky.queueLogContext.scoped')
 
+type Listener = (...args: unknown[]) => unknown
+type ScopableEvents = EventsLike & {
+    off?: (event: string, handler: Function) => unknown
+    removeListener?: (event: string, handler: Function) => unknown
+    [SCOPED]?: true
+}
+
 /**
  * Patches `on` in place on the player's own emitter, so listeners added
  * later anywhere (web music, dashboards) are scoped too, and the player
- * object keeps its prototype. Calling it twice is a no-op.
+ * object keeps its prototype. `off`/`removeListener` are patched to remove
+ * the wrapper registered for the original handler, so disposers keep
+ * working. Calling it twice is a no-op.
  */
 export function scopeQueueEventLogs(player: { events: EventsLike }): void {
-    const events = player.events as EventsLike & { [SCOPED]?: true }
+    const events = player.events as ScopableEvents
     if (events[SCOPED]) return
+    // handler -> event -> wrappers (a handler may be added more than once)
+    const wrappers = new WeakMap<Function, Map<string, Listener[]>>()
     const on = events.on.bind(events)
-    events.on = (event, handler) =>
-        on(event, (...args: unknown[]) => {
+    events.on = (event, handler) => {
+        const wrapped: Listener = (...args) => {
             const guildId = queueGuildId(args[0])
             const ambient = getLogContext()
             const ctx =
@@ -45,8 +56,24 @@ export function scopeQueueEventLogs(player: { events: EventsLike }): void {
                     : guildId
                       ? { guildId }
                       : {}
-            const run = handler as (...a: unknown[]) => unknown
+            const run = handler as Listener
             return runWithLogContext(ctx, () => run(...args))
-        })
+        }
+        const byEvent = wrappers.get(handler) ?? new Map<string, Listener[]>()
+        byEvent.set(event, [...(byEvent.get(event) ?? []), wrapped])
+        wrappers.set(handler, byEvent)
+        return on(event, wrapped)
+    }
+    const unwrap = (event: string, handler: Function): Function => {
+        const list = wrappers.get(handler)?.get(event)
+        const wrapped = list?.pop()
+        return wrapped ?? handler
+    }
+    for (const name of ['off', 'removeListener'] as const) {
+        const original = events[name]?.bind(events)
+        if (!original) continue
+        events[name] = (event: string, handler: Function) =>
+            original(event, unwrap(event, handler))
+    }
     events[SCOPED] = true
 }
