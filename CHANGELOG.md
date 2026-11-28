@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.80.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.79.0...v2.80.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** tell /247 users how to start when nothing plays ([#3397](https://github.com/LucasSantana-Dev/Lucky/issues/3397)) ([1083fae](https://github.com/LucasSantana-Dev/Lucky/commit/1083fae69819a401639a137f6785b8916f20ef9f))
+* **recap:** post one comeback card after a quiet week ([#3372](https://github.com/LucasSantana-Dev/Lucky/issues/3372)) ([03f3be4](https://github.com/LucasSantana-Dev/Lucky/commit/03f3be4272d9bc5f65515c131e5e0d0f286300fc))
+
+
+### Bug Fixes
+
+* **bot:** tag player event logs with their own guild ([#3396](https://github.com/LucasSantana-Dev/Lucky/issues/3396)) ([d19b568](https://github.com/LucasSantana-Dev/Lucky/commit/d19b5685b38c3ad3e45bdf4fa7f2d69c20995ca0))
+
 ## [2.79.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.78.1...v2.79.0) (2026-11-28)
 
 
