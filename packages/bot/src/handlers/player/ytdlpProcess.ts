@@ -654,11 +654,41 @@ function stopWhenAbandoned(stream: PassThrough, onAbandon: () => void): void {
         if (!stream.readableDidRead) stopIfUnread()
     }, YTDLP_UNREAD_STREAM_GRACE_MS)
     unread.unref()
+    watchPipeDestinations(stream, () => {
+        stop()
+        stream.destroy()
+    })
     stream.on('pause', () => setImmediate(stopIfUnread))
     stream.on('removeListener', (event) => {
         if (event === 'data') setImmediate(stopIfUnread)
     })
     stream.once('close', stop)
+}
+
+// discord-player pipes this stream into its FFmpeg transcoder, a Duplex that
+// forwards 'unpipe' and 'drain' to the ffmpeg child's stdio and never emits
+// 'close' itself. On a skip it SIGKILLs ffmpeg, so the pipe is never undone
+// and the removeListener check above never fires: prod 2026-11-28 had 6
+// yt-dlp children, all from tracks skipped 2 to 120s in, blocked on a full
+// stdout for hours. Watching the destination itself catches that: once the
+// reader's process exits (or the reader closes), nothing will read again.
+function watchPipeDestinations(
+    stream: PassThrough,
+    onReaderGone: () => void,
+): void {
+    const pipe = stream.pipe.bind(stream)
+    stream.pipe = (<T extends NodeJS.WritableStream>(
+        destination: T,
+        options?: { end?: boolean },
+    ): T => {
+        const reader = destination as unknown as {
+            once?: (event: string, listener: () => void) => unknown
+            process?: Pick<ChildProcess, 'once'> | null
+        }
+        reader.process?.once('exit', onReaderGone)
+        reader.once?.('close', onReaderGone)
+        return pipe(destination, options)
+    }) as PassThrough['pipe']
 }
 
 // Backstop for every abandon path stopWhenAbandoned cannot see: once the
