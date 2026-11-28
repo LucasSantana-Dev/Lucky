@@ -102,12 +102,18 @@ export default new Command({
                 message: `24/7 mode turned ${enabled ? 'on' : 'off'}`,
                 data: { guildId, liveQueue: Boolean(queue) },
             })
+            // 24/7 alone never joins a channel: a server that turns it on
+            // before playing anything needs to be told how to start.
+            const idleHint =
+                enabled && !queue
+                    ? `\n${t('music.stayConnected.enabledIdle')}`
+                    : ''
             await reply(
                 t(
                     enabled
                         ? 'music.stayConnected.enabled'
                         : 'music.stayConnected.disabled',
-                ),
+                ) + idleHint,
             )
         } catch (error) {
             errorLog({ message: '247: command failed', error })

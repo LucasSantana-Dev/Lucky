@@ -80,6 +80,19 @@ describe('/247 command', () => {
             stayConnected: true,
         })
         expect(clearIdleTimerMock).toHaveBeenCalledWith('g-1')
+        // Nothing is playing, so the reply also says how to start.
+        expect(replied()).toBe(
+            'music.stayConnected.enabled\nmusic.stayConnected.enabledIdle',
+        )
+    })
+
+    it('leaves out the start hint when music is already playing', async () => {
+        resolveGuildQueueMock.mockReturnValue({ queue: { deleted: false } })
+        await stayConnectedCommand.execute({
+            client,
+            interaction: interaction(true),
+        } as any)
+
         expect(replied()).toBe('music.stayConnected.enabled')
     })
 
