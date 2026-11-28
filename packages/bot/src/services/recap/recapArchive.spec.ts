@@ -3,12 +3,15 @@ const prisma = {
     recapWeek: { findMany: jest.fn(), createMany: jest.fn() },
 }
 const getWeeklyRecapMock = jest.fn()
+const errorLogMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     getPrismaClient: () => prisma,
+    errorLog: (...a: unknown[]) => errorLogMock(...a),
 }))
 jest.mock('@lucky/shared/services', () => ({
     getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
+    TRACK_HISTORY_RETENTION_DAYS: 30,
 }))
 
 import {
@@ -35,6 +38,16 @@ describe('archivableBoundaries', () => {
             at('2026-11-08T18:00:00.000Z'),
             at('2026-11-01T18:00:00.000Z'),
         ])
+    })
+
+    it('keeps a day of margin, so a sweep running meanwhile cannot cut a week short', () => {
+        // The week ending 2026-11-01 starts 2026-10-25T18:00. At this time it
+        // is 12 h inside the 30 days, but less than a day.
+        const boundaries = archivableBoundaries(
+            at('2026-11-22T18:00:00.000Z'),
+            at('2026-11-24T06:00:00.000Z'),
+        )
+        expect(boundaries.at(-1)).toEqual(at('2026-11-08T18:00:00.000Z'))
     })
 
     it('drops a week whose start the sweep may already have deleted', () => {
@@ -66,7 +79,7 @@ describe('archiveRecapWeeks', () => {
             payload(guildId, 7),
         )
 
-        const written = await archiveRecapWeeks(LATEST, NOW)
+        const { written } = await archiveRecapWeeks(LATEST, NOW)
 
         expect(written).toBe(2)
         expect(prisma.trackHistory.groupBy).toHaveBeenCalledWith({
@@ -116,7 +129,7 @@ describe('archiveRecapWeeks', () => {
         prisma.recapWeek.findMany.mockResolvedValueOnce([{ guildId: 'g-1' }])
         getWeeklyRecapMock.mockResolvedValue(payload('g-2', 3))
 
-        const written = await archiveRecapWeeks(LATEST, NOW)
+        const { written } = await archiveRecapWeeks(LATEST, NOW)
 
         expect(written).toBe(1)
         expect(getWeeklyRecapMock).toHaveBeenCalledTimes(1)
@@ -128,6 +141,32 @@ describe('archiveRecapWeeks', () => {
         getWeeklyRecapMock.mockResolvedValue(payload('g-1', 3))
         prisma.recapWeek.createMany.mockResolvedValue({ count: 0 })
 
-        expect(await archiveRecapWeeks(LATEST, NOW)).toBe(0)
+        expect(await archiveRecapWeeks(LATEST, NOW)).toEqual({
+            written: 0,
+            failed: 0,
+        })
+    })
+
+    it('keeps storing the other guilds and weeks when one guild fails', async () => {
+        prisma.trackHistory.groupBy
+            .mockResolvedValueOnce([{ guildId: 'g-1' }, { guildId: 'g-2' }])
+            .mockResolvedValueOnce([{ guildId: 'g-1' }])
+        getWeeklyRecapMock
+            .mockRejectedValueOnce(new Error('db'))
+            .mockResolvedValue(payload('g-2', 3))
+        prisma.recapWeek.createMany
+            .mockResolvedValueOnce({ count: 1 })
+            .mockRejectedValueOnce(new Error('db'))
+
+        const result = await archiveRecapWeeks(LATEST, NOW)
+
+        expect(result).toEqual({ written: 1, failed: 2 })
+        expect(prisma.trackHistory.groupBy).toHaveBeenCalledTimes(4)
+        expect(errorLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'recap: week archive failed',
+                data: { guildId: 'g-1', weekEnd: LATEST.toISOString() },
+            }),
+        )
     })
 })

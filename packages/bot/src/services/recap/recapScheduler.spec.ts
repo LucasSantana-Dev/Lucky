@@ -158,16 +158,32 @@ describe('RecapScheduler (#2678)', () => {
         claimRecapWeekMock.mockResolvedValue(true)
         claimRecapComebackMock.mockResolvedValue(true)
         disableRecapMock.mockResolvedValue(true)
-        archiveRecapWeeksMock.mockResolvedValue(0)
+        archiveRecapWeeksMock.mockResolvedValue({ written: 0, failed: 0 })
     })
 
     describe('weekly archive', () => {
+        it('tries again on the next tick when some guilds failed', async () => {
+            listDueRecapsMock.mockResolvedValue([])
+            const scheduler = new RecapScheduler({ clock: () => NOW })
+            ;(scheduler as unknown as { client: unknown }).client =
+                makeClient('text').client
+            archiveRecapWeeksMock
+                .mockResolvedValueOnce({ written: 1, failed: 1 })
+                .mockResolvedValueOnce({ written: 1, failed: 0 })
+
+            await scheduler.tick()
+            await scheduler.tick()
+            await scheduler.tick()
+
+            expect(archiveRecapWeeksMock).toHaveBeenCalledTimes(2)
+        })
+
         it('stores the weeks after posting, once per boundary', async () => {
             const scheduler = new RecapScheduler({ clock: () => NOW })
             const { client, send } = makeClient('text')
             ;(scheduler as unknown as { client: unknown }).client = client
             getWeeklyRecapMock.mockResolvedValue(recap(12))
-            archiveRecapWeeksMock.mockResolvedValue(3)
+            archiveRecapWeeksMock.mockResolvedValue({ written: 3, failed: 0 })
 
             await scheduler.tick()
             await scheduler.tick()
@@ -179,7 +195,11 @@ describe('RecapScheduler (#2678)', () => {
             ).toBeGreaterThan(send.mock.invocationCallOrder[0])
             expect(infoLogMock).toHaveBeenCalledWith({
                 message: 'recap: weeks archived',
-                data: { boundary: BOUNDARY.toISOString(), written: 3 },
+                data: {
+                    boundary: BOUNDARY.toISOString(),
+                    written: 3,
+                    failed: 0,
+                },
             })
         })
 
@@ -190,7 +210,7 @@ describe('RecapScheduler (#2678)', () => {
             getWeeklyRecapMock.mockResolvedValue(recap(12))
             archiveRecapWeeksMock
                 .mockRejectedValueOnce(new Error('db'))
-                .mockResolvedValueOnce(0)
+                .mockResolvedValueOnce({ written: 0, failed: 0 })
 
             await scheduler.tick()
             // The failing tick still posted the recap.

@@ -185,11 +185,15 @@ export class RecapScheduler extends IntervalScheduler {
     private async archiveWeeks(boundary: Date): Promise<void> {
         if (this.archivedBoundary === boundary.getTime()) return
         try {
-            const written = await archiveRecapWeeks(boundary, this.clock())
-            this.archivedBoundary = boundary.getTime()
+            const { written, failed } = await archiveRecapWeeks(
+                boundary,
+                this.clock(),
+            )
+            // Some guilds failed: the next tick tries them again.
+            if (failed === 0) this.archivedBoundary = boundary.getTime()
             infoLog({
                 message: 'recap: weeks archived',
-                data: { boundary: boundary.toISOString(), written },
+                data: { boundary: boundary.toISOString(), written, failed },
             })
         } catch (error) {
             errorLog({ message: 'recap: archive failed', error })

@@ -15,6 +15,9 @@ import { errorLog } from '../../utils/general/log'
  * batch_job_items, giveaway_entries) go with their parent via ON DELETE CASCADE.
  * Listed children first so the per-table counts are not hidden by a cascade.
  */
+/** Days of track history `cleanupOldData` keeps; the recap archive reads it. */
+export const TRACK_HISTORY_RETENTION_DAYS = 30
+
 export const GUILD_PURGE_TARGETS = [
     { table: 'server_logs', model: 'serverLog' },
     { table: 'log_settings', model: 'logSettings' },
@@ -170,7 +173,7 @@ export class DatabaseService {
     async cleanupOldData(): Promise<Result<number>> {
         return this.executeWithFallback(async () => {
             const thirtyDaysAgo = new Date(
-                Date.now() - 30 * 24 * 60 * 60 * 1000,
+                Date.now() - TRACK_HISTORY_RETENTION_DAYS * 24 * 60 * 60 * 1000,
             )
             const oneHundredEightyDaysAgo = new Date(
                 Date.now() - 180 * 24 * 60 * 60 * 1000,
