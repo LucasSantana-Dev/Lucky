@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.79.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.78.1...v2.79.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** tell feedback authors when the fix for their report ships ([#3392](https://github.com/LucasSantana-Dev/Lucky/issues/3392)) ([84204f9](https://github.com/LucasSantana-Dev/Lucky/commit/84204f946c3d67ea24b9357abdd9d7a24ea85161))
+
+
+### Bug Fixes
+
+* **bot:** stop /nowplaying and /queue breaking on a track with no title ([#3391](https://github.com/LucasSantana-Dev/Lucky/issues/3391)) ([57beb4f](https://github.com/LucasSantana-Dev/Lucky/commit/57beb4f6e6f5bec2222fd12a898f7788b19a3963))
+* **bot:** stop a yt-dlp child whose stream stalls before it fills the container ([#3394](https://github.com/LucasSantana-Dev/Lucky/issues/3394)) ([aa1e613](https://github.com/LucasSantana-Dev/Lucky/commit/aa1e6135a4362e91ca0c727c845457a84209db4e))
+* **bot:** stop yt-dlp when a skip kills the transcoder it feeds ([#3395](https://github.com/LucasSantana-Dev/Lucky/issues/3395)) ([3315884](https://github.com/LucasSantana-Dev/Lucky/commit/331588419ad38998fa42fa3cbcf118186393ab01))
+
 ## [2.78.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.78.0...v2.78.1) (2026-11-27)
 
 
