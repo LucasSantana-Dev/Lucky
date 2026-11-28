@@ -1,4 +1,5 @@
 import type { Track, GuildQueue } from 'discord-player'
+import { startTransitionFade, stopTransitionFade } from './transitionFade'
 import { QueueRepeatMode } from 'discord-player'
 import {
     infoLog,
@@ -87,6 +88,7 @@ export const setupTrackHandlers = ({
         clearIdleTimer(queue.guild.id)
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
+        startTransitionFade(queue)
         await handlePlayerStart(queue, track, client)
         // After handlePlayerStart: it can replenish an empty autoplay queue,
         // and the prefetch peeks at the next track. The prefetch never throws,
@@ -128,6 +130,7 @@ export const setupTrackHandlers = ({
         markResumed(queue.guild.id, Date.now())
     })
     player.events.on('queueDelete', async (queue: GuildQueue) => {
+        stopTransitionFade(queue.guild.id)
         await handleQueueDelete(queue)
     })
 }
