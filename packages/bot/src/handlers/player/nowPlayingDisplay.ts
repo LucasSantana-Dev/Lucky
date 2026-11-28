@@ -424,7 +424,9 @@ async function notifyRequesterOfMissingAccess(
     metadata: QueueMetadata,
     track: Track,
     t: TFunction,
+    enabled: boolean,
 ): Promise<void> {
+    if (!enabled) return
     try {
         const requester = track.requestedBy ?? metadata.requestedBy
         await requester?.send(t('music.messages.nowPlayingNoAccess'))
@@ -437,16 +439,15 @@ async function notifyRequesterOfMissingAccess(
 // same cached message as buried and each post a copy of the controls.
 const sendChains = new Map<string, Promise<void>>()
 
-export function sendNowPlayingEmbed(
-    queue: GuildQueue,
-    track: Track,
-    isAutoplay: boolean,
-): Promise<void> {
-    const guildId = queue.guild.id
-    const run = (sendChains.get(guildId) ?? Promise.resolve()).then(() =>
-        sendNowPlayingEmbedNow(queue, track, isAutoplay),
+function enqueueForGuild<T>(
+    guildId: string,
+    work: () => Promise<T>,
+): Promise<T> {
+    const run = (sendChains.get(guildId) ?? Promise.resolve()).then(work)
+    const tail = run.then(
+        () => undefined,
+        () => undefined,
     )
-    const tail = run.catch(() => undefined)
     sendChains.set(guildId, tail)
     void tail.then(() => {
         if (sendChains.get(guildId) === tail) sendChains.delete(guildId)
@@ -454,10 +455,99 @@ export function sendNowPlayingEmbed(
     return run
 }
 
+export function sendNowPlayingEmbed(
+    queue: GuildQueue,
+    track: Track,
+    isAutoplay: boolean,
+): Promise<void> {
+    return enqueueForGuild(queue.guild.id, () =>
+        sendNowPlayingEmbedNow(queue, track, isAutoplay),
+    )
+}
+
+export type MovePanelResult = 'posted' | 'no_track' | 'no_access'
+
+function panelChannel(
+    queue: GuildQueue,
+    known: QueueMetadata['channel'],
+    channelId: string,
+): NonNullable<QueueMetadata['channel']> | undefined {
+    if (known?.id === channelId) return known
+    return queue.guild.channels.cache.get(channelId) as
+        NonNullable<QueueMetadata['channel']> | undefined
+}
+
+/**
+ * `/control`: brings the live now-playing panel to the bottom of `channel`.
+ * The new panel is posted first; only then does the old one lose its
+ * buttons (it keeps its embed) and the queue's music channel become
+ * `channel`, so later tracks update the panel here. When the post fails,
+ * the old panel and channel stay as they were. Runs in the same per-guild
+ * chain as track updates, so a track change cannot post a second panel
+ * meanwhile, and the autoplay flag is read from the track it renders.
+ */
+export function moveNowPlayingPanel(
+    queue: GuildQueue,
+    channel: NonNullable<QueueMetadata['channel']>,
+    isAutoplay: (track: Track) => boolean,
+): Promise<MovePanelResult> {
+    const guildId = queue.guild.id
+    return enqueueForGuild(guildId, async () => {
+        const track = queue.currentTrack
+        if (!track) return 'no_track'
+        const metadata = (queue.metadata ?? {}) as QueueMetadata
+        if (!queue.metadata) queue.setMetadata(metadata)
+        const previous = getSongInfoMessage(guildId)
+        const previousChannel = metadata.channel
+        const restore = () => {
+            metadata.channel = previousChannel
+            if (previous) {
+                registerNowPlayingMessage(
+                    guildId,
+                    previous.messageId,
+                    previous.channelId,
+                    previous.trackUrl,
+                )
+            }
+        }
+
+        metadata.channel = channel
+        deleteSongInfoMessage(guildId)
+        // Asked for here on purpose: try again even if an earlier post failed.
+        unwritableChannels.delete(unwritableKey(guildId, channel.id))
+        try {
+            // /control answers the caller itself, so no DM to the requester.
+            await sendNowPlayingEmbedNow(queue, track, isAutoplay(track), false)
+        } catch (error) {
+            restore()
+            throw error
+        }
+        if (getSongInfoMessage(guildId)?.channelId !== channel.id) {
+            restore()
+            return 'no_access'
+        }
+
+        if (previous) {
+            const oldChannel = panelChannel(
+                queue,
+                previousChannel,
+                previous.channelId,
+            )
+            // If this fails the old buttons stay; they act on the same queue,
+            // so they still work, they are just a second copy.
+            if (oldChannel) {
+                await removeButtonsQuietly(oldChannel, previous.messageId)
+            }
+        }
+        return 'posted'
+    })
+}
+
 async function sendNowPlayingEmbedNow(
     queue: GuildQueue,
     track: Track,
     isAutoplay: boolean,
+    notifyOnMissingAccess = true,
 ): Promise<void> {
     const metadata = queue.metadata as QueueMetadata | undefined
     if (!metadata?.channel) return
@@ -526,7 +616,12 @@ async function sendNowPlayingEmbedNow(
                 errorCode: code,
             },
         })
-        await notifyRequesterOfMissingAccess(metadata, track, t)
+        await notifyRequesterOfMissingAccess(
+            metadata,
+            track,
+            t,
+            notifyOnMissingAccess,
+        )
         return
     }
 

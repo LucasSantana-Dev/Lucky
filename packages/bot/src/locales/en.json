@@ -220,6 +220,13 @@
             "description": "You manage this server, so this one is for you: what is Lucky missing to be the music bot here?\n\nAnswers go straight to the developer. Lucky asks this at most once a month.",
             "feedbackButton": "What's missing?",
             "supportButton": "Support server"
+        },
+        "control": {
+            "posted": "🎛️ The controls are below. Next songs will update them here.",
+            "noAccess": "I can't post in this channel. Give me permission to send messages and embeds here, or use /control in another channel.",
+            "nothingPlaying": "Nothing is playing right now. Use `/play` to start.",
+            "wrongChannel": "Use /control in a text channel of this server.",
+            "failed": "❌ I couldn't move the controls. Try again in a moment."
         }
     }
 }
