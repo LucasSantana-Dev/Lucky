@@ -164,8 +164,8 @@ describe('RecapScheduler (#2678)', () => {
     describe('weekly archive', () => {
         it('stores the weeks after posting, once per boundary', async () => {
             const scheduler = new RecapScheduler({ clock: () => NOW })
-            ;(scheduler as unknown as { client: unknown }).client =
-                makeClient('text').client
+            const { client, send } = makeClient('text')
+            ;(scheduler as unknown as { client: unknown }).client = client
             getWeeklyRecapMock.mockResolvedValue(recap(12))
             archiveRecapWeeksMock.mockResolvedValue(3)
 
@@ -176,7 +176,7 @@ describe('RecapScheduler (#2678)', () => {
             expect(archiveRecapWeeksMock).toHaveBeenCalledWith(BOUNDARY, NOW)
             expect(
                 archiveRecapWeeksMock.mock.invocationCallOrder[0],
-            ).toBeGreaterThan(getWeeklyRecapMock.mock.invocationCallOrder[0])
+            ).toBeGreaterThan(send.mock.invocationCallOrder[0])
             expect(infoLogMock).toHaveBeenCalledWith({
                 message: 'recap: weeks archived',
                 data: { boundary: BOUNDARY.toISOString(), written: 3 },
@@ -184,15 +184,17 @@ describe('RecapScheduler (#2678)', () => {
         })
 
         it('retries on the next tick after a failure, without stopping posts', async () => {
-            listDueRecapsMock.mockResolvedValue([])
             const scheduler = new RecapScheduler({ clock: () => NOW })
-            ;(scheduler as unknown as { client: unknown }).client =
-                makeClient('text').client
+            const { client, send } = makeClient('text')
+            ;(scheduler as unknown as { client: unknown }).client = client
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
             archiveRecapWeeksMock
                 .mockRejectedValueOnce(new Error('db'))
                 .mockResolvedValueOnce(0)
 
             await scheduler.tick()
+            // The failing tick still posted the recap.
+            expect(send).toHaveBeenCalledTimes(1)
             await scheduler.tick()
 
             expect(archiveRecapWeeksMock).toHaveBeenCalledTimes(2)

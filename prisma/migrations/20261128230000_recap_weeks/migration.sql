@@ -25,7 +25,9 @@ CREATE INDEX IF NOT EXISTS "recap_weeks_weekEnd_idx" ON "recap_weeks"("weekEnd")
 DO $$
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'recap_weeks_guildId_fkey'
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'recap_weeks_guildId_fkey'
+          AND conrelid = 'public.recap_weeks'::regclass
     ) THEN
         ALTER TABLE "recap_weeks" ADD CONSTRAINT "recap_weeks_guildId_fkey" FOREIGN KEY ("guildId") REFERENCES "guilds"("discordId") ON DELETE CASCADE ON UPDATE CASCADE;
     END IF;

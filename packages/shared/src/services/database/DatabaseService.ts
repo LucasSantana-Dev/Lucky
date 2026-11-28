@@ -33,6 +33,7 @@ export const GUILD_PURGE_TARGETS = [
     { table: 'starboard_dm_sents', model: 'starboardDmSent' },
     { table: 'giveaways', model: 'giveaway' },
     { table: 'track_history', model: 'trackHistory' },
+    { table: 'recap_weeks', model: 'recapWeek' },
     { table: 'recommendations', model: 'recommendation' },
     { table: 'user_track_feedbacks', model: 'userTrackFeedback' },
     { table: 'user_artist_preferences', model: 'userArtistPreference' },

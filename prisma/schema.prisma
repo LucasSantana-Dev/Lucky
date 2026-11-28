@@ -581,10 +581,6 @@ model UserTrackFeedback {
   @@map("user_track_feedbacks")
 }
 
-// Liked songs (/like, /liked): a member's own list, kept until they remove a
-// song and the same in every guild. Separate from UserTrackFeedback, which is
-// a per-guild autoplay signal that expires after 30 days. No relation to User:
-// those rows only exist for dashboard logins.
 // One week of a guild's listening, kept after the 30-day track history sweep so
 // a yearly retrospective has data. Written by the recap scheduler for every
 // guild with plays that week, opted in or not. No user ids in the payload.
@@ -604,6 +600,10 @@ model RecapWeek {
   @@map("recap_weeks")
 }
 
+// Liked songs (/like, /liked): a member's own list, kept until they remove a
+// song and the same in every guild. Separate from UserTrackFeedback, which is
+// a per-guild autoplay signal that expires after 30 days. No relation to User:
+// those rows only exist for dashboard logins.
 model LikedTrack {
   id            String   @id @default(cuid())
   discordUserId String

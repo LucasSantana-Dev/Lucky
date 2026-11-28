@@ -400,8 +400,25 @@ describe('getWeeklyRecap with a longer top list', () => {
 
         await getWeeklyRecap(GUILD, FROM, TO, undefined, 10)
 
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
         for (const call of mockGroupBy.mock.calls) {
             expect(call[0].take).toBe(10)
+        }
+    })
+
+    it.each([
+        [-3, 1],
+        [0, 1],
+        [2.7, 2],
+    ])('clamps a top list size of %p to %p', async (asked, used) => {
+        emptyTotals()
+        mockGroupBy.mockResolvedValue([])
+
+        await getWeeklyRecap(GUILD, FROM, TO, undefined, asked)
+
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
+        for (const call of mockGroupBy.mock.calls) {
+            expect(call[0].take).toBe(used)
         }
     })
 })

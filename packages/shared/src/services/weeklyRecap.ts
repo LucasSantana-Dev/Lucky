@@ -113,6 +113,8 @@ export async function getWeeklyRecap(
     /** Entries per top list: 5 for the post, more for the weekly archive. */
     topN: number = TOP_N,
 ): Promise<RecapPayload> {
+    // A negative take reads from the end of the ordering: keep it 1 or more.
+    topN = Math.max(1, Math.floor(topN))
     const prisma = getPrismaClient()
     const where = { guildId, playedAt: { gte: from, lt: to } }
     // Totals count every start; the top lists rank only what was not skipped,

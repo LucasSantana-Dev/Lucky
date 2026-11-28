@@ -46,6 +46,7 @@ function groupByFrom(
     )
 }
 const mockGetPrismaClient = jest.fn()
+const mockRecapWeekDeleteMany = jest.fn()
 
 jest.mock('../utils/database/prismaClient', () => ({
     getPrismaClient: mockGetPrismaClient,
@@ -98,6 +99,7 @@ describe('TrackHistoryService', () => {
                 count: mockCount,
                 deleteMany: mockDeleteMany,
             },
+            recapWeek: { deleteMany: mockRecapWeekDeleteMany },
         })
     })
 
@@ -274,6 +276,16 @@ describe('TrackHistoryService', () => {
             const service = new TrackHistoryService()
             expect(await service.clearHistory(GUILD)).toBe(true)
             expect(mockDeleteMany).toHaveBeenCalledWith({
+                where: { guildId: GUILD },
+            })
+        })
+
+        it('also deletes the archived recap weeks, so the stats go too', async () => {
+            mockDeleteMany.mockResolvedValue({ count: 3 })
+
+            await new TrackHistoryService().clearHistory(GUILD)
+
+            expect(mockRecapWeekDeleteMany).toHaveBeenCalledWith({
                 where: { guildId: GUILD },
             })
         })
