@@ -33,6 +33,7 @@ import {
     YTDLP_COOKIES_STREAM_START_TIMEOUT_MS,
     YTDLP_KILL_ESCALATION_MS,
     YTDLP_UNREAD_STREAM_GRACE_MS,
+    YTDLP_STALLED_STREAM_KILL_MS,
     YTDLP_SEARCH_RESOLVE_TIMEOUT_MS,
     YTDLP_STREAM_START_TIMEOUT_MS,
     __resetPlainBotCheckStateForTests,
@@ -1078,6 +1079,60 @@ describe('streamViaYtDlp – process lifecycle', () => {
             const stream = await startedStream(proc)
             stream.pipe(new PassThrough())
             jest.advanceTimersByTime(YTDLP_UNREAD_STREAM_GRACE_MS)
+            expect(proc.kill).not.toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    // Prod 2026-11-28: 6 children blocked on a full stdout for hours, with a
+    // reader still attached but no longer pulling, led to two OOM kills.
+    it('kills yt-dlp and ends the stream when its output stalls', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const stream = await startedStream(proc)
+            stream.on('data', () => undefined)
+            stream.pause()
+            const ended = jest.fn()
+            stream.once('end', ended)
+            jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS)
+            expect(proc.kill).toHaveBeenCalledTimes(1)
+            stream.resume()
+            await tick()
+            expect(ended).toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('keeps yt-dlp alive while its output keeps flowing', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const stream = await startedStream(proc)
+            stream.on('data', () => undefined)
+            for (let i = 0; i < 4; i++) {
+                jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS / 2)
+                proc.stdout.write(Buffer.from('audio'))
+                await tick()
+            }
+            expect(proc.kill).not.toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('does not kill a yt-dlp that already finished', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const stream = await startedStream(proc)
+            stream.on('data', () => undefined)
+            proc.emit('exit', 0)
+            proc.stdout.end()
+            await tick()
+            jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS)
             expect(proc.kill).not.toHaveBeenCalled()
         } finally {
             jest.useRealTimers()

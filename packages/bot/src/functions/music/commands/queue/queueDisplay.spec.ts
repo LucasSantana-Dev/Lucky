@@ -139,6 +139,20 @@ describe('queueDisplay', () => {
             )
         })
 
+        it('names a track with an empty title instead of a blank link', async () => {
+            getTrackInfoMock.mockResolvedValueOnce({ duration: '' })
+            const result = await createTrackListDisplay(
+                [createTrack({ title: '' }) as any],
+                defaultOptions,
+                0,
+                t,
+            )
+
+            expect(result).toBe(
+                '1. [Unknown track](https://example.com/track) · Test Artist',
+            )
+        })
+
         it('treats a 0:00 duration as unknown', async () => {
             getTrackInfoMock.mockResolvedValueOnce({ duration: '0:00' })
             const result = await createTrackListDisplay(
