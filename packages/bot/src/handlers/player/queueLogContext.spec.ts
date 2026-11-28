@@ -10,7 +10,11 @@ jest.mock('@lucky/shared/utils', () =>
 
 function setup() {
     const emitter = new EventEmitter()
-    const player = { events: emitter }
+    const player = {
+        events: emitter as unknown as Parameters<
+            typeof scopeQueueEventLogs
+        >[0]['events'],
+    }
     scopeQueueEventLogs(player)
     return { emitter, scoped: player }
 }
