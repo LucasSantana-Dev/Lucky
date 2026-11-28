@@ -228,3 +228,26 @@ describe('buildCommandTrackEmbed', () => {
         expect(embed.data.footer).toBeUndefined()
     })
 })
+
+describe('buildTrackEmbed title (Discord rejects empty or >256 titles)', () => {
+    it('falls back when the title is empty, as a restored track can be', () => {
+        const embed = buildTrackEmbed(
+            { title: '', author: '', url: 'https://youtu.be/abc' },
+            'playing',
+            fakeUser,
+        )
+        expect(embed.data.title).toBe('Unknown Track')
+        expect(embed.data.description).toBe('by **Unknown artist**')
+    })
+
+    it('falls back when the title is only whitespace', () => {
+        const embed = buildTrackEmbed({ title: '   ' }, 'playing')
+        expect(embed.data.title).toBe('Unknown Track')
+    })
+
+    it('cuts a title longer than 256 characters', () => {
+        const embed = buildTrackEmbed({ title: 'a'.repeat(300) }, 'playing')
+        expect(embed.data.title).toHaveLength(256)
+        expect(embed.data.title?.endsWith('…')).toBe(true)
+    })
+})
