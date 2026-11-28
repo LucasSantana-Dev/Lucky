@@ -59,6 +59,7 @@ describe('hostedCommands', () => {
                     'remove',
                     'clear',
                     'nowplaying',
+                    'control',
                     'shuffle',
                     'repeat',
                     'volume',

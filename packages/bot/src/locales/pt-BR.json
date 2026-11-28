@@ -219,6 +219,13 @@
             "description": "Você administra este servidor, então a pergunta é pra você: o que falta pro Lucky ser o bot de música daqui?\n\nA resposta vai direto pro desenvolvedor. O Lucky pergunta isso no máximo uma vez por mês.",
             "feedbackButton": "O que falta?",
             "supportButton": "Servidor de suporte"
+        },
+        "control": {
+            "posted": "🎛️ Os controles estão aqui embaixo. As próximas músicas vão atualizar o painel neste canal.",
+            "noAccess": "Não consigo postar neste canal. Me dê permissão para enviar mensagens e embeds aqui, ou use /control em outro canal.",
+            "nothingPlaying": "Nada está tocando agora. Use `/play` para começar.",
+            "wrongChannel": "Use /control num canal de texto deste servidor.",
+            "failed": "❌ Não consegui trazer os controles. Tente de novo em instantes."
         }
     }
 }

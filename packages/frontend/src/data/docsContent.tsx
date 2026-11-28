@@ -1378,6 +1378,15 @@ docker compose up -d <service>`}</code>
                         </tr>
                         <tr>
                             <td>
+                                <code>/control</code>
+                            </td>
+                            <td>
+                                Bring the player controls to the bottom of the
+                                current channel.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
                                 <code>/lyrics</code>
                             </td>
                             <td>Show synced lyrics from Genius.</td>
