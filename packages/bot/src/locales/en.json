@@ -138,6 +138,7 @@
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",
+            "enabledIdle": "Nothing is playing yet: join a voice channel and use `/play` with a song or Spotify link to start.",
             "disabled": "24/7 mode is off. I'll leave the voice channel again when the queue ends or the channel empties.",
             "needManageGuild": "You need the **Manage Server** permission to change 24/7 mode.",
             "failed": "❌ Couldn't update 24/7 mode. Try again in a moment."

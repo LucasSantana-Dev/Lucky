@@ -137,6 +137,7 @@
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 activado. Me quedaré en el canal de voz cuando la cola termine o todos se vayan, y pausaré mientras el canal esté vacío.",
+            "enabledIdle": "Todavía no suena nada: entra a un canal de voz y usa `/play` con una canción o un enlace de Spotify para empezar.",
             "disabled": "Modo 24/7 desactivado. Volveré a salir del canal de voz cuando la cola termine o el canal se vacíe.",
             "needManageGuild": "Necesitas el permiso **Gestionar servidor** para cambiar el modo 24/7.",
             "failed": "❌ No pude actualizar el modo 24/7. Inténtalo de nuevo en un momento."
