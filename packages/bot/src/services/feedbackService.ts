@@ -448,7 +448,20 @@ async function persistFeedback(
         text: fields.text,
         context: feedbackContext,
     })
-    return posted && Boolean(created?.id)
+    const canNotify = posted && Boolean(created?.id)
+    if (fields.wantsFixNotice && !canNotify && created?.id) {
+        // No "Mark fixed" button exists for this report, so the stored ids
+        // could never be used: drop them right away.
+        await prisma.userFeedback
+            .update({
+                where: { id: created.id },
+                data: { notifyUserId: null, notifyChannelId: null },
+            })
+            .catch((error: unknown) =>
+                warnLog({ message: 'Failed to clear fix-notice ids', error }),
+            )
+    }
+    return canNotify
 }
 
 /** Core submission path shared by both entry points: rate limit, persist,

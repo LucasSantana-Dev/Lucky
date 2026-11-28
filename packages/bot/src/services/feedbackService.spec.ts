@@ -53,6 +53,7 @@ const t = ((key: string, options?: { url?: string }) => {
 }) as any
 
 const mockUserFeedbackCreate = jest.fn()
+const mockUserFeedbackUpdate = jest.fn().mockResolvedValue({})
 const mockChannelSend = jest.fn()
 const mockChannelsFetch = jest.fn()
 
@@ -80,7 +81,10 @@ describe('feedbackService', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         mockGetPrismaClient.mockReturnValue({
-            userFeedback: { create: mockUserFeedbackCreate },
+            userFeedback: {
+                create: mockUserFeedbackCreate,
+                update: mockUserFeedbackUpdate,
+            },
         })
         mockUserFeedbackCreate.mockResolvedValue({ id: 'fb-1' })
         mockCheckRateLimit.mockResolvedValue(Result.success(true))
@@ -290,6 +294,10 @@ describe('feedbackService', () => {
 
             await submitFeedback(modalSubmit, {}, t)
 
+            expect(mockUserFeedbackUpdate).toHaveBeenCalledWith({
+                where: { id: 'fb-1' },
+                data: { notifyUserId: null, notifyChannelId: null },
+            })
             expect(mockInteractionReply).toHaveBeenCalledWith({
                 interaction: modalSubmit,
                 content: expect.objectContaining({

@@ -263,6 +263,23 @@ describe('feedbackFixNotice', () => {
             expect(dmSend).not.toHaveBeenCalled()
         })
 
+        it('caps the batch after the version filter, so rollback rows cannot starve eligible ones', async () => {
+            const waiting = Array.from({ length: 30 }, (_, i) => ({
+                ...pendingRow,
+                id: `wait-${i}`,
+                fixedOnVersion: '2.80.0',
+            }))
+            mockFindMany.mockResolvedValue([...waiting, pendingRow])
+            const { client, dmSend } = createClient()
+
+            await notifyFixedFeedbackAuthors(client, { sendGapMs: 0 })
+
+            expect(mockFindMany).toHaveBeenCalledWith(
+                expect.not.objectContaining({ take: expect.anything() }),
+            )
+            expect(dmSend).toHaveBeenCalledTimes(1)
+        })
+
         it('skips a report when the running release is older (rollback)', async () => {
             mockResolveBotVersion.mockReturnValue('2.77.0')
             const { client, dmSend } = createClient()

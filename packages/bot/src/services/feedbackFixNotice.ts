@@ -253,8 +253,10 @@ async function findPendingNotices(version: string): Promise<PendingNotice[]> {
             notifyUserId: { not: null },
             fixedOnVersion: { not: version },
         },
+        // No `take` here: the version order is checked below, and a cap
+        // before that filter would let rows waiting on a rollback starve the
+        // eligible ones. The set is tiny (opted-in, fixed, not yet notified).
         orderBy: { fixedAt: 'asc' },
-        take: FIX_NOTICE_BATCH_LIMIT,
         select: {
             id: true,
             guildId: true,
@@ -264,11 +266,13 @@ async function findPendingNotices(version: string): Promise<PendingNotice[]> {
             fixedOnVersion: true,
         },
     })) as PendingNotice[]
-    return rows.filter(
-        (row) =>
-            row.fixedOnVersion !== null &&
-            isLaterVersion(version, row.fixedOnVersion),
-    )
+    return rows
+        .filter(
+            (row) =>
+                row.fixedOnVersion !== null &&
+                isLaterVersion(version, row.fixedOnVersion),
+        )
+        .slice(0, FIX_NOTICE_BATCH_LIMIT)
 }
 
 /** Claims the row (fixed to notified) and drops the stored ids in the same
