@@ -43,18 +43,16 @@ test.describe('Forum thread CTA on the Music page', () => {
         )
     })
 
-    test('hides the CTA when no forum thread is mapped (404)', async ({
-        page,
-    }) => {
+    test('hides the CTA when no forum thread is mapped', async ({ page }) => {
         await page.route('**/api/guilds/*/threads/music', async (route) => {
             await route.fulfill({
-                status: 404,
+                status: 200,
                 contentType: 'application/json',
                 headers: {
                     'Access-Control-Allow-Origin': '*',
                     'Access-Control-Allow-Credentials': 'true',
                 },
-                body: JSON.stringify({ error: 'Thread not found' }),
+                body: 'null',
             })
         })
 

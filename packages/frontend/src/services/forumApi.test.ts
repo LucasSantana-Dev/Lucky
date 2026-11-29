@@ -23,6 +23,13 @@ describe('createForumApi', () => {
         expect(client.get).toHaveBeenCalledWith('/guilds/g1/threads/music')
     })
 
+    test('getThread returns null when the API answers null', async () => {
+        const client = makeClient(() => Promise.resolve({ data: null }))
+        const api = createForumApi(client)
+
+        await expect(api.getThread('g1', 'music')).resolves.toBeNull()
+    })
+
     test('getThread returns null on 404', async () => {
         const client = makeClient(() =>
             Promise.reject(new ApiError(404, 'Thread not found')),
