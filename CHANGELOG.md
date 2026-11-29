@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.87.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.86.0...v2.87.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** point members outside voice at a channel they can join ([#3421](https://github.com/LucasSantana-Dev/Lucky/issues/3421)) ([5dac247](https://github.com/LucasSantana-Dev/Lucky/commit/5dac247d91c06617d6c0a0f967186a1e35d3ad03))
+* **bot:** start a refused /play once the member joins voice ([#3422](https://github.com/LucasSantana-Dev/Lucky/issues/3422)) ([725dad4](https://github.com/LucasSantana-Dev/Lucky/commit/725dad4f8f61a5a6eac3912a5215775e1c2bf4d3))
+
+
+### Bug Fixes
+
+* **bot:** recover a queue stuck when the voice channel never connects ([#3425](https://github.com/LucasSantana-Dev/Lucky/issues/3425)) ([74953f4](https://github.com/LucasSantana-Dev/Lucky/commit/74953f4c928138adbbe770177594e4356be12bca))
+
 ## [2.86.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.85.0...v2.86.0) (2026-11-29)
 
 
