@@ -19,6 +19,31 @@ export interface SupportReportDetail extends SupportReportListItem {
     hasImage: boolean
 }
 
+export type SupportInboxSource = 'report' | 'feedback' | 'help'
+
+/** One row of the admin inbox: an error report, a /feedback, or a #help post. */
+export interface SupportInboxItem {
+    id: string
+    source: SupportInboxSource
+    createdAt: string
+    status: string
+    text: string
+    title: string | null
+    authorName: string | null
+    guildName: string | null
+    detail: string | null
+    correlationId: string | null
+    hasImage: boolean
+    attachmentCount: number
+    link: string | null
+}
+
+export interface ListInboxParams {
+    source?: SupportInboxSource
+    status?: string
+    take?: number
+}
+
 export interface ListAdminReportsParams {
     status?: string
     take?: number
@@ -58,6 +83,17 @@ export function createSupportApi(client: AxiosInstance, apiBase: string) {
         ): Promise<SupportReportListItem[]> => {
             const res = await client.get<SupportReportListItem[]>(
                 '/admin/support',
+                { params },
+            )
+            return res.data
+        },
+
+        /** Admin: reports, /feedback and #help posts, newest first. */
+        listInbox: async (
+            params?: ListInboxParams,
+        ): Promise<SupportInboxItem[]> => {
+            const res = await client.get<SupportInboxItem[]>(
+                '/admin/support/inbox',
                 { params },
             )
             return res.data

@@ -1,13 +1,30 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { LifeBuoy, ImageIcon, ShieldAlert } from 'lucide-react'
+import {
+    Bug,
+    ExternalLink,
+    ImageIcon,
+    LifeBuoy,
+    MessageSquareText,
+    ShieldAlert,
+} from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/authStore'
-import type { SupportReportListItem } from '@/services/supportApi'
+import type {
+    SupportInboxItem,
+    SupportReportListItem,
+} from '@/services/supportApi'
 
-const STATUS_FILTERS = ['all', 'new', 'triaged', 'promoted', 'dismissed']
+const STATUS_FILTERS = [
+    'all',
+    'new',
+    'triaged',
+    'promoted',
+    'fixed',
+    'dismissed',
+]
 
 export default function AdminSupportPage() {
     const isDeveloper = useAuthStore((state) => state.isDeveloper)
@@ -27,21 +44,87 @@ function AdminSupportDenied() {
     )
 }
 
+const SOURCE_FILTERS = ['all', 'report', 'feedback', 'help'] as const
+type SourceFilter = (typeof SOURCE_FILTERS)[number]
+
+const SOURCE_ICONS = {
+    report: Bug,
+    feedback: MessageSquareText,
+    help: LifeBuoy,
+} as const
+
+const itemKey = (item: SupportInboxItem) => `${item.source}:${item.id}`
+
+function FilterChip({
+    active,
+    onClick,
+    children,
+}: {
+    active: boolean
+    onClick: () => void
+    children: ReactNode
+}) {
+    return (
+        <button
+            onClick={onClick}
+            aria-pressed={active}
+            className={`px-3 py-1.5 rounded-sm type-meta uppercase font-semibold border transition-colors ${
+                active
+                    ? 'bg-lucky-brand text-lucky-bg-primary border-lucky-brand'
+                    : 'bg-lucky-bg-active text-lucky-text-secondary border-lucky-border hover:text-lucky-text-primary'
+            }`}
+        >
+            {children}
+        </button>
+    )
+}
+
+function ItemHeadline({ item }: { item: SupportInboxItem }) {
+    const { t } = useTranslation()
+    const who =
+        item.source === 'help'
+            ? item.authorName
+            : item.source === 'feedback'
+              ? [t('support.admin.anonymous'), item.guildName]
+                    .filter(Boolean)
+                    .join(' · ')
+              : item.guildName
+    const title =
+        item.source === 'feedback' && item.title
+            ? t(`support.admin.category.${item.title}`, {
+                  defaultValue: item.title,
+              })
+            : item.title
+    return (
+        <p className='type-meta text-lucky-text-secondary truncate'>
+            {[who, title, item.detail].filter(Boolean).join(' · ')}
+        </p>
+    )
+}
+
 function AdminSupportContent() {
     const { t } = useTranslation()
     const [status, setStatus] = useState('all')
-    const [selectedId, setSelectedId] = useState<string | null>(null)
+    const [source, setSource] = useState<SourceFilter>('all')
+    const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
     const list = useQuery({
-        queryKey: ['admin-support', status],
+        queryKey: ['admin-support-inbox', source, status],
         queryFn: () =>
-            api.support.listAdmin(status === 'all' ? undefined : { status }),
+            api.support.listInbox({
+                ...(source === 'all' ? {} : { source }),
+                ...(status === 'all' ? {} : { status }),
+            }),
     })
 
+    const selected =
+        list.data?.find((item) => itemKey(item) === selectedKey) ?? null
+
+    // Only error reports carry an image, fetched from the report detail.
     const detail = useQuery({
-        queryKey: ['admin-support-detail', selectedId],
-        queryFn: () => api.support.getAdmin(selectedId as string),
-        enabled: selectedId !== null,
+        queryKey: ['admin-support-detail', selected?.id],
+        queryFn: () => api.support.getAdmin(selected?.id as string),
+        enabled: selected?.source === 'report' && selected.hasImage,
     })
 
     return (
@@ -61,20 +144,29 @@ function AdminSupportContent() {
                 </div>
             </header>
 
-            <div className='flex flex-wrap gap-2'>
-                {STATUS_FILTERS.map((s) => (
-                    <button
-                        key={s}
-                        onClick={() => setStatus(s)}
-                        className={`px-3 py-1.5 rounded-sm type-meta uppercase font-semibold border transition-colors ${
-                            status === s
-                                ? 'bg-lucky-brand text-lucky-bg-primary border-lucky-brand'
-                                : 'bg-lucky-bg-active text-lucky-text-secondary border-lucky-border hover:text-lucky-text-primary'
-                        }`}
-                    >
-                        {t(`support.admin.status.${s}`)}
-                    </button>
-                ))}
+            <div className='space-y-2'>
+                <div className='flex flex-wrap gap-2'>
+                    {SOURCE_FILTERS.map((s) => (
+                        <FilterChip
+                            key={s}
+                            active={source === s}
+                            onClick={() => setSource(s)}
+                        >
+                            {t(`support.admin.source.${s}`)}
+                        </FilterChip>
+                    ))}
+                </div>
+                <div className='flex flex-wrap gap-2'>
+                    {STATUS_FILTERS.map((s) => (
+                        <FilterChip
+                            key={s}
+                            active={status === s}
+                            onClick={() => setStatus(s)}
+                        >
+                            {t(`support.admin.status.${s}`)}
+                        </FilterChip>
+                    ))}
+                </div>
             </div>
 
             {list.isError && (
@@ -97,90 +189,122 @@ function AdminSupportContent() {
             ) : (
                 <div className='grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6'>
                     <ul className='space-y-2'>
-                        {list.data?.map((r) => (
-                            <li key={r.id}>
-                                <button
-                                    onClick={() => setSelectedId(r.id)}
-                                    className={`w-full text-left surface-panel rounded-lg border p-3 transition-colors hover:bg-lucky-bg-active/25 ${
-                                        selectedId === r.id
-                                            ? 'border-lucky-brand'
-                                            : 'border-lucky-border hover:border-lucky-text-tertiary'
-                                    }`}
-                                >
-                                    <div className='flex items-center justify-between gap-2 mb-1'>
-                                        <StatusBadge status={r.status} />
-                                        {r.imageMimeType && (
-                                            <ImageIcon
-                                                className='h-3.5 w-3.5 text-lucky-text-tertiary'
-                                                aria-label={t(
-                                                    'support.admin.hasImage',
-                                                )}
-                                            />
+                        {list.data?.map((item) => {
+                            const Icon = SOURCE_ICONS[item.source]
+                            const key = itemKey(item)
+                            return (
+                                <li key={key}>
+                                    <button
+                                        onClick={() => setSelectedKey(key)}
+                                        className={`w-full text-left surface-panel rounded-lg border p-3 transition-colors hover:bg-lucky-bg-active/25 ${
+                                            selectedKey === key
+                                                ? 'border-lucky-brand'
+                                                : 'border-lucky-border hover:border-lucky-text-tertiary'
+                                        }`}
+                                    >
+                                        <div className='flex items-center justify-between gap-2 mb-1'>
+                                            <span className='flex items-center gap-2 min-w-0'>
+                                                <Icon
+                                                    className='h-3.5 w-3.5 shrink-0 text-lucky-text-tertiary'
+                                                    aria-label={t(
+                                                        `support.admin.source.${item.source}`,
+                                                    )}
+                                                />
+                                                <StatusBadge
+                                                    status={item.status}
+                                                />
+                                            </span>
+                                            {(item.hasImage ||
+                                                item.attachmentCount > 0) && (
+                                                <ImageIcon
+                                                    className='h-3.5 w-3.5 text-lucky-text-tertiary'
+                                                    aria-label={t(
+                                                        'support.admin.hasImage',
+                                                    )}
+                                                />
+                                            )}
+                                        </div>
+                                        <ItemHeadline item={item} />
+                                        {item.text && (
+                                            <p className='type-body-sm text-lucky-text-primary line-clamp-2'>
+                                                {item.text}
+                                            </p>
                                         )}
-                                    </div>
-                                    <p className='type-body-sm text-lucky-text-primary line-clamp-2'>
-                                        {r.context}
-                                    </p>
-                                    <p className='type-meta text-lucky-text-tertiary mt-1'>
-                                        {new Date(r.createdAt).toLocaleString()}
-                                        {r.correlationId
-                                            ? ` · ${r.correlationId}`
-                                            : ''}
-                                    </p>
-                                </button>
-                            </li>
-                        ))}
+                                        <p className='type-meta text-lucky-text-tertiary mt-1'>
+                                            {new Date(
+                                                item.createdAt,
+                                            ).toLocaleString()}
+                                        </p>
+                                    </button>
+                                </li>
+                            )
+                        })}
                     </ul>
 
                     <div className='surface-panel rounded-lg border border-lucky-border p-4 min-h-[200px]'>
-                        {selectedId === null ? (
+                        {selected === null ? (
                             <p className='type-body-sm text-lucky-text-tertiary'>
                                 {t('support.admin.selectPrompt')}
                             </p>
-                        ) : detail.isLoading ? (
-                            <p className='type-body-sm text-lucky-text-tertiary'>
-                                {t('common.loading')}
-                            </p>
-                        ) : detail.data ? (
+                        ) : (
                             <div className='space-y-3'>
-                                <StatusBadge status={detail.data.status} />
-                                <p className='type-body text-lucky-text-primary whitespace-pre-wrap'>
-                                    {detail.data.context}
-                                </p>
-                                <dl className='type-meta text-lucky-text-tertiary space-y-1'>
-                                    {detail.data.correlationId && (
-                                        <div>
-                                            cid: {detail.data.correlationId}
-                                        </div>
-                                    )}
-                                    {detail.data.guildId && (
-                                        <div>guild: {detail.data.guildId}</div>
-                                    )}
-                                    {detail.data.errorCategory && (
-                                        <div>
-                                            category:{' '}
-                                            {detail.data.errorCategory}
-                                        </div>
-                                    )}
-                                    <div>surface: {detail.data.surface}</div>
-                                </dl>
-                                {detail.data.hasImage && (
-                                    <img
-                                        src={api.support.imageUrl(
-                                            detail.data.id,
+                                <div className='flex items-center gap-2'>
+                                    <StatusBadge status={selected.status} />
+                                    <span className='type-meta text-lucky-text-tertiary'>
+                                        {t(
+                                            `support.admin.source.${selected.source}`,
                                         )}
+                                    </span>
+                                </div>
+                                <ItemHeadline item={selected} />
+                                {selected.text ? (
+                                    <p className='type-body text-lucky-text-primary whitespace-pre-wrap'>
+                                        {selected.text}
+                                    </p>
+                                ) : (
+                                    <p className='type-body-sm text-lucky-text-tertiary'>
+                                        {t('support.admin.noText')}
+                                    </p>
+                                )}
+                                <dl className='type-meta text-lucky-text-tertiary space-y-1'>
+                                    <div>
+                                        {new Date(
+                                            selected.createdAt,
+                                        ).toLocaleString()}
+                                    </div>
+                                    {selected.correlationId && (
+                                        <div>cid: {selected.correlationId}</div>
+                                    )}
+                                    {selected.attachmentCount > 0 && (
+                                        <div>
+                                            {t('support.admin.attachments', {
+                                                count: selected.attachmentCount,
+                                            })}
+                                        </div>
+                                    )}
+                                </dl>
+                                {selected.link && (
+                                    <a
+                                        href={selected.link}
+                                        target='_blank'
+                                        rel='noreferrer'
+                                        className='inline-flex items-center gap-1 type-body-sm text-lucky-brand-text hover:underline'
+                                    >
+                                        {t('support.admin.openInDiscord')}
+                                        <ExternalLink
+                                            className='h-3.5 w-3.5'
+                                            aria-hidden='true'
+                                        />
+                                    </a>
+                                )}
+                                {detail.data?.hasImage && (
+                                    <img
+                                        src={api.support.imageUrl(selected.id)}
                                         alt={t('support.admin.imageAlt')}
                                         className='max-w-full rounded-lg border border-lucky-border'
                                     />
                                 )}
                             </div>
-                        ) : (
-                            <p
-                                className='type-body-sm text-lucky-error-text'
-                                role='alert'
-                            >
-                                {t('support.admin.loadError')}
-                            </p>
                         )}
                     </div>
                 </div>
@@ -194,7 +318,7 @@ function StatusBadge({ status }: { status: string }) {
     const tone =
         status === 'new'
             ? 'bg-lucky-brand/10 text-lucky-brand-text border-lucky-brand/20'
-            : status === 'promoted'
+            : status === 'promoted' || status === 'fixed'
               ? 'bg-lucky-success/10 text-lucky-success border-lucky-success/20'
               : status === 'dismissed'
                 ? 'bg-lucky-bg-active text-lucky-text-tertiary border-lucky-border'

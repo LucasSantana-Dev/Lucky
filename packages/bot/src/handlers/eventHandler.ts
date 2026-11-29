@@ -74,6 +74,10 @@ import {
     guildLeavesTotal,
 } from '../utils/monitoring/prometheus'
 import { handleForumThreadCreate } from './forumThreadHandler'
+import {
+    backfillHelpChannel,
+    handleSupportHelpMessages,
+} from '../services/supportHelpInbox'
 import { startBatchJobWorker } from '../workers/batchJobWorker'
 import { handleFeedbackReportButton } from './feedbackButtonHandler'
 import { FEEDBACK_REPORT_BUTTON_PREFIX } from '../services/feedbackService'
@@ -117,6 +121,13 @@ function handleClientReady(client: Client): void {
         notifyFixedFeedbackAuthors(client).catch((error) => {
             errorLog({
                 message: 'feedback fix notice: on-ready run failed',
+                error,
+            })
+        })
+        // Mirrors the support server's #help history to /admin/support.
+        backfillHelpChannel(client).catch((error) => {
+            errorLog({
+                message: 'support help inbox: on-ready backfill failed',
                 error,
             })
         })
@@ -798,5 +809,6 @@ export default function handleEvents(client: Client) {
     handleGuildDelete(client)
     handleChannelDelete(client)
     handleForumThreadCreate(client)
+    handleSupportHelpMessages(client)
     handleGuildScheduledEventCreate(client)
 }

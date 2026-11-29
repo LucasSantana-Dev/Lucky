@@ -369,11 +369,11 @@
         },
         "admin": {
             "title": "Reportes de soporte",
-            "subtitle": "Reportes de errores enviados por usuarios.",
+            "subtitle": "Reportes de error, feedback del bot y mensajes del canal de ayuda del servidor de soporte.",
             "loadError": "No se pudieron cargar los reportes.",
             "emptyTitle": "Sin reportes",
-            "emptyDescription": "Ningún reporte de soporte coincide con este filtro.",
-            "selectPrompt": "Selecciona un reporte para ver los detalles.",
+            "emptyDescription": "Nada coincide con este filtro.",
+            "selectPrompt": "Selecciona un elemento para ver los detalles.",
             "hasImage": "Tiene captura",
             "imageAlt": "Captura del reporte",
             "status": {
@@ -381,7 +381,23 @@
                 "new": "Nuevo",
                 "triaged": "Clasificado",
                 "promoted": "Promovido",
-                "dismissed": "Descartado"
+                "dismissed": "Descartado",
+                "fixed": "Corregido"
+            },
+            "source": {
+                "all": "Todo",
+                "report": "Reportes de error",
+                "feedback": "Feedback",
+                "help": "Canal de ayuda"
+            },
+            "anonymous": "Feedback anónimo",
+            "attachments": "{{count}} adjunto(s)",
+            "openInDiscord": "Abrir en Discord",
+            "noText": "Texto no disponible (el bot no lee el contenido de los mensajes). Ábrelo en Discord para leerlo.",
+            "category": {
+                "bug": "Bug",
+                "idea": "Idea",
+                "other": "Otro"
             }
         }
     },

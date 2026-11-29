@@ -1240,6 +1240,28 @@ model SupportReport {
   @@map("support_reports")
 }
 
+// Posts in the support server's help channel (#help), mirrored so they show
+// up on /admin/support next to error reports and /feedback. Written by the
+// bot on messageCreate and by a startup backfill (upsert on messageId).
+// The author's display name is denormalized at write time; no user id is
+// stored. content stays empty while the bot runs without the Message
+// Content intent (Discord blanks other authors' text).
+model SupportHelpMessage {
+  id              String   @id @default(cuid())
+  messageId       String   @unique
+  guildId         String
+  channelId       String // channel the message is in (the forum post thread, when #help is a forum)
+  threadName      String? // forum post title, when #help is a forum
+  authorName      String
+  content         String   @default("")
+  attachmentCount Int      @default(0)
+  postedAt        DateTime
+  createdAt       DateTime @default(now())
+
+  @@index([postedAt])
+  @@map("support_help_messages")
+}
+
 // Top.gg vote tracking: dedup (12h TTL) + streak counter (36h reset).
 // One row per Discord user who has ever voted; no FK to users table.
 model TopggVote {

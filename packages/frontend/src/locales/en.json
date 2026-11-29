@@ -369,11 +369,11 @@
         },
         "admin": {
             "title": "Support reports",
-            "subtitle": "User-submitted bug reports.",
+            "subtitle": "Error reports, bot feedback and posts in the support server help channel.",
             "loadError": "Could not load reports.",
             "emptyTitle": "No reports",
-            "emptyDescription": "No support reports match this filter.",
-            "selectPrompt": "Select a report to view details.",
+            "emptyDescription": "Nothing matches this filter.",
+            "selectPrompt": "Select an item to view details.",
             "hasImage": "Has screenshot",
             "imageAlt": "Report screenshot",
             "status": {
@@ -381,7 +381,23 @@
                 "new": "New",
                 "triaged": "Triaged",
                 "promoted": "Promoted",
-                "dismissed": "Dismissed"
+                "dismissed": "Dismissed",
+                "fixed": "Fixed"
+            },
+            "source": {
+                "all": "Everything",
+                "report": "Error reports",
+                "feedback": "Feedback",
+                "help": "Help channel"
+            },
+            "anonymous": "Anonymous feedback",
+            "attachments": "{{count}} attachment(s)",
+            "openInDiscord": "Open in Discord",
+            "noText": "Text not available (the bot does not read message content). Open in Discord to read it.",
+            "category": {
+                "bug": "Bug",
+                "idea": "Idea",
+                "other": "Other"
             }
         }
     },

@@ -369,11 +369,11 @@
         },
         "admin": {
             "title": "Relatos de suporte",
-            "subtitle": "Relatos de erro enviados por usuários.",
+            "subtitle": "Relatos de erro, feedbacks do bot e mensagens do canal de help do servidor de suporte.",
             "loadError": "Não foi possível carregar os relatos.",
             "emptyTitle": "Nenhum relato",
-            "emptyDescription": "Nenhum relato de suporte corresponde a este filtro.",
-            "selectPrompt": "Selecione um relato para ver os detalhes.",
+            "emptyDescription": "Nada corresponde a este filtro.",
+            "selectPrompt": "Selecione um item para ver os detalhes.",
             "hasImage": "Tem captura de tela",
             "imageAlt": "Captura de tela do relato",
             "status": {
@@ -381,7 +381,23 @@
                 "new": "Novo",
                 "triaged": "Triado",
                 "promoted": "Promovido",
-                "dismissed": "Descartado"
+                "dismissed": "Descartado",
+                "fixed": "Corrigido"
+            },
+            "source": {
+                "all": "Tudo",
+                "report": "Relatos de erro",
+                "feedback": "Feedbacks",
+                "help": "Canal de help"
+            },
+            "anonymous": "Feedback anônimo",
+            "attachments": "{{count}} anexo(s)",
+            "openInDiscord": "Abrir no Discord",
+            "noText": "Texto não disponível (o bot não lê o conteúdo das mensagens). Abra no Discord para ler.",
+            "category": {
+                "bug": "Bug",
+                "idea": "Ideia",
+                "other": "Outro"
             }
         }
     },

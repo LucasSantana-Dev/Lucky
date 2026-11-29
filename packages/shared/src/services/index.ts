@@ -48,11 +48,7 @@ export {
     type RecapCardTrack,
     type RecapIdentity,
 } from './weeklyRecap'
-export {
-    getYearRecap,
-    sumRecapWeeks,
-    type YearRecapPayload,
-} from './yearRecap'
+export { getYearRecap, sumRecapWeeks, type YearRecapPayload } from './yearRecap'
 export {
     guildSettingsService,
     GUILD_SETTINGS_EDITABLE_FIELDS,
@@ -143,6 +139,12 @@ export {
     type CreateReportInput,
     type ListReportsFilter,
 } from './SupportReportService.js'
+export {
+    SupportInboxService,
+    type SupportInboxItem,
+    type SupportInboxSource,
+    type SupportInboxFilter,
+} from './SupportInboxService.js'
 
 export {
     matchesScope,

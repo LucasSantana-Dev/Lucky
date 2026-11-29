@@ -11,14 +11,14 @@ vi.mock('@/stores/authStore')
 vi.mock('@/services/api', () => ({
     api: {
         support: {
-            listAdmin: vi.fn(),
+            listInbox: vi.fn(),
             getAdmin: vi.fn(),
             imageUrl: (id: string) => `/api/admin/support/${id}/image`,
         },
     },
 }))
 
-const listMock = api.support.listAdmin as unknown as ReturnType<typeof vi.fn>
+const listMock = api.support.listInbox as unknown as ReturnType<typeof vi.fn>
 const getMock = api.support.getAdmin as unknown as ReturnType<typeof vi.fn>
 
 function renderPage() {
@@ -36,14 +36,45 @@ function renderPage() {
 
 const row = {
     id: 'rep_1',
+    source: 'report',
     createdAt: '2026-06-05T00:00:00.000Z',
-    context: 'play crashed',
-    imageMimeType: 'image/png',
+    text: 'play crashed',
+    title: null,
+    authorName: null,
+    guildName: null,
+    detail: 'web-error',
     correlationId: 'ABC12345',
-    guildId: '123',
-    surface: 'web',
-    errorCategory: 'web-error',
+    hasImage: true,
+    attachmentCount: 0,
+    link: null,
     status: 'new',
+}
+
+const feedbackRow = {
+    ...row,
+    id: 'fb_1',
+    source: 'feedback',
+    text: '/queue broken',
+    title: 'bug',
+    guildName: 'Draaxus Hub',
+    detail: '/queue',
+    correlationId: null,
+    hasImage: false,
+    status: 'fixed',
+}
+
+const helpRow = {
+    ...row,
+    id: 'h_1',
+    source: 'help',
+    text: '',
+    title: 'No /remove',
+    authorName: 'Draaxus',
+    detail: null,
+    correlationId: null,
+    hasImage: false,
+    attachmentCount: 1,
+    link: 'https://discord.com/channels/1/2/3',
 }
 
 function mockAuth(isDeveloper: boolean, isAuthenticated = true) {
@@ -94,7 +125,7 @@ describe('AdminSupportPage', () => {
     test('selecting a report loads its detail + image', async () => {
         listMock.mockResolvedValue([row])
         getMock.mockResolvedValue({
-            ...row,
+            id: 'rep_1',
             hasImage: true,
             rateLimitKey: null,
         })
@@ -117,5 +148,34 @@ describe('AdminSupportPage', () => {
         await waitFor(() =>
             expect(listMock).toHaveBeenCalledWith({ status: 'promoted' }),
         )
+    })
+
+    test('filters by source', async () => {
+        listMock.mockResolvedValue([])
+        renderPage()
+        await screen.findByText('No reports')
+        fireEvent.click(screen.getByRole('button', { name: 'Help channel' }))
+        await waitFor(() =>
+            expect(listMock).toHaveBeenCalledWith({ source: 'help' }),
+        )
+    })
+
+    test('shows feedback with the server name and #help posts by nickname', async () => {
+        listMock.mockResolvedValue([helpRow, feedbackRow])
+        renderPage()
+
+        expect(
+            await screen.findByText('Draaxus · No /remove'),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByText('Anonymous feedback · Draaxus Hub · Bug · /queue'),
+        ).toBeInTheDocument()
+        expect(screen.getByText('/queue broken')).toBeInTheDocument()
+
+        fireEvent.click(screen.getByText('Draaxus · No /remove'))
+        expect(
+            await screen.findByRole('link', { name: /Open in Discord/ }),
+        ).toHaveAttribute('href', 'https://discord.com/channels/1/2/3')
+        expect(getMock).not.toHaveBeenCalled()
     })
 })

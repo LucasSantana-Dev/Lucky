@@ -14,12 +14,16 @@ const createMock =
     jest.fn<(input: unknown) => Promise<{ id: string; deduped?: boolean }>>()
 const getMock = jest.fn<(id: string) => Promise<unknown>>()
 const listMock = jest.fn<(filter: unknown) => Promise<unknown[]>>()
+const inboxListMock = jest.fn<(filter: unknown) => Promise<unknown[]>>()
 
 jest.mock('@lucky/shared/services', () => ({
     SupportReportService: jest.fn().mockImplementation(() => ({
         create: (...a: unknown[]) => createMock(...(a as [unknown])),
         get: (...a: unknown[]) => getMock(...(a as [string])),
         list: (...a: unknown[]) => listMock(...(a as [unknown])),
+    })),
+    SupportInboxService: jest.fn().mockImplementation(() => ({
+        list: (...a: unknown[]) => inboxListMock(...(a as [unknown])),
     })),
 }))
 
@@ -422,6 +426,43 @@ describe('GET /api/admin/support', () => {
         expect(listMock).toHaveBeenCalledWith(
             expect.objectContaining({ status: 'new', take: 10 }),
         )
+    })
+})
+
+describe('GET /api/admin/support/inbox', () => {
+    it('returns the merged inbox with the parsed filter', async () => {
+        inboxListMock.mockResolvedValue([
+            { id: 'h1', source: 'help', authorName: 'Draaxus' },
+        ])
+
+        const res = await request(app)
+            .get('/api/admin/support/inbox?source=help&status=new&take=10')
+            .set(...ADMIN)
+
+        expect(res.status).toBe(200)
+        expect(res.body).toEqual([
+            { id: 'h1', source: 'help', authorName: 'Draaxus' },
+        ])
+        expect(inboxListMock).toHaveBeenCalledWith({
+            source: 'help',
+            status: 'new',
+            take: 10,
+        })
+        expect(getMock).not.toHaveBeenCalled()
+    })
+
+    it('rejects an unknown source', async () => {
+        const res = await request(app)
+            .get('/api/admin/support/inbox?source=email')
+            .set(...ADMIN)
+
+        expect(res.status).toBe(400)
+        expect(inboxListMock).not.toHaveBeenCalled()
+    })
+
+    it('requires auth', async () => {
+        const res = await request(app).get('/api/admin/support/inbox')
+        expect(res.status).toBe(401)
     })
 })
 

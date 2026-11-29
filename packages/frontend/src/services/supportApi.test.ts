@@ -70,6 +70,16 @@ describe('createSupportApi admin reads', () => {
         })
     })
 
+    test('listInbox GETs /admin/support/inbox with params', async () => {
+        const get = vi.fn().mockResolvedValue({ data: [{ id: 'h1' }] })
+        const sapi = createSupportApi(makeClient(get), '/api')
+        const out = await sapi.listInbox({ source: 'help' })
+        expect(out).toEqual([{ id: 'h1' }])
+        expect(get).toHaveBeenCalledWith('/admin/support/inbox', {
+            params: { source: 'help' },
+        })
+    })
+
     test('getAdmin GETs /admin/support/:id', async () => {
         const get = vi.fn().mockResolvedValue({ data: { id: 'r1' } })
         const sapi = createSupportApi(makeClient(get), '/api')

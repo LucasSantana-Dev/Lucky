@@ -7,7 +7,10 @@ import { asyncHandler } from '../middleware/asyncHandler'
 import { AppError } from '../errors/AppError'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
 import { requireAdmin } from '../middleware/requireAdmin'
-import { SupportReportService } from '@lucky/shared/services'
+import {
+    SupportInboxService,
+    SupportReportService,
+} from '@lucky/shared/services'
 import { validateSupportImage } from '@lucky/shared/utils/support'
 import { getSupportUrl } from '@lucky/shared/config/config'
 import { errorLog, debugLog } from '@lucky/shared/utils'
@@ -198,6 +201,13 @@ const listSupportSchema = z.object({
     take: z.coerce.number().int().min(1).max(100).optional(),
 })
 
+// Zod schema for query params on GET inbox
+const inboxSchema = z.object({
+    source: z.enum(['report', 'feedback', 'help']).optional(),
+    status: z.string().max(32).optional(),
+    take: z.coerce.number().int().min(1).max(200).optional(),
+})
+
 // Zod schema for id param
 const idParamSchema = z.object({
     id: z.string().min(1),
@@ -205,6 +215,7 @@ const idParamSchema = z.object({
 
 export function setupSupportRoutes(app: Express): void {
     const service = new SupportReportService()
+    const inbox = new SupportInboxService()
 
     /**
      * POST /api/support — Create a support report (public, rate-limited)
@@ -312,6 +323,24 @@ export function setupSupportRoutes(app: Express): void {
             })
 
             res.json(reports)
+        }),
+    )
+
+    /**
+     * GET /api/admin/support/inbox — Reports, /feedback and #help posts in
+     * one newest-first list (admin-gated). Registered before /:id so
+     * "inbox" is never read as a report id.
+     */
+    app.get(
+        '/api/admin/support/inbox',
+        requireAuth,
+        requireAdmin,
+        asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+            const parseResult = inboxSchema.safeParse(req.query)
+            if (!parseResult.success) {
+                throw AppError.badRequest('Invalid query parameters')
+            }
+            res.json(await inbox.list(parseResult.data))
         }),
     )
 
