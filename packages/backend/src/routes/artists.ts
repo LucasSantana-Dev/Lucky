@@ -17,7 +17,9 @@ void svc.prewarmCache()
 export const artistSuggestionService = svc
 
 const sugg = asyncHandler(async (r: AuthenticatedRequest, res: Response) => {
-    res.json({ artists: await svc.handleGetSuggestions(r.user?.id) })
+    res.json({
+        artists: await svc.handleGetSuggestions(r.user?.id, r.query.guildId),
+    })
 })
 
 const search = asyncHandler(async (r: AuthenticatedRequest, res: Response) => {

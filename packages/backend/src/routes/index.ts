@@ -19,6 +19,7 @@ import { setupGuildAutomationRoutes } from './guildAutomation'
 import { setupLevelsRoutes } from './levels'
 import { setupMusicRoutes } from './music'
 import { setupArtistsRoutes } from './artists'
+import { setupTrackSearchRoutes } from './trackSearch'
 import { setupInternalNotifyRoutes } from './internalNotify'
 import { setupServiceGuildRoutes } from './serviceGuild'
 import { setupServiceAnnounceRoutes } from './serviceAnnounce'
@@ -110,6 +111,7 @@ const routeSetups = [
     setupLevelsRoutes,
     setupMusicRoutes,
     setupArtistsRoutes,
+    setupTrackSearchRoutes,
     setupSupportRoutes,
     setupBatchJobRoutes,
 ]

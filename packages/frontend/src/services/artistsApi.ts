@@ -24,10 +24,13 @@ export interface ArtistPreference {
 
 export function createArtistsApi(apiClient: AxiosInstance) {
     return {
-        getSuggestions: () =>
+        getSuggestions: (guildId?: string) =>
             apiClient.get<{ artists: SpotifyArtist[] }>(
                 API_ROUTES.ARTISTS.suggestions(),
-                { timeout: 30000 },
+                {
+                    timeout: 30000,
+                    ...(guildId ? { params: { guildId } } : {}),
+                },
             ),
 
         search: (query: string) =>

@@ -1185,6 +1185,11 @@
         "label": "Buscar uma música",
         "placeholder": "Busque música, artista ou cole um link"
     },
+    "trackSuggestions": {
+        "label": "Músicas sugeridas",
+        "loading": "Buscando…",
+        "queued": "Adicionada à fila: {{title}}"
+    },
     "serverWeek": {
         "noServerSelected": "Nenhum servidor selecionado",
         "selectServer": "Escolha um servidor para ver a semana dele em música.",

@@ -1,8 +1,14 @@
 import type { AxiosInstance } from 'axios'
-import type { QueueState, MusicCommandResult } from '@/types'
+import type { QueueState, MusicCommandResult, TrackSuggestion } from '@/types'
 
 export function createMusicApi(apiClient: AxiosInstance) {
     return {
+        /** Songs matching what was typed, for the list under the search box. */
+        searchTracks: (q: string, signal?: AbortSignal) =>
+            apiClient.get<{ tracks: TrackSuggestion[] }>('/music/search', {
+                params: { q },
+                signal,
+            }),
         getState: (guildId: string) =>
             apiClient.get<QueueState>(`/guilds/${guildId}/music/state`),
         play: (guildId: string, query: string, voiceChannelId?: string) =>
@@ -21,7 +27,9 @@ export function createMusicApi(apiClient: AxiosInstance) {
         skip: (guildId: string) =>
             apiClient.post<MusicCommandResult>(`/guilds/${guildId}/music/skip`),
         previous: (guildId: string) =>
-            apiClient.post<MusicCommandResult>(`/guilds/${guildId}/music/previous`),
+            apiClient.post<MusicCommandResult>(
+                `/guilds/${guildId}/music/previous`,
+            ),
         stop: (guildId: string) =>
             apiClient.post<MusicCommandResult>(`/guilds/${guildId}/music/stop`),
         volume: (guildId: string, volume: number) =>
