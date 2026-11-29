@@ -9,6 +9,9 @@ vi.mock('@/hooks/useGuildSelection')
 vi.mock('./Sidebar', () => ({
     default: () => <aside data-testid='sidebar'>Sidebar</aside>,
 }))
+vi.mock('./MiniPlayer', () => ({
+    default: () => <div data-testid='mini-player' />,
+}))
 
 const mockGuild: Guild = {
     id: '987654321',
@@ -50,12 +53,14 @@ describe('Layout', () => {
             'id',
             'lucky-main-content',
         )
-        expect(screen.getByText('Dashboard')).toBeInTheDocument()
+        expect(screen.getByText('Overview')).toBeInTheDocument()
         expect(
-            screen.getByText(
-                'Operational overview and key status signals for your server.',
-            ),
+            screen.getByText('Listening activity and status for your server.'),
         ).toBeInTheDocument()
+        expect(
+            screen.getByRole('search', { name: 'Search for a song' }),
+        ).toBeInTheDocument()
+        expect(screen.getByTestId('mini-player')).toBeInTheDocument()
         expect(
             screen.getByRole('button', {
                 name: 'Active server: Test Server. Click to switch.',
@@ -84,12 +89,17 @@ describe('Layout', () => {
     test('renders music route copy', () => {
         renderLayout('/music/queue')
 
-        expect(screen.getByText('Music Player')).toBeInTheDocument()
+        expect(screen.getByText('Now playing')).toBeInTheDocument()
         expect(
             screen.getByText(
-                'Manage queue, autoplay, and real-time playback controls.',
+                'What is playing in your server, the queue and autoplay.',
             ),
         ).toBeInTheDocument()
+    })
+
+    test('hides the mini player on the full player page only', () => {
+        renderLayout('/music')
+        expect(screen.queryByTestId('mini-player')).not.toBeInTheDocument()
     })
 
     test('renders fallback route copy without selected guild', () => {

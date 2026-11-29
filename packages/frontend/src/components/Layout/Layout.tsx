@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Sidebar from './Sidebar'
 import VoteBadge from './VoteBadge'
+import HeaderSearch from './HeaderSearch'
+import MiniPlayer from './MiniPlayer'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { useAuthStore } from '@/stores/authStore'
 import { useGuildStore } from '@/stores/guildStore'
@@ -22,6 +24,7 @@ interface RouteCopy {
 
 const ROUTE_KEYS: Record<string, string> = {
     '/': 'dashboard',
+    '/overview': 'dashboard',
     '/servers': 'servers',
     '/settings': 'serverSettings',
     '/moderation': 'moderation',
@@ -172,14 +175,15 @@ function Layout({ children }: LayoutProps) {
                     {/* pl-16 (64px) clears the fixed mobile menu button in
                         Sidebar.tsx (left-3 + 44px = 56px right edge) below lg. */}
                     <div className='mx-auto flex w-full max-w-[1400px] items-center justify-between gap-2 pl-16 sm:gap-4 pr-4 py-3.5 md:pr-6 md:py-4 lg:pl-6'>
-                        <div className='min-w-0'>
+                        <div className='min-w-0 md:w-56 md:shrink-0'>
                             <p className='type-body font-semibold text-lucky-text-primary leading-tight truncate'>
                                 {routeCopy.title}
                             </p>
-                            <p className='type-body-sm text-lucky-text-tertiary hidden sm:block'>
+                            <p className='type-body-sm text-lucky-text-tertiary hidden sm:block truncate'>
                                 {routeCopy.subtitle}
                             </p>
                         </div>
+                        <HeaderSearch />
                         <div className='flex min-w-0 items-center gap-2'>
                             <VoteBadge />
                             <LanguageSwitcher />
@@ -203,6 +207,7 @@ function Layout({ children }: LayoutProps) {
                         {children}
                     </div>
                 </main>
+                {location.pathname !== '/music' && <MiniPlayer />}
             </div>
         </div>
     )

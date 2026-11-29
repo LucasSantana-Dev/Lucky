@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import {
     Music2,
     Wifi,
@@ -31,6 +32,8 @@ import type { MusicActionKey } from '@/hooks/useMusicPlayer'
 export default function MusicPage() {
     const { t } = useTranslation()
     const { selectedGuild } = useGuildSelection()
+    const [searchParams] = useSearchParams()
+    const initialQuery = searchParams.get('q') ?? ''
     const guildId = selectedGuild?.id
     const player = useMusicPlayer(guildId)
     const controlsEnabled = player.isConnected && !player.isLoading
@@ -171,6 +174,8 @@ export default function MusicPage() {
 
             <div className='grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6'>
                 <SearchBar
+                    key={initialQuery}
+                    initialQuery={initialQuery}
                     disabled={!controlsEnabled}
                     onPlay={async (q) => {
                         if (!controlsEnabled) {
