@@ -1,8 +1,8 @@
 import { getPrismaClient } from '../utils/database/prismaClient'
 import type { RecapIdentity, RecapPayload } from './weeklyRecap'
 
-/** Entries per top list in the yearly retrospective. */
-const YEAR_TOP_N = 10
+/** Entries per top list in the yearly retrospective: 25 fill the card grid. */
+const YEAR_TOP_N = 25
 
 /**
  * A guild's year in music, summed from its stored `recap_weeks`. The archive
@@ -109,7 +109,9 @@ export function sumRecapWeeks(
         if (!busiestWeek || week.plays > busiestWeek.plays) {
             busiestWeek = { to: week.to, plays: week.plays }
         }
-        for (const t of week.topTracks) {
+        // Requested lists when the week has them: autoplay repeats out.
+        const lists = week.requested ?? week
+        for (const t of lists.topTracks) {
             const id = trackId(t, identity)
             tally(
                 tracks,
@@ -118,7 +120,7 @@ export function sumRecapWeeks(
                 t.plays,
             )
         }
-        for (const a of week.topArtists) {
+        for (const a of lists.topArtists) {
             const id = artistId(a.name, identity)
             tally(artists, id.key, id.name, a.plays)
         }

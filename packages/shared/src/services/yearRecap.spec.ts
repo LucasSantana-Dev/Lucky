@@ -102,6 +102,24 @@ describe('sumRecapWeeks', () => {
         ])
     })
 
+    it('ranks what members asked for when the week has it', () => {
+        const year = sumRecapWeeks(2026, 'g-1', [
+            week('2026-11-08T18:00:00Z', 10, {
+                topTracks: [{ title: 'Loop', author: 'Auto', plays: 9 }],
+                topArtists: [{ name: 'Auto', plays: 9 }],
+                requested: {
+                    topTracks: [{ title: 'Asked', author: 'M', plays: 1 }],
+                    topArtists: [{ name: 'M', plays: 1 }],
+                },
+            }),
+        ])
+        expect(year.topTracks).toEqual([
+            { title: 'Asked', author: 'M', plays: 1 },
+        ])
+        expect(year.topArtists).toEqual([{ name: 'M', plays: 1 }])
+        expect(year.plays).toBe(10)
+    })
+
     it('caps the lists and breaks ties by name', () => {
         const topArtists = ['c', 'b', 'a'].map((name) => ({ name, plays: 1 }))
         const year = sumRecapWeeks(

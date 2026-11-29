@@ -98,6 +98,15 @@ export interface RecapPayload {
     listenedSeconds: number
     topTracks: Array<{ title: string; author: string; plays: number }>
     topArtists: Array<{ name: string; plays: number }>
+    /**
+     * The same top lists without autoplay picks: what members asked for.
+     * Only the weekly archive stores it, for the yearly retrospective, so an
+     * autoplay loop of the same songs cannot top the year.
+     */
+    requested?: {
+        topTracks: Array<{ title: string; author: string; plays: number }>
+        topArtists: Array<{ name: string; plays: number }>
+    }
 }
 
 /**
@@ -112,6 +121,8 @@ export async function getWeeklyRecap(
     identity?: RecapIdentity,
     /** Entries per top list: 5 for the post, more for the weekly archive. */
     topN: number = TOP_N,
+    /** Rank only plays members asked for: autoplay picks are left out. */
+    options: { requestedOnly?: boolean } = {},
 ): Promise<RecapPayload> {
     // A negative take reads from the end of the ordering: keep it 1 or more.
     topN = Math.max(1, Math.floor(topN))
@@ -119,7 +130,11 @@ export async function getWeeklyRecap(
     const where = { guildId, playedAt: { gte: from, lt: to } }
     // Totals count every start; the top lists rank only what was not skipped,
     // so a track skipped four times cannot top the week (#2690).
-    const listened = { ...where, skipped: false }
+    const listened = {
+        ...where,
+        skipped: false,
+        ...(options.requestedOnly ? { isAutoplay: false } : {}),
+    }
 
     const [totals, skips, autoplayPlays, tracks, artists] = await Promise.all([
         prisma.trackHistory.aggregate({

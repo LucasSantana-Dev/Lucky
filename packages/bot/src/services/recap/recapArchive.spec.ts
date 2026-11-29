@@ -1,6 +1,10 @@
 const prisma = {
     trackHistory: { groupBy: jest.fn() },
-    recapWeek: { findMany: jest.fn(), createMany: jest.fn() },
+    recapWeek: {
+        findMany: jest.fn(),
+        createMany: jest.fn(),
+        updateMany: jest.fn(),
+    },
 }
 const getWeeklyRecapMock = jest.fn()
 const errorLogMock = jest.fn()
@@ -98,13 +102,24 @@ describe('archiveRecapWeeks', () => {
             recapIdentity,
             ARCHIVE_TOP_N,
         )
+        expect(getWeeklyRecapMock).toHaveBeenCalledWith(
+            'g-1',
+            at('2026-11-15T18:00:00.000Z'),
+            LATEST,
+            recapIdentity,
+            ARCHIVE_TOP_N,
+            { requestedOnly: true },
+        )
         expect(prisma.recapWeek.createMany).toHaveBeenCalledWith({
             data: [
                 {
                     guildId: 'g-1',
                     weekEnd: LATEST,
                     plays: 7,
-                    payload: payload('g-1', 7),
+                    payload: {
+                        ...payload('g-1', 7),
+                        requested: { topTracks: [], topArtists: [] },
+                    },
                 },
             ],
             skipDuplicates: true,
@@ -117,7 +132,7 @@ describe('archiveRecapWeeks', () => {
         expect(prisma.trackHistory.groupBy).toHaveBeenCalledTimes(4)
         expect(prisma.recapWeek.findMany).toHaveBeenCalledWith({
             where: { weekEnd: at('2026-11-01T18:00:00.000Z') },
-            select: { guildId: true },
+            select: { guildId: true, payload: true },
         })
     })
 
@@ -126,14 +141,43 @@ describe('archiveRecapWeeks', () => {
             { guildId: 'g-1' },
             { guildId: 'g-2' },
         ])
-        prisma.recapWeek.findMany.mockResolvedValueOnce([{ guildId: 'g-1' }])
+        prisma.recapWeek.findMany.mockResolvedValueOnce([
+            { guildId: 'g-1', payload: { requested: {} } },
+        ])
         getWeeklyRecapMock.mockResolvedValue(payload('g-2', 3))
 
         const { written } = await archiveRecapWeeks(LATEST, NOW)
 
         expect(written).toBe(1)
-        expect(getWeeklyRecapMock).toHaveBeenCalledTimes(1)
-        expect(getWeeklyRecapMock.mock.calls[0][0]).toBe('g-2')
+        expect(getWeeklyRecapMock).toHaveBeenCalledTimes(2)
+        expect(getWeeklyRecapMock.mock.calls.map((c) => c[0])).toEqual([
+            'g-2',
+            'g-2',
+        ])
+    })
+
+    it('rewrites a stored week that has no requested lists yet', async () => {
+        prisma.trackHistory.groupBy.mockResolvedValueOnce([{ guildId: 'g-1' }])
+        prisma.recapWeek.findMany.mockResolvedValueOnce([
+            { guildId: 'g-1', payload: payload('g-1', 5) },
+        ])
+        prisma.recapWeek.updateMany.mockResolvedValue({ count: 1 })
+        getWeeklyRecapMock.mockResolvedValue(payload('g-1', 5))
+
+        const { written } = await archiveRecapWeeks(LATEST, NOW)
+
+        expect(written).toBe(1)
+        expect(prisma.recapWeek.createMany).not.toHaveBeenCalled()
+        expect(prisma.recapWeek.updateMany).toHaveBeenCalledWith({
+            where: { guildId: 'g-1', weekEnd: LATEST },
+            data: {
+                plays: 5,
+                payload: {
+                    ...payload('g-1', 5),
+                    requested: { topTracks: [], topArtists: [] },
+                },
+            },
+        })
     })
 
     it('counts only rows actually written when another process got there first', async () => {

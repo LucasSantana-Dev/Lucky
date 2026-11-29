@@ -1,6 +1,7 @@
 import {
     getWeeklyRecap,
     TRACK_HISTORY_RETENTION_DAYS,
+    type RecapPayload,
 } from '@lucky/shared/services'
 import { errorLog, getPrismaClient, type Prisma } from '@lucky/shared/utils'
 import { recapIdentity } from './recapIdentity'
@@ -32,13 +33,43 @@ export function archivableBoundaries(latest: Date, now: Date): Date[] {
     return boundaries
 }
 
+/** The week's payload plus the requested-only top lists, for one guild. */
+async function archivePayload(
+    guildId: string,
+    from: Date,
+    to: Date,
+): Promise<RecapPayload> {
+    const [recap, requested] = await Promise.all([
+        getWeeklyRecap(guildId, from, to, recapIdentity, ARCHIVE_TOP_N),
+        getWeeklyRecap(guildId, from, to, recapIdentity, ARCHIVE_TOP_N, {
+            requestedOnly: true,
+        }),
+    ])
+    return {
+        ...recap,
+        requested: {
+            topTracks: requested.topTracks,
+            topArtists: requested.topArtists,
+        },
+    }
+}
+
+function hasRequested(payload: unknown): boolean {
+    return (
+        typeof payload === 'object' &&
+        payload !== null &&
+        'requested' in payload
+    )
+}
+
 /**
  * Stores one `recap_weeks` row per guild that played in each archivable week
  * and has none yet, so a yearly retrospective outlives the 30-day history.
  * Every guild with plays is stored, opted in to the recap or not. The first
- * run back-fills the weeks still in the history. A guild that fails is
- * logged and skipped, so the others still get stored; the caller retries
- * while `failed` is above 0.
+ * run back-fills the weeks still in the history, and a row stored before the
+ * requested-only lists existed is rewritten while its week is still in the
+ * history. A guild that fails is logged and skipped, so the others still get
+ * stored; the caller retries while `failed` is above 0.
  */
 export async function archiveRecapWeeks(
     latest: Date,
@@ -56,20 +87,27 @@ export async function archiveRecapWeeks(
             }),
             prisma.recapWeek.findMany({
                 where: { weekEnd: boundary },
-                select: { guildId: true },
+                select: { guildId: true, payload: true },
             }),
         ])
-        const done = new Set(stored.map((row) => row.guildId))
+        const done = new Map(
+            stored.map((row) => [row.guildId, hasRequested(row.payload)]),
+        )
         for (const { guildId } of active) {
-            if (done.has(guildId)) continue
+            const upToDate = done.get(guildId)
+            if (upToDate) continue
             try {
-                const recap = await getWeeklyRecap(
-                    guildId,
-                    from,
-                    to,
-                    recapIdentity,
-                    ARCHIVE_TOP_N,
-                )
+                const recap = await archivePayload(guildId, from, to)
+                const payload = recap as unknown as Prisma.InputJsonValue
+                if (upToDate === false) {
+                    // Stored before the requested lists: same week, fuller row.
+                    const result = await prisma.recapWeek.updateMany({
+                        where: { guildId, weekEnd: boundary },
+                        data: { plays: recap.plays, payload },
+                    })
+                    written += result.count
+                    continue
+                }
                 // skipDuplicates: another process may store the same week first.
                 const result = await prisma.recapWeek.createMany({
                     data: [
@@ -77,7 +115,7 @@ export async function archiveRecapWeeks(
                             guildId,
                             weekEnd: boundary,
                             plays: recap.plays,
-                            payload: recap as unknown as Prisma.InputJsonValue,
+                            payload,
                         },
                     ],
                     skipDuplicates: true,
