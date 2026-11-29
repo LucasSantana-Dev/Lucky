@@ -28,6 +28,11 @@ jest.mock('../general/embeds', () => {
 jest.mock('../general/interactionReply', () => ({
     interactionReply: (...args: unknown[]) => interactionReplyMock(...args),
 }))
+const registerPendingPlayMock = jest.fn()
+jest.mock('../../services/onboarding/playOnVoiceJoin', () => ({
+    registerPendingPlay: (...args: unknown[]) =>
+        registerPendingPlayMock(...args),
+}))
 jest.mock('../../i18n/translatorForInteraction', () => ({
     translatorForInteraction:
         async () =>
@@ -544,6 +549,36 @@ describe('requireVoiceChannel onboarding hint', () => {
         const { content } = interactionReplyMock.mock.calls[0][0]
         expect(content.embeds[0].data.description).toBe(
             'music.errors.notInVoiceRetry|/play',
+        )
+    })
+
+    it('waits for the member to join and says the song starts by itself', async () => {
+        const interaction = makeGuildInteraction([voiceChannel('vc-1', 0)])
+        const onJoin = jest.fn()
+
+        await requireVoiceChannel(asCommand(interaction), { onJoin })
+
+        expect(registerPendingPlayMock).toHaveBeenCalledWith(
+            'guild-1',
+            'user-1',
+            onJoin,
+        )
+        const { content } = interactionReplyMock.mock.calls[0][0]
+        expect(content.embeds[0].data.description).toBe(
+            'music.errors.notInVoiceAutoStart|<#vc-1>',
+        )
+    })
+
+    it('says the song starts by itself without a channel to suggest', async () => {
+        const interaction = makeGuildInteraction([])
+
+        await requireVoiceChannel(asCommand(interaction), {
+            onJoin: jest.fn(),
+        })
+
+        const { content } = interactionReplyMock.mock.calls[0][0]
+        expect(content.embeds[0].data.description).toBe(
+            'music.errors.notInVoiceAutoStartAny',
         )
     })
 

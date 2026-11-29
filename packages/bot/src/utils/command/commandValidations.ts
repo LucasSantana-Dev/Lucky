@@ -21,6 +21,7 @@ import {
 import { guildSettingsService } from '@lucky/shared/services'
 import { assertDefined } from '@lucky/shared/utils/guards'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
+import { registerPendingPlay } from '../../services/onboarding/playOnVoiceJoin'
 
 export async function requireGuild(
     interaction: ChatInputCommandInteraction,
@@ -138,8 +139,14 @@ export function suggestVoiceChannelId(
     return best?.id ?? null
 }
 
+/**
+ * Refuses a command from outside voice. With `onJoin`, the refusal also
+ * waits a few minutes for the member to join a channel and then runs it, so
+ * a /play sent too early still plays.
+ */
 export async function requireVoiceChannel(
     interaction: ChatInputCommandInteraction,
+    options: { onJoin?: () => Promise<void> } = {},
 ): Promise<boolean> {
     const member = interaction.member as GuildMember
     if (member?.voice?.channel) return true
@@ -164,26 +171,50 @@ export async function requireVoiceChannel(
             // interactionReply below records an expired interaction.
         }
     }
+    const waitsForJoin = Boolean(options.onJoin && interaction.guildId)
+    if (options.onJoin && interaction.guildId) {
+        registerPendingPlay(
+            interaction.guildId,
+            interaction.user.id,
+            options.onJoin,
+        )
+    }
     const t = await translatorForInteraction(interaction)
-    const command = `/${interaction.commandName}`
     await interactionReply({
         interaction,
         content: {
             embeds: [
                 createErrorEmbed(
                     t('music.errors.notInVoiceTitle'),
-                    suggestedChannelId
-                        ? t('music.errors.notInVoiceJoinChannel', {
-                              channel: `<#${suggestedChannelId}>`,
-                              command,
-                          })
-                        : t('music.errors.notInVoiceRetry', { command }),
+                    notInVoiceDescription(t, {
+                        channelId: suggestedChannelId,
+                        command: `/${interaction.commandName}`,
+                        waitsForJoin,
+                    }),
                 ),
             ],
             ephemeral: true,
         },
     })
     return false
+}
+
+function notInVoiceDescription(
+    t: TFunction,
+    hint: { channelId: string | null; command: string; waitsForJoin: boolean },
+): string {
+    const channel = hint.channelId ? `<#${hint.channelId}>` : null
+    if (hint.waitsForJoin) {
+        return channel
+            ? t('music.errors.notInVoiceAutoStart', { channel })
+            : t('music.errors.notInVoiceAutoStartAny')
+    }
+    return channel
+        ? t('music.errors.notInVoiceJoinChannel', {
+              channel,
+              command: hint.command,
+          })
+        : t('music.errors.notInVoiceRetry', { command: hint.command })
 }
 
 type VoiceGuardInteraction = {

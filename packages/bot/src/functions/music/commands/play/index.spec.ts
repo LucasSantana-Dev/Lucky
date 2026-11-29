@@ -5,7 +5,7 @@ const flushPromises = () =>
 
 const requireVoiceChannelMock = jest.fn<
     Promise<boolean>,
-    [interaction: unknown]
+    [interaction: unknown, options?: { onJoin?: () => Promise<void> }]
 >()
 const requireDJRoleMock = jest.fn()
 const errorLogMock = jest.fn<void, [payload: unknown]>()
@@ -108,8 +108,10 @@ jest.mock('./handlers/spotifyArtistLink', () => ({
 }))
 
 jest.mock('../../../../utils/command/commandValidations', () => ({
-    requireVoiceChannel: (interaction: unknown) =>
-        requireVoiceChannelMock(interaction),
+    requireVoiceChannel: (
+        interaction: unknown,
+        options?: { onJoin?: () => Promise<void> },
+    ) => requireVoiceChannelMock(interaction, options),
     requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
     requireDJRoleInGuild: (...args: unknown[]) => requireDJRoleMock(...args),
 }))
@@ -608,6 +610,40 @@ describe('play command', () => {
 
         expect(interaction.deferReply).not.toHaveBeenCalled()
         expect(interaction.editReply).not.toHaveBeenCalled()
+    })
+
+    it('plays the refused request once the member joins voice', async () => {
+        requireVoiceChannelMock.mockResolvedValue(false)
+        const interaction = createInteraction('guild-1')
+        interaction.member = { voice: { channel: null, channelId: null } }
+        interaction.followUp = jest
+            .fn()
+            .mockResolvedValue({ id: 'follow-1', channelId: 'channel-1' })
+        const client = createClient(async () => ({
+            track: { title: 'Song A', author: 'Artist A' },
+            searchResult: { playlist: null, tracks: [] },
+        }))
+
+        await playCommand.execute({ client, interaction } as any)
+        expect(client.player.play).not.toHaveBeenCalled()
+        const onJoin = requireVoiceChannelMock.mock.calls[0][1]?.onJoin
+        expect(onJoin).toBeDefined()
+
+        interaction.member.voice = {
+            channel: { id: 'voice-1' },
+            channelId: 'voice-1',
+        }
+        await onJoin?.()
+
+        expect(interaction.deferReply).not.toHaveBeenCalled()
+        expect(interaction.followUp).toHaveBeenCalledWith({
+            content: expect.stringContaining('<#voice-1>'),
+        })
+        expect(client.player.play).toHaveBeenCalledWith(
+            expect.anything(),
+            'test query',
+            expect.anything(),
+        )
     })
 
     it('handles play failures', async () => {
