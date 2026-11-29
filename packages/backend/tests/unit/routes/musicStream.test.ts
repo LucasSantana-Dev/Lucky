@@ -55,7 +55,7 @@ function makeRes() {
             res.headersSent = true
             return res
         }),
-        write: jest.fn(() => true),
+        write: jest.fn((_chunk: string) => true),
         flushHeaders: jest.fn(),
         end: jest.fn(() => {
             res.writableEnded = true
