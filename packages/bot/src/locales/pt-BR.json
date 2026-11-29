@@ -154,6 +154,10 @@
             "yearGridHeading": "TOP {{year}} DO SERVIDOR",
             "yearCardAlt": "Retrospectiva {{year}}: horas ouvidas, a música mais tocada e os artistas do ano",
             "yearGridAlt": "Retrospectiva {{year}}: colagem das músicas mais pedidas do ano",
+            "yearSoundHeading": "O SOM DE {{year}}",
+            "yearSoundGenresLabel": "GÊNEROS DO SERVIDOR",
+            "yearSoundAlbumLabel": "ÁLBUM DO ANO",
+            "yearSoundAlt": "Retrospectiva {{year}}: gêneros do servidor, álbum do ano e artistas mais pedidos",
             "yearHeroHoursLabel": "DE MÚSICA JUNTOS",
             "yearHeroPlaysLabel": "MÚSICAS TOCADAS",
             "yearHeroRequestedLabel": "PEDIDAS PELA GALERA",
@@ -161,7 +165,7 @@
             "yearHeroTimesLabel": "vezes",
             "yearHeroArtistsLabel": "ARTISTAS DO ANO",
             "yearHowButton": "Como contamos",
-            "yearHow": "🔎 **Como a retrospectiva é contada**\n• Vale o que tocou no servidor desde que o Lucky começou a guardar o histórico semanal (novembro de 2026), não o ano inteiro.\n• Os rankings contam só as músicas pedidas pela galera. O autoplay entra nas horas e no total, mas não no top.\n• Cada semana guarda as 50 mais tocadas, então números fora do topo podem ser um pouco maiores.\n• Nada aqui diz quem pediu o quê: é a retrospectiva do servidor, não de cada pessoa.",
+            "yearHow": "🔎 **Como a retrospectiva é contada**\n• Vale o que tocou no servidor desde que o Lucky começou a guardar o histórico semanal (novembro de 2026), não o ano inteiro.\n• Os rankings contam só as músicas pedidas pela galera. O autoplay entra nas horas e no total, mas não no top.\n• Cada semana guarda as 50 mais tocadas, então números fora do topo podem ser um pouco maiores.\n• Os gêneros vêm das tags dos artistas mais pedidos (Last.fm e Spotify), e o álbum do ano soma as músicas do top que estão no mesmo disco.\n• Nada aqui diz quem pediu o quê: é a retrospectiva do servidor, não de cada pessoa.",
             "yearPersona": {
                 "loyal": {
                     "title": "Servidor fiel",

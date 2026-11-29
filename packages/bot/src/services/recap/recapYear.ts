@@ -12,12 +12,14 @@ import type { TFunction } from 'i18next'
 import { COLOR } from '@lucky/shared/constants'
 import type { YearRecapPayload } from '@lucky/shared/services'
 import { RECAP_OFF_BUTTON_ID } from '../../functions/music/recapOffButton'
+import type { YearCards } from './recapYearCards'
 
 /** The yearly mix button; its handler lives with the weekly mix. */
 export const RECAP_YEAR_MIX_BUTTON_ID = 'recap_year_mix'
 /** "How we count": an ephemeral note on what the numbers mean. */
 export const RECAP_YEAR_HOW_BUTTON_ID = 'recap_year_how'
 export const YEAR_HERO_FILE = 'retrospectiva.jpg'
+export const YEAR_SOUND_FILE = 'retrospectiva-som.jpg'
 export const YEAR_GRID_FILE = 'retrospectiva-top.jpg'
 /** Below this many plays over the year the retrospective is not posted. */
 export const YEAR_RECAP_MIN_PLAYS = 20
@@ -156,15 +158,23 @@ export function buildYearMixButton(t: TFunction): ButtonBuilder {
         .setStyle(ButtonStyle.Primary)
 }
 
+/** An embed that only shows an attached image. */
+function imageEmbed(file: string): EmbedBuilder {
+    return new EmbedBuilder()
+        .setColor(COLOR.LUCKY_PURPLE)
+        .setImage(`attachment://${file}`)
+}
+
 /**
  * The retrospective message. With the story card, the first embed carries
- * the title, the period and the card, and the second the top tracks grid;
- * the numbers live in the images. Without it, the full text embed.
+ * the title, the period and the card, then the sound card and the top tracks
+ * grid when they rendered; the numbers live in the images. Without the story
+ * card, the full text embed.
  */
 export function buildYearRecapMessage(
     recap: YearRecapPayload,
     t: TFunction,
-    cards: { hero: Buffer | null; grid: Buffer | null },
+    cards: YearCards,
 ): {
     embeds: EmbedBuilder[]
     files: AttachmentBuilder[]
@@ -192,12 +202,19 @@ export function buildYearRecapMessage(
         }),
     ]
     const embeds = [head]
-    if (cards.grid) {
-        embeds.push(
-            new EmbedBuilder()
-                .setColor(COLOR.LUCKY_PURPLE)
-                .setImage(`attachment://${YEAR_GRID_FILE}`),
+    if (cards.sound) {
+        embeds.push(imageEmbed(YEAR_SOUND_FILE))
+        files.push(
+            new AttachmentBuilder(cards.sound, {
+                name: YEAR_SOUND_FILE,
+                description: t('music.recap.yearSoundAlt', {
+                    year: recap.year,
+                }),
+            }),
         )
+    }
+    if (cards.grid) {
+        embeds.push(imageEmbed(YEAR_GRID_FILE))
         files.push(
             new AttachmentBuilder(cards.grid, {
                 name: YEAR_GRID_FILE,

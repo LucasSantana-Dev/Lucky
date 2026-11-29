@@ -59,3 +59,8 @@ fn rtl_cjk_emoji_and_escaping() {
 fn hero_story_card() {
     golden("hero");
 }
+
+#[test]
+fn sound_card() {
+    golden("sound");
+}

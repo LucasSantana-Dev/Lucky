@@ -325,7 +325,7 @@ export class RecapScheduler extends IntervalScheduler {
             // Cards need Attach Files; without it the post is text only.
             const cards = canAttach
                 ? await renderYearCards(recap, t, this.clock())
-                : { hero: null, grid: null }
+                : { hero: null, sound: null, grid: null }
             await channel.send({
                 ...buildYearRecapMessage(recap, t, cards),
                 allowedMentions: { parse: [] },

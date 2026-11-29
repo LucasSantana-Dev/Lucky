@@ -115,6 +115,7 @@ describe('buildYearRecapMessage', () => {
     it('falls back to the text embed without the story card', () => {
         const message = buildYearRecapMessage(year(), t, {
             hero: null,
+            sound: Buffer.from('s'),
             grid: Buffer.from('g'),
         })
         expect(message.files).toEqual([])
@@ -125,6 +126,7 @@ describe('buildYearRecapMessage', () => {
     it('puts the story card and the grid in two image embeds', () => {
         const message = buildYearRecapMessage(year(), t, {
             hero: Buffer.from('h'),
+            sound: null,
             grid: Buffer.from('g'),
         })
         const [head, grid] = message.embeds.map((e) => e.toJSON())
@@ -137,5 +139,21 @@ describe('buildYearRecapMessage', () => {
             'retrospectiva.jpg',
             'retrospectiva-top.jpg',
         ])
+    })
+
+    it('puts the sound card between the story card and the grid', () => {
+        const message = buildYearRecapMessage(year(), t, {
+            hero: Buffer.from('h'),
+            sound: Buffer.from('s'),
+            grid: Buffer.from('g'),
+        })
+        expect(message.embeds.map((e) => e.toJSON().image?.url)).toEqual([
+            'attachment://retrospectiva.jpg',
+            'attachment://retrospectiva-som.jpg',
+            'attachment://retrospectiva-top.jpg',
+        ])
+        expect(message.embeds[2].toJSON().footer?.text).toContain(
+            'music.recap.offHint',
+        )
     })
 })

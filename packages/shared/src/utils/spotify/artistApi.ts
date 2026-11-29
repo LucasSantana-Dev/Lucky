@@ -200,20 +200,52 @@ export interface SpotifyTrackRef {
     name: string
     artist: string
     url: string
+    /** The release the track is on, when Spotify sends it. */
+    album?: {
+        name: string
+        /** 'album', 'single' or 'compilation'. */
+        type: string
+        artist: string
+        imageUrl: string | null
+    }
+}
+
+type RawSpotifyAlbum = {
+    name?: string
+    album_type?: string
+    artists?: { name?: string }[]
+    images?: { url?: string }[]
+}
+
+function mapTrackAlbum(
+    raw: RawSpotifyAlbum | undefined,
+    trackArtist: string,
+): SpotifyTrackRef['album'] {
+    if (!raw?.name) return undefined
+    return {
+        name: raw.name,
+        type: raw.album_type ?? 'album',
+        artist: raw.artists?.[0]?.name ?? trackArtist,
+        imageUrl: raw.images?.[0]?.url ?? null,
+    }
 }
 
 function mapSpotifyTrackRef(raw: {
     name?: string
     artists?: { name?: string }[]
     external_urls?: { spotify?: string }
+    album?: RawSpotifyAlbum
 }): SpotifyTrackRef | null {
     const url = raw.external_urls?.spotify
     if (!raw.name || !url) return null
-    return {
+    const ref: SpotifyTrackRef = {
         name: raw.name,
         artist: raw.artists?.[0]?.name ?? 'Unknown Artist',
         url,
     }
+    const album = mapTrackAlbum(raw.album, ref.artist)
+    if (album) ref.album = album
+    return ref
 }
 
 /**

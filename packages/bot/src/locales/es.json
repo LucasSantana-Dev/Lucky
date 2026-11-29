@@ -154,6 +154,10 @@
             "yearGridHeading": "TOP {{year}} DEL SERVIDOR",
             "yearCardAlt": "Retrospectiva {{year}}: horas escuchadas, la canción más sonada y los artistas del año",
             "yearGridAlt": "Retrospectiva {{year}}: collage de las canciones más pedidas del año",
+            "yearSoundHeading": "EL SONIDO DE {{year}}",
+            "yearSoundGenresLabel": "GÉNEROS DEL SERVIDOR",
+            "yearSoundAlbumLabel": "ÁLBUM DEL AÑO",
+            "yearSoundAlt": "Retrospectiva {{year}}: géneros del servidor, álbum del año y artistas más pedidos",
             "yearHeroHoursLabel": "DE MÚSICA JUNTOS",
             "yearHeroPlaysLabel": "CANCIONES",
             "yearHeroRequestedLabel": "PEDIDAS POR USTEDES",
@@ -161,7 +165,7 @@
             "yearHeroTimesLabel": "veces",
             "yearHeroArtistsLabel": "ARTISTAS DEL AÑO",
             "yearHowButton": "Cómo contamos",
-            "yearHow": "🔎 **Cómo se cuenta la retrospectiva**\n• Cubre lo que sonó en el servidor desde que Lucky empezó a guardar el historial semanal (noviembre de 2026), no el año entero.\n• Los rankings cuentan solo las canciones pedidas. El autoplay cuenta en las horas y el total, no en el top.\n• Cada semana guarda sus 50 más sonadas, así que los números fuera del top pueden ser un poco mayores.\n• Nada aquí dice quién pidió qué: es la retrospectiva del servidor, no de cada persona.",
+            "yearHow": "🔎 **Cómo se cuenta la retrospectiva**\n• Cubre lo que sonó en el servidor desde que Lucky empezó a guardar el historial semanal (noviembre de 2026), no el año entero.\n• Los rankings cuentan solo las canciones pedidas. El autoplay cuenta en las horas y el total, no en el top.\n• Cada semana guarda sus 50 más sonadas, así que los números fuera del top pueden ser un poco mayores.\n• Los géneros salen de las etiquetas de los artistas más pedidos (Last.fm y Spotify), y el álbum del año suma las canciones del top que están en el mismo disco.\n• Nada aquí dice quién pidió qué: es la retrospectiva del servidor, no de cada persona.",
             "yearPersona": {
                 "loyal": {
                     "title": "Servidor fiel",

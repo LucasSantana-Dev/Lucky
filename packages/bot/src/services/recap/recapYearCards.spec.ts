@@ -4,6 +4,8 @@ const getRecapCardTracksMock = jest.fn()
 const fetchCoversMock = jest.fn()
 const requestRecapCardMock = jest.fn()
 const renderEnabledMock = jest.fn(() => true)
+const lookupSoundMock = jest.fn()
+const NO_SOUND = { genres: [], album: null, artistPhotos: [], trackCovers: [] }
 
 jest.mock('@lucky/shared/services', () => ({
     getRecapCardTracks: (...a: unknown[]) => getRecapCardTracksMock(...a),
@@ -24,6 +26,10 @@ jest.mock('./recapIdentity', () => ({
 jest.mock('./recapCovers', () => ({
     fetchCovers: (...a: unknown[]) => fetchCoversMock(...a),
     sanitizeCardText: (s: string) => s,
+}))
+jest.mock('./recapYearSound', () => ({
+    PHOTO_ARTISTS: 5,
+    lookupYearSound: (...a: unknown[]) => lookupSoundMock(...a),
 }))
 jest.mock('./recapRenderClient', () => ({
     requestRecapCard: (...a: unknown[]) => requestRecapCardMock(...a),
@@ -96,6 +102,7 @@ describe('buildYearCardPayloads', () => {
             { title: 'song', author: 'a', plays: 3, thumbnail: 'https://x/1' },
         ])
         fetchCoversMock.mockResolvedValue(['B64'])
+        lookupSoundMock.mockResolvedValue(NO_SOUND)
     })
 
     it('finds covers among recent plays and builds both cards', async () => {
@@ -122,6 +129,51 @@ describe('buildYearCardPayloads', () => {
         expect(grid).not.toHaveProperty('hero')
     })
 
+    it('prefers Spotify album art and builds the sound card', async () => {
+        lookupSoundMock.mockResolvedValue({
+            genres: [{ name: 'pop punk', percent: 41 }],
+            album: {
+                title: 'Enema',
+                artist: 'A',
+                plays: 12,
+                coverUrl: 'https://album',
+            },
+            artistPhotos: ['https://photo-a', null],
+            trackCovers: [null, 'https://art-2'],
+        })
+        fetchCoversMock
+            .mockResolvedValueOnce(['TRACK1', 'TRACK2'])
+            .mockResolvedValueOnce(['ALBUM', 'PHOTO_A', null])
+
+        const { sound, grid } = await buildYearCardPayloads(year(), t, NOW)
+
+        expect(fetchCoversMock.mock.calls[0][0]).toEqual([
+            'https://x/1',
+            'https://art-2',
+        ])
+        expect(fetchCoversMock.mock.calls[1][0]).toEqual([
+            'https://album',
+            'https://photo-a',
+            null,
+        ])
+        expect(grid.topTracks.map((t) => t.cover)).toEqual(['TRACK1', 'TRACK2'])
+        expect(sound?.heading).toContain('music.recap.yearSoundHeading')
+        expect(sound?.topTracks).toEqual([])
+        expect(sound?.topArtists).toEqual([
+            { name: 'A', plays: 10, photo: 'PHOTO_A' },
+            { name: 'B', plays: 8 },
+        ])
+        expect(sound?.sound).toMatchObject({
+            genres: [{ name: 'POP PUNK', percent: 41 }],
+            album: { title: 'Enema', artist: 'A', plays: 12, cover: 'ALBUM' },
+        })
+    })
+
+    it('leaves the sound card out without genres or an album', async () => {
+        const { sound } = await buildYearCardPayloads(year(), t, NOW)
+        expect(sound).toBeNull()
+    })
+
     it('still builds the cards when the cover lookup fails', async () => {
         getRecapCardTracksMock.mockRejectedValue(new Error('db'))
         fetchCoversMock.mockResolvedValue([])
@@ -138,6 +190,7 @@ describe('renderYearCards', () => {
         renderEnabledMock.mockReturnValue(true)
         getRecapCardTracksMock.mockResolvedValue([])
         fetchCoversMock.mockResolvedValue([])
+        lookupSoundMock.mockResolvedValue(NO_SOUND)
     })
 
     it('renders the story card, then the grid', async () => {
@@ -148,7 +201,9 @@ describe('renderYearCards', () => {
         const cards = await renderYearCards(year(), t, NOW)
 
         expect(cards.hero?.toString()).toBe('h')
+        expect(cards.sound).toBeNull()
         expect(cards.grid).toBeNull()
+        expect(requestRecapCardMock).toHaveBeenCalledTimes(2)
         expect(requestRecapCardMock.mock.calls[0][0]).toHaveProperty('hero')
     })
 
@@ -156,11 +211,13 @@ describe('renderYearCards', () => {
         renderEnabledMock.mockReturnValue(false)
         expect(await renderYearCards(year(), t, NOW)).toEqual({
             hero: null,
+            sound: null,
             grid: null,
         })
         renderEnabledMock.mockReturnValue(true)
         expect(await renderYearCards(year({ topTracks: [] }), t, NOW)).toEqual({
             hero: null,
+            sound: null,
             grid: null,
         })
         expect(requestRecapCardMock).not.toHaveBeenCalled()

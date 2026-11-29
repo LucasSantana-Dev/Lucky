@@ -60,6 +60,17 @@
       "maximum": 4294967295,
       "minimum": 0
     },
+    "sound": {
+      "description": "Optional sound card: when set (and `hero` is not), the card is the\nyearly retrospective's genres, album of the year and artist photos.\nThe artists are `topArtists` with their `photo`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SoundCard"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "to": {
       "type": "string"
     },
@@ -152,11 +163,111 @@
         "label"
       ]
     },
+    "SoundAlbum": {
+      "type": "object",
+      "properties": {
+        "artist": {
+          "type": "string"
+        },
+        "cover": {
+          "description": "Same rules as a track cover.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "plays": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "artist",
+        "plays"
+      ]
+    },
+    "SoundCard": {
+      "description": "Text and data of the sound card, already localized by the bot.",
+      "type": "object",
+      "properties": {
+        "album": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SoundAlbum"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "albumLabel": {
+          "type": "string"
+        },
+        "artistsLabel": {
+          "type": "string"
+        },
+        "genres": {
+          "description": "Up to three, with their share of plays in percent.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SoundGenre"
+          }
+        },
+        "genresLabel": {
+          "type": "string"
+        },
+        "playsLabel": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "genresLabel",
+        "albumLabel",
+        "artistsLabel",
+        "playsLabel"
+      ]
+    },
+    "SoundGenre": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "percent": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 100,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "percent"
+      ]
+    },
     "TopArtist": {
       "type": "object",
       "properties": {
         "name": {
           "type": "string"
+        },
+        "photo": {
+          "description": "Optional photo for the sound card, same rules as a track cover.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "plays": {
           "type": "integer",

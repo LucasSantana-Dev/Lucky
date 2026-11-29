@@ -187,6 +187,20 @@ describe('fetchCover', () => {
         ])
     })
 
+    it('requests the 320px Spotify artist photo, then the 160px one', async () => {
+        const photo = (size: string) =>
+            `https://i.scdn.co/image/ab6761610000${size}${SPOTIFY_ID}`
+        const fetchFn = jest
+            .fn()
+            .mockResolvedValueOnce(imageResponse(COVER_MAX_BYTES + 1))
+            .mockResolvedValueOnce(imageResponse(4))
+        await fetchCover(photo('e5eb'), { fetch: fetchFn as typeof fetch })
+        expect(fetchFn.mock.calls.map((c) => c[0])).toEqual([
+            photo('5174'),
+            photo('f178'),
+        ])
+    })
+
     it('does not retry a non-Spotify cover', async () => {
         const fetchFn = jest
             .fn()
