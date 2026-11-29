@@ -148,6 +148,7 @@ function guardedRoute(
 }
 
 const AUTHENTICATED_PATHS = [
+    '/overview',
     '/servers',
     '/features',
     '/admin',
@@ -177,8 +178,10 @@ const AUTHENTICATED_PATHS = [
 function AuthenticatedRoutes() {
     return (
         <Routes>
+            {/* The dashboard opens on the player, like a music web app. */}
+            <Route path='/' element={<Navigate to='/music' replace />} />
             <Route
-                path='/'
+                path='/overview'
                 element={guardedRoute('overview', <DashboardPage />)}
             />
             <Route path='/servers' element={<ServersPage />} />

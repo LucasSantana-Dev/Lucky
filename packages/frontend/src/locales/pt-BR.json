@@ -80,10 +80,13 @@
             "automation": "Automação",
             "community": "Comunidade",
             "media": "Mídia",
-            "integrations": "Integrações"
+            "integrations": "Integrações",
+            "listen": "Ouvir",
+            "server": "Servidor",
+            "moreTools": "Mais ferramentas"
         },
         "nav": {
-            "dashboard": "Painel",
+            "dashboard": "Visão geral",
             "serverSettings": "Configurações do servidor",
             "modCases": "Casos de moderação",
             "autoModeration": "Auto-moderação",
@@ -104,14 +107,16 @@
             "batchJobs": "Tarefas em lote",
             "supportReports": "Relatórios de suporte",
             "roles": "Funções",
-            "roleGroups": "Grupos de cargos"
+            "roleGroups": "Grupos de cargos",
+            "nowPlaying": "Tocando agora",
+            "spotify": "Spotify"
         }
     },
     "layout": {
         "routes": {
             "dashboard": {
-                "title": "Painel",
-                "subtitle": "Visão operacional e principais indicadores do seu servidor."
+                "title": "Visão geral",
+                "subtitle": "Atividade de escuta e status do seu servidor."
             },
             "servers": {
                 "title": "Servidores",
@@ -178,8 +183,8 @@
                 "subtitle": "Inspecione a reprodução recente e a atividade dos solicitantes."
             },
             "music": {
-                "title": "Player de música",
-                "subtitle": "Gerencie fila, autoplay e controles de reprodução em tempo real."
+                "title": "Tocando agora",
+                "subtitle": "O que está tocando no servidor, a fila e o autoplay."
             },
             "preferredArtists": {
                 "title": "Gosto musical",
@@ -1165,5 +1170,16 @@
         "saveError": "Falha ao salvar grupo de cargos",
         "addRole": "Adicionar cargo estilizado",
         "cancelAddRole": "Cancelar"
+    },
+    "miniPlayer": {
+        "label": "Player",
+        "open": "Abrir o player",
+        "play": "Tocar",
+        "pause": "Pausar",
+        "skip": "Pular"
+    },
+    "headerSearch": {
+        "label": "Buscar uma música",
+        "placeholder": "Busque música, artista ou cole um link"
     }
 }

@@ -80,10 +80,13 @@
             "automation": "Automation",
             "community": "Community",
             "media": "Media",
-            "integrations": "Integrations"
+            "integrations": "Integrations",
+            "listen": "Listen",
+            "server": "Server",
+            "moreTools": "More tools"
         },
         "nav": {
-            "dashboard": "Dashboard",
+            "dashboard": "Overview",
             "serverSettings": "Server Settings",
             "modCases": "Mod Cases",
             "autoModeration": "Auto-Moderation",
@@ -104,14 +107,16 @@
             "config": "Configuration",
             "batchJobs": "Batch Jobs",
             "supportReports": "Support Reports",
-            "roleGroups": "Role Groups"
+            "roleGroups": "Role Groups",
+            "nowPlaying": "Now playing",
+            "spotify": "Spotify"
         }
     },
     "layout": {
         "routes": {
             "dashboard": {
-                "title": "Dashboard",
-                "subtitle": "Operational overview and key status signals for your server."
+                "title": "Overview",
+                "subtitle": "Listening activity and status for your server."
             },
             "servers": {
                 "title": "Servers",
@@ -178,8 +183,8 @@
                 "subtitle": "Inspect recent playback and requester activity."
             },
             "music": {
-                "title": "Music Player",
-                "subtitle": "Manage queue, autoplay, and real-time playback controls."
+                "title": "Now playing",
+                "subtitle": "What is playing in your server, the queue and autoplay."
             },
             "preferredArtists": {
                 "title": "Musical Taste",
@@ -1165,5 +1170,16 @@
         "saveError": "Failed to save role group",
         "addRole": "Add styled role",
         "cancelAddRole": "Cancel"
+    },
+    "miniPlayer": {
+        "label": "Player",
+        "open": "Open the player",
+        "play": "Play",
+        "pause": "Pause",
+        "skip": "Skip"
+    },
+    "headerSearch": {
+        "label": "Search for a song",
+        "placeholder": "Search a song, artist or paste a link"
     }
 }

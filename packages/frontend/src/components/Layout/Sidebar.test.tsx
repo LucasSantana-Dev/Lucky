@@ -100,17 +100,43 @@ describe('Sidebar', () => {
         )
     }
 
-    test('renders navigation links', () => {
+    const openMoreTools = () =>
+        userEvent
+            .setup()
+            .click(screen.getByRole('button', { name: /More tools/i }))
+
+    test('renders the music-first navigation with listening links first', () => {
         renderSidebar()
 
-        expect(screen.getByText('Dashboard')).toBeInTheDocument()
+        const links = screen.getAllByRole('link').map((a) => a.textContent)
+        expect(links.indexOf('Now playing')).toBeLessThan(
+            links.indexOf('Overview'),
+        )
+        expect(screen.getByText('Track History')).toBeInTheDocument()
         expect(screen.getByText('Server Settings')).toBeInTheDocument()
-        expect(screen.getByText('Features')).toBeInTheDocument()
-        expect(screen.getByText('Music Player')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Spotify' })).toHaveAttribute(
+            'href',
+            '/spotify',
+        )
     })
 
-    test('links to config and batch jobs for everyone', () => {
+    test('keeps the older tools collapsed under More tools', async () => {
         renderSidebar()
+
+        const toggle = screen.getByRole('button', { name: /More tools/i })
+        expect(toggle).toHaveAttribute('aria-expanded', 'false')
+        expect(screen.queryByText('Features')).not.toBeInTheDocument()
+        expect(screen.queryByText('Mod Cases')).not.toBeInTheDocument()
+
+        await openMoreTools()
+
+        expect(toggle).toHaveAttribute('aria-expanded', 'true')
+        expect(screen.getByText('Features')).toBeInTheDocument()
+    })
+
+    test('links to config and batch jobs for everyone', async () => {
+        renderSidebar()
+        await openMoreTools()
 
         expect(
             screen.getByRole('link', { name: 'Configuration' }),
@@ -175,7 +201,7 @@ describe('Sidebar', () => {
         renderSidebar('/features')
 
         const featuresLink = screen.getByText('Features').closest('a')
-        const dashboardLink = screen.getByText('Dashboard').closest('a')
+        const dashboardLink = screen.getByText('Overview').closest('a')
 
         expect(featuresLink).toHaveAttribute('aria-current', 'page')
         expect(featuresLink).toHaveAttribute('data-active', 'true')
@@ -186,7 +212,7 @@ describe('Sidebar', () => {
     test('activates the exact-match child route, not its parent, on /music/history', () => {
         renderSidebar('/music/history')
 
-        const musicLink = screen.getByText('Music Player').closest('a')
+        const musicLink = screen.getByText('Now playing').closest('a')
         const historyLink = screen.getByText('Track History').closest('a')
         expect(musicLink).toHaveAttribute('data-active', 'false')
         expect(musicLink).not.toHaveAttribute('aria-current')
@@ -194,10 +220,10 @@ describe('Sidebar', () => {
         expect(historyLink).toHaveAttribute('aria-current', 'page')
     })
 
-    test('activates only Music Player on /music', () => {
+    test('activates only Now playing on /music', () => {
         renderSidebar('/music')
 
-        const musicLink = screen.getByText('Music Player').closest('a')
+        const musicLink = screen.getByText('Now playing').closest('a')
         const historyLink = screen.getByText('Track History').closest('a')
         const artistsLink = screen.getByText('Musical Taste').closest('a')
         expect(musicLink).toHaveAttribute('data-active', 'true')
@@ -208,7 +234,7 @@ describe('Sidebar', () => {
     test('activates only Musical Taste on /music/artists', () => {
         renderSidebar('/music/artists')
 
-        const musicLink = screen.getByText('Music Player').closest('a')
+        const musicLink = screen.getByText('Now playing').closest('a')
         const artistsLink = screen.getByText('Musical Taste').closest('a')
         expect(musicLink).toHaveAttribute('data-active', 'false')
         expect(artistsLink).toHaveAttribute('data-active', 'true')
@@ -219,13 +245,13 @@ describe('Sidebar', () => {
         renderSidebar('/settings/advanced')
 
         const settingsLink = screen.getByText('Server Settings').closest('a')
-        const dashboardLink = screen.getByText('Dashboard').closest('a')
+        const dashboardLink = screen.getByText('Overview').closest('a')
         expect(settingsLink).toHaveAttribute('data-active', 'true')
         expect(settingsLink).toHaveAttribute('aria-current', 'page')
         expect(dashboardLink).toHaveAttribute('data-active', 'false')
     })
 
-    test('hides Guild Automation nav item without settings manage access', () => {
+    test('hides Guild Automation nav item without settings manage access', async () => {
         mockGuildStoreState({
             memberContext: {
                 guildId: mockGuild.id,
@@ -244,11 +270,12 @@ describe('Sidebar', () => {
         })
 
         renderSidebar()
+        await openMoreTools()
 
         expect(screen.queryByText('Guild Automation')).not.toBeInTheDocument()
     })
 
-    test('shows Guild Automation nav item with settings manage access', () => {
+    test('shows Guild Automation nav item with settings manage access', async () => {
         mockGuildStoreState({
             memberContext: {
                 guildId: mockGuild.id,
@@ -266,6 +293,7 @@ describe('Sidebar', () => {
         })
 
         renderSidebar()
+        await openMoreTools()
 
         expect(screen.getByText('Guild Automation')).toBeInTheDocument()
     })

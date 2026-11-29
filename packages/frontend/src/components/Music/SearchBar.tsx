@@ -9,14 +9,17 @@ import { toast } from 'sonner'
 interface SearchBarProps {
     onPlay: (query: string) => Promise<void>
     disabled?: boolean
+    /** Prefilled from the header search (?q=), focused so Enter queues it. */
+    initialQuery?: string
 }
 
 export default memo(function SearchBar({
     onPlay,
     disabled = false,
+    initialQuery = '',
 }: SearchBarProps) {
     const { t } = useTranslation()
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = useState(initialQuery)
     const [isSearching, setIsSearching] = useState(false)
 
     const handlePlay = useCallback(async () => {
