@@ -710,7 +710,7 @@ export default function PreferredArtistsPage() {
                                         onClick={loadSuggestions}
                                         className='lucky-focus-visible rounded-lg bg-lucky-brand-strong px-4 py-2 type-body-sm font-medium text-white hover:bg-lucky-brand-deep'
                                     >
-                                        Try again
+                                        {t('tryAgain')}
                                     </button>
                                 </div>
                             )}

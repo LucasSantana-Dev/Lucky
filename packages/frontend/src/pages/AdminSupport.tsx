@@ -157,15 +157,21 @@ function AdminSupportContent() {
                                         </div>
                                     )}
                                     {detail.data.guildId && (
-                                        <div>guild: {detail.data.guildId}</div>
+                                        <div>
+                                            {t('ui.support.guild')}:{' '}
+                                            {detail.data.guildId}
+                                        </div>
                                     )}
                                     {detail.data.errorCategory && (
                                         <div>
-                                            category:{' '}
+                                            {t('ui.support.category')}:{' '}
                                             {detail.data.errorCategory}
                                         </div>
                                     )}
-                                    <div>surface: {detail.data.surface}</div>
+                                    <div>
+                                        {t('ui.support.surface')}:{' '}
+                                        {detail.data.surface}
+                                    </div>
                                 </dl>
                                 {detail.data.hasImage && (
                                     <img

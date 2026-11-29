@@ -19,16 +19,19 @@ import { hasModuleAccess } from './lib/rbac'
 import type { AccessMode, ModuleKey } from './types'
 
 function PageLoader() {
+    const { t } = useTranslation()
     return (
         <div className='min-h-screen bg-lucky-bg-primary flex items-center justify-center'>
             <div
                 className='flex flex-col items-center gap-4'
                 role='status'
-                aria-label='Loading...'
+                aria-label={t('common.loading')}
                 aria-live='polite'
             >
                 <Loader2 className='w-10 h-10 text-primary animate-spin' />
-                <p className='text-lucky-text-secondary'>Loading...</p>
+                <p className='text-lucky-text-secondary'>
+                    {t('common.loading')}
+                </p>
             </div>
         </div>
     )

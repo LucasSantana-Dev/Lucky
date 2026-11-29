@@ -426,7 +426,7 @@
         "accessDenied": "Acceso denegado",
         "accessDeniedDesc": "Esta página es solo para administradores del bot.",
         "globalFeatureToggles": "Funciones globales",
-        "manageFeatureFlags": "Gestiona los feature flags en todos los servidores",
+        "manageFeatureFlags": "Gestiona los módulos en todos los servidores",
         "serverManagement": "Gestión de servidores",
         "viewAndManageBotActivity": "Consulta y gestiona la actividad del bot en todos los servidores"
     },
@@ -574,7 +574,7 @@
         "saveChanges": "Guardar cambios",
         "createTemplate": "Crear plantilla",
         "templateName": "Nombre de la plantilla *",
-        "templateNamePlaceholder": "p. ej. welcome-message",
+        "templateNamePlaceholder": "p. ej. mensaje-bienvenida",
         "color": "Color",
         "title": "Título",
         "titlePlaceholder": "Título del embed",
@@ -640,7 +640,7 @@
     "lastFm": {
         "musicIdentityEyebrow": "Identidad musical",
         "pageTitle": "Last.fm",
-        "pageDescription": "Registra (scrobble) en tu perfil de Last.fm las canciones que reproduces",
+        "pageDescription": "Registra en tu perfil de Last.fm las canciones que reproduces",
         "notConfigured": "Sin configurar",
         "lastFmNotConfigured": "La integración con Last.fm no está configurada. Pide al dueño del servidor que defina:",
         "lastFmApiKey": "LASTFM_API_KEY",
@@ -857,7 +857,8 @@
         "savePreferences": "Guardar preferencias ({{count}})",
         "saving": "Guardando...",
         "prefer": "Preferir",
-        "block": "Bloquear"
+        "block": "Bloquear",
+        "tryAgain": "Intentar de nuevo"
     },
     "reactionRoles": {
         "title": "Título",
@@ -1236,5 +1237,239 @@
         "djHint": "Canciones que pidieron los miembros. Lo que elige el autoplay no cuenta.",
         "djEmpty": "Nadie puso una canción en la cola esta semana.",
         "unknownMember": "Un miembro"
+    },
+    "ui": {
+        "music": {
+            "trackAdded": "Canción añadida a la cola",
+            "playFailed": "No se pudo reproducir la canción",
+            "searchTitle": "Buscar y reproducir",
+            "searchFormLabel": "Buscar música",
+            "searchPlaceholder": "Nombre de la canción, artista o enlace...",
+            "searchQueryLabel": "Término de búsqueda",
+            "importSuccess": "Lista importada",
+            "importFailed": "No se pudo importar la lista",
+            "importTitle": "Importar lista",
+            "importPlaceholder": "Pega el enlace de la lista...",
+            "importUrlLabel": "Enlace de la lista",
+            "importButton": "Importar",
+            "trackMoved": "Canción movida",
+            "trackCount_one": "{{count}} canción",
+            "trackCount_other": "{{count}} canciones",
+            "queueCleared": "Cola vaciada",
+            "clearQueue": "Vaciar cola",
+            "clear": "Vaciar",
+            "queueEmptyTitle": "La cola está vacía",
+            "queueEmptyDescription": "Busca una canción o importa una lista para empezar",
+            "queueLabel": "Cola de canciones",
+            "showMoreLabel_one": "Mostrar más canciones (queda {{count}})",
+            "showMoreLabel_other": "Mostrar más canciones (quedan {{count}})",
+            "showMore_one": "Mostrar {{count}} más",
+            "showMore_other": "Mostrar {{count}} más",
+            "trackRemoved": "Canción quitada",
+            "removeTrack": "Quitar {{title}} de la cola",
+            "playbackControls": "Controles de reproducción",
+            "stop": "Detener",
+            "repeatModes": {
+                "off": "desactivado",
+                "track": "canción",
+                "queue": "cola",
+                "autoplay": "autoplay"
+            },
+            "volumeControl": "Control de volumen",
+            "unmute": "Activar sonido",
+            "mute": "Silenciar",
+            "previous": "Anterior",
+            "skip": "Saltar",
+            "repeatModeLabel": "Modo de repetición: {{mode}}"
+        },
+        "genres": {
+            "loadFailed": "No se pudieron cargar los géneros del autoplay",
+            "enterName": "Escribe el nombre de un género",
+            "alreadyAdded": "Ese género ya está añadido",
+            "maxAllowed": "Máximo {{max}} géneros",
+            "updated": "Géneros del autoplay actualizados",
+            "updateFailed": "No se pudieron actualizar los géneros del autoplay",
+            "title": "Géneros preferidos del autoplay",
+            "description": "Elige géneros para que el autoplay se centre en estilos concretos. Déjalo vacío para no filtrar por género.",
+            "selected": "Géneros elegidos ({{count}}/{{max}})",
+            "add": "Añadir género",
+            "placeholder": "p. ej., rock, pop, jazz...",
+            "addButton": "Añadir",
+            "suggested": "Géneros sugeridos"
+        },
+        "musicConfig": {
+            "saved": "¡Configuración de música guardada!",
+            "saveFailed": "No se pudo guardar la configuración de música",
+            "title": "Configuración de música",
+            "description": "Ajusta cómo el bot reproduce música en tu servidor",
+            "volumeLevel": "Nivel de volumen",
+            "volumeHint": "Volumen predeterminado (1 a 200)",
+            "autoplay": "Autoplay",
+            "autoplayHint": "Sigue reproduciendo solo cuando la cola termina",
+            "autoplayToggle": "Activar o desactivar el autoplay",
+            "repeatMode": "Modo de repetición",
+            "repeatSelect": "Elige el modo de repetición",
+            "repeatOff": "Desactivado",
+            "repeatTrack": "Repetir canción",
+            "repeatQueue": "Repetir cola",
+            "repeatHint": "Elige cómo se repite la música",
+            "shuffleHint": "Reproduce la cola en orden aleatorio",
+            "shuffleToggle": "Activar o desactivar el modo aleatorio",
+            "save": "Guardar configuración"
+        },
+        "admin": {
+            "botServers": "Servidores del bot",
+            "noBotServers": "No se encontraron servidores. Puede que el bot esté desconectado."
+        },
+        "servers": {
+            "botIsInstalled": "Bot instalado",
+            "botInstalled": "Bot instalado",
+            "botNotInstalled": "Bot no instalado",
+            "botActive": "Bot activo",
+            "noBot": "Sin bot",
+            "loading": "Cargando servidores",
+            "filter": "Filtro de servidores",
+            "filterAll": "Todos los servidores",
+            "filterWithBot": "Con el bot",
+            "filterWithoutBot": "Sin el bot",
+            "noMatch": "Ningún servidor coincide con el filtro.",
+            "members_one": "{{formatted}} miembro",
+            "members_other": "{{formatted}} miembros",
+            "manage": "Gestionar"
+        },
+        "features": {
+            "loadFailed": "No se pudieron cargar los módulos",
+            "globalToggles": "Módulos globales",
+            "adminOnly": "Solo administradores",
+            "retryLoad": "Volver a cargar los módulos",
+            "available": "Módulos disponibles",
+            "title": "Módulos",
+            "availableDescription": "Módulos disponibles en este bot. Habla con un administrador si necesitas uno que está desactivado.",
+            "toggleFailed": "No se pudo actualizar el módulo global",
+            "reauth": "Volver a iniciar sesión"
+        },
+        "vote": {
+            "title": "Vota por Lucky en top.gg para desbloquear ventajas",
+            "label": "Votar"
+        },
+        "error": {
+            "title": "Algo salió mal",
+            "unexpected": "Ocurrió un error inesperado",
+            "id": "ID del error:",
+            "reload": "Recargar la página",
+            "report": "Reportar este problema"
+        },
+        "nav": {
+            "main": "Navegación principal",
+            "openMenu": "Abrir el menú",
+            "sidebar": "Barra lateral",
+            "adminPanel": "Panel de administración",
+            "admin": "Administración",
+            "skipToContent": "Saltar al contenido",
+            "moduleStatus": "Estado del módulo"
+        },
+        "emoji": {
+            "noCustom": "No hay emojis personalizados",
+            "pick": "Elegir emoji",
+            "categories": {
+                "Popular": "Populares",
+                "Smileys": "Caritas",
+                "Hands": "Manos",
+                "Objects": "Objetos",
+                "Nature": "Naturaleza"
+            },
+            "serverTab": "Servidor"
+        },
+        "styledRole": {
+            "previewFailed": "No se pudo generar la vista previa",
+            "addFailed": "No se pudo añadir el rol",
+            "title": "Añadir rol con estilo",
+            "namePlaceholder": "p. ej. Moderador",
+            "labelPlaceholder": "Si lo dejas vacío, usa el nombre del rol",
+            "colorPlaceholder": "p. ej. 0xFF0000",
+            "preview": "Vista previa",
+            "closePreview": "Cerrar vista previa",
+            "roleName": "Nombre del rol",
+            "buttonLabel": "Texto del botón",
+            "back": "Volver",
+            "added": "Rol añadido",
+            "role": "Rol",
+            "button": "Botón",
+            "addAnother": "Añadir otro",
+            "buttonLabelOptional": "Texto del botón (opcional)",
+            "emojiOptional": "Emoji (opcional)",
+            "colorOptional": "Color personalizado (opcional)",
+            "confirming": "Confirmando…",
+            "confirm": "Confirmar",
+            "partialSuccess": "Rol añadido. El mensaje de Discord se actualizará en breve."
+        },
+        "rrImport": {
+            "unknownError": "Error desconocido",
+            "placeholder": "Pega el JSON exportado desde el panel...",
+            "validationErrors": "Errores de validación",
+            "importErrors": "Errores de importación",
+            "title": "Importar roles por reacción",
+            "paste": "Pegar JSON",
+            "upload": "O sube un archivo",
+            "itemError": "Elemento {{index}}: {{error}}"
+        },
+        "meta": {
+            "adminTitle": "Administración - Lucky",
+            "adminDescription": "Panel de administración de Lucky: módulos globales",
+            "featuresTitle": "Módulos - Lucky",
+            "featuresDescription": "Mira los módulos del bot y si están activos",
+            "serversTitle": "Servidores - Lucky",
+            "serversDescription": "Gestiona tus servidores de Discord con Lucky",
+            "notFoundTitle": "Página no encontrada - Lucky",
+            "notFoundDescription": "La página que buscas no existe."
+        },
+        "login": {
+            "signIn": "Iniciar sesión con Discord",
+            "legalLinks": "Enlaces legales",
+            "dashboardTitle": "Panel del bot de Discord",
+            "statModules": "Módulos",
+            "statCommands": "Comandos",
+            "statUptime": "En línea"
+        },
+        "landing": {
+            "addNotConfigured": "Añadir a Discord (no configurado)",
+            "add": "Añadir a Discord",
+            "navDocs": "docs",
+            "navDashboard": "panel",
+            "navAddLong": "añadir a discord",
+            "navAdd": "añadir"
+        },
+        "roles": {
+            "namePlaceholder": "Nombre del rol",
+            "position": "Posición: {{position}}"
+        },
+        "reactionRoles": {
+            "uploadImage": "Subir imagen",
+            "clearFile": "Quitar archivo",
+            "filePreview": "Vista previa del archivo",
+            "remove": "Quitar",
+            "title": "Roles por reacción",
+            "description": "Crea mensajes en Discord con botones que asignan roles, directo desde el panel.",
+            "roleN": "Rol {{n}}"
+        },
+        "buttonStyles": {
+            "Primary": "Principal",
+            "Secondary": "Secundario",
+            "Success": "Éxito",
+            "Danger": "Peligro",
+            "Link": "Enlace"
+        },
+        "levels": {
+            "short": "Nv.{{level}}",
+            "compact": "Nv{{level}}"
+        },
+        "pagination": {
+            "range": "{{from}}-{{to}} de {{total}}"
+        },
+        "support": {
+            "guild": "Servidor",
+            "category": "Categoría",
+            "surface": "Dónde"
+        }
     }
 }

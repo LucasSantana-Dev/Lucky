@@ -1,3 +1,4 @@
+import i18n from '@/lib/i18n'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { useFeaturesStore } from '@/stores/featuresStore'
@@ -46,7 +47,7 @@ export function useFeatures() {
 
     const handleGlobalToggle = (name: FeatureToggleName, enabled: boolean) => {
         updateGlobalToggle(name, enabled).catch(() => {
-            toast.error('Failed to update global toggle')
+            toast.error(i18n.t('ui.features.toggleFailed'))
         })
     }
 

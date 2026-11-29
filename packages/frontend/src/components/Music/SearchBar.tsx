@@ -42,11 +42,11 @@ export default memo(function SearchBar({
                 toast.success(
                     label
                         ? t('trackSuggestions.queued', { title: label })
-                        : 'Track added to queue',
+                        : t('ui.music.trackAdded'),
                 )
                 setQuery('')
             } catch {
-                toast.error('Failed to play track')
+                toast.error(t('ui.music.playFailed'))
             } finally {
                 setIsSearching(false)
             }
@@ -83,7 +83,7 @@ export default memo(function SearchBar({
                     aria-hidden='true'
                 />
                 <h3 className='type-title text-lucky-text-primary'>
-                    Search & Play
+                    {t('ui.music.searchTitle')}
                 </h3>
             </div>
             <p className='type-body-sm text-lucky-text-secondary mb-3 sm:mb-4'>
@@ -97,7 +97,7 @@ export default memo(function SearchBar({
                     void play(query)
                 }}
                 role='search'
-                aria-label='Search for music'
+                aria-label={t('ui.music.searchFormLabel')}
             >
                 <div className='relative flex-1'>
                     <Input
@@ -106,9 +106,9 @@ export default memo(function SearchBar({
                             setQuery(e.target.value)
                             combobox.onType()
                         }}
-                        placeholder='Song name, artist, or URL...'
+                        placeholder={t('ui.music.searchPlaceholder')}
                         className='h-10 sm:h-9'
-                        aria-label='Search query'
+                        aria-label={t('ui.music.searchQueryLabel')}
                         autoComplete='off'
                         enterKeyHint='search'
                         {...combobox.inputProps}
@@ -122,7 +122,7 @@ export default memo(function SearchBar({
                     className='h-10 sm:h-9 px-4 shrink-0'
                 >
                     <Play className='h-4 w-4 mr-1.5' aria-hidden='true' />
-                    Play
+                    {t('music.play')}
                 </Button>
             </form>
         </Card>

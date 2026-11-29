@@ -121,7 +121,7 @@ function RoleDialog({
                                     name: e.target.value,
                                 })
                             }
-                            placeholder='Role name'
+                            placeholder={t('ui.roles.namePlaceholder')}
                         />
                     </div>
 
@@ -652,7 +652,9 @@ export default function RolesPage() {
                                             {role.name}
                                         </div>
                                         <div className='text-xs text-zinc-400'>
-                                            Position: {role.position}
+                                            {t('ui.roles.position', {
+                                                position: role.position,
+                                            })}
                                         </div>
                                     </div>
 

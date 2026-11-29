@@ -24,10 +24,10 @@ export default memo(function ImportPlaylist({
         setIsImporting(true)
         try {
             await onImport(url.trim())
-            toast.success('Playlist imported successfully')
+            toast.success(t('ui.music.importSuccess'))
             setUrl('')
         } catch {
-            toast.error('Failed to import playlist')
+            toast.error(t('ui.music.importFailed'))
         } finally {
             setIsImporting(false)
         }
@@ -41,7 +41,7 @@ export default memo(function ImportPlaylist({
                     aria-hidden='true'
                 />
                 <h3 className='type-title text-lucky-text-primary'>
-                    Import Playlist
+                    {t('ui.music.importTitle')}
                 </h3>
             </div>
             <p className='type-body-sm text-lucky-text-secondary mb-3 sm:mb-4'>
@@ -53,14 +53,14 @@ export default memo(function ImportPlaylist({
                     e.preventDefault()
                     handleImport()
                 }}
-                aria-label='Import playlist'
+                aria-label={t('ui.music.importTitle')}
             >
                 <Input
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
-                    placeholder='Paste playlist URL...'
+                    placeholder={t('ui.music.importPlaceholder')}
                     className='flex-1 h-10 sm:h-9'
-                    aria-label='Playlist URL'
+                    aria-label={t('ui.music.importUrlLabel')}
                     autoComplete='off'
                     enterKeyHint='go'
                     inputMode='url'
@@ -72,7 +72,7 @@ export default memo(function ImportPlaylist({
                     className='h-10 sm:h-9 px-4 shrink-0'
                 >
                     <Import className='h-4 w-4 mr-1.5' aria-hidden='true' />
-                    Import
+                    {t('ui.music.importButton')}
                 </Button>
             </form>
         </Card>

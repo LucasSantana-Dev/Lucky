@@ -91,7 +91,7 @@
             "serverSettings": "Configurações do servidor",
             "modCases": "Casos de moderação",
             "autoModeration": "Auto-moderação",
-            "serverLogs": "Logs do servidor",
+            "serverLogs": "Registros do servidor",
             "autoMessages": "Mensagens automáticas",
             "embedBuilder": "Construtor de embeds",
             "reactionRoles": "Cargos por reação",
@@ -137,7 +137,7 @@
                 "subtitle": "Configure regras automáticas e filtros de aplicação."
             },
             "serverLogs": {
-                "title": "Logs do servidor",
+                "title": "Registros do servidor",
                 "subtitle": "Inspecione eventos de auditoria e atividades do bot."
             },
             "autoMessages": {
@@ -206,13 +206,13 @@
             },
             "serverWeek": {
                 "title": "Esta semana",
-                "subtitle": "O que o servidor ouviu na semana, o recap semanal e o 24/7."
+                "subtitle": "O que o servidor ouviu na semana, o resumo semanal e o 24/7."
             }
         }
     },
     "landing": {
         "meta": {
-            "title": "Lucky: bot de música grátis do Discord com autoplay e recap semanal",
+            "title": "Lucky: bot de música grátis do Discord com autoplay e resumo semanal",
             "description": "Lucky aprende o gosto musical do seu servidor e mantém a call tocando, sem precisar de DJ. Grátis, sem paywall."
         },
         "hero": {
@@ -264,7 +264,7 @@
             "more": "+ mais comandos com /help"
         },
         "footer": {
-            "tagline": "Bot de música grátis do Discord com autoplay inteligente e recap semanal.",
+            "tagline": "Bot de música grátis do Discord com autoplay inteligente e resumo semanal.",
             "links": "Produto",
             "support": "Comunidade",
             "supportCopy": "Dúvidas ou ideias? Entre no servidor de suporte do Discord.",
@@ -285,7 +285,7 @@
                     "description": "Busque pelo nome ou cole um link do Spotify. O autoplay aprende o clima e não troca de idioma."
                 },
                 "recap": {
-                    "title": "Recap semanal automático",
+                    "title": "Resumo semanal automático",
                     "description": "Todo domingo, o Lucky posta um resumo do que o servidor ouviu: top músicas, total de plays e tempo de escuta."
                 },
                 "free": {
@@ -369,7 +369,7 @@
         },
         "admin": {
             "title": "Relatos de suporte",
-            "subtitle": "Relatos do site, feedback do /feedback e mensagens do canal de help.",
+            "subtitle": "Relatos do site, feedback do /feedback e mensagens do canal de ajuda.",
             "loadError": "Não foi possível carregar os relatos.",
             "emptyTitle": "Nenhum relato",
             "emptyDescription": "Nenhum relato de suporte corresponde a este filtro.",
@@ -386,7 +386,7 @@
             "source": {
                 "web": "Site",
                 "feedback": "Feedback",
-                "help": "Canal de help",
+                "help": "Canal de ajuda",
                 "bot": "Bot"
             }
         }
@@ -541,9 +541,9 @@
         "reviewWarningsMutesKicksBans": "Revise avisos, silenciamentos, chutes e banimentos.",
         "autoModeration": "Auto-Moderação",
         "tuneFiltersAntiSpamAutomation": "Ajuste filtros e automação anti-spam.",
-        "serverLogs": "Logs do Servidor",
+        "serverLogs": "Registros do Servidor",
         "auditEventsAndModerationActivity": "Eventos de auditoria e atividade de moderação.",
-        "musicPlayer": "Reprodutor de Música",
+        "musicPlayer": "Player de música",
         "viewQueuePlaybackTrackHistory": "Veja fila, reprodução e histórico de faixas.",
         "levelsAndXP": "Níveis e XP",
         "configureXPLevelRewardsLeaderboards": "Configure XP, recompensas de nível e placares.",
@@ -640,7 +640,7 @@
     "lastFm": {
         "musicIdentityEyebrow": "Identidade musical",
         "pageTitle": "Last.fm",
-        "pageDescription": "Faça scrobble das faixas que você toca em seu perfil Last.fm",
+        "pageDescription": "Registre no seu perfil do Last.fm as faixas que você toca",
         "notConfigured": "Não Configurado",
         "lastFmNotConfigured": "A integração do Last.fm não está configurada. Peça ao proprietário do servidor para definir:",
         "lastFmApiKey": "LASTFM_API_KEY",
@@ -648,19 +648,19 @@
         "connected": "Conectado",
         "linkedAs": "Vinculado como",
         "active": "Ativo",
-        "connectionDescription": "As faixas que você solicita via bot serão scrobbladas automaticamente para seu perfil Last.fm.",
+        "connectionDescription": "As faixas que você solicita via bot serão registradas automaticamente para seu perfil Last.fm.",
         "disconnect": "Desconectar",
         "connectYourAccount": "Conecte Sua Conta",
-        "connectAccountDescription": "Vincule sua conta Last.fm para que as faixas que você toca através do bot sejam scrobbladas automaticamente para seu perfil.",
+        "connectAccountDescription": "Vincule sua conta Last.fm para que as faixas que você toca através do bot sejam registradas automaticamente para seu perfil.",
         "connectWithLastFm": "Conectar com Last.fm",
-        "scrobbleCoverage": "Cobertura de scrobble",
+        "scrobbleCoverage": "Faixas registradas no Last.fm",
         "scrobbleCoverageDescription": "Lucky rastreia músicas solicitadas e encaminha atividade de reprodução uma vez vinculado.",
         "privacyControl": "Controle de privacidade",
         "privacyControlDescription": "Desconecte a qualquer momento sem afetar a reprodução do servidor.",
         "howItWorks": "Como funciona",
         "step1": "Conecte sua conta Last.fm acima",
         "step2": "Toque música em um canal de voz usando o bot",
-        "step3": "As faixas são automaticamente scrobbladas para seu perfil",
+        "step3": "As faixas são automaticamente registradas para seu perfil",
         "step4": "Bots de música externos (Rythm, Groovy, etc.) também são detectados",
         "failedToLoadStatus": "Falha ao carregar status do Last.fm",
         "failedToUnlink": "Falha ao desvinacular conta",
@@ -722,17 +722,17 @@
         "noServerSelected": "Nenhum Servidor Selecionado",
         "selectServerToViewCases": "Selecione um servidor para visualizar casos de moderação",
         "moderationCases": "Casos de Moderação",
-        "manageWarningsAndBans": "Gerenciar avisos, mutes, kicks e bans",
+        "manageWarningsAndBans": "Gerenciar avisos, silenciamentos, expulsões e banimentos",
         "totalCases": "Total de Casos",
         "activeCases": "Casos Ativos",
         "warnings": "Avisos",
-        "bans": "Bans",
+        "bans": "Banimentos",
         "searchByUserModeratorOrReason": "Pesquisar por usuário, moderador ou motivo...",
         "allTypes": "Todos os tipos",
-        "mutes": "Mutes",
-        "kicks": "Kicks",
-        "unbans": "Desbans",
-        "unmutes": "Desmutes",
+        "mutes": "Silenciamentos",
+        "kicks": "Expulsões",
+        "unbans": "Desbanimentos",
+        "unmutes": "Fim do silenciamento",
         "tableHeaderCase": "#",
         "tableHeaderUser": "Usuário",
         "tableHeaderModerator": "Moderador",
@@ -760,7 +760,7 @@
         "caseDeactivated": "Caso desativado",
         "failedToDeactivateCase": "Falha ao desativar caso",
         "settingsTitle": "Configurações de moderação",
-        "settingsLogChannel": "Canal de logs",
+        "settingsLogChannel": "Canal de registros",
         "settingsMuteRole": "Cargo de silenciado",
         "settingsModRoles": "Cargos de moderador",
         "settingsMaxWarnings": "Avisos antes da ação",
@@ -785,7 +785,7 @@
         "autoplaySettingsHint": "Gêneros e como as escolhas estão indo",
         "noServerSelected": "Nenhum Servidor Selecionado",
         "selectServerToControlMusic": "Selecione um servidor para controlar a reprodução de música",
-        "musicPlayer": "Reprodutor de Música",
+        "musicPlayer": "Player de música",
         "connectedToVoiceChannel": "Conectado a {{channel}}",
         "notConnectedToVoiceChannel": "Não conectado a um canal de voz",
         "connected": "Ao Vivo",
@@ -857,7 +857,8 @@
         "savePreferences": "Salvar Preferências ({{count}})",
         "saving": "Salvando...",
         "prefer": "Preferir",
-        "block": "Bloquear"
+        "block": "Bloquear",
+        "tryAgain": "Tentar de novo"
     },
     "reactionRoles": {
         "title": "Título",
@@ -911,11 +912,11 @@
         "createRoleGroupError": "Falha ao criar o grupo de cargos."
     },
     "serverLogs": {
-        "title": "Logs do Servidor",
-        "subtitle": "Logs de atividade e moderação para {{name}}",
+        "title": "Registros do Servidor",
+        "subtitle": "Registros de atividade e moderação para {{name}}",
         "export": "Exportar",
         "searchAndFilter": "Pesquisar e Filtrar",
-        "searchPlaceholder": "Pesquisar logs…",
+        "searchPlaceholder": "Pesquisar registros…",
         "allLevels": "Todos os níveis",
         "info": "Informação",
         "warnings": "Avisos",
@@ -924,12 +925,12 @@
         "autoMod": "Auto-moderação",
         "system": "Sistema",
         "noServerSelected": "Nenhum Servidor Selecionado",
-        "selectServerDescription": "Selecione um servidor para visualizar logs",
-        "noLogsFound": "Nenhum log encontrado",
+        "selectServerDescription": "Selecione um servidor para visualizar registros",
+        "noLogsFound": "Nenhum registro encontrado",
         "adjustFilters": "Tente ajustar seus filtros",
-        "logsWillAppear": "Os logs aparecerão aqui conforme os eventos ocorrem",
-        "exportSuccess": "Logs exportados!",
-        "loadError": "Falha ao carregar logs. Por favor, tente novamente.",
+        "logsWillAppear": "Os registros aparecerão aqui conforme os eventos ocorrem",
+        "exportSuccess": "Registros exportados!",
+        "loadError": "Falha ao carregar registros. Por favor, tente novamente.",
         "userLabel": "Usuário:",
         "channelLabel": "Canal:",
         "loggingToggle": "Registrar atividade do servidor",
@@ -961,7 +962,7 @@
         "musicDefaults": "Padrões de Música",
         "defaultVolume": "Volume Padrão",
         "maxQueueSize": "Tamanho Máximo da Fila",
-        "commandCooldown": "Cooldown de Comando (segundos)",
+        "commandCooldown": "Cooldown dos comandos (segundos)",
         "voteSkipThreshold": "Limite de Votos para Pular (%)",
         "allowPlaylists": "Permitir Playlists",
         "allowPlaylistsDescription": "Permite que membros adicionem playlists inteiras, não só faixas únicas",
@@ -1203,21 +1204,21 @@
         "playsCount_one": "{{count}} vez",
         "playsCount_other": "{{count}} vezes",
         "emptyWeek": "Nada tocou ainda nesta semana. Comece com /play e aparece aqui.",
-        "recapTitle": "Recap semanal",
+        "recapTitle": "Resumo semanal",
         "recapOn": "Ligado",
         "recapOff": "Desligado",
         "recapPostsIn": "Sai em {{channel}}",
         "recapChannelFallback": "no canal escolhido",
-        "recapNext": "Próximo recap: {{date}}",
+        "recapNext": "Próximo resumo: {{date}}",
         "recapLast": "Último: {{date}}",
-        "recapOffHint": "O recap posta um resumo da semana todo domingo. Ligue com /recap channel no Discord.",
+        "recapOffHint": "Todo domingo sai um resumo da semana. Ligue com /recap channel no Discord.",
         "recapOnHint": "Troque o canal com /recap channel, veja uma prévia com /recap preview ou desligue com /recap off.",
         "yearTitle": "Seu ano em música",
-        "yearHint": "A retrospectiva do ano chega junto com um recap de domingo a partir de 13 de dezembro. Dá para ver a qualquer hora com /recap year.",
+        "yearHint": "A retrospectiva do ano chega junto com um resumo de domingo a partir de 13 de dezembro. Dá para ver a qualquer hora com /recap year.",
         "yearPosted": "A retrospectiva de {{year}} já foi postada.",
         "stayTitle": "Modo 24/7",
         "stayOnHint": "O Lucky fica no canal de voz quando a fila acaba ou todo mundo sai. Desligue com /247 enabled:false.",
-        "stayOffHint": "O Lucky sai do canal de voz quando a fila acaba ou o canal esvazia. Para ele ficar na call, use /247 enabled:true.",
+        "stayOffHint": "O Lucky sai do canal de voz quando a fila acaba ou o canal esvazia. Para ele ficar no canal, use /247 enabled:true.",
         "comparedWithLastWeek": "Comparado com os mesmos dias da semana passada.",
         "noLastWeek": "Nada tocou nos mesmos dias da semana passada.",
         "mosaicLabel": "Capas das músicas mais tocadas da semana",
@@ -1236,5 +1237,239 @@
         "djHint": "Músicas que os membros pediram. O que o autoplay escolheu não conta.",
         "djEmpty": "Ninguém pediu música ainda nesta semana.",
         "unknownMember": "Um membro"
+    },
+    "ui": {
+        "music": {
+            "trackAdded": "Música adicionada à fila",
+            "playFailed": "Não foi possível tocar a música",
+            "searchTitle": "Buscar e tocar",
+            "searchFormLabel": "Buscar música",
+            "searchPlaceholder": "Nome da música, artista ou link...",
+            "searchQueryLabel": "Termo de busca",
+            "importSuccess": "Playlist importada",
+            "importFailed": "Não foi possível importar a playlist",
+            "importTitle": "Importar playlist",
+            "importPlaceholder": "Cole o link da playlist...",
+            "importUrlLabel": "Link da playlist",
+            "importButton": "Importar",
+            "trackMoved": "Música movida",
+            "trackCount_one": "{{count}} música",
+            "trackCount_other": "{{count}} músicas",
+            "queueCleared": "Fila limpa",
+            "clearQueue": "Limpar fila",
+            "clear": "Limpar",
+            "queueEmptyTitle": "A fila está vazia",
+            "queueEmptyDescription": "Busque uma música ou importe uma playlist para começar",
+            "queueLabel": "Fila de músicas",
+            "showMoreLabel_one": "Mostrar mais músicas (falta {{count}})",
+            "showMoreLabel_other": "Mostrar mais músicas (faltam {{count}})",
+            "showMore_one": "Mostrar mais {{count}}",
+            "showMore_other": "Mostrar mais {{count}}",
+            "trackRemoved": "Música removida",
+            "removeTrack": "Remover {{title}} da fila",
+            "playbackControls": "Controles de reprodução",
+            "stop": "Parar",
+            "repeatModes": {
+                "off": "desligado",
+                "track": "música",
+                "queue": "fila",
+                "autoplay": "autoplay"
+            },
+            "volumeControl": "Controle de volume",
+            "unmute": "Ativar som",
+            "mute": "Silenciar",
+            "previous": "Anterior",
+            "skip": "Pular",
+            "repeatModeLabel": "Modo de repetição: {{mode}}"
+        },
+        "genres": {
+            "loadFailed": "Não foi possível carregar os gêneros do autoplay",
+            "enterName": "Digite o nome de um gênero",
+            "alreadyAdded": "Esse gênero já foi adicionado",
+            "maxAllowed": "No máximo {{max}} gêneros",
+            "updated": "Gêneros do autoplay atualizados",
+            "updateFailed": "Não foi possível atualizar os gêneros do autoplay",
+            "title": "Gêneros preferidos do autoplay",
+            "description": "Escolha gêneros para o autoplay focar em estilos específicos. Deixe vazio para não filtrar por gênero.",
+            "selected": "Gêneros escolhidos ({{count}}/{{max}})",
+            "add": "Adicionar gênero",
+            "placeholder": "ex.: rock, pop, jazz...",
+            "addButton": "Adicionar",
+            "suggested": "Gêneros sugeridos"
+        },
+        "musicConfig": {
+            "saved": "Configurações de música salvas!",
+            "saveFailed": "Não foi possível salvar as configurações de música",
+            "title": "Configurações de música",
+            "description": "Ajuste como o bot toca música no seu servidor",
+            "volumeLevel": "Nível de volume",
+            "volumeHint": "Volume padrão (1 a 200)",
+            "autoplay": "Autoplay",
+            "autoplayHint": "Continua tocando sozinho quando a fila acaba",
+            "autoplayToggle": "Ligar ou desligar o autoplay",
+            "repeatMode": "Modo de repetição",
+            "repeatSelect": "Escolha o modo de repetição",
+            "repeatOff": "Desligado",
+            "repeatTrack": "Repetir música",
+            "repeatQueue": "Repetir fila",
+            "repeatHint": "Escolha como a música se repete",
+            "shuffleHint": "Toca a fila em ordem aleatória",
+            "shuffleToggle": "Ligar ou desligar o modo aleatório",
+            "save": "Salvar configurações"
+        },
+        "admin": {
+            "botServers": "Servidores do bot",
+            "noBotServers": "Nenhum servidor encontrado. O bot pode estar desconectado."
+        },
+        "servers": {
+            "botIsInstalled": "Bot instalado",
+            "botInstalled": "Bot instalado",
+            "botNotInstalled": "Bot não instalado",
+            "botActive": "Bot ativo",
+            "noBot": "Sem bot",
+            "loading": "Carregando servidores",
+            "filter": "Filtro de servidores",
+            "filterAll": "Todos os servidores",
+            "filterWithBot": "Com o bot",
+            "filterWithoutBot": "Sem o bot",
+            "noMatch": "Nenhum servidor corresponde ao filtro.",
+            "members_one": "{{formatted}} membro",
+            "members_other": "{{formatted}} membros",
+            "manage": "Gerenciar"
+        },
+        "features": {
+            "loadFailed": "Não foi possível carregar os módulos",
+            "globalToggles": "Módulos globais",
+            "adminOnly": "Só administradores",
+            "retryLoad": "Tentar carregar os módulos de novo",
+            "available": "Módulos disponíveis",
+            "title": "Módulos",
+            "availableDescription": "Módulos disponíveis neste bot. Fale com um administrador se precisar de um que está desligado.",
+            "toggleFailed": "Não foi possível atualizar o módulo global",
+            "reauth": "Entrar de novo"
+        },
+        "vote": {
+            "title": "Vote no Lucky no top.gg para ganhar vantagens",
+            "label": "Votar"
+        },
+        "error": {
+            "title": "Algo deu errado",
+            "unexpected": "Ocorreu um erro inesperado",
+            "id": "ID do erro:",
+            "reload": "Recarregar a página",
+            "report": "Relatar este problema"
+        },
+        "nav": {
+            "main": "Navegação principal",
+            "openMenu": "Abrir o menu",
+            "sidebar": "Barra lateral",
+            "adminPanel": "Painel de administração",
+            "admin": "Administração",
+            "skipToContent": "Pular para o conteúdo",
+            "moduleStatus": "Status do módulo"
+        },
+        "emoji": {
+            "noCustom": "Nenhum emoji personalizado",
+            "pick": "Escolher emoji",
+            "categories": {
+                "Popular": "Populares",
+                "Smileys": "Carinhas",
+                "Hands": "Mãos",
+                "Objects": "Objetos",
+                "Nature": "Natureza"
+            },
+            "serverTab": "Servidor"
+        },
+        "styledRole": {
+            "previewFailed": "Não foi possível gerar a prévia",
+            "addFailed": "Não foi possível adicionar o cargo",
+            "title": "Adicionar cargo estilizado",
+            "namePlaceholder": "ex.: Moderador",
+            "labelPlaceholder": "Usa o nome do cargo se ficar vazio",
+            "colorPlaceholder": "ex.: 0xFF0000",
+            "preview": "Prévia",
+            "closePreview": "Fechar prévia",
+            "roleName": "Nome do cargo",
+            "buttonLabel": "Texto do botão",
+            "back": "Voltar",
+            "added": "Cargo adicionado",
+            "role": "Cargo",
+            "button": "Botão",
+            "addAnother": "Adicionar outro",
+            "buttonLabelOptional": "Texto do botão (opcional)",
+            "emojiOptional": "Emoji (opcional)",
+            "colorOptional": "Cor personalizada (opcional)",
+            "confirming": "Confirmando…",
+            "confirm": "Confirmar",
+            "partialSuccess": "Cargo adicionado. A mensagem no Discord vai se atualizar em instantes."
+        },
+        "rrImport": {
+            "unknownError": "Erro desconhecido",
+            "placeholder": "Cole o JSON exportado pelo painel...",
+            "validationErrors": "Erros de validação",
+            "importErrors": "Erros na importação",
+            "title": "Importar cargos por reação",
+            "paste": "Colar JSON",
+            "upload": "Ou envie um arquivo",
+            "itemError": "Item {{index}}: {{error}}"
+        },
+        "meta": {
+            "adminTitle": "Administração - Lucky",
+            "adminDescription": "Painel de administração do Lucky: módulos globais",
+            "featuresTitle": "Módulos - Lucky",
+            "featuresDescription": "Veja os módulos do bot e se estão ligados",
+            "serversTitle": "Servidores - Lucky",
+            "serversDescription": "Gerencie seus servidores do Discord com o Lucky",
+            "notFoundTitle": "Página não encontrada - Lucky",
+            "notFoundDescription": "A página que você procura não existe."
+        },
+        "login": {
+            "signIn": "Entrar com o Discord",
+            "legalLinks": "Links legais",
+            "dashboardTitle": "Painel do bot do Discord",
+            "statModules": "Módulos",
+            "statCommands": "Comandos",
+            "statUptime": "No ar"
+        },
+        "landing": {
+            "addNotConfigured": "Adicionar ao Discord (não configurado)",
+            "add": "Adicionar ao Discord",
+            "navDocs": "docs",
+            "navDashboard": "painel",
+            "navAddLong": "adicionar ao discord",
+            "navAdd": "adicionar"
+        },
+        "roles": {
+            "namePlaceholder": "Nome do cargo",
+            "position": "Posição: {{position}}"
+        },
+        "reactionRoles": {
+            "uploadImage": "Enviar imagem",
+            "clearFile": "Remover arquivo",
+            "filePreview": "Prévia do arquivo",
+            "remove": "Remover",
+            "title": "Cargos por reação",
+            "description": "Crie mensagens no Discord com botões que dão cargos, direto pelo painel.",
+            "roleN": "Cargo {{n}}"
+        },
+        "buttonStyles": {
+            "Primary": "Principal",
+            "Secondary": "Secundário",
+            "Success": "Sucesso",
+            "Danger": "Perigo",
+            "Link": "Link"
+        },
+        "levels": {
+            "short": "Nv.{{level}}",
+            "compact": "Nv{{level}}"
+        },
+        "pagination": {
+            "range": "{{from}}-{{to}} de {{total}}"
+        },
+        "support": {
+            "guild": "Servidor",
+            "category": "Categoria",
+            "surface": "Onde"
+        }
     }
 }

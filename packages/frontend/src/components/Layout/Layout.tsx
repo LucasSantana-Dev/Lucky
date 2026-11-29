@@ -159,6 +159,7 @@ function UserMenu() {
 }
 
 function Layout({ children }: LayoutProps) {
+    const { t } = useTranslation()
     const location = useLocation()
     const routeCopy = useRouteCopy(location.pathname)
     const mainRef = useRef<HTMLElement>(null)
@@ -189,7 +190,7 @@ function Layout({ children }: LayoutProps) {
                 href='#lucky-main-content'
                 onClick={handleSkipLinkClick}
             >
-                Skip to content
+                {t('ui.nav.skipToContent')}
             </a>
             <Sidebar />
             <div className='flex min-w-0 flex-1 flex-col'>

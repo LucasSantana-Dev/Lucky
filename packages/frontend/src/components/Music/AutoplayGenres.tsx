@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { reportError } from '@/lib/sentry'
 import { useState, useEffect, useMemo } from 'react'
 import { Music2, Plus, X, AlertCircle } from 'lucide-react'
@@ -29,6 +30,7 @@ const SUGGESTED_GENRES = [
 const MAX_GENRES = 5
 
 export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
+    const { t } = useTranslation()
     const [genres, setGenres] = useState<string[]>([])
     const [newGenre, setNewGenre] = useState('')
     const [isLoading, setIsLoading] = useState(false)
@@ -52,7 +54,7 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
                 component: 'AutoplayGenres',
                 action: 'loadGenres',
             })
-            setError('Failed to load autoplay genres')
+            setError(t('ui.genres.loadFailed'))
         }
     }
 
@@ -60,17 +62,17 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
         const trimmedGenre = newGenre.toLowerCase().trim()
 
         if (!trimmedGenre) {
-            toast.error('Please enter a genre name')
+            toast.error(t('ui.genres.enterName'))
             return
         }
 
         if (genres.includes(trimmedGenre)) {
-            toast.error('Genre already added')
+            toast.error(t('ui.genres.alreadyAdded'))
             return
         }
 
         if (genres.length >= MAX_GENRES) {
-            toast.error(`Maximum ${MAX_GENRES} genres allowed`)
+            toast.error(t('ui.genres.maxAllowed', { max: MAX_GENRES }))
             return
         }
 
@@ -90,14 +92,14 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
             setError(null)
             await api.guilds.updateAutoplayGenres(guildId, updatedGenres)
             setGenres(updatedGenres)
-            toast.success('Autoplay genres updated')
+            toast.success(t('ui.genres.updated'))
         } catch (err) {
             reportError('Failed to update genres:', err, {
                 component: 'AutoplayGenres',
                 action: 'updateGenres',
             })
-            setError('Failed to update autoplay genres')
-            toast.error('Failed to update autoplay genres')
+            setError(t('ui.genres.updateFailed'))
+            toast.error(t('ui.genres.updateFailed'))
         } finally {
             setIsLoading(false)
         }
@@ -108,12 +110,11 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
             <div className='flex items-center gap-2 mb-4'>
                 <Music2 className='h-5 w-5 text-primary' aria-hidden='true' />
                 <h3 className='text-lg font-bold text-white'>
-                    Autoplay Genre Preferences
+                    {t('ui.genres.title')}
                 </h3>
             </div>
             <p className='text-lucky-text-secondary mb-6'>
-                Select genres to focus your autoplay recommendations on specific
-                music styles. Leave empty for no genre filtering.
+                {t('ui.genres.description')}
             </p>
 
             {error && (
@@ -127,7 +128,10 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
             {genres.length > 0 && (
                 <div className='mb-6'>
                     <Label className='text-sm font-medium text-lucky-text-primary'>
-                        Selected Genres ({genres.length}/{MAX_GENRES})
+                        {t('ui.genres.selected', {
+                            count: genres.length,
+                            max: MAX_GENRES,
+                        })}
                     </Label>
                     <div className='flex flex-wrap gap-2 mt-3'>
                         {genres.map((genre) => (
@@ -149,12 +153,12 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
             {}
             <div className='space-y-3'>
                 <Label className='text-sm font-medium text-lucky-text-primary'>
-                    Add Genre
+                    {t('ui.genres.add')}
                 </Label>
                 <div className='flex gap-2'>
                     <Input
                         type='text'
-                        placeholder='e.g., rock, pop, jazz...'
+                        placeholder={t('ui.genres.placeholder')}
                         value={newGenre}
                         onChange={(e) => setNewGenre(e.target.value)}
                         onKeyDown={(e) => {
@@ -175,7 +179,7 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
                         className='whitespace-nowrap'
                     >
                         <Plus className='h-4 w-4' />
-                        Add
+                        {t('ui.genres.addButton')}
                     </Button>
                 </div>
             </div>
@@ -184,7 +188,7 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
             {genres.length < MAX_GENRES && (
                 <div className='mt-6 pt-6 border-t border-lucky-border'>
                     <Label className='text-sm font-medium text-lucky-text-primary'>
-                        Suggested Genres
+                        {t('ui.genres.suggested')}
                     </Label>
                     <div className='flex flex-wrap gap-2 mt-3'>
                         {suggestedGenres.map((genre) => (

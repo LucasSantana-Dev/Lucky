@@ -857,7 +857,8 @@
         "savePreferences": "Save Preferences ({{count}})",
         "saving": "Saving...",
         "prefer": "Prefer",
-        "block": "Block"
+        "block": "Block",
+        "tryAgain": "Try again"
     },
     "reactionRoles": {
         "title": "Title",
@@ -1236,5 +1237,239 @@
         "djHint": "Songs members asked for. Autoplay picks don't count.",
         "djEmpty": "Nobody queued a song yet this week.",
         "unknownMember": "A member"
+    },
+    "ui": {
+        "music": {
+            "trackAdded": "Track added to queue",
+            "playFailed": "Failed to play track",
+            "searchTitle": "Search & Play",
+            "searchFormLabel": "Search for music",
+            "searchPlaceholder": "Song name, artist, or URL...",
+            "searchQueryLabel": "Search query",
+            "importSuccess": "Playlist imported successfully",
+            "importFailed": "Failed to import playlist",
+            "importTitle": "Import Playlist",
+            "importPlaceholder": "Paste playlist URL...",
+            "importUrlLabel": "Playlist URL",
+            "importButton": "Import",
+            "trackMoved": "Track moved",
+            "trackCount_one": "{{count}} track",
+            "trackCount_other": "{{count}} tracks",
+            "queueCleared": "Queue cleared",
+            "clearQueue": "Clear queue",
+            "clear": "Clear",
+            "queueEmptyTitle": "Queue is empty",
+            "queueEmptyDescription": "Search for a song or import a playlist to get started",
+            "queueLabel": "Music queue",
+            "showMoreLabel_one": "Show more tracks ({{count}} remaining)",
+            "showMoreLabel_other": "Show more tracks ({{count}} remaining)",
+            "showMore_one": "Show {{count}} more",
+            "showMore_other": "Show {{count}} more",
+            "trackRemoved": "Track removed",
+            "removeTrack": "Remove {{title}} from queue",
+            "playbackControls": "Playback controls",
+            "stop": "Stop",
+            "repeatModes": {
+                "off": "off",
+                "track": "track",
+                "queue": "queue",
+                "autoplay": "autoplay"
+            },
+            "volumeControl": "Volume control",
+            "unmute": "Unmute",
+            "mute": "Mute",
+            "previous": "Previous",
+            "skip": "Skip",
+            "repeatModeLabel": "Repeat mode: {{mode}}"
+        },
+        "genres": {
+            "loadFailed": "Failed to load autoplay genres",
+            "enterName": "Please enter a genre name",
+            "alreadyAdded": "Genre already added",
+            "maxAllowed": "Maximum {{max}} genres allowed",
+            "updated": "Autoplay genres updated",
+            "updateFailed": "Failed to update autoplay genres",
+            "title": "Autoplay Genre Preferences",
+            "description": "Select genres to focus your autoplay recommendations on specific music styles. Leave empty for no genre filtering.",
+            "selected": "Selected Genres ({{count}}/{{max}})",
+            "add": "Add Genre",
+            "placeholder": "e.g., rock, pop, jazz...",
+            "addButton": "Add",
+            "suggested": "Suggested Genres"
+        },
+        "musicConfig": {
+            "saved": "Music configuration saved successfully!",
+            "saveFailed": "Failed to save music configuration",
+            "title": "Music Configuration",
+            "description": "Configure music playback settings for your Discord bot",
+            "volumeLevel": "Volume level",
+            "volumeHint": "Set the default volume level (1-200)",
+            "autoplay": "Autoplay",
+            "autoplayHint": "Automatically play next song in queue",
+            "autoplayToggle": "Toggle autoplay",
+            "repeatMode": "Repeat Mode",
+            "repeatSelect": "Select repeat mode",
+            "repeatOff": "Off",
+            "repeatTrack": "Repeat Track",
+            "repeatQueue": "Repeat Queue",
+            "repeatHint": "Choose how music should repeat",
+            "shuffleHint": "Randomize playback order",
+            "shuffleToggle": "Toggle shuffle",
+            "save": "Save Configuration"
+        },
+        "admin": {
+            "botServers": "Bot Servers",
+            "noBotServers": "No servers found. The bot may not be connected."
+        },
+        "servers": {
+            "botIsInstalled": "Bot is installed",
+            "botInstalled": "Bot installed",
+            "botNotInstalled": "Bot not installed",
+            "botActive": "Bot Active",
+            "noBot": "No Bot",
+            "loading": "Loading servers",
+            "filter": "Server filter",
+            "filterAll": "All Servers",
+            "filterWithBot": "With Bot",
+            "filterWithoutBot": "Without Bot",
+            "noMatch": "No servers found matching the filter.",
+            "members_one": "{{formatted}} member",
+            "members_other": "{{formatted}} members",
+            "manage": "Manage"
+        },
+        "features": {
+            "loadFailed": "Unable to load feature data",
+            "globalToggles": "Global Feature Toggles",
+            "adminOnly": "Admin Only",
+            "retryLoad": "Retry loading features",
+            "available": "Available Features",
+            "title": "Features",
+            "availableDescription": "Features currently available on this bot. Contact an admin if a feature you need is disabled.",
+            "toggleFailed": "Failed to update global toggle",
+            "reauth": "Re-authenticate"
+        },
+        "vote": {
+            "title": "Vote for Lucky on top.gg to unlock perks",
+            "label": "Vote"
+        },
+        "error": {
+            "title": "Something went wrong",
+            "unexpected": "An unexpected error occurred",
+            "id": "Error ID:",
+            "reload": "Reload Page",
+            "report": "Report this problem"
+        },
+        "nav": {
+            "main": "Main navigation",
+            "openMenu": "Open navigation menu",
+            "sidebar": "Navigation sidebar",
+            "adminPanel": "Admin Panel",
+            "admin": "Admin",
+            "skipToContent": "Skip to content",
+            "moduleStatus": "Module status"
+        },
+        "emoji": {
+            "noCustom": "No custom emojis found",
+            "pick": "Pick emoji",
+            "categories": {
+                "Popular": "Popular",
+                "Smileys": "Smileys",
+                "Hands": "Hands",
+                "Objects": "Objects",
+                "Nature": "Nature"
+            },
+            "serverTab": "Server"
+        },
+        "styledRole": {
+            "previewFailed": "Failed to generate preview",
+            "addFailed": "Failed to add role",
+            "title": "Add Styled Role",
+            "namePlaceholder": "e.g. Moderator",
+            "labelPlaceholder": "Defaults to role name",
+            "colorPlaceholder": "e.g. 0xFF0000",
+            "preview": "Preview",
+            "closePreview": "Close preview",
+            "roleName": "Role Name",
+            "buttonLabel": "Button Label",
+            "back": "Back",
+            "added": "Role Added",
+            "role": "Role",
+            "button": "Button",
+            "addAnother": "Add Another",
+            "buttonLabelOptional": "Button Label (optional)",
+            "emojiOptional": "Emoji (optional)",
+            "colorOptional": "Color Override (optional)",
+            "confirming": "Confirming…",
+            "confirm": "Confirm",
+            "partialSuccess": "Role added successfully. The Discord message will re-sync shortly."
+        },
+        "rrImport": {
+            "unknownError": "Unknown error",
+            "placeholder": "Paste JSON exported from the dashboard...",
+            "validationErrors": "Validation errors",
+            "importErrors": "Import errors",
+            "title": "Import Reaction Roles",
+            "paste": "Paste JSON",
+            "upload": "Or upload a file",
+            "itemError": "Item {{index}}: {{error}}"
+        },
+        "meta": {
+            "adminTitle": "Admin - Lucky",
+            "adminDescription": "Admin panel for Lucky bot: global feature management",
+            "featuresTitle": "Features - Lucky",
+            "featuresDescription": "View available bot features and their current status",
+            "serversTitle": "Servers - Lucky",
+            "serversDescription": "Manage your Discord servers with Lucky",
+            "notFoundTitle": "Page not found - Lucky",
+            "notFoundDescription": "The page you are looking for does not exist."
+        },
+        "login": {
+            "signIn": "Sign in with Discord",
+            "legalLinks": "Legal links",
+            "dashboardTitle": "Discord Bot Dashboard",
+            "statModules": "Modules",
+            "statCommands": "Commands",
+            "statUptime": "Uptime"
+        },
+        "landing": {
+            "addNotConfigured": "Add to Discord (not configured)",
+            "add": "Add to Discord",
+            "navDocs": "docs",
+            "navDashboard": "dashboard",
+            "navAddLong": "add to discord",
+            "navAdd": "add"
+        },
+        "roles": {
+            "namePlaceholder": "Role name",
+            "position": "Position: {{position}}"
+        },
+        "reactionRoles": {
+            "uploadImage": "Upload image file",
+            "clearFile": "Clear file",
+            "filePreview": "File preview",
+            "remove": "Remove",
+            "title": "Reaction Roles",
+            "description": "Create Discord messages with button-based role assignment directly from the dashboard.",
+            "roleN": "Role {{n}}"
+        },
+        "buttonStyles": {
+            "Primary": "Primary",
+            "Secondary": "Secondary",
+            "Success": "Success",
+            "Danger": "Danger",
+            "Link": "Link"
+        },
+        "levels": {
+            "short": "Lv.{{level}}",
+            "compact": "Lv{{level}}"
+        },
+        "pagination": {
+            "range": "{{from}}-{{to}} of {{total}}"
+        },
+        "support": {
+            "guild": "Server",
+            "category": "Category",
+            "surface": "Where"
+        }
     }
 }
