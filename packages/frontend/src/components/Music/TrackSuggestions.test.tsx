@@ -1,11 +1,11 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
+import { TrackSuggestionList } from './TrackSuggestions'
 import {
-    TrackSuggestionList,
     formatSuggestionDuration,
     useTrackCombobox,
-} from './TrackSuggestions'
+} from '@/hooks/useTrackCombobox'
 import {
     SUGGEST_DEBOUNCE_MS,
     resetTrackSuggestionCache,

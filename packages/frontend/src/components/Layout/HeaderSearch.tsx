@@ -2,10 +2,8 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Search } from 'lucide-react'
-import {
-    TrackSuggestionList,
-    useTrackCombobox,
-} from '@/components/Music/TrackSuggestions'
+import { TrackSuggestionList } from '@/components/Music/TrackSuggestions'
+import { useTrackCombobox } from '@/hooks/useTrackCombobox'
 import type { TrackSuggestion } from '@/types'
 
 /**

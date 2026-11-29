@@ -5,10 +5,8 @@ import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
-import {
-    TrackSuggestionList,
-    useTrackCombobox,
-} from '@/components/Music/TrackSuggestions'
+import { TrackSuggestionList } from '@/components/Music/TrackSuggestions'
+import { useTrackCombobox } from '@/hooks/useTrackCombobox'
 import type { TrackSuggestion } from '@/types'
 
 interface SearchBarProps {
