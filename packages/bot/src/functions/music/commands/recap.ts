@@ -8,6 +8,14 @@ import { requireGuild } from '../../../utils/command/commandValidations'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 import { disableRecap, enableRecap } from '../../../services/recap/recapStore'
 import { resolveRecapChannel } from '../../../services/recap/recapScheduler'
+import { getWeeklyRecap, getYearRecap } from '@lucky/shared/services'
+import { recapIdentity } from '../../../services/recap/recapIdentity'
+import { latestRecapBoundary } from '../../../services/recap/recapWindow'
+import {
+    buildYearRecapEmbed,
+    YEAR_RECAP_MIN_PLAYS,
+} from '../../../services/recap/recapYear'
+import { mixYear } from '../recapMixButton'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -33,6 +41,13 @@ export default new Command({
         )
         .addSubcommand((sub) =>
             sub.setName('off').setDescription('Stop the weekly recap'),
+        )
+        .addSubcommand((sub) =>
+            sub
+                .setName('year')
+                .setDescription(
+                    "Preview this server's year in music, posted in December",
+                ),
         ),
     category: 'music',
     execute: async ({ interaction }: CommandExecuteParams) => {
@@ -61,6 +76,37 @@ export default new Command({
         }
 
         try {
+            if (interaction.options.getSubcommand() === 'year') {
+                // A private preview: the public post goes out in December.
+                const now = new Date()
+                const year = mixYear(now)
+                const current = await getWeeklyRecap(
+                    guild.id,
+                    latestRecapBoundary(now),
+                    now,
+                    recapIdentity,
+                )
+                const recap = await getYearRecap(
+                    guild.id,
+                    year,
+                    new Date(Date.UTC(year + 1, 0, 1)),
+                    recapIdentity,
+                    [current],
+                )
+                if (recap.plays < YEAR_RECAP_MIN_PLAYS) {
+                    await reply(t('music.recap.yearNotEnough', { year }))
+                    return
+                }
+                await interactionReply({
+                    interaction,
+                    content: {
+                        embeds: [buildYearRecapEmbed(recap, t)],
+                        allowedMentions: { parse: [] },
+                        ephemeral: true,
+                    },
+                })
+                return
+            }
             if (interaction.options.getSubcommand() === 'off') {
                 const wasOn = await disableRecap(guild.id)
                 await reply(

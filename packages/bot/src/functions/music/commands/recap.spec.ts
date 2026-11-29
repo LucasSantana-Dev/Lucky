@@ -5,6 +5,9 @@ const interactionReplyMock = jest.fn()
 const enableRecapMock = jest.fn()
 const disableRecapMock = jest.fn()
 const resolveRecapChannelMock = jest.fn()
+const getWeeklyRecapMock = jest.fn()
+const getYearRecapMock = jest.fn()
+const buildYearRecapEmbedMock = jest.fn(() => 'YEAR_EMBED')
 
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireGuild: (...a: unknown[]) => requireGuildMock(...a),
@@ -22,6 +25,19 @@ jest.mock('../../../services/recap/recapStore', () => ({
 jest.mock('../../../services/recap/recapScheduler', () => ({
     resolveRecapChannel: (...a: unknown[]) => resolveRecapChannelMock(...a),
 }))
+jest.mock('@lucky/shared/services', () => ({
+    getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
+    getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
+}))
+jest.mock('../../../services/recap/recapIdentity', () => ({
+    recapIdentity: 'IDENTITY',
+}))
+jest.mock('../../../services/recap/recapYear', () => ({
+    YEAR_RECAP_MIN_PLAYS: 20,
+    buildYearRecapEmbed: (...a: unknown[]) =>
+        (buildYearRecapEmbedMock as AnyFn)(...a),
+}))
+jest.mock('../recapMixButton', () => ({ mixYear: () => 2026 }))
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: jest.fn(),
     infoLog: jest.fn(),
@@ -29,7 +45,7 @@ jest.mock('@lucky/shared/utils', () => ({
 
 import recapCommand from './recap'
 
-function interaction(sub: 'channel' | 'off', canManage = true) {
+function interaction(sub: 'channel' | 'off' | 'year', canManage = true) {
     return {
         guildId: 'g-1',
         guild: { id: 'g-1' },
@@ -150,5 +166,41 @@ describe('recap command (#2678)', () => {
 
         expect(disableRecapMock).not.toHaveBeenCalled()
         expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('recap year preview', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        requireGuildMock.mockResolvedValue(true)
+        getWeeklyRecapMock.mockResolvedValue({ to: 'now' })
+    })
+
+    it('shows the year privately to the admin', async () => {
+        getYearRecapMock.mockResolvedValue({ plays: 50 })
+
+        await recapCommand.execute({ interaction: interaction('year') } as any)
+
+        expect(getYearRecapMock).toHaveBeenCalledWith(
+            'g-1',
+            2026,
+            new Date('2027-01-01T00:00:00.000Z'),
+            'IDENTITY',
+            [{ to: 'now' }],
+        )
+        expect(interactionReplyMock.mock.calls[0][0].content).toEqual({
+            embeds: ['YEAR_EMBED'],
+            allowedMentions: { parse: [] },
+            ephemeral: true,
+        })
+    })
+
+    it('says when there is not enough music yet', async () => {
+        getYearRecapMock.mockResolvedValue({ plays: 3 })
+
+        await recapCommand.execute({ interaction: interaction('year') } as any)
+
+        expect(buildYearRecapEmbedMock).not.toHaveBeenCalled()
+        expect(replied()).toBe('music.recap.yearNotEnough')
     })
 })

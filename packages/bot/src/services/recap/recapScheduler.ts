@@ -1,6 +1,10 @@
 import type { Client, Guild, TextChannel, VoiceChannel } from 'discord.js'
 import { AttachmentBuilder, ChannelType, PermissionFlagsBits } from 'discord.js'
-import { getWeeklyRecap, type RecapPayload } from '@lucky/shared/services'
+import {
+    getWeeklyRecap,
+    getYearRecap,
+    type RecapPayload,
+} from '@lucky/shared/services'
 import { debugLog, errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import { IntervalScheduler } from '../../utils/general/IntervalScheduler'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
@@ -20,14 +24,22 @@ import {
     comebackWindow,
     latestRecapBoundary,
     recapWindow,
+    yearRecapDue,
 } from './recapWindow'
+import {
+    buildYearRecapEmbed,
+    buildYearRecapRow,
+    YEAR_RECAP_MIN_PLAYS,
+} from './recapYear'
 import { buildComebackEmbed, buildComebackRow } from './recapComeback'
 import {
     claimRecapComeback,
     claimRecapWeek,
+    claimRecapYear,
     disableRecap,
     listDueRecaps,
     releaseRecapWeek,
+    releaseRecapYear,
 } from './recapStore'
 
 const HOUR_MS = 60 * 60 * 1000
@@ -42,6 +54,7 @@ type RecapOutcome =
     | 'posted'
     | 'quiet'
     | 'comeback'
+    | 'year'
     | 'not_in_cache'
     | 'channel_unusable'
     | 'claim_lost'
@@ -279,6 +292,65 @@ export class RecapScheduler extends IntervalScheduler {
         }
     }
 
+    /**
+     * The yearly retrospective, in place of the weekly recap on a December
+     * Sunday, so the guild still gets one message. Returns null when it is
+     * not due, too quiet or already posted, and the weekly flow goes on.
+     * Throws on a transient send failure after handing the year and the
+     * week back.
+     */
+    private async postYear(
+        guild: Guild,
+        channel: TextChannel | VoiceChannel,
+        channelId: string,
+        boundary: Date,
+        week: RecapPayload,
+        claimedAt: Date,
+    ): Promise<RecapOutcome | null> {
+        const year = yearRecapDue(boundary)
+        if (year === null) return null
+        const guildId = guild.id
+        let claimed = false
+        try {
+            // The archive stores this week after the posts: pass it along.
+            const recap = await getYearRecap(
+                guildId,
+                year,
+                boundary,
+                recapIdentity,
+                [week],
+            )
+            if (recap.plays < YEAR_RECAP_MIN_PLAYS) return null
+            claimed = await claimRecapYear(guildId, channelId, year)
+            if (!claimed) return null
+            const t = await translatorForInteraction({ guildId, guild })
+            await channel.send({
+                embeds: [buildYearRecapEmbed(recap, t)],
+                components: [buildYearRecapRow(t)],
+                allowedMentions: { parse: [] },
+            })
+            infoLog({
+                message: 'recap: year posted',
+                data: { guildId, year, plays: recap.plays, weeks: recap.weeks },
+            })
+            return 'year'
+        } catch (error) {
+            if (isChannelGone(error)) {
+                // Lost access since the check: like a refused weekly send.
+                await disableRecap(guildId, channelId)
+                warnLog({
+                    message: 'recap: year refused, opt-in cleared',
+                    data: { guildId, channelId },
+                })
+                return 'send_refused'
+            }
+            // Transient: hand back the year and the week to retry next tick.
+            if (claimed) await releaseRecapYear(guildId, year)
+            await releaseRecapWeek(guildId, claimedAt)
+            throw error
+        }
+    }
+
     private async postForGuild(
         guildId: string,
         channelId: string,
@@ -329,6 +401,15 @@ export class RecapScheduler extends IntervalScheduler {
                 })
                 return 'claim_lost'
             }
+            const yearOutcome = await this.postYear(
+                guild,
+                target.channel,
+                channelId,
+                boundary,
+                recap,
+                claimedAt,
+            )
+            if (yearOutcome) return yearOutcome
             if (recap.plays < RECAP_MIN_PLAYS) {
                 debugLog({
                     message: 'recap: too few plays, skipped',

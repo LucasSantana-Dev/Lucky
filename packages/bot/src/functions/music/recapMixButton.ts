@@ -10,7 +10,11 @@ import type { TFunction } from 'i18next'
 import type { Track } from 'discord-player'
 import { errorLog } from '@lucky/shared/utils'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
-import { getWeeklyRecap } from '@lucky/shared/services'
+import {
+    getWeeklyRecap,
+    getYearRecap,
+    type RecapPayload,
+} from '@lucky/shared/services'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { recapIdentity } from '../../services/recap/recapIdentity'
 import {
@@ -35,8 +39,35 @@ export function buildRecapMixButton(t: TFunction): ButtonBuilder {
         .setStyle(ButtonStyle.Primary)
 }
 
+/**
+ * The year a retrospective clicked at `now` belongs to: December's post is
+ * still clicked in January, so January counts as the year before.
+ */
+export function mixYear(now: Date): number {
+    return now.getUTCMonth() === 0
+        ? now.getUTCFullYear() - 1
+        : now.getUTCFullYear()
+}
+
+/** The year's top tracks: every stored week plus the week in progress. */
+async function yearTopTracks(
+    guildId: string,
+    now: Date,
+): Promise<RecapPayload['topTracks']> {
+    const year = mixYear(now)
+    const until = new Date(Date.UTC(year + 1, 0, 1))
+    const boundary = latestRecapBoundary(now)
+    const current = await getWeeklyRecap(guildId, boundary, now, recapIdentity)
+    // The week in progress is keyed by `now`, so it never matches a stored week.
+    const recap = await getYearRecap(guildId, year, until, recapIdentity, [
+        current,
+    ])
+    return recap.topTracks
+}
+
 export async function handleRecapMixButton(
     interaction: ButtonInteraction,
+    scope: 'week' | 'year' = 'week',
 ): Promise<void> {
     const guildId = interaction.guildId
     if (!guildId) return
@@ -54,28 +85,18 @@ export async function handleRecapMixButton(
         return
     }
 
-    const boundary = latestRecapBoundary(new Date())
-    const { from, to } = recapWindow(boundary)
-    let recap = await getWeeklyRecap(guildId, from, to, recapIdentity)
-    // A quiet week (the comeback card, or an old recap clicked later): fall
-    // back to what the guild played over the last four weeks.
-    if (recap.topTracks.length === 0) {
-        const month = comebackWindow(boundary)
-        recap = await getWeeklyRecap(
-            guildId,
-            month.from,
-            month.to,
-            recapIdentity,
-        )
-    }
+    const topTracks =
+        scope === 'year'
+            ? await yearTopTracks(guildId, new Date())
+            : await weekTopTracks(guildId)
 
-    if (recap.topTracks.length === 0) {
+    if (topTracks.length === 0) {
         await reply(t('music.recap.mixNoTracks'))
         return
     }
 
     const client = interaction.client as unknown as CustomClient
-    const found = await findMixTracks(client, interaction, recap.topTracks)
+    const found = await findMixTracks(client, interaction, topTracks)
     if (found.length === 0) {
         await reply(t('music.recap.mixNoTracks'))
         return
@@ -96,6 +117,22 @@ export async function handleRecapMixButton(
 
     recapMixPlayedTotal.inc()
     await reply(t('music.recap.mixQueued', { count: queued }))
+}
+
+/**
+ * This week's top tracks; a quiet week (the comeback card, or an old recap
+ * clicked later) falls back to what the guild played over the last four weeks.
+ */
+async function weekTopTracks(
+    guildId: string,
+): Promise<RecapPayload['topTracks']> {
+    const boundary = latestRecapBoundary(new Date())
+    const { from, to } = recapWindow(boundary)
+    const recap = await getWeeklyRecap(guildId, from, to, recapIdentity)
+    if (recap.topTracks.length > 0) return recap.topTracks
+    const month = comebackWindow(boundary)
+    return (await getWeeklyRecap(guildId, month.from, month.to, recapIdentity))
+        .topTracks
 }
 
 // Search each top track concurrently, keep first search hit per track.

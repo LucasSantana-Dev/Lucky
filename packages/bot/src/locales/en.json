@@ -137,7 +137,20 @@
             "mixNoTracks": "No tracks found for this week's recap.",
             "mixQueued_one": "▶️ Queued {{count}} track from this week's recap.",
             "mixQueued_other": "▶️ Queued {{count}} tracks from this week's recap.",
-            "mixFailed": "❌ Couldn't start the mix. Try again in a moment."
+            "mixFailed": "❌ Couldn't start the mix. Try again in a moment.",
+            "yearTitle": "Lucky in {{year}}: this server's year in music",
+            "yearIntro": "Wrapping up the year: here is what this server played the most in {{year}}.",
+            "yearPeriod": "From {{from}} to {{to}}.",
+            "yearPartial": "Counts from {{from}} to {{to}}, since Lucky started keeping this server's history. The {{year}} retrospective will cover the whole year.",
+            "yearPlaysName": "Tracks played",
+            "yearPlaysValue_one": "{{plays}} in {{count}} week",
+            "yearPlaysValue_other": "{{plays}} in {{count}} weeks",
+            "yearBusiestName": "Busiest week",
+            "yearBusiestValue": "{{plays}} tracks in the week ending {{date}}",
+            "yearTopTracksName": "Tracks of the year",
+            "yearTopArtistsName": "Artists of the year",
+            "yearMixButton": "Play the year's mix",
+            "yearNotEnough": "Not enough music yet for the {{year}} retrospective. Play more with `/play` and try again later."
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",

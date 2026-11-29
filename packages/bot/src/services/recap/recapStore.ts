@@ -191,3 +191,38 @@ export async function releaseRecapWeek(
         data: { recapLastPostedAt: null },
     })
 }
+
+/**
+ * Claims the yearly retrospective for `year` before posting it: one
+ * conditional write, so a guild gets each year at most once and never after
+ * the recap was turned off or moved.
+ */
+export async function claimRecapYear(
+    guildId: string,
+    channelId: string,
+    year: number,
+): Promise<boolean> {
+    const result = await getPrismaClient().guildSettings.updateMany({
+        where: {
+            guildId,
+            recapChannelId: channelId,
+            OR: [
+                { recapYearPostedFor: null },
+                { recapYearPostedFor: { lt: year } },
+            ],
+        },
+        data: { recapYearPostedFor: year },
+    })
+    return result.count > 0
+}
+
+/** Hands a claimed year back after a transient send failure. */
+export async function releaseRecapYear(
+    guildId: string,
+    year: number,
+): Promise<void> {
+    await getPrismaClient().guildSettings.updateMany({
+        where: { guildId, recapYearPostedFor: year },
+        data: { recapYearPostedFor: null },
+    })
+}
