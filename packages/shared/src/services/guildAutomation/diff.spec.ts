@@ -193,7 +193,10 @@ describe('createAutomationPlan', () => {
         const deleteOp = plan.operations.find(
             (op) => op.module === 'onboarding' && op.action === 'delete',
         )
-        expect(deleteOp).toBeDefined()
+        expect(deleteOp).toMatchObject({
+            desired: undefined,
+            actual: actual.onboarding,
+        })
         expect(deleteOp?.reason).toBe('Desired manifest removed this target')
     })
 
@@ -217,7 +220,10 @@ describe('createAutomationPlan', () => {
         const createOp = plan.operations.find(
             (op) => op.module === 'onboarding' && op.action === 'create',
         )
-        expect(createOp).toBeDefined()
+        expect(createOp).toMatchObject({
+            desired: desired.onboarding,
+            actual: undefined,
+        })
         expect(createOp?.reason).toBe('Target missing from current state')
     })
 
@@ -298,7 +304,11 @@ describe('createAutomationPlan', () => {
         const parityDelete = plan.operations.find(
             (op) => op.module === 'parity' && op.action === 'delete',
         )
-        expect(parityDelete).toBeDefined()
+        expect(parityDelete).toMatchObject({
+            reason: 'Desired manifest removed this target',
+            desired: undefined,
+            actual: actual.parity,
+        })
         expect(parityDelete?.protected).toBe(true)
         expect(parityDelete?.target).toBe('parity')
     })
@@ -322,7 +332,11 @@ describe('createAutomationPlan', () => {
         const moderationUpdate = plan.operations.find(
             (op) => op.module === 'moderation' && op.action === 'update',
         )
-        expect(moderationUpdate).toBeDefined()
+        expect(moderationUpdate).toMatchObject({
+            reason: 'Target differs from desired manifest',
+            desired: desired.moderation,
+            actual: actual.moderation,
+        })
     })
 
     it('creates update operations for automessages changes', () => {
@@ -344,7 +358,11 @@ describe('createAutomationPlan', () => {
         const automessagesUpdate = plan.operations.find(
             (op) => op.module === 'automessages' && op.action === 'update',
         )
-        expect(automessagesUpdate).toBeDefined()
+        expect(automessagesUpdate).toMatchObject({
+            reason: 'Target differs from desired manifest',
+            desired: desired.automessages,
+            actual: actual.automessages,
+        })
     })
 
     it('creates update operations for commandaccess changes', () => {
@@ -378,7 +396,11 @@ describe('createAutomationPlan', () => {
         const commandaccessUpdate = plan.operations.find(
             (op) => op.module === 'commandaccess' && op.action === 'update',
         )
-        expect(commandaccessUpdate).toBeDefined()
+        expect(commandaccessUpdate).toMatchObject({
+            reason: 'Target differs from desired manifest',
+            desired: desired.commandaccess,
+            actual: actual.commandaccess,
+        })
     })
 
     it('detects role creation when role exists in desired but not actual', () => {
@@ -410,7 +432,11 @@ describe('createAutomationPlan', () => {
                 op.action === 'create' &&
                 op.target === 'roles/323456789012345679',
         )
-        expect(roleCreate).toBeDefined()
+        expect(roleCreate).toMatchObject({
+            reason: 'Target missing from current state',
+            desired: expect.objectContaining({ id: '323456789012345679' }),
+            actual: undefined,
+        })
     })
 
     it('detects role deletion when role exists in actual but not desired', () => {
@@ -431,7 +457,11 @@ describe('createAutomationPlan', () => {
                 op.action === 'delete' &&
                 op.target === 'roles/223456789012345678',
         )
-        expect(roleDelete).toBeDefined()
+        expect(roleDelete).toMatchObject({
+            reason: 'Desired manifest removed this target',
+            desired: undefined,
+            actual: expect.objectContaining({ id: '223456789012345678' }),
+        })
         expect(roleDelete?.protected).toBe(true)
     })
 
@@ -464,7 +494,11 @@ describe('createAutomationPlan', () => {
                 op.action === 'create' &&
                 op.target === 'channels/423456789012345678',
         )
-        expect(channelCreate).toBeDefined()
+        expect(channelCreate).toMatchObject({
+            reason: 'Target missing from current state',
+            desired: expect.objectContaining({ id: '423456789012345678' }),
+            actual: undefined,
+        })
     })
 
     it('detects channel deletion when channel exists in actual but not desired', () => {
@@ -485,7 +519,11 @@ describe('createAutomationPlan', () => {
                 op.action === 'delete' &&
                 op.target === 'channels/323456789012345678',
         )
-        expect(channelDelete).toBeDefined()
+        expect(channelDelete).toMatchObject({
+            reason: 'Desired manifest removed this target',
+            desired: undefined,
+            actual: expect.objectContaining({ id: '323456789012345678' }),
+        })
         expect(channelDelete?.protected).toBe(true)
     })
 
@@ -513,7 +551,11 @@ describe('createAutomationPlan', () => {
                 op.action === 'update' &&
                 op.target === 'channels/323456789012345678',
         )
-        expect(channelUpdate).toBeDefined()
+        expect(channelUpdate).toMatchObject({
+            reason: 'Target differs from desired manifest',
+            desired: expect.objectContaining({ id: '323456789012345678' }),
+            actual: expect.objectContaining({ id: '323456789012345678' }),
+        })
     })
 
     it('handles empty roles and channels correctly', () => {
@@ -683,7 +725,7 @@ describe('createAutomationPlan', () => {
             (op) => op.module === 'onboarding' && op.action === 'create',
         )
         expect(createOp?.target).toBe('onboarding')
-        expect(createOp?.desired).toBeDefined()
+        expect(createOp?.desired).toEqual(desired.onboarding)
         expect(createOp?.actual).toBeUndefined()
         expect(createOp?.reason).toBe('Target missing from current state')
     })
@@ -1025,7 +1067,11 @@ describe('createAutomationPlan', () => {
         const updateOp = plan.operations.find(
             (op) => op.module === 'onboarding' && op.action === 'update',
         )
-        expect(updateOp).toBeDefined()
+        expect(updateOp).toMatchObject({
+            reason: 'Target differs from desired manifest',
+            desired: desired.onboarding,
+            actual: actual.onboarding,
+        })
     })
 
     it('detects changes in boolean properties of nested objects', () => {
@@ -1053,8 +1099,11 @@ describe('createAutomationPlan', () => {
         const updateOp = plan.operations.find(
             (op) => op.module === 'onboarding' && op.action === 'update',
         )
-        expect(updateOp).toBeDefined()
-        expect(updateOp?.action).toBe('update')
+        expect(updateOp).toMatchObject({
+            reason: 'Target differs from desired manifest',
+            desired: desired.onboarding,
+            actual: actual.onboarding,
+        })
     })
 
     it('sorts object keys for stable comparison', () => {
@@ -1109,7 +1158,11 @@ describe('createAutomationPlan', () => {
         const updateOp = plan.operations.find(
             (op) => op.module === 'onboarding' && op.action === 'update',
         )
-        expect(updateOp).toBeDefined()
+        expect(updateOp).toMatchObject({
+            reason: 'Target differs from desired manifest',
+            desired: desired.onboarding,
+            actual: actual.onboarding,
+        })
     })
 
     it('verifies null coalescing provides empty array default for roles', () => {
@@ -1138,7 +1191,11 @@ describe('createAutomationPlan', () => {
                 op.action === 'create' &&
                 op.target === 'roles/999',
         )
-        expect(createOp).toBeDefined()
+        expect(createOp).toMatchObject({
+            reason: 'Target missing from current state',
+            desired: expect.objectContaining({ id: '999' }),
+            actual: undefined,
+        })
     })
 
     it('verifies null coalescing provides empty array default for channels', () => {
@@ -1168,7 +1225,11 @@ describe('createAutomationPlan', () => {
                 op.action === 'create' &&
                 op.target === 'channels/999',
         )
-        expect(createOp).toBeDefined()
+        expect(createOp).toMatchObject({
+            reason: 'Target missing from current state',
+            desired: expect.objectContaining({ id: '999' }),
+            actual: undefined,
+        })
     })
 
     it('both desired and actual roles arrays are null coalesced independently', () => {
@@ -1197,7 +1258,11 @@ describe('createAutomationPlan', () => {
                 op.action === 'delete' &&
                 op.target === 'roles/999',
         )
-        expect(deleteOp).toBeDefined()
+        expect(deleteOp).toMatchObject({
+            reason: 'Desired manifest removed this target',
+            desired: undefined,
+            actual: expect.objectContaining({ id: '999' }),
+        })
         expect(deleteOp?.protected).toBe(true)
     })
 
@@ -1231,7 +1296,11 @@ describe('createAutomationPlan', () => {
                 op.action === 'delete' &&
                 op.target === 'channels/999',
         )
-        expect(deleteOp).toBeDefined()
+        expect(deleteOp).toMatchObject({
+            reason: 'Desired manifest removed this target',
+            desired: undefined,
+            actual: expect.objectContaining({ id: '999' }),
+        })
     })
 
     it('returns early when both desired and actual are undefined', () => {
@@ -1292,6 +1361,10 @@ describe('createAutomationPlan', () => {
         const updateOp = plan.operations.find(
             (op) => op.module === 'moderation' && op.action === 'update',
         )
-        expect(updateOp).toBeDefined()
+        expect(updateOp).toMatchObject({
+            reason: 'Target differs from desired manifest',
+            desired: desired.moderation,
+            actual: actual.moderation,
+        })
     })
 })
