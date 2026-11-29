@@ -48,12 +48,13 @@ import {
 } from '../../../src/utils/command/commandValidations'
 import { interactionReply } from '../../../src/utils/general/interactionReply'
 import { handleError, warnLog } from '@lucky/shared/utils'
-import { errorEmbed } from '../../../src/utils/general/embeds'
+import { createErrorEmbed, errorEmbed } from '../../../src/utils/general/embeds'
 
 const interactionReplyMock = jest.mocked(interactionReply)
 const handleErrorMock = jest.mocked(handleError)
 const warnLogMock = jest.mocked(warnLog)
 const errorEmbedMock = jest.mocked(errorEmbed)
+const createErrorEmbedMock = jest.mocked(createErrorEmbed)
 
 function createInteraction(overrides: Record<string, unknown> = {}) {
     return createMockInteraction({
@@ -139,16 +140,16 @@ describe('commandValidations', () => {
                     }),
                 }),
             )
-            expect(errorEmbedMock).toHaveBeenCalledWith(
-                'Not in Voice',
-                'Join a voice channel first.',
+            expect(createErrorEmbedMock).toHaveBeenCalledWith(
+                'Not in voice',
+                'Join a voice channel, then send `/test-command` again.',
             )
             expect(interactionReplyMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     content: expect.objectContaining({
                         ephemeral: true,
                         embeds: expect.arrayContaining([
-                            expect.objectContaining({ title: 'Not in Voice' }),
+                            expect.objectContaining({ title: 'Not in voice' }),
                         ]),
                     }),
                 }),
