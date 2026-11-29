@@ -1,6 +1,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { useEffect } from 'react'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import Layout from './Layout'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import type { Guild } from '@/types'
@@ -95,6 +96,37 @@ describe('Layout', () => {
                 'What is playing in your server, the queue and autoplay.',
             ),
         ).toBeInTheDocument()
+    })
+
+    test('the tab title follows the route after leaving a page with its own title', () => {
+        function AdminPage() {
+            const navigate = useNavigate()
+            useEffect(() => {
+                document.title = 'Admin - Lucky'
+            }, [])
+            return (
+                <button
+                    type='button'
+                    onClick={() => navigate('/music/artists')}
+                >
+                    leave
+                </button>
+            )
+        }
+        render(
+            <MemoryRouter initialEntries={['/admin']}>
+                <Layout>
+                    <Routes>
+                        <Route path='/admin' element={<AdminPage />} />
+                        <Route path='/music/artists' element={<div />} />
+                    </Routes>
+                </Layout>
+            </MemoryRouter>,
+        )
+        expect(document.title).toBe('Admin - Lucky')
+
+        fireEvent.click(screen.getByText('leave'))
+        expect(document.title).toBe('Musical Taste - Lucky')
     })
 
     test('hides the mini player on the full player page only', () => {
