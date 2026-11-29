@@ -22,7 +22,7 @@
 //      what GitHub reports afterwards with the snapshot
 
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
@@ -215,9 +215,10 @@ export async function replaceDirtyTip({
         return { id, name: rs.name, enforcement: rs.enforcement }
     })
     const lockedProtection = protection ? protectionToPut(protection) : null
+    // Private dir from mkdtemp, file only readable by the owner.
     const snapshotPath = join(
-        snapshotDir,
-        `branch-gates-${repo.replace('/', '-')}-${branch}-${Date.now()}.json`,
+        mkdtempSync(join(snapshotDir, 'branch-gates-')),
+        `${repo.replace('/', '-')}-${branch}.json`,
     )
     writeFileSync(
         snapshotPath,
@@ -233,6 +234,7 @@ export async function replaceDirtyTip({
             null,
             2,
         ),
+        { mode: 0o600, flag: 'wx' },
     )
     log(`Cópia da proteção e dos rulesets: ${snapshotPath}`)
 

@@ -50,7 +50,7 @@ export function findAiFooter(text) {
  * blank lines or another separator after it, then trailing blank lines.
  */
 export function stripAiFooter(text) {
-    if (!text) return text ?? ''
+    if (!text) return ''
     const eol = text.includes('\r\n') ? '\r\n' : '\n'
     const lines = text
         .split(/\r?\n/)
@@ -158,8 +158,9 @@ async function main(mode) {
     if (mode === 'pr') {
         const { GITHUB_REPOSITORY: repo, PR_NUMBER: number } = process.env
         const problems = await checkPullRequest({ repo, number })
+        // Counts only: the details quote PR text and go to the log instead.
         const summary = problems.length
-            ? `### AI attribution found\n\n${problems.map((p) => `- ${p}`).join('\n')}\n`
+            ? `### AI attribution found\n\n${problems.length} problem(s), see the job log.\n`
             : '### No AI attribution\n'
         if (process.env.GITHUB_STEP_SUMMARY) {
             appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary)
