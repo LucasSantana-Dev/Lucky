@@ -6,7 +6,11 @@ import {
     createNowPlayingButtons,
     refreshMusicComponents,
 } from './buttonComponents'
-import { MUSIC_BUTTON_IDS } from '../../types/musicButtons'
+import {
+    MUSIC_BUTTON_IDS,
+    QUEUE_BUTTON_PREFIX,
+    LEADERBOARD_BUTTON_PREFIX,
+} from '../../types/musicButtons'
 
 jest.mock('discord.js', () => {
     class MockButtonBuilder {
@@ -78,93 +82,107 @@ describe('createMusicControlButtons', () => {
         expect((call as unknown[]).length).toBe(5)
     })
 
-    it('passes isPaused true to control logic without throwing', () => {
-        const queue = createMockQueue(true, 0, 0)
-        expect(() => createMusicControlButtons(queue as never)).not.toThrow()
+    it('labels the pause button Resume while paused and Pause while playing', () => {
+        freshRowPerCall()
+        const paused = createMusicControlButtons(
+            createMockQueue(true, 0, 0) as never,
+        )
+        expect(buttonsOf(paused)[1].setLabel).toHaveBeenCalledWith('Resume')
+        const playing = createMusicControlButtons(
+            createMockQueue(false, 0, 0) as never,
+        )
+        expect(buttonsOf(playing)[1].setLabel).toHaveBeenCalledWith('Pause')
     })
 
-    it('passes isPaused false to control logic without throwing', () => {
-        const queue = createMockQueue(false, 0, 0)
-        expect(() => createMusicControlButtons(queue as never)).not.toThrow()
+    it('disables Back without history and Shuffle with under two tracks', () => {
+        freshRowPerCall()
+        const row = createMusicControlButtons(
+            createMockQueue(false, 0, 1) as never,
+        )
+        expect(disabledOf(row)).toEqual([
+            true,
+            undefined,
+            undefined,
+            true,
+            undefined,
+        ])
     })
 
-    it('does not throw with empty history (disabled state)', () => {
-        const queue = createMockQueue(false, 0, 0)
-        expect(() => createMusicControlButtons(queue as never)).not.toThrow()
-        const row = getRow()
-        expect(row.addComponents).toHaveBeenCalled()
+    it('enables Back with history and Shuffle with two tracks', () => {
+        freshRowPerCall()
+        const row = createMusicControlButtons(
+            createMockQueue(false, 1, 2) as never,
+        )
+        expect(disabledOf(row)).toEqual([
+            false,
+            undefined,
+            undefined,
+            false,
+            undefined,
+        ])
     })
 })
 
 describe('createMusicActionButtons', () => {
-    it('calls addComponents with stop, clear, clear autoplay and the thumbs pair (#2658)', () => {
-        const queue = createMockQueue(false, 0, 0)
-        createMusicActionButtons(queue as never)
-        const row = getRow()
-        const [call] = row.addComponents.mock.calls
-        expect((call as unknown[]).length).toBe(5)
+    beforeEach(freshRowPerCall)
+
+    it('calls addComponents with 5 buttons', () => {
+        const row = createMusicActionButtons(
+            createMockQueue(false, 0, 0) as never,
+        )
+        expect(buttonsOf(row)).toHaveLength(5)
     })
 
-    it('does not throw when autoplay is active', () => {
-        const queue = createMockQueue(false, 0, 0, 3)
-        expect(() => createMusicActionButtons(queue as never)).not.toThrow()
-    })
-
-    it('does not throw when autoplay is off', () => {
-        const queue = createMockQueue(false, 0, 0, 0)
-        expect(() => createMusicActionButtons(queue as never)).not.toThrow()
-    })
-})
-
-describe('createQueuePaginationButtons', () => {
-    it('returns null when totalPages <= 1', () => {
-        expect(createQueuePaginationButtons(0, 1)).toBeNull()
-        expect(createQueuePaginationButtons(0, 0)).toBeNull()
-    })
-
-    it('returns a row when totalPages > 1', () => {
-        const result = createQueuePaginationButtons(1, 3)
-        expect(result).toBeDefined()
-        expect(result).not.toBeNull()
-    })
-
-    it('calls addComponents with 3 buttons for multi-page queue', () => {
-        createQueuePaginationButtons(1, 3)
-        const row = getRow()
-        const [call] = row.addComponents.mock.calls
-        expect((call as unknown[]).length).toBe(3)
-    })
-
-    it('does not throw for first page', () => {
-        expect(() => createQueuePaginationButtons(0, 5)).not.toThrow()
+    it('enables Clear Autoplay only while autoplay is on', () => {
+        const autoplay = createMusicActionButtons(
+            createMockQueue(false, 0, 0, 3) as never,
+        )
+        expect(disabledOf(autoplay)[2]).toBe(false)
+        const off = createMusicActionButtons(
+            createMockQueue(false, 0, 0, 0) as never,
+        )
+        expect(disabledOf(off)[2]).toBe(true)
     })
 })
 
-describe('createLeaderboardPaginationButtons', () => {
+describe.each([
+    [
+        'createQueuePaginationButtons',
+        createQueuePaginationButtons,
+        QUEUE_BUTTON_PREFIX,
+    ],
+    [
+        'createLeaderboardPaginationButtons',
+        createLeaderboardPaginationButtons,
+        LEADERBOARD_BUTTON_PREFIX,
+    ],
+] as const)('%s', (_name, build, prefix) => {
+    beforeEach(freshRowPerCall)
+
     it('returns null when totalPages <= 1', () => {
-        expect(createLeaderboardPaginationButtons(0, 1)).toBeNull()
-        expect(createLeaderboardPaginationButtons(0, 0)).toBeNull()
+        expect(build(0, 1)).toBeNull()
+        expect(build(0, 0)).toBeNull()
     })
 
-    it('returns a row when totalPages > 1', () => {
-        const result = createLeaderboardPaginationButtons(0, 3)
-        expect(result).toBeDefined()
-        expect(result).not.toBeNull()
+    it('shows previous, page indicator and next for a multi-page list', () => {
+        const row = build(1, 3)
+        expect(buttonsOf(row)).toHaveLength(3)
+        expect(buttonsOf(row)[1].setLabel).toHaveBeenCalledWith('Page 2/3')
+        expect(disabledOf(row)).toEqual([false, true, false])
     })
 
-    it('calls addComponents with 3 buttons for multi-page leaderboard', () => {
-        createLeaderboardPaginationButtons(1, 3)
-        const row = getRow()
-        const [call] = row.addComponents.mock.calls
-        expect((call as unknown[]).length).toBe(3)
+    it('disables Previous on the first page', () => {
+        expect(disabledOf(build(0, 5))).toEqual([true, true, false])
     })
 
-    it('does not throw for first page', () => {
-        expect(() => createLeaderboardPaginationButtons(0, 5)).not.toThrow()
+    it('disables Next on the last page', () => {
+        expect(disabledOf(build(4, 5))).toEqual([false, true, true])
     })
 
-    it('does not throw for last page', () => {
-        expect(() => createLeaderboardPaginationButtons(4, 5)).not.toThrow()
+    it('points Previous and Next at the neighbouring pages', () => {
+        const [prev, , next] = idsOf(build(2, 5))
+        expect(prev).toBe(`${prefix}_1`)
+        expect(next).toBe(`${prefix}_3`)
     })
 })
 
@@ -189,6 +207,14 @@ function freshRowPerCall(): void {
 
 function buttonsOf(row: unknown): MockButton[] {
     return (row as MockRow).addComponents.mock.calls[0] as MockButton[]
+}
+
+function disabledOf(row: unknown): (boolean | undefined)[] {
+    return buttonsOf(row).map(
+        (button) =>
+            (button as unknown as { setDisabled: jest.Mock }).setDisabled.mock
+                .calls[0]?.[0] as boolean | undefined,
+    )
 }
 
 function idsOf(row: unknown): string[] {
