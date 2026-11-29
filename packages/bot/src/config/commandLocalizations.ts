@@ -252,6 +252,14 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
         pt: 'Para o resumo semanal',
         es: 'Detiene el resumen semanal',
     },
+    'recap.preview': {
+        pt: 'Prévia privada do resumo desta semana até agora',
+        es: 'Avance privado del resumen de esta semana hasta ahora',
+    },
+    'recap.status': {
+        pt: 'Mostra onde o resumo sai e quando é o próximo envio',
+        es: 'Muestra dónde sale el resumen y cuándo es el próximo envío',
+    },
     'recap.year': {
         pt: 'Prévia do ano musical deste servidor, postado em dezembro',
         es: 'Avance del año musical de este servidor, que se publica en diciembre',
