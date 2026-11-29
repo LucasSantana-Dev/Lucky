@@ -244,6 +244,8 @@ export interface SpotifyTrackRef {
     name: string
     artist: string
     url: string
+    /** Track length in milliseconds, when Spotify sends it. */
+    durationMs?: number
     /** The release the track is on, when Spotify sends it. */
     album?: {
         name: string
@@ -278,6 +280,7 @@ function mapSpotifyTrackRef(raw: {
     name?: string
     artists?: { name?: string }[]
     external_urls?: { spotify?: string }
+    duration_ms?: number
     album?: RawSpotifyAlbum
 }): SpotifyTrackRef | null {
     const url = raw.external_urls?.spotify
@@ -287,6 +290,8 @@ function mapSpotifyTrackRef(raw: {
         artist: raw.artists?.[0]?.name ?? 'Unknown Artist',
         url,
     }
+    if (typeof raw.duration_ms === 'number' && raw.duration_ms > 0)
+        ref.durationMs = raw.duration_ms
     const album = mapTrackAlbum(raw.album, ref.artist)
     if (album) ref.album = album
     return ref

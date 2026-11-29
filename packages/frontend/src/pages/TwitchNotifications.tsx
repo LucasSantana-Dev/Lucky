@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Tv, Plus, Trash2, Hash } from 'lucide-react'
+import { Plus, Trash2, Hash } from 'lucide-react'
+import { BrandIcon } from '@/components/ui/BrandIcon'
 import { useTranslation } from 'react-i18next'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { api } from '@/services/api'
@@ -293,8 +294,8 @@ export default function TwitchNotificationsPage() {
                         key={notif.id}
                         className='flex items-center gap-3 px-4 py-3 rounded-sm bg-lucky-bg-tertiary border border-lucky-border transition-colors hover:bg-lucky-bg-active/25 group'
                     >
-                        <div className='w-8 h-8 rounded-sm bg-purple-600/20 flex items-center justify-center shrink-0'>
-                            <Tv className='w-4 h-4 text-purple-400' />
+                        <div className='w-8 h-8 rounded-sm bg-brand-twitch/15 flex items-center justify-center shrink-0'>
+                            <BrandIcon brand='twitch' className='w-4 h-4' />
                         </div>
                         <div className='flex-1 min-w-0'>
                             <p className='type-body-sm font-semibold text-lucky-text-primary'>
@@ -327,7 +328,11 @@ export default function TwitchNotificationsPage() {
     if (!selectedGuild) {
         return (
             <div className='flex flex-col items-center justify-center h-64 text-lucky-text-secondary'>
-                <Tv className='h-12 w-12 mb-4 opacity-50' />
+                <BrandIcon
+                    brand='twitch'
+                    color='currentColor'
+                    className='h-12 w-12 mb-4 opacity-50'
+                />
                 <p className='text-lg'>{t('selectServerToManage')}</p>
             </div>
         )
@@ -337,7 +342,7 @@ export default function TwitchNotificationsPage() {
         return (
             <div className='space-y-6 px-1 sm:px-0'>
                 <header className='flex items-center gap-3'>
-                    <Tv className='h-6 w-6 text-purple-500' />
+                    <BrandIcon brand='twitch' className='h-6 w-6' />
                     <h1 className='type-title text-lucky-text-primary uppercase tracking-wide'>
                         {t('twitchNotifications')}
                     </h1>
@@ -356,7 +361,7 @@ export default function TwitchNotificationsPage() {
         <div className='space-y-6 px-1 sm:px-0'>
             <header className='flex items-center justify-between'>
                 <div className='flex items-center gap-3'>
-                    <Tv className='h-6 w-6 text-purple-500' />
+                    <BrandIcon brand='twitch' className='h-6 w-6' />
                     <h1 className='type-title text-lucky-text-primary uppercase tracking-wide'>
                         {t('twitchNotifications')}
                     </h1>
@@ -367,7 +372,7 @@ export default function TwitchNotificationsPage() {
                 <button
                     onClick={() => setShowAdd(!showAdd)}
                     disabled={!twitchConfigured}
-                    className='flex cursor-pointer items-center gap-2 rounded-sm bg-purple-600/10 px-3 py-1.5 text-sm text-purple-400 font-semibold uppercase transition-colors hover:bg-purple-600/20 disabled:opacity-50 disabled:cursor-not-allowed'
+                    className='flex cursor-pointer items-center gap-2 rounded-sm bg-brand-twitch px-3 py-1.5 text-sm text-white font-semibold uppercase transition-colors hover:bg-brand-twitch-hover disabled:opacity-50 disabled:cursor-not-allowed'
                 >
                     <Plus className='w-4 h-4' />
                     {t('add')}
@@ -434,7 +439,7 @@ export default function TwitchNotificationsPage() {
                                 !newChannelId ||
                                 channels.length === 0
                             }
-                            className='px-4 py-1.5 text-sm font-semibold uppercase rounded-sm bg-purple-600 text-white hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer'
+                            className='px-4 py-1.5 text-sm font-semibold uppercase rounded-sm bg-brand-twitch text-white hover:bg-brand-twitch-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer'
                         >
                             {t('save')}
                         </button>

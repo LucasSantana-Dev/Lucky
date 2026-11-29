@@ -9,7 +9,7 @@ import { ApiError } from '@/services/ApiError'
 import type { SpotifyArtist, ArtistPreference } from '@/services/artistsApi'
 import SectionHeader from '@/components/ui/SectionHeader'
 import EmptyState from '@/components/ui/EmptyState'
-import { cn } from '@/lib/utils'
+import { capitalizeWords, cn } from '@/lib/utils'
 
 // Mirrors normalizeArtistKey in @lucky/shared/utils/artistKey (the backend
 // re-normalizes whatever key is sent): Unicode letters, marks and digits are
@@ -20,42 +20,6 @@ function normalizeArtistKey(name: string): string {
         .toLowerCase()
         .replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
     return /[\p{L}\p{N}]/u.test(key) ? key : ''
-}
-
-// Names saved all in lowercase ("marilia mendonça") are shown in title case.
-// A name with any capital letter keeps its own casing ("deadmau5", "MC Ryan SP").
-const LOWERCASE_WORDS = new Set([
-    'a',
-    'as',
-    'o',
-    'os',
-    'e',
-    'de',
-    'da',
-    'das',
-    'do',
-    'dos',
-    'del',
-    'la',
-    'el',
-    'y',
-    'and',
-    'of',
-    'the',
-])
-
-function displayArtistName(name: string): string {
-    const trimmed = name.trim()
-    if (trimmed !== trimmed.toLowerCase() || trimmed === trimmed.toUpperCase())
-        return trimmed
-    return trimmed
-        .split(/(\s+)/)
-        .map((part, i) =>
-            /^\s*$/.test(part) || (i > 0 && LOWERCASE_WORDS.has(part))
-                ? part
-                : part.charAt(0).toUpperCase() + part.slice(1),
-        )
-        .join('')
 }
 
 // Initials and a steady tint per name for artists without a photo, so the
@@ -124,7 +88,7 @@ function ArtistTile({
         xl: 'text-base',
     }
 
-    const name = displayArtistName(artist.name)
+    const name = capitalizeWords(artist.name)
     const fallback = avatarFallback(name)
     const showImage = Boolean(artist.imageUrl) && !imageBroken
 

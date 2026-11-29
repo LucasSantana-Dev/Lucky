@@ -43,3 +43,14 @@ export interface ImportPlaylistResult {
     source: string
     error?: string
 }
+
+/** A song offered under the search box while the person types. */
+export interface TrackSuggestion {
+    title: string
+    artist: string
+    /** Spotify track URL, sent as the play query so the pick plays exactly. */
+    url: string
+    durationMs: number | null
+    imageUrl: string | null
+    album: string | null
+}

@@ -55,7 +55,8 @@ function makeRes() {
             res.headersSent = true
             return res
         }),
-        write: jest.fn(() => true),
+        write: jest.fn((_chunk: string) => true),
+        flushHeaders: jest.fn(),
         end: jest.fn(() => {
             res.writableEnded = true
         }),
@@ -110,6 +111,15 @@ describe('music stream route lifecycle', () => {
         expect(sseStreamCounts.has(`user-1:${GUILD_ID}`)).toBe(false)
         jest.advanceTimersByTime(120_000)
         expect(res.write).not.toHaveBeenCalled()
+    })
+
+    test('an idle guild gets headers and a first chunk right away', async () => {
+        mockGetState.mockResolvedValue(null)
+        const res = makeRes()
+        await handler(makeReq(), res)
+
+        expect(res.flushHeaders).toHaveBeenCalled()
+        expect(res.write).toHaveBeenCalledWith(': connected\n\n')
     })
 
     test('a failed state lookup ends the stream and frees the slot', async () => {

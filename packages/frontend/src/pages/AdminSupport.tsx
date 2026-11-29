@@ -108,7 +108,10 @@ function AdminSupportContent() {
                                     }`}
                                 >
                                     <div className='flex items-center justify-between gap-2 mb-1'>
-                                        <StatusBadge status={r.status} />
+                                        <div className='flex items-center gap-2'>
+                                            <StatusBadge status={r.status} />
+                                            <SourceBadge report={r} />
+                                        </div>
                                         {r.imageMimeType && (
                                             <ImageIcon
                                                 className='h-3.5 w-3.5 text-lucky-text-tertiary'
@@ -186,6 +189,29 @@ function AdminSupportContent() {
                 </div>
             )}
         </div>
+    )
+}
+
+/** Where an inbox entry came from: the web form, the bot's /feedback, the
+ * support server's help channel, or an in-bot error report. */
+function reportSource(
+    report: Pick<SupportReportListItem, 'surface' | 'errorCategory'>,
+): 'web' | 'feedback' | 'help' | 'bot' {
+    if (report.surface === 'discord') return 'help'
+    if (report.errorCategory?.startsWith('feedback')) return 'feedback'
+    return report.surface === 'web' ? 'web' : 'bot'
+}
+
+function SourceBadge({
+    report,
+}: {
+    report: Pick<SupportReportListItem, 'surface' | 'errorCategory'>
+}) {
+    const { t } = useTranslation()
+    return (
+        <span className='inline-block px-2 py-0.5 rounded-sm type-meta uppercase font-semibold border border-lucky-border bg-lucky-bg-active text-lucky-text-secondary'>
+            {t(`support.admin.source.${reportSource(report)}`)}
+        </span>
     )
 }
 

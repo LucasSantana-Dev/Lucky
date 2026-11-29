@@ -48,8 +48,8 @@ describe('AutoplayTelemetry', () => {
 
         render(<AutoplayTelemetry guildId={guildId} />)
 
-        expect(await screen.findByText('youtube')).toBeInTheDocument()
-        expect(screen.getByText('spotify')).toBeInTheDocument()
+        expect(await screen.findByText('Youtube')).toBeInTheDocument()
+        expect(screen.getByText('Spotify')).toBeInTheDocument()
         expect(screen.getByText('80%')).toBeInTheDocument()
         expect(
             screen.getByText(/30 of 40 picks accepted overall/),
@@ -67,6 +67,40 @@ describe('AutoplayTelemetry', () => {
         expect(
             await screen.findByText('No autoplay history yet'),
         ).toBeInTheDocument()
+    })
+
+    test('shows readable source names with the integration mark', async () => {
+        vi.mocked(api.recommendations.getHistory).mockResolvedValue({
+            data: {
+                summary: MOCK_HISTORY.summary,
+                perSource: [
+                    {
+                        source: 'SEED_SIMILAR',
+                        count: 4,
+                        acceptedCount: 3,
+                        rejectedCount: 1,
+                        pendingCount: 0,
+                        acceptanceRate: 0.75,
+                    },
+                    {
+                        source: 'LASTFM_LOVED',
+                        count: 2,
+                        acceptedCount: 1,
+                        rejectedCount: 1,
+                        pendingCount: 0,
+                        acceptanceRate: 0.5,
+                    },
+                ],
+            },
+        } as any)
+
+        render(<AutoplayTelemetry guildId={guildId} />)
+
+        expect(
+            await screen.findByText('Similar to the current track'),
+        ).toBeInTheDocument()
+        const lastfm = screen.getByText('Last.fm loved tracks')
+        expect(lastfm.querySelector('svg')).not.toBeNull()
     })
 
     test('labels a null source as unknown', async () => {
@@ -110,7 +144,7 @@ describe('AutoplayTelemetry', () => {
         } as any)
 
         render(<AutoplayTelemetry guildId={guildId} />)
-        await screen.findByText('youtube')
+        await screen.findByText('Youtube')
 
         screen.getByRole('button', { name: '30d' }).click()
 

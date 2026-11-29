@@ -51,10 +51,10 @@ export function setupStateRoutes(app: Express): void {
             }
             req.on('close', cleanup)
 
-            const send = (payload: unknown): boolean => {
+            const writeChunk = (chunk: string): boolean => {
                 if (closed || res.writableEnded || res.destroyed) return false
                 try {
-                    res.write(`data: ${JSON.stringify(payload)}\n\n`)
+                    res.write(chunk)
                     return true
                 } catch {
                     // NOSONAR: client went away mid-write; release everything now.
@@ -62,6 +62,8 @@ export function setupStateRoutes(app: Express): void {
                     return false
                 }
             }
+            const send = (payload: unknown): boolean =>
+                writeChunk(`data: ${JSON.stringify(payload)}\n\n`)
 
             res.writeHead(200, {
                 'Content-Type': 'text/event-stream',
@@ -69,6 +71,9 @@ export function setupStateRoutes(app: Express): void {
                 Connection: 'keep-alive',
                 'X-Accel-Buffering': 'no',
             })
+            // Node holds headers until the first body write; send them now so
+            // the browser sees the stream open right away.
+            res.flushHeaders()
 
             let currentState: QueueState | null
             try {
@@ -81,7 +86,13 @@ export function setupStateRoutes(app: Express): void {
             }
 
             if (closed) return
-            if (currentState && !send(currentState)) return
+            // An idle guild has no stored state. With nothing written, the
+            // dashboard showed "Reconnecting" until the 30s heartbeat (proxies
+            // hold an empty stream), so open it with an SSE comment.
+            const opened = currentState
+                ? send(currentState)
+                : writeChunk(': connected\n\n')
+            if (!opened) return
 
             let clients = sseClients.get(guildId)
             if (!clients) {

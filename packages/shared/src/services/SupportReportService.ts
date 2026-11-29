@@ -33,10 +33,11 @@ export interface CreateReportInput {
     imageMimeType?: string // optional: MIME type if image present
     correlationId?: string // optional: correlation ID from error
     guildId?: string // optional: guild that submitted
-    surface: 'bot' | 'web' // required: where the error occurred
+    surface: 'bot' | 'web' | 'discord' // required: where it came from ('discord' = support server help channel)
     errorCategory?: string // optional: light categorization hint
     rateLimitKey?: string // optional: opaque rate-limit key (no raw PII)
     submissionKey?: string // optional: client-generated dedup key (#1319)
+    createdAt?: Date // optional: original time when importing (help channel backfill)
 }
 
 /**
@@ -98,6 +99,7 @@ export class SupportReportService {
                     status: 'new',
                     rateLimitKey: input.rateLimitKey || null,
                     submissionKey: input.submissionKey || null,
+                    ...(input.createdAt ? { createdAt: input.createdAt } : {}),
                 },
             })
 

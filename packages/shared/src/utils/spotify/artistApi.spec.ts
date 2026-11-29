@@ -142,6 +142,33 @@ describe('searchSpotifyTracks', () => {
         })
     })
 
+    it('keeps the track length and leaves it out when Spotify omits it', async () => {
+        global.fetch = jest.fn(async () =>
+            trackSearchResponse([
+                {
+                    name: 'Bohemian Rhapsody',
+                    artists: [{ name: 'Queen' }],
+                    external_urls: {
+                        spotify: 'https://open.spotify.com/track/1',
+                    },
+                    duration_ms: 354320,
+                },
+                {
+                    name: 'Love of My Life',
+                    artists: [{ name: 'Queen' }],
+                    external_urls: {
+                        spotify: 'https://open.spotify.com/track/2',
+                    },
+                },
+            ]),
+        ) as unknown as typeof fetch
+
+        const [timed, untimed] = await searchSpotifyTracks('token', 'Queen', 2)
+
+        expect(timed.durationMs).toBe(354320)
+        expect(untimed).not.toHaveProperty('durationMs')
+    })
+
     it('returns an empty array instead of throwing when fetch rejects', async () => {
         global.fetch = jest.fn(async () => {
             throw new Error('network down')
