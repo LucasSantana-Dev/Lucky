@@ -188,7 +188,26 @@
                     "title": "Eclectic server",
                     "line": "At least {{count}} different artists played here."
                 }
-            }
+            },
+            "compareName": "Compared with last week",
+            "compareUp": "📈 **+{{percent}}%** tracks played ({{previous}} → {{plays}})",
+            "compareDown": "📉 **-{{percent}}%** tracks played ({{previous}} → {{plays}})",
+            "compareSame": "➡️ Same number of tracks as last week ({{plays}})",
+            "compareBack": "🎉 Music is back after a quiet week",
+            "compareArtistStays": "👑 {{artist}} stays at the top",
+            "compareArtistNew": "🆕 {{artist}} took the top spot from {{previous}}",
+            "compareNewTracks_one": "🔥 {{count}} song in the top wasn't there last week",
+            "compareNewTracks_other": "🔥 {{count}} songs in the top weren't there last week",
+            "previewIntro": "👀 Only you can see this preview of the week so far. The recap closes {{date}} ({{relative}}); the comparison uses the same days of last week.",
+            "previewNotEnough": "So far this week: {{plays}} tracks. The recap posts once the week has at least {{min}}, so play more with `/play` and check again.",
+            "statusOff": "🔕 The weekly recap is off. Turn it on with `/recap channel`.",
+            "statusOn": "📅 The weekly recap is on in <#{{channel}}>.",
+            "statusNext": "Next post: {{date}} ({{relative}}).",
+            "statusDueNow": "This week's recap is due and goes out within the hour.",
+            "statusYearNext": "🎁 If the year has enough music, that post will be the {{year}} retrospective instead of the weekly recap.",
+            "statusChannelBroken": "⚠️ I can't post in that channel right now. I need View Channel, Send Messages and Embed Links there, or pick another channel with `/recap channel`. Without access the recap turns off at the next post.",
+            "statusNoAttach": "ℹ️ Without Attach Files in that channel the recap goes out as text, without the cover collage.",
+            "statusSoFar": "So far this week: {{plays}} tracks (it needs {{min}} to post). See it with `/recap preview`."
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",

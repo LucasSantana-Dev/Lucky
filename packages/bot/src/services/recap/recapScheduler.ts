@@ -23,6 +23,7 @@ import {
     COMEBACK_WEEKS,
     comebackWindow,
     latestRecapBoundary,
+    previousWindow,
     recapWindow,
     yearRecapDue,
 } from './recapWindow'
@@ -125,6 +126,27 @@ export async function resolveRecapChannel(
     return {
         channel,
         canAttach: permissions.has(PermissionFlagsBits.AttachFiles),
+    }
+}
+
+/**
+ * The same days one week earlier, for the recap's comparison field. A failed
+ * read only drops the comparison: the recap itself still posts.
+ */
+export async function getPreviousRecap(
+    guildId: string,
+    window: { from: Date; to: Date },
+): Promise<RecapPayload | undefined> {
+    const { from, to } = previousWindow(window)
+    try {
+        return await getWeeklyRecap(guildId, from, to, recapIdentity)
+    } catch (error) {
+        warnLog({
+            message:
+                'recap: previous week unavailable, posting without comparison',
+            data: { guildId, error: String(error) },
+        })
+        return undefined
     }
 }
 
@@ -425,6 +447,7 @@ export class RecapScheduler extends IntervalScheduler {
                 )
             }
 
+            const previous = await getPreviousRecap(guildId, { from, to })
             const t = await translatorForInteraction({ guildId, guild })
             // Built per message: setImage mutates, and the text retry must
             // not carry the attachment reference.
@@ -432,7 +455,7 @@ export class RecapScheduler extends IntervalScheduler {
             // default, so turning it off must be one click away.
             const components = [buildRecapOffRow(t)]
             const textOnly = () => ({
-                embeds: [buildRecapEmbed(recap, t)],
+                embeds: [buildRecapEmbed(recap, t, previous)],
                 components,
                 allowedMentions: { parse: [] },
             })
@@ -442,9 +465,11 @@ export class RecapScheduler extends IntervalScheduler {
                         card
                             ? {
                                   embeds: [
-                                      buildRecapEmbed(recap, t).setImage(
-                                          `attachment://${CARD_FILE}`,
-                                      ),
+                                      buildRecapEmbed(
+                                          recap,
+                                          t,
+                                          previous,
+                                      ).setImage(`attachment://${CARD_FILE}`),
                                   ],
                                   files: [
                                       new AttachmentBuilder(card, {

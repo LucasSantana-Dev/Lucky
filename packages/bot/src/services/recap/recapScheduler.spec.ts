@@ -261,6 +261,47 @@ describe('RecapScheduler (#2678)', () => {
         )
     })
 
+    it('compares the week with the one before it', async () => {
+        getWeeklyRecapMock
+            .mockResolvedValueOnce(recap(12))
+            .mockResolvedValueOnce(recap(10))
+        const { client, send } = makeClient('text')
+
+        await runTick(client)
+
+        expect(getWeeklyRecapMock).toHaveBeenNthCalledWith(
+            2,
+            'g-1',
+            new Date('2026-09-27T18:00:00.000Z'),
+            new Date('2026-10-04T18:00:00.000Z'),
+            recapIdentity,
+        )
+        const fields = send.mock.calls[0][0].embeds[0].toJSON().fields
+        expect(fields).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    name: 'music.recap.compareName',
+                    value: 'music.recap.compareUp',
+                }),
+            ]),
+        )
+    })
+
+    it('still posts, without the comparison, when last week cannot be read', async () => {
+        getWeeklyRecapMock
+            .mockResolvedValueOnce(recap(12))
+            .mockRejectedValueOnce(new Error('db'))
+        const { client, send } = makeClient('text')
+
+        await runTick(client)
+
+        expect(send).toHaveBeenCalledTimes(1)
+        const names = send.mock.calls[0][0].embeds[0]
+            .toJSON()
+            .fields.map((f: { name: string }) => f.name)
+        expect(names).not.toContain('music.recap.compareName')
+    })
+
     // #2738: the recap is on by default, so every post can turn it off.
     it.each([
         ['text', undefined],
@@ -556,6 +597,8 @@ describe('RecapScheduler (#2678)', () => {
             ])
             getWeeklyRecapMock
                 .mockResolvedValueOnce(recap(12))
+                // Last week, for the posted guild's comparison.
+                .mockResolvedValueOnce(recap(10))
                 .mockResolvedValueOnce(recap(4))
                 // The quiet guild's four weeks: quiet too, so no comeback.
                 .mockResolvedValueOnce(recap(4))
