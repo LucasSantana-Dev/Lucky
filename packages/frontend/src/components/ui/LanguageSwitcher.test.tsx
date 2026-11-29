@@ -6,6 +6,7 @@ import i18n from 'i18next'
 import LanguageSwitcher from './LanguageSwitcher'
 import * as en from '@/locales/en.json'
 import * as ptBR from '@/locales/pt-BR.json'
+import * as es from '@/locales/es.json'
 
 i18n.init({
     lng: 'en',
@@ -13,6 +14,7 @@ i18n.init({
     resources: {
         en: { translation: en },
         'pt-BR': { translation: ptBR },
+        es: { translation: es },
     },
     interpolation: { escapeValue: false },
     returnNull: false,
@@ -111,5 +113,19 @@ describe('LanguageSwitcher', () => {
         )
 
         expect(i18n.language).toBe('en')
+    })
+
+    it('switches to Spanish and labels the menu in Spanish', async () => {
+        const user = userEvent.setup()
+        render(
+            <I18nextProvider i18n={i18n}>
+                <LanguageSwitcher />
+            </I18nextProvider>,
+        )
+        await user.click(screen.getByTitle('Language'))
+        await user.click(screen.getByText('Español'))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(i18n.language).toBe('es')
+        expect(await screen.findByTitle(es.common.language)).toBeInTheDocument()
     })
 })
