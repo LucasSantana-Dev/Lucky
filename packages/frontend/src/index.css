@@ -85,6 +85,19 @@
   --color-lucky-accent: #f3e6cb;
   --color-lucky-accent-soft: #e6d3ae;
 
+  /* Third-party brand colors, from each service's brand guidelines.
+     Use only on that service's own logo, buttons and accents.
+     Spotify: developer.spotify.com/documentation/design (green, black label)
+     Last.fm: red wordmark. Twitch: brand.twitch.tv. Discord: discord.com/branding */
+  --color-brand-spotify: #1ed760;
+  --color-brand-spotify-hover: #3be477;
+  --color-brand-lastfm: #d51007;
+  --color-brand-lastfm-hover: #b90d06;
+  --color-brand-twitch: #9146ff;
+  --color-brand-twitch-hover: #772ce8;
+  --color-brand-discord: #5865f2;
+  --color-brand-discord-hover: #4752c4;
+
   /* Status colors */
   --color-lucky-success: #23a55a;
   --color-lucky-error: #f23f42;

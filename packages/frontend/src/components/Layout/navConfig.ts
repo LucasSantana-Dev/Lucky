@@ -14,15 +14,17 @@ import {
     ShieldAlert,
     ToggleLeft,
     Trophy,
-    Tv,
     Users,
-    Disc3,
     Boxes,
     Cog,
     ListChecks,
     Radio,
-    Disc,
 } from 'lucide-react'
+import {
+    LastFmIcon,
+    SpotifyIcon,
+    TwitchIcon,
+} from '@/components/brand/BrandIcons'
 import type { AccessMode, ModuleKey } from '@/types'
 
 export interface NavItem {
@@ -97,13 +99,13 @@ export const navSections: NavSection[] = [
             {
                 path: '/lastfm',
                 labelKey: 'sidebar.nav.lastFm',
-                icon: Disc3,
+                icon: LastFmIcon,
                 module: 'integrations',
             },
             {
                 path: '/spotify',
                 labelKey: 'sidebar.nav.spotify',
-                icon: Disc,
+                icon: SpotifyIcon,
                 module: 'integrations',
             },
         ],
@@ -188,7 +190,7 @@ export const navSections: NavSection[] = [
             {
                 path: '/twitch',
                 labelKey: 'sidebar.nav.twitch',
-                icon: Tv,
+                icon: TwitchIcon,
                 module: 'integrations',
             },
             {
