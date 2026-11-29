@@ -102,6 +102,44 @@ describe('messageHandler', () => {
             expect(featureToggleService.isEnabled).not.toHaveBeenCalled()
         })
 
+        // Bots and webhooks bury the music panel too, so every message counts.
+        it('tells the music panel about every message, bots and webhooks included', async () => {
+            const { notePanelChannelMessage } = jest.requireMock(
+                '../player/nowPlayingDisplay',
+            ) as { notePanelChannelMessage: jest.Mock }
+            const { resolveGuildQueue } = jest.requireMock(
+                '../../services/musicManagement/queueResolver',
+            ) as { resolveGuildQueue: jest.Mock }
+            const mockClient = {
+                on: jest.fn(),
+            } as unknown as Client
+
+            handleMessageCreate(mockClient)
+
+            const callback = (mockClient.on as jest.Mock).mock.calls[0][1]
+            const webhookMessage = {
+                id: 'm1',
+                guildId: 'guild1',
+                channelId: 'c1',
+                guild: { id: 'guild1' },
+                member: null,
+            } as unknown as Message
+
+            await callback(webhookMessage)
+
+            expect(notePanelChannelMessage).toHaveBeenCalledWith(
+                webhookMessage,
+                expect.any(Function),
+            )
+            const resolveQueue = notePanelChannelMessage.mock.calls[0][1] as (
+                guildId: string,
+            ) => unknown
+            resolveGuildQueue.mockReturnValueOnce({ queue: 'the-queue' })
+            expect(resolveQueue('guild1')).toBe('the-queue')
+            expect(resolveGuildQueue).toHaveBeenCalledWith(mockClient, 'guild1')
+            expect(featureToggleService.isEnabled).not.toHaveBeenCalled()
+        })
+
         it('should fetch the AUTOMOD feature toggle via featureToggleService', async () => {
             ;(
                 featureToggleService.isEnabled as jest.Mock
