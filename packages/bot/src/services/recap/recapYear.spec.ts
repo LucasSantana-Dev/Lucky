@@ -7,6 +7,7 @@ jest.mock('../../functions/music/recapOffButton', () => ({
     RECAP_OFF_BUTTON_ID: 'recap_off',
 }))
 import {
+    buildYearRecapMessage,
     buildYearRecapEmbed,
     buildYearRecapRow,
     isPartialYear,
@@ -24,6 +25,7 @@ function year(overrides: Partial<YearRecapPayload> = {}): YearRecapPayload {
         from: '2026-11-01T18:00:00.000Z',
         to: '2026-12-06T18:00:00.000Z',
         weeks: 5,
+        artistCount: 30,
         plays: 120,
         skips: 3,
         autoplayPlays: 10,
@@ -39,8 +41,9 @@ function year(overrides: Partial<YearRecapPayload> = {}): YearRecapPayload {
 }
 
 describe('yearRecapDue', () => {
-    it('is the year on December boundaries only', () => {
-        expect(yearRecapDue(new Date('2026-12-06T18:00:00Z'))).toBe(2026)
+    it('is the year on boundaries from December 13 only', () => {
+        expect(yearRecapDue(new Date('2026-12-06T18:00:00Z'))).toBeNull()
+        expect(yearRecapDue(new Date('2026-12-13T18:00:00Z'))).toBe(2026)
         expect(yearRecapDue(new Date('2026-12-27T18:00:00Z'))).toBe(2026)
         expect(yearRecapDue(new Date('2026-11-29T18:00:00Z'))).toBeNull()
         expect(yearRecapDue(new Date('2027-01-03T18:00:00Z'))).toBeNull()
@@ -96,10 +99,61 @@ describe('buildYearRecapEmbed', () => {
 })
 
 describe('buildYearRecapRow', () => {
-    it('has the year mix and the off button', () => {
+    it('has the year mix, how we count and the off button', () => {
         const ids = buildYearRecapRow(t)
             .toJSON()
             .components.map((c) => ('custom_id' in c ? c.custom_id : null))
-        expect(ids).toEqual([RECAP_YEAR_MIX_BUTTON_ID, 'recap_off'])
+        expect(ids).toEqual([
+            RECAP_YEAR_MIX_BUTTON_ID,
+            'recap_year_how',
+            'recap_off',
+        ])
+    })
+})
+
+describe('buildYearRecapMessage', () => {
+    it('falls back to the text embed without the story card', () => {
+        const message = buildYearRecapMessage(year(), t, {
+            hero: null,
+            sound: Buffer.from('s'),
+            grid: Buffer.from('g'),
+        })
+        expect(message.files).toEqual([])
+        expect(message.embeds).toHaveLength(1)
+        expect(message.embeds[0].toJSON().fields?.length).toBeGreaterThan(0)
+    })
+
+    it('puts the story card and the grid in two image embeds', () => {
+        const message = buildYearRecapMessage(year(), t, {
+            hero: Buffer.from('h'),
+            sound: null,
+            grid: Buffer.from('g'),
+        })
+        const [head, grid] = message.embeds.map((e) => e.toJSON())
+        expect(head.image?.url).toBe('attachment://retrospectiva.jpg')
+        expect(head.fields).toBeUndefined()
+        expect(head.footer).toBeUndefined()
+        expect(grid.image?.url).toBe('attachment://retrospectiva-top.jpg')
+        expect(grid.footer?.text).toContain('music.recap.offHint')
+        expect(message.files.map((f) => f.name)).toEqual([
+            'retrospectiva.jpg',
+            'retrospectiva-top.jpg',
+        ])
+    })
+
+    it('puts the sound card between the story card and the grid', () => {
+        const message = buildYearRecapMessage(year(), t, {
+            hero: Buffer.from('h'),
+            sound: Buffer.from('s'),
+            grid: Buffer.from('g'),
+        })
+        expect(message.embeds.map((e) => e.toJSON().image?.url)).toEqual([
+            'attachment://retrospectiva.jpg',
+            'attachment://retrospectiva-som.jpg',
+            'attachment://retrospectiva-top.jpg',
+        ])
+        expect(message.embeds[2].toJSON().footer?.text).toContain(
+            'music.recap.offHint',
+        )
     })
 })

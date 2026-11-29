@@ -149,7 +149,45 @@
             "yearTopTracksName": "Músicas do ano",
             "yearTopArtistsName": "Artistas do ano",
             "yearMixButton": "Tocar o mix do ano",
-            "yearNotEnough": "Ainda não tem música suficiente para a retrospectiva de {{year}}. Toque mais com `/play` e tente de novo depois."
+            "yearNotEnough": "Ainda não tem música suficiente para a retrospectiva de {{year}}. Toque mais com `/play` e tente de novo depois.",
+            "yearCardHeading": "RETROSPECTIVA {{year}}",
+            "yearGridHeading": "TOP {{year}} DO SERVIDOR",
+            "yearCardAlt": "Retrospectiva {{year}}: horas ouvidas, a música mais tocada e os artistas do ano",
+            "yearGridAlt": "Retrospectiva {{year}}: colagem das músicas mais pedidas do ano",
+            "yearSoundHeading": "O SOM DE {{year}}",
+            "yearSoundGenresLabel": "GÊNEROS DO SERVIDOR",
+            "yearSoundAlbumLabel": "ÁLBUM DO ANO",
+            "yearSoundAlt": "Retrospectiva {{year}}: gêneros do servidor, álbum do ano e artistas mais pedidos",
+            "yearHeroHoursLabel": "DE MÚSICA JUNTOS",
+            "yearHeroPlaysLabel": "MÚSICAS TOCADAS",
+            "yearHeroRequestedLabel": "PEDIDAS PELA GALERA",
+            "yearHeroTopLabel": "A MAIS PEDIDA DO SERVIDOR",
+            "yearHeroTimesLabel": "vezes",
+            "yearHeroArtistsLabel": "ARTISTAS DO ANO",
+            "yearHowButton": "Como contamos",
+            "yearHow": "🔎 **Como a retrospectiva é contada**\n• Vale o que tocou no servidor desde que o Lucky começou a guardar o histórico semanal (novembro de 2026), não o ano inteiro.\n• Os rankings contam só as músicas pedidas pela galera. O autoplay entra nas horas e no total, mas não no top.\n• Cada semana guarda as 50 mais tocadas, então números fora do topo podem ser um pouco maiores.\n• Os gêneros vêm das tags dos artistas mais pedidos (Last.fm e Spotify), e o álbum do ano soma as músicas do top que estão no mesmo disco.\n• Nada aqui diz quem pediu o quê: é a retrospectiva do servidor, não de cada pessoa.",
+            "yearPersona": {
+                "loyal": {
+                    "title": "Servidor fiel",
+                    "line": "{{artist}} foi {{percent}}% do que a galera pediu."
+                },
+                "autoplay": {
+                    "title": "Deixa o Lucky escolher",
+                    "line": "{{percent}}% das músicas vieram do autoplay."
+                },
+                "picky": {
+                    "title": "Servidor exigente",
+                    "line": "Uma em cada {{every}} músicas foi pulada até achar a certa."
+                },
+                "dj": {
+                    "title": "Servidor DJ",
+                    "line": "{{percent}}% das músicas foram pedidas na mão."
+                },
+                "eclectic": {
+                    "title": "Servidor eclético",
+                    "line": "Pelo menos {{count}} artistas diferentes tocaram por aqui."
+                }
+            }
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 ativado. Vou ficar no canal de voz quando a fila acabar ou todos saírem, e pauso enquanto o canal estiver vazio.",

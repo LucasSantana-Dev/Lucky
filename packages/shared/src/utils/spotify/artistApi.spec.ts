@@ -112,6 +112,35 @@ describe('searchSpotifyTracks', () => {
         ])
     })
 
+    it('keeps the album a track is on', async () => {
+        global.fetch = jest.fn(async () =>
+            trackSearchResponse([
+                {
+                    name: 'Bohemian Rhapsody',
+                    artists: [{ name: 'Queen' }],
+                    external_urls: {
+                        spotify: 'https://open.spotify.com/track/1',
+                    },
+                    album: {
+                        name: 'A Night at the Opera',
+                        album_type: 'album',
+                        artists: [{ name: 'Queen' }],
+                        images: [{ url: 'https://i.scdn.co/image/a' }],
+                    },
+                },
+            ]),
+        ) as unknown as typeof fetch
+
+        const [track] = await searchSpotifyTracks('token', 'Queen', 1)
+
+        expect(track.album).toEqual({
+            name: 'A Night at the Opera',
+            type: 'album',
+            artist: 'Queen',
+            imageUrl: 'https://i.scdn.co/image/a',
+        })
+    })
+
     it('returns an empty array instead of throwing when fetch rejects', async () => {
         global.fetch = jest.fn(async () => {
             throw new Error('network down')

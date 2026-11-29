@@ -39,17 +39,23 @@ export function comebackWindow(boundary: Date): { from: Date; to: Date } {
     }
 }
 
-/** The yearly retrospective goes out in December (UTC month 11). */
+/**
+ * The yearly retrospective goes out on the first Sunday boundary from
+ * December 13 (UTC month 11): mid-December leaves more weeks of data and
+ * is still recap season (Luk's call, 2026-11-29).
+ */
 export const YEAR_RECAP_MONTH_UTC = 11
+export const YEAR_RECAP_FIRST_DAY_UTC = 13
 
 /**
  * The year whose retrospective is due at `boundary`, or null. Every Sunday
- * boundary in December qualifies, so a guild missed on the first one (bot
+ * boundary from December 13 qualifies, so a guild missed on the first one (bot
  * down, transient failure) still gets it later in the month; the store's
  * claim keeps it to one post per year.
  */
 export function yearRecapDue(boundary: Date): number | null {
-    return boundary.getUTCMonth() === YEAR_RECAP_MONTH_UTC
+    return boundary.getUTCMonth() === YEAR_RECAP_MONTH_UTC &&
+        boundary.getUTCDate() >= YEAR_RECAP_FIRST_DAY_UTC
         ? boundary.getUTCFullYear()
         : null
 }

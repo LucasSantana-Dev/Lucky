@@ -12,9 +12,10 @@ import { getWeeklyRecap, getYearRecap } from '@lucky/shared/services'
 import { recapIdentity } from '../../../services/recap/recapIdentity'
 import { latestRecapBoundary } from '../../../services/recap/recapWindow'
 import {
-    buildYearRecapEmbed,
+    buildYearRecapMessage,
     YEAR_RECAP_MIN_PLAYS,
 } from '../../../services/recap/recapYear'
+import { renderYearCards } from '../../../services/recap/recapYearCards'
 import { mixYear } from '../recapMixButton'
 
 export default new Command({
@@ -97,13 +98,10 @@ export default new Command({
                     await reply(t('music.recap.yearNotEnough', { year }))
                     return
                 }
-                await interactionReply({
-                    interaction,
-                    content: {
-                        embeds: [buildYearRecapEmbed(recap, t)],
-                        allowedMentions: { parse: [] },
-                        ephemeral: true,
-                    },
+                const cards = await renderYearCards(recap, t, now)
+                await interaction.editReply({
+                    ...buildYearRecapMessage(recap, t, cards),
+                    allowedMentions: { parse: [] },
                 })
                 return
             }

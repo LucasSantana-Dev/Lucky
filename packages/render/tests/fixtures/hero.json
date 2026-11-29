@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "guildId": "golden",
+  "from": "2026-11-01T18:00:00.000Z",
+  "to": "2026-12-13T18:00:00.000Z",
+  "plays": 842,
+  "skips": 61,
+  "autoplayPlays": 301,
+  "listenedSeconds": 189000,
+  "topTracks": [
+    {
+      "title": "All The Small Things",
+      "author": "blink-182",
+      "plays": 37,
+      "cover": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPY4fsBK2IYWhIA4ph9QRrlge0AAAAASUVORK5CYII="
+    }
+  ],
+  "topArtists": [
+    {
+      "name": "blink-182",
+      "plays": 120
+    },
+    {
+      "name": "My Chemical Romance",
+      "plays": 88
+    },
+    {
+      "name": "Sum 41",
+      "plays": 61
+    },
+    {
+      "name": "The Offspring",
+      "plays": 40
+    },
+    {
+      "name": "Galinha Pintadinha",
+      "plays": 22
+    }
+  ],
+  "heading": "RETROSPECTIVA 2026",
+  "hero": {
+    "bigValue": "52H",
+    "bigLabel": "DE MÚSICA JUNTOS",
+    "sideStats": [
+      {
+        "value": "842",
+        "label": "MÚSICAS TOCADAS"
+      },
+      {
+        "value": "64%",
+        "label": "PEDIDAS PELA GALERA"
+      }
+    ],
+    "topLabel": "A MAIS TOCADA DO SERVIDOR",
+    "playsLabel": "vezes",
+    "personaTitle": "Servidor fiel",
+    "personaLine": "Quase metade do ano foi de blink-182.",
+    "artistsLabel": "ARTISTAS DO ANO"
+  }
+}

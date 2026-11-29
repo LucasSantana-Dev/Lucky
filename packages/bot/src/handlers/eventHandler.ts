@@ -93,7 +93,11 @@ import {
     handleRecapMixButton,
     RECAP_MIX_BUTTON_ID,
 } from '../functions/music/recapMixButton'
-import { RECAP_YEAR_MIX_BUTTON_ID } from '../services/recap/recapYear'
+import {
+    handleYearHowButton,
+    RECAP_YEAR_HOW_BUTTON_ID,
+    RECAP_YEAR_MIX_BUTTON_ID,
+} from '../services/recap/recapYear'
 
 function handleClientReady(client: Client): void {
     client.once('clientReady', () => {
@@ -501,6 +505,7 @@ function buttonFamily(id: string): string | null {
     if (id === RECAP_OFF_BUTTON_ID) return 'recap_off_button'
     if (id === RECAP_MIX_BUTTON_ID) return 'recap_mix_button'
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
+    if (id === RECAP_YEAR_HOW_BUTTON_ID) return 'recap_year_how_button'
     return 'reaction_role_button'
 }
 
@@ -623,6 +628,13 @@ async function routeButtonInteraction(
     // "Play the year's mix" on the yearly retrospective.
     if (id === RECAP_YEAR_MIX_BUTTON_ID) {
         await handleRecapMixButton(interaction, 'year')
+        return
+    }
+    if (id === RECAP_YEAR_HOW_BUTTON_ID) {
+        await handleYearHowButton(
+            interaction,
+            await translatorForInteraction(interaction),
+        )
         return
     }
     return reactionRolesService.handleButtonInteraction(interaction)

@@ -38,6 +38,79 @@ pub struct RecapPayload {
     /// Only the first 25 are used.
     pub top_tracks: Vec<TopTrack>,
     pub top_artists: Vec<TopArtist>,
+    /// Optional label over the wordmark, such as the yearly retrospective's
+    /// title. Absent, the card reads WEEKLY RECAP.
+    #[serde(default)]
+    pub heading: Option<String>,
+    /// Optional story card: when set, the card is the yearly retrospective's
+    /// main slide (big number, #1 song with its cover, persona, top artists)
+    /// instead of the cover grid. The #1 song is `topTracks[0]`.
+    #[serde(default)]
+    pub hero: Option<HeroCard>,
+    /// Optional sound card: when set (and `hero` is not), the card is the
+    /// yearly retrospective's genres, album of the year and artist photos.
+    /// The artists are `topArtists` with their `photo`.
+    #[serde(default)]
+    pub sound: Option<SoundCard>,
+}
+
+/// Text and data of the sound card, already localized by the bot.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SoundCard {
+    pub genres_label: String,
+    /// Up to three, with their share of plays in percent.
+    #[serde(default)]
+    pub genres: Vec<SoundGenre>,
+    pub album_label: String,
+    #[serde(default)]
+    pub album: Option<SoundAlbum>,
+    pub artists_label: String,
+    pub plays_label: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SoundGenre {
+    pub name: String,
+    #[schemars(range(max = 100))]
+    pub percent: u32,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SoundAlbum {
+    pub title: String,
+    pub artist: String,
+    #[schemars(range(max = 4_294_967_295u32))]
+    pub plays: u32,
+    /// Same rules as a track cover.
+    #[serde(default)]
+    pub cover: Option<String>,
+}
+
+/// Text of the story card, already localized by the bot.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HeroCard {
+    /// The headline number, such as "132H".
+    pub big_value: String,
+    pub big_label: String,
+    /// Up to two smaller numbers beside the headline one.
+    #[serde(default)]
+    pub side_stats: Vec<HeroStat>,
+    pub top_label: String,
+    pub plays_label: String,
+    pub persona_title: String,
+    pub persona_line: String,
+    pub artists_label: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HeroStat {
+    pub value: String,
+    pub label: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -59,6 +132,9 @@ pub struct TopArtist {
     pub name: String,
     #[schemars(range(max = 4_294_967_295u32))]
     pub plays: u32,
+    /// Optional photo for the sound card, same rules as a track cover.
+    #[serde(default)]
+    pub photo: Option<String>,
 }
 
 /// Most tracks the card can show (a 5x5 grid).
@@ -289,6 +365,12 @@ pub fn build_svg(r: &RecapPayload) -> String {
 
 /// Like [`build_svg`], also returning how many drawn covers were rejected.
 pub fn build_svg_counted(r: &RecapPayload) -> (String, usize) {
+    if let Some(hero) = &r.hero {
+        return build_hero_svg(r, hero);
+    }
+    if let Some(sound) = &r.sound {
+        return build_sound_svg(r, sound);
+    }
     let mut dropped = 0;
     let hours = r.listened_seconds / 3600;
     let minutes = (r.listened_seconds % 3600) / 60;
@@ -301,11 +383,14 @@ pub fn build_svg_counted(r: &RecapPayload) -> (String, usize) {
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" font-family="Manrope, {FALLBACK}">
 <rect width="100%" height="100%" fill="{CREAM}"/>
 <image x="{MARGIN}" y="30" width="150" height="150" href="{icon}"/>
-<text x="224" y="52" font-family="Dela Gothic One" font-size="20" letter-spacing="2" fill="{VERMILION}">WEEKLY RECAP</text>
+<text x="224" y="52" font-family="Dela Gothic One" font-size="20" letter-spacing="2" fill="{VERMILION}">{}</text>
 <text x="{right}" y="52" font-size="22" font-weight="600" text-anchor="end" fill="{INK}">{}</text>
 <g transform="translate(224,64) scale(0.11)">{WORDMARK}</g>
 <text x="226" y="156" font-family="Dela Gothic One" font-size="26" letter-spacing="3" fill="{PURPLE}">ラッキー</text>
 "##,
+        r.heading
+            .as_deref()
+            .map_or_else(|| "WEEKLY RECAP".to_string(), |h| slot(h, 28)),
         slot(&format!("{} → {}", date(&r.from), date(&r.to)), 40),
     );
 
@@ -391,6 +476,315 @@ pub fn build_svg_counted(r: &RecapPayload) -> (String, usize) {
         w / 2 + 270, foot_y,
     ));
     (s, dropped)
+}
+
+/// The header every card shares: icon, eyebrow, wordmark and period.
+fn header_svg(r: &RecapPayload, fallback_heading: &str) -> String {
+    let right = WIDTH as usize - MARGIN;
+    let icon = icon_data_url();
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" font-family="Manrope, {FALLBACK}">
+<rect width="100%" height="100%" fill="{CREAM}"/>
+<image x="{MARGIN}" y="30" width="150" height="150" href="{icon}"/>
+<text x="224" y="52" font-family="Dela Gothic One" font-size="20" letter-spacing="2" fill="{VERMILION}">{}</text>
+<text x="{right}" y="52" font-size="22" font-weight="600" text-anchor="end" fill="{INK}">{}</text>
+<g transform="translate(224,64) scale(0.11)">{WORDMARK}</g>
+<text x="226" y="156" font-family="Dela Gothic One" font-size="26" letter-spacing="3" fill="{PURPLE}">ラッキー</text>
+<rect x="{MARGIN}" y="{}" width="{}" height="{LINE}" fill="{INK}"/>
+"##,
+        slot(r.heading.as_deref().unwrap_or(fallback_heading), 28),
+        slot(&format!("{} → {}", date(&r.from), date(&r.to)), 40),
+        200,
+        WIDTH as usize - 2 * MARGIN,
+    )
+}
+
+/// The yearly story card: one huge number, the #1 song with a large cover,
+/// the server's persona on a purple band and the top five artists.
+fn build_hero_svg(r: &RecapPayload, h: &HeroCard) -> (String, usize) {
+    let mut dropped = 0;
+    let w = WIDTH as usize;
+    let right = w - MARGIN;
+    let mut s = header_svg(r, "YEAR IN MUSIC");
+
+    // Headline number, with up to two smaller ones on the right.
+    s.push_str(&format!(
+        r##"<text x="{MARGIN}" y="400" font-family="Dela Gothic One" font-size="168" fill="{VERMILION}">{}</text>
+<text x="{}" y="452" font-size="30" font-weight="700" letter-spacing="2" fill="{INK}">{}</text>
+"##,
+        slot(&h.big_value, 8),
+        MARGIN + 6,
+        slot(&h.big_label, 34),
+    ));
+    for (i, stat) in h.side_stats.iter().take(2).enumerate() {
+        let y = 300 + i * 120;
+        s.push_str(&format!(
+            r##"<text x="{right}" y="{y}" font-family="Dela Gothic One" font-size="64" text-anchor="end" fill="{PURPLE}">{}</text><text x="{right}" y="{}" font-size="22" font-weight="700" letter-spacing="1" text-anchor="end" fill="{INK}">{}</text>
+"##,
+            slot(&stat.value, 10),
+            y + 34,
+            slot(&stat.label, 26),
+        ));
+    }
+
+    // The #1 song: a large framed cover and its name.
+    let (cx, cy, cs) = (MARGIN, 500, 420);
+    if let Some(top) = r.top_tracks.first() {
+        let cover = top.cover.as_deref().and_then(|c| {
+            let url = cover::data_url(c);
+            dropped += usize::from(url.is_none());
+            url
+        });
+        match cover {
+            Some(url) => s.push_str(&format!(
+                r#"<image x="{cx}" y="{cy}" width="{cs}" height="{cs}" preserveAspectRatio="xMidYMid slice" href="{url}"/>"#
+            )),
+            None => s.push_str(&format!(
+                r##"<rect x="{cx}" y="{cy}" width="{cs}" height="{cs}" fill="{GOLD}"/><circle class="sun" cx="{}" cy="{}" r="{}" fill="{PURPLE}"/>"##,
+                cx + cs / 2,
+                cy + cs / 2,
+                cs / 6
+            )),
+        }
+        let tx = cx + cs + 40;
+        s.push_str(&format!(
+            r##"<rect x="{cx}" y="{cy}" width="{cs}" height="{cs}" fill="none" stroke="{INK}" stroke-width="{LINE}"/>
+<circle cx="{}" cy="{}" r="44" fill="{PURPLE}" stroke="{INK}" stroke-width="{LINE}"/><text x="{}" y="{}" font-family="Dela Gothic One" font-size="48" text-anchor="middle" fill="{CREAM}">1</text>
+<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="22" letter-spacing="2" fill="{VERMILION}">{}</text>
+<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="50" fill="{INK}">{}</text>
+<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="50" fill="{INK}">{}</text>
+<text x="{tx}" y="{}" font-size="34" font-weight="600" fill="{INK}">{}</text>
+<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="40" fill="{PURPLE}">×{} <tspan font-family="Manrope" font-size="26" font-weight="700">{}</tspan></text>
+"##,
+            cx + 64, cy + 64,
+            cx + 64, cy + 82,
+            cy + 60, slot(&h.top_label, 30),
+            cy + 150, slot(&line(&top.title, 0), 18),
+            cy + 210, slot(&line(&top.title, 1), 18),
+            cy + 280, slot(&top.author, 30),
+            cy + 380, top.plays, slot(&h.plays_label, 20),
+        ));
+    }
+
+    // Persona band.
+    let py = 960;
+    s.push_str(&format!(
+        r##"<rect x="{MARGIN}" y="{py}" width="{}" height="170" fill="{PURPLE}" stroke="{INK}" stroke-width="{LINE}"/>
+<text x="{}" y="{}" font-family="Dela Gothic One" font-size="52" fill="{CREAM}">{}</text>
+<text x="{}" y="{}" font-size="28" font-weight="600" fill="{CREAM}">{}</text>
+"##,
+        w - 2 * MARGIN,
+        MARGIN + 36, py + 76, slot(&h.persona_title, 32),
+        MARGIN + 36, py + 130, slot(&h.persona_line, 64),
+    ));
+
+    // Top artists in two columns.
+    let ay = 1190;
+    s.push_str(&format!(
+        r##"<text x="{MARGIN}" y="{ay}" font-family="Dela Gothic One" font-size="22" letter-spacing="2" fill="{VERMILION}">{}</text>
+"##,
+        slot(&h.artists_label, 30),
+    ));
+    for (i, a) in r.top_artists.iter().take(5).enumerate() {
+        let col = i / 3;
+        let row = i % 3;
+        let x = MARGIN + col * (w / 2);
+        let y = ay + 50 + row * 50;
+        s.push_str(&format!(
+            r##"<text x="{x}" y="{y}" font-size="34" font-weight="700" fill="{INK}"><tspan font-family="Dela Gothic One" fill="{PURPLE}">{}</tspan>  {}</text>
+"##,
+            i + 1,
+            slot(&a.name, 24),
+        ));
+    }
+
+    let foot_y = 1404;
+    s.push_str(&format!(
+        r##"<circle cx="{}" cy="{}" r="9" fill="{GOLD}" stroke="{INK}" stroke-width="{LINE}"/><text x="{}" y="{}" font-family="Dela Gothic One" font-size="28" text-anchor="middle" fill="{PURPLE}">lucky.lucassantana.tech</text><circle cx="{}" cy="{}" r="9" fill="{GOLD}" stroke="{INK}" stroke-width="{LINE}"/>
+</svg>"##,
+        w / 2 - 270, foot_y,
+        w / 2, foot_y + 10,
+        w / 2 + 270, foot_y,
+    ));
+    (s, dropped)
+}
+
+/// A validated cover as an `<image>`, or `fallback` when it is missing or
+/// rejected (counted in `dropped`).
+fn framed_image(
+    cover: Option<&str>,
+    (x, y, size): (usize, usize, usize),
+    clip: Option<&str>,
+    fallback: String,
+    dropped: &mut usize,
+) -> String {
+    let url = cover.and_then(|c| {
+        let url = cover::data_url(c);
+        *dropped += usize::from(url.is_none());
+        url
+    });
+    let clip = clip.map_or_else(String::new, |id| format!(r#" clip-path="url(#{id})""#));
+    match url {
+        Some(url) => format!(
+            r#"<image x="{x}" y="{y}" width="{size}" height="{size}" preserveAspectRatio="xMidYMid slice"{clip} href="{url}"/>"#
+        ),
+        None => fallback,
+    }
+}
+
+/// The yearly sound card: the server's genres as bars, the album of the
+/// year with its cover and the top five artists in round photos. A part
+/// with no data is left out.
+fn build_sound_svg(r: &RecapPayload, c: &SoundCard) -> (String, usize) {
+    let mut dropped = 0;
+    let w = WIDTH as usize;
+    let right = w - MARGIN;
+    let inner = w - 2 * MARGIN;
+    let mut s = header_svg(r, "YEAR IN MUSIC");
+    let mut y = 260;
+
+    if !c.genres.is_empty() {
+        s.push_str(&format!(
+            r##"<text x="{MARGIN}" y="{}" font-family="Dela Gothic One" font-size="22" letter-spacing="2" fill="{VERMILION}">{}</text>
+"##,
+            y + 30,
+            slot(&c.genres_label, 30),
+        ));
+        y += 50;
+        for (g, color) in c.genres.iter().take(3).zip([VERMILION, PURPLE, GOLD]) {
+            let pct = g.percent.min(100) as usize;
+            let fill = (inner * pct / 100).max(LINE * 2);
+            s.push_str(&format!(
+                r##"<text x="{MARGIN}" y="{}" font-family="Dela Gothic One" font-size="46" fill="{INK}">{}</text><text x="{right}" y="{}" font-family="Dela Gothic One" font-size="46" text-anchor="end" fill="{color}">{pct}%</text>
+<rect x="{MARGIN}" y="{}" width="{inner}" height="28" fill="{CREAM}" stroke="{INK}" stroke-width="{LINE}"/><rect x="{MARGIN}" y="{}" width="{fill}" height="28" fill="{color}" stroke="{INK}" stroke-width="{LINE}"/>
+"##,
+                y + 48,
+                slot(&g.name, 26),
+                y + 48,
+                y + 64,
+                y + 64,
+            ));
+            y += 104;
+        }
+        y += 20;
+    }
+
+    if let Some(album) = &c.album {
+        let size = 320;
+        let top = y + 50;
+        let fallback = format!(
+            r##"<rect x="{MARGIN}" y="{top}" width="{size}" height="{size}" fill="{GOLD}"/><circle class="sun" cx="{}" cy="{}" r="{}" fill="{PURPLE}"/>"##,
+            MARGIN + size / 2,
+            top + size / 2,
+            size / 6
+        );
+        s.push_str(&format!(
+            r##"<text x="{MARGIN}" y="{}" font-family="Dela Gothic One" font-size="22" letter-spacing="2" fill="{VERMILION}">{}</text>
+"##,
+            y + 30,
+            slot(&c.album_label, 30),
+        ));
+        s.push_str(&framed_image(
+            album.cover.as_deref(),
+            (MARGIN, top, size),
+            None,
+            fallback,
+            &mut dropped,
+        ));
+        let tx = MARGIN + size + 40;
+        s.push_str(&format!(
+            r##"<rect x="{MARGIN}" y="{top}" width="{size}" height="{size}" fill="none" stroke="{INK}" stroke-width="{LINE}"/>
+<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="50" fill="{INK}">{}</text>
+<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="50" fill="{INK}">{}</text>
+<text x="{tx}" y="{}" font-size="34" font-weight="600" fill="{INK}">{}</text>
+<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="40" fill="{PURPLE}">×{} <tspan font-family="Manrope" font-size="26" font-weight="700">{}</tspan></text>
+"##,
+            top + 70, slot(&line(&album.title, 0), 18),
+            top + 130, slot(&line(&album.title, 1), 18),
+            top + 200, slot(&album.artist, 30),
+            top + 290, album.plays, slot(&c.plays_label, 20),
+        ));
+        y = top + size + 40;
+    }
+
+    if !r.top_artists.is_empty() {
+        s.push_str(&format!(
+            r##"<text x="{MARGIN}" y="{}" font-family="Dela Gothic One" font-size="22" letter-spacing="2" fill="{VERMILION}">{}</text>
+"##,
+            y + 30,
+            slot(&c.artists_label, 30),
+        ));
+        let (step, radius) = (inner / 5, 86);
+        let cy = y + 50 + radius;
+        for (i, a) in r.top_artists.iter().take(5).enumerate() {
+            let cx = MARGIN + step / 2 + i * step;
+            let id = format!("photo{i}");
+            let initial: String = a
+                .name
+                .chars()
+                .next()
+                .map(|ch| ch.to_uppercase().collect())
+                .unwrap_or_default();
+            let fallback = format!(
+                r##"<circle cx="{cx}" cy="{cy}" r="{radius}" fill="{PURPLE}"/><text x="{cx}" y="{}" font-family="Dela Gothic One" font-size="76" text-anchor="middle" fill="{CREAM}">{}</text>"##,
+                cy + 27,
+                slot(&initial, 2),
+            );
+            s.push_str(&format!(
+                r#"<clipPath id="{id}"><circle cx="{cx}" cy="{cy}" r="{radius}"/></clipPath>"#
+            ));
+            s.push_str(&framed_image(
+                a.photo.as_deref(),
+                (cx - radius, cy - radius, radius * 2),
+                Some(&id),
+                fallback,
+                &mut dropped,
+            ));
+            s.push_str(&format!(
+                r##"
+<circle cx="{cx}" cy="{cy}" r="{radius}" fill="none" stroke="{INK}" stroke-width="{LINE}"/>
+<circle cx="{}" cy="{}" r="24" fill="{GOLD}" stroke="{INK}" stroke-width="{LINE}"/><text x="{}" y="{}" font-family="Dela Gothic One" font-size="26" text-anchor="middle" fill="{INK}">{}</text>
+<text x="{cx}" y="{}" font-size="26" font-weight="700" text-anchor="middle" fill="{INK}">{}</text>
+<text x="{cx}" y="{}" font-family="Dela Gothic One" font-size="24" text-anchor="middle" fill="{PURPLE}">×{}</text>
+"##,
+                cx - 62, cy - 62,
+                cx - 62, cy - 53, i + 1,
+                cy + radius + 40, slot(&a.name, 13),
+                cy + radius + 74, a.plays,
+            ));
+        }
+    }
+
+    let foot_y = 1404;
+    s.push_str(&format!(
+        r##"<circle cx="{}" cy="{}" r="9" fill="{GOLD}" stroke="{INK}" stroke-width="{LINE}"/><text x="{}" y="{}" font-family="Dela Gothic One" font-size="28" text-anchor="middle" fill="{PURPLE}">lucky.lucassantana.tech</text><circle cx="{}" cy="{}" r="9" fill="{GOLD}" stroke="{INK}" stroke-width="{LINE}"/>
+</svg>"##,
+        w / 2 - 270, foot_y,
+        w / 2, foot_y + 10,
+        w / 2 + 270, foot_y,
+    ));
+    (s, dropped)
+}
+
+/// Line `n` (0 or 1) of a title wrapped at a word boundary near 18 columns;
+/// what does not fit on two lines is cut by the slot.
+fn line(title: &str, n: usize) -> String {
+    let words: Vec<&str> = title.split_whitespace().collect();
+    let mut first = String::new();
+    let mut i = 0;
+    while i < words.len() {
+        let next = if first.is_empty() {
+            words[i].to_string()
+        } else {
+            format!("{first} {}", words[i])
+        };
+        if next.width() > 18 && !first.is_empty() {
+            break;
+        }
+        first = next;
+        i += 1;
+    }
+    if n == 0 { first } else { words[i..].join(" ") }
 }
 
 fn date(iso: &str) -> &str {
@@ -491,6 +885,9 @@ mod tests {
             skips: 0,
             autoplay_plays: 0,
             listened_seconds: 60,
+            heading: None,
+            hero: None,
+            sound: None,
             top_artists: vec![],
             top_tracks: covers
                 .into_iter()

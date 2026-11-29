@@ -7,7 +7,8 @@ const disableRecapMock = jest.fn()
 const resolveRecapChannelMock = jest.fn()
 const getWeeklyRecapMock = jest.fn()
 const getYearRecapMock = jest.fn()
-const buildYearRecapEmbedMock = jest.fn(() => 'YEAR_EMBED')
+const buildYearRecapMessageMock = jest.fn(() => ({ embeds: ['YEAR_EMBED'] }))
+const renderYearCardsMock = jest.fn(async () => ({ hero: null, grid: null }))
 
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireGuild: (...a: unknown[]) => requireGuildMock(...a),
@@ -34,8 +35,11 @@ jest.mock('../../../services/recap/recapIdentity', () => ({
 }))
 jest.mock('../../../services/recap/recapYear', () => ({
     YEAR_RECAP_MIN_PLAYS: 20,
-    buildYearRecapEmbed: (...a: unknown[]) =>
-        (buildYearRecapEmbedMock as AnyFn)(...a),
+    buildYearRecapMessage: (...a: unknown[]) =>
+        (buildYearRecapMessageMock as AnyFn)(...a),
+}))
+jest.mock('../../../services/recap/recapYearCards', () => ({
+    renderYearCards: (...a: unknown[]) => (renderYearCardsMock as AnyFn)(...a),
 }))
 jest.mock('../recapMixButton', () => ({ mixYear: () => 2026 }))
 jest.mock('@lucky/shared/utils', () => ({
@@ -51,6 +55,7 @@ function interaction(sub: 'channel' | 'off' | 'year', canManage = true) {
         guild: { id: 'g-1' },
         memberPermissions: { has: () => canManage },
         deferReply: jest.fn().mockResolvedValue(undefined),
+        editReply: jest.fn().mockResolvedValue(undefined),
         options: {
             getSubcommand: () => sub,
             getChannel: () => ({ id: 'c-1' }),
@@ -176,10 +181,11 @@ describe('recap year preview', () => {
         getWeeklyRecapMock.mockResolvedValue({ to: 'now' })
     })
 
-    it('shows the year privately to the admin', async () => {
+    it('shows the year privately to the admin, with the cards', async () => {
         getYearRecapMock.mockResolvedValue({ plays: 50 })
+        const i = interaction('year')
 
-        await recapCommand.execute({ interaction: interaction('year') } as any)
+        await recapCommand.execute({ interaction: i } as any)
 
         expect(getYearRecapMock).toHaveBeenCalledWith(
             'g-1',
@@ -188,10 +194,16 @@ describe('recap year preview', () => {
             'IDENTITY',
             [{ to: 'now' }],
         )
-        expect(interactionReplyMock.mock.calls[0][0].content).toEqual({
+        expect(renderYearCardsMock).toHaveBeenCalledWith(
+            { plays: 50 },
+            expect.any(Function),
+            expect.any(Date),
+        )
+        // Deferred as ephemeral, so the edited reply stays private.
+        expect(i.deferReply).toHaveBeenCalledWith({ flags: 64 })
+        expect(i.editReply).toHaveBeenCalledWith({
             embeds: ['YEAR_EMBED'],
             allowedMentions: { parse: [] },
-            ephemeral: true,
         })
     })
 
@@ -200,7 +212,7 @@ describe('recap year preview', () => {
 
         await recapCommand.execute({ interaction: interaction('year') } as any)
 
-        expect(buildYearRecapEmbedMock).not.toHaveBeenCalled()
+        expect(buildYearRecapMessageMock).not.toHaveBeenCalled()
         expect(replied()).toBe('music.recap.yearNotEnough')
     })
 })

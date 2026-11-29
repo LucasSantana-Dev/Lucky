@@ -26,6 +26,11 @@ export interface YearRecapPayload {
     listenedSeconds: number
     topTracks: Array<{ title: string; author: string; plays: number }>
     topArtists: Array<{ name: string; plays: number }>
+    /**
+     * Different artists in the weekly top lists: a lower bound, since each
+     * week keeps only its top 50.
+     */
+    artistCount: number
     /** The week with the most plays, by its end boundary. */
     busiestWeek: { to: string; plays: number } | null
 }
@@ -135,6 +140,7 @@ export function sumRecapWeeks(
         from: counted[0]?.from ?? '',
         to: counted[counted.length - 1]?.to ?? '',
         weeks: counted.length,
+        artistCount: artists.size,
         plays: sum((w) => w.plays),
         skips: sum((w) => w.skips),
         autoplayPlays: sum((w) => w.autoplayPlays),

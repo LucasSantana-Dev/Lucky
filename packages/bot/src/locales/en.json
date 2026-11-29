@@ -150,7 +150,45 @@
             "yearTopTracksName": "Tracks of the year",
             "yearTopArtistsName": "Artists of the year",
             "yearMixButton": "Play the year's mix",
-            "yearNotEnough": "Not enough music yet for the {{year}} retrospective. Play more with `/play` and try again later."
+            "yearNotEnough": "Not enough music yet for the {{year}} retrospective. Play more with `/play` and try again later.",
+            "yearCardHeading": "{{year}} RETROSPECTIVE",
+            "yearGridHeading": "SERVER TOP {{year}}",
+            "yearCardAlt": "{{year}} retrospective: hours listened, the most played song and the artists of the year",
+            "yearGridAlt": "{{year}} retrospective: collage of the year's most requested songs",
+            "yearSoundHeading": "THE SOUND OF {{year}}",
+            "yearSoundGenresLabel": "SERVER GENRES",
+            "yearSoundAlbumLabel": "ALBUM OF THE YEAR",
+            "yearSoundAlt": "{{year}} retrospective: server genres, album of the year and most requested artists",
+            "yearHeroHoursLabel": "OF MUSIC TOGETHER",
+            "yearHeroPlaysLabel": "TRACKS PLAYED",
+            "yearHeroRequestedLabel": "REQUESTED BY YOU",
+            "yearHeroTopLabel": "THE SERVER'S MOST REQUESTED",
+            "yearHeroTimesLabel": "times",
+            "yearHeroArtistsLabel": "ARTISTS OF THE YEAR",
+            "yearHowButton": "How we count",
+            "yearHow": "🔎 **How the retrospective is counted**\n• It covers what played in this server since Lucky started keeping weekly history (November 2026), not the whole year.\n• Rankings count only songs people asked for. Autoplay counts toward hours and totals, not the top lists.\n• Each week keeps its top 50, so numbers outside the top can be a little higher.\n• Genres come from the tags of the most requested artists (Last.fm and Spotify), and the album of the year adds up the top songs from the same record.\n• Nothing here says who asked for what: it is the server's retrospective, not anyone's own.",
+            "yearPersona": {
+                "loyal": {
+                    "title": "Loyal server",
+                    "line": "{{artist}} was {{percent}}% of what people asked for."
+                },
+                "autoplay": {
+                    "title": "Lucky picks",
+                    "line": "{{percent}}% of the tracks came from autoplay."
+                },
+                "picky": {
+                    "title": "Picky server",
+                    "line": "One in {{every}} tracks was skipped to find the right one."
+                },
+                "dj": {
+                    "title": "DJ server",
+                    "line": "{{percent}}% of the tracks were picked by hand."
+                },
+                "eclectic": {
+                    "title": "Eclectic server",
+                    "line": "At least {{count}} different artists played here."
+                }
+            }
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",
