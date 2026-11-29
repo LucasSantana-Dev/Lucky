@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.83.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.82.0...v2.83.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** keep the now-playing panel current, in reach and easy to use ([#3408](https://github.com/LucasSantana-Dev/Lucky/issues/3408)) ([3d5a8db](https://github.com/LucasSantana-Dev/Lucky/commit/3d5a8db3efdb530f33ea5e9c984cd52ecfa70de6))
+
+
+### Bug Fixes
+
+* **bot:** keep the transition fade from muting the track ([#3406](https://github.com/LucasSantana-Dev/Lucky/issues/3406)) ([f364cd8](https://github.com/LucasSantana-Dev/Lucky/commit/f364cd802bf113e9406c7ae5e9e05b0dade89dcd))
+
 ## [2.82.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.81.0...v2.82.0) (2026-11-28)
 
 
