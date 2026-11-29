@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.88.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.87.0...v2.88.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** add a now option to /play that skips the current song ([#3426](https://github.com/LucasSantana-Dev/Lucky/issues/3426)) ([05bf559](https://github.com/LucasSantana-Dev/Lucky/commit/05bf5598eee84982d317ee7800a1b4bb7767f751))
+
+
+### Bug Fixes
+
+* **autoplay:** stop autoplay from feeding on its own picks ([#3433](https://github.com/LucasSantana-Dev/Lucky/issues/3433)) ([31cdfef](https://github.com/LucasSantana-Dev/Lucky/commit/31cdfef442583e7580ff0916eb450bf86abae808))
+
 ## [2.87.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.86.0...v2.87.0) (2026-11-29)
 
 
