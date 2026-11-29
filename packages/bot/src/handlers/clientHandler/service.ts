@@ -10,6 +10,7 @@ import {
     getFullCommandsGuildIds,
     splitCommandsForRegistration,
 } from '../../config/hostedCommands'
+import { localizeCommandPayload } from '../../config/commandLocalizations'
 import { modDigestSchedulerService } from '../../utils/moderation/modDigestScheduler'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
@@ -97,7 +98,9 @@ export async function startClient({
 
                 const rest = new REST({ version: '10' }).setToken(TOKEN)
                 const commandsData = [
-                    ...client.commands.map((cmd) => cmd.data.toJSON()),
+                    ...client.commands.map((cmd) =>
+                        localizeCommandPayload(cmd.data.toJSON()),
+                    ),
                     ...client.contextMenus.map((cmd) => cmd.data.toJSON()),
                 ]
 
