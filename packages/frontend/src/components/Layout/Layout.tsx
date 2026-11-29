@@ -19,7 +19,6 @@ interface LayoutProps {
 
 interface RouteCopy {
     title: string
-    subtitle: string
 }
 
 const ROUTE_KEYS: Record<string, string> = {
@@ -61,7 +60,6 @@ function useRouteCopy(pathname: string): RouteCopy {
 
     return {
         title: t(`layout.routes.${key}.title`),
-        subtitle: t(`layout.routes.${key}.subtitle`),
     }
 }
 
@@ -180,9 +178,6 @@ function Layout({ children }: LayoutProps) {
                         <div className='min-w-0 md:w-56 md:shrink-0'>
                             <p className='type-body font-semibold text-lucky-text-primary leading-tight truncate'>
                                 {routeCopy.title}
-                            </p>
-                            <p className='type-body-sm text-lucky-text-tertiary hidden sm:block truncate'>
-                                {routeCopy.subtitle}
                             </p>
                         </div>
                         <HeaderSearch />

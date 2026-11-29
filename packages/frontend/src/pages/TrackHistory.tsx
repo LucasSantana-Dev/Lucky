@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
-import { History, BarChart3, Music2, User, Trash2, Clock } from 'lucide-react'
+import { History, BarChart3, Music2, Trash2, Clock } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
@@ -202,37 +202,36 @@ export default function TrackHistoryPage() {
             ) : (
                 <>
                     {stats && (
-                        <div className='grid grid-cols-2 sm:grid-cols-4 gap-3'>
-                            <StatTile
-                                icon={<Music2 className='w-4 h-4' />}
-                                label={t('trackHistory.tracksPlayed')}
-                                value={stats.totalTracks}
-                                tone='brand'
-                            />
-                            <StatTile
-                                icon={<Clock className='w-4 h-4' />}
-                                label={t('trackHistory.playTime')}
-                                value={formatPlayTime(stats.totalPlayTime)}
-                                tone='neutral'
-                            />
-                            <StatTile
-                                icon={<User className='w-4 h-4' />}
-                                label={t('trackHistory.topArtist')}
-                                value={
-                                    stats.topArtists[0]?.artist ??
-                                    t('trackHistory.none')
+                        <div className='grid grid-cols-1 gap-3 lg:grid-cols-3'>
+                            {stats.topTracks[0] ? (
+                                <MostPlayedHero
+                                    track={stats.topTracks[0]}
+                                    label={t('trackHistory.mostPlayed')}
+                                    plays={t('trackHistory.playsCount', {
+                                        count: stats.topTracks[0].plays,
+                                    })}
+                                />
+                            ) : null}
+                            <div
+                                className={
+                                    stats.topTracks[0]
+                                        ? 'grid grid-cols-2 gap-3 lg:grid-cols-1'
+                                        : 'grid grid-cols-2 gap-3 lg:col-span-3'
                                 }
-                                tone='accent'
-                            />
-                            <StatTile
-                                icon={<BarChart3 className='w-4 h-4' />}
-                                label={t('trackHistory.mostPlayed')}
-                                value={
-                                    stats.topTracks[0]?.title ??
-                                    t('trackHistory.none')
-                                }
-                                tone='warning'
-                            />
+                            >
+                                <StatTile
+                                    icon={<Music2 className='w-4 h-4' />}
+                                    label={t('trackHistory.tracksPlayed')}
+                                    value={stats.totalTracks}
+                                    tone='brand'
+                                />
+                                <StatTile
+                                    icon={<Clock className='w-4 h-4' />}
+                                    label={t('trackHistory.playTime')}
+                                    value={formatPlayTime(stats.totalPlayTime)}
+                                    tone='neutral'
+                                />
+                            </div>
                         </div>
                     )}
 
@@ -470,6 +469,44 @@ function RankingCard({
                         </div>
                     </div>
                 ))}
+            </div>
+        </div>
+    )
+}
+
+function MostPlayedHero({
+    track,
+    label,
+    plays,
+}: {
+    track: TopTrack
+    label: string
+    plays: string
+}) {
+    return (
+        <div className='relative flex items-center gap-4 overflow-hidden rounded-sm border border-lucky-border bg-lucky-bg-tertiary p-4 lg:col-span-2 sm:gap-5 sm:p-5'>
+            <TrackCover
+                thumbnail={track.thumbnail}
+                url={track.url}
+                size='lg'
+                className='shadow-lg shadow-black/30 sm:h-28 sm:w-28'
+            />
+            <div className='min-w-0 flex-1'>
+                <p className='type-meta mb-1 flex items-center gap-1.5 font-semibold uppercase tracking-wide text-lucky-brand-text'>
+                    <BarChart3 className='h-3.5 w-3.5' aria-hidden='true' />
+                    {label}
+                </p>
+                <p className='type-h2 truncate text-lucky-text-primary'>
+                    {track.title}
+                </p>
+                {track.author && (
+                    <p className='type-body-sm truncate text-lucky-text-secondary'>
+                        {track.author}
+                    </p>
+                )}
+                <p className='type-body-sm mt-2 text-lucky-text-tertiary'>
+                    {plays}
+                </p>
             </div>
         </div>
     )
