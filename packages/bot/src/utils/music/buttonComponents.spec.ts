@@ -29,6 +29,7 @@ jest.mock('discord.js', () => {
             Primary: 'PRIMARY',
             Secondary: 'SECONDARY',
             Danger: 'DANGER',
+            Success: 'SUCCESS',
         },
     }
 })
@@ -196,38 +197,98 @@ function idsOf(row: unknown): string[] {
     )
 }
 
+const LABELS = {
+    previous: 'Voltar',
+    pause: 'Pausar',
+    resume: 'Continuar',
+    skip: 'Pular',
+    stop: 'Parar',
+    shuffle: 'Embaralhar',
+    queue: 'Fila',
+    loop: {
+        off: 'Repetir',
+        track: 'Repetindo a faixa',
+        queue: 'Repetindo a fila',
+        autoplay: 'Autoplay',
+    },
+}
+
 describe('createNowPlayingButtons', () => {
     beforeEach(freshRowPerCall)
 
-    it('is one row: pause, skip, like, dislike and More', () => {
-        const row = createNowPlayingButtons(
-            createMockQueue(false, 0, 0) as never,
-            'Mais',
+    it('shows every control in two labelled rows, no hidden menu', () => {
+        const [playback, queueRow] = createNowPlayingButtons(
+            createMockQueue(false, 1, 3) as never,
+            LABELS,
         )
 
-        expect(idsOf(row)).toEqual([
+        expect(idsOf(playback)).toEqual([
+            MUSIC_BUTTON_IDS.PREVIOUS,
             MUSIC_BUTTON_IDS.PAUSE_RESUME,
             MUSIC_BUTTON_IDS.SKIP,
+            MUSIC_BUTTON_IDS.STOP,
+        ])
+        expect(idsOf(queueRow)).toEqual([
+            MUSIC_BUTTON_IDS.LOOP,
+            MUSIC_BUTTON_IDS.SHUFFLE,
+            MUSIC_BUTTON_IDS.QUEUE,
             MUSIC_BUTTON_IDS.LIKE,
             MUSIC_BUTTON_IDS.DISLIKE,
-            MUSIC_BUTTON_IDS.MORE_CONTROLS,
         ])
-        const more = buttonsOf(row)[4]
-        expect(more.setLabel).toHaveBeenCalledWith('Mais')
+        const labels = buttonsOf(playback).map(
+            (button) => button.setLabel.mock.calls[0]?.[0],
+        )
+        expect(labels).toEqual(['Voltar', 'Pausar', 'Pular', 'Parar'])
     })
 
-    it('shows pause while playing and play while paused', () => {
-        const playing = createNowPlayingButtons(
+    it('turns Pause into Resume while paused', () => {
+        const [playing] = createNowPlayingButtons(
             createMockQueue(false, 0, 0) as never,
-            'More',
+            LABELS,
         )
-        const paused = createNowPlayingButtons(
+        const [paused] = createNowPlayingButtons(
             createMockQueue(true, 0, 0) as never,
-            'More',
+            LABELS,
         )
 
-        expect(buttonsOf(playing)[0].setEmoji).toHaveBeenCalledWith('⏸️')
-        expect(buttonsOf(paused)[0].setEmoji).toHaveBeenCalledWith('▶️')
+        expect(buttonsOf(playing)[1].setEmoji).toHaveBeenCalledWith('⏸️')
+        expect(buttonsOf(playing)[1].setLabel).toHaveBeenCalledWith('Pausar')
+        expect(buttonsOf(paused)[1].setEmoji).toHaveBeenCalledWith('▶️')
+        expect(buttonsOf(paused)[1].setLabel).toHaveBeenCalledWith('Continuar')
+    })
+
+    it('names the repeat mode on the repeat button', () => {
+        const [, off] = createNowPlayingButtons(
+            createMockQueue(false, 0, 0, 0) as never,
+            LABELS,
+        )
+        const [, track] = createNowPlayingButtons(
+            createMockQueue(false, 0, 0, 1) as never,
+            LABELS,
+        )
+
+        expect(buttonsOf(off)[0].setLabel).toHaveBeenCalledWith('Repetir')
+        expect(buttonsOf(off)[0].setStyle).toHaveBeenCalledWith('SECONDARY')
+        expect(buttonsOf(track)[0].setLabel).toHaveBeenCalledWith(
+            'Repetindo a faixa',
+        )
+        expect(buttonsOf(track)[0].setStyle).toHaveBeenCalledWith('SUCCESS')
+    })
+
+    it('disables Back without history and Shuffle with under two tracks', () => {
+        const [playback, queueRow] = createNowPlayingButtons(
+            createMockQueue(false, 0, 1) as never,
+            LABELS,
+        )
+
+        expect(
+            (buttonsOf(playback)[0] as unknown as { setDisabled: jest.Mock })
+                .setDisabled,
+        ).toHaveBeenCalledWith(true)
+        expect(
+            (buttonsOf(queueRow)[1] as unknown as { setDisabled: jest.Mock })
+                .setDisabled,
+        ).toHaveBeenCalledWith(true)
     })
 })
 

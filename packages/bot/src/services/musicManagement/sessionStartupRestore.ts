@@ -4,6 +4,10 @@ import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
 import { queueLeaveOptionsFor } from './queueLeaveOptions'
 import { musicWatchdogService } from './watchdog'
+import { registerNowPlayingMessage } from '../../handlers/player/nowPlayingDisplay'
+import type { SnapshotTrack } from '../musicRecommendation/sessionSnapshots'
+import type { QueueMetadata } from '../../types/QueueMetadata'
+import type { Guild, VoiceBasedChannel } from 'discord.js'
 import { applyStoredAutoplayPreference } from '../../functions/music/commands/play/handlers/autoplayPreference'
 
 const STARTUP_MAX_AGE_MS = 30 * 60 * 1_000
@@ -85,8 +89,23 @@ export async function restoreSessionsOnStartup(
                 continue
             }
 
+            // Without a text channel the restored session played on with no
+            // panel at all, while the one from before the restart stayed
+            // frozen on the old song with live buttons.
+            const panelChannel = restoredPanelChannel(
+                guild,
+                snapshot.currentTrack,
+                channel,
+            )
+            if (panelChannel && snapshot.currentTrack?.panelMessageId) {
+                registerNowPlayingMessage(
+                    guildId,
+                    snapshot.currentTrack.panelMessageId,
+                    panelChannel.id,
+                )
+            }
             const queue = client.player.nodes.create(guild, {
-                metadata: { channel: null, requestedBy: null },
+                metadata: { channel: panelChannel ?? null, requestedBy: null },
                 ...(await queueLeaveOptionsFor(guildId)),
             })
             // Same as /play: without it the queue runs with repeat mode OFF
@@ -137,4 +156,21 @@ export async function restoreSessionsOnStartup(
             })
         }
     }
+}
+
+/**
+ * The chat the panel lived in before the restart, else the voice channel's
+ * own chat. Undefined when neither can take messages.
+ */
+function restoredPanelChannel(
+    guild: Guild,
+    current: SnapshotTrack | null,
+    voiceChannel: VoiceBasedChannel,
+): NonNullable<QueueMetadata['channel']> | undefined {
+    const stored = current?.panelChannelId
+        ? guild.channels.cache.get(current.panelChannelId)
+        : undefined
+    const candidate = stored ?? voiceChannel
+    if (!candidate.isTextBased()) return undefined
+    return candidate as unknown as NonNullable<QueueMetadata['channel']>
 }

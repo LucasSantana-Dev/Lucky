@@ -5,6 +5,10 @@ import {
     backfillTrackText,
 } from './sessionSnapshots'
 
+jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
+    getSongInfoMessage: jest.fn(() => undefined),
+}))
+
 jest.mock('@lucky/shared/utils', () => ({
     getPrismaClient: jest.fn(),
     getDbNull: jest.fn(() => 'DB_NULL'),

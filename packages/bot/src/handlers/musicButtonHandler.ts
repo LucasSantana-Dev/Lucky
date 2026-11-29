@@ -27,7 +27,11 @@ import { buildListPageEmbed } from '../utils/general/responseEmbeds'
 import { levelService } from '@lucky/shared/services'
 import { setReplenishSuppressed } from '../services/musicManagement/replenishSuppressionStore'
 import { resumeAutoplay } from './player/autoplayFailureStreak'
-import { getSongInfoMessage } from './player/nowPlayingDisplay'
+import {
+    getSongInfoMessage,
+    refreshNowPlayingPanel,
+    scheduleNowPlayingRefresh,
+} from './player/nowPlayingDisplay'
 import {
     captureAutoplayTrack,
     maybePromptAutoplayFeedback,
@@ -150,6 +154,8 @@ async function routeButtonAction(
             return handleTrackFeedback(interaction, queue, 'dislike')
         case MUSIC_BUTTON_IDS.MORE_CONTROLS:
             return handleMoreControls(interaction, queue)
+        case MUSIC_BUTTON_IDS.QUEUE:
+            return handleShowQueue(interaction, queue)
         default:
             if (customId.startsWith(QUEUE_BUTTON_PREFIX)) {
                 return handleQueuePage(interaction, queue)
@@ -219,6 +225,43 @@ async function handleTrackFeedback(
     )
 }
 
+/**
+ * Redraws whatever was clicked after a state change. The panel is redrawn
+ * whole (labels, next up, pause state); any other message gets its rows
+ * rebuilt, and the panel follows a moment later.
+ */
+async function redrawAfterChange(
+    interaction: ButtonInteraction,
+    queue: NonNullQueue,
+): Promise<void> {
+    const panel = getSongInfoMessage(queue.guild.id)
+    if (panel && interaction.message?.id === panel.messageId) {
+        if (await refreshNowPlayingPanel(queue)) return
+    } else {
+        scheduleNowPlayingRefresh(queue)
+    }
+    await interaction.editReply({
+        components: refreshMusicComponents(
+            interaction.message?.components as never,
+            queue,
+        ),
+    })
+}
+
+/** "Queue" on the panel: the queue's first page, for the clicker only. */
+async function handleShowQueue(
+    interaction: ButtonInteraction,
+    queue: NonNullQueue,
+): Promise<void> {
+    const t = await translatorForInteraction(interaction)
+    const { embed, components } = await createQueueEmbed(queue, undefined, 0, t)
+    await interaction.followUp({
+        embeds: [embed],
+        components,
+        ephemeral: true,
+    })
+}
+
 /** "More" on the compact now-playing row: the full panel, for the clicker only. */
 async function handleMoreControls(
     interaction: ButtonInteraction,
@@ -267,12 +310,7 @@ async function handlePauseResume(
         queue.node.pause()
     }
 
-    await interaction.editReply({
-        components: refreshMusicComponents(
-            interaction.message?.components as never,
-            queue,
-        ),
-    })
+    await redrawAfterChange(interaction, queue)
     await maybePromptAutoplayFeedback(interaction, pausedAutoplay)
 }
 
@@ -292,6 +330,7 @@ async function handleShuffle(
     queue: NonNullQueue,
 ): Promise<void> {
     await shuffleQueue(queue)
+    await redrawAfterChange(interaction, queue)
     debugLog({ message: 'Queue shuffled via button' })
 }
 
@@ -319,6 +358,11 @@ async function handleLoop(
     queue.setRepeatMode(newMode)
     if (newMode === QueueRepeatMode.AUTOPLAY) resumeAutoplay(queue.guild.id)
 
+    const panel = getSongInfoMessage(queue.guild.id)
+    const onPanel = panel && interaction.message?.id === panel.messageId
+    await redrawAfterChange(interaction, queue)
+    // The panel's button names the mode now; elsewhere, say it.
+    if (onPanel) return
     const modeName = LOOP_MODE_NAMES[newMode] ?? 'Off'
     await interaction.followUp({
         content: `\u{1F501} Loop mode: **${modeName}**`,
@@ -380,6 +424,7 @@ async function handleClearQueue(
 ): Promise<void> {
     queue.tracks.clear()
     setReplenishSuppressed(queue.guild.id, 30_000)
+    scheduleNowPlayingRefresh(queue)
     await interaction.followUp({
         content: '🗑️ Queue cleared',
         ephemeral: true,
@@ -392,12 +437,7 @@ async function handleClearAutoplay(
     queue: NonNullQueue,
 ): Promise<void> {
     queue.setRepeatMode(QueueRepeatMode.OFF)
-    await interaction.editReply({
-        components: refreshMusicComponents(
-            interaction.message?.components as never,
-            queue,
-        ),
-    })
+    await redrawAfterChange(interaction, queue)
     await interaction.followUp({
         content: '🤖 Autoplay disabled',
         ephemeral: true,

@@ -17,6 +17,10 @@ const resolveGuildQueueMock = jest.fn()
 
 const requireSameVoiceChannelMock = jest.fn(async (..._args: unknown[]) => true)
 
+jest.mock('../../../handlers/player/nowPlayingDisplay', () => ({
+    scheduleNowPlayingRefresh: jest.fn(),
+}))
+
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),

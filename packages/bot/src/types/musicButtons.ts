@@ -10,6 +10,7 @@ export const MUSIC_BUTTON_IDS = {
     LIKE: 'music_like',
     DISLIKE: 'music_dislike',
     MORE_CONTROLS: 'music_more_controls',
+    QUEUE: 'music_queue',
 } as const
 
 export const QUEUE_BUTTON_PREFIX = 'queue_page'

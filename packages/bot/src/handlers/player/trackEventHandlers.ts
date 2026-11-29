@@ -15,7 +15,10 @@ import { clearAutoplayGuildState } from '../../services/musicRecommendation/auto
 import { resetAutoplayCount } from '../../utils/music/autoplayManager'
 import { featureToggleService } from '@lucky/shared/services'
 import { constants } from '@lucky/shared/config'
-import { sendNowPlayingEmbed } from './nowPlayingDisplay'
+import {
+    scheduleNowPlayingRefresh,
+    sendNowPlayingEmbed,
+} from './nowPlayingDisplay'
 import {
     updateLastFmNowPlaying,
     scrobbleCurrentTrackIfLastFm,
@@ -108,6 +111,7 @@ export const setupTrackHandlers = ({
     )
     player.events.on('audioTrackAdd', (queue: GuildQueue, track: Track) => {
         removeAsmr(queue, [track])
+        scheduleNowPlayingRefresh(queue)
     })
     player.events.on('audioTracksAdd', (queue: GuildQueue, tracks: Track[]) => {
         if (!Array.isArray(tracks)) return
@@ -118,15 +122,25 @@ export const setupTrackHandlers = ({
                 message: `Added "${first.title}" to queue in ${queue.guild.name}`,
             })
         }
+        scheduleNowPlayingRefresh(queue)
+    })
+    // The panel shows the pause state and what comes next: keep it current.
+    player.events.on('audioTrackRemove', (queue: GuildQueue) => {
+        scheduleNowPlayingRefresh(queue)
+    })
+    player.events.on('audioTracksRemove', (queue: GuildQueue) => {
+        scheduleNowPlayingRefresh(queue)
     })
     player.events.on('emptyQueue', (queue: GuildQueue) => {
         scheduleIdleDisconnect(queue)
     })
     player.events.on('playerPause', (queue: GuildQueue) => {
         markPaused(queue.guild.id, Date.now())
+        scheduleNowPlayingRefresh(queue)
     })
     player.events.on('playerResume', (queue: GuildQueue) => {
         markResumed(queue.guild.id, Date.now())
+        scheduleNowPlayingRefresh(queue)
     })
     player.events.on('queueDelete', async (queue: GuildQueue) => {
         stopTransitionFade(queue.guild.id)

@@ -227,6 +227,24 @@
             "nothingPlaying": "Nothing is playing right now. Use `/play` to start.",
             "wrongChannel": "Use /control in a text channel of this server.",
             "failed": "❌ I couldn't move the controls. Try again in a moment."
+        },
+        "panel": {
+            "previous": "Back",
+            "pause": "Pause",
+            "resume": "Resume",
+            "skip": "Skip",
+            "stop": "Stop",
+            "shuffle": "Shuffle",
+            "queue": "Queue",
+            "loopOff": "Repeat",
+            "loopTrack": "Repeating track",
+            "loopQueue": "Repeating queue",
+            "loopAutoplay": "Autoplay",
+            "paused": "Paused",
+            "nextUp": "Up next: {{track}}",
+            "nextUpMore": "Up next: {{track}} (+{{count}} in queue)",
+            "nothingNext": "Nothing queued. Use /play to add songs.",
+            "autoplayNext": "Up next: autoplay picks something similar"
         }
     }
 }

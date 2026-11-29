@@ -19,7 +19,10 @@ import { createErrorEmbed } from '../../../../../utils/general/embeds'
 import { interactionReply } from '../../../../../utils/general/interactionReply'
 import { moveUserTrackToPriority } from '../../../../../services/musicManagement/queueManipulation'
 import { buildPlayResponseEmbed } from '../../../../../utils/music/nowPlayingEmbed'
-import { registerNowPlayingMessage } from '../../../../../handlers/player/nowPlayingDisplay'
+import {
+    isNowPlayingPanelRendered,
+    registerNowPlayingMessage,
+} from '../../../../../handlers/player/nowPlayingDisplay'
 import { buildStreamFailedEmbed } from '../../../../../handlers/player/streamFailureNotifier'
 import { resolveGuildQueue } from '../../../../../services/musicManagement/queueResolver'
 import {
@@ -190,7 +193,24 @@ type PlayContext = {
 }
 
 /** Written by the search callback while play() is still awaiting voice. */
-type EarlyState = { reply: EarlyReply | null; watch: PlayStartWatch | null }
+type EarlyState = {
+    reply: EarlyReply | null
+    watch: PlayStartWatch | null
+    /** The reply message the now-playing panel will take over, if any. */
+    panelMessageId?: string
+}
+
+/**
+ * The /play reply doubles as the now-playing panel. Once playerStart drew the
+ * panel there, a late "added to queue" edit would paint over it and leave the
+ * buttons under a stale card until the next track.
+ */
+function replyBecamePanel(guildId: string, early: EarlyState): boolean {
+    return Boolean(
+        early.panelMessageId &&
+        isNowPlayingPanelRendered(guildId, early.panelMessageId),
+    )
+}
 
 type GuildQueue = ReturnType<typeof resolveGuildQueue>['queue']
 
@@ -234,10 +254,11 @@ async function registerDeferredNowPlaying(
     interaction: ChatInputCommandInteraction,
     guildId: string,
     channelId: string,
-): Promise<void> {
+): Promise<string | undefined> {
     try {
         const deferredMsg = await interaction.fetchReply()
         registerNowPlayingMessage(guildId, deferredMsg.id, channelId)
+        return deferredMsg.id
     } catch (error) {
         // Non-fatal: playerStart sends its own message if this fails.
         // Logged because an empty catch made the double failure
@@ -303,6 +324,7 @@ function createEarlyReplier(
             else early.watch = openPlayStartWatch(guildId, found)
         }
         if (early.reply) return
+        if (replyBecamePanel(guildId, early)) return
         const queueNow = resolveGuildQueue(client, guildId).queue
         const queuePosition =
             hadQueueBeforePlay && queueNow ? queueNow.tracks.size + 1 : 0
@@ -459,7 +481,15 @@ async function completePlay(
         t,
     })
 
-    await sendFinalReply(interaction, early.reply, embed, track, queuePosition)
+    if (!replyBecamePanel(guildId, early)) {
+        await sendFinalReply(
+            interaction,
+            early.reply,
+            embed,
+            track,
+            queuePosition,
+        )
+    }
 
     // Fire-and-forget: each op is isolated inside runPostPlayBackgroundOps so a
     // single failure never silently skips the others (#1085).
@@ -497,7 +527,7 @@ async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
     const hadQueueBeforePlay = Boolean(resolveGuildQueue(client, guildId).queue)
 
     if (!hadQueueBeforePlay && interaction.channelId) {
-        await registerDeferredNowPlaying(
+        early.panelMessageId = await registerDeferredNowPlaying(
             interaction,
             guildId,
             interaction.channelId,

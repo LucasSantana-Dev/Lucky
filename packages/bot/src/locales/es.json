@@ -226,6 +226,24 @@
             "nothingPlaying": "No suena nada ahora. Usa `/play` para empezar.",
             "wrongChannel": "Usa /control en un canal de texto de este servidor.",
             "failed": "❌ No pude mover los controles. Inténtalo de nuevo en un momento."
+        },
+        "panel": {
+            "previous": "Atrás",
+            "pause": "Pausar",
+            "resume": "Reanudar",
+            "skip": "Saltar",
+            "stop": "Detener",
+            "shuffle": "Mezclar",
+            "queue": "Cola",
+            "loopOff": "Repetir",
+            "loopTrack": "Repitiendo la canción",
+            "loopQueue": "Repitiendo la cola",
+            "loopAutoplay": "Autoplay",
+            "paused": "En pausa",
+            "nextUp": "Siguiente: {{track}}",
+            "nextUpMore": "Siguiente: {{track}} (+{{count}} en cola)",
+            "nothingNext": "No hay nada en cola. Usa /play para añadir.",
+            "autoplayNext": "Siguiente: el autoplay elige una parecida"
         }
     }
 }
