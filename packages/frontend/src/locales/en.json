@@ -1184,6 +1184,11 @@
         "label": "Search for a song",
         "placeholder": "Search a song, artist or paste a link"
     },
+    "trackSuggestions": {
+        "label": "Suggested songs",
+        "loading": "Searching…",
+        "queued": "Added to queue: {{title}}"
+    },
     "serverWeek": {
         "noServerSelected": "No server selected",
         "selectServer": "Pick a server to see its week in music.",

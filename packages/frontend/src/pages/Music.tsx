@@ -34,8 +34,14 @@ import type { MusicActionKey } from '@/hooks/useMusicPlayer'
 export default function MusicPage() {
     const { t } = useTranslation()
     const { selectedGuild } = useGuildSelection()
-    const [searchParams] = useSearchParams()
+    const [searchParams, setSearchParams] = useSearchParams()
     const initialQuery = searchParams.get('q') ?? ''
+    const autoPlay = searchParams.get('play') === '1'
+    // A song picked in the header search plays once; drop the flag so a
+    // reload or going back does not queue it again.
+    const clearAutoPlay = useCallback(() => {
+        setSearchParams({}, { replace: true })
+    }, [setSearchParams])
     const guildId = selectedGuild?.id
     const player = useMusicPlayer(guildId)
     const controlsEnabled = player.isConnected && !player.isLoading
@@ -178,6 +184,8 @@ export default function MusicPage() {
                 <SearchBar
                     key={initialQuery}
                     initialQuery={initialQuery}
+                    autoPlay={autoPlay}
+                    onAutoPlayed={clearAutoPlay}
                     disabled={!controlsEnabled}
                     onPlay={async (q) => {
                         if (!controlsEnabled) {
