@@ -155,13 +155,6 @@ function Layout({ children }: LayoutProps) {
     const routeCopy = useRouteCopy(location.pathname)
     const mainRef = useRef<HTMLElement>(null)
 
-    // The tab names the page in view. Pages that set their own title only on
-    // mount (Admin) used to leave it behind after navigating away. Runs after
-    // the page's own effect, so the dashboard keeps one rule for every route.
-    useEffect(() => {
-        document.title = `${routeCopy.title} - Lucky`
-    }, [routeCopy.title])
-
     // A new page opens at its top. The shell scrolls in <main> on desktop and
     // the window on small screens, so both are reset on every route change.
     useEffect(() => {
