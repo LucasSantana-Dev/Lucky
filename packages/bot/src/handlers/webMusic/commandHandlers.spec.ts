@@ -33,6 +33,14 @@ jest.mock('@lucky/shared/utils', () => ({
     warnLog: jest.fn(),
 }))
 
+jest.mock('@lucky/shared/config', () => ({
+    ENVIRONMENT_CONFIG: { PLAYER: { CONNECTION_TIMEOUT: 30_000 } },
+}))
+
+jest.mock('../../services/musicManagement/queueLeaveOptions', () => ({
+    queueLeaveOptionsFor: jest.fn(async () => ({ leaveOnEnd: true })),
+}))
+
 jest.mock(
     '../../functions/music/commands/play/handlers/resolveProvider',
     () => ({
@@ -335,6 +343,7 @@ describe('handlePlay', () => {
         resolveGuildQueueMock.mockReturnValue({
             queue: {
                 addTrack,
+                channel: { id: 'vc-1' },
                 node: {
                     isPlaying: () => true,
                     isPaused: () => false,
@@ -360,6 +369,83 @@ describe('handlePlay', () => {
         jest.clearAllMocks()
         buildQueueStateMock.mockResolvedValue({ guildId: 'guild-1' })
         isHostedYoutubeEnabledMock.mockReturnValue(true)
+    })
+
+    function setupNoQueue(voiceChannel: unknown) {
+        const search = jest.fn(async () => found)
+        const play = jest.fn(async () => undefined)
+        resolveGuildQueueMock.mockReturnValue({ queue: null })
+        const member = { user: { id: 'u1', bot: false } }
+        const client = {
+            guilds: {
+                cache: {
+                    get: () => ({
+                        id: 'guild-1',
+                        channels: { cache: { get: () => undefined } },
+                        voiceStates: {
+                            cache: {
+                                get: () =>
+                                    voiceChannel
+                                        ? { channel: voiceChannel }
+                                        : undefined,
+                            },
+                        },
+                        members: { cache: { get: () => member } },
+                    }),
+                },
+            },
+            player: { search, play },
+        }
+        return { client, play }
+    }
+
+    it('joins the requester voice channel when nothing is playing', async () => {
+        const channel = {
+            members: new Map([['u1', { user: { bot: false }, id: 'u1' }]]),
+        }
+        const { client, play } = setupNoQueue(channel)
+
+        const result = await handlePlay(
+            client as any,
+            {
+                id: 'cmd-p',
+                guildId: 'guild-1',
+                userId: 'u1',
+                data: { query: 'daft punk' },
+            } as any,
+        )
+
+        expect(result.success).toBe(true)
+        expect(play).toHaveBeenCalledWith(
+            channel,
+            track,
+            expect.objectContaining({
+                nodeOptions: expect.objectContaining({
+                    selfDeaf: true,
+                    leaveOnEnd: true,
+                }),
+            }),
+        )
+    })
+
+    it('asks to join voice first when the requester is not in one', async () => {
+        const { client, play } = setupNoQueue(null)
+
+        const result = await handlePlay(
+            client as any,
+            {
+                id: 'cmd-p',
+                guildId: 'guild-1',
+                userId: 'u1',
+                data: { query: 'daft punk' },
+            } as any,
+        )
+
+        expect(result.success).toBe(false)
+        expect(result.error).toBe(
+            'Join a voice channel first, then press play.',
+        )
+        expect(play).not.toHaveBeenCalled()
     })
 
     it('keeps the AUTO search result when Spotify answers', async () => {

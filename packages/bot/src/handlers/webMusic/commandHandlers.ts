@@ -17,6 +17,10 @@ import {
 import { isUrl } from '../../functions/music/commands/play/queryUtils'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
 import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
+import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
+import { queueLeaveOptionsFor } from '../../services/musicManagement/queueLeaveOptions'
+import type { Guild, VoiceBasedChannel } from 'discord.js'
+import type { Track } from 'discord-player'
 
 type Result = MusicCommandResult
 
@@ -87,6 +91,44 @@ export async function handleGetState(
     return ok(cmd.id, cmd.guildId)
 }
 
+/** The channel picked in the dashboard, else the one the requester is in. */
+function dashboardVoiceChannel(
+    guild: Guild,
+    voiceChannelId: string | undefined,
+    userId: string,
+): VoiceBasedChannel | null {
+    if (voiceChannelId) {
+        const picked = guild.channels.cache.get(voiceChannelId)
+        return picked?.isVoiceBased() ? picked : null
+    }
+    return guild.voiceStates?.cache.get(userId)?.channel ?? null
+}
+
+async function startInVoiceChannel(
+    client: CustomClient,
+    guild: Guild,
+    channel: VoiceBasedChannel,
+    cmd: MusicCommand,
+    tracks: Track[],
+): Promise<void> {
+    const requestedBy = guild.members.cache.get(cmd.userId)?.user ?? null
+    const vcMemberIds = Array.from(channel.members.values())
+        .filter((m) => !m.user.bot)
+        .map((m) => m.id)
+    await client.player.play(channel, tracks[0], {
+        nodeOptions: {
+            metadata: { channel: null, requestedBy, vcMemberIds },
+            selfDeaf: true,
+            connectionTimeout: ENVIRONMENT_CONFIG.PLAYER.CONNECTION_TIMEOUT,
+            ...(await queueLeaveOptionsFor(guild.id)),
+        },
+        requestedBy: requestedBy ?? undefined,
+    })
+    if (tracks.length === 1) return
+    const queue = getQueue(client, guild.id)
+    for (const track of tracks.slice(1)) queue?.addTrack(track)
+}
+
 export async function handlePlay(
     client: CustomClient,
     cmd: MusicCommand,
@@ -114,18 +156,24 @@ export async function handlePlay(
         return fail(cmd.id, cmd.guildId, new AsmrBlockedError().message)
 
     const queue = getQueue(client, cmd.guildId)
-    if (!queue)
-        return fail(
-            cmd.id,
-            cmd.guildId,
-            'No active queue. Start playing from Discord first.',
-        )
-
     setReplenishSuppressed(cmd.guildId, 0)
-    for (const track of tracks) queue.addTrack(track)
-
-    if (!queue.node.isPlaying() && !queue.node.isPaused())
-        await queue.node.play()
+    if (queue?.channel) {
+        for (const track of tracks) queue.addTrack(track)
+        if (!queue.node.isPlaying() && !queue.node.isPaused())
+            await queue.node.play()
+    } else {
+        // Nothing playing (or a queue left without a voice connection after
+        // a restart): join the requester's voice channel and start there.
+        // This used to fail with "Start playing from Discord first".
+        const channel = dashboardVoiceChannel(guild, voiceChannelId, cmd.userId)
+        if (!channel)
+            return fail(
+                cmd.id,
+                cmd.guildId,
+                'Join a voice channel first, then press play.',
+            )
+        await startInVoiceChannel(client, guild, channel, cmd, tracks)
+    }
 
     const state = await buildQueueState(client, cmd.guildId)
     await musicControlService.publishState(state)
