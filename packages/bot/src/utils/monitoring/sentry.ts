@@ -129,6 +129,11 @@ export function addBreadcrumb(
     })
 }
 
+type CommandLocales = {
+    guildLocale?: string | null
+    userLocale?: string | null
+}
+
 /**
  * Monitor command execution
  */
@@ -136,14 +141,21 @@ export function monitorCommandExecution(
     commandName: string,
     userId: string,
     guildId?: string,
+    locales: CommandLocales = {},
 ): void {
     addBreadcrumb(`Command executed: ${commandName}`, 'command', 'info')
 
     // Activation telemetry (#2471): no userId, no command arguments — read in
     // aggregate (Grafana) as "commands per guild", never per user.
+    // The two locales say which languages to translate next: `guildLocale` is
+    // the server's Community language (what the bot replies in when nobody
+    // chose one), `userLocale` is the Discord client language of whoever ran
+    // the command. Neither identifies a person.
     telemetryLog('command_executed', {
         guildId: guildId ?? 'dm',
         command: commandName,
+        guildLocale: locales.guildLocale ?? undefined,
+        userLocale: locales.userLocale ?? undefined,
     })
 
     if (process.env.SENTRY_DSN && process.env.NODE_ENV !== 'development') {
