@@ -371,9 +371,17 @@ describe('handlePlay', () => {
         isHostedYoutubeEnabledMock.mockReturnValue(true)
     })
 
-    function setupNoQueue(voiceChannel: unknown) {
-        const search = jest.fn(async () => found)
-        const play = jest.fn(async () => undefined)
+    function setupNoQueue(
+        voiceChannel: unknown,
+        opts: { picked?: unknown; result?: unknown; queueAfter?: unknown } = {},
+    ) {
+        const search = jest.fn(async () => opts.result ?? found)
+        const play = jest.fn(async () => {
+            if (opts.queueAfter)
+                resolveGuildQueueMock.mockReturnValue({
+                    queue: opts.queueAfter,
+                })
+        })
         resolveGuildQueueMock.mockReturnValue({ queue: null })
         const member = { user: { id: 'u1', bot: false } }
         const client = {
@@ -381,7 +389,7 @@ describe('handlePlay', () => {
                 cache: {
                     get: () => ({
                         id: 'guild-1',
-                        channels: { cache: { get: () => undefined } },
+                        channels: { cache: { get: () => opts.picked } },
                         voiceStates: {
                             cache: {
                                 get: () =>
@@ -426,6 +434,98 @@ describe('handlePlay', () => {
                 }),
             }),
         )
+    })
+
+    it('starts an idle queue that still has its voice channel', async () => {
+        const { client, addTrack } = setup([found])
+        const nodePlay = jest.fn()
+        resolveGuildQueueMock.mockReturnValue({
+            queue: {
+                addTrack,
+                channel: { id: 'vc-1' },
+                node: {
+                    isPlaying: () => false,
+                    isPaused: () => false,
+                    play: nodePlay,
+                },
+            },
+        })
+
+        const result = await handlePlay(client as any, cmd('daft punk'))
+
+        expect(result.success).toBe(true)
+        expect(addTrack).toHaveBeenCalledWith(track)
+        expect(nodePlay).toHaveBeenCalled()
+    })
+
+    it('plays in the voice channel picked in the dashboard', async () => {
+        const picked = { isVoiceBased: () => true, members: new Map() }
+        const { client, play } = setupNoQueue(null, { picked })
+
+        const result = await handlePlay(
+            client as any,
+            {
+                id: 'cmd-p',
+                guildId: 'guild-1',
+                userId: 'u1',
+                data: { query: 'daft punk', voiceChannelId: 'vc-9' },
+            } as any,
+        )
+
+        expect(result.success).toBe(true)
+        expect(play).toHaveBeenCalledWith(picked, track, expect.anything())
+    })
+
+    it('refuses a picked channel that is not a voice channel', async () => {
+        const picked = { isVoiceBased: () => false }
+        const { client, play } = setupNoQueue(null, { picked })
+
+        const result = await handlePlay(
+            client as any,
+            {
+                id: 'cmd-p',
+                guildId: 'guild-1',
+                userId: 'u1',
+                data: { query: 'daft punk', voiceChannelId: 'txt-1' },
+            } as any,
+        )
+
+        expect(result.success).toBe(false)
+        expect(play).not.toHaveBeenCalled()
+    })
+
+    it('starts a playlist with its first track and queues the rest', async () => {
+        const second = { title: 'Second' }
+        const queued = jest.fn()
+        const { client, play } = setupNoQueue(
+            { members: new Map() },
+            {
+                result: { tracks: [track, second], playlist: { title: 'P' } },
+                queueAfter: {
+                    addTrack: queued,
+                    channel: { id: 'vc-1' },
+                    node: { isPlaying: () => true, isPaused: () => false },
+                },
+            },
+        )
+
+        const result = await handlePlay(
+            client as any,
+            {
+                id: 'cmd-p',
+                guildId: 'guild-1',
+                userId: 'u1',
+                data: { query: 'daft punk' },
+            } as any,
+        )
+
+        expect(result.success).toBe(true)
+        expect(play).toHaveBeenCalledWith(
+            expect.anything(),
+            track,
+            expect.anything(),
+        )
+        expect(queued).toHaveBeenCalledWith(second)
     })
 
     it('asks to join voice first when the requester is not in one', async () => {
