@@ -167,12 +167,10 @@ describe('Recap routes', () => {
     test('counts plays per hour since the week started', async () => {
         mockFindUnique.mockResolvedValue(null)
         let weekStart = 0
-        mockGetWeeklyRecap.mockImplementation(
-            async (_g: string, from: Date) => {
-                weekStart = from.getTime()
-                return WEEK
-            },
-        )
+        mockGetWeeklyRecap.mockImplementation(async (...args: unknown[]) => {
+            weekStart = (args[1] as Date).getTime()
+            return WEEK
+        })
         mockFindMany.mockImplementation(async () => [
             { playedAt: new Date(weekStart + 5 * 60 * 1000) },
             { playedAt: new Date(weekStart + 50 * 60 * 1000) },
@@ -225,8 +223,8 @@ describe('Recap routes', () => {
                   ]
                 : [],
         )
-        mockMemberDisplay.mockImplementation(async (_g: string, id: string) =>
-            id === '333333333333333333'
+        mockMemberDisplay.mockImplementation(async (...args: unknown[]) =>
+            args[1] === '333333333333333333'
                 ? { name: 'Luk', avatarUrl: 'https://cdn/a.png' }
                 : null,
         )
