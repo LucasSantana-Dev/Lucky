@@ -15,6 +15,7 @@ import { lastFmLinkService } from '@lucky/shared/services'
 import type { ChatInputCommandInteraction, ColorResolvable } from 'discord.js'
 import type { GuildQueue, Track } from 'discord-player'
 import type { QueueMetadata } from '../../../../types/QueueMetadata'
+import { translatorForInteraction } from '../../../../i18n/translatorForInteraction'
 
 function isAutoplayTrack(track: Track | null | undefined): boolean {
     return (track?.metadata as { isAutoplay?: boolean })?.isAutoplay === true
@@ -24,14 +25,15 @@ async function handleSkipAutoplayTrack(
     interaction: ChatInputCommandInteraction,
     queue: GuildQueue,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     if (queue.tracks.size === 0) {
         await interactionReply({
             interaction,
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Queue Empty',
-                        'No autoplay tracks to skip.',
+                        t('music.commands.autoplay.queueEmptyTitle'),
+                        t('music.commands.autoplay.nothingToSkip'),
                     ),
                 ],
                 ephemeral: true,
@@ -68,8 +70,8 @@ async function handleSkipAutoplayTrack(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'No Autoplay Tracks',
-                        'No autoplay tracks found in queue.',
+                        t('music.commands.autoplay.noTracksTitle'),
+                        t('music.commands.autoplay.noTracks'),
                     ),
                 ],
                 ephemeral: true,
@@ -86,8 +88,8 @@ async function handleSkipAutoplayTrack(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Replenish Failed',
-                        'Track skipped but the queue could not be replenished. Try `/autoplay skip` again or use `/play` to add tracks manually.',
+                        t('music.commands.autoplay.replenishFailedTitle'),
+                        t('music.commands.autoplay.skipReplenishFailed'),
                     ),
                 ],
                 ephemeral: true,
@@ -101,9 +103,8 @@ async function handleSkipAutoplayTrack(
         content: {
             embeds: [
                 createEmbed({
-                    title: '⏭️ Autoplay track skipped',
-                    description:
-                        'First autoplay track removed and queue replenished.',
+                    title: t('music.commands.autoplay.skippedTitle'),
+                    description: t('music.commands.autoplay.skipped'),
                     color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                     emoji: EMOJIS.AUTOPLAY,
                     timestamp: true,
@@ -118,6 +119,7 @@ async function handleClearAutoplayTracks(
     interaction: ChatInputCommandInteraction,
     queue: GuildQueue,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     const autoplayTracks: number[] = []
     for (let i = 0; i < queue.tracks.size; i++) {
         const track = queue.tracks.at(i)
@@ -132,8 +134,8 @@ async function handleClearAutoplayTracks(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'No Autoplay Tracks',
-                        'No autoplay tracks found in queue.',
+                        t('music.commands.autoplay.noTracksTitle'),
+                        t('music.commands.autoplay.noTracks'),
                     ),
                 ],
                 ephemeral: true,
@@ -157,8 +159,8 @@ async function handleClearAutoplayTracks(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Replenish Failed',
-                        'Autoplay tracks cleared but the queue could not be replenished. Use `/play` to add tracks manually.',
+                        t('music.commands.autoplay.replenishFailedTitle'),
+                        t('music.commands.autoplay.clearReplenishFailed'),
                     ),
                 ],
                 ephemeral: true,
@@ -172,8 +174,10 @@ async function handleClearAutoplayTracks(
         content: {
             embeds: [
                 createEmbed({
-                    title: '🗑️ Autoplay tracks cleared',
-                    description: `Removed ${autoplayTracks.length} autoplay tracks and replenished the queue.`,
+                    title: t('music.commands.autoplay.clearedTitle'),
+                    description: t('music.commands.autoplay.cleared', {
+                        count: autoplayTracks.length,
+                    }),
                     color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                     emoji: EMOJIS.AUTOPLAY,
                     timestamp: true,
@@ -188,6 +192,7 @@ async function handleAutoplayStatus(
     interaction: ChatInputCommandInteraction,
     queue: GuildQueue,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     const metadata = (queue.metadata as QueueMetadata) || {}
     const autoplayEnabled = queue.repeatMode === 2
 
@@ -201,13 +206,18 @@ async function handleAutoplayStatus(
 
     const fields: Array<{ name: string; value: string; inline: boolean }> = [
         {
-            name: '🎵 Status',
-            value: autoplayEnabled ? `${EMOJIS.AUTOPLAY} Enabled` : 'Disabled',
+            name: t('music.commands.autoplay.statusField'),
+            value: autoplayEnabled
+                ? `${EMOJIS.AUTOPLAY} ${t('music.commands.autoplay.enabled')}`
+                : t('music.commands.autoplay.disabled'),
             inline: true,
         },
         {
-            name: '📊 Queue',
-            value: `${autoplayCount} / ${queue.tracks.size} tracks`,
+            name: t('music.commands.autoplay.queueField'),
+            value: t('music.commands.autoplay.queueCount', {
+                count: autoplayCount,
+                total: queue.tracks.size,
+            }),
             inline: true,
         },
     ]
@@ -224,8 +234,10 @@ async function handleAutoplayStatus(
             const linkedCount = linkedUsers.filter((id) => id !== null).length
             if (linkedCount > 1) {
                 fields.push({
-                    name: '🎭 Blend',
-                    value: `Mixing taste for ${linkedCount} users`,
+                    name: t('music.commands.autoplay.blendField'),
+                    value: t('music.commands.autoplay.blend', {
+                        count: linkedCount,
+                    }),
                     inline: false,
                 })
             }
@@ -239,7 +251,7 @@ async function handleAutoplayStatus(
         content: {
             embeds: [
                 createEmbed({
-                    title: '📻 Autoplay Status',
+                    title: t('music.commands.autoplay.statusTitle'),
                     fields,
                     color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                     emoji: EMOJIS.AUTOPLAY,
