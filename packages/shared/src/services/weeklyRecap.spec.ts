@@ -96,6 +96,30 @@ describe('getWeeklyRecap (#2678)', () => {
         }
     })
 
+    it('leaves autoplay picks out of the top lists when asked', async () => {
+        mockAggregate.mockResolvedValue({
+            _count: { _all: 0 },
+            _sum: { playDuration: null },
+        })
+        mockCount.mockResolvedValue(0)
+        mockGroupBy.mockResolvedValue([])
+
+        await getWeeklyRecap(GUILD, FROM, TO, undefined, 5, {
+            requestedOnly: true,
+        })
+
+        for (const call of mockGroupBy.mock.calls) {
+            expect(call[0].where).toMatchObject({
+                skipped: false,
+                isAutoplay: false,
+            })
+        }
+        // Totals still count every play.
+        expect(mockAggregate.mock.calls[0][0].where).not.toHaveProperty(
+            'isAutoplay',
+        )
+    })
+
     it('ranks the top lists by plays that were not skipped (#2690)', async () => {
         mockAggregate.mockResolvedValue({
             _count: { _all: 0 },
