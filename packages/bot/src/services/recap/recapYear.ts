@@ -1,8 +1,11 @@
 import {
     ActionRowBuilder,
+    AttachmentBuilder,
     ButtonBuilder,
     ButtonStyle,
+    MessageFlags,
     escapeMarkdown,
+    type ButtonInteraction,
 } from 'discord.js'
 import { EmbedBuilder } from '@discordjs/builders'
 import type { TFunction } from 'i18next'
@@ -12,6 +15,10 @@ import { RECAP_OFF_BUTTON_ID } from '../../functions/music/recapOffButton'
 
 /** The yearly mix button; its handler lives with the weekly mix. */
 export const RECAP_YEAR_MIX_BUTTON_ID = 'recap_year_mix'
+/** "How we count": an ephemeral note on what the numbers mean. */
+export const RECAP_YEAR_HOW_BUTTON_ID = 'recap_year_how'
+export const YEAR_HERO_FILE = 'retrospectiva.jpg'
+export const YEAR_GRID_FILE = 'retrospectiva-top.jpg'
 /** Below this many plays over the year the retrospective is not posted. */
 export const YEAR_RECAP_MIN_PLAYS = 20
 
@@ -149,12 +156,83 @@ export function buildYearMixButton(t: TFunction): ButtonBuilder {
         .setStyle(ButtonStyle.Primary)
 }
 
+/**
+ * The retrospective message. With the story card, the first embed carries
+ * the title, the period and the card, and the second the top tracks grid;
+ * the numbers live in the images. Without it, the full text embed.
+ */
+export function buildYearRecapMessage(
+    recap: YearRecapPayload,
+    t: TFunction,
+    cards: { hero: Buffer | null; grid: Buffer | null },
+): {
+    embeds: EmbedBuilder[]
+    files: AttachmentBuilder[]
+    components: Array<ActionRowBuilder<ButtonBuilder>>
+} {
+    const components = [buildYearRecapRow(t)]
+    if (!cards.hero) {
+        return {
+            embeds: [buildYearRecapEmbed(recap, t)],
+            files: [],
+            components,
+        }
+    }
+    const full = buildYearRecapEmbed(recap, t)
+    const { title, description, footer } = full.toJSON()
+    const head = new EmbedBuilder()
+        .setColor(COLOR.LUCKY_PURPLE)
+        .setTitle(title ?? null)
+        .setDescription(description ?? null)
+        .setImage(`attachment://${YEAR_HERO_FILE}`)
+    const files = [
+        new AttachmentBuilder(cards.hero, {
+            name: YEAR_HERO_FILE,
+            description: t('music.recap.yearCardAlt', { year: recap.year }),
+        }),
+    ]
+    const embeds = [head]
+    if (cards.grid) {
+        embeds.push(
+            new EmbedBuilder()
+                .setColor(COLOR.LUCKY_PURPLE)
+                .setImage(`attachment://${YEAR_GRID_FILE}`),
+        )
+        files.push(
+            new AttachmentBuilder(cards.grid, {
+                name: YEAR_GRID_FILE,
+                description: t('music.recap.yearGridAlt', { year: recap.year }),
+            }),
+        )
+    }
+    // The off hint goes under the last image.
+    if (footer) embeds[embeds.length - 1].setFooter({ text: footer.text })
+    return { embeds, files, components }
+}
+
+/** Replies only to whoever clicked: what the numbers count and from when. */
+export async function handleYearHowButton(
+    interaction: ButtonInteraction,
+    t: TFunction,
+): Promise<void> {
+    await interaction.reply({
+        content: t('music.recap.yearHow'),
+        flags: MessageFlags.Ephemeral,
+        allowedMentions: { parse: [] },
+    })
+}
+
 /** The year's mix and the off button, like every recap post (#2738). */
 export function buildYearRecapRow(
     t: TFunction,
 ): ActionRowBuilder<ButtonBuilder> {
     return new ActionRowBuilder<ButtonBuilder>().addComponents(
         buildYearMixButton(t),
+        new ButtonBuilder()
+            .setCustomId(RECAP_YEAR_HOW_BUTTON_ID)
+            .setLabel(t('music.recap.yearHowButton'))
+            .setEmoji('🔎')
+            .setStyle(ButtonStyle.Secondary),
         new ButtonBuilder()
             .setCustomId(RECAP_OFF_BUTTON_ID)
             .setLabel(t('music.recap.offButton'))

@@ -826,15 +826,15 @@ describe('RecapScheduler (#2678)', () => {
 })
 
 describe('RecapScheduler yearly retrospective', () => {
-    const DEC_NOW = new Date('2026-12-06T18:20:00.000Z')
-    const DEC_BOUNDARY = new Date('2026-12-06T18:00:00.000Z')
+    const DEC_NOW = new Date('2026-12-13T18:20:00.000Z')
+    const DEC_BOUNDARY = new Date('2026-12-13T18:00:00.000Z')
 
     function year(plays: number) {
         return {
             year: 2026,
             guildId: 'g-1',
             from: '2026-11-01T18:00:00.000Z',
-            to: '2026-12-06T18:00:00.000Z',
+            to: '2026-12-13T18:00:00.000Z',
             weeks: 5,
             plays,
             skips: 0,
@@ -886,7 +886,7 @@ describe('RecapScheduler yearly retrospective', () => {
         expect(message.embeds[0].toJSON().title).toContain(
             'music.recap.yearTitle',
         )
-        expect(message.files).toBeUndefined()
+        expect(message.files).toEqual([])
         expect(infoLogMock).toHaveBeenCalledWith(
             expect.objectContaining({ message: 'recap: year posted' }),
         )

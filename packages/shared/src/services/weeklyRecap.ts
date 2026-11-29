@@ -218,7 +218,10 @@ export async function getRecapCardTracks(
     from: Date,
     to: Date,
     identity?: RecapIdentity,
+    /** Tracks returned: 25 for the weekly grid, more to find covers. */
+    limit: number = CARD_TOP_N,
 ): Promise<RecapCardTrack[]> {
+    limit = Math.max(1, Math.floor(limit))
     const prisma = getPrismaClient()
     const where = { guildId, playedAt: { gte: from, lt: to } }
 
@@ -231,13 +234,13 @@ export async function getRecapCardTracks(
             { title: 'asc' },
             { author: 'asc' },
         ],
-        take: groupTake(identity, CARD_TOP_N),
+        take: groupTake(identity, limit),
     })
     if (rows.length === 0) return []
 
     // Without an identity each raw row is its own entry, as before.
     const tracks = identity
-        ? mergeTracks(rows, identity, CARD_TOP_N)
+        ? mergeTracks(rows, identity, limit)
         : rows.map((row) => ({
               label: { title: row.title, author: row.author },
               plays: row._count._all,

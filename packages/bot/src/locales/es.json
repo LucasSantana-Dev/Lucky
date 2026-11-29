@@ -149,7 +149,41 @@
             "yearTopTracksName": "Canciones del año",
             "yearTopArtistsName": "Artistas del año",
             "yearMixButton": "Reproducir el mix del año",
-            "yearNotEnough": "Todavía no hay música suficiente para la retrospectiva de {{year}}. Reproduce más con `/play` y vuelve a intentarlo luego."
+            "yearNotEnough": "Todavía no hay música suficiente para la retrospectiva de {{year}}. Reproduce más con `/play` y vuelve a intentarlo luego.",
+            "yearCardHeading": "RETROSPECTIVA {{year}}",
+            "yearGridHeading": "TOP {{year}} DEL SERVIDOR",
+            "yearCardAlt": "Retrospectiva {{year}}: horas escuchadas, la canción más sonada y los artistas del año",
+            "yearGridAlt": "Retrospectiva {{year}}: collage de las canciones más pedidas del año",
+            "yearHeroHoursLabel": "DE MÚSICA JUNTOS",
+            "yearHeroPlaysLabel": "CANCIONES",
+            "yearHeroRequestedLabel": "PEDIDAS POR USTEDES",
+            "yearHeroTopLabel": "LA MÁS PEDIDA DEL SERVIDOR",
+            "yearHeroTimesLabel": "veces",
+            "yearHeroArtistsLabel": "ARTISTAS DEL AÑO",
+            "yearHowButton": "Cómo contamos",
+            "yearHow": "🔎 **Cómo se cuenta la retrospectiva**\n• Cubre lo que sonó en el servidor desde que Lucky empezó a guardar el historial semanal (noviembre de 2026), no el año entero.\n• Los rankings cuentan solo las canciones pedidas. El autoplay cuenta en las horas y el total, no en el top.\n• Cada semana guarda sus 50 más sonadas, así que los números fuera del top pueden ser un poco mayores.\n• Nada aquí dice quién pidió qué: es la retrospectiva del servidor, no de cada persona.",
+            "yearPersona": {
+                "loyal": {
+                    "title": "Servidor fiel",
+                    "line": "{{artist}} fue el {{percent}}% de lo que pidieron."
+                },
+                "autoplay": {
+                    "title": "Que elija Lucky",
+                    "line": "El {{percent}}% de las canciones vino del autoplay."
+                },
+                "picky": {
+                    "title": "Servidor exigente",
+                    "line": "Una de cada {{every}} canciones se saltó hasta dar con la correcta."
+                },
+                "dj": {
+                    "title": "Servidor DJ",
+                    "line": "El {{percent}}% de las canciones se pidió a mano."
+                },
+                "eclectic": {
+                    "title": "Servidor ecléctico",
+                    "line": "Al menos {{count}} artistas distintos sonaron aquí."
+                }
+            }
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 activado. Me quedaré en el canal de voz cuando la cola termine o todos se vayan, y pausaré mientras el canal esté vacío.",

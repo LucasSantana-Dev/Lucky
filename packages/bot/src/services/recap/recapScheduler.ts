@@ -26,11 +26,8 @@ import {
     recapWindow,
     yearRecapDue,
 } from './recapWindow'
-import {
-    buildYearRecapEmbed,
-    buildYearRecapRow,
-    YEAR_RECAP_MIN_PLAYS,
-} from './recapYear'
+import { buildYearRecapMessage, YEAR_RECAP_MIN_PLAYS } from './recapYear'
+import { renderYearCards } from './recapYearCards'
 import { buildComebackEmbed, buildComebackRow } from './recapComeback'
 import {
     claimRecapComeback,
@@ -306,6 +303,7 @@ export class RecapScheduler extends IntervalScheduler {
         boundary: Date,
         week: RecapPayload,
         claimedAt: Date,
+        canAttach: boolean,
     ): Promise<RecapOutcome | null> {
         const year = yearRecapDue(boundary)
         if (year === null) return null
@@ -324,9 +322,12 @@ export class RecapScheduler extends IntervalScheduler {
             claimed = await claimRecapYear(guildId, channelId, year)
             if (!claimed) return null
             const t = await translatorForInteraction({ guildId, guild })
+            // Cards need Attach Files; without it the post is text only.
+            const cards = canAttach
+                ? await renderYearCards(recap, t, this.clock())
+                : { hero: null, grid: null }
             await channel.send({
-                embeds: [buildYearRecapEmbed(recap, t)],
-                components: [buildYearRecapRow(t)],
+                ...buildYearRecapMessage(recap, t, cards),
                 allowedMentions: { parse: [] },
             })
             infoLog({
@@ -408,6 +409,7 @@ export class RecapScheduler extends IntervalScheduler {
                 boundary,
                 recap,
                 claimedAt,
+                target.canAttach,
             )
             if (yearOutcome) return yearOutcome
             if (recap.plays < RECAP_MIN_PLAYS) {

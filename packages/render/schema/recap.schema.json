@@ -16,6 +16,25 @@
     "guildId": {
       "type": "string"
     },
+    "heading": {
+      "description": "Optional label over the wordmark, such as the yearly retrospective's\ntitle. Absent, the card reads WEEKLY RECAP.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "hero": {
+      "description": "Optional story card: when set, the card is the yearly retrospective's\nmain slide (big number, #1 song with its cover, persona, top artists)\ninstead of the cover grid. The #1 song is `topTracks[0]`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeroCard"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "listenedSeconds": {
       "type": "integer",
       "format": "uint64",
@@ -72,6 +91,67 @@
     "topArtists"
   ],
   "$defs": {
+    "HeroCard": {
+      "description": "Text of the story card, already localized by the bot.",
+      "type": "object",
+      "properties": {
+        "artistsLabel": {
+          "type": "string"
+        },
+        "bigLabel": {
+          "type": "string"
+        },
+        "bigValue": {
+          "description": "The headline number, such as \"132H\".",
+          "type": "string"
+        },
+        "personaLine": {
+          "type": "string"
+        },
+        "personaTitle": {
+          "type": "string"
+        },
+        "playsLabel": {
+          "type": "string"
+        },
+        "sideStats": {
+          "description": "Up to two smaller numbers beside the headline one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HeroStat"
+          }
+        },
+        "topLabel": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "bigValue",
+        "bigLabel",
+        "topLabel",
+        "playsLabel",
+        "personaTitle",
+        "personaLine",
+        "artistsLabel"
+      ]
+    },
+    "HeroStat": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "label"
+      ]
+    },
     "TopArtist": {
       "type": "object",
       "properties": {
