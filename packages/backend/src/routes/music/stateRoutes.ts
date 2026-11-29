@@ -51,10 +51,10 @@ export function setupStateRoutes(app: Express): void {
             }
             req.on('close', cleanup)
 
-            const send = (payload: unknown): boolean => {
+            const writeChunk = (chunk: string): boolean => {
                 if (closed || res.writableEnded || res.destroyed) return false
                 try {
-                    res.write(`data: ${JSON.stringify(payload)}\n\n`)
+                    res.write(chunk)
                     return true
                 } catch {
                     // NOSONAR: client went away mid-write; release everything now.
@@ -63,12 +63,20 @@ export function setupStateRoutes(app: Express): void {
                 }
             }
 
+            const send = (payload: unknown): boolean =>
+                writeChunk(`data: ${JSON.stringify(payload)}\n\n`)
+
             res.writeHead(200, {
                 'Content-Type': 'text/event-stream',
                 'Cache-Control': 'no-cache',
                 Connection: 'keep-alive',
                 'X-Accel-Buffering': 'no',
             })
+            // Node holds the headers until the first body write, and with
+            // nothing playing there is no state to send, so the browser would
+            // only see the stream open on the first heartbeat (30s later) and
+            // show "reconnecting" until then. An SSE comment opens it now.
+            if (!writeChunk(': connected\n\n')) return
 
             let currentState: QueueState | null
             try {

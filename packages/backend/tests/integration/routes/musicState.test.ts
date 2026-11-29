@@ -215,7 +215,8 @@ describe('Music State Routes', () => {
                         )
                         res.on('data', (chunk: Buffer) => {
                             chunks.push(chunk.toString())
-                            req.destroy()
+                            // The stream opens with a comment; wait for state.
+                            if (chunks.join('').includes('data:')) req.destroy()
                         })
                     },
                 )

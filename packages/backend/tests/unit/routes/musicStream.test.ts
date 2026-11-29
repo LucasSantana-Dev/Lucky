@@ -109,7 +109,18 @@ describe('music stream route lifecycle', () => {
         expect(sseClients.get(GUILD_ID)?.size ?? 0).toBe(0)
         expect(sseStreamCounts.has(`user-1:${GUILD_ID}`)).toBe(false)
         jest.advanceTimersByTime(120_000)
-        expect(res.write).not.toHaveBeenCalled()
+        // Only the opening comment, never a heartbeat or state after close.
+        expect(res.write).toHaveBeenCalledTimes(1)
+        expect(res.write).toHaveBeenCalledWith(': connected\n\n')
+    })
+
+    test('opens the stream right away when nothing is playing', async () => {
+        mockGetState.mockResolvedValue(null)
+        const res = makeRes()
+        await handler(makeReq(), res)
+
+        expect(res.write).toHaveBeenCalledTimes(1)
+        expect(res.write).toHaveBeenCalledWith(': connected\n\n')
     })
 
     test('a failed state lookup ends the stream and frees the slot', async () => {
