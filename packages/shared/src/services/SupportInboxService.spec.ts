@@ -49,7 +49,7 @@ const report = {
 const feedback = {
     id: 'fb1',
     createdAt: new Date('2026-11-28T10:00:00Z'),
-    guildId: '506449193762684958',
+    guildId: 'guild-draaxus',
     category: 'bug',
     text: '/queue broken',
     context: { command: 'queue' },
@@ -80,7 +80,7 @@ describe('SupportInboxService', () => {
             reports: [report],
             feedback: [feedback],
             help: [help],
-            guilds: [{ discordId: '506449193762684958', name: 'Draaxus Hub' }],
+            guilds: [{ discordId: 'guild-draaxus', name: 'Draaxus Hub' }],
         })
 
         const items = await service.list()
@@ -103,7 +103,7 @@ describe('SupportInboxService', () => {
             status: 'fixed',
         })
         expect(items[2]).toMatchObject({ hasImage: true, status: 'triaged' })
-        expect(JSON.stringify(items[1])).not.toContain('506449193762684958')
+        expect(JSON.stringify(items[1])).not.toContain('guild-draaxus')
     })
 
     it('filters by source', async () => {
