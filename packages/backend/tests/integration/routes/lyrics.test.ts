@@ -63,7 +63,7 @@ describe('Lyrics Routes', () => {
             )
         })
 
-        test('should search with title only', async () => {
+        test('should return 404 when no lyrics are found', async () => {
             authed()
             mockSearchLyrics.mockResolvedValue({
                 error: 'NOT_FOUND',
@@ -74,7 +74,7 @@ describe('Lyrics Routes', () => {
                 .get('/api/lyrics?title=Unknown+Song')
                 .set('Cookie', ['sessionId=valid_session_id'])
 
-            expect(res.status).toBe(200)
+            expect(res.status).toBe(404)
             expect(res.body.error).toBe('NOT_FOUND')
             expect(mockSearchLyrics).toHaveBeenCalledWith(
                 'Unknown Song',

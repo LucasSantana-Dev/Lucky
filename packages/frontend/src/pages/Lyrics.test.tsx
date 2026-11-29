@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import LyricsPage from './Lyrics'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { api } from '@/services/api'
+import { ApiError } from '@/services/ApiError'
 
 vi.mock('@/hooks/useGuildSelection')
 vi.mock('@/services/api')
@@ -162,6 +163,48 @@ describe('LyricsPage', () => {
             expect(screen.getByText('No lyrics found')).toBeInTheDocument()
         })
     })
+
+    test.each([
+        [
+            'a 404',
+            () =>
+                vi
+                    .mocked(api.lyrics.search)
+                    .mockRejectedValue(new ApiError(404, 'NOT_FOUND')),
+        ],
+        [
+            'an error body',
+            () =>
+                vi.mocked(api.lyrics.search).mockResolvedValue({
+                    data: { error: 'NOT_FOUND', message: 'nope' },
+                } as any),
+        ],
+    ])(
+        'shows no lyrics found, not an empty card, on %s',
+        async (_, arrange) => {
+            const user = userEvent.setup()
+            vi.mocked(useGuildSelection).mockReturnValue({
+                selectedGuild: mockGuild,
+            } as any)
+            arrange()
+
+            render(
+                <MemoryRouter>
+                    <LyricsPage />
+                </MemoryRouter>,
+            )
+
+            await user.type(screen.getByLabelText(/Song Title/), 'Saint Pablo')
+            await user.click(screen.getByRole('button', { name: /Search/ }))
+
+            await waitFor(() => {
+                expect(screen.getByText('No lyrics found')).toBeInTheDocument()
+            })
+            expect(
+                screen.queryByText('Failed to fetch lyrics. Please try again.'),
+            ).not.toBeInTheDocument()
+        },
+    )
 
     test('shows loading state during search', async () => {
         vi.mocked(useGuildSelection).mockReturnValue({
