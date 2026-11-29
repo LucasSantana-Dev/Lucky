@@ -16,7 +16,9 @@ interface LanguageSwitcherProps {
 }
 
 function resolveLanguage(language: string): SupportedLanguage {
-    if (language.toLowerCase().startsWith('pt')) return 'pt-BR'
+    const lower = language.toLowerCase()
+    if (lower.startsWith('pt')) return 'pt-BR'
+    if (lower.startsWith('es')) return 'es'
     return 'en'
 }
 

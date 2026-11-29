@@ -45,7 +45,8 @@
     },
     "languages": {
         "en": "English",
-        "pt-BR": "Português (Brasil)"
+        "pt-BR": "Português (Brasil)",
+        "es": "Español"
     },
     "modules": {
         "overview": "visão geral",
