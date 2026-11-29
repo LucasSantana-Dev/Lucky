@@ -32,10 +32,10 @@ function mockFeatures(overrides: any = {}) {
 }
 
 function mockFeaturesStore(overrides: any = {}) {
-    vi.mocked(useFeaturesStore).mockImplementation((selector?: any) => {
-        const state = { features: [], ...overrides }
-        return typeof selector === 'function' ? selector(state) : state
-    })
+    const state = { features: [], ...overrides }
+    vi.mocked(useFeaturesStore).mockImplementation((selector?: any) =>
+        typeof selector === 'function' ? selector(state) : state,
+    )
 }
 
 describe('FeaturesPage', () => {
@@ -69,7 +69,11 @@ describe('FeaturesPage', () => {
     test('renders available features list', () => {
         mockFeaturesStore({
             features: [
-                { name: 'MUSIC_RECOMMENDATIONS', description: 'Music recs', isGlobal: false },
+                {
+                    name: 'MUSIC_RECOMMENDATIONS',
+                    description: 'Music recs',
+                    isGlobal: false,
+                },
             ],
         })
         mockFeatures({ globalToggles: { MUSIC_RECOMMENDATIONS: true } })
@@ -99,9 +103,13 @@ describe('FeaturesPage', () => {
             </MemoryRouter>,
         )
 
-        expect(screen.getByText('Unable to load feature data')).toBeInTheDocument()
+        expect(
+            screen.getByText('Unable to load feature data'),
+        ).toBeInTheDocument()
         expect(screen.getByText('Discord API unavailable')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Retry' }),
+        ).toBeInTheDocument()
     })
 
     test('triggers retry action from error state', async () => {

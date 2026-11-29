@@ -47,12 +47,12 @@ const row = {
 }
 
 function mockAuth(isDeveloper: boolean, isAuthenticated = true) {
-    vi.mocked(useAuthStore).mockImplementation((selector?: unknown) => {
-        const state = { isDeveloper, isAuthenticated }
-        return typeof selector === 'function'
+    const state = { isDeveloper, isAuthenticated }
+    vi.mocked(useAuthStore).mockImplementation((selector?: unknown) =>
+        typeof selector === 'function'
             ? (selector as (s: typeof state) => unknown)(state)
-            : state
-    })
+            : state,
+    )
 }
 
 beforeEach(() => {
