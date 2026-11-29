@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.86.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.85.0...v2.86.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** compare the weekly recap with last week and add /recap preview and status ([#3418](https://github.com/LucasSantana-Dev/Lucky/issues/3418)) ([fb5391c](https://github.com/LucasSantana-Dev/Lucky/commit/fb5391c29bf88fd05bc5f5352349a05bcf9f7845))
+* **bot:** log server and user locales on commands and joins ([#3414](https://github.com/LucasSantana-Dev/Lucky/issues/3414)) ([3660450](https://github.com/LucasSantana-Dev/Lucky/commit/3660450b99a46c4576139ad548012146ce01c659))
+* **bot:** reply in Portuguese and Spanish on 13 more public commands ([#3417](https://github.com/LucasSantana-Dev/Lucky/issues/3417)) ([00a06d0](https://github.com/LucasSantana-Dev/Lucky/commit/00a06d0f6c487ac788dc9f1da11b41791500b1aa))
+* **bot:** reply in Portuguese and Spanish on every /autoplay subcommand ([#3420](https://github.com/LucasSantana-Dev/Lucky/issues/3420)) ([e40b365](https://github.com/LucasSantana-Dev/Lucky/commit/e40b365ece1ef63d31767ee37cb00ec12690dac5))
+* **bot:** show the command picker in Portuguese and Spanish ([#3415](https://github.com/LucasSantana-Dev/Lucky/issues/3415)) ([6f135df](https://github.com/LucasSantana-Dev/Lucky/commit/6f135dfdad5edfff8d40fbdfa0c41d738e17465b))
+* **bot:** translate /recap preview and status in the command picker ([#3419](https://github.com/LucasSantana-Dev/Lucky/issues/3419)) ([76d67ca](https://github.com/LucasSantana-Dev/Lucky/commit/76d67ca8f0a1ca2de5327bc635f61dcaf8e52ca0))
+
 ## [2.85.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.84.0...v2.85.0) (2026-11-29)
 
 
