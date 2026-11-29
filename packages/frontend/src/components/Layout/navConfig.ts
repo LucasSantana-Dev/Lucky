@@ -1,4 +1,5 @@
 import {
+    CalendarDays,
     GitBranch,
     Heart,
     History,
@@ -50,6 +51,12 @@ export const navSections: NavSection[] = [
                 path: '/music',
                 labelKey: 'sidebar.nav.nowPlaying',
                 icon: Radio,
+                module: 'music',
+            },
+            {
+                path: '/music/week',
+                labelKey: 'sidebar.nav.thisWeek',
+                icon: CalendarDays,
                 module: 'music',
             },
             {

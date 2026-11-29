@@ -134,6 +134,25 @@ apiClient.interceptors.response.use(
     },
 )
 
+/** GET /guilds/:id/music/recap: the weekly recap and the week so far. */
+export interface GuildRecap {
+    channelId: string | null
+    lastPostedAt: string | null
+    nextPostAt: string | null
+    yearPostedFor: number | null
+    stayConnected: boolean
+    week: {
+        from: string
+        to: string
+        /** When the week in progress closes (Sunday 18:00 UTC). */
+        closesAt: string
+        plays: number
+        listenedSeconds: number
+        topTracks: Array<{ title: string; author: string; plays: number }>
+        topArtists: Array<{ name: string; plays: number }>
+    }
+}
+
 export const api = {
     stats: {
         getPublic: () =>
@@ -425,6 +444,11 @@ export const api = {
             }>('/spotify/status'),
         unlink: () => apiClient.delete<{ success: boolean }>('/spotify/unlink'),
         getConnectUrl: () => `${NORMALIZED_API_BASE}/spotify/connect`,
+    },
+
+    recap: {
+        get: (guildId: string) =>
+            apiClient.get<GuildRecap>(`/guilds/${guildId}/music/recap`),
     },
 
     lyrics: {

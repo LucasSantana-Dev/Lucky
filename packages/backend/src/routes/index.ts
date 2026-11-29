@@ -8,6 +8,7 @@ import { setupLastFmRoutes } from './lastfm'
 import { setupSpotifyRoutes } from './spotify'
 import { setupGuildSettingsRoutes } from './guildSettings'
 import { setupTrackHistoryRoutes } from './trackHistory'
+import { setupRecapRoutes } from './recap'
 import { setupRecommendationsRoutes } from './recommendations'
 import { setupTwitchRoutes } from './twitch'
 import { setupLyricsRoutes } from './lyrics'
@@ -98,6 +99,7 @@ const routeSetups = [
     setupSpotifyRoutes,
     setupGuildSettingsRoutes,
     setupTrackHistoryRoutes,
+    setupRecapRoutes,
     setupRecommendationsRoutes,
     setupTwitchRoutes,
     setupLyricsRoutes,

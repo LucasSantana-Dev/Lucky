@@ -109,7 +109,8 @@
             "roles": "Funções",
             "roleGroups": "Grupos de cargos",
             "nowPlaying": "Tocando agora",
-            "spotify": "Spotify"
+            "spotify": "Spotify",
+            "thisWeek": "Esta semana"
         }
     },
     "layout": {
@@ -201,6 +202,10 @@
             "roleGroups": {
                 "title": "Grupos de cargos",
                 "subtitle": "Crie e gerencie coleções de cargos estilizados."
+            },
+            "serverWeek": {
+                "title": "Esta semana",
+                "subtitle": "O que o servidor ouviu na semana, o recap semanal e o 24/7."
             }
         }
     },
@@ -1159,5 +1164,35 @@
     "headerSearch": {
         "label": "Buscar uma música",
         "placeholder": "Busque música, artista ou cole um link"
+    },
+    "serverWeek": {
+        "noServerSelected": "Nenhum servidor selecionado",
+        "selectServer": "Escolha um servidor para ver a semana dele em música.",
+        "failedToLoad": "Não deu para carregar a semana. Tente de novo daqui a pouco.",
+        "retry": "Tentar de novo",
+        "weekTitle": "A semana até agora",
+        "weekRange": "Desde {{from}}. A semana fecha {{to}}.",
+        "plays": "Músicas tocadas",
+        "listened": "Tempo ouvido",
+        "topArtists": "Artistas mais tocados",
+        "topTracks": "Músicas mais tocadas",
+        "playsCount_one": "{{count}} vez",
+        "playsCount_other": "{{count}} vezes",
+        "emptyWeek": "Nada tocou ainda nesta semana. Comece com /play e aparece aqui.",
+        "recapTitle": "Recap semanal",
+        "recapOn": "Ligado",
+        "recapOff": "Desligado",
+        "recapPostsIn": "Sai em {{channel}}",
+        "recapChannelFallback": "no canal escolhido",
+        "recapNext": "Próximo recap: {{date}}",
+        "recapLast": "Último: {{date}}",
+        "recapOffHint": "O recap posta um resumo da semana todo domingo. Ligue com /recap channel no Discord.",
+        "recapOnHint": "Troque o canal com /recap channel, veja uma prévia com /recap preview ou desligue com /recap off.",
+        "yearTitle": "Seu ano em música",
+        "yearHint": "A retrospectiva do ano chega junto com um recap de domingo a partir de 13 de dezembro. Dá para ver a qualquer hora com /recap year.",
+        "yearPosted": "A retrospectiva de {{year}} já foi postada.",
+        "stayTitle": "Modo 24/7",
+        "stayOnHint": "O Lucky fica no canal de voz quando a fila acaba ou todo mundo sai. Desligue com /247 enabled:false.",
+        "stayOffHint": "O Lucky sai do canal de voz quando a fila acaba ou o canal esvazia. Para ele ficar na call, use /247 enabled:true."
     }
 }

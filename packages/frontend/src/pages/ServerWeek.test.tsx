@@ -1,0 +1,138 @@
+import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import ServerWeekPage from './ServerWeek'
+import { api, type GuildRecap } from '@/services/api'
+import { useGuildSelection } from '@/hooks/useGuildSelection'
+import type { Guild } from '@/types'
+
+vi.mock('@/services/api')
+vi.mock('@/hooks/useGuildSelection')
+
+const guild: Guild = {
+    id: '987654321',
+    name: 'Test Server',
+    icon: null,
+    owner: true,
+    permissions: '8',
+    features: [],
+    botAdded: true,
+}
+
+const baseRecap: GuildRecap = {
+    channelId: '555',
+    lastPostedAt: '2026-11-22T18:00:05.000Z',
+    nextPostAt: '2026-12-06T18:00:00.000Z',
+    yearPostedFor: null,
+    stayConnected: true,
+    week: {
+        from: '2026-11-29T18:00:00.000Z',
+        to: '2026-11-30T12:00:00.000Z',
+        closesAt: '2026-12-06T18:00:00.000Z',
+        plays: 14,
+        listenedSeconds: 3900,
+        topTracks: [{ title: 'Dammit', author: 'blink-182', plays: 4 }],
+        topArtists: [{ name: 'blink-182', plays: 6 }],
+    },
+}
+
+function mockRecap(recap: GuildRecap) {
+    vi.mocked(api.recap.get).mockResolvedValue({ data: recap } as never)
+}
+
+const renderPage = () =>
+    render(
+        <MemoryRouter>
+            <ServerWeekPage />
+        </MemoryRouter>,
+    )
+
+describe('ServerWeekPage', () => {
+    beforeEach(() => {
+        vi.clearAllMocks()
+        vi.mocked(useGuildSelection).mockReturnValue({
+            guilds: [guild],
+            selectedGuild: guild,
+            selectGuild: vi.fn(),
+        })
+        vi.mocked(api.guilds.getChannels).mockResolvedValue({
+            data: { channels: [{ id: '555', name: 'musica', type: 0 }] },
+        } as never)
+    })
+
+    test('shows the week so far, the recap channel and 24/7', async () => {
+        mockRecap(baseRecap)
+        renderPage()
+        expect(await screen.findByText('14')).toBeInTheDocument()
+        expect(screen.getByText('1h 5m')).toBeInTheDocument()
+        expect(screen.getAllByText('blink-182').length).toBeGreaterThan(0)
+        expect(screen.getByText('Dammit')).toBeInTheDocument()
+        expect(await screen.findByText('Posts in #musica')).toBeInTheDocument()
+        expect(screen.getByText(/^Next recap:/)).toBeInTheDocument()
+        expect(
+            screen.getByText(/Lucky stays in the voice channel/),
+        ).toBeInTheDocument()
+        expect(api.recap.get).toHaveBeenCalledWith('987654321')
+    })
+
+    test('still shows the recap when the channel list is not allowed', async () => {
+        vi.mocked(api.guilds.getChannels).mockRejectedValue(new Error('403'))
+        mockRecap(baseRecap)
+        renderPage()
+        expect(
+            await screen.findByText('Posts in the chosen channel'),
+        ).toBeInTheDocument()
+    })
+
+    test('explains how to turn the recap on when it is off', async () => {
+        mockRecap({
+            ...baseRecap,
+            channelId: null,
+            nextPostAt: null,
+            stayConnected: false,
+            week: {
+                ...baseRecap.week,
+                plays: 0,
+                topTracks: [],
+                topArtists: [],
+            },
+        })
+        renderPage()
+        expect(
+            await screen.findByText(/Turn it on with \/recap channel/),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByText(/Nothing played yet this week/),
+        ).toBeInTheDocument()
+        expect(screen.getByText(/Keep it in the call/)).toBeInTheDocument()
+        expect(api.guilds.getChannels).not.toHaveBeenCalled()
+    })
+
+    test('says when this year retrospective was posted', async () => {
+        mockRecap({ ...baseRecap, yearPostedFor: new Date().getFullYear() })
+        renderPage()
+        expect(
+            await screen.findByText(/retrospective has been posted/),
+        ).toBeInTheDocument()
+    })
+
+    test('offers a retry when loading fails', async () => {
+        vi.mocked(api.recap.get).mockRejectedValueOnce(new Error('boom'))
+        renderPage()
+        const retry = await screen.findByRole('button', { name: 'Try again' })
+        mockRecap(baseRecap)
+        fireEvent.click(retry)
+        await waitFor(() => expect(screen.getByText('14')).toBeInTheDocument())
+    })
+
+    test('asks for a server when none is selected', () => {
+        vi.mocked(useGuildSelection).mockReturnValue({
+            guilds: [],
+            selectedGuild: null,
+            selectGuild: vi.fn(),
+        })
+        renderPage()
+        expect(screen.getByText('No server selected')).toBeInTheDocument()
+        expect(api.recap.get).not.toHaveBeenCalled()
+    })
+})
