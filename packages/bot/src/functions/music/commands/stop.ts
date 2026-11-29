@@ -17,6 +17,7 @@ import { resolveGuildQueue } from '../../../services/musicManagement/queueResolv
 import { createSuccessEmbed } from '../../../utils/general/embeds'
 import { musicWatchdogService } from '../../../services/musicManagement/watchdog'
 import { musicSessionSnapshotService } from '../../../services/musicRecommendation/sessionSnapshots'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -47,13 +48,14 @@ export default new Command({
         queue?.clear()
         queue?.delete()
 
+        const t = await translatorForInteraction(interaction)
         await interactionReply({
             interaction,
             content: {
                 embeds: [
                     createSuccessEmbed(
-                        'Playback stopped',
-                        '⏹️ Playback has been stopped and the queue has been cleared.',
+                        t('music.commands.stop.title'),
+                        t('music.commands.stop.description'),
                     ),
                 ],
             },

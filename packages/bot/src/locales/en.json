@@ -6,6 +6,13 @@
         },
         "errors": {
             "menuNotYours": "This menu isn't yours to use. Run the command yourself to browse categories."
+        },
+        "invite": {
+            "title": "🔗 Add Lucky to Your Server",
+            "intro": "Click the link below to add Lucky to your Discord server. Lucky will bring music, autoplay, and moderation tools to your community.",
+            "inviteLink": "🎵 Invite Lucky",
+            "support": "Already have Lucky in your server? Consider supporting us:",
+            "voteLink": "💛 Vote for Lucky on top.gg"
         }
     },
     "feedback": {
@@ -296,6 +303,110 @@
             "nextUpMore": "Up next: {{track}} (+{{count}} in queue)",
             "nothingNext": "Nothing queued. Use /play to add songs.",
             "autoplayNext": "Up next: autoplay picks something similar"
+        },
+        "commands": {
+            "stop": {
+                "title": "Playback stopped",
+                "description": "⏹️ Playback has been stopped and the queue has been cleared."
+            },
+            "leave": {
+                "title": "Goodbye!",
+                "description": "🚪 Disconnected from the voice channel and cleared the queue.",
+                "failed": "An error occurred while trying to leave the voice channel."
+            },
+            "remove": {
+                "emptyQueue": "The queue is empty!",
+                "invalidPosition": "Invalid position!",
+                "noQueue": "No queue found!",
+                "notFound": "Song not found!",
+                "title": "Song removed",
+                "description": "Removed: **{{title}}** by {{author}}"
+            },
+            "clear": {
+                "title": "Queue cleared",
+                "description": "🗑️ Removed {{count}} songs from the queue!",
+                "failed": "🔄 An error occurred while clearing the queue!"
+            },
+            "shuffle": {
+                "tooShort": "The queue needs at least 2 songs to be shuffled!",
+                "smartTitle": "Queue smart-shuffled",
+                "smartDescription": "The queue has been smart-shuffled: high-energy tracks first, requester streaks limited.",
+                "title": "Queue shuffled",
+                "description": "The music queue has been shuffled successfully!"
+            },
+            "repeat": {
+                "title": "🔁 Repeat mode",
+                "track": "Repeating current song **until turned off**",
+                "queue": "Repeating queue **until turned off**",
+                "infinite": "**Infinite** repeat activated (continuous autoplay)",
+                "off": "Repeat **turned off**"
+            },
+            "volume": {
+                "currentTitle": "Current volume",
+                "current": "🔊 Volume is at {{value}}%",
+                "changedTitle": "Volume changed",
+                "changed": "🔊 Volume set to {{value}}%",
+                "outOfRange": "🔊 Volume must be between 1 and 200!"
+            },
+            "effects": {
+                "bassBoostOutOfRange": "🔊 Bass boost level must be between 0 and 5!",
+                "bassBoostTitle": "Bass boost",
+                "bassBoostOff": "Bass boost disabled",
+                "bassBoostSet": "Bass boost level set to {{level}}",
+                "bassBoostFailed": "Failed to apply bass boost effect.",
+                "nightcoreOn": "Nightcore enabled",
+                "nightcoreOff": "Nightcore disabled",
+                "nightcoreFailed": "Failed to toggle nightcore effect.",
+                "resetTitle": "Effects reset",
+                "resetDescription": "✨ All effects have been cleared.",
+                "resetFailed": "Failed to reset effects."
+            },
+            "lyrics": {
+                "disabled": "The lyrics feature is currently disabled.",
+                "notFound": "Lyrics not found",
+                "title": "Lyrics — {{title}}",
+                "footer": "Source: {{source}} • Page {{page}}/{{total}}",
+                "errorTitle": "Lyrics error",
+                "errorDescription": "An unexpected error occurred while fetching lyrics. Please try again later."
+            },
+            "link": {
+                "title": "Connect your {{service}} account",
+                "description": "Click the link below to authorize Lucky with your {{service}} account. After you connect, {{benefit}}\n\n**[Click here to connect]({{url}})**\n\nThis link is valid for a short time and is only for you. Do not share it."
+            },
+            "spotify": {
+                "benefit": "Lucky can provide personalized music recommendations based on your library and listening history.",
+                "notLinked": "Your Spotify account is not linked.",
+                "notLinkedHint": "Your Spotify account is not linked. Use `/spotify link` to get a connection link.",
+                "unlinkFailed": "Failed to disconnect your Spotify account. Try again later.",
+                "unlinkedTitle": "Disconnected",
+                "unlinked": "Your Spotify account has been disconnected.",
+                "linkedTitle": "Spotify linked",
+                "linkedAs": "Your Spotify account **{{username}}** is connected. Lucky can access your library and listening history for personalized recommendations.",
+                "linked": "Your Spotify account is connected. Lucky can access your library and listening history for personalized recommendations."
+            },
+            "lastfm": {
+                "benefit": "tracks you request will be scrobbled to your profile.",
+                "notLinkedHint": "Your Last.fm account is not linked. Use `/lastfm link` to get a connection link.",
+                "linkedTitle": "Last.fm linked",
+                "linkedAs": "Your account **{{username}}** is connected. Tracks you request will be scrobbled.",
+                "linked": "Your Last.fm account is connected. Tracks you request will be scrobbled."
+            },
+            "trackEmbed": {
+                "kind": {
+                    "playing": "Now Playing",
+                    "queued": "Queued",
+                    "recommended": "Recommended",
+                    "history": "From History"
+                },
+                "requestedBy": "Requested by {{user}}",
+                "unknownTrack": "Unknown Track",
+                "by": "by **{{author}}**",
+                "unknownArtist": "Unknown artist",
+                "duration": "Duration",
+                "source": "Source",
+                "why": "Why this track",
+                "progress": "Progress"
+            }
         }
     }
 }

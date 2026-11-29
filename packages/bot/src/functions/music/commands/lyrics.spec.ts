@@ -1,3 +1,10 @@
+jest.mock('../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(async () =>
+        jest
+            .requireActual<typeof import('../../../i18n')>('../../../i18n')
+            .translatorFor('en'),
+    ),
+}))
 jest.mock('../../../utils/general/interactionReply', () => ({
     interactionReply: jest.fn(),
 }))

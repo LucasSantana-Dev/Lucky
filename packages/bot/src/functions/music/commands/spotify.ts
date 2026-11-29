@@ -7,6 +7,7 @@ import { createErrorEmbed } from '../../../utils/general/embeds'
 import { buildPlatformAttribEmbed } from '../../../utils/general/responseEmbeds'
 import { isSpotifyConfigured } from '../../../spotify'
 import { spotifyLinkService } from '@lucky/shared/services'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 function encodeState(discordId: string, secret: string): string {
     const payload = Buffer.from(discordId, 'utf8').toString('base64url')
@@ -65,9 +66,14 @@ async function handleSpotifyLink(
         })
         return
     }
+    const t = await translatorForInteraction(interaction)
     const embed = buildPlatformAttribEmbed('spotify', {
-        title: 'Connect your Spotify account',
-        description: `Click the link below to authorize Lucky with your Spotify account. After you connect, Lucky can provide personalized music recommendations based on your library and listening history.\n\n**[Click here to connect](${url})**\n\nThis link is valid for a short time and is only for you. Do not share it.`,
+        title: t('music.commands.link.title', { service: 'Spotify' }),
+        description: t('music.commands.link.description', {
+            service: 'Spotify',
+            benefit: t('music.commands.spotify.benefit'),
+            url,
+        }),
     })
     await interactionReply({
         interaction,
@@ -83,14 +89,15 @@ async function handleSpotifyUnlink(
     discordId: string,
 ): Promise<void> {
     const link = await spotifyLinkService.getByDiscordId(discordId)
+    const t = await translatorForInteraction(interaction)
     if (!link) {
         await interactionReply({
             interaction,
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Not linked',
-                        'Your Spotify account is not linked.',
+                        t('music.common.notLinked'),
+                        t('music.commands.spotify.notLinked'),
                     ),
                 ],
                 ephemeral: true,
@@ -106,8 +113,8 @@ async function handleSpotifyUnlink(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Error',
-                        'Failed to disconnect your Spotify account. Try again later.',
+                        t('music.common.error'),
+                        t('music.commands.spotify.unlinkFailed'),
                     ),
                 ],
                 ephemeral: true,
@@ -117,8 +124,8 @@ async function handleSpotifyUnlink(
     }
 
     const embed = buildPlatformAttribEmbed('spotify', {
-        title: 'Disconnected',
-        description: 'Your Spotify account has been disconnected.',
+        title: t('music.commands.spotify.unlinkedTitle'),
+        description: t('music.commands.spotify.unlinked'),
     })
     await interactionReply({
         interaction,
@@ -134,12 +141,15 @@ async function handleSpotifyStatus(
     discordId: string,
 ): Promise<void> {
     const link = await spotifyLinkService.getByDiscordId(discordId)
+    const t = await translatorForInteraction(interaction)
     if (link) {
         const description = link.spotifyUsername
-            ? `Your Spotify account **${link.spotifyUsername}** is connected. Lucky can access your library and listening history for personalized recommendations.`
-            : 'Your Spotify account is connected. Lucky can access your library and listening history for personalized recommendations.'
+            ? t('music.commands.spotify.linkedAs', {
+                  username: link.spotifyUsername,
+              })
+            : t('music.commands.spotify.linked')
         const embed = buildPlatformAttribEmbed('spotify', {
-            title: 'Spotify linked',
+            title: t('music.commands.spotify.linkedTitle'),
             description,
         })
         await interactionReply({
@@ -155,8 +165,8 @@ async function handleSpotifyStatus(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Not linked',
-                        'Your Spotify account is not linked. Use `/spotify link` to get a connection link.',
+                        t('music.common.notLinked'),
+                        t('music.commands.spotify.notLinkedHint'),
                     ),
                 ],
                 ephemeral: true,

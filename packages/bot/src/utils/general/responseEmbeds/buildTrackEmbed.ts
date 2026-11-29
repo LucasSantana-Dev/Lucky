@@ -1,4 +1,6 @@
 import { EmbedBuilder } from 'discord.js'
+import type { TFunction } from 'i18next'
+import { translatorFor } from '../../../i18n'
 import type { User } from 'discord.js'
 import type { Track } from 'discord-player'
 import type { TrackMetadata } from '@lucky/shared/types'
@@ -30,13 +32,6 @@ const ACTION_OF_KIND: Record<TrackEmbedKind, MusicAction> = {
     history: 'history',
 }
 
-const KIND_LABELS: Record<TrackEmbedKind, string> = {
-    playing: 'Now Playing',
-    queued: 'Queued',
-    recommended: 'Recommended',
-    history: 'From History',
-}
-
 type TrackDataSource = Pick<
     Track<TrackMetadata>,
     'title' | 'author' | 'url' | 'thumbnail' | 'durationMS' | 'source'
@@ -57,13 +52,15 @@ export type TrackEmbedOptions = {
      * with no live position (queued/recommended/history, or a livestream).
      */
     progressBar?: string | null
+    /** Translator for the server's language. English when absent. */
+    t?: TFunction
 }
 
 /** Discord rejects an embed title that is empty or over 256 characters. */
 const EMBED_TITLE_LIMIT = 256
 
-function embedTitle(title: string | undefined): string {
-    const text = title?.trim() || 'Unknown Track'
+function embedTitle(title: string | undefined, fallback: string): string {
+    const text = title?.trim() || fallback
     if (text.length <= EMBED_TITLE_LIMIT) return text
     // Track titles arrive markdown-escaped: never leave a lone backslash
     // before the ellipsis, nor half of an emoji's surrogate pair.
@@ -80,8 +77,9 @@ export function buildTrackEmbed(
     requestedBy?: Pick<User, 'tag' | 'displayAvatarURL'>,
     options?: TrackEmbedOptions,
 ): EmbedBuilder {
+    const t = options?.t ?? translatorFor('en')
+    const label = t(`music.commands.trackEmbed.kind.${kind}`)
     const badge = detectSource(track)
-    const label = KIND_LABELS[kind]
     const style = MUSIC_ACTION_STYLE[ACTION_OF_KIND[kind]]
 
     const embed = new EmbedBuilder()
@@ -91,23 +89,37 @@ export function buildTrackEmbed(
 
     if (requestedBy) {
         embed.setFooter({
-            text: `Requested by ${requestedBy.tag}`,
+            text: t('music.commands.trackEmbed.requestedBy', {
+                user: requestedBy.tag,
+            }),
             iconURL: requestedBy.displayAvatarURL({ size: 64 }),
         })
     }
 
     if (track.thumbnail) embed.setThumbnail(track.thumbnail)
 
-    embed.setTitle(embedTitle(track.title))
+    embed.setTitle(
+        embedTitle(track.title, t('music.commands.trackEmbed.unknownTrack')),
+    )
     if (track.url) embed.setURL(track.url)
-    embed.setDescription(`by **${track.author?.trim() || 'Unknown artist'}**`)
+    embed.setDescription(
+        t('music.commands.trackEmbed.by', {
+            author:
+                track.author?.trim() ||
+                t('music.commands.trackEmbed.unknownArtist'),
+        }),
+    )
 
     const fields: { name: string; value: string; inline: boolean }[] = []
     if (track.duration && track.duration !== '0:00') {
-        fields.push({ name: 'Duration', value: track.duration, inline: true })
+        fields.push({
+            name: t('music.commands.trackEmbed.duration'),
+            value: track.duration,
+            inline: true,
+        })
     }
     fields.push({
-        name: 'Source',
+        name: t('music.commands.trackEmbed.source'),
         value: `${badge.emoji} ${badge.label}`,
         inline: true,
     })
@@ -120,7 +132,7 @@ export function buildTrackEmbed(
                 ? `${track.recommendationReason.slice(0, 1021)}...`
                 : track.recommendationReason
         fields.push({
-            name: 'Why this track',
+            name: t('music.commands.trackEmbed.why'),
             value: reason,
             inline: false,
         })
@@ -128,7 +140,7 @@ export function buildTrackEmbed(
 
     if (options?.progressBar) {
         fields.push({
-            name: 'Progress',
+            name: t('music.commands.trackEmbed.progress'),
             value: options.progressBar,
             inline: false,
         })

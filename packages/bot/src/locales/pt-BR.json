@@ -6,6 +6,13 @@
         },
         "errors": {
             "menuNotYours": "Esse menu não é seu. Rode o comando você mesmo para navegar pelas categorias."
+        },
+        "invite": {
+            "title": "🔗 Adicione o Lucky ao seu servidor",
+            "intro": "Clique no link abaixo para adicionar o Lucky ao seu servidor do Discord. O Lucky traz música, autoplay e ferramentas de moderação para a sua comunidade.",
+            "inviteLink": "🎵 Convidar o Lucky",
+            "support": "Já tem o Lucky no seu servidor? Dá uma força pra gente:",
+            "voteLink": "💛 Vote no Lucky no top.gg"
         }
     },
     "feedback": {
@@ -295,6 +302,110 @@
             "nextUpMore": "A seguir: {{track}} (+{{count}} na fila)",
             "nothingNext": "Nada na fila. Use /play pra adicionar.",
             "autoplayNext": "A seguir: o autoplay escolhe uma parecida"
+        },
+        "commands": {
+            "stop": {
+                "title": "Reprodução parada",
+                "description": "⏹️ A reprodução foi parada e a fila foi limpa."
+            },
+            "leave": {
+                "title": "Até mais!",
+                "description": "🚪 Saí do canal de voz e limpei a fila.",
+                "failed": "Deu um erro ao tentar sair do canal de voz."
+            },
+            "remove": {
+                "emptyQueue": "A fila está vazia!",
+                "invalidPosition": "Posição inválida!",
+                "noQueue": "Nenhuma fila encontrada!",
+                "notFound": "Música não encontrada!",
+                "title": "Música removida",
+                "description": "Removida: **{{title}}** de {{author}}"
+            },
+            "clear": {
+                "title": "Fila limpa",
+                "description": "🗑️ {{count}} músicas removidas da fila!",
+                "failed": "🔄 Deu um erro ao limpar a fila!"
+            },
+            "shuffle": {
+                "tooShort": "A fila precisa de pelo menos 2 músicas para embaralhar!",
+                "smartTitle": "Fila embaralhada com inteligência",
+                "smartDescription": "A fila foi embaralhada com inteligência: faixas mais agitadas primeiro, sem muitas seguidas da mesma pessoa.",
+                "title": "Fila embaralhada",
+                "description": "A fila de músicas foi embaralhada!"
+            },
+            "repeat": {
+                "title": "🔁 Modo de repetição",
+                "track": "Repetindo a música atual **até desligar**",
+                "queue": "Repetindo a fila **até desligar**",
+                "infinite": "Repetição **infinita** ligada (autoplay contínuo)",
+                "off": "Repetição **desligada**"
+            },
+            "volume": {
+                "currentTitle": "Volume atual",
+                "current": "🔊 O volume está em {{value}}%",
+                "changedTitle": "Volume alterado",
+                "changed": "🔊 Volume ajustado para {{value}}%",
+                "outOfRange": "🔊 O volume precisa estar entre 1 e 200!"
+            },
+            "effects": {
+                "bassBoostOutOfRange": "🔊 O reforço de graves precisa estar entre 0 e 5!",
+                "bassBoostTitle": "Reforço de graves",
+                "bassBoostOff": "Reforço de graves desligado",
+                "bassBoostSet": "Reforço de graves no nível {{level}}",
+                "bassBoostFailed": "Não deu pra aplicar o reforço de graves.",
+                "nightcoreOn": "Nightcore ligado",
+                "nightcoreOff": "Nightcore desligado",
+                "nightcoreFailed": "Não deu pra alternar o nightcore.",
+                "resetTitle": "Efeitos removidos",
+                "resetDescription": "✨ Todos os efeitos foram removidos.",
+                "resetFailed": "Não deu pra remover os efeitos."
+            },
+            "lyrics": {
+                "disabled": "A função de letras está desligada no momento.",
+                "notFound": "Letra não encontrada",
+                "title": "Letra: {{title}}",
+                "footer": "Fonte: {{source}} • Página {{page}}/{{total}}",
+                "errorTitle": "Erro na letra",
+                "errorDescription": "Deu um erro inesperado ao buscar a letra. Tente de novo mais tarde."
+            },
+            "link": {
+                "title": "Conecte sua conta do {{service}}",
+                "description": "Clique no link abaixo para autorizar o Lucky na sua conta do {{service}}. Depois de conectar, {{benefit}}\n\n**[Clique aqui para conectar]({{url}})**\n\nO link vale por pouco tempo e é só seu. Não compartilhe."
+            },
+            "spotify": {
+                "benefit": "o Lucky pode recomendar músicas com base na sua biblioteca e no que você ouve.",
+                "notLinked": "Sua conta do Spotify não está conectada.",
+                "notLinkedHint": "Sua conta do Spotify não está conectada. Use `/spotify link` para pegar um link de conexão.",
+                "unlinkFailed": "Não deu pra desconectar sua conta do Spotify. Tente de novo mais tarde.",
+                "unlinkedTitle": "Desconectado",
+                "unlinked": "Sua conta do Spotify foi desconectada.",
+                "linkedTitle": "Spotify conectado",
+                "linkedAs": "Sua conta do Spotify **{{username}}** está conectada. O Lucky pode usar sua biblioteca e o que você ouve para recomendar músicas.",
+                "linked": "Sua conta do Spotify está conectada. O Lucky pode usar sua biblioteca e o que você ouve para recomendar músicas."
+            },
+            "lastfm": {
+                "benefit": "as faixas que você pedir serão registradas (scrobble) no seu perfil.",
+                "notLinkedHint": "Sua conta do Last.fm não está conectada. Use `/lastfm link` para pegar um link de conexão.",
+                "linkedTitle": "Last.fm conectado",
+                "linkedAs": "Sua conta **{{username}}** está conectada. As faixas que você pedir serão registradas.",
+                "linked": "Sua conta do Last.fm está conectada. As faixas que você pedir serão registradas."
+            },
+            "trackEmbed": {
+                "kind": {
+                    "playing": "Tocando agora",
+                    "queued": "Na fila",
+                    "recommended": "Recomendada",
+                    "history": "Do histórico"
+                },
+                "requestedBy": "Pedida por {{user}}",
+                "unknownTrack": "Faixa desconhecida",
+                "by": "de **{{author}}**",
+                "unknownArtist": "Artista desconhecido",
+                "duration": "Duração",
+                "source": "Fonte",
+                "why": "Por que esta faixa",
+                "progress": "Progresso"
+            }
         }
     }
 }

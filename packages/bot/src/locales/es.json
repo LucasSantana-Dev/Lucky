@@ -6,6 +6,13 @@
         },
         "errors": {
             "menuNotYours": "Este menú no es tuyo. Ejecuta el comando tú mismo para explorar las categorías."
+        },
+        "invite": {
+            "title": "🔗 Añade a Lucky a tu servidor",
+            "intro": "Haz clic en el enlace de abajo para añadir a Lucky a tu servidor de Discord. Lucky trae música, autoplay y herramientas de moderación a tu comunidad.",
+            "inviteLink": "🎵 Invitar a Lucky",
+            "support": "¿Ya tienes a Lucky en tu servidor? Apóyanos:",
+            "voteLink": "💛 Vota por Lucky en top.gg"
         }
     },
     "feedback": {
@@ -295,6 +302,110 @@
             "nextUpMore": "Siguiente: {{track}} (+{{count}} en cola)",
             "nothingNext": "No hay nada en cola. Usa /play para añadir.",
             "autoplayNext": "Siguiente: el autoplay elige una parecida"
+        },
+        "commands": {
+            "stop": {
+                "title": "Reproducción detenida",
+                "description": "⏹️ Se detuvo la reproducción y se vació la cola."
+            },
+            "leave": {
+                "title": "¡Hasta luego!",
+                "description": "🚪 Salí del canal de voz y vacié la cola.",
+                "failed": "Ocurrió un error al intentar salir del canal de voz."
+            },
+            "remove": {
+                "emptyQueue": "¡La cola está vacía!",
+                "invalidPosition": "¡Posición no válida!",
+                "noQueue": "¡No se encontró ninguna cola!",
+                "notFound": "¡No se encontró la canción!",
+                "title": "Canción quitada",
+                "description": "Quitada: **{{title}}** de {{author}}"
+            },
+            "clear": {
+                "title": "Cola vaciada",
+                "description": "🗑️ ¡Se quitaron {{count}} canciones de la cola!",
+                "failed": "🔄 ¡Ocurrió un error al vaciar la cola!"
+            },
+            "shuffle": {
+                "tooShort": "¡La cola necesita al menos 2 canciones para mezclarse!",
+                "smartTitle": "Cola mezclada con inteligencia",
+                "smartDescription": "La cola se mezcló con inteligencia: primero las canciones más movidas, sin rachas largas de una misma persona.",
+                "title": "Cola mezclada",
+                "description": "¡La cola de canciones se mezcló!"
+            },
+            "repeat": {
+                "title": "🔁 Modo de repetición",
+                "track": "Repitiendo la canción actual **hasta desactivarlo**",
+                "queue": "Repitiendo la cola **hasta desactivarlo**",
+                "infinite": "Repetición **infinita** activada (autoplay continuo)",
+                "off": "Repetición **desactivada**"
+            },
+            "volume": {
+                "currentTitle": "Volumen actual",
+                "current": "🔊 El volumen está en {{value}}%",
+                "changedTitle": "Volumen cambiado",
+                "changed": "🔊 Volumen ajustado a {{value}}%",
+                "outOfRange": "🔊 ¡El volumen debe estar entre 1 y 200!"
+            },
+            "effects": {
+                "bassBoostOutOfRange": "🔊 ¡El refuerzo de graves debe estar entre 0 y 5!",
+                "bassBoostTitle": "Refuerzo de graves",
+                "bassBoostOff": "Refuerzo de graves desactivado",
+                "bassBoostSet": "Refuerzo de graves en el nivel {{level}}",
+                "bassBoostFailed": "No se pudo aplicar el refuerzo de graves.",
+                "nightcoreOn": "Nightcore activado",
+                "nightcoreOff": "Nightcore desactivado",
+                "nightcoreFailed": "No se pudo cambiar el nightcore.",
+                "resetTitle": "Efectos quitados",
+                "resetDescription": "✨ Se quitaron todos los efectos.",
+                "resetFailed": "No se pudieron quitar los efectos."
+            },
+            "lyrics": {
+                "disabled": "La función de letras está desactivada por ahora.",
+                "notFound": "Letra no encontrada",
+                "title": "Letra: {{title}}",
+                "footer": "Fuente: {{source}} • Página {{page}}/{{total}}",
+                "errorTitle": "Error con la letra",
+                "errorDescription": "Ocurrió un error inesperado al buscar la letra. Inténtalo de nuevo más tarde."
+            },
+            "link": {
+                "title": "Conecta tu cuenta de {{service}}",
+                "description": "Haz clic en el enlace de abajo para autorizar a Lucky en tu cuenta de {{service}}. Después de conectarla, {{benefit}}\n\n**[Haz clic aquí para conectar]({{url}})**\n\nEl enlace dura poco tiempo y es solo para ti. No lo compartas."
+            },
+            "spotify": {
+                "benefit": "Lucky podrá recomendarte música según tu biblioteca y lo que escuchas.",
+                "notLinked": "Tu cuenta de Spotify no está vinculada.",
+                "notLinkedHint": "Tu cuenta de Spotify no está vinculada. Usa `/spotify link` para obtener un enlace de conexión.",
+                "unlinkFailed": "No se pudo desconectar tu cuenta de Spotify. Inténtalo de nuevo más tarde.",
+                "unlinkedTitle": "Desconectado",
+                "unlinked": "Tu cuenta de Spotify se desconectó.",
+                "linkedTitle": "Spotify vinculado",
+                "linkedAs": "Tu cuenta de Spotify **{{username}}** está conectada. Lucky puede usar tu biblioteca y lo que escuchas para recomendarte música.",
+                "linked": "Tu cuenta de Spotify está conectada. Lucky puede usar tu biblioteca y lo que escuchas para recomendarte música."
+            },
+            "lastfm": {
+                "benefit": "las canciones que pidas se registrarán (scrobble) en tu perfil.",
+                "notLinkedHint": "Tu cuenta de Last.fm no está vinculada. Usa `/lastfm link` para obtener un enlace de conexión.",
+                "linkedTitle": "Last.fm vinculado",
+                "linkedAs": "Tu cuenta **{{username}}** está conectada. Las canciones que pidas se registrarán.",
+                "linked": "Tu cuenta de Last.fm está conectada. Las canciones que pidas se registrarán."
+            },
+            "trackEmbed": {
+                "kind": {
+                    "playing": "Sonando ahora",
+                    "queued": "En la cola",
+                    "recommended": "Recomendada",
+                    "history": "Del historial"
+                },
+                "requestedBy": "Pedida por {{user}}",
+                "unknownTrack": "Canción desconocida",
+                "by": "de **{{author}}**",
+                "unknownArtist": "Artista desconocido",
+                "duration": "Duración",
+                "source": "Fuente",
+                "why": "Por qué esta canción",
+                "progress": "Progreso"
+            }
         }
     }
 }

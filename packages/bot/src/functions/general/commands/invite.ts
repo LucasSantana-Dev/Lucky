@@ -8,6 +8,7 @@ import {
     COLOR,
 } from '@lucky/shared/constants'
 import { buildTrackedInviteUrl } from '../../../utils/general/trackedInviteUrl'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 /**
  * Build the invite URL. With a backend configured, link its `/invite` route so
@@ -53,18 +54,19 @@ export default new Command({
                 return
             }
 
+            const t = await translatorForInteraction(interaction)
             const embed = new EmbedBuilder()
-                .setTitle('🔗 Add Lucky to Your Server')
+                .setTitle(t('general.invite.title'))
                 .setColor(COLOR.INFO_GREEN)
                 .setDescription(
                     [
-                        'Click the link below to add Lucky to your Discord server. Lucky will bring music, autoplay, and moderation tools to your community.',
+                        t('general.invite.intro'),
                         '',
-                        `[🎵 Invite Lucky](${inviteUrl})`,
+                        `[${t('general.invite.inviteLink')}](${inviteUrl})`,
                         '',
-                        'Already have Lucky in your server? Consider supporting us:',
+                        t('general.invite.support'),
                         '',
-                        `[💛 Vote for Lucky on top.gg](${TOP_GG_VOTE_URL})`,
+                        `[${t('general.invite.voteLink')}](${TOP_GG_VOTE_URL})`,
                     ].join('\n'),
                 )
                 .setFooter({

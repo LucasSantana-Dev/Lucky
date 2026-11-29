@@ -16,17 +16,19 @@ import type { ChatInputCommandInteraction } from 'discord.js'
 import type { GuildQueue } from 'discord-player'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { setReplenishSuppressed } from '../../../services/musicManagement/replenishSuppressionStore'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 async function handleEmptyQueue(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     await interactionReply({
         interaction,
         content: {
             embeds: [
                 createErrorEmbed(
-                    'Empty queue',
-                    '🗑️ The queue is already empty!',
+                    t('music.common.emptyQueue'),
+                    t('music.common.queueAlreadyEmpty'),
                 ),
             ],
             ephemeral: true,
@@ -53,13 +55,16 @@ async function clearQueueAndRespond(
         message: `Cleared ${trackCount} tracks from queue in guild ${guildId}`,
     })
 
+    const t = await translatorForInteraction(interaction)
     await interactionReply({
         interaction,
         content: {
             embeds: [
                 createSuccessEmbed(
-                    'Queue cleared',
-                    `🗑️ Removed ${trackCount} songs from the queue!`,
+                    t('music.commands.clear.title'),
+                    t('music.commands.clear.description', {
+                        count: trackCount,
+                    }),
                 ),
             ],
         },
@@ -71,13 +76,14 @@ async function handleClearError(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
     errorLog({ message: 'Error in clear command:', error })
+    const t = await translatorForInteraction(interaction)
     await interactionReply({
         interaction,
         content: {
             embeds: [
                 createErrorEmbed(
-                    'Error',
-                    '🔄 An error occurred while clearing the queue!',
+                    t('music.common.error'),
+                    t('music.commands.clear.failed'),
                 ),
             ],
             ephemeral: true,
