@@ -370,6 +370,7 @@ export const api = {
                     url: string
                     timestamp: number
                     playedBy?: string
+                    playedByName?: string | null
                 }>
                 total: number
             }>(
