@@ -22,7 +22,12 @@ const mockGroupBy = jest.fn() as jest.MockedFunction<
 
 /** Makes groupBy answer as SQL would over these history rows. */
 function groupByFrom(
-    rows: Array<{ trackId: string; author: string; skipped?: boolean }>,
+    rows: Array<{
+        trackId: string
+        author: string
+        skipped?: boolean
+        isAutoplay?: boolean
+    }>,
 ) {
     mockGroupBy.mockImplementation(
         async ({
@@ -30,12 +35,13 @@ function groupByFrom(
             where,
         }: {
             by: string[]
-            where: { skipped?: boolean }
+            where: { skipped?: boolean; isAutoplay?: boolean }
         }) => {
             const key = by[0] as 'trackId' | 'author'
             const counts = new Map<string, number>()
             for (const r of rows) {
                 if (where.skipped === false && r.skipped) continue
+                if (where.isAutoplay === false && r.isAutoplay) continue
                 counts.set(r[key], (counts.get(r[key]) ?? 0) + 1)
             }
             return [...counts].map(([value, n]) => ({
@@ -474,6 +480,7 @@ describe('TrackHistoryService', () => {
                 guildId: GUILD,
                 playedAt: { gte: expect.any(Date) },
                 skipped: false,
+                isAutoplay: false,
             }
             expect(mockGroupBy).toHaveBeenCalledWith({
                 by: ['trackId'],
@@ -641,6 +648,21 @@ describe('TrackHistoryService', () => {
 
             expect(result.trackIds.has('s1')).toBe(false)
             expect(result.artists.has('skipper')).toBe(false)
+        })
+
+        it('getReplayFrequentTracks ignores plays autoplay picked itself', async () => {
+            groupByFrom([
+                { trackId: 'm1', author: 'Unasked', isAutoplay: true },
+                { trackId: 'm1', author: 'Unasked', isAutoplay: true },
+                { trackId: 'm1', author: 'Unasked', isAutoplay: true },
+                { trackId: 'm1', author: 'Unasked' },
+            ])
+
+            const result =
+                await new TrackHistoryService().getReplayFrequentTracks(GUILD)
+
+            expect(result.trackIds.has('m1')).toBe(false)
+            expect(result.artists.has('unasked')).toBe(false)
         })
 
         it('getReplayFrequentTracks excludes an artist seen exactly twice', async () => {

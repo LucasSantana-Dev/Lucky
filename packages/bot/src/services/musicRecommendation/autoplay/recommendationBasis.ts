@@ -46,6 +46,7 @@ export type RecommendationSignal =
     | 'energy match'
     | 'replay frequent'
     | 'recency decay'
+    | 'autoplay-only repeat'
 
 /** Why `calculateRecommendationScore` returned a `-Infinity` hard-reject. */
 export type VetoReason =

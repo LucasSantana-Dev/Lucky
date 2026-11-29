@@ -56,6 +56,13 @@ const SCORE_REPLAY_COUNT_BOOST = 0.15
 // vetoes (-Infinity) or override provenance-aware ordering.
 const SCORE_RECENCY_DECAY_MAX = -0.15
 export const RECENCY_WINDOW_TRACKS = 10
+// Autoplay-only repeat penalty: an artist autoplay keeps bringing back that
+// nobody in the session asked for. A pick played through in a busy call is
+// weak evidence, so without this the picks fed on each other and one artist
+// came back every few songs. The first return is free; each pick after that
+// costs more, capped so a hard veto still wins.
+const SCORE_AUTOPLAY_ONLY_REPEAT_STEP = -0.25
+const SCORE_AUTOPLAY_ONLY_REPEAT_MAX = -0.75
 // Unrequested remix penalty: a remix credited to "Artist, Remixer" dodges the
 // same-artist penalty (-0.35) and picks up session novelty (+0.15), so it led
 // the original by ~0.5 in prod. Must outweigh that gap.
@@ -267,6 +274,12 @@ export interface ScoringContext {
      * can return to the original artist once (#2961). Unknown keeps it on.
      */
     seedArtistStreak?: number
+    /**
+     * Primary artist key to how many times autoplay alone picked that artist
+     * this session, with no one asking for them. Feeds the autoplay-only
+     * repeat penalty.
+     */
+    autoplayOnlyArtistPicks?: Map<string, number>
 }
 
 // Another version of a song rather than a related song: a cover, tribute,
@@ -348,6 +361,7 @@ export function calculateRecommendationScore(ctx: ScoringContext): {
         replayFrequentArtists = new Set(),
         recentArtistIndices = new Map<string, number>(),
         seedArtistStreak,
+        autoplayOnlyArtistPicks = new Map<string, number>(),
     } = ctx
     const candidateTags = genreContext.candidateTags ?? []
     const currentTrackTags = genreContext.currentTrackTags ?? []
@@ -674,6 +688,21 @@ export function calculateRecommendationScore(ctx: ScoringContext): {
     ) {
         score += SCORE_REPLAY_COUNT_BOOST
         signals.push('replay frequent')
+    }
+
+    // Autoplay-only repeat penalty (see SCORE_AUTOPLAY_ONLY_REPEAT_STEP). A
+    // deep dive or a preferred artist is a person's choice, so it is exempt.
+    const autoplayOnlyPicks = autoplayOnlyArtistPicks.get(candidateArtist) ?? 0
+    if (
+        autoplayOnlyPicks >= 2 &&
+        !isDeepDive &&
+        !signals.includes('preferred artist')
+    ) {
+        score += Math.max(
+            SCORE_AUTOPLAY_ONLY_REPEAT_MAX,
+            SCORE_AUTOPLAY_ONLY_REPEAT_STEP * (autoplayOnlyPicks - 1),
+        )
+        signals.push('autoplay-only repeat')
     }
 
     // Recency-decay penalty: candidates whose artist appeared in the recent

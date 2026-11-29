@@ -384,10 +384,14 @@ export class TrackHistoryService {
             )
 
             // Skipped plays are not replays: they must not earn a boost.
+            // Neither are autoplay's own picks: counting them let an artist
+            // nobody asked for earn the boost by being picked, then get
+            // picked again for having it.
             const where = {
                 guildId,
                 playedAt: { gte: thirtyDaysAgo },
                 skipped: false,
+                isAutoplay: false,
             }
 
             // Counted in SQL: history is no longer trimmed per guild (#2678),
