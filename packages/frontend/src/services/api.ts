@@ -150,7 +150,27 @@ export interface GuildRecap {
         listenedSeconds: number
         topTracks: Array<{ title: string; author: string; plays: number }>
         topArtists: Array<{ name: string; plays: number }>
+        /** Up to 9 top songs with their cover, for the mosaic. */
+        covers: Array<{
+            title: string
+            author: string
+            plays: number
+            thumbnail: string | null
+        }>
+        /** Plays per hour since `from` (168 slots). */
+        hourly: number[]
+        /** Artists heard for the first time this week. */
+        newArtists: Array<{ name: string; plays: number }>
+        /** Members who queued the most songs (autoplay excluded). */
+        requesters: Array<{
+            userId: string
+            name: string | null
+            avatarUrl: string | null
+            plays: number
+        }>
     }
+    /** The same days of last week. */
+    previous: { plays: number; listenedSeconds: number }
 }
 
 export const api = {

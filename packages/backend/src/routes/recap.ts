@@ -4,13 +4,118 @@ import { requireGuildModuleAccess } from '../middleware/guildAccess'
 import { validateParams } from '../middleware/validate'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { managementSchemas as s } from '../schemas/management'
-import { getWeeklyRecap } from '@lucky/shared/services'
+import { getRecapCardTracks, getWeeklyRecap } from '@lucky/shared/services'
 import {
     latestRecapBoundary,
     nextRecapBoundary,
+    RECAP_WEEK_MS,
 } from '@lucky/shared/services/recapTiming'
 import { getPrismaClient } from '@lucky/shared/utils'
 import { paramToString as p } from '../utils/paramCoerce'
+import { memberDisplayService } from '../services/MemberDisplayService'
+
+const HOUR_MS = 60 * 60 * 1000
+const WEEK_HOURS = RECAP_WEEK_MS / HOUR_MS
+/** Covers in the dashboard mosaic: a 3x3 grid. */
+const MOSAIC_SIZE = 9
+/** Upper bound on the play times read for the hourly chart. */
+const MAX_HOURLY_ROWS = 20_000
+
+/** Plays and listened seconds over `[from, to)`, skips included like the recap. */
+async function totals(guildId: string, from: Date, to: Date) {
+    const agg = await getPrismaClient().trackHistory.aggregate({
+        where: { guildId, playedAt: { gte: from, lt: to } },
+        _count: { _all: true },
+        _sum: { playDuration: true },
+    })
+    return {
+        plays: agg._count._all,
+        listenedSeconds: agg._sum.playDuration ?? 0,
+    }
+}
+
+/**
+ * Plays per hour since `from`, index 0 being the hour that starts at
+ * `from`. The page groups them into the viewer's own days.
+ */
+async function hourlyPlays(guildId: string, from: Date, to: Date) {
+    const rows = await getPrismaClient().trackHistory.findMany({
+        where: { guildId, playedAt: { gte: from, lt: to } },
+        select: { playedAt: true },
+        take: MAX_HOURLY_ROWS,
+    })
+    const hours = new Array<number>(WEEK_HOURS).fill(0)
+    for (const { playedAt } of rows) {
+        const i = Math.floor((playedAt.getTime() - from.getTime()) / HOUR_MS)
+        if (i >= 0 && i < WEEK_HOURS) hours[i]++
+    }
+    return hours
+}
+
+/** Entries in the discoveries and top requester lists. */
+const LIST_SIZE = 5
+
+/**
+ * Artists first heard this week: played (not skipped) since `from` and
+ * absent from the history before it. Empty when there is no earlier history
+ * to compare with, where every artist would count as new.
+ */
+async function discoveries(guildId: string, from: Date, to: Date) {
+    const prisma = getPrismaClient()
+    const earlier = await prisma.trackHistory.count({
+        where: { guildId, playedAt: { lt: from } },
+    })
+    if (earlier === 0) return []
+    const thisWeek = await prisma.trackHistory.groupBy({
+        by: ['author'],
+        where: { guildId, skipped: false, playedAt: { gte: from, lt: to } },
+        _count: { _all: true },
+        orderBy: [{ _count: { author: 'desc' } }, { author: 'asc' }],
+    })
+    if (thisWeek.length === 0) return []
+    const seen = await prisma.trackHistory.findMany({
+        where: {
+            guildId,
+            playedAt: { lt: from },
+            author: { in: thisWeek.map((a) => a.author) },
+        },
+        distinct: ['author'],
+        select: { author: true },
+    })
+    const known = new Set(seen.map((r) => r.author))
+    return thisWeek
+        .filter((a) => !known.has(a.author))
+        .slice(0, LIST_SIZE)
+        .map((a) => ({ name: a.author, plays: a._count._all }))
+}
+
+/** Members who queued the most songs since `from`; autoplay picks excluded. */
+async function topRequesters(guildId: string, from: Date, to: Date) {
+    const rows = await getPrismaClient().trackHistory.groupBy({
+        by: ['playedBy'],
+        where: {
+            guildId,
+            isAutoplay: false,
+            playedBy: { not: null },
+            playedAt: { gte: from, lt: to },
+        },
+        _count: { _all: true },
+        orderBy: [{ _count: { playedBy: 'desc' } }, { playedBy: 'asc' }],
+        take: LIST_SIZE,
+    })
+    return Promise.all(
+        rows.map(async (r) => {
+            const userId = r.playedBy as string
+            const member = await memberDisplayService.get(guildId, userId)
+            return {
+                userId,
+                name: member?.name ?? null,
+                avatarUrl: member?.avatarUrl ?? null,
+                plays: r._count._all,
+            }
+        }),
+    )
+}
 
 /**
  * Read-only view of a guild's weekly recap for the dashboard: where it posts,
@@ -39,6 +144,25 @@ export function setupRecapRoutes(app: Express): void {
                 }),
                 getWeeklyRecap(guildId, weekStart, now),
             ])
+            // The same days of last week, like /recap preview compares.
+            const [previous, covers, hourly, newArtists, requesters] =
+                await Promise.all([
+                    totals(
+                        guildId,
+                        new Date(weekStart.getTime() - RECAP_WEEK_MS),
+                        new Date(now.getTime() - RECAP_WEEK_MS),
+                    ),
+                    getRecapCardTracks(
+                        guildId,
+                        weekStart,
+                        now,
+                        undefined,
+                        MOSAIC_SIZE,
+                    ),
+                    hourlyPlays(guildId, weekStart, now),
+                    discoveries(guildId, weekStart, now),
+                    topRequesters(guildId, weekStart, now),
+                ])
             const channelId = row?.recapChannelId ?? null
             const closesAt = nextRecapBoundary(now).toISOString()
             res.json({
@@ -55,7 +179,12 @@ export function setupRecapRoutes(app: Express): void {
                     listenedSeconds: week.listenedSeconds,
                     topTracks: week.topTracks,
                     topArtists: week.topArtists,
+                    covers,
+                    hourly,
+                    newArtists,
+                    requesters,
                 },
+                previous,
             })
         }),
     )

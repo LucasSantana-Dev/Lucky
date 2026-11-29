@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next'
 import {
     CalendarDays,
     Clock,
+    Sparkles,
+    Users,
+    Watch,
     Gift,
     Music2,
     Newspaper,
@@ -76,8 +79,10 @@ function Panel({
 function TopList({
     title,
     rows,
+    hideTitle = false,
 }: {
     title: string
+    hideTitle?: boolean
     rows: Array<{
         key: string
         primary: string
@@ -88,10 +93,15 @@ function TopList({
     const { t } = useTranslation()
     return (
         <div className='space-y-2'>
-            <h3 className='type-body-sm font-semibold uppercase text-lucky-text-tertiary'>
-                {title}
-            </h3>
-            <ol className='space-y-1'>
+            {!hideTitle && (
+                <h3 className='type-body-sm font-semibold uppercase text-lucky-text-tertiary'>
+                    {title}
+                </h3>
+            )}
+            <ol
+                className='space-y-1'
+                aria-label={hideTitle ? title : undefined}
+            >
                 {rows.map((row, i) => (
                     <li
                         key={row.key}
@@ -117,6 +127,245 @@ function TopList({
                 ))}
             </ol>
         </div>
+    )
+}
+
+/** Whole-percent change, or undefined when last week had nothing to compare. */
+function percentChange(current: number, previous: number) {
+    if (previous <= 0) return undefined
+    return Math.round(((current - previous) / previous) * 100)
+}
+
+/** A 3x3 grid of this week's top covers, like a listening collage. */
+function CoverMosaic({
+    covers,
+    label,
+}: {
+    covers: GuildRecap['week']['covers']
+    label: string
+}) {
+    const tiles = covers.slice(0, 9)
+    return (
+        <ul
+            aria-label={label}
+            className='grid aspect-square w-full grid-cols-3 gap-0.5 self-start overflow-hidden rounded-lg bg-lucky-bg-tertiary'
+        >
+            {Array.from({ length: 9 }, (_, i) => {
+                const cover = tiles[i]
+                if (!cover) {
+                    return (
+                        <li
+                            key={`empty-${i}`}
+                            aria-hidden='true'
+                            className='bg-lucky-bg-secondary'
+                        />
+                    )
+                }
+                return (
+                    <li
+                        key={`${cover.title}\u0000${cover.author}`}
+                        className='group relative overflow-hidden bg-lucky-bg-active'
+                        title={`${cover.title} · ${cover.author}`}
+                    >
+                        {cover.thumbnail ? (
+                            <img
+                                src={cover.thumbnail}
+                                alt={`${cover.title}, ${cover.author}`}
+                                loading='lazy'
+                                className='h-full w-full object-cover'
+                            />
+                        ) : (
+                            <span className='flex h-full w-full items-center justify-center p-1 text-center text-[10px] leading-tight text-lucky-text-tertiary'>
+                                {cover.title}
+                            </span>
+                        )}
+                    </li>
+                )
+            })}
+        </ul>
+    )
+}
+
+/**
+ * Plays per day of the viewer's own calendar across the recap week, from
+ * the hourly counts. The week starts Sunday 18:00 UTC, so it can touch
+ * eight local days; days still ahead are drawn empty.
+ */
+function DayBars({
+    from,
+    closesAt,
+    hourly,
+}: {
+    from: string
+    closesAt: string
+    hourly: number[]
+}) {
+    const { t, i18n } = useTranslation()
+    const start = new Date(from).getTime()
+    const end = new Date(closesAt).getTime() - 1
+    const dayKey = (ms: number) => new Date(ms).toDateString()
+    const days: Array<{ key: string; at: number; plays: number }> = []
+    for (let ms = start; ; ms += 60 * 60 * 1000) {
+        const key = dayKey(Math.min(ms, end))
+        if (days[days.length - 1]?.key !== key) {
+            days.push({ key, at: Math.min(ms, end), plays: 0 })
+        }
+        if (ms >= end) break
+    }
+    hourly.forEach((count, i) => {
+        const day = days.find((d) => d.key === dayKey(start + i * 3600000))
+        if (day) day.plays += count
+    })
+    const max = Math.max(1, ...days.map((d) => d.plays))
+    const short = new Intl.DateTimeFormat(i18n.language, { weekday: 'short' })
+    const long = new Intl.DateTimeFormat(i18n.language, {
+        weekday: 'long',
+        day: 'numeric',
+    })
+    return (
+        <div className='space-y-2'>
+            <h3 className='type-body-sm font-semibold uppercase text-lucky-text-tertiary'>
+                {t('serverWeek.byDay')}
+            </h3>
+            <ol className='flex h-28 items-end gap-1.5'>
+                {days.map((d) => (
+                    <li
+                        key={d.key}
+                        className='flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1'
+                        aria-label={t('serverWeek.dayPlays', {
+                            day: long.format(d.at),
+                            count: d.plays,
+                        })}
+                    >
+                        <span
+                            aria-hidden='true'
+                            className='type-body-sm tabular-nums text-lucky-text-tertiary'
+                        >
+                            {d.plays > 0 ? d.plays : ''}
+                        </span>
+                        <span
+                            aria-hidden='true'
+                            className='flex w-full flex-1 items-end'
+                        >
+                            <span
+                                aria-hidden='true'
+                                className='w-full rounded-t bg-lucky-brand'
+                                style={{
+                                    height: `${Math.max(d.plays > 0 ? 6 : 2, (d.plays / max) * 100)}%`,
+                                    opacity: d.plays > 0 ? 1 : 0.25,
+                                }}
+                            />
+                        </span>
+                        <span
+                            aria-hidden='true'
+                            className='type-body-sm text-lucky-text-subtle'
+                        >
+                            {short.format(d.at)}
+                        </span>
+                    </li>
+                ))}
+            </ol>
+        </div>
+    )
+}
+
+/** Plays per hour of the viewer's day, summed over the week. */
+function ListeningClock({ from, hourly }: { from: string; hourly: number[] }) {
+    const { t, i18n } = useTranslation()
+    const start = new Date(from).getTime()
+    const byHour = new Array<number>(24).fill(0)
+    hourly.forEach((count, i) => {
+        byHour[new Date(start + i * 3600000).getHours()] += count
+    })
+    const max = Math.max(...byHour)
+    const label = (hour: number) =>
+        new Intl.DateTimeFormat(i18n.language, { hour: 'numeric' }).format(
+            new Date(2026, 0, 1, hour),
+        )
+    const peak = max > 0 ? byHour.indexOf(max) : null
+    return (
+        <div className='space-y-3'>
+            <ol className='flex h-24 items-end gap-0.5'>
+                {byHour.map((count, hour) => (
+                    <li
+                        key={hour}
+                        className='flex h-full flex-1 items-end'
+                        aria-label={t('serverWeek.hourPlays', {
+                            hour: label(hour),
+                            count,
+                        })}
+                    >
+                        <span
+                            aria-hidden='true'
+                            className='w-full rounded-t-sm bg-lucky-brand'
+                            style={{
+                                height: `${max > 0 ? Math.max(count > 0 ? 6 : 2, (count / max) * 100) : 2}%`,
+                                opacity:
+                                    hour === peak ? 1 : count > 0 ? 0.6 : 0.2,
+                            }}
+                        />
+                    </li>
+                ))}
+            </ol>
+            <div
+                aria-hidden='true'
+                className='type-body-sm flex justify-between text-lucky-text-subtle'
+            >
+                <span>{label(0)}</span>
+                <span>{label(6)}</span>
+                <span>{label(12)}</span>
+                <span>{label(18)}</span>
+            </div>
+            {peak !== null && (
+                <p className='type-body-sm text-lucky-text-secondary'>
+                    {t('serverWeek.clockPeak', { hour: label(peak) })}
+                </p>
+            )}
+        </div>
+    )
+}
+
+function Requesters({ rows }: { rows: GuildRecap['week']['requesters'] }) {
+    const { t } = useTranslation()
+    return (
+        <ol className='space-y-1'>
+            {rows.map((r, i) => {
+                const name = r.name ?? t('serverWeek.unknownMember')
+                return (
+                    <li
+                        key={r.userId}
+                        className='flex items-center gap-3 rounded-md px-2 py-1.5'
+                    >
+                        <span className='type-body-sm w-5 shrink-0 text-right tabular-nums text-lucky-text-subtle'>
+                            {i + 1}
+                        </span>
+                        {r.avatarUrl ? (
+                            <img
+                                src={r.avatarUrl}
+                                alt=''
+                                width='28'
+                                height='28'
+                                loading='lazy'
+                                className='h-7 w-7 shrink-0 rounded-full object-cover'
+                            />
+                        ) : (
+                            <span
+                                aria-hidden='true'
+                                className='flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lucky-bg-active text-lucky-brand-text'
+                            >
+                                <Users className='h-3.5 w-3.5' />
+                            </span>
+                        )}
+                        <span className='type-body-sm min-w-0 flex-1 truncate font-semibold text-lucky-text-primary'>
+                            {name}
+                        </span>
+                        <span className='type-body-sm shrink-0 tabular-nums text-lucky-text-tertiary'>
+                            {t('serverWeek.playsCount', { count: r.plays })}
+                        </span>
+                    </li>
+                )
+            })}
+        </ol>
     )
 }
 
@@ -232,18 +481,54 @@ export default function ServerWeekPage() {
                                 to: formatDate(week.closesAt),
                             })}
                         </p>
-                        <div className='grid grid-cols-2 gap-3'>
-                            <StatTile
-                                icon={<Music2 className='h-4 w-4' />}
-                                label={t('serverWeek.plays')}
-                                value={week.plays}
-                                tone='brand'
-                            />
-                            <StatTile
-                                icon={<Clock className='h-4 w-4' />}
-                                label={t('serverWeek.listened')}
-                                value={formatListened(week.listenedSeconds)}
-                            />
+                        <div className='grid gap-4 md:grid-cols-[minmax(0,15rem)_1fr]'>
+                            {week.covers.length > 0 && (
+                                <CoverMosaic
+                                    covers={week.covers}
+                                    label={t('serverWeek.mosaicLabel')}
+                                />
+                            )}
+                            <div
+                                className={
+                                    week.covers.length > 0
+                                        ? 'space-y-3'
+                                        : 'space-y-3 md:col-span-2'
+                                }
+                            >
+                                <div className='grid grid-cols-2 gap-3'>
+                                    <StatTile
+                                        icon={<Music2 className='h-4 w-4' />}
+                                        label={t('serverWeek.plays')}
+                                        value={week.plays}
+                                        tone='brand'
+                                        delta={percentChange(
+                                            week.plays,
+                                            recap.previous.plays,
+                                        )}
+                                    />
+                                    <StatTile
+                                        icon={<Clock className='h-4 w-4' />}
+                                        label={t('serverWeek.listened')}
+                                        value={formatListened(
+                                            week.listenedSeconds,
+                                        )}
+                                        delta={percentChange(
+                                            week.listenedSeconds,
+                                            recap.previous.listenedSeconds,
+                                        )}
+                                    />
+                                </div>
+                                <p className='type-body-sm text-lucky-text-tertiary'>
+                                    {recap.previous.plays > 0
+                                        ? t('serverWeek.comparedWithLastWeek')
+                                        : t('serverWeek.noLastWeek')}
+                                </p>
+                                <DayBars
+                                    from={week.from}
+                                    closesAt={week.closesAt}
+                                    hourly={week.hourly}
+                                />
+                            </div>
                         </div>
                         {week.plays === 0 ? (
                             <p className='type-body-sm text-lucky-text-secondary'>
@@ -271,6 +556,59 @@ export default function ServerWeekPage() {
                             </div>
                         )}
                     </Panel>
+
+                    <div className='grid gap-4 lg:grid-cols-3'>
+                        <Panel
+                            icon={<Watch className='h-4 w-4' />}
+                            title={t('serverWeek.clockTitle')}
+                        >
+                            <p className='type-body-sm text-lucky-text-tertiary'>
+                                {t('serverWeek.clockHint')}
+                            </p>
+                            <ListeningClock
+                                from={week.from}
+                                hourly={week.hourly}
+                            />
+                        </Panel>
+                        <Panel
+                            icon={<Sparkles className='h-4 w-4' />}
+                            title={t('serverWeek.newTitle')}
+                        >
+                            <p className='type-body-sm text-lucky-text-tertiary'>
+                                {t('serverWeek.newHint')}
+                            </p>
+                            {week.newArtists.length > 0 ? (
+                                <TopList
+                                    title={t('serverWeek.newTitle')}
+                                    hideTitle
+                                    rows={week.newArtists.map((a) => ({
+                                        key: a.name,
+                                        primary: a.name,
+                                        plays: a.plays,
+                                    }))}
+                                />
+                            ) : (
+                                <p className='type-body-sm text-lucky-text-secondary'>
+                                    {t('serverWeek.newEmpty')}
+                                </p>
+                            )}
+                        </Panel>
+                        <Panel
+                            icon={<Users className='h-4 w-4' />}
+                            title={t('serverWeek.djTitle')}
+                        >
+                            <p className='type-body-sm text-lucky-text-tertiary'>
+                                {t('serverWeek.djHint')}
+                            </p>
+                            {week.requesters.length > 0 ? (
+                                <Requesters rows={week.requesters} />
+                            ) : (
+                                <p className='type-body-sm text-lucky-text-secondary'>
+                                    {t('serverWeek.djEmpty')}
+                                </p>
+                            )}
+                        </Panel>
+                    </div>
 
                     <div className='grid gap-4 md:grid-cols-2'>
                         <Panel

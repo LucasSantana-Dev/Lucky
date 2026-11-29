@@ -33,7 +33,27 @@ const baseRecap: GuildRecap = {
         listenedSeconds: 3900,
         topTracks: [{ title: 'Dammit', author: 'blink-182', plays: 4 }],
         topArtists: [{ name: 'blink-182', plays: 6 }],
+        covers: [
+            {
+                title: 'Dammit',
+                author: 'blink-182',
+                plays: 4,
+                thumbnail: 'https://img/dammit.jpg',
+            },
+        ],
+        hourly: [3, ...new Array(167).fill(0)],
+        newArtists: [{ name: 'Pitty', plays: 2 }],
+        requesters: [
+            {
+                userId: '1',
+                name: 'Luk',
+                avatarUrl: null,
+                plays: 7,
+            },
+            { userId: '2', name: null, avatarUrl: null, plays: 1 },
+        ],
     },
+    previous: { plays: 10, listenedSeconds: 3900 },
 }
 
 function mockRecap(recap: GuildRecap) {
@@ -73,6 +93,47 @@ describe('ServerWeekPage', () => {
             screen.getByText(/Lucky stays in the voice channel/),
         ).toBeInTheDocument()
         expect(api.recap.get).toHaveBeenCalledWith('987654321')
+    })
+
+    test('compares with last week and shows the mosaic', async () => {
+        mockRecap(baseRecap)
+        renderPage()
+        expect(await screen.findByText('40%')).toBeInTheDocument()
+        expect(
+            screen.getByText('Compared with the same days last week.'),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('list', {
+                name: "Covers of this week's most played songs",
+            }),
+        ).toBeInTheDocument()
+        expect(screen.getByAltText('Dammit, blink-182')).toHaveAttribute(
+            'src',
+            'https://img/dammit.jpg',
+        )
+    })
+
+    test('shows the clock, discoveries and who queued the most', async () => {
+        mockRecap(baseRecap)
+        renderPage()
+        expect(await screen.findByText('Pitty')).toBeInTheDocument()
+        expect(screen.getByText('Luk')).toBeInTheDocument()
+        expect(screen.getByText('A member')).toBeInTheDocument()
+        expect(screen.getByText(/^Busiest hour:/)).toBeInTheDocument()
+        expect(
+            screen.getByRole('list', { name: 'New this week' }),
+        ).toBeInTheDocument()
+    })
+
+    test('hides the change when last week had no music', async () => {
+        mockRecap({ ...baseRecap, previous: { plays: 0, listenedSeconds: 0 } })
+        renderPage()
+        expect(
+            await screen.findByText(
+                'Nothing played in the same days last week.',
+            ),
+        ).toBeInTheDocument()
+        expect(screen.queryByText(/%$/)).not.toBeInTheDocument()
     })
 
     test('still shows the recap when the channel list is not allowed', async () => {
