@@ -369,7 +369,7 @@
         },
         "admin": {
             "title": "Relatos de suporte",
-            "subtitle": "Relatos de erro enviados por usuários.",
+            "subtitle": "Relatos do site, feedback do /feedback e mensagens do canal de help.",
             "loadError": "Não foi possível carregar os relatos.",
             "emptyTitle": "Nenhum relato",
             "emptyDescription": "Nenhum relato de suporte corresponde a este filtro.",
@@ -382,6 +382,12 @@
                 "triaged": "Triado",
                 "promoted": "Promovido",
                 "dismissed": "Descartado"
+            },
+            "source": {
+                "web": "Site",
+                "feedback": "Feedback",
+                "help": "Canal de help",
+                "bot": "Bot"
             }
         }
     },

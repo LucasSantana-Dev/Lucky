@@ -33,6 +33,11 @@ jest.mock('../../functions/automod/handlers/spamHandler', () => ({
     spamHandler: {},
 }))
 
+jest.mock('../../services/supportInbox', () => ({
+    isHelpChannelMessage: jest.fn(() => false),
+    recordHelpMessage: jest.fn(),
+}))
+
 jest.mock('../message/xpHandler', () => ({
     xpHandler: {},
 }))

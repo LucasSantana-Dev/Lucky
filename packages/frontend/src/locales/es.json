@@ -369,7 +369,7 @@
         },
         "admin": {
             "title": "Reportes de soporte",
-            "subtitle": "Reportes de errores enviados por usuarios.",
+            "subtitle": "Reportes web, envíos de /feedback y mensajes del canal de ayuda.",
             "loadError": "No se pudieron cargar los reportes.",
             "emptyTitle": "Sin reportes",
             "emptyDescription": "Ningún reporte de soporte coincide con este filtro.",
@@ -382,6 +382,12 @@
                 "triaged": "Clasificado",
                 "promoted": "Promovido",
                 "dismissed": "Descartado"
+            },
+            "source": {
+                "web": "Web",
+                "feedback": "Feedback",
+                "help": "Canal de ayuda",
+                "bot": "Bot"
             }
         }
     },
