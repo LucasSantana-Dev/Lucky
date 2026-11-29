@@ -53,8 +53,8 @@ test.describe('Page Performance', () => {
 
         const startTime = Date.now()
 
-        const dashboardLink = page.locator('a:has-text("Dashboard")').first()
-        await dashboardLink.click()
+        const overviewLink = page.locator('a:has-text("Overview")').first()
+        await overviewLink.click()
         await page.waitForTimeout(1000)
 
         const endTime = Date.now()
