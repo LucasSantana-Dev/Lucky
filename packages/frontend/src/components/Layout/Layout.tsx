@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useRef } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Sidebar from './Sidebar'
@@ -154,6 +154,13 @@ function Layout({ children }: LayoutProps) {
     const location = useLocation()
     const routeCopy = useRouteCopy(location.pathname)
     const mainRef = useRef<HTMLElement>(null)
+
+    // The tab names the page in view. Pages that set their own title only on
+    // mount (Admin) used to leave it behind after navigating away. Runs after
+    // the page's own effect, so the dashboard keeps one rule for every route.
+    useEffect(() => {
+        document.title = `${routeCopy.title} - Lucky`
+    }, [routeCopy.title])
 
     const handleSkipLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
         event.preventDefault()

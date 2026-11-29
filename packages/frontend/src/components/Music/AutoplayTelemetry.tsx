@@ -9,6 +9,7 @@ import type {
     RecommendationHistory,
     RecommendationSourceAcceptance,
 } from '@/services/recommendationsApi'
+import { humanizeEnum } from '@/lib/textFormat'
 
 interface AutoplayTelemetryProps {
     guildId: string
@@ -57,7 +58,11 @@ export default function AutoplayTelemetry({ guildId }: AutoplayTelemetryProps) {
     const perSource: RecommendationSourceAcceptance[] = history?.perSource ?? []
 
     const sourceLabel = (source: string | null): string =>
-        source ?? t('music.unknown')
+        source
+            ? t(`music.autoplaySources.${source}`, {
+                  defaultValue: humanizeEnum(source),
+              })
+            : t('music.unknown')
 
     return (
         <Card className='overflow-hidden border border-lucky-border p-0'>

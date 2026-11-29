@@ -814,7 +814,18 @@
         "autoplayLoadFailed": "No se pudieron cargar los datos de aceptación del autoplay.",
         "noAutoplayHistoryTitle": "Todavía no hay historial de autoplay",
         "noAutoplayHistoryDescription": "No se registraron recomendaciones en este servidor en los últimos {{days}} días.",
-        "autoplayOverallSummary": "{{accepted}} de {{total}} sugerencias aceptadas en total ({{rate}}) en los últimos {{days}} días."
+        "autoplayOverallSummary": "{{accepted}} de {{total}} sugerencias aceptadas en total ({{rate}}) en los últimos {{days}} días.",
+        "autoplaySources": {
+            "SPOTIFY_REC": "Recomendaciones de Spotify",
+            "SPOTIFY_TASTE": "Gusto en Spotify",
+            "SEED_SIMILAR": "Parecidas a la que sonó",
+            "LASTFM_LOVED": "Favoritas en Last.fm",
+            "LASTFM_PROFILE": "Perfil de Last.fm",
+            "LASTFM_SIMILAR": "Parecidas en Last.fm",
+            "LASTFM_GENRE_FALLBACK": "Género en Last.fm",
+            "ARTIST_FALLBACK": "Mismo artista",
+            "GENRE_TAG": "Género"
+        }
     },
     "preferredArtists": {
         "noServerSelected": "Ningún servidor seleccionado",
