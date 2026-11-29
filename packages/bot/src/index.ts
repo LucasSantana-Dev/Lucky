@@ -1,4 +1,5 @@
 import { ensureEnvironment } from '@lucky/shared/config'
+import { requestRestartAtBoundary } from './services/musicManagement/restartDrain'
 import {
     setupErrorHandlers,
     flushSentry,
@@ -50,6 +51,10 @@ async function main(): Promise<void> {
     // Before the first await, so a signal during startup is still logged.
     process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
     process.on('SIGINT', () => gracefulShutdown('SIGINT'))
+    // The deploy watcher asks for a restart between songs (restartDrain.ts).
+    // Registered here, before any await: Node's default for SIGUSR2 is to
+    // exit, which would turn the request into an abrupt restart.
+    process.on('SIGUSR2', () => requestRestartAtBoundary())
 
     await ensureEnvironment()
     // A signal during the await above already started the shutdown.

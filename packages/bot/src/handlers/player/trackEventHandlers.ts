@@ -1,4 +1,6 @@
 import type { Track, GuildQueue } from 'discord-player'
+import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
+import { holdAtTrackStart } from '../../services/musicManagement/restartDrain'
 import { startTransitionFade, stopTransitionFade } from './transitionFade'
 import { QueueRepeatMode } from 'discord-player'
 import {
@@ -92,6 +94,16 @@ export const setupTrackHandlers = ({
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
         await handlePlayerStart(queue, track, client)
+        // A deploy asked for a restart between songs: hold this session at
+        // the start of its new track and save it, so the next bot plays the
+        // song from the top (restartDrain.ts).
+        if (holdAtTrackStart(queue.guild.id, queue)) {
+            void musicSessionSnapshotService.saveSnapshot(queue)
+        } else {
+            // Start the next track's yt-dlp shortly before this one ends, so
+            // the song change has no 2 to 3 s gap (nextTrackPrewarm.ts).
+            scheduleNextTrackPrewarm(queue, track)
+        }
         // After handlePlayerStart: it can replenish an empty autoplay queue,
         // and the prefetch peeks at the next track. The prefetch never throws,
         // so firing it without awaiting cannot affect playback.

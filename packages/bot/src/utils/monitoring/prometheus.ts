@@ -8,6 +8,10 @@ import {
 } from 'prom-client'
 import { getPrismaClient, errorLog } from '@lucky/shared/utils'
 import { getStoredClient } from '../../bot/clientStore'
+import {
+    isHeldForRestart,
+    isHoldGraceOver,
+} from '../../services/musicManagement/restartDrain'
 
 /**
  * Shared Prometheus registry for the bot. All metrics MUST be registered
@@ -84,16 +88,39 @@ export const gatewayConnectedGauge = new Gauge({
  * Reports -1 when the queues cannot be read, so the deploy never mistakes
  * an error for an empty room.
  */
+type ListenerQueue = {
+    guild?: { id: string }
+    currentTrack?: unknown
+    node: { isPlaying(): boolean; isPaused(): boolean }
+    channel?: {
+        members?: {
+            some(fn: (m: { user: { bot: boolean } }) => boolean): boolean
+        }
+    } | null
+}
+
+/** A queue whose current track is playing or paused with a human present. */
+function hasListener(queue: ListenerQueue | undefined): boolean {
+    if (!queue?.currentTrack) return false
+    // Held at a track boundary for a restart: waiting, not listening mid-song.
+    if (queue.guild && isHeldForRestart(queue.guild.id)) return false
+    if (!queue.node.isPlaying() && !queue.node.isPaused()) return false
+    return Boolean(queue.channel?.members?.some((member) => !member.user.bot))
+}
+
 const activeListenerSessionsCollect: CollectFunction<Gauge> =
     function collectActiveListenerSessions(this: Gauge) {
         try {
+            // A restart at a track boundary is pending and its grace is
+            // over: report the rooms as empty so the deploy goes ahead.
+            if (isHoldGraceOver()) {
+                this.set(0)
+                return
+            }
             const queues = getStoredClient()?.player?.nodes?.cache
             let active = 0
             for (const queue of queues?.values() ?? []) {
-                if (!queue?.currentTrack) continue
-                if (!queue.node.isPlaying() && !queue.node.isPaused()) continue
-                const members = queue.channel?.members
-                if (members?.some((member) => !member.user.bot)) active++
+                if (hasListener(queue as unknown as ListenerQueue)) active++
             }
             this.set(active)
         } catch (error) {
@@ -111,6 +138,21 @@ export const activeListenerSessionsGauge = new Gauge({
     help: 'Music sessions (current track playing or paused) whose voice channel has at least one non-bot member. -1 when the queues could not be read. The deploy waits for 0 before recreating the bot.',
     registers: [registry],
     collect: activeListenerSessionsCollect,
+})
+
+/**
+ * Gauge: always 1. Tells scripts/deploy/bot-drain.sh that this bot handles
+ * SIGUSR2 (restart at a track boundary). An older bot has no handler, and
+ * Node's default for SIGUSR2 is to exit, so the watcher only signals a bot
+ * that exposes this.
+ */
+export const restartDrainSupportedGauge = new Gauge({
+    name: 'lucky_bot_restart_drain_supported',
+    help: 'Always 1: the bot pauses each session at its next track on SIGUSR2 so the deploy can restart it between songs.',
+    registers: [registry],
+    collect(this: Gauge) {
+        this.set(1)
+    },
 })
 
 /**
