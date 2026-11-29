@@ -385,7 +385,7 @@
             },
             "source": {
                 "web": "Web",
-                "feedback": "Feedback",
+                "feedback": "Sugerencias",
                 "help": "Canal de ayuda",
                 "bot": "Bot"
             }
@@ -574,7 +574,7 @@
         "saveChanges": "Guardar cambios",
         "createTemplate": "Crear plantilla",
         "templateName": "Nombre de la plantilla *",
-        "templateNamePlaceholder": "p. ej. welcome-message",
+        "templateNamePlaceholder": "p. ej. mensaje-bienvenida",
         "color": "Color",
         "title": "Título",
         "titlePlaceholder": "Título del embed",
@@ -640,7 +640,7 @@
     "lastFm": {
         "musicIdentityEyebrow": "Identidad musical",
         "pageTitle": "Last.fm",
-        "pageDescription": "Registra (scrobble) en tu perfil de Last.fm las canciones que reproduces",
+        "pageDescription": "Registra en tu perfil de Last.fm las canciones que reproduces",
         "notConfigured": "Sin configurar",
         "lastFmNotConfigured": "La integración con Last.fm no está configurada. Pide al dueño del servidor que defina:",
         "lastFmApiKey": "LASTFM_API_KEY",
