@@ -49,6 +49,15 @@ export function TrackSuggestionList({
                         aria-selected={index === activeIndex}
                         onMouseEnter={() => combobox.setActiveIndex(index)}
                         onClick={() => combobox.pick(track)}
+                        // Focus stays in the field, whose arrows and Enter
+                        // drive the list; this covers an option focused by
+                        // assistive tech.
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                combobox.pick(track)
+                            }
+                        }}
                         className={cn(
                             'flex cursor-pointer items-center gap-3 px-3 py-2',
                             index === activeIndex && 'bg-lucky-bg-active',
