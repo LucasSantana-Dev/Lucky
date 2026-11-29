@@ -369,7 +369,7 @@
         },
         "admin": {
             "title": "Support reports",
-            "subtitle": "User-submitted bug reports.",
+            "subtitle": "Web reports, /feedback submissions and help channel messages.",
             "loadError": "Could not load reports.",
             "emptyTitle": "No reports",
             "emptyDescription": "No support reports match this filter.",
@@ -382,6 +382,12 @@
                 "triaged": "Triaged",
                 "promoted": "Promoted",
                 "dismissed": "Dismissed"
+            },
+            "source": {
+                "web": "Web",
+                "feedback": "Feedback",
+                "help": "Help channel",
+                "bot": "Bot"
             }
         }
     },
