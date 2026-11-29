@@ -16,7 +16,7 @@ const MOCK_HISTORY = {
     },
     perSource: [
         {
-            source: 'SEED_SIMILAR',
+            source: 'youtube',
             count: 25,
             acceptedCount: 20,
             rejectedCount: 5,
@@ -24,7 +24,7 @@ const MOCK_HISTORY = {
             acceptanceRate: 0.8,
         },
         {
-            source: 'SPOTIFY_REC',
+            source: 'spotify',
             count: 15,
             acceptedCount: 10,
             rejectedCount: 5,
@@ -48,10 +48,8 @@ describe('AutoplayTelemetry', () => {
 
         render(<AutoplayTelemetry guildId={guildId} />)
 
-        expect(
-            await screen.findByText("Similar to what's playing"),
-        ).toBeInTheDocument()
-        expect(screen.getByText('Spotify recommendations')).toBeInTheDocument()
+        expect(await screen.findByText('youtube')).toBeInTheDocument()
+        expect(screen.getByText('spotify')).toBeInTheDocument()
         expect(screen.getByText('80%')).toBeInTheDocument()
         expect(
             screen.getByText(/30 of 40 picks accepted overall/),
@@ -112,7 +110,7 @@ describe('AutoplayTelemetry', () => {
         } as any)
 
         render(<AutoplayTelemetry guildId={guildId} />)
-        await screen.findByText("Similar to what's playing")
+        await screen.findByText('youtube')
 
         screen.getByRole('button', { name: '30d' }).click()
 

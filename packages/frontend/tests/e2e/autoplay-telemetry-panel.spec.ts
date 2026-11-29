@@ -43,7 +43,7 @@ test.describe('Autoplay telemetry panel on the Music page', () => {
     test('renders the per-source acceptance table', async ({ page }) => {
         await mockRecommendationHistory(page, [
             {
-                source: 'SEED_SIMILAR',
+                source: 'youtube',
                 count: 25,
                 acceptedCount: 20,
                 rejectedCount: 5,
@@ -51,7 +51,7 @@ test.describe('Autoplay telemetry panel on the Music page', () => {
                 acceptanceRate: 0.8,
             },
             {
-                source: 'SPOTIFY_REC',
+                source: 'spotify',
                 count: 15,
                 acceptedCount: 10,
                 rejectedCount: 5,
@@ -67,8 +67,8 @@ test.describe('Autoplay telemetry panel on the Music page', () => {
             .getByText('Autoplay acceptance', { exact: false })
             .locator('xpath=ancestor::*[contains(@class, "surface-card")]')
         await expect(panel).toBeVisible({ timeout: 10000 })
-        await expect(panel.getByText("Similar to what's playing", { exact: true })).toBeVisible()
-        await expect(panel.getByText('Spotify recommendations', { exact: true })).toBeVisible()
+        await expect(panel.getByText('youtube', { exact: true })).toBeVisible()
+        await expect(panel.getByText('spotify', { exact: true })).toBeVisible()
         await expect(panel.getByText('80%', { exact: true })).toBeVisible()
         await expect(
             panel.getByText(/30 of 40 picks accepted overall/i),

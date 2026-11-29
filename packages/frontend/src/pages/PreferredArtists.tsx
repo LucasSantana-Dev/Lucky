@@ -10,7 +10,6 @@ import type { SpotifyArtist, ArtistPreference } from '@/services/artistsApi'
 import SectionHeader from '@/components/ui/SectionHeader'
 import EmptyState from '@/components/ui/EmptyState'
 import { cn } from '@/lib/utils'
-import { displayName } from '@/lib/textFormat'
 
 // Mirrors normalizeArtistKey in @lucky/shared/utils/artistKey (the backend
 // re-normalizes whatever key is sent): Unicode letters, marks and digits are
@@ -66,8 +65,7 @@ function ArtistTile({
         xl: 'text-base',
     }
 
-    const shownName = displayName(artist.name)
-    const initial = shownName.charAt(0).toUpperCase()
+    const initial = artist.name.charAt(0).toUpperCase()
 
     const getRingColor = () => {
         if (active) return 'ring-lucky-brand'
@@ -112,7 +110,7 @@ function ArtistTile({
                     {artist.imageUrl && !imageBroken ? (
                         <img
                             src={artist.imageUrl}
-                            alt={shownName}
+                            alt={artist.name}
                             className='w-full h-full object-cover'
                             loading='lazy'
                             referrerPolicy='no-referrer'
@@ -143,7 +141,7 @@ function ArtistTile({
                 </div>
                 <span
                     className={cn(
-                        'max-w-[7.5rem] text-center leading-tight font-medium line-clamp-2',
+                        'max-w-[80px] text-center leading-tight font-medium line-clamp-2',
                         textSize[size],
                         active
                             ? 'text-lucky-text-primary'
@@ -151,7 +149,7 @@ function ArtistTile({
                         isHovered && 'text-lucky-text-primary',
                     )}
                 >
-                    {shownName}
+                    {artist.name}
                 </span>
             </button>
             {(onPrefer || onBlock) && (isHovered || isFocusWithin) && (
