@@ -15,6 +15,7 @@ import type { CommandExecuteParams } from '../../../types/CommandData'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { musicWatchdogService } from '../../../services/musicManagement/watchdog'
 import { collaborativePlaylistService } from '../../../services/musicRecommendation/collaborativePlaylist'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -30,6 +31,7 @@ export default new Command({
         const { queue } = resolveGuildQueue(client, interaction.guildId ?? '')
         if (!(await requireSameVoiceChannel(queue, interaction))) return
         if (!(await requireQueue(queue, interaction))) return
+        const t = await translatorForInteraction(interaction)
 
         try {
             infoLog({
@@ -49,8 +51,8 @@ export default new Command({
                 content: {
                     embeds: [
                         createSuccessEmbed(
-                            'Goodbye!',
-                            '🚪 Disconnected from the voice channel and cleared the queue.',
+                            t('music.commands.leave.title'),
+                            t('music.commands.leave.description'),
                         ),
                     ],
                 },
@@ -62,8 +64,8 @@ export default new Command({
                 content: {
                     embeds: [
                         createErrorEmbed(
-                            'Error',
-                            'An error occurred while trying to leave the voice channel.',
+                            t('music.common.error'),
+                            t('music.commands.leave.failed'),
                         ),
                     ],
                     ephemeral: true,

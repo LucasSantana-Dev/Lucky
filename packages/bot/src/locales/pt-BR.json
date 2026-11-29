@@ -295,6 +295,51 @@
             "nextUpMore": "A seguir: {{track}} (+{{count}} na fila)",
             "nothingNext": "Nada na fila. Use /play pra adicionar.",
             "autoplayNext": "A seguir: o autoplay escolhe uma parecida"
+        },
+        "commands": {
+            "stop": {
+                "title": "Reprodução parada",
+                "description": "⏹️ A reprodução foi parada e a fila foi limpa."
+            },
+            "leave": {
+                "title": "Até mais!",
+                "description": "🚪 Saí do canal de voz e limpei a fila.",
+                "failed": "Deu um erro ao tentar sair do canal de voz."
+            },
+            "remove": {
+                "emptyQueue": "A fila está vazia!",
+                "invalidPosition": "Posição inválida!",
+                "noQueue": "Nenhuma fila encontrada!",
+                "notFound": "Música não encontrada!",
+                "title": "Música removida",
+                "description": "Removida: **{{title}}** de {{author}}"
+            },
+            "clear": {
+                "title": "Fila limpa",
+                "description": "🗑️ {{count}} músicas removidas da fila!",
+                "failed": "🔄 Deu um erro ao limpar a fila!"
+            },
+            "shuffle": {
+                "tooShort": "A fila precisa de pelo menos 2 músicas para embaralhar!",
+                "smartTitle": "Fila embaralhada com inteligência",
+                "smartDescription": "A fila foi embaralhada com inteligência: faixas mais agitadas primeiro, sem muitas seguidas da mesma pessoa.",
+                "title": "Fila embaralhada",
+                "description": "A fila de músicas foi embaralhada!"
+            },
+            "repeat": {
+                "title": "🔁 Modo de repetição",
+                "track": "Repetindo a música atual **até desligar**",
+                "queue": "Repetindo a fila **até desligar**",
+                "infinite": "Repetição **infinita** ligada (autoplay contínuo)",
+                "off": "Repetição **desligada**"
+            },
+            "volume": {
+                "currentTitle": "Volume atual",
+                "current": "🔊 O volume está em {{value}}%",
+                "changedTitle": "Volume alterado",
+                "changed": "🔊 Volume ajustado para {{value}}%",
+                "outOfRange": "🔊 O volume precisa estar entre 1 e 200!"
+            }
         }
     }
 }

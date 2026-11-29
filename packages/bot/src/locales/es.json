@@ -295,6 +295,51 @@
             "nextUpMore": "Siguiente: {{track}} (+{{count}} en cola)",
             "nothingNext": "No hay nada en cola. Usa /play para añadir.",
             "autoplayNext": "Siguiente: el autoplay elige una parecida"
+        },
+        "commands": {
+            "stop": {
+                "title": "Reproducción detenida",
+                "description": "⏹️ Se detuvo la reproducción y se vació la cola."
+            },
+            "leave": {
+                "title": "¡Hasta luego!",
+                "description": "🚪 Salí del canal de voz y vacié la cola.",
+                "failed": "Ocurrió un error al intentar salir del canal de voz."
+            },
+            "remove": {
+                "emptyQueue": "¡La cola está vacía!",
+                "invalidPosition": "¡Posición no válida!",
+                "noQueue": "¡No se encontró ninguna cola!",
+                "notFound": "¡No se encontró la canción!",
+                "title": "Canción quitada",
+                "description": "Quitada: **{{title}}** de {{author}}"
+            },
+            "clear": {
+                "title": "Cola vaciada",
+                "description": "🗑️ ¡Se quitaron {{count}} canciones de la cola!",
+                "failed": "🔄 ¡Ocurrió un error al vaciar la cola!"
+            },
+            "shuffle": {
+                "tooShort": "¡La cola necesita al menos 2 canciones para mezclarse!",
+                "smartTitle": "Cola mezclada con inteligencia",
+                "smartDescription": "La cola se mezcló con inteligencia: primero las canciones más movidas, sin rachas largas de una misma persona.",
+                "title": "Cola mezclada",
+                "description": "¡La cola de canciones se mezcló!"
+            },
+            "repeat": {
+                "title": "🔁 Modo de repetición",
+                "track": "Repitiendo la canción actual **hasta desactivarlo**",
+                "queue": "Repitiendo la cola **hasta desactivarlo**",
+                "infinite": "Repetición **infinita** activada (autoplay continuo)",
+                "off": "Repetición **desactivada**"
+            },
+            "volume": {
+                "currentTitle": "Volumen actual",
+                "current": "🔊 El volumen está en {{value}}%",
+                "changedTitle": "Volumen cambiado",
+                "changed": "🔊 Volumen ajustado a {{value}}%",
+                "outOfRange": "🔊 ¡El volumen debe estar entre 1 y 200!"
+            }
         }
     }
 }

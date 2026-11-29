@@ -14,17 +14,21 @@ import {
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import type { GuildQueue } from 'discord-player'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 /**
  * Validate remove position
  */
-function validateRemovePosition(pos: number, queueSize: number): string | null {
+function validateRemovePosition(
+    pos: number,
+    queueSize: number,
+): 'emptyQueue' | 'invalidPosition' | null {
     if (queueSize === 0) {
-        return 'The queue is empty!'
+        return 'emptyQueue'
     }
 
     if (pos < 0 || pos >= queueSize) {
-        return 'Invalid position!'
+        return 'invalidPosition'
     }
 
     return null
@@ -59,6 +63,7 @@ export default new Command({
         if (!(await requireQueue(queue, interaction))) return
         if (!(await requireCurrentTrack(queue, interaction))) return
 
+        const t = await translatorForInteraction(interaction)
         const pos = interaction.options.getInteger('position', true) - 1
         const queueSize = queue?.tracks.size ?? 0
 
@@ -67,7 +72,12 @@ export default new Command({
             await interactionReply({
                 interaction,
                 content: {
-                    embeds: [createErrorEmbed('Error', validationError)],
+                    embeds: [
+                        createErrorEmbed(
+                            t('music.common.error'),
+                            t(`music.commands.remove.${validationError}`),
+                        ),
+                    ],
                 },
             })
             return
@@ -77,7 +87,12 @@ export default new Command({
             await interactionReply({
                 interaction,
                 content: {
-                    embeds: [createErrorEmbed('Error', 'No queue found!')],
+                    embeds: [
+                        createErrorEmbed(
+                            t('music.common.error'),
+                            t('music.commands.remove.noQueue'),
+                        ),
+                    ],
                 },
             })
             return
@@ -87,7 +102,12 @@ export default new Command({
             await interactionReply({
                 interaction,
                 content: {
-                    embeds: [createErrorEmbed('Error', 'Song not found!')],
+                    embeds: [
+                        createErrorEmbed(
+                            t('music.common.error'),
+                            t('music.commands.remove.notFound'),
+                        ),
+                    ],
                 },
             })
             return
@@ -98,8 +118,11 @@ export default new Command({
             content: {
                 embeds: [
                     createSuccessEmbed(
-                        'Song removed',
-                        `Removed: **${(removed as { title: string; author: string }).title}** by ${(removed as { title: string; author: string }).author}`,
+                        t('music.commands.remove.title'),
+                        t('music.commands.remove.description', {
+                            title: (removed as { title: string }).title,
+                            author: (removed as { author: string }).author,
+                        }),
                     ),
                 ],
             },

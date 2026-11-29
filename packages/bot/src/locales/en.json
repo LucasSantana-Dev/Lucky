@@ -296,6 +296,51 @@
             "nextUpMore": "Up next: {{track}} (+{{count}} in queue)",
             "nothingNext": "Nothing queued. Use /play to add songs.",
             "autoplayNext": "Up next: autoplay picks something similar"
+        },
+        "commands": {
+            "stop": {
+                "title": "Playback stopped",
+                "description": "⏹️ Playback has been stopped and the queue has been cleared."
+            },
+            "leave": {
+                "title": "Goodbye!",
+                "description": "🚪 Disconnected from the voice channel and cleared the queue.",
+                "failed": "An error occurred while trying to leave the voice channel."
+            },
+            "remove": {
+                "emptyQueue": "The queue is empty!",
+                "invalidPosition": "Invalid position!",
+                "noQueue": "No queue found!",
+                "notFound": "Song not found!",
+                "title": "Song removed",
+                "description": "Removed: **{{title}}** by {{author}}"
+            },
+            "clear": {
+                "title": "Queue cleared",
+                "description": "🗑️ Removed {{count}} songs from the queue!",
+                "failed": "🔄 An error occurred while clearing the queue!"
+            },
+            "shuffle": {
+                "tooShort": "The queue needs at least 2 songs to be shuffled!",
+                "smartTitle": "Queue smart-shuffled",
+                "smartDescription": "The queue has been smart-shuffled: high-energy tracks first, requester streaks limited.",
+                "title": "Queue shuffled",
+                "description": "The music queue has been shuffled successfully!"
+            },
+            "repeat": {
+                "title": "🔁 Repeat mode",
+                "track": "Repeating current song **until turned off**",
+                "queue": "Repeating queue **until turned off**",
+                "infinite": "**Infinite** repeat activated (continuous autoplay)",
+                "off": "Repeat **turned off**"
+            },
+            "volume": {
+                "currentTitle": "Current volume",
+                "current": "🔊 Volume is at {{value}}%",
+                "changedTitle": "Volume changed",
+                "changed": "🔊 Volume set to {{value}}%",
+                "outOfRange": "🔊 Volume must be between 1 and 200!"
+            }
         }
     }
 }

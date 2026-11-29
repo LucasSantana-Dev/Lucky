@@ -11,29 +11,15 @@ import {
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { scheduleNowPlayingRefresh } from '../../../handlers/player/nowPlayingDisplay'
 import { resumeAutoplay } from '../../../handlers/player/autoplayFailureStreak'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
-const REPEAT_MODES: Record<
-    string,
-    { mode: QueueRepeatMode; description: string }
-> = {
-    track: {
-        mode: QueueRepeatMode.TRACK,
-        description: 'Repeating current song **until turned off**',
-    },
-    queue: {
-        mode: QueueRepeatMode.QUEUE,
-        description: 'Repeating queue **until turned off**',
-    },
-    infinite: {
-        mode: QueueRepeatMode.AUTOPLAY,
-        description: '**Infinite** repeat activated (continuous autoplay)',
-    },
+const REPEAT_MODES: Record<string, { mode: QueueRepeatMode; key: string }> = {
+    track: { mode: QueueRepeatMode.TRACK, key: 'track' },
+    queue: { mode: QueueRepeatMode.QUEUE, key: 'queue' },
+    infinite: { mode: QueueRepeatMode.AUTOPLAY, key: 'infinite' },
 }
 
-const REPEAT_OFF = {
-    mode: QueueRepeatMode.OFF,
-    description: 'Repeat **turned off**',
-}
+const REPEAT_OFF = { mode: QueueRepeatMode.OFF, key: 'off' }
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -63,17 +49,22 @@ export default new Command({
         if (!(await requireQueue(queue, interaction))) return
 
         const guildId = interaction.guildId ?? ''
-        const { mode: repeatMode, description } =
-            REPEAT_MODES[mode] ?? REPEAT_OFF
+        const { mode: repeatMode, key } = REPEAT_MODES[mode] ?? REPEAT_OFF
 
         queue?.setRepeatMode(repeatMode)
         if (repeatMode === QueueRepeatMode.AUTOPLAY) resumeAutoplay(guildId)
         if (queue) scheduleNowPlayingRefresh(queue)
 
+        const t = await translatorForInteraction(interaction)
         await interactionReply({
             interaction,
             content: {
-                embeds: [createSuccessEmbed('🔁 Repeat mode', description)],
+                embeds: [
+                    createSuccessEmbed(
+                        t('music.commands.repeat.title'),
+                        t(`music.commands.repeat.${key}`),
+                    ),
+                ],
             },
         })
     },

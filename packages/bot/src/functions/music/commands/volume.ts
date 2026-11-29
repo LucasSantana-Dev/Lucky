@@ -18,20 +18,13 @@ import {
 } from '../../../utils/command/commandValidations'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { reapplyTransitionFade } from '../../../handlers/player/transitionFade'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 /**
  * Validate volume value
  */
-function validateVolume(value: number | null): string | null {
-    if (value === null) {
-        return null
-    }
-
-    if (value < 1 || value > 200) {
-        return '🔊 Volume must be between 1 and 200!'
-    }
-
-    return null
+function isVolumeOutOfRange(value: number | null): boolean {
+    return value !== null && (value < 1 || value > 200)
 }
 
 /**
@@ -41,13 +34,16 @@ async function showCurrentVolume(
     queue: { node: { volume: number } },
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     await interactionReply({
         interaction,
         content: {
             embeds: [
                 createSuccessEmbed(
-                    'Current volume',
-                    `🔊 Volume is at ${queue?.node?.volume ?? 100}%`,
+                    t('music.commands.volume.currentTitle'),
+                    t('music.commands.volume.current', {
+                        value: queue?.node?.volume ?? 100,
+                    }),
                 ),
             ],
         },
@@ -64,13 +60,14 @@ async function setVolume(
 ): Promise<void> {
     queue.node.setVolume(value)
     reapplyTransitionFade(queue)
+    const t = await translatorForInteraction(interaction)
     await interactionReply({
         interaction,
         content: {
             embeds: [
                 createSuccessEmbed(
-                    'Volume changed',
-                    `🔊 Volume set to ${value}%`,
+                    t('music.commands.volume.changedTitle'),
+                    t('music.commands.volume.changed', { value }),
                 ),
             ],
         },
@@ -97,13 +94,17 @@ export default new Command({
         if (!(await requireIsPlaying(queue, interaction))) return
 
         const value = interaction.options.getInteger('value')
-        const validationError = validateVolume(value)
-
-        if (validationError) {
+        if (isVolumeOutOfRange(value)) {
+            const t = await translatorForInteraction(interaction)
             await interactionReply({
                 interaction,
                 content: {
-                    embeds: [createErrorEmbed('Error', validationError)],
+                    embeds: [
+                        createErrorEmbed(
+                            t('music.common.error'),
+                            t('music.commands.volume.outOfRange'),
+                        ),
+                    ],
                 },
             })
             return
