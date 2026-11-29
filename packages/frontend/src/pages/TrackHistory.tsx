@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { History, BarChart3, Music2, User, Trash2, Clock } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -7,6 +7,7 @@ import { useGuildStore } from '@/stores/guildStore'
 import { hasModuleAccess } from '@/lib/rbac'
 import { api } from '@/services/api'
 import StatTile from '@/components/ui/StatTile'
+import TrackCover from '@/components/Music/TrackCover'
 import EmptyState from '@/components/ui/EmptyState'
 import SectionHeader from '@/components/ui/SectionHeader'
 import Button from '@/components/ui/Button'
@@ -28,13 +29,23 @@ interface TrackEntry {
     timestamp: number
     playedBy?: string
     playedByName?: string | null
+    thumbnail?: string
+}
+
+interface TopTrack {
+    trackId: string
+    title: string
+    author?: string
+    url?: string
+    thumbnail?: string
+    plays: number
 }
 
 interface Stats {
     totalTracks: number
     totalPlayTime: number
     topArtists: Array<{ artist: string; plays: number }>
-    topTracks: Array<{ trackId: string; title: string; plays: number }>
+    topTracks: TopTrack[]
     lastUpdated: string
 }
 
@@ -231,7 +242,15 @@ export default function TrackHistoryPage() {
                                 title={t('trackHistory.topTracks')}
                                 items={stats.topTracks.map((t) => ({
                                     label: t.title,
+                                    sublabel: t.author,
                                     count: t.plays,
+                                    cover: (
+                                        <TrackCover
+                                            thumbnail={t.thumbnail}
+                                            url={t.url}
+                                            size='xs'
+                                        />
+                                    ),
                                 }))}
                             />
                             <RankingCard
@@ -281,12 +300,14 @@ export default function TrackHistoryPage() {
                                     {history.map((track, i) => (
                                         <div
                                             key={`${track.trackId}-${i}`}
-                                            className='flex items-center gap-4 px-4 py-3 transition-colors hover:bg-lucky-bg-active/25'
+                                            className='flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-lucky-bg-active/25 sm:gap-4 sm:px-4'
                                             role='listitem'
                                         >
-                                            <span className='type-meta text-lucky-text-tertiary w-6 text-center shrink-0'>
-                                                {i + 1}
-                                            </span>
+                                            <TrackCover
+                                                thumbnail={track.thumbnail}
+                                                url={track.url}
+                                                size='md'
+                                            />
 
                                             <div className='flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 items-start'>
                                                 <div className='min-w-0'>
@@ -404,22 +425,35 @@ function RankingCard({
     items,
 }: {
     title: string
-    items: Array<{ label: string; count: number }>
+    items: Array<{
+        label: string
+        sublabel?: string
+        count: number
+        cover?: ReactNode
+    }>
 }) {
     const max = items[0]?.count ?? 1
     return (
         <div className='p-4 rounded-sm bg-lucky-bg-tertiary border border-lucky-border'>
             <h3 className='type-title mb-3 text-lucky-text-primary'>{title}</h3>
-            <div className='space-y-2'>
+            <div className='space-y-2.5'>
                 {items.slice(0, 5).map((item, i) => (
-                    <div key={item.label} className='flex items-center gap-2'>
-                        <span className='type-meta text-lucky-text-tertiary w-4'>
-                            {i + 1}
-                        </span>
+                    <div key={item.label} className='flex items-center gap-3'>
+                        {item.cover ?? (
+                            <span className='type-meta text-lucky-text-tertiary w-4'>
+                                {i + 1}
+                            </span>
+                        )}
                         <div className='flex-1 min-w-0'>
                             <div className='flex items-center justify-between mb-0.5'>
                                 <span className='type-body-sm text-lucky-text-primary truncate'>
                                     {item.label}
+                                    {item.sublabel && (
+                                        <span className='text-lucky-text-tertiary'>
+                                            {' · '}
+                                            {item.sublabel}
+                                        </span>
+                                    )}
                                 </span>
                                 <span className='type-body-sm text-lucky-text-tertiary ml-2 shrink-0'>
                                     {item.count}
