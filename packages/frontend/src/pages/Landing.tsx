@@ -1,55 +1,23 @@
 import { reportError } from '@/lib/sentry'
 import { getLandingAddUrl } from '@/lib/discord'
 import { SUPPORT_SERVER_INVITE_URL } from '@lucky/shared/constants'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/stores/authStore'
 import { usePageMetadata } from '@/hooks/usePageMetadata'
 import { motion, useReducedMotion } from 'framer-motion'
 import { api } from '@/services/api'
 import {
-    Star,
-    Scale,
     ArrowUpRight,
-    Copy,
-    Check,
-    Server,
-    Users,
-    Database,
-    Layers,
     Music2,
-    Shield,
-    Wrench,
     CalendarClock,
-    LayoutDashboard,
+    Gift,
+    Languages,
 } from 'lucide-react'
 
-function GithubMark({
-    size = 16,
-    className,
-}: {
-    size?: number
-    className?: string
-}) {
-    return (
-        <svg
-            xmlns='http://www.w3.org/2000/svg'
-            viewBox='0 0 24 24'
-            fill='currentColor'
-            width={size}
-            height={size}
-            aria-hidden='true'
-            className={className}
-        >
-            <path d='M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2.16c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.82 1.18 3.08 0 4.42-2.69 5.39-5.25 5.68.41.35.78 1.04.78 2.11v3.13c0 .31.21.67.8.56 4.57-1.52 7.85-5.84 7.85-10.91C23.5 5.65 18.35.5 12 .5z' />
-        </svg>
-    )
-}
-
 const REPO_URL = 'https://github.com/LucasSantana-Dev/Lucky'
-const CLONE_URL = 'https://github.com/LucasSantana-Dev/Lucky.git'
 
-type RepoStats = {
+type PublicStats = {
     servers: number
     users: number
     error: boolean
@@ -60,7 +28,7 @@ export default function Landing() {
     const login = useAuthStore((s) => s.login)
     const prefersReducedMotion = useReducedMotion()
     const { t } = useTranslation()
-    const [repoStats, setRepoStats] = useState<RepoStats>({
+    const [stats, setStats] = useState<PublicStats>({
         servers: 0,
         users: 0,
         error: false,
@@ -73,7 +41,7 @@ export default function Landing() {
             try {
                 const res = await api.stats.getPublic()
                 if (!active) return
-                setRepoStats({
+                setStats({
                     servers: res.data.totalGuilds,
                     users: res.data.totalUsers,
                     error: false,
@@ -85,7 +53,7 @@ export default function Landing() {
                     component: 'Landing',
                     action: 'fetchBotStats',
                 })
-                setRepoStats((s) => ({ ...s, error: true, loading: false }))
+                setStats((s) => ({ ...s, error: true, loading: false }))
             }
         }
         fetchStats()
@@ -103,15 +71,267 @@ export default function Landing() {
         <div className='lucky-shell min-h-screen dark text-white bg-lucky-surface-canvas'>
             <TopNav onOpenDashboard={login} />
             <Hero
-                stats={repoStats}
+                stats={stats}
                 prefersReducedMotion={prefersReducedMotion ?? false}
             />
             <FeatureGrid />
             <CommandList />
-            <StackList />
-            <RepoFooterBanner />
+            <ClosingCta />
             <FooterSection />
         </div>
+    )
+}
+
+function AddToDiscordButton({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
+    const { t } = useTranslation()
+    const botInviteUrl = getLandingAddUrl()
+    const base =
+        size === 'lg' ? 'h-11 px-5 text-base gap-2' : 'h-9 px-4 text-sm gap-1.5'
+    if (!botInviteUrl) {
+        return (
+            <button
+                disabled
+                className={`inline-flex items-center justify-center rounded-md bg-lucky-border-soft font-semibold text-lucky-text-muted cursor-not-allowed opacity-50 ${base}`}
+                aria-label='Add to Discord (not configured)'
+            >
+                {t('landing.hero.ctaPrimary')}
+                <ArrowUpRight size={15} aria-hidden />
+            </button>
+        )
+    }
+    return (
+        <a
+            href={botInviteUrl}
+            target='_blank'
+            rel='noopener noreferrer'
+            className={`group inline-flex items-center justify-center rounded-md bg-lucky-brand-strong font-semibold text-white hover:bg-lucky-brand-deep transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas active:scale-[0.98] ${base}`}
+        >
+            {t('landing.hero.ctaPrimary')}
+            <ArrowUpRight
+                size={15}
+                className='transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
+                aria-hidden
+            />
+        </a>
+    )
+}
+
+type HeroProps = {
+    stats: PublicStats
+    prefersReducedMotion: boolean
+}
+
+function Hero({ stats, prefersReducedMotion }: HeroProps) {
+    const { t, i18n } = useTranslation()
+    const locale = i18n.resolvedLanguage ?? i18n.language
+
+    const animProps = prefersReducedMotion
+        ? {}
+        : {
+              initial: { opacity: 0, y: 16 },
+              animate: { opacity: 1, y: 0 },
+              transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] as const },
+          }
+
+    return (
+        <section className='relative px-4 py-14 md:py-20 md:px-8'>
+            <div className='relative mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1.1fr_1fr] lg:items-center'>
+                <motion.div className='min-w-0' {...animProps}>
+                    <div className='mb-6 flex items-center gap-3'>
+                        <img
+                            src='/lucky-logo.png'
+                            alt='Lucky'
+                            width='64'
+                            height='64'
+                            className='h-14 w-14 md:h-16 md:w-16 rounded-full'
+                            loading='eager'
+                            decoding='async'
+                            fetchPriority='high'
+                        />
+                        <p className='font-mono text-[11px] uppercase tracking-[0.18em] text-lucky-brand-text'>
+                            {t('landing.hero.eyebrow')}
+                        </p>
+                    </div>
+                    <h1 className='mb-6 max-w-[16ch] text-[clamp(2rem,8vw,4.4rem)] font-black leading-[1.05] tracking-[-0.035em] text-lucky-text-strong break-words'>
+                        <span className='block'>
+                            {t('landing.hero.headlineLine1')}
+                        </span>
+                        <span className='block text-lucky-brand-text'>
+                            {t('landing.hero.headlineLine2')}
+                        </span>
+                    </h1>
+                    <p className='mb-8 max-w-[52ch] text-base text-lucky-text-body leading-relaxed md:text-lg'>
+                        {t('landing.hero.subtitle')}
+                    </p>
+                    <div className='flex flex-col gap-4 sm:flex-row sm:items-center'>
+                        <AddToDiscordButton />
+                        <HeroStats stats={stats} locale={locale} />
+                    </div>
+                </motion.div>
+
+                <motion.div
+                    className='min-w-0'
+                    {...(prefersReducedMotion
+                        ? {}
+                        : {
+                              initial: { opacity: 0, y: 24 },
+                              animate: { opacity: 1, y: 0 },
+                              transition: {
+                                  duration: 0.6,
+                                  delay: 0.12,
+                                  ease: [0.16, 1, 0.3, 1] as const,
+                              },
+                          })}
+                >
+                    <NowPlayingCard />
+                </motion.div>
+            </div>
+        </section>
+    )
+}
+
+function HeroStats({ stats, locale }: { stats: PublicStats; locale: string }) {
+    const { t } = useTranslation()
+    const fmt = (n: number) => n.toLocaleString(locale)
+    const show = (n: number) => (stats.loading ? '…' : fmt(n))
+    if (stats.error) return null
+    return (
+        <dl className='flex items-center gap-5 text-sm'>
+            <div className='flex items-baseline gap-1.5'>
+                <dd className='font-semibold tabular-nums text-lucky-text-strong'>
+                    {show(stats.servers)}
+                </dd>
+                <dt className='text-lucky-text-muted'>
+                    {t('landing.stats.servers')}
+                </dt>
+            </div>
+            <div className='flex items-baseline gap-1.5'>
+                <dd className='font-semibold tabular-nums text-lucky-text-strong'>
+                    {show(stats.users)}
+                </dd>
+                <dt className='text-lucky-text-muted'>
+                    {t('landing.stats.users')}
+                </dt>
+            </div>
+        </dl>
+    )
+}
+
+function NowPlayingCard() {
+    const { t } = useTranslation()
+    return (
+        <figure className='mx-auto w-full max-w-sm overflow-hidden rounded-lg border border-lucky-border-strong bg-lucky-surface-sidebar'>
+            <header className='flex items-center justify-between gap-3 border-b border-lucky-border-soft px-4 py-3'>
+                <span className='inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-lucky-text-muted'>
+                    <span
+                        className='h-1.5 w-1.5 rounded-full bg-lucky-success'
+                        aria-hidden
+                    />
+                    {t('landing.nowPlaying.label')}
+                </span>
+                <span className='font-mono text-[11px] text-lucky-text-subtle'>
+                    #música
+                </span>
+            </header>
+            <img
+                src='/lucky-play-demo.gif'
+                alt={t('landing.nowPlaying.alt')}
+                width='510'
+                height='672'
+                loading='eager'
+                decoding='async'
+                className='block h-auto w-full'
+            />
+            <figcaption className='border-t border-lucky-border-soft px-4 py-3 text-xs text-lucky-text-body'>
+                {t('landing.nowPlaying.caption')}
+            </figcaption>
+        </figure>
+    )
+}
+
+function FeatureGrid() {
+    const { t } = useTranslation()
+    const features = [
+        { key: 'music', icon: Music2 },
+        { key: 'recap', icon: CalendarClock },
+        { key: 'free', icon: Gift },
+        { key: 'languages', icon: Languages },
+    ] as const
+
+    return (
+        <section className='border-t border-lucky-border-soft px-4 py-20 md:px-8'>
+            <div className='mx-auto max-w-6xl'>
+                <div className='mb-10 max-w-2xl'>
+                    <h2 className='mb-3 text-3xl font-semibold tracking-tight text-lucky-text-strong md:text-4xl'>
+                        {t('landing.features.heading')}
+                    </h2>
+                    <p className='text-base text-lucky-text-body leading-relaxed'>
+                        {t('landing.features.subheading')}
+                    </p>
+                </div>
+                <ul className='grid gap-px overflow-hidden rounded-lg border border-lucky-border-soft bg-lucky-border-soft md:grid-cols-2'>
+                    {features.map(({ key, icon: Icon }) => (
+                        <li key={key} className='bg-lucky-surface-canvas'>
+                            <article className='flex h-full gap-4 p-6 md:p-7'>
+                                <Icon
+                                    size={20}
+                                    className='mt-0.5 shrink-0 text-lucky-brand-text'
+                                    aria-hidden
+                                />
+                                <div className='min-w-0'>
+                                    <h3 className='mb-2 text-lg font-semibold text-lucky-text-strong tracking-tight'>
+                                        {t(
+                                            `landing.features.items.${key}.title`,
+                                        )}
+                                    </h3>
+                                    <p className='text-sm text-lucky-text-body leading-relaxed'>
+                                        {t(
+                                            `landing.features.items.${key}.description`,
+                                        )}
+                                    </p>
+                                </div>
+                            </article>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </section>
+    )
+}
+
+function ClosingCta() {
+    const { t } = useTranslation()
+    return (
+        <section className='border-t border-lucky-border-soft bg-lucky-brand-strong px-4 py-16 md:px-8'>
+            <div className='mx-auto flex max-w-6xl flex-col items-start gap-6 md:flex-row md:items-center md:justify-between'>
+                <div className='max-w-xl'>
+                    <h2 className='mb-2 text-2xl font-semibold tracking-tight text-white md:text-3xl'>
+                        {t('landing.closing.heading')}
+                    </h2>
+                    <p className='text-sm text-white/80 md:text-base'>
+                        {t('landing.closing.subheading')}
+                    </p>
+                </div>
+                <ClosingButton />
+            </div>
+        </section>
+    )
+}
+
+function ClosingButton() {
+    const { t } = useTranslation()
+    const botInviteUrl = getLandingAddUrl()
+    if (!botInviteUrl) return null
+    return (
+        <a
+            href={botInviteUrl}
+            target='_blank'
+            rel='noopener noreferrer'
+            className='inline-flex h-11 shrink-0 items-center gap-2 rounded-md bg-lucky-accent px-5 font-semibold text-lucky-surface-canvas hover:bg-lucky-accent-soft transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-brand-strong'
+        >
+            {t('landing.hero.ctaPrimary')}
+            <ArrowUpRight size={15} aria-hidden />
+        </a>
     )
 }
 
@@ -137,16 +357,6 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                     </span>
                 </a>
                 <nav className='flex items-center gap-0.5 sm:gap-1 font-mono text-xs text-lucky-text-muted min-w-0'>
-                    <a
-                        href={REPO_URL}
-                        target='_blank'
-                        rel='noreferrer'
-                        className='inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 sm:px-2.5 hover:bg-lucky-surface-panel hover:text-lucky-text-strong transition-colors'
-                        aria-label='GitHub'
-                    >
-                        <GithubMark size={13} />
-                        <span className='hidden xs:inline'>github</span>
-                    </a>
                     <a
                         href='/docs'
                         className='hidden sm:inline-flex items-center rounded-md px-2.5 py-1.5 hover:bg-lucky-surface-panel hover:text-lucky-text-strong transition-colors'
@@ -196,339 +406,6 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
     )
 }
 
-type HeroProps = {
-    stats: RepoStats
-    prefersReducedMotion: boolean
-}
-
-function Hero({ stats, prefersReducedMotion }: HeroProps) {
-    const { t, i18n } = useTranslation()
-    const locale = i18n.resolvedLanguage ?? i18n.language
-    const botInviteUrl = getLandingAddUrl()
-
-    const animProps = prefersReducedMotion
-        ? {}
-        : {
-              initial: { opacity: 0, y: 16 },
-              animate: { opacity: 1, y: 0 },
-              transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] as const },
-          }
-
-    const catFloat = prefersReducedMotion
-        ? {}
-        : {
-              animate: { y: [0, -6, 0] },
-              transition: {
-                  duration: 4,
-                  repeat: Infinity,
-                  ease: 'easeInOut' as const,
-              },
-          }
-
-    return (
-        <section className='relative overflow-hidden px-4 py-16 md:py-24 md:px-8'>
-            <BlueprintGrid />
-            <div className='relative mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1.05fr_1fr] lg:items-center'>
-                <motion.div className='min-w-0' {...animProps}>
-                    <motion.div {...catFloat} className='mb-6 inline-block'>
-                        <img
-                            src='/lucky-logo.png'
-                            alt='Lucky'
-                            width='88'
-                            height='88'
-                            className='h-20 w-20 md:h-22 md:w-22 rounded-full drop-shadow-[0_18px_36px_rgba(236,72,153,0.35)]'
-                            loading='eager'
-                            decoding='async'
-                            fetchPriority='high'
-                        />
-                    </motion.div>
-                    <p className='mb-5 inline-flex items-center gap-2 rounded-full border border-lucky-border-soft bg-lucky-surface-panel px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-lucky-text-muted'>
-                        <span
-                            className='h-1.5 w-1.5 rounded-full bg-lucky-success'
-                            aria-hidden
-                        />
-                        {t('landing.hero.eyebrow')}
-                    </p>
-                    <h1 className='mb-6 max-w-[16ch] text-[clamp(2rem,8vw,4.4rem)] font-black leading-[1.05] tracking-[-0.035em] text-lucky-text-strong break-words'>
-                        <span className='block'>
-                            {t('landing.hero.headlineLine1')}
-                        </span>
-                        <span className='block text-lucky-brand-text'>
-                            {t('landing.hero.headlineLine2')}
-                        </span>
-                    </h1>
-                    <p className='mb-8 max-w-[52ch] text-base text-lucky-text-body leading-relaxed md:text-lg'>
-                        {t('landing.hero.subtitle')}
-                    </p>
-                    <div className='flex flex-col gap-2.5 sm:flex-row sm:items-center'>
-                        {botInviteUrl ? (
-                            <a
-                                href={botInviteUrl}
-                                target='_blank'
-                                rel='noopener noreferrer'
-                                className='group inline-flex h-11 items-center justify-center gap-2 rounded-md bg-lucky-brand-strong px-5 font-semibold text-white shadow-[0_6px_24px_-8px_rgba(236,72,153,0.55)] hover:bg-lucky-brand-deep transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas active:scale-[0.98]'
-                            >
-                                {t('landing.hero.ctaPrimary')}
-                                <ArrowUpRight
-                                    size={15}
-                                    className='transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
-                                    aria-hidden
-                                />
-                            </a>
-                        ) : (
-                            <button
-                                disabled
-                                className='inline-flex h-11 items-center justify-center gap-2 rounded-md bg-lucky-border-soft px-5 font-semibold text-lucky-text-muted cursor-not-allowed opacity-50 shadow-[0_6px_24px_-8px_rgba(236,72,153,0.0)]'
-                                aria-label='Add to Discord (not configured)'
-                            >
-                                {t('landing.hero.ctaPrimary')}
-                                <ArrowUpRight
-                                    size={15}
-                                    className='transition-transform'
-                                    aria-hidden
-                                />
-                            </button>
-                        )}
-                    </div>
-                </motion.div>
-
-                <motion.div
-                    className='min-w-0'
-                    {...(prefersReducedMotion
-                        ? {}
-                        : {
-                              initial: { opacity: 0, y: 24 },
-                              animate: { opacity: 1, y: 0 },
-                              transition: {
-                                  duration: 0.6,
-                                  delay: 0.12,
-                                  ease: [0.16, 1, 0.3, 1] as const,
-                              },
-                          })}
-                >
-                    <RepoCard stats={stats} locale={locale} />
-                </motion.div>
-            </div>
-        </section>
-    )
-}
-
-function FeatureGrid() {
-    const { t } = useTranslation()
-    const features = [
-        { key: 'music', icon: Music2, span: 'md:col-span-2' },
-        { key: 'recap', icon: CalendarClock, span: 'md:col-span-1' },
-        { key: 'dashboard', icon: LayoutDashboard, span: 'md:col-span-3' },
-    ] as const
-
-    return (
-        <section className='border-t border-lucky-border-soft px-4 py-20 md:px-8'>
-            <div className='mx-auto max-w-6xl'>
-                <div className='mb-10 max-w-2xl'>
-                    <h2 className='mb-3 text-3xl font-semibold tracking-tight text-lucky-text-strong md:text-4xl'>
-                        {t('landing.features.heading')}
-                    </h2>
-                    <p className='text-base text-lucky-text-body leading-relaxed'>
-                        {t('landing.features.subheading')}
-                    </p>
-                </div>
-                <ul className='grid gap-3 md:grid-cols-3'>
-                    {features.map(({ key, icon: Icon, span }) => {
-                        const isWide = span !== 'md:col-span-1'
-                        return (
-                            <li key={key} className={span}>
-                                <article className='surface-panel h-full flex flex-col gap-4 rounded-xl p-6 md:p-7'>
-                                    <span className='inline-flex h-10 w-10 items-center justify-center rounded-lg bg-lucky-surface-elevated text-lucky-brand-text'>
-                                        <Icon size={18} aria-hidden />
-                                    </span>
-                                    <div>
-                                        <h3
-                                            className={`mb-2 font-semibold text-lucky-text-strong tracking-tight ${isWide ? 'text-lg md:text-xl' : 'text-base'}`}
-                                        >
-                                            {t(
-                                                `landing.features.items.${key}.title`,
-                                            )}
-                                        </h3>
-                                        <p className='text-sm text-lucky-text-body leading-relaxed'>
-                                            {t(
-                                                `landing.features.items.${key}.description`,
-                                            )}
-                                        </p>
-                                    </div>
-                                </article>
-                            </li>
-                        )
-                    })}
-                </ul>
-            </div>
-        </section>
-    )
-}
-
-function BlueprintGrid() {
-    return (
-        <>
-            <div
-                aria-hidden
-                className='pointer-events-none absolute inset-0 opacity-[0.05]'
-                style={{
-                    backgroundImage:
-                        'radial-gradient(circle, #adbac7 1px, transparent 1px)',
-                    backgroundSize: '24px 24px',
-                }}
-            />
-            <div
-                aria-hidden
-                className='pointer-events-none absolute inset-0'
-                style={{
-                    background:
-                        'radial-gradient(ellipse 80% 65% at 50% 30%, transparent 50%, #0f1117 100%)',
-                }}
-            />
-        </>
-    )
-}
-
-function RepoCard({ stats, locale }: { stats: RepoStats; locale: string }) {
-    const { t } = useTranslation()
-    const [copied, setCopied] = useState(false)
-
-    const handleCopy = async () => {
-        try {
-            await navigator.clipboard.writeText(`git clone ${CLONE_URL}`)
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1800)
-        } catch (error) {
-            reportError('Clipboard write failed:', error, {
-                component: 'Landing',
-                action: 'copy',
-            })
-        }
-    }
-
-    const fmt = (n: number) => n.toLocaleString(locale)
-    const loading = stats.loading
-
-    return (
-        <article
-            className='surface-panel font-mono text-sm overflow-hidden rounded-xl border border-lucky-border-soft bg-lucky-surface-sidebar shadow-[0_30px_80px_-40px_rgba(236,72,153,0.25)]'
-            aria-label={t('landing.repoCard.name')}
-        >
-            <header className='flex items-center justify-between gap-2 sm:gap-3 border-b border-lucky-border-soft bg-lucky-surface-elevated px-3 sm:px-4 py-3 min-w-0'>
-                <div className='flex items-center gap-2 text-lucky-text-strong min-w-0'>
-                    <GithubMark size={15} />
-                    <span className='font-semibold tracking-tight truncate'>
-                        {t('landing.repoCard.name')}
-                    </span>
-                </div>
-                <span className='inline-flex shrink-0 items-center gap-1 rounded-full border border-lucky-border-soft px-2 py-0.5 text-[11px] text-lucky-text-muted'>
-                    <Scale size={11} aria-hidden />{' '}
-                    {t('landing.repoCard.license')}
-                </span>
-            </header>
-
-            <div className='space-y-4 px-4 py-4'>
-                <p className='font-sans text-xs text-lucky-text-body leading-relaxed'>
-                    {t('landing.repoCard.description')}
-                </p>
-
-                <dl className='grid grid-cols-2 gap-3 text-[12px]'>
-                    <RepoStat
-                        icon={Server}
-                        value={
-                            loading
-                                ? '…'
-                                : stats.error
-                                  ? '—'
-                                  : fmt(stats.servers)
-                        }
-                        label={t('landing.repoCard.serversLabel')}
-                    />
-                    <RepoStat
-                        icon={Users}
-                        value={
-                            loading ? '…' : stats.error ? '—' : fmt(stats.users)
-                        }
-                        label={t('landing.repoCard.usersLabel')}
-                    />
-                </dl>
-
-                <div className='flex items-center gap-2 text-[11px] text-lucky-text-muted'>
-                    <span
-                        className='h-2 w-2 rounded-full bg-[#2b7489]'
-                        aria-hidden
-                    />
-                    {t('landing.repoCard.lang')}
-                    <span className='ml-auto inline-flex h-1 flex-1 max-w-[120px] overflow-hidden rounded-full bg-lucky-border-soft'>
-                        <span
-                            className='h-full bg-[#2b7489]'
-                            style={{ width: '96%' }}
-                        />
-                        <span
-                            className='h-full bg-lucky-brand'
-                            style={{ width: '4%' }}
-                        />
-                    </span>
-                </div>
-
-                <div className='rounded-md border border-lucky-border-soft bg-lucky-surface-canvas px-3 py-2.5 text-[12px] flex items-center justify-between gap-2 group min-w-0'>
-                    <code className='min-w-0 flex-1 truncate text-lucky-text-body'>
-                        <span className='text-lucky-text-muted select-none'>
-                            ${' '}
-                        </span>
-                        git clone {CLONE_URL}
-                    </code>
-                    <button
-                        onClick={handleCopy}
-                        aria-label={t('landing.repoCard.copyClone')}
-                        className='shrink-0 inline-flex h-7 w-7 items-center justify-center rounded text-lucky-text-muted hover:bg-lucky-surface-panel hover:text-lucky-text-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus'
-                    >
-                        {copied ? (
-                            <Check size={13} className='text-lucky-success' />
-                        ) : (
-                            <Copy size={13} />
-                        )}
-                    </button>
-                </div>
-
-                <a
-                    href={REPO_URL}
-                    target='_blank'
-                    rel='noreferrer'
-                    className='inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-lucky-border-strong px-3 py-2 text-[12px] font-semibold text-lucky-text-strong hover:bg-lucky-surface-panel transition-colors'
-                >
-                    {t('landing.repoCard.viewOnGithub')}
-                    <ArrowUpRight size={12} aria-hidden />
-                </a>
-            </div>
-        </article>
-    )
-}
-
-function RepoStat({
-    icon: Icon,
-    value,
-    label,
-}: {
-    icon: typeof Star
-    value: string
-    label: string
-}) {
-    return (
-        <div className='flex items-baseline gap-1.5'>
-            <Icon
-                size={12}
-                className='translate-y-[1px] text-lucky-text-muted'
-                aria-hidden
-            />
-            <span className='font-semibold tabular-nums text-lucky-text-strong'>
-                {value}
-            </span>
-            <span className='text-lucky-text-muted'>{label}</span>
-        </div>
-    )
-}
-
 function CommandList() {
     const { t } = useTranslation()
     const rows = [
@@ -538,6 +415,7 @@ function CommandList() {
         'skip',
         'lyrics',
         'recap',
+        '247',
     ] as const
 
     const kindColor: Record<string, string> = {
@@ -590,84 +468,6 @@ function CommandList() {
                 <p className='mt-4 font-mono text-xs text-lucky-text-muted'>
                     {t('landing.commands.more')}
                 </p>
-            </div>
-        </section>
-    )
-}
-
-function StackList() {
-    const { t } = useTranslation()
-    const stack = useMemo(
-        () => [
-            { key: 'bot', icon: Music2 },
-            { key: 'backend', icon: Server },
-            { key: 'frontend', icon: Layers },
-            { key: 'postgres', icon: Database },
-            { key: 'redis', icon: Wrench },
-            { key: 'nginx', icon: Shield },
-        ],
-        [],
-    )
-
-    return (
-        <section className='border-t border-lucky-border-soft px-4 py-20 md:px-8'>
-            <div className='mx-auto max-w-6xl'>
-                <div className='mb-10 flex flex-col gap-3 md:flex-row md:items-end md:justify-between'>
-                    <h2 className='max-w-xl text-2xl font-semibold tracking-tight text-lucky-text-strong md:text-3xl'>
-                        {t('landing.stack.heading')}
-                    </h2>
-                    <p className='max-w-md font-mono text-xs text-lucky-text-muted leading-relaxed'>
-                        {t('landing.stack.subheading')}
-                    </p>
-                </div>
-                <ul className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-                    {stack.map(({ key, icon: Icon }) => (
-                        <li
-                            key={key}
-                            className='surface-panel flex items-start gap-3 rounded-lg p-4'
-                        >
-                            <span className='mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-lucky-surface-elevated text-lucky-brand-text'>
-                                <Icon size={15} aria-hidden />
-                            </span>
-                            <div>
-                                <p className='font-mono text-sm font-semibold text-lucky-text-strong'>
-                                    {t(`landing.stack.items.${key}.name`)}
-                                </p>
-                                <p className='mt-1 text-xs text-lucky-text-body leading-relaxed'>
-                                    {t(
-                                        `landing.stack.items.${key}.description`,
-                                    )}
-                                </p>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            </div>
-        </section>
-    )
-}
-
-function RepoFooterBanner() {
-    const { t } = useTranslation()
-    return (
-        <section className='relative overflow-hidden border-t border-lucky-border-soft bg-lucky-surface-canvas px-4 py-16 md:px-8'>
-            <BlueprintGrid />
-            <div className='relative mx-auto max-w-3xl text-center'>
-                <h2 className='mb-3 text-2xl font-semibold tracking-tight text-lucky-text-strong md:text-3xl'>
-                    {t('landing.footerRepo.heading')}
-                </h2>
-                <p className='mx-auto mb-6 max-w-xl text-sm text-lucky-text-body md:text-base'>
-                    {t('landing.footerRepo.subheading')}
-                </p>
-                <a
-                    href={REPO_URL}
-                    target='_blank'
-                    rel='noreferrer'
-                    className='inline-flex h-11 items-center gap-2 rounded-md border border-lucky-border-strong bg-lucky-surface-panel px-5 font-mono text-sm font-semibold text-lucky-text-strong hover:bg-lucky-surface-elevated transition-colors'
-                >
-                    <GithubMark size={15} /> github.com/LucasSantana-Dev/Lucky{' '}
-                    <ArrowUpRight size={13} aria-hidden />
-                </a>
             </div>
         </section>
     )
