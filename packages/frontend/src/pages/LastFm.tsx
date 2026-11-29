@@ -3,7 +3,8 @@ import { Check, ExternalLink, Link2, Loader2, Music, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import SectionHeader from '@/components/ui/SectionHeader'
-import { BrandIcon, brandButtonStyle } from '@/components/ui/BrandIcon'
+import BrandButton from '@/components/ui/BrandButton'
+import { BrandIcon } from '@/components/ui/BrandIcon'
 
 interface LastFmStatus {
     configured: boolean
@@ -66,7 +67,7 @@ export default function LastFmPage() {
                     eyebrow={t('musicIdentityEyebrow')}
                     title={t('pageTitle')}
                     description={t('pageDescription')}
-                    actions={<BrandIcon brand='lastfm' className='h-6 w-6' />}
+                    actions={<BrandIcon brand='lastfm' className='h-7 w-7' />}
                 />
                 <div className='surface-panel space-y-4 p-8'>
                     <div className='h-24 animate-pulse rounded-lg bg-lucky-bg-tertiary' />
@@ -83,7 +84,7 @@ export default function LastFmPage() {
                 eyebrow={t('musicIdentityEyebrow')}
                 title={t('pageTitle')}
                 description={t('pageDescription')}
-                actions={<BrandIcon brand='lastfm' className='h-6 w-6' />}
+                actions={<BrandIcon brand='lastfm' className='h-7 w-7' />}
             />
 
             {error && (
@@ -124,8 +125,12 @@ export default function LastFmPage() {
             ) : status.linked ? (
                 <section className='surface-panel space-y-6 rounded-lg border border-lucky-border p-8'>
                     <div className='flex items-start gap-4'>
-                        <div className='rounded-full bg-lucky-success/20 p-3'>
-                            <Check className='h-6 w-6 text-lucky-success' />
+                        <div className='relative rounded-full bg-brand-lastfm/15 p-3'>
+                            <BrandIcon brand='lastfm' className='h-6 w-6' />
+                            <Check
+                                className='absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-lucky-success p-0.5 text-white'
+                                aria-hidden='true'
+                            />
                         </div>
                         <div className='flex-1'>
                             <h2 className='type-h2 text-lucky-text-primary'>
@@ -177,25 +182,16 @@ export default function LastFmPage() {
                         </p>
                     </div>
 
-                    <button
-                        onClick={handleConnect}
-                        style={brandButtonStyle('lastfm')}
-                        className='inline-flex items-center gap-2 rounded-lg px-6 py-3 type-body-sm font-600 transition-all hover:opacity-90 active:scale-95 lucky-focus-visible'
-                    >
-                        <BrandIcon
-                            brand='lastfm'
-                            color='currentColor'
-                            className='h-5 w-5'
-                        />
+                    <BrandButton brand='lastfm' onClick={handleConnect}>
                         {t('connectWithLastFm')}
-                    </button>
+                    </BrandButton>
                 </section>
             )}
 
             <div className='grid gap-4 md:grid-cols-2'>
                 <div className='surface-panel rounded-lg border border-lucky-border p-6'>
                     <div className='flex items-start gap-3'>
-                        <Music className='mt-1 h-5 w-5 text-lucky-accent flex-shrink-0' />
+                        <Music className='mt-1 h-5 w-5 text-brand-lastfm flex-shrink-0' />
                         <div className='flex-1'>
                             <h3 className='type-title text-lucky-text-primary'>
                                 {t('scrobbleCoverage')}
@@ -230,7 +226,7 @@ export default function LastFmPage() {
                     {[t('step1'), t('step2'), t('step3'), t('step4')].map(
                         (step, i) => (
                             <li key={i} className='flex items-start gap-3'>
-                                <span className='mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-lucky-accent/20 text-xs font-600 text-lucky-accent flex-shrink-0'>
+                                <span className='mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-lastfm text-xs font-600 text-white flex-shrink-0'>
                                     {i + 1}
                                 </span>
                                 <span className='type-body-sm text-lucky-text-secondary'>

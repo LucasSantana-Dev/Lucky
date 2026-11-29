@@ -29,7 +29,7 @@ describe('BrandIcon', () => {
             'h-4 w-4',
         )
         expect(brandButtonStyle('spotify')).toEqual({
-            backgroundColor: '#1DB954',
+            backgroundColor: '#1ED760',
             color: '#000000',
         })
     })
