@@ -42,6 +42,7 @@ import {
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { buildOnboardingEmbed } from './onboardingEmbed'
 import { findOnboardingChannel } from './onboardingChannel'
+import { setupPendingPlayOnVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
 import { executeCommand, executeContextMenu } from './commandsHandler'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
 import {
@@ -791,6 +792,7 @@ export default function handleEvents(client: Client) {
     handleWarn(client)
     handleDebug(client)
     handleGuildCreate(client)
+    setupPendingPlayOnVoiceJoin(client)
     handleGuildDelete(client)
     handleChannelDelete(client)
     handleForumThreadCreate(client)
