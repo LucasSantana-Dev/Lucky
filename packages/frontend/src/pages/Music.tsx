@@ -15,6 +15,8 @@ import {
     Volume2,
     Loader2,
     AlertCircle,
+    ChevronDown,
+    SlidersHorizontal,
 } from 'lucide-react'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { useMusicPlayer } from '@/hooks/useMusicPlayer'
@@ -195,9 +197,34 @@ export default function MusicPage() {
                 />
             </div>
 
-            {guildId && <AutoplayGenres guildId={guildId} />}
-
-            {guildId && <AutoplayTelemetry guildId={guildId} />}
+            {guildId && (
+                <details className='group surface-panel border border-lucky-border'>
+                    <summary className='flex min-h-[56px] cursor-pointer list-none items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus sm:px-5 [&::-webkit-details-marker]:hidden'>
+                        <span
+                            className='flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-lucky-brand/15 text-lucky-brand-text'
+                            aria-hidden='true'
+                        >
+                            <SlidersHorizontal className='h-4 w-4' />
+                        </span>
+                        <span className='min-w-0 flex-1'>
+                            <span className='type-title block text-lucky-text-primary'>
+                                {t('music.autoplaySettings')}
+                            </span>
+                            <span className='type-body-sm block truncate text-lucky-text-tertiary'>
+                                {t('music.autoplaySettingsHint')}
+                            </span>
+                        </span>
+                        <ChevronDown
+                            className='h-4 w-4 shrink-0 text-lucky-text-tertiary transition-transform group-open:rotate-180'
+                            aria-hidden='true'
+                        />
+                    </summary>
+                    <div className='space-y-4 border-t border-lucky-border p-3 sm:space-y-6 sm:p-4'>
+                        <AutoplayGenres guildId={guildId} />
+                        <AutoplayTelemetry guildId={guildId} />
+                    </div>
+                </details>
+            )}
         </div>
     )
 }

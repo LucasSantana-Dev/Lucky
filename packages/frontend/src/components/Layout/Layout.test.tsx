@@ -65,9 +65,12 @@ describe('Layout', () => {
             'lucky-main-content',
         )
         expect(screen.getByText('Overview')).toBeInTheDocument()
+        // The page header owns the description; the top bar shows the title only.
         expect(
-            screen.getByText('Listening activity and status for your server.'),
-        ).toBeInTheDocument()
+            screen.queryByText(
+                'Listening activity and status for your server.',
+            ),
+        ).not.toBeInTheDocument()
         expect(
             screen.getByRole('search', { name: 'Search for a song' }),
         ).toBeInTheDocument()
@@ -92,20 +95,24 @@ describe('Layout', () => {
         renderLayout('/music/history')
 
         expect(screen.getByText('Track History')).toBeInTheDocument()
+        // The page header owns the description; the top bar shows the title only.
         expect(
-            screen.getByText('Inspect recent playback and requester activity.'),
-        ).toBeInTheDocument()
+            screen.queryByText(
+                'Inspect recent playback and requester activity.',
+            ),
+        ).not.toBeInTheDocument()
     })
 
     test('renders music route copy', () => {
         renderLayout('/music/queue')
 
         expect(screen.getByText('Now playing')).toBeInTheDocument()
+        // The page header owns the description; the top bar shows the title only.
         expect(
-            screen.getByText(
+            screen.queryByText(
                 'What is playing in your server, the queue and autoplay.',
             ),
-        ).toBeInTheDocument()
+        ).not.toBeInTheDocument()
     })
 
     test('hides the mini player on the full player page only', () => {
@@ -123,11 +130,12 @@ describe('Layout', () => {
         renderLayout('/unknown')
 
         expect(screen.getByText('Lucky Dashboard')).toBeInTheDocument()
+        // The page header owns the description; the top bar shows the title only.
         expect(
-            screen.getByText(
+            screen.queryByText(
                 'Configure modules, moderation, and engagement workflows.',
             ),
-        ).toBeInTheDocument()
+        ).not.toBeInTheDocument()
         expect(
             screen.queryByRole('button', { name: /active server:/i }),
         ).not.toBeInTheDocument()

@@ -550,7 +550,6 @@
         "recentMusic": "Recent Music",
         "latestTracksPlayed": "Latest tracks played",
         "lastPlayed": "Last played",
-        "unknownListener": "Unknown",
         "noTracksPlayedYet": "No tracks played yet",
         "trackHistoryWillAppearWhenMusicPlayed": "Track history will appear here when music is played",
         "community": "Community",
@@ -782,6 +781,8 @@
         "daysAgo": "{{days}}d ago"
     },
     "music": {
+        "autoplaySettings": "Autoplay settings",
+        "autoplaySettingsHint": "Genres and how picks are doing",
         "noServerSelected": "No Server Selected",
         "selectServerToControlMusic": "Select a server to control music playback",
         "musicPlayer": "Music Player",
@@ -1027,6 +1028,8 @@
         "confirmDisconnect": "Disconnect your Spotify account?"
     },
     "trackHistory": {
+        "playsCount_one": "Played {{count}} time",
+        "playsCount_other": "Played {{count}} times",
         "noServerSelected": "No Server Selected",
         "selectServerToViewHistory": "Select a server to view track history",
         "trackHistory": "Track History",
@@ -1034,9 +1037,7 @@
         "failedToLoadHistory": "Failed to load track history",
         "tracksPlayed": "Tracks Played",
         "playTime": "Play Time",
-        "topArtist": "Top Artist",
         "mostPlayed": "Most Played",
-        "none": "None",
         "topTracks": "Top Tracks",
         "topArtists": "Top Artists",
         "recentTracks": "Recent Tracks",

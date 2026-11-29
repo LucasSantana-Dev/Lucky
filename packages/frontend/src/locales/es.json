@@ -550,7 +550,6 @@
         "recentMusic": "Música reciente",
         "latestTracksPlayed": "Últimas canciones reproducidas",
         "lastPlayed": "Última reproducción",
-        "unknownListener": "Desconocido",
         "noTracksPlayedYet": "Todavía no se ha reproducido ninguna canción",
         "trackHistoryWillAppearWhenMusicPlayed": "El historial de canciones aparecerá aquí cuando suene música",
         "community": "Comunidad",
@@ -782,6 +781,8 @@
         "daysAgo": "hace {{days}} d"
     },
     "music": {
+        "autoplaySettings": "Ajustes del autoplay",
+        "autoplaySettingsHint": "Géneros y cómo van las sugerencias",
         "noServerSelected": "Ningún servidor seleccionado",
         "selectServerToControlMusic": "Selecciona un servidor para controlar la música",
         "musicPlayer": "Reproductor",
@@ -1027,6 +1028,8 @@
         "confirmDisconnect": "¿Desconectar tu cuenta de Spotify?"
     },
     "trackHistory": {
+        "playsCount_one": "Sonó {{count}} vez",
+        "playsCount_other": "Sonó {{count}} veces",
         "noServerSelected": "Ningún servidor seleccionado",
         "selectServerToViewHistory": "Selecciona un servidor para ver el historial de canciones",
         "trackHistory": "Historial de canciones",
@@ -1034,9 +1037,7 @@
         "failedToLoadHistory": "No se pudo cargar el historial de canciones",
         "tracksPlayed": "Canciones reproducidas",
         "playTime": "Tiempo de reproducción",
-        "topArtist": "Artista principal",
         "mostPlayed": "La más escuchada",
-        "none": "Ninguna",
         "topTracks": "Canciones más escuchadas",
         "topArtists": "Artistas más escuchados",
         "recentTracks": "Canciones recientes",
