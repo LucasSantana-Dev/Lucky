@@ -550,7 +550,6 @@
         "recentMusic": "Música Recente",
         "latestTracksPlayed": "Últimas faixas tocadas",
         "lastPlayed": "Tocada por último",
-        "unknownListener": "Desconhecido",
         "noTracksPlayedYet": "Nenhuma faixa tocada ainda",
         "trackHistoryWillAppearWhenMusicPlayed": "O histórico de faixas aparecerá aqui quando a música for tocada",
         "community": "Comunidade",
@@ -782,6 +781,8 @@
         "daysAgo": "há {{days}}d"
     },
     "music": {
+        "autoplaySettings": "Ajustes do autoplay",
+        "autoplaySettingsHint": "Gêneros e como as escolhas estão indo",
         "noServerSelected": "Nenhum Servidor Selecionado",
         "selectServerToControlMusic": "Selecione um servidor para controlar a reprodução de música",
         "musicPlayer": "Reprodutor de Música",
@@ -820,7 +821,18 @@
         "autoplayLoadFailed": "Falha ao carregar os dados de aceitação do autoplay.",
         "noAutoplayHistoryTitle": "Ainda não há histórico de autoplay",
         "noAutoplayHistoryDescription": "Nenhuma recomendação foi registrada para este servidor nos últimos {{days}} dias.",
-        "autoplayOverallSummary": "{{accepted}} de {{total}} escolhas aceitas no total ({{rate}}) nos últimos {{days}} dias."
+        "autoplayOverallSummary": "{{accepted}} de {{total}} escolhas aceitas no total ({{rate}}) nos últimos {{days}} dias.",
+        "autoplaySources": {
+            "SPOTIFY_REC": "Recomendações do Spotify",
+            "SPOTIFY_TASTE": "Gosto no Spotify",
+            "SEED_SIMILAR": "Parecidas com a faixa atual",
+            "LASTFM_LOVED": "Favoritas no Last.fm",
+            "LASTFM_PROFILE": "Perfil do Last.fm",
+            "LASTFM_SIMILAR": "Parecidas no Last.fm",
+            "LASTFM_GENRE_FALLBACK": "Gênero no Last.fm",
+            "ARTIST_FALLBACK": "Mesmo artista",
+            "GENRE_TAG": "Tags de gênero"
+        }
     },
     "preferredArtists": {
         "noServerSelected": "Nenhum Servidor Selecionado",
@@ -1028,6 +1040,8 @@
         "confirmDisconnect": "Desconectar sua conta Spotify?"
     },
     "trackHistory": {
+        "playsCount_one": "Tocada {{count}} vez",
+        "playsCount_other": "Tocada {{count}} vezes",
         "noServerSelected": "Nenhum Servidor Selecionado",
         "selectServerToViewHistory": "Selecione um servidor para visualizar o histórico de faixas",
         "trackHistory": "Histórico de Faixas",
@@ -1035,9 +1049,7 @@
         "failedToLoadHistory": "Falha ao carregar histórico de faixas",
         "tracksPlayed": "Faixas Reproduzidas",
         "playTime": "Tempo de Reprodução",
-        "topArtist": "Artista Principal",
         "mostPlayed": "Mais Reproduzido",
-        "none": "Nenhum",
         "topTracks": "Faixas Principais",
         "topArtists": "Artistas Principais",
         "recentTracks": "Faixas Recentes",

@@ -9,7 +9,7 @@ import { ApiError } from '@/services/ApiError'
 import type { SpotifyArtist, ArtistPreference } from '@/services/artistsApi'
 import SectionHeader from '@/components/ui/SectionHeader'
 import EmptyState from '@/components/ui/EmptyState'
-import { cn } from '@/lib/utils'
+import { capitalizeWords, cn } from '@/lib/utils'
 
 // Mirrors normalizeArtistKey in @lucky/shared/utils/artistKey (the backend
 // re-normalizes whatever key is sent): Unicode letters, marks and digits are
@@ -65,7 +65,8 @@ function ArtistTile({
         xl: 'text-base',
     }
 
-    const initial = artist.name.charAt(0).toUpperCase()
+    const displayName = capitalizeWords(artist.name)
+    const initial = displayName.charAt(0)
 
     const getRingColor = () => {
         if (active) return 'ring-lucky-brand'
@@ -110,7 +111,7 @@ function ArtistTile({
                     {artist.imageUrl && !imageBroken ? (
                         <img
                             src={artist.imageUrl}
-                            alt={artist.name}
+                            alt={displayName}
                             className='w-full h-full object-cover'
                             loading='lazy'
                             referrerPolicy='no-referrer'
@@ -149,7 +150,7 @@ function ArtistTile({
                         isHovered && 'text-lucky-text-primary',
                     )}
                 >
-                    {artist.name}
+                    {displayName}
                 </span>
             </button>
             {(onPrefer || onBlock) && (isHovered || isFocusWithin) && (

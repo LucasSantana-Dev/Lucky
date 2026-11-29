@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { api } from '@/services/api'
+import { titleCaseWords } from '@/lib/utils'
 
 interface AutoplayGenresProps {
     guildId: string
@@ -139,9 +140,9 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
                                 onClick={() => removeGenre(genre)}
                                 disabled={isLoading}
                                 className='flex items-center gap-2 px-3 py-1 bg-primary/20 rounded-full text-primary hover:bg-primary/30 transition-colors disabled:opacity-50'
-                                aria-label={`Remove ${genre} genre`}
+                                aria-label={`Remove ${titleCaseWords(genre)} genre`}
                             >
-                                <span>{genre}</span>
+                                <span>{titleCaseWords(genre)}</span>
                                 <X className='h-4 w-4' />
                             </button>
                         ))}
@@ -199,7 +200,7 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
                                 disabled={isLoading}
                                 className='px-3 py-1 bg-lucky-border rounded-full text-lucky-text-secondary hover:bg-lucky-border/80 transition-colors disabled:opacity-50'
                             >
-                                {genre}
+                                {titleCaseWords(genre)}
                             </button>
                         ))}
                     </div>

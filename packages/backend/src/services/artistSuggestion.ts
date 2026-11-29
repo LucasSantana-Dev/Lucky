@@ -13,6 +13,7 @@ import { withTimeout } from '@lucky/shared/utils/async'
 import { TtlCache } from '@lucky/shared/utils/cache'
 import {
     artistKeyVariants,
+    normalizeArtistKey,
     staleLegacyKeys,
 } from '@lucky/shared/utils/artistKey'
 import { spotifyLinkService } from '@lucky/shared/services'
@@ -24,6 +25,37 @@ import {
 } from './SpotifyAuthService'
 
 export interface ArtistSuggestion extends SpotifyArtist {}
+
+// Popular-artist searches return look-alikes next to the real artist
+// (karaoke, piano covers, tributes). Besides the exact name, keep only
+// artists popular enough to be real acts and that have a photo.
+const POPULAR_RELATED_MIN_POPULARITY = 50
+// Preferences saved from the bot carry no photo; look them up on Spotify,
+// a few per request, and remember the answer (also when nothing matched).
+const MAX_IMAGE_LOOKUPS_PER_REQUEST = 12
+const IMAGE_LOOKUP_TTL_MS = 24 * 60 * 60 * 1000
+
+/** Name comparison that also ignores accents, since names typed in the bot
+ * often drop them ("marilia mendonça" for "Marília Mendonça"). */
+function sameArtistName(a: string, b: string): boolean {
+    const fold = (name: string) =>
+        normalizeArtistKey(name.normalize('NFD').replaceAll(/\p{M}/gu, ''))
+    return fold(a) === fold(b)
+}
+
+/** Keeps the search results that are the queried artist itself or a
+ * well-known act with a photo. Exported for tests. */
+export function pickPopularResults(
+    query: string,
+    artists: SpotifyArtist[],
+): SpotifyArtist[] {
+    return artists.filter(
+        (artist) =>
+            sameArtistName(artist.name, query) ||
+            (artist.popularity >= POPULAR_RELATED_MIN_POPULARITY &&
+                Boolean(artist.imageUrl)),
+    )
+}
 
 /**
  * Configuration for ArtistSuggestionService caching behavior.
@@ -69,6 +101,10 @@ export class ArtistSuggestionService {
     // deadline, so the request served nothing and got a 503 (LUCKY-7C).
     // Serve this copy and refresh in the background instead.
     private staleFallback: SpotifyArtist[] = []
+    private readonly artistImageCache = new TtlCache<string>({
+        ttlMs: IMAGE_LOOKUP_TTL_MS,
+        maxEntries: 5000,
+    })
     private fallbackRefresh: Promise<SpotifyArtist[]> | null = null
 
     constructor(config: ArtistSuggestionServiceConfig = {}) {
@@ -170,6 +206,11 @@ export class ArtistSuggestionService {
                 },
                 orderBy: { createdAt: 'desc' },
             })
+            const images = await this.lookupMissingImages(
+                preferred
+                    .filter((pref) => !pref.imageUrl)
+                    .map((pref) => pref.artistName),
+            )
             for (const pref of preferred) {
                 if (suggestions.size >= this.maxSuggestions) break
                 const id = pref.spotifyId ?? `pref:${pref.artistKey}`
@@ -177,7 +218,10 @@ export class ArtistSuggestionService {
                 suggestions.set(id, {
                     id,
                     name: pref.artistName,
-                    imageUrl: pref.imageUrl,
+                    imageUrl:
+                        pref.imageUrl ||
+                        images.get(normalizeArtistKey(pref.artistName)) ||
+                        null,
                     popularity: 0,
                     genres: [],
                 })
@@ -188,6 +232,57 @@ export class ArtistSuggestionService {
                 error,
             })
         }
+    }
+
+    /**
+     * Finds a Spotify photo for artists saved without one (exact name match
+     * only). Best-effort: a failed lookup just leaves the initial.
+     */
+    private async lookupMissingImages(
+        names: string[],
+    ): Promise<Map<string, string>> {
+        const found = new Map<string, string>()
+        const pending: string[] = []
+        for (const name of names) {
+            const key = normalizeArtistKey(name)
+            const cached = this.artistImageCache.get(key)
+            if (cached !== undefined) {
+                if (cached) found.set(key, cached)
+            } else if (!pending.includes(name)) {
+                pending.push(name)
+            }
+        }
+        if (pending.length === 0) return found
+
+        const token = await getSpotifyClientToken()
+        if (!token) return found
+        await Promise.all(
+            pending
+                .slice(0, MAX_IMAGE_LOOKUPS_PER_REQUEST)
+                .map(async (name) => {
+                    const key = normalizeArtistKey(name)
+                    try {
+                        const results = await searchSpotifyArtists(
+                            token,
+                            name,
+                            5,
+                        )
+                        const match = results.find(
+                            (artist) =>
+                                sameArtistName(artist.name, name) &&
+                                artist.imageUrl,
+                        )
+                        this.artistImageCache.set(key, match?.imageUrl ?? '')
+                        if (match?.imageUrl) found.set(key, match.imageUrl)
+                    } catch (error) {
+                        debugLog({
+                            message: 'Spotify artist image lookup failed',
+                            data: { name, error: String(error) },
+                        })
+                    }
+                }),
+        )
+        return found
     }
 
     /**
@@ -412,7 +507,7 @@ export class ArtistSuggestionService {
                     query,
                     6,
                 )
-                for (const artist of artists) {
+                for (const artist of pickPopularResults(query, artists)) {
                     if (out.length >= this.maxSuggestions) break
                     if (!seen.has(artist.id)) {
                         seen.add(artist.id)

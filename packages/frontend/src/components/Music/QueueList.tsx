@@ -1,18 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { memo, useState, useCallback, useRef } from 'react'
-import {
-    ListMusic,
-    Trash2,
-    GripVertical,
-    Music2,
-    ChevronDown,
-} from 'lucide-react'
+import { ListMusic, Trash2, GripVertical, ChevronDown } from 'lucide-react'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Skeleton from '@/components/ui/Skeleton'
 import EmptyState from '@/components/ui/EmptyState'
 import { toast } from 'sonner'
 import type { TrackInfo } from '@/types'
+import TrackCover from './TrackCover'
 
 interface QueueListProps {
     tracks: TrackInfo[]
@@ -252,7 +247,7 @@ const QueueItem = memo(function QueueItem({
                 aria-hidden='true'
             />
 
-            <TrackThumbnail thumbnail={track.thumbnail} />
+            <TrackCover thumbnail={track.thumbnail} url={track.url} />
 
             <div className='flex-1 min-w-0'>
                 <p className='type-body text-lucky-text-primary truncate'>
@@ -290,25 +285,3 @@ const QueueItem = memo(function QueueItem({
         </div>
     )
 })
-
-function TrackThumbnail({ thumbnail }: { thumbnail?: string }) {
-    if (thumbnail) {
-        return (
-            <img
-                src={thumbnail}
-                alt=''
-                loading='lazy'
-                decoding='async'
-                className='w-9 h-9 sm:w-10 sm:h-10 rounded object-cover shrink-0'
-            />
-        )
-    }
-    return (
-        <div className='w-9 h-9 sm:w-10 sm:h-10 rounded bg-lucky-bg-secondary flex items-center justify-center shrink-0'>
-            <Music2
-                className='h-4 w-4 text-lucky-text-secondary'
-                aria-hidden='true'
-            />
-        </div>
-    )
-}
