@@ -19,6 +19,9 @@ const warnLogMock = jest.fn()
 const infoLogMock = jest.fn()
 const errorLogMock = jest.fn()
 const archiveRecapWeeksMock = jest.fn()
+const getYearRecapMock = jest.fn()
+const claimRecapYearMock = jest.fn()
+const releaseRecapYearMock = jest.fn()
 
 jest.mock('../feedbackService', () => ({
     buildFeedbackReportCustomId: (name: string) => `feedback_report:${name}:`,
@@ -29,10 +32,13 @@ jest.mock('./recapStore', () => ({
     releaseRecapWeek: (...a: unknown[]) => releaseRecapWeekMock(...a),
     disableRecap: (...a: unknown[]) => disableRecapMock(...a),
     claimRecapComeback: (...a: unknown[]) => claimRecapComebackMock(...a),
+    claimRecapYear: (...a: unknown[]) => claimRecapYearMock(...a),
+    releaseRecapYear: (...a: unknown[]) => releaseRecapYearMock(...a),
 }))
 
 jest.mock('@lucky/shared/services', () => ({
     getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
+    getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -816,5 +822,143 @@ describe('RecapScheduler (#2678)', () => {
                 },
             )
         })
+    })
+})
+
+describe('RecapScheduler yearly retrospective', () => {
+    const DEC_NOW = new Date('2026-12-06T18:20:00.000Z')
+    const DEC_BOUNDARY = new Date('2026-12-06T18:00:00.000Z')
+
+    function year(plays: number) {
+        return {
+            year: 2026,
+            guildId: 'g-1',
+            from: '2026-11-01T18:00:00.000Z',
+            to: '2026-12-06T18:00:00.000Z',
+            weeks: 5,
+            plays,
+            skips: 0,
+            autoplayPlays: 0,
+            listenedSeconds: 3600,
+            topTracks: [{ title: 'Song', author: 'A', plays: 9 }],
+            topArtists: [{ name: 'A', plays: 9 }],
+            busiestWeek: { to: '2026-11-22T18:00:00.000Z', plays: 40 },
+        }
+    }
+
+    async function tickAt(now: Date, client: unknown) {
+        const scheduler = new RecapScheduler({ clock: () => now })
+        ;(scheduler as unknown as { client: unknown }).client = client
+        await scheduler.tick()
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        listDueRecapsMock.mockResolvedValue([
+            { guildId: 'g-1', channelId: 'c-1' },
+        ])
+        claimRecapWeekMock.mockResolvedValue(true)
+        claimRecapYearMock.mockResolvedValue(true)
+        disableRecapMock.mockResolvedValue(true)
+        archiveRecapWeeksMock.mockResolvedValue({ written: 0, failed: 0 })
+        renderRecapCardMock.mockResolvedValue({ ok: true, jpeg: JPEG })
+        getWeeklyRecapMock.mockResolvedValue(recap(12))
+        getYearRecapMock.mockResolvedValue(year(120))
+    })
+
+    it('posts the year instead of the week on a December Sunday', async () => {
+        const { client, send } = makeClient('text')
+
+        await tickAt(DEC_NOW, client)
+
+        const week = getWeeklyRecapMock.mock.results[0].value
+        expect(getYearRecapMock).toHaveBeenCalledWith(
+            'g-1',
+            2026,
+            DEC_BOUNDARY,
+            recapIdentity,
+            [await week],
+        )
+        expect(claimRecapYearMock).toHaveBeenCalledWith('g-1', 'c-1', 2026)
+        expect(send).toHaveBeenCalledTimes(1)
+        const message = send.mock.calls[0][0]
+        expect(message.allowedMentions).toEqual({ parse: [] })
+        expect(message.embeds[0].toJSON().title).toContain(
+            'music.recap.yearTitle',
+        )
+        expect(message.files).toBeUndefined()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({ message: 'recap: year posted' }),
+        )
+    })
+
+    it('outside December only the weekly recap goes out', async () => {
+        const { client, send } = makeClient('text')
+
+        await tickAt(NOW, client)
+
+        expect(getYearRecapMock).not.toHaveBeenCalled()
+        expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    it('falls back to the weekly recap when the year is too quiet', async () => {
+        getYearRecapMock.mockResolvedValue(year(10))
+        const { client, send } = makeClient('text')
+
+        await tickAt(DEC_NOW, client)
+
+        expect(claimRecapYearMock).not.toHaveBeenCalled()
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(send.mock.calls[0][0].embeds[0].toJSON().title).toContain(
+            'music.recap.title',
+        )
+    })
+
+    it('falls back to the weekly recap once the year was posted', async () => {
+        claimRecapYearMock.mockResolvedValue(false)
+        const { client, send } = makeClient('text')
+
+        await tickAt(DEC_NOW, client)
+
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(send.mock.calls[0][0].embeds[0].toJSON().title).toContain(
+            'music.recap.title',
+        )
+    })
+
+    it('posts the year even on a quiet week', async () => {
+        getWeeklyRecapMock.mockResolvedValue(recap(1))
+        const { client, send } = makeClient('text')
+
+        await tickAt(DEC_NOW, client)
+
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(send.mock.calls[0][0].embeds[0].toJSON().title).toContain(
+            'music.recap.yearTitle',
+        )
+        expect(claimRecapComebackMock).not.toHaveBeenCalled()
+    })
+
+    it('hands the year and the week back after a transient failure', async () => {
+        const { client, send } = makeClient('text')
+        send.mockRejectedValue(Object.assign(new Error('5xx'), { code: 500 }))
+
+        await tickAt(DEC_NOW, client)
+
+        expect(releaseRecapYearMock).toHaveBeenCalledWith('g-1', 2026)
+        expect(releaseRecapWeekMock).toHaveBeenCalledWith('g-1', DEC_NOW)
+        expect(disableRecapMock).not.toHaveBeenCalled()
+    })
+
+    it('clears the opt-in when Discord refuses the channel', async () => {
+        const { client, send } = makeClient('text')
+        send.mockRejectedValue(
+            Object.assign(new Error('gone'), { code: 50001 }),
+        )
+
+        await tickAt(DEC_NOW, client)
+
+        expect(disableRecapMock).toHaveBeenCalledWith('g-1', 'c-1')
+        expect(releaseRecapYearMock).not.toHaveBeenCalled()
     })
 })

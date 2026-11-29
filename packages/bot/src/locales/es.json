@@ -136,7 +136,20 @@
             "mixNoTracks": "No se encontraron canciones para el resumen de esta semana.",
             "mixQueued_one": "▶️ Se añadió {{count}} canción del resumen semanal a la cola.",
             "mixQueued_other": "▶️ Se añadieron {{count}} canciones del resumen semanal a la cola.",
-            "mixFailed": "❌ No pude iniciar el mix. Inténtalo de nuevo en un momento."
+            "mixFailed": "❌ No pude iniciar el mix. Inténtalo de nuevo en un momento.",
+            "yearTitle": "Lucky en {{year}}: el año musical del servidor",
+            "yearIntro": "Cerrando el año: esto es lo que más sonó por aquí en {{year}}.",
+            "yearPeriod": "Del {{from}} al {{to}}.",
+            "yearPartial": "Cuenta del {{from}} al {{to}}, desde que Lucky empezó a guardar el historial del servidor. La retrospectiva de {{year}} cubrirá el año entero.",
+            "yearPlaysName": "Canciones reproducidas",
+            "yearPlaysValue_one": "{{plays}} en {{count}} semana",
+            "yearPlaysValue_other": "{{plays}} en {{count}} semanas",
+            "yearBusiestName": "Semana más movida",
+            "yearBusiestValue": "{{plays}} canciones en la semana hasta el {{date}}",
+            "yearTopTracksName": "Canciones del año",
+            "yearTopArtistsName": "Artistas del año",
+            "yearMixButton": "Reproducir el mix del año",
+            "yearNotEnough": "Todavía no hay música suficiente para la retrospectiva de {{year}}. Reproduce más con `/play` y vuelve a intentarlo luego."
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 activado. Me quedaré en el canal de voz cuando la cola termine o todos se vayan, y pausaré mientras el canal esté vacío.",

@@ -49,6 +49,11 @@ export {
     type RecapIdentity,
 } from './weeklyRecap'
 export {
+    getYearRecap,
+    sumRecapWeeks,
+    type YearRecapPayload,
+} from './yearRecap'
+export {
     guildSettingsService,
     GUILD_SETTINGS_EDITABLE_FIELDS,
     type GuildSettings,
