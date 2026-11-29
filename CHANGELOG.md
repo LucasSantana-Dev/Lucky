@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.85.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.84.0...v2.85.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** show the yearly retrospective as Wrapped-style cards from December 13 ([#3412](https://github.com/LucasSantana-Dev/Lucky/issues/3412)) ([3fd6af3](https://github.com/LucasSantana-Dev/Lucky/commit/3fd6af31480fa3aa3b17d53ea17a01a2d514a848))
+
+
+### Bug Fixes
+
+* **bot:** rank the yearly retrospective by songs members asked for, not autoplay picks ([#3411](https://github.com/LucasSantana-Dev/Lucky/issues/3411)) ([707ea88](https://github.com/LucasSantana-Dev/Lucky/commit/707ea88aecd6f1022d966bdd814829fa29024610))
+
 ## [2.84.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.83.0...v2.84.0) (2026-11-29)
 
 
