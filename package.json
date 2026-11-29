@@ -54,6 +54,7 @@
         "deploy:remote": "./scripts/deploy-remote.sh",
         "deploy:homelab": "./scripts/deploy-remote.sh main",
         "test:scripts": "node --test scripts/*.test.mjs",
+        "fix:ai-footer": "node scripts/clean-ai-footer.mjs",
         "test:shared": "npm run test:ci --workspace=packages/shared"
     },
     "lint-staged": {

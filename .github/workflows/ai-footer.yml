@@ -1,0 +1,45 @@
+name: AI footer
+
+# A squash merge copies the PR body into the commit on main. A proxy or bot
+# can put AI attribution back into the body after it was cleaned (#3422 landed
+# on main that way and main had to be rewritten). This runs on every body
+# edit: it removes the attribution lines from the body and fails while the
+# title or a commit still credits AI, so a required "No AI footer" check
+# keeps auto-merge waiting until the PR is clean. Logic and tests live in
+# scripts/ai-footer.mjs.
+#
+# pull_request (not pull_request_target) so the check run lands on the PR
+# head and can be required. Fork PRs get a read-only token: the body is not
+# cleaned there and the check fails with a message to edit it by hand.
+
+on:
+    pull_request:
+        types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+    contents: read
+    pull-requests: write
+
+concurrency:
+    group: ai-footer-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+jobs:
+    no-ai-footer:
+        name: No AI footer
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+              with:
+                  sparse-checkout: scripts/ai-footer.mjs
+                  sparse-checkout-cone-mode: false
+                  persist-credentials: false
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+              with:
+                  node-version: 22
+            - name: Clean the body and check title and commits
+              run: node scripts/ai-footer.mjs pr
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
