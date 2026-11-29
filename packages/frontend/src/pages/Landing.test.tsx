@@ -99,24 +99,24 @@ describe('Landing', () => {
         expect(bodyText).not.toMatch(/self-host/i)
     })
 
-    test('renders top nav with brand wordmark and github link', () => {
+    test('renders top nav wordmark and keeps source code only in the footer', () => {
         render(<Landing />)
         const wordmarks = screen.getAllByText('lucky')
         expect(wordmarks.length).toBeGreaterThanOrEqual(1)
-        const githubLinks = screen.getAllByRole('link', { name: /github/i })
-        expect(githubLinks.length).toBeGreaterThanOrEqual(1)
-        expect(githubLinks[0]).toHaveAttribute(
-            'href',
-            'https://github.com/LucasSantana-Dev/Lucky',
-        )
+        expect(
+            screen.queryByRole('link', { name: /^github$/i }),
+        ).not.toBeInTheDocument()
+        expect(
+            screen.getByRole('link', { name: /Source code/i }),
+        ).toHaveAttribute('href', 'https://github.com/LucasSantana-Dev/Lucky')
     })
 
     test('renders hero with cat logo, eyebrow and headline', () => {
         render(<Landing />)
         const logos = screen.getAllByAltText('Lucky')
         expect(logos.length).toBeGreaterThanOrEqual(2)
-        const eyebrows = screen.getAllByText(/Open source/i)
-        expect(eyebrows.length).toBeGreaterThanOrEqual(1)
+        expect(screen.getByText(/Free music bot/i)).toBeInTheDocument()
+        expect(screen.queryByText(/Open source/i)).not.toBeInTheDocument()
         expect(
             screen.getByText(/Learns your server's taste\./i),
         ).toBeInTheDocument()
@@ -130,7 +130,7 @@ describe('Landing', () => {
         const inviteLinks = screen.getAllByRole('link', {
             name: /Add to Discord/i,
         })
-        expect(inviteLinks.length).toBeGreaterThanOrEqual(2)
+        expect(inviteLinks.length).toBeGreaterThanOrEqual(3)
         inviteLinks.forEach((link) => {
             expect(link).toHaveAttribute(
                 'href',
@@ -148,7 +148,7 @@ describe('Landing', () => {
         const inviteLinks = screen.getAllByRole('link', {
             name: /Add to Discord/i,
         })
-        expect(inviteLinks.length).toBeGreaterThanOrEqual(2)
+        expect(inviteLinks.length).toBeGreaterThanOrEqual(3)
         inviteLinks.forEach((link) => {
             expect(link.getAttribute('href')).not.toContain('discord.com')
             expect(link.getAttribute('href')).toContain('source=landing')
@@ -161,24 +161,28 @@ describe('Landing', () => {
         expect(mockLogin).toHaveBeenCalled()
     })
 
-    test('renders repo card with name, license and language', async () => {
+    test('renders the now playing demo instead of a repo card', async () => {
         render(<Landing />)
-        expect(screen.getByText('LucasSantana-Dev / Lucky')).toBeInTheDocument()
-        expect(screen.getByText('ISC')).toBeInTheDocument()
-        expect(screen.getByText('TypeScript')).toBeInTheDocument()
+        expect(screen.getByText('Now playing')).toBeInTheDocument()
+        expect(
+            screen.getByAltText(/Lucky playing a song in Discord/i),
+        ).toHaveAttribute('src', '/lucky-play-demo.gif')
+        expect(
+            screen.queryByText('LucasSantana-Dev / Lucky'),
+        ).not.toBeInTheDocument()
         await waitFor(() => {
             expect(screen.getByText('servers')).toBeInTheDocument()
-            expect(screen.getByText('users')).toBeInTheDocument()
+            expect(screen.getByText('people reached')).toBeInTheDocument()
         })
     })
 
-    test('repo card fetches and displays stats from api', async () => {
+    test('hero fetches and displays stats from api', async () => {
         render(<Landing />)
         await waitFor(() => expect(api.stats.getPublic).toHaveBeenCalled())
         await waitFor(() => expect(screen.getByText('240')).toBeInTheDocument())
     })
 
-    test('repo card shows ellipsis while stats loading', () => {
+    test('hero stats show ellipsis while loading', () => {
         setupMocks()
         vi.mocked(api).stats = {
             getPublic: vi.fn(() => new Promise(() => {})),
@@ -188,7 +192,7 @@ describe('Landing', () => {
         expect(ellipses.length).toBeGreaterThanOrEqual(2)
     })
 
-    test('renders features section with three music-first items', () => {
+    test('renders features section with four music-first items', () => {
         render(<Landing />)
         expect(
             screen.getByText(/Music with smart autoplay/i),
@@ -196,7 +200,12 @@ describe('Landing', () => {
         expect(
             screen.getByText(/Weekly recap, automatically/i),
         ).toBeInTheDocument()
-        expect(screen.getByText(/A real web dashboard/i)).toBeInTheDocument()
+        expect(
+            screen.getByText(/Effects, lyrics and 24\/7, no subscription/i),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByText(/Speaks your server's language/i),
+        ).toBeInTheDocument()
         expect(
             screen.queryByText(/Moderation that doesn't sleep/i),
         ).not.toBeInTheDocument()
@@ -204,49 +213,7 @@ describe('Landing', () => {
         expect(screen.queryByText(/Embed builder/i)).not.toBeInTheDocument()
     })
 
-    test('repo card copy button writes clone command to clipboard', async () => {
-        const writeText = vi.fn().mockResolvedValue(undefined)
-        Object.defineProperty(navigator, 'clipboard', {
-            value: { writeText },
-            configurable: true,
-            writable: true,
-        })
-
-        render(<Landing />)
-        const copyBtn = screen.getByRole('button', { name: /Copy clone URL/i })
-        fireEvent.click(copyBtn)
-
-        await waitFor(() =>
-            expect(writeText).toHaveBeenCalledWith(
-                'git clone https://github.com/LucasSantana-Dev/Lucky.git',
-            ),
-        )
-    })
-
-    test('repo card handles clipboard failure gracefully', async () => {
-        const errorSpy = vi
-            .spyOn(console, 'error')
-            .mockImplementation(() => undefined)
-        const writeText = vi.fn().mockRejectedValue(new Error('denied'))
-        Object.defineProperty(navigator, 'clipboard', {
-            value: { writeText },
-            configurable: true,
-            writable: true,
-        })
-
-        try {
-            render(<Landing />)
-            const copyBtn = screen.getByRole('button', {
-                name: /Copy clone URL/i,
-            })
-            fireEvent.click(copyBtn)
-            await waitFor(() => expect(errorSpy).toHaveBeenCalled())
-        } finally {
-            errorSpy.mockRestore()
-        }
-    })
-
-    test('renders command list with all six music commands', () => {
+    test('renders command list with the music commands', () => {
         render(<Landing />)
         expect(screen.getByText('/play')).toBeInTheDocument()
         expect(screen.getByText('/autoplay')).toBeInTheDocument()
@@ -254,6 +221,7 @@ describe('Landing', () => {
         expect(screen.getByText('/skip')).toBeInTheDocument()
         expect(screen.getByText('/lyrics')).toBeInTheDocument()
         expect(screen.getByText('/recap')).toBeInTheDocument()
+        expect(screen.getByText('/247')).toBeInTheDocument()
         expect(screen.queryByText('/mod ban')).not.toBeInTheDocument()
         expect(screen.queryByText('/automod')).not.toBeInTheDocument()
         expect(screen.queryByText('/cc create')).not.toBeInTheDocument()
@@ -263,20 +231,20 @@ describe('Landing', () => {
         ).toBeInTheDocument()
     })
 
-    test('renders stack list with all six services', () => {
+    test('drops the developer stack and open source sections', () => {
         render(<Landing />)
-        expect(screen.getByText('lucky-bot')).toBeInTheDocument()
-        expect(screen.getByText('lucky-backend')).toBeInTheDocument()
-        expect(screen.getByText('lucky-frontend')).toBeInTheDocument()
-        expect(screen.getByText('postgres')).toBeInTheDocument()
-        expect(screen.getByText('redis')).toBeInTheDocument()
-        expect(screen.getByText('nginx')).toBeInTheDocument()
+        expect(screen.queryByText('lucky-backend')).not.toBeInTheDocument()
+        expect(screen.queryByText(/nginx/i)).not.toBeInTheDocument()
+        expect(screen.queryByText(/docker compose/i)).not.toBeInTheDocument()
+        expect(
+            screen.queryByText(/Open source under ISC/i),
+        ).not.toBeInTheDocument()
     })
 
-    test('renders repo footer banner and footer copyright', () => {
+    test('renders closing call to action and footer copyright', () => {
         render(<Landing />)
-        expect(screen.getByText(/Open source under ISC/i)).toBeInTheDocument()
-        expect(screen.getByText(/© 2026 Lucky\. ISC\./)).toBeInTheDocument()
+        expect(screen.getByText(/Put Lucky in your call/i)).toBeInTheDocument()
+        expect(screen.getByText(/© 2026 Lucky\./)).toBeInTheDocument()
     })
 
     test('renders footer with Terms, Privacy and Discord support links', () => {
@@ -329,17 +297,18 @@ describe('Landing', () => {
         render(<Landing />)
         await waitFor(() => expect(api.stats.getPublic).toHaveBeenCalled())
         const zeros = await screen.findAllByText('0')
-        // Two honest stat columns (servers/users): both come straight from the
-        // API, so totalGuilds=0 + totalUsers=0 → both render '0'.
+        // Two honest stats (servers/people): both come straight from the
+        // API, so totalGuilds=0 + totalUsers=0 render '0'.
         expect(zeros.length).toBeGreaterThanOrEqual(2)
     })
 
-    test('repo card shows an em-dash fallback when the stats fetch fails', async () => {
+    test('hero hides the stats when the stats fetch fails', async () => {
         setupMocks({ statsError: new Error('stats unavailable') })
         render(<Landing />)
         await waitFor(() => expect(api.stats.getPublic).toHaveBeenCalled())
-        // No stale 0 / placeholder — unavailable stats render as '—'.
-        const dashes = await screen.findAllByText('—')
-        expect(dashes.length).toBeGreaterThanOrEqual(2)
+        // No stale 0 placeholder: unavailable stats are left out.
+        await waitFor(() =>
+            expect(screen.queryByText('servers')).not.toBeInTheDocument(),
+        )
     })
 })
