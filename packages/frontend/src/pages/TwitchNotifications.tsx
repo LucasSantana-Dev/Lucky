@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Plus, Trash2, Hash } from 'lucide-react'
-import { BrandIcon } from '@/components/brand/BrandIcons'
+import { BrandIcon } from '@/components/ui/BrandIcon'
 import { useTranslation } from 'react-i18next'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { api } from '@/services/api'
@@ -330,7 +330,7 @@ export default function TwitchNotificationsPage() {
             <div className='flex flex-col items-center justify-center h-64 text-lucky-text-secondary'>
                 <BrandIcon
                     brand='twitch'
-                    tone='current'
+                    color='currentColor'
                     className='h-12 w-12 mb-4 opacity-50'
                 />
                 <p className='text-lg'>{t('selectServerToManage')}</p>

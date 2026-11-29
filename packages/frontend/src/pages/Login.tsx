@@ -1,7 +1,7 @@
 import { ShieldCheck, Zap, BarChart2 } from 'lucide-react'
 import { useReducedMotion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
-import BrandButton from '@/components/brand/BrandButton'
+import BrandButton from '@/components/ui/BrandButton'
 import LanguageSwitcher from '@/components/ui/LanguageSwitcher'
 import { useAuthStore } from '@/stores/authStore'
 import { useAuthRedirect } from '@/hooks/useAuthRedirect'

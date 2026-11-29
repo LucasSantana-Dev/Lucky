@@ -20,11 +20,7 @@ import {
     ListChecks,
     Radio,
 } from 'lucide-react'
-import {
-    LastFmIcon,
-    SpotifyIcon,
-    TwitchIcon,
-} from '@/components/brand/BrandIcons'
+import { brandIconComponent } from '@/components/ui/BrandIcon'
 import type { AccessMode, ModuleKey } from '@/types'
 
 export interface NavItem {
@@ -99,13 +95,13 @@ export const navSections: NavSection[] = [
             {
                 path: '/lastfm',
                 labelKey: 'sidebar.nav.lastFm',
-                icon: LastFmIcon,
+                icon: brandIconComponent('lastfm'),
                 module: 'integrations',
             },
             {
                 path: '/spotify',
                 labelKey: 'sidebar.nav.spotify',
-                icon: SpotifyIcon,
+                icon: brandIconComponent('spotify'),
                 module: 'integrations',
             },
         ],
@@ -190,7 +186,7 @@ export const navSections: NavSection[] = [
             {
                 path: '/twitch',
                 labelKey: 'sidebar.nav.twitch',
-                icon: TwitchIcon,
+                icon: brandIconComponent('twitch'),
                 module: 'integrations',
             },
             {

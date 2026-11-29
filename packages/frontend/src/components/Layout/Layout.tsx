@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useRef } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Sidebar from './Sidebar'
@@ -154,6 +154,13 @@ function Layout({ children }: LayoutProps) {
     const location = useLocation()
     const routeCopy = useRouteCopy(location.pathname)
     const mainRef = useRef<HTMLElement>(null)
+
+    // A new page opens at its top. The shell scrolls in <main> on desktop and
+    // the window on small screens, so both are reset on every route change.
+    useEffect(() => {
+        mainRef.current?.scrollTo?.({ top: 0 })
+        window.scrollTo?.({ top: 0 })
+    }, [location.pathname])
 
     const handleSkipLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
         event.preventDefault()

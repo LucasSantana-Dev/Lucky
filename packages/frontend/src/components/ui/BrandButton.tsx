@@ -1,15 +1,14 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { BrandIcon } from './BrandIcons'
-import type { BrandName } from './brands'
+import { BrandIcon, type BrandKey } from './BrandIcon'
 
 /**
  * Button styled with the service's own colors and mark, the way each
  * service shows its "connect" buttons. Spotify asks for a black label on
  * its green; the others take white.
  */
-const BRAND_BUTTON: Record<BrandName, string> = {
+const BRAND_BUTTON: Record<BrandKey, string> = {
     spotify:
         'bg-brand-spotify text-black hover:bg-brand-spotify-hover focus-visible:ring-brand-spotify',
     lastfm: 'bg-brand-lastfm text-white hover:bg-brand-lastfm-hover focus-visible:ring-brand-lastfm',
@@ -19,7 +18,7 @@ const BRAND_BUTTON: Record<BrandName, string> = {
 }
 
 export interface BrandButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-    brand: BrandName
+    brand: BrandKey
     loading?: boolean
     size?: 'md' | 'lg'
 }
@@ -55,7 +54,11 @@ const BrandButton = forwardRef<HTMLButtonElement, BrandButtonProps>(
             {loading ? (
                 <Loader2 className='h-5 w-5 animate-spin' aria-hidden='true' />
             ) : (
-                <BrandIcon brand={brand} tone='current' className='h-5 w-5' />
+                <BrandIcon
+                    brand={brand}
+                    color='currentColor'
+                    className='h-5 w-5'
+                />
             )}
             {children}
         </button>

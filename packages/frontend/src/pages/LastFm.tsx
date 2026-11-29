@@ -3,8 +3,8 @@ import { Check, ExternalLink, Link2, Loader2, Music, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import SectionHeader from '@/components/ui/SectionHeader'
-import BrandButton from '@/components/brand/BrandButton'
-import { BrandIcon } from '@/components/brand/BrandIcons'
+import BrandButton from '@/components/ui/BrandButton'
+import { BrandIcon } from '@/components/ui/BrandIcon'
 
 interface LastFmStatus {
     configured: boolean

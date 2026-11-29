@@ -26,6 +26,7 @@ import { interactionReply } from '../utils/general/interactionReply'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { translatorFor } from '../i18n'
 import { buildFeedbackFixedButtonRow } from './feedbackFixNotice'
+import { recordFeedbackInInbox } from './supportInbox'
 
 // Two entry points (`/feedback`, and the "Report this" button on a command
 // error — see commandsHandler.ts) funnel into this one module (#2477).
@@ -439,6 +440,16 @@ async function persistFeedback(
                 : {}),
         },
     })) as { id?: string } | null
+
+    if (created?.id) {
+        await recordFeedbackInInbox({
+            feedbackId: created.id,
+            guildId,
+            category: fields.category,
+            text: fields.text,
+            sentryEventId: feedbackContext.sentryEventId as string | undefined,
+        })
+    }
 
     const posted = await postFeedbackToChannel(modalSubmit.client, {
         feedbackId: created?.id,

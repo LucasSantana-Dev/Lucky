@@ -1,6 +1,6 @@
 import { reportError } from '@/lib/sentry'
 import { getLandingAddUrl } from '@/lib/discord'
-import { BrandIcon } from '@/components/brand/BrandIcons'
+import { BrandIcon } from '@/components/ui/BrandIcon'
 import { SUPPORT_SERVER_INVITE_URL } from '@lucky/shared/constants'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -107,7 +107,11 @@ function AddToDiscordButton({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
             rel='noopener noreferrer'
             className={`group inline-flex items-center justify-center rounded-md bg-lucky-brand-strong font-semibold text-white hover:bg-lucky-brand-deep transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas active:scale-[0.98] ${base}`}
         >
-            <BrandIcon brand='discord' tone='current' className='h-5 w-5' />
+            <BrandIcon
+                brand='discord'
+                color='currentColor'
+                className='h-5 w-5'
+            />
             {t('landing.hero.ctaPrimary')}
             <ArrowUpRight
                 size={15}

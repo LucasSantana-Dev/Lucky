@@ -42,6 +42,17 @@ describe('Layout', () => {
             </MemoryRouter>,
         )
 
+    test('opens a new page at its top', () => {
+        const scrollTo = vi.fn()
+        Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+            configurable: true,
+            value: scrollTo,
+        })
+        renderLayout('/music')
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 0 })
+    })
+
     test('renders root route copy and active server panel', () => {
         renderLayout('/')
 

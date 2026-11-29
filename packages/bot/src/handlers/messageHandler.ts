@@ -9,6 +9,10 @@ import type { MessageContext } from './message/types'
 import { notePanelChannelMessage } from './player/nowPlayingDisplay'
 import { resolveGuildQueue } from '../services/musicManagement/queueResolver'
 import type { CustomClient } from '../types'
+import {
+    isHelpChannelMessage,
+    recordHelpMessage,
+} from '../services/supportInbox'
 
 const pipeline = new MessagePipeline()
     .register(spamHandler)
@@ -28,6 +32,9 @@ export function handleMessageCreate(client: Client): void {
                         guildId,
                     ).queue,
             )
+            if (isHelpChannelMessage(message)) {
+                void recordHelpMessage(message)
+            }
             if (!message.guild || !message.member) return
 
             const automod = await featureToggleService

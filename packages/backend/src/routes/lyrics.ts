@@ -19,6 +19,12 @@ export function setupLyricsRoutes(app: Express): void {
             const title = req.query.title as string
             const artist = req.query.artist as string | undefined
             const result = await lyricsService.searchLyrics(title, artist)
+            // A miss is a 404, not a 200 with an error body: the panel read
+            // the error body as a result and drew an empty lyrics card.
+            if ('error' in result) {
+                res.status(404).json(result)
+                return
+            }
             res.json(result)
         }),
     )
