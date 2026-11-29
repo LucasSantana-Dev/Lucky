@@ -369,7 +369,7 @@
         },
         "admin": {
             "title": "Support reports",
-            "subtitle": "User-submitted bug reports.",
+            "subtitle": "Web reports, /feedback submissions and help channel messages.",
             "loadError": "Could not load reports.",
             "emptyTitle": "No reports",
             "emptyDescription": "No support reports match this filter.",
@@ -382,6 +382,12 @@
                 "triaged": "Triaged",
                 "promoted": "Promoted",
                 "dismissed": "Dismissed"
+            },
+            "source": {
+                "web": "Web",
+                "feedback": "Feedback",
+                "help": "Help channel",
+                "bot": "Bot"
             }
         }
     },
@@ -544,7 +550,6 @@
         "recentMusic": "Recent Music",
         "latestTracksPlayed": "Latest tracks played",
         "lastPlayed": "Last played",
-        "unknownListener": "Unknown",
         "noTracksPlayedYet": "No tracks played yet",
         "trackHistoryWillAppearWhenMusicPlayed": "Track history will appear here when music is played",
         "community": "Community",
@@ -776,6 +781,8 @@
         "daysAgo": "{{days}}d ago"
     },
     "music": {
+        "autoplaySettings": "Autoplay settings",
+        "autoplaySettingsHint": "Genres and how picks are doing",
         "noServerSelected": "No Server Selected",
         "selectServerToControlMusic": "Select a server to control music playback",
         "musicPlayer": "Music Player",
@@ -814,7 +821,18 @@
         "autoplayLoadFailed": "Failed to load autoplay acceptance data.",
         "noAutoplayHistoryTitle": "No autoplay history yet",
         "noAutoplayHistoryDescription": "No recommendations were recorded for this server in the last {{days}} days.",
-        "autoplayOverallSummary": "{{accepted}} of {{total}} picks accepted overall ({{rate}}) in the last {{days}} days."
+        "autoplayOverallSummary": "{{accepted}} of {{total}} picks accepted overall ({{rate}}) in the last {{days}} days.",
+        "autoplaySources": {
+            "SPOTIFY_REC": "Spotify recommendations",
+            "SPOTIFY_TASTE": "Spotify taste",
+            "SEED_SIMILAR": "Similar to the current track",
+            "LASTFM_LOVED": "Last.fm loved tracks",
+            "LASTFM_PROFILE": "Last.fm profile",
+            "LASTFM_SIMILAR": "Last.fm similar tracks",
+            "LASTFM_GENRE_FALLBACK": "Last.fm genre",
+            "ARTIST_FALLBACK": "Same artist",
+            "GENRE_TAG": "Genre tags"
+        }
     },
     "preferredArtists": {
         "noServerSelected": "No Server Selected",
@@ -1021,6 +1039,8 @@
         "confirmDisconnect": "Disconnect your Spotify account?"
     },
     "trackHistory": {
+        "playsCount_one": "Played {{count}} time",
+        "playsCount_other": "Played {{count}} times",
         "noServerSelected": "No Server Selected",
         "selectServerToViewHistory": "Select a server to view track history",
         "trackHistory": "Track History",
@@ -1028,9 +1048,7 @@
         "failedToLoadHistory": "Failed to load track history",
         "tracksPlayed": "Tracks Played",
         "playTime": "Play Time",
-        "topArtist": "Top Artist",
         "mostPlayed": "Most Played",
-        "none": "None",
         "topTracks": "Top Tracks",
         "topArtists": "Top Artists",
         "recentTracks": "Recent Tracks",

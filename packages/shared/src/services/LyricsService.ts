@@ -8,6 +8,13 @@ export interface LyricsResult {
     source: string
 }
 
+interface LrclibTrack {
+    trackName?: string
+    artistName?: string
+    instrumental?: boolean
+    plainLyrics?: string | null
+}
+
 export interface LyricsError {
     error: string
     message: string
@@ -58,39 +65,80 @@ export class LyricsService {
         const cleanTitle = this.cleanSearchQuery(title)
         const cleanArtist = artist ? this.cleanSearchQuery(artist) : undefined
 
-        // Try primary source first (lyrics.ovh)
+        // LRCLIB first: it searches by title alone, so a search without an
+        // artist (the common case in the web panel) still finds the song.
         try {
-            const result = await this.fetchFromLyricsOvh(
-                cleanTitle,
-                cleanArtist,
-            )
+            const result = await this.fetchFromLrclib(cleanTitle, cleanArtist)
             if (result) return result
         } catch (error) {
-            errorLog({ message: 'LyricsOVH failed', error })
+            errorLog({ message: 'LRCLIB failed', error })
         }
 
-        // Fallback: Try extracting from title if it contains artist
-        if (!cleanArtist && cleanTitle.includes('-')) {
+        // lyrics.ovh needs an artist; use the given one or "Artist - Title"
+        const ovhQueries: Array<[string, string]> = []
+        if (cleanArtist) {
+            ovhQueries.push([cleanTitle, cleanArtist])
+        } else if (cleanTitle.includes('-')) {
             const [extractedArtist, extractedTitle] = cleanTitle
                 .split('-')
                 .map((s) => s.trim())
+            if (extractedArtist && extractedTitle) {
+                ovhQueries.push([extractedTitle, extractedArtist])
+            }
+        }
+        for (const [ovhTitle, ovhArtist] of ovhQueries) {
             try {
                 const result = await this.fetchFromLyricsOvh(
-                    extractedTitle,
-                    extractedArtist,
+                    ovhTitle,
+                    ovhArtist,
                 )
                 if (result) return result
             } catch (error) {
-                errorLog({
-                    message: 'LyricsOVH with extracted artist failed',
-                    error,
-                })
+                errorLog({ message: 'LyricsOVH failed', error })
             }
         }
 
         return {
             error: 'NOT_FOUND',
             message: `Could not find lyrics for "${title}"${artist ? ` by ${artist}` : ''}`,
+        }
+    }
+
+    /**
+     * Fetch lyrics from LRCLIB (https://lrclib.net), free and keyless.
+     * Searches by track name, narrowed by artist when one is given, and
+     * takes the first non-instrumental hit with plain lyrics.
+     */
+    private async fetchFromLrclib(
+        title: string,
+        artist?: string,
+    ): Promise<LyricsResult | null> {
+        if (!title) return null
+        const params = new URLSearchParams({ track_name: title })
+        if (artist) params.set('artist_name', artist)
+
+        const response = await axios.get<LrclibTrack[]>(
+            `https://lrclib.net/api/search?${params.toString()}`,
+            {
+                timeout: LyricsService.TIMEOUT,
+                headers: { 'User-Agent': 'Lucky/1.0' },
+            },
+        )
+
+        const hits = Array.isArray(response.data) ? response.data : []
+        const hit = hits.find(
+            (h) =>
+                !h.instrumental &&
+                typeof h.plainLyrics === 'string' &&
+                h.plainLyrics.trim() !== '',
+        )
+        if (!hit?.plainLyrics) return null
+
+        return {
+            title: hit.trackName || title,
+            artist: hit.artistName || artist || '',
+            lyrics: hit.plainLyrics.trim(),
+            source: 'lrclib',
         }
     }
 

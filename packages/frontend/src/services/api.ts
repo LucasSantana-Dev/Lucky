@@ -371,6 +371,7 @@ export const api = {
                     timestamp: number
                     playedBy?: string
                     playedByName?: string | null
+                    thumbnail?: string
                 }>
                 total: number
             }>(
@@ -385,6 +386,9 @@ export const api = {
                     topTracks: Array<{
                         trackId: string
                         title: string
+                        author?: string
+                        url?: string
+                        thumbnail?: string
                         plays: number
                     }>
                     lastUpdated: string
@@ -395,6 +399,9 @@ export const api = {
                 tracks: Array<{
                     trackId: string
                     title: string
+                    author?: string
+                    url?: string
+                    thumbnail?: string
                     plays: number
                 }>
             }>(`/guilds/${guildId}/music/history/top-tracks?limit=${limit}`),

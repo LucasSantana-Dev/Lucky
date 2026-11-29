@@ -76,6 +76,7 @@ import {
 import { handleForumThreadCreate } from './forumThreadHandler'
 import { startBatchJobWorker } from '../workers/batchJobWorker'
 import { handleFeedbackReportButton } from './feedbackButtonHandler'
+import { backfillHelpChannel } from '../services/supportInbox'
 import { FEEDBACK_REPORT_BUTTON_PREFIX } from '../services/feedbackService'
 import {
     FEEDBACK_FIXED_BUTTON_PREFIX,
@@ -112,6 +113,8 @@ function handleClientReady(client: Client): void {
                 error,
             })
         })
+        // Help-channel messages posted while the bot was offline.
+        void backfillHelpChannel(client)
         // Tells feedback authors who opted in that their report's fix shipped,
         // once per report, on the first boot of the release carrying it.
         notifyFixedFeedbackAuthors(client).catch((error) => {

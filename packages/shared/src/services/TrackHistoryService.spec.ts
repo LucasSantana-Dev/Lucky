@@ -208,6 +208,19 @@ describe('TrackHistoryService', () => {
     })
 
     describe('getTrackHistory', () => {
+        it('returns the saved cover, and none for rows saved without one', async () => {
+            mockFindMany.mockResolvedValue([
+                row({ thumbnail: 'https://i.scdn.co/image/abc' }),
+                row({ thumbnail: null }),
+            ])
+
+            const [withCover, without] =
+                await new TrackHistoryService().getTrackHistory(GUILD)
+
+            expect(withCover.thumbnail).toBe('https://i.scdn.co/image/abc')
+            expect(without.thumbnail).toBeUndefined()
+        })
+
         it('queries newest-first with TTL cutoff + pagination and maps rows', async () => {
             mockFindMany.mockResolvedValue([
                 row({ playedAt: new Date('2026-05-31T12:00:00Z') }),
@@ -327,7 +340,40 @@ describe('TrackHistoryService', () => {
                 1,
             )
 
-            expect(result).toEqual([{ trackId: 't1', title: 'One', plays: 3 }])
+            expect(result).toEqual([
+                expect.objectContaining({
+                    trackId: 't1',
+                    title: 'One',
+                    plays: 3,
+                }),
+            ])
+        })
+
+        it('returns the artist, link and newest known cover of each track', async () => {
+            mockFindMany.mockResolvedValue([
+                row({ trackId: 't1', title: 'One', thumbnail: null }),
+                row({
+                    trackId: 't1',
+                    title: 'One',
+                    thumbnail: 'https://i.ytimg.com/vi/new/mqdefault.jpg',
+                }),
+                row({
+                    trackId: 't1',
+                    title: 'One',
+                    thumbnail: 'https://i.ytimg.com/vi/old/mqdefault.jpg',
+                }),
+            ])
+
+            const [top] = await new TrackHistoryService().getTopTracks(GUILD)
+
+            expect(top).toEqual({
+                trackId: 't1',
+                title: 'One',
+                author: expect.any(String),
+                url: expect.any(String),
+                thumbnail: 'https://i.ytimg.com/vi/new/mqdefault.jpg',
+                plays: 3,
+            })
         })
 
         it('returns [] on query error', async () => {
@@ -596,9 +642,21 @@ describe('TrackHistoryService', () => {
             const result = await new TrackHistoryService().getTopTracks(GUILD)
 
             expect(result).toEqual([
-                { trackId: 'c', title: 'C', plays: 3 },
-                { trackId: 'b', title: 'B', plays: 2 },
-                { trackId: 'a', title: 'A', plays: 1 },
+                expect.objectContaining({
+                    trackId: 'c',
+                    title: 'C',
+                    plays: 3,
+                }),
+                expect.objectContaining({
+                    trackId: 'b',
+                    title: 'B',
+                    plays: 2,
+                }),
+                expect.objectContaining({
+                    trackId: 'a',
+                    title: 'A',
+                    plays: 1,
+                }),
             ])
             expect(mockFindMany).toHaveBeenCalledWith(
                 expect.objectContaining({ take: 100 }),

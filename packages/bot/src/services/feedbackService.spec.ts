@@ -23,6 +23,11 @@ jest.mock('@lucky/shared/constants', () => ({
     DEFAULT_BOT_LANGUAGE: 'en',
 }))
 
+const mockRecordFeedbackInInbox = jest.fn()
+jest.mock('./supportInbox', () => ({
+    recordFeedbackInInbox: mockRecordFeedbackInInbox,
+}))
+
 const mockInteractionReply = jest.fn()
 jest.mock('../utils/general/interactionReply', () => ({
     interactionReply: mockInteractionReply,
@@ -206,6 +211,22 @@ describe('feedbackService', () => {
                         sentryEventId: 'sentry-evt-1',
                     }),
                 }),
+            })
+        })
+
+        it('mirrors the submission into the dashboard support inbox', async () => {
+            await submitFeedback(
+                createMockModalSubmit(),
+                { sentryEventId: 'sentry-evt-1' },
+                t,
+            )
+
+            expect(mockRecordFeedbackInInbox).toHaveBeenCalledWith({
+                feedbackId: 'fb-1',
+                guildId: 'guild-1',
+                category: 'bug',
+                text: 'It broke',
+                sentryEventId: 'sentry-evt-1',
             })
         })
 

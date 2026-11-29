@@ -1,4 +1,5 @@
-import { describe, expect, it } from '@jest/globals'
+import { beforeEach, describe, expect, it, jest } from '@jest/globals'
+import axios from 'axios'
 import { LyricsService, stripBracketedAnnotations } from './LyricsService'
 
 describe('stripBracketedAnnotations', () => {
@@ -58,5 +59,84 @@ describe('LyricsService cleanSearchQuery', () => {
         const start = Date.now()
         expect(clean(input)).toBe('')
         expect(Date.now() - start).toBeLessThan(500)
+    })
+})
+
+describe('LyricsService searchLyrics', () => {
+    const service = new LyricsService()
+    let get: jest.SpiedFunction<typeof axios.get>
+
+    beforeEach(() => {
+        jest.restoreAllMocks()
+        get = jest.spyOn(axios, 'get')
+    })
+
+    it('finds lyrics by title alone through LRCLIB', async () => {
+        get.mockResolvedValueOnce({
+            data: [
+                { trackName: 'Saint Pablo', instrumental: true },
+                {
+                    trackName: 'Saint Pablo',
+                    artistName: 'Kanye West',
+                    instrumental: false,
+                    plainLyrics: '  Yeah, yeah  ',
+                },
+            ],
+        })
+
+        const result = await service.searchLyrics('Saint Pablo')
+
+        expect(result).toEqual({
+            title: 'Saint Pablo',
+            artist: 'Kanye West',
+            lyrics: 'Yeah, yeah',
+            source: 'lrclib',
+        })
+        expect(String(get.mock.calls[0][0])).toBe(
+            'https://lrclib.net/api/search?track_name=Saint+Pablo',
+        )
+    })
+
+    it('narrows LRCLIB by artist when given', async () => {
+        get.mockResolvedValueOnce({
+            data: [
+                { trackName: 'Song', artistName: 'Band', plainLyrics: 'la' },
+            ],
+        })
+
+        await service.searchLyrics('Song', 'Band')
+
+        expect(String(get.mock.calls[0][0])).toContain('artist_name=Band')
+    })
+
+    it('falls back to lyrics.ovh when LRCLIB has nothing', async () => {
+        get.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({
+            data: { lyrics: 'from ovh' },
+        })
+
+        const result = await service.searchLyrics('Song', 'Band')
+
+        expect(result).toMatchObject({
+            lyrics: 'from ovh',
+            source: 'lyrics.ovh',
+        })
+    })
+
+    it('falls back to lyrics.ovh when LRCLIB fails', async () => {
+        get.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({
+            data: { lyrics: 'from ovh' },
+        })
+
+        const result = await service.searchLyrics('Band - Song')
+
+        expect(result).toMatchObject({ lyrics: 'from ovh', artist: 'Band' })
+    })
+
+    it('returns NOT_FOUND when no source has lyrics', async () => {
+        get.mockResolvedValue({ data: [] })
+
+        const result = await service.searchLyrics('Nothing Here')
+
+        expect(result).toMatchObject({ error: 'NOT_FOUND' })
     })
 })
