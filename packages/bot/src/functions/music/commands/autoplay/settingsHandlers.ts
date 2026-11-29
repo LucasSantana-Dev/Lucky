@@ -11,10 +11,12 @@ import {
 } from '@lucky/shared/services'
 import { errorLog } from '@lucky/shared/utils'
 import { interactionReply } from '../../../../utils/general/interactionReply'
+import { translatorForInteraction } from '../../../../i18n/translatorForInteraction'
 
 async function handleAutoplayMode(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     const guildId = interaction.guildId
     if (!guildId) {
         await interactionReply({
@@ -22,8 +24,8 @@ async function handleAutoplayMode(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Guild Not Found',
-                        'Unable to retrieve guild information.',
+                        t('music.common.guildNotFound'),
+                        t('music.common.guildNotFoundDetail'),
                     ),
                 ],
                 ephemeral: true,
@@ -39,9 +41,9 @@ async function handleAutoplayMode(
         const currentMode = settings?.autoplayMode ?? 'similar'
 
         const modeDescriptions: Record<string, string> = {
-            similar: "🎵 Music like what's playing",
-            discover: '🔭 Prioritize new artists',
-            popular: '🔥 Favour your liked tracks',
+            similar: t('music.commands.autoplay.modeSimilar'),
+            discover: t('music.commands.autoplay.modeDiscover'),
+            popular: t('music.commands.autoplay.modePopular'),
         }
 
         await interactionReply({
@@ -49,8 +51,8 @@ async function handleAutoplayMode(
             content: {
                 embeds: [
                     createEmbed({
-                        title: '🎚️ Autoplay Mode',
-                        description: `**Current mode:** ${currentMode}\n${modeDescriptions[currentMode] || 'Unknown mode'}`,
+                        title: t('music.commands.autoplay.modeTitle'),
+                        description: `${t('music.commands.autoplay.currentMode', { mode: currentMode })}\n${modeDescriptions[currentMode] || t('music.commands.autoplay.unknownMode')}`,
                         color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                         emoji: EMOJIS.AUTOPLAY,
                         timestamp: true,
@@ -72,8 +74,8 @@ async function handleAutoplayMode(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Error',
-                        'Failed to update autoplay mode.',
+                        t('music.common.error'),
+                        t('music.commands.autoplay.modeFailed'),
                     ),
                 ],
                 ephemeral: true,
@@ -93,8 +95,8 @@ async function handleAutoplayMode(
         content: {
             embeds: [
                 createEmbed({
-                    title: '✅ Autoplay mode updated',
-                    description: `${modeEmojis[mode]} Mode set to **${mode}**`,
+                    title: t('music.commands.autoplay.modeUpdatedTitle'),
+                    description: `${modeEmojis[mode]} ${t('music.commands.autoplay.modeUpdated', { mode })}`,
                     color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                     emoji: EMOJIS.AUTOPLAY,
                     timestamp: true,
@@ -108,6 +110,7 @@ async function handleAutoplayMode(
 async function handleAutoplayGenreAdd(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     const guildId = interaction.guildId
     if (!guildId) {
         await interactionReply({
@@ -115,8 +118,8 @@ async function handleAutoplayGenreAdd(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Guild Not Found',
-                        'Unable to retrieve guild information.',
+                        t('music.common.guildNotFound'),
+                        t('music.common.guildNotFoundDetail'),
                     ),
                 ],
                 ephemeral: true,
@@ -132,8 +135,8 @@ async function handleAutoplayGenreAdd(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Missing Tag',
-                        'Please provide a genre tag.',
+                        t('music.commands.autoplay.missingTagTitle'),
+                        t('music.commands.autoplay.missingTag'),
                     ),
                 ],
                 ephemeral: true,
@@ -151,8 +154,8 @@ async function handleAutoplayGenreAdd(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Limit Reached',
-                        'Maximum 5 genres allowed per guild.',
+                        t('music.commands.autoplay.genreLimitTitle'),
+                        t('music.commands.autoplay.genreLimit'),
                     ),
                 ],
                 ephemeral: true,
@@ -168,8 +171,10 @@ async function handleAutoplayGenreAdd(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Already Added',
-                        `Genre **${lowerTag}** is already in your list.`,
+                        t('music.commands.autoplay.genreExistsTitle'),
+                        t('music.commands.autoplay.genreExists', {
+                            genre: lowerTag,
+                        }),
                     ),
                 ],
                 ephemeral: true,
@@ -186,7 +191,12 @@ async function handleAutoplayGenreAdd(
         await interactionReply({
             interaction,
             content: {
-                embeds: [createErrorEmbed('Error', 'Failed to add genre.')],
+                embeds: [
+                    createErrorEmbed(
+                        t('music.common.error'),
+                        t('music.commands.autoplay.genreAddFailed'),
+                    ),
+                ],
                 ephemeral: true,
             },
         })
@@ -198,8 +208,10 @@ async function handleAutoplayGenreAdd(
         content: {
             embeds: [
                 createEmbed({
-                    title: '✅ Genre added',
-                    description: `Added **${lowerTag}** to autoplay genres.`,
+                    title: t('music.commands.autoplay.genreAddedTitle'),
+                    description: t('music.commands.autoplay.genreAdded', {
+                        genre: lowerTag,
+                    }),
                     color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                     emoji: EMOJIS.AUTOPLAY,
                     timestamp: true,
@@ -213,6 +225,7 @@ async function handleAutoplayGenreAdd(
 async function handleAutoplayGenreRemove(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     const guildId = interaction.guildId
     if (!guildId) {
         await interactionReply({
@@ -220,8 +233,8 @@ async function handleAutoplayGenreRemove(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Guild Not Found',
-                        'Unable to retrieve guild information.',
+                        t('music.common.guildNotFound'),
+                        t('music.common.guildNotFoundDetail'),
                     ),
                 ],
                 ephemeral: true,
@@ -237,8 +250,8 @@ async function handleAutoplayGenreRemove(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Missing Tag',
-                        'Please provide a genre tag.',
+                        t('music.commands.autoplay.missingTagTitle'),
+                        t('music.commands.autoplay.missingTag'),
                     ),
                 ],
                 ephemeral: true,
@@ -257,8 +270,10 @@ async function handleAutoplayGenreRemove(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Not Found',
-                        `Genre **${lowerTag}** is not in your list.`,
+                        t('music.commands.autoplay.genreMissingTitle'),
+                        t('music.commands.autoplay.genreMissing', {
+                            genre: lowerTag,
+                        }),
                     ),
                 ],
                 ephemeral: true,
@@ -275,7 +290,12 @@ async function handleAutoplayGenreRemove(
         await interactionReply({
             interaction,
             content: {
-                embeds: [createErrorEmbed('Error', 'Failed to remove genre.')],
+                embeds: [
+                    createErrorEmbed(
+                        t('music.common.error'),
+                        t('music.commands.autoplay.genreRemoveFailed'),
+                    ),
+                ],
                 ephemeral: true,
             },
         })
@@ -287,8 +307,10 @@ async function handleAutoplayGenreRemove(
         content: {
             embeds: [
                 createEmbed({
-                    title: '✅ Genre removed',
-                    description: `Removed **${lowerTag}** from autoplay genres.`,
+                    title: t('music.commands.autoplay.genreRemovedTitle'),
+                    description: t('music.commands.autoplay.genreRemoved', {
+                        genre: lowerTag,
+                    }),
                     color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                     emoji: EMOJIS.AUTOPLAY,
                     timestamp: true,
@@ -302,6 +324,7 @@ async function handleAutoplayGenreRemove(
 async function handleAutoplayGenreList(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     const guildId = interaction.guildId
     if (!guildId) {
         await interactionReply({
@@ -309,8 +332,8 @@ async function handleAutoplayGenreList(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Guild Not Found',
-                        'Unable to retrieve guild information.',
+                        t('music.common.guildNotFound'),
+                        t('music.common.guildNotFoundDetail'),
                     ),
                 ],
                 ephemeral: true,
@@ -325,14 +348,14 @@ async function handleAutoplayGenreList(
     const description =
         genres.length > 0
             ? genres.map((g: string, i: number) => `${i + 1}. ${g}`).join('\n')
-            : 'No genres configured yet.'
+            : t('music.commands.autoplay.genreNone')
 
     await interactionReply({
         interaction,
         content: {
             embeds: [
                 createEmbed({
-                    title: '🎵 Autoplay Genres',
+                    title: t('music.commands.autoplay.genreListTitle'),
                     description,
                     color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                     emoji: EMOJIS.AUTOPLAY,
@@ -347,6 +370,7 @@ async function handleAutoplayGenreList(
 async function handleAutoplayGenreClear(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     const guildId = interaction.guildId
     if (!guildId) {
         await interactionReply({
@@ -354,8 +378,8 @@ async function handleAutoplayGenreClear(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Guild Not Found',
-                        'Unable to retrieve guild information.',
+                        t('music.common.guildNotFound'),
+                        t('music.common.guildNotFoundDetail'),
                     ),
                 ],
                 ephemeral: true,
@@ -371,7 +395,12 @@ async function handleAutoplayGenreClear(
         await interactionReply({
             interaction,
             content: {
-                embeds: [createErrorEmbed('No Genres', 'No genres to clear.')],
+                embeds: [
+                    createErrorEmbed(
+                        t('music.commands.autoplay.genreNoneTitle'),
+                        t('music.commands.autoplay.genreNothingToClear'),
+                    ),
+                ],
                 ephemeral: true,
             },
         })
@@ -386,7 +415,12 @@ async function handleAutoplayGenreClear(
         await interactionReply({
             interaction,
             content: {
-                embeds: [createErrorEmbed('Error', 'Failed to clear genres.')],
+                embeds: [
+                    createErrorEmbed(
+                        t('music.common.error'),
+                        t('music.commands.autoplay.genreClearFailed'),
+                    ),
+                ],
                 ephemeral: true,
             },
         })
@@ -398,8 +432,8 @@ async function handleAutoplayGenreClear(
         content: {
             embeds: [
                 createEmbed({
-                    title: '✅ Genres cleared',
-                    description: 'All autoplay genres have been removed.',
+                    title: t('music.commands.autoplay.genreClearedTitle'),
+                    description: t('music.commands.autoplay.genreCleared'),
                     color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                     emoji: EMOJIS.AUTOPLAY,
                     timestamp: true,
@@ -413,6 +447,7 @@ async function handleAutoplayGenreClear(
 async function handleAutoplayAnalytics(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     const guildId = interaction.guildId
     if (!guildId) {
         await interactionReply({
@@ -420,8 +455,8 @@ async function handleAutoplayAnalytics(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Guild Not Found',
-                        'Unable to retrieve guild information.',
+                        t('music.common.guildNotFound'),
+                        t('music.common.guildNotFoundDetail'),
                     ),
                 ],
                 ephemeral: true,
@@ -439,8 +474,10 @@ async function handleAutoplayAnalytics(
                 content: {
                     embeds: [
                         createEmbed({
-                            title: '📈 Autoplay Analytics',
-                            description: 'No play history yet.',
+                            title: t('music.commands.autoplay.analyticsTitle'),
+                            description: t(
+                                'music.commands.autoplay.analyticsEmpty',
+                            ),
                             color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                             emoji: EMOJIS.AUTOPLAY,
                             timestamp: true,
@@ -457,14 +494,19 @@ async function handleAutoplayAnalytics(
                 ? stats.topAutoplayArtists
                       .map(
                           (a, i) =>
-                              `${i + 1}. ${a.artist} — ${a.count} play${a.count !== 1 ? 's' : ''}`,
+                              `${i + 1}. ${a.artist}: ${t('music.commands.autoplay.analyticsPlays', { count: a.count })}`,
                       )
                       .join('\n')
-                : 'No autoplay data yet.'
+                : t('music.commands.autoplay.analyticsNoAutoplay')
 
         const analyticsEmbed = createEmbed({
-            title: '📈 Autoplay Analytics',
-            description: `**Recent plays:** ${stats.total} tracks in the last 200\n**Autoplay:** ${stats.autoplayCount} (${stats.autoplayPercent}%)\n\n**Top autoplay artists:**\n${artistsText}`,
+            title: t('music.commands.autoplay.analyticsTitle'),
+            description: t('music.commands.autoplay.analytics', {
+                total: stats.total,
+                autoplay: stats.autoplayCount,
+                percent: stats.autoplayPercent,
+                artists: artistsText,
+            }),
             color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
             emoji: EMOJIS.AUTOPLAY,
             timestamp: true,
@@ -487,8 +529,8 @@ async function handleAutoplayAnalytics(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Error',
-                        'Failed to retrieve autoplay analytics.',
+                        t('music.common.error'),
+                        t('music.commands.autoplay.analyticsFailed'),
                     ),
                 ],
                 ephemeral: true,
@@ -501,6 +543,7 @@ async function handleAutoplayGenre(
     interaction: ChatInputCommandInteraction,
     subcommand: string | null,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     switch (subcommand) {
         case 'add':
             return handleAutoplayGenreAdd(interaction)
@@ -516,8 +559,8 @@ async function handleAutoplayGenre(
                 content: {
                     embeds: [
                         createErrorEmbed(
-                            'Unknown Subcommand',
-                            'That genre subcommand is not recognized.',
+                            t('music.common.unknownSubcommand'),
+                            t('music.commands.autoplay.genreUnknownSubcommand'),
                         ),
                     ],
                     ephemeral: true,
@@ -529,6 +572,7 @@ async function handleAutoplayGenre(
 async function handleAutoplaySertanejo(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     const guildId = interaction.guildId
     if (!guildId) {
         await interactionReply({
@@ -536,8 +580,8 @@ async function handleAutoplaySertanejo(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Guild Not Found',
-                        'Unable to retrieve guild information.',
+                        t('music.common.guildNotFound'),
+                        t('music.common.guildNotFoundDetail'),
                     ),
                 ],
                 ephemeral: true,
@@ -553,16 +597,16 @@ async function handleAutoplaySertanejo(
         const currentBlock = settings?.blockSertanejo ?? true
 
         const description = currentBlock
-            ? '🚫 Sertanejo candidates are blocked unless the seed track is sertanejo'
-            : '✅ Sertanejo candidates are allowed'
+            ? t('music.commands.autoplay.sertanejoBlockedInfo')
+            : t('music.commands.autoplay.sertanejoAllowedInfo')
 
         await interactionReply({
             interaction,
             content: {
                 embeds: [
                     createEmbed({
-                        title: '🎸 Sertanejo Veto',
-                        description: `**Current setting:** ${currentBlock ? 'Blocked' : 'Allowed'}\n${description}`,
+                        title: t('music.commands.autoplay.sertanejoTitle'),
+                        description: `${t('music.commands.autoplay.sertanejoCurrent', { setting: currentBlock ? t('music.commands.autoplay.sertanejoBlocked') : t('music.commands.autoplay.sertanejoAllowed') })}\n${description}`,
                         color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                         emoji: EMOJIS.AUTOPLAY,
                         timestamp: true,
@@ -584,8 +628,8 @@ async function handleAutoplaySertanejo(
             content: {
                 embeds: [
                     createErrorEmbed(
-                        'Error',
-                        'Failed to update sertanejo veto setting.',
+                        t('music.common.error'),
+                        t('music.commands.autoplay.sertanejoFailed'),
                     ),
                 ],
                 ephemeral: true,
@@ -595,15 +639,15 @@ async function handleAutoplaySertanejo(
     }
 
     const statusText = block
-        ? '🚫 Sertanejo candidates are now blocked'
-        : '✅ Sertanejo candidates are now allowed'
+        ? t('music.commands.autoplay.sertanejoNowBlocked')
+        : t('music.commands.autoplay.sertanejoNowAllowed')
 
     await interactionReply({
         interaction,
         content: {
             embeds: [
                 createEmbed({
-                    title: '✅ Sertanejo veto updated',
+                    title: t('music.commands.autoplay.sertanejoUpdatedTitle'),
                     description: statusText,
                     color: EMBED_COLORS.AUTOPLAY as ColorResolvable,
                     emoji: EMOJIS.AUTOPLAY,

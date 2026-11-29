@@ -18,6 +18,7 @@ import {
     handleAutoplaySertanejo,
 } from './autoplay/settingsHandlers'
 import { handleAutoplayArtist } from './autoplay/artistHandlers'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -188,6 +189,7 @@ export default new Command({
             throw error
         }
 
+        const t = await translatorForInteraction(interaction)
         try {
             const subcommandGroup =
                 interaction.options.getSubcommandGroup(false)
@@ -218,8 +220,10 @@ export default new Command({
                             content: {
                                 embeds: [
                                     createErrorEmbed(
-                                        'No Active Queue',
-                                        'No music is currently playing.',
+                                        t(
+                                            'music.commands.autoplay.noQueueTitle',
+                                        ),
+                                        t('music.commands.autoplay.noQueue'),
                                     ),
                                 ],
                                 ephemeral: true,
@@ -248,8 +252,10 @@ export default new Command({
                         content: {
                             embeds: [
                                 createErrorEmbed(
-                                    'Unknown Subcommand',
-                                    'Please use skip, clear, status, analytics, or mode.',
+                                    t('music.common.unknownSubcommand'),
+                                    t(
+                                        'music.commands.autoplay.unknownSubcommand',
+                                    ),
                                 ),
                             ],
                             ephemeral: true,
@@ -263,8 +269,8 @@ export default new Command({
                 content: {
                     embeds: [
                         createErrorEmbed(
-                            'Error',
-                            'An error occurred while processing your request.',
+                            t('music.common.error'),
+                            t('music.commands.autoplay.failed'),
                         ),
                     ],
                     ephemeral: true,
