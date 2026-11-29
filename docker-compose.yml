@@ -331,6 +331,13 @@ services:
 
     webhook:
         <<: *small-svc
+        # The deploy runs `docker compose pull/up` inside this container, and
+        # the compose v2 plugin alone needs tens of MB on top of the webhook.
+        # At 128m the kernel OOM-killed docker-compose mid-pull on 2026-11-29
+        # (v2.88.0): the CLI then reported "unknown flag: --project-directory"
+        # and the deploy rolled back. 0.25 CPU also slowed every pull and up.
+        mem_limit: 384m
+        cpus: 0.5
         build:
             context: ./deploy
             dockerfile: Dockerfile
