@@ -22,6 +22,7 @@ jest.mock('@lucky/shared/utils', () => ({
 }))
 
 import { ChannelPurgeScheduler } from './channelPurgeScheduler'
+import { errorLog } from '@lucky/shared/utils'
 
 describe('ChannelPurgeScheduler — lifecycle & config', () => {
     const ORIGINAL_ENV = process.env
@@ -38,20 +39,56 @@ describe('ChannelPurgeScheduler — lifecycle & config', () => {
         process.env = ORIGINAL_ENV
     })
 
-    it('falls back to the default interval on an invalid env value', () => {
-        process.env = {
-            ...ORIGINAL_ENV,
-            CHANNEL_PURGE_TICK_INTERVAL_MS: 'not-a-number',
-        }
-        expect(() => new ChannelPurgeScheduler()).not.toThrow()
+    // Ticks seen after `ms` of fake time: one at start(), one per interval.
+    async function ticksAfter(scheduler: ChannelPurgeScheduler, ms: number) {
+        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        await jest.advanceTimersByTimeAsync(ms)
+        scheduler.stop()
+        return channelCleanupServiceMock.getPurgeConfigsDue.mock.calls.length
+    }
+
+    it.each([['not-a-number'], ['0'], ['-5']])(
+        'falls back to the 5 min default on an invalid env value (%s)',
+        async (raw) => {
+            process.env = {
+                ...ORIGINAL_ENV,
+                CHANNEL_PURGE_TICK_INTERVAL_MS: raw,
+            }
+            const scheduler = new ChannelPurgeScheduler()
+
+            expect(errorLog).toHaveBeenCalledWith({
+                message:
+                    'Invalid CHANNEL_PURGE_TICK_INTERVAL_MS env value, falling back to default',
+                data: { raw, fallback: 300000 },
+            })
+            expect(await ticksAfter(scheduler, 300000 - 1)).toBe(1)
+        },
+    )
+
+    it('uses the default interval when the env var is unset', async () => {
+        process.env = { ...ORIGINAL_ENV }
+        delete process.env.CHANNEL_PURGE_TICK_INTERVAL_MS
+        const scheduler = new ChannelPurgeScheduler()
+
+        expect(errorLog).not.toHaveBeenCalled()
+        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        await jest.advanceTimersByTimeAsync(300000)
+        scheduler.stop()
+        expect(
+            channelCleanupServiceMock.getPurgeConfigsDue,
+        ).toHaveBeenCalledTimes(2)
     })
 
-    it('accepts a valid env interval', () => {
+    it('accepts a valid env interval', async () => {
         process.env = {
             ...ORIGINAL_ENV,
             CHANNEL_PURGE_TICK_INTERVAL_MS: '120000',
         }
-        expect(() => new ChannelPurgeScheduler()).not.toThrow()
+        const scheduler = new ChannelPurgeScheduler()
+
+        expect(errorLog).not.toHaveBeenCalled()
+        // start tick + one at 120 s, nothing more before 240 s
+        expect(await ticksAfter(scheduler, 239999)).toBe(2)
     })
 
     it('start() schedules a timer and stop() clears it (idempotent)', () => {
@@ -60,8 +97,14 @@ describe('ChannelPurgeScheduler — lifecycle & config', () => {
         scheduler.start(client)
         // Second start is a no-op (timer already set).
         scheduler.start(client)
+        expect(jest.getTimerCount()).toBe(1)
         scheduler.stop()
+        expect(jest.getTimerCount()).toBe(0)
         // Second stop is a no-op.
+        expect(() => scheduler.stop()).not.toThrow()
+        // stop() cleared the handle, so a new start() schedules again.
+        scheduler.start(client)
+        expect(jest.getTimerCount()).toBe(1)
         scheduler.stop()
     })
 })

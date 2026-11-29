@@ -104,6 +104,44 @@ cubic is the codebase-aware AI reviewer (replaced CodeRabbit 2026-06-04; see `do
 
 cubic is low-false-positive by design and does **not** flip PRs to `CHANGES_REQUESTED` on style nits, so there's no stale-review dismissal dance. If cubic posts a high-severity finding you've addressed, push the fix and re-comment `@cubic-dev-ai review` to re-run; resolve any inline threads with the thread-resolution recipe above.
 
+## A test that cannot fail is not a test
+
+This applies to anyone writing or reviewing a test here, human or agent. A green
+test that cannot turn red is worse than a missing one, because it reads as
+coverage. The November 2026 audit found `expect(true).toBe(true)` placeholders,
+tests whose only assertion sat under an `if` that was never true (they asserted a
+reason string the scorer no longer emits), a 500-line spec that copied
+`parseDurationString` and the SoundCloud matcher instead of importing them, and a
+page fixture that refetched on every render, which hid a dead refresh button.
+
+- **Every new or changed test must have failed once.** Break the code it guards
+  (flip the condition, delete the line, drop the call) and watch it go red before
+  committing. Say in the PR which mutation you made. Stryker
+  (`npm run test:mutation --workspace=packages/<pkg>`) does this at scale.
+- **Import production code, do not copy it.** A test that reimplements the
+  function passes with `src/` deleted. If the module has import-time side
+  effects, extract the pure part.
+- **No assertion on a literal** (`expect(true).toBe(true)`), no
+  `expect(xs.length).toBeGreaterThanOrEqual(0)`.
+- **An assertion under an `if` or in a `catch` is not an assertion.** Assert the
+  precondition first (`expect(track).toBeDefined()`), use
+  `await expect(p).rejects.toMatchObject(...)` instead of try/catch, and use
+  `expect.assertions(n)` when the assertions live in a callback.
+- **`toThrow()` with no argument proves nothing.** Pass the error class, message
+  or regex: a TypeError from a broken mock also satisfies a bare `toThrow()`.
+- **A limit needs data that reaches it.** "Caps at 200" with one row in the
+  fixture passes with any cap.
+- **A skip is said out loud.** Use `it.skip`/`describe.skip`, or log a line that
+  starts with `PULADO:` (or `SKIPPED:`) before returning. Never return silently.
+- **Fixtures must behave like the real thing.** A store mock that builds a new
+  object on every call changes `useCallback` identities and makes effects refire,
+  so the test passes for the wrong reason.
+
+`scripts/verify-test-assertions.mjs` (CI step "Verify tests can fail", also
+`npm run verify:test-assertions`) parses every spec and fails on the mechanical
+shapes above. The only exception is a line that is reached solely when the
+condition holds, marked with `// vacuo-ok: <reason>` on that line.
+
 ## Hard rules
 
 - Never `--admin`, `--no-verify`, `--no-gpg-sign`, or force-push to `main`.

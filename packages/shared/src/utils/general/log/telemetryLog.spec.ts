@@ -81,6 +81,8 @@ describe('telemetryLog', () => {
 
     it('restores the outer context after logging (does not leak the reset)', () => {
         jest.spyOn(console, 'log').mockImplementation(() => {})
+        // the assertion lives in the callback: prove it ran
+        expect.assertions(1)
 
         runWithLogContext({ guildId: 'outer-guild' }, () => {
             telemetryLog('command_executed', { guildId: 'g1', command: 'x' })

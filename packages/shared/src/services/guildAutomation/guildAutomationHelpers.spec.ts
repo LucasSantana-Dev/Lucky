@@ -81,7 +81,7 @@ describe('guildAutomationHelpers', () => {
                 },
             }
 
-            expect(() => toManifestDocument(malformedManifest)).toThrow()
+            expect(() => toManifestDocument(malformedManifest)).toThrow(/^Invalid manifest: .*must match pattern/)
 
             expect(log.errorLog).toHaveBeenCalledWith(
                 expect.objectContaining({

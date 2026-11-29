@@ -31,7 +31,7 @@ describe('logAndRethrow', () => {
     })
 
     it('passes data to errorLog', () => {
-        expect(() => logAndRethrow(new Error('e'), 'ctx', { key: 'val' })).toThrow()
+        expect(() => logAndRethrow(new Error('e'), 'ctx', { key: 'val' })).toThrow('e')
         expect(errorLogMock).toHaveBeenCalledWith(
             expect.objectContaining({ data: { key: 'val' } }),
         )

@@ -316,7 +316,7 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         readableCookies()
         script(outcome, 'ok')
 
-        await expect(streamViaYtDlp(validUrl)).rejects.toThrow()
+        await expect(streamViaYtDlp(validUrl)).rejects.toThrow(/^yt-dlp exited with code 1/)
         expect(mockSpawn).toHaveBeenCalledTimes(1)
     })
 
@@ -405,8 +405,8 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
             throw new Error('ENOENT')
         })
         script(SIGN_IN, SIGN_IN)
-        await expect(streamViaYtDlp(validUrl)).rejects.toThrow()
-        await expect(streamViaYtDlp(validUrl)).rejects.toThrow()
+        await expect(streamViaYtDlp(validUrl)).rejects.toThrow("Sign in to confirm you're not a bot")
+        await expect(streamViaYtDlp(validUrl)).rejects.toThrow("Sign in to confirm you're not a bot")
         expect(mockWarnLog).toHaveBeenCalledTimes(1)
         expect(mockWarnLog).toHaveBeenCalledWith(
             expect.objectContaining({

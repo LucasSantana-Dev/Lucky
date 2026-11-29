@@ -236,7 +236,8 @@ describe('ModDigestConfigService.markSent', () => {
         ;(err as any).code = 'P2025'
         mockPrisma.modDigestConfig.update.mockRejectedValue(err)
 
-        await service.markSent('g', 999)
+        await expect(service.markSent('g', 999)).resolves.toBeUndefined()
+        expect(mockPrisma.modDigestConfig.update).toHaveBeenCalledTimes(1)
     })
 
     it('throws on other update errors', async () => {

@@ -142,7 +142,7 @@ describe('featuresStore', () => {
                 useFeaturesStore
                     .getState()
                     .updateGlobalToggle('AUTOPLAY', false),
-            ).rejects.toThrow()
+            ).rejects.toThrow('Server error')
 
             expect(useFeaturesStore.getState().globalToggles.AUTOPLAY).toBe(
                 true,

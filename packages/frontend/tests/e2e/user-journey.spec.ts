@@ -118,7 +118,9 @@ test.describe('User Journey', () => {
         })
 
         await navigateToServers(page)
-        await page.waitForTimeout(2000)
+        await expect(page.getByRole('alert')).toContainText(
+            'Unable to load your servers',
+        )
 
         await page.route('**/api/guilds', async (route) => {
             await route.fulfill({
@@ -130,5 +132,8 @@ test.describe('User Journey', () => {
 
         await page.reload()
         await page.waitForLoadState('domcontentloaded')
+
+        await expect(page.getByText(MOCK_GUILDS[0].name).first()).toBeVisible()
+        await expect(page.getByRole('alert')).toHaveCount(0)
     })
 })

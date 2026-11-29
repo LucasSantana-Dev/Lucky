@@ -24,6 +24,6 @@ describe('guildAutomationManifestSchema', () => {
                     id: 'invalid',
                 },
             }),
-        ).toThrow()
+        ).toThrow(/"guild",\s*"id"/)
     })
 })

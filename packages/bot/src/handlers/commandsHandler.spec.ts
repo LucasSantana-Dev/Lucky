@@ -643,7 +643,7 @@ describe('commandsHandler', () => {
             ] as any
             const client = createMockClient()
 
-            await expect(setCommands({ client, commands })).rejects.toThrow()
+            await expect(setCommands({ client, commands })).rejects.toThrow('Name getter error')
 
             expect(errorLog).toHaveBeenCalledWith({
                 message: 'Error setting commands:',

@@ -60,7 +60,7 @@ describe('buildRecurrenceRule', () => {
         )
     })
     it('weekly without a weekday throws', () => {
-        expect(() => buildRecurrenceRule('weekly', 19, 0)).toThrow()
+        expect(() => buildRecurrenceRule('weekly', 19, 0)).toThrow('weekly recurrence requires a weekday')
     })
 })
 

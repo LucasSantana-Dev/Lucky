@@ -268,7 +268,7 @@ describe('setupRoutes', () => {
         // string above, not a function), so invoking it throws.
         expect(() =>
             rolesGuard({ path: '/exclusive' }, {}, jest.fn()),
-        ).toThrow()
+        ).toThrow(TypeError)
 
         // #2410: role-groups must NOT force manage mode on every method. GET
         // should resolve to view like its /roles and /reaction-roles

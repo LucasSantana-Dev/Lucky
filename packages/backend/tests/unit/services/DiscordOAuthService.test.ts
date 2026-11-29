@@ -63,7 +63,7 @@ describe('DiscordOAuthService', () => {
 
             await expect(
                 discordOAuthService.exchangeCodeForToken(MOCK_AUTH_CODE),
-            ).rejects.toThrow()
+            ).rejects.toThrow('Token exchange failed: 400 Invalid code')
         })
 
         test('should throw error on network failure', async () => {
@@ -167,7 +167,7 @@ describe('DiscordOAuthService', () => {
                 discordOAuthService.getUserInfo(
                     MOCK_TOKEN_RESPONSE.access_token,
                 ),
-            ).rejects.toThrow()
+            ).rejects.toThrow('Failed to fetch user info: 401 Unauthorized')
         })
 
         test('should throw when user response is missing required fields', async () => {
@@ -296,7 +296,7 @@ describe('DiscordOAuthService', () => {
                 discordOAuthService.getUserGuilds(
                     MOCK_TOKEN_RESPONSE.access_token,
                 ),
-            ).rejects.toThrow()
+            ).rejects.toThrow('Failed to fetch user guilds: 401 Unauthorized')
         })
 
         test('fires cascade alert when recordWithCooldown threshold is crossed on 429', async () => {
@@ -378,7 +378,7 @@ describe('DiscordOAuthService', () => {
                 discordOAuthService.refreshToken(
                     MOCK_TOKEN_RESPONSE.refresh_token,
                 ),
-            ).rejects.toThrow()
+            ).rejects.toThrow('Token refresh failed: 400 Invalid refresh token')
         })
     })
 

@@ -11,7 +11,11 @@ This document describes the testing strategy and how to run tests locally.
 | Unit        | `packages/frontend/src/**/*.test.{ts,tsx}` | Vitest      | Components, hooks, stores        |
 | E2E         | `packages/frontend/tests/e2e/`        | Playwright       | Frontend flows in browser        |
 
-Backend tests use Jest; frontend has Vitest unit tests and Playwright for E2E. Bot and shared packages do not have dedicated test suites yet; coverage is reported from the backend.
+Backend, bot and shared use Jest; frontend has Vitest unit tests and Playwright for E2E. Bot specs live next to the code (`packages/bot/src/**/*.spec.ts`), shared specs under `packages/shared/src`.
+
+Before writing or changing a test, read "A test that cannot fail is not a test"
+in [CONTRIBUTING.md](../CONTRIBUTING.md#a-test-that-cannot-fail-is-not-a-test).
+CI enforces the mechanical part with `npm run verify:test-assertions`.
 
 ## Backend (Jest)
 

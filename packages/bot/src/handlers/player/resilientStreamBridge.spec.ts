@@ -795,11 +795,11 @@ describe('fallback stage stamping', () => {
         mockCleanTitle.mockReturnValue('Song (Official) Mix')
         const track = makeTrack({ title: 'Song (Official) Mix' })
         mockStreamViaSoundCloud.mockRejectedValue(miss)
-        await expect(createResilientStream(track)).rejects.toThrow()
+        await expect(createResilientStream(track)).rejects.toThrow(/^Bridge exhausted: no stream for "Song \(Official\) Mix"/)
 
         mockWarnLog.mockClear()
         mockStreamViaSoundCloud.mockRejectedValue(new Error('socket hang up'))
-        await expect(createResilientStream(track)).rejects.toThrow()
+        await expect(createResilientStream(track)).rejects.toThrow(/^Bridge exhausted: no stream for "Song \(Official\) Mix"/)
 
         const exhausted = mockWarnLog.mock.calls
             .map(([entry]) => entry as { message: string; data?: object })
