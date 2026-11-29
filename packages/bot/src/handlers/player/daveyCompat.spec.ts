@@ -30,7 +30,12 @@ describe('DAVE voice encryption dependencies', () => {
             'utf8',
         )
         const needsTransitions = /\bprepareTransition\s*\(/.test(daveyTypes)
-        if (!needsTransitions) return
+        if (!needsTransitions) {
+            console.warn(
+                'PULADO: @snazzah/davey has no prepareTransition; nothing to pair',
+            )
+            return
+        }
 
         const voipSource = fs.readFileSync(
             path.join(voipDir, 'dist', 'index.js'),

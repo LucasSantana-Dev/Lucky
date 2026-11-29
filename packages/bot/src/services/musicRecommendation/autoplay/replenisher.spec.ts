@@ -584,13 +584,32 @@ describe('replenishQueue', () => {
 
     it('should serialize concurrent calls with locks', async () => {
         const queue = createGuildQueue()
+        const {
+            recommendationFeedbackService: feedbackSvc,
+        } = require('../../../services/musicRecommendation/feedbackService')
+        let release!: (value: Map<string, number>) => void
+        feedbackSvc.getLikedTrackWeights.mockReturnValueOnce(
+            new Promise<Map<string, number>>((resolve) => {
+                release = resolve
+            }),
+        )
+        const { debugLog } = require('@lucky/shared/utils')
+        const runsStarted = () =>
+            (debugLog as jest.Mock).mock.calls.filter(
+                ([arg]) => arg?.message === 'Replenishing queue',
+            ).length
 
         const p1 = replenishQueue(queue)
         const p2 = replenishQueue(queue)
+        for (let i = 0; i < 20; i++) await Promise.resolve()
 
+        // First run is parked on the deferred; the second must wait its turn.
+        expect(feedbackSvc.getLikedTrackWeights).toHaveBeenCalledTimes(1)
+        expect(runsStarted()).toBe(1)
+
+        release(new Map())
         await Promise.all([p1, p2])
-
-        expect(true).toBe(true)
+        expect(runsStarted()).toBe(2)
     })
 
     it('does not process when no current track', async () => {

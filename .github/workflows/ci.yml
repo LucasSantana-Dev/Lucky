@@ -121,6 +121,13 @@ jobs:
             # servers were never enforced. Plain node, no build, no DB.
             - name: Test release scripts
               run: npm run test:scripts
+            # A green test that cannot turn red reads as coverage. The audit of
+            # Nov 2026 found `expect(true).toBe(true)` placeholders, tests whose
+            # only assertion sat under an `if` that was never true, and copies
+            # of production code tested instead of the real module. This parses
+            # every spec and fails on those shapes. See CONTRIBUTING.md.
+            - name: Verify tests can fail
+              run: npm run verify:test-assertions
             - name: Type check
               run: npm run type:check
             # Specs are excluded from each package tsconfig and ts-jest runs

@@ -3,6 +3,8 @@
 // any queue exists (the hook is read at queue creation).
 const onBeforeCreateStreamMock = jest.fn()
 const order: string[] = []
+const mockMaxListeners: number[] = []
+let mockPlayerThrows: Error | null = null
 
 jest.mock('@lucky/shared/utils', () => ({
     infoLog: jest.fn(),
@@ -30,9 +32,12 @@ jest.mock('discord-player', () => ({
     Player: class {
         extractors = { register: jest.fn(async () => true) }
         constructor() {
+            if (mockPlayerThrows) throw mockPlayerThrows
             order.push('Player')
         }
-        setMaxListeners() {}
+        setMaxListeners(n: number) {
+            mockMaxListeners.push(n)
+        }
     },
     onBeforeCreateStream: (...args: unknown[]) => {
         order.push('hook')
@@ -42,6 +47,7 @@ jest.mock('discord-player', () => ({
 
 import { createPlayer } from './playerFactory'
 import { streamSpotifyTrackViaBridge } from './resilientStreamBridge'
+import { errorLog } from '@lucky/shared/utils'
 
 describe('createPlayer Spotify bridge hook', () => {
     beforeEach(() => {
@@ -57,5 +63,30 @@ describe('createPlayer Spotify bridge hook', () => {
             streamSpotifyTrackViaBridge,
         )
         expect(order).toEqual(['hook', 'Player'])
+    })
+})
+
+describe('createPlayer setup', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockMaxListeners.length = 0
+        mockPlayerThrows = null
+    })
+
+    it('raises max listeners to 20 to avoid leak warnings', () => {
+        createPlayer({ client: {} as never })
+
+        expect(mockMaxListeners).toEqual([20])
+    })
+
+    it('logs and rethrows when the player cannot be constructed', () => {
+        mockPlayerThrows = new Error('no gateway')
+
+        expect(() => createPlayer({ client: {} as never })).toThrow(
+            'no gateway',
+        )
+        expect(errorLog).toHaveBeenCalledWith(
+            expect.objectContaining({ message: 'Error creating player:' }),
+        )
     })
 })

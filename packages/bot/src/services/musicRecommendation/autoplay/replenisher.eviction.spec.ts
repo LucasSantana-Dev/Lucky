@@ -182,15 +182,4 @@ describe('Autoplay eviction telemetry (#1585)', () => {
         const mockRecord = recordRecommendationOutcome as jest.Mock
         expect(mockRecord).not.toHaveBeenCalled()
     })
-
-    it('buffer size reduction (8→2) should improve telemetry coverage', () => {
-        // Test comment verification: the constant reduction is the key fix
-        // that prevents over-queueing. With smaller buffers, tracks are
-        // added just-in-time, giving them a chance to emit playerStart
-        // or playerSkip/playerFinish before the next replenish cycle.
-        //
-        // This test just documents the intent; actual coverage metrics
-        // require production telemetry data from Phase C onwards.
-        expect(true).toBe(true) // Placeholder: actual coverage = prod data
-    })
 })

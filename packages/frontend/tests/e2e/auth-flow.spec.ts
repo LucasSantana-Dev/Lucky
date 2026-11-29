@@ -173,31 +173,6 @@ test.describe('OAuth Login Flow', () => {
 })
 
 test.describe('Session Management', () => {
-    test('Session persists across page reloads', async ({ page, context }) => {
-        await interceptAuthRequests(page)
-
-        await page.goto('/?authenticated=true')
-        await page.waitForLoadState('domcontentloaded')
-
-        const cookiesBefore = await context.cookies()
-        const sessionCookieBefore = cookiesBefore.find(
-            (c) => c.name === 'sessionId',
-        )
-
-        await page.reload()
-        await page.waitForLoadState('domcontentloaded')
-
-        const cookiesAfter = await context.cookies()
-        const sessionCookieAfter = cookiesAfter.find(
-            (c) => c.name === 'sessionId',
-        )
-
-        if (sessionCookieBefore) {
-            expect(sessionCookieAfter).toBeTruthy()
-            expect(sessionCookieAfter?.value).toBe(sessionCookieBefore.value)
-        }
-    })
-
     test('Logout calls the API and leaves the session', async ({ page }) => {
         await setupMockApiResponses(page)
 

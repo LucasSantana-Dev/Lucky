@@ -672,7 +672,7 @@ describe('replenisher seam functions', () => {
             )
 
             expect(fetcher).toHaveBeenCalledWith(currentTrack.author)
-            expect(result.currentTrackTags.length).toBeGreaterThanOrEqual(0)
+            expect(result.currentTrackTags).toEqual(['tag1', 'tag2'])
         })
 
         it('detects sertanejo seed with hasGenreTag true', async () => {

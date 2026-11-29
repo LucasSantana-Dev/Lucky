@@ -314,7 +314,7 @@ describe('ModerationService', () => {
                     moderatorId: 'mod-1',
                     moderatorName: 'Mod',
                 }),
-            ).rejects.toThrow()
+            ).rejects.toThrow('Unique constraint failed')
 
             // Should be called MAX_RETRIES (5) times
             expect(mockTransaction).toHaveBeenCalledTimes(5)

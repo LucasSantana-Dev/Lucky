@@ -172,18 +172,45 @@ describe('TwitchEventSubClient', () => {
     })
 
     describe('refreshSubscriptions', () => {
-        it('should refresh subscriptions', async () => {
-            getTwitchUserAccessTokenMock.mockResolvedValue(null)
-            try {
-                await client.start(mockDiscordClient as Client)
-            } catch {
-                // OK - WebSocket may not be properly mocked
-            }
+        it('does nothing without a live session', async () => {
             await client.refreshSubscriptions()
 
-            // Should call subscribe to refresh (may be called or not depending on session state)
-            // Just verify it doesn't throw
-            expect(client).toBeDefined()
+            expect(subscribeToStreamOnlineMock).not.toHaveBeenCalled()
+            expect(subscribeToChannelRaidMock).not.toHaveBeenCalled()
+        })
+
+        it('re-subscribes every topic from an empty set on the live session', async () => {
+            const sizes: number[] = []
+            const sessions: string[] = []
+            const record =
+                (id: string) =>
+                (sessionId: string, _clientId: string, set: Set<string>) => {
+                    sizes.push(set.size)
+                    sessions.push(sessionId)
+                    set.add(id)
+                    return Promise.resolve()
+                }
+            subscribeToStreamOnlineMock.mockImplementation(record('on'))
+            subscribeToStreamOfflineMock.mockImplementation(record('off'))
+            subscribeToChannelUpdateMock.mockImplementation(record('upd'))
+            subscribeToChannelRaidMock.mockImplementation(record('raid'))
+            getTwitchUserAccessTokenMock.mockResolvedValue('valid-token')
+
+            const startPromise = client.start(mockDiscordClient as Client)
+            await Promise.resolve()
+            fireWelcome('session-1')
+            await startPromise
+            await Promise.resolve()
+            sizes.length = 0
+            sessions.length = 0
+
+            await client.refreshSubscriptions()
+
+            // Each subscribe sees the set the welcome filled, cleared first.
+            expect(sizes).toEqual([0, 0, 0, 0])
+            expect(sessions).toEqual(Array(4).fill('session-1'))
+            expect(subscribeToStreamOnlineMock).toHaveBeenCalledTimes(2)
+            expect(subscribeToChannelRaidMock).toHaveBeenCalledTimes(2)
         })
     })
 

@@ -670,18 +670,16 @@ describe('resolveQueryWithFallbacks', () => {
                 .mockRejectedValueOnce(new CustomError())
                 .mockRejectedValueOnce(new CustomError())
 
-            try {
-                await resolveQueryWithFallbacks({
+            await expect(
+                resolveQueryWithFallbacks({
                     player: mockPlayer,
                     voiceChannel: mockVoiceChannel,
                     query: 'test query',
                     requestedProvider: 'soundcloud',
                     searchEngine: QueryType.SOUNDCLOUD_SEARCH,
                     playOptions: mockPlayOptions,
-                })
-            } catch (e) {
-                expect(e).toBeInstanceOf(CustomError)
-            }
+                }),
+            ).rejects.toBeInstanceOf(CustomError)
         })
 
         it('should throw immediately when AUTO searchEngine and primary fails', async () => {

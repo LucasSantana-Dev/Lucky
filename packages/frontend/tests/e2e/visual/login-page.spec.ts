@@ -40,31 +40,4 @@ test.describe('Visual Regression - Login Page', () => {
             maxDiffPixels: 50,
         })
     })
-
-    test('Login button loading state', async ({ page }) => {
-        await page.goto('/login')
-        await page.waitForLoadState('domcontentloaded')
-
-        const loginButton = page.getByRole('button', {
-            name: /login with discord/i,
-        })
-
-        await page.route('**/api/auth/discord', async (route) => {
-            await new Promise((resolve) => setTimeout(resolve, 1000))
-            await route.continue()
-        })
-
-        await loginButton.click()
-        await page.waitForTimeout(500)
-
-        const loadingButton = page.getByRole('button', { name: /connecting/i })
-        if (await loadingButton.isVisible()) {
-            await expect(loadingButton).toHaveScreenshot(
-                'login-button-loading.png',
-                {
-                    maxDiffPixels: 50,
-                },
-            )
-        }
-    })
 })

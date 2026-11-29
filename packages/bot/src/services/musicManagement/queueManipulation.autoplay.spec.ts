@@ -267,14 +267,11 @@ describe('queueManipulation.selectDiverseCandidates score jitter', () => {
 
         await replenishQueue(queue as unknown as GuildQueue)
 
-        if (addedTracks.length > 0) {
-            const firstAdded = addedTracks[0] as { author: string }
-            expect(
-                ['Different Artist', 'Another Artist', 'Artist'].includes(
-                    firstAdded.author,
-                ),
-            ).toBe(true)
-        }
+        expect(addedTracks.length).toBeGreaterThan(0)
+        const firstAdded = addedTracks[0] as { author: string }
+        expect(['Different Artist', 'Another Artist']).toContain(
+            firstAdded.author,
+        )
     })
 })
 
@@ -538,7 +535,7 @@ describe('queueManipulation — multi-user VC blend', () => {
         await replenishQueue(queue as unknown as GuildQueue)
 
         // Observable: tracks were added to queue (feature enrichment happened)
-        expect(addedTracks.length).toBeGreaterThanOrEqual(0)
+        expect(addedTracks.length).toBeGreaterThan(0)
     })
 
     it('applies penalties and boosts based on track properties (duration, source, history)', async () => {
