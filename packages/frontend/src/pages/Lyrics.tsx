@@ -3,6 +3,7 @@ import { MicVocal, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { api } from '@/services/api'
+import { ApiError } from '@/services/ApiError'
 import SectionHeader from '@/components/ui/SectionHeader'
 import EmptyState from '@/components/ui/EmptyState'
 
@@ -37,8 +38,10 @@ export default function LyricsPage() {
                 title.trim(),
                 artist.trim() || undefined,
             )
-            setResult(response.data)
-        } catch {
+            // Only a body with lyrics is a result; anything else is a miss
+            setResult(response.data?.lyrics ? response.data : null)
+        } catch (err: unknown) {
+            if (err instanceof ApiError && err.isNotFound) return
             setError(t('failedToFetchLyrics'))
         } finally {
             setIsLoading(false)
