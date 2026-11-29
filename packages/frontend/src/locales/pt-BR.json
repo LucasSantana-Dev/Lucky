@@ -201,25 +201,15 @@
     },
     "landing": {
         "meta": {
-            "title": "Lucky: bot de música grátis do Discord com autoplay e painel",
+            "title": "Lucky: bot de música grátis do Discord com autoplay e recap semanal",
             "description": "Lucky aprende o gosto musical do seu servidor e mantém a call tocando, sem precisar de DJ. Grátis, sem paywall."
         },
         "hero": {
-            "eyebrow": "Open source · ISC",
+            "eyebrow": "Bot de música grátis · sem paywall",
             "headlineLine1": "Aprende o gosto do seu servidor.",
             "headlineLine2": "Mantém a call tocando.",
             "subtitle": "Sem precisar de DJ. Busque pelo nome ou cole um link do Spotify, e o autoplay continua a partir daí. Grátis, sem paywall.",
             "ctaPrimary": "Adicionar ao Discord"
-        },
-        "repoCard": {
-            "name": "LucasSantana-Dev / Lucky",
-            "description": "Bot de música do Discord com autoplay que aprende o gosto do servidor e painel React.",
-            "license": "ISC",
-            "lang": "TypeScript",
-            "serversLabel": "servidores",
-            "usersLabel": "usuários",
-            "viewOnGithub": "Ver no GitHub",
-            "copyClone": "Copiar URL de clone"
         },
         "commands": {
             "heading": "Comandos de música, onde você precisa deles",
@@ -253,60 +243,31 @@
                     "name": "/recap",
                     "description": "Resumo semanal do que o servidor ouviu",
                     "kbd": "música"
+                },
+                "247": {
+                    "name": "/247",
+                    "description": "Deixe o Lucky na call o tempo todo",
+                    "kbd": "música"
                 }
             },
             "more": "+ mais comandos com /help"
         },
-        "stack": {
-            "heading": "Para desenvolvedores — o que você está rodando",
-            "subheading": "Stack padrão Node + Postgres. Nada exótico. `docker compose up` e você está online. Pule esta seção se está usando a versão hospedada.",
-            "items": {
-                "bot": {
-                    "name": "lucky-bot",
-                    "description": "Cliente discord.js, áudio sem Lavalink via yt-dlp + Opus"
-                },
-                "backend": {
-                    "name": "lucky-backend",
-                    "description": "API Express, OAuth, Prisma com Postgres"
-                },
-                "frontend": {
-                    "name": "lucky-frontend",
-                    "description": "React 19 + Vite + Tailwind, painel com OAuth do Discord"
-                },
-                "postgres": {
-                    "name": "postgres",
-                    "description": "Config de servidor, histórico musical, estado de autoplay"
-                },
-                "redis": {
-                    "name": "redis",
-                    "description": "Cache de sessão, rate-limit, estado de autoplay"
-                },
-                "nginx": {
-                    "name": "nginx",
-                    "description": "Reverse proxy, rewrite /webhook → /hooks para deploy"
-                }
-            }
-        },
-        "footerRepo": {
-            "heading": "Open source sob ISC",
-            "subheading": "Fork, contribua, rode, faça o deploy. O código é a especificação."
-        },
         "footer": {
-            "tagline": "Bot do Discord open source. Rode você mesmo ou use a versão hospedada.",
+            "tagline": "Bot de música grátis do Discord com autoplay inteligente e recap semanal.",
             "links": "Produto",
             "support": "Comunidade",
-            "supportCopy": "Issues e PRs são bem-vindos no GitHub. Ou entre no servidor de suporte do Discord.",
+            "supportCopy": "Dúvidas ou ideias? Entre no servidor de suporte do Discord.",
             "terms": "Termos",
             "privacy": "Privacidade",
             "github": "Código-fonte",
             "docs": "Docs",
             "changelog": "Changelog",
             "discord": "Servidor de suporte",
-            "copyright": "© 2026 Lucky. ISC."
+            "copyright": "© 2026 Lucky."
         },
         "features": {
-            "heading": "O que o Lucky faz",
-            "subheading": "Tudo que a maioria dos servidores precisa, em um bot só. Sem tier premium escondendo o que importa.",
+            "heading": "Tudo que um bot de música faz, de graça",
+            "subheading": "O que outros bots cobram em assinatura aqui é grátis. Sem tier premium escondendo o que importa.",
             "items": {
                 "music": {
                     "title": "Música com autoplay inteligente",
@@ -316,11 +277,28 @@
                     "title": "Recap semanal automático",
                     "description": "Todo domingo, o Lucky posta um resumo do que o servidor ouviu: top músicas, total de plays e tempo de escuta."
                 },
-                "dashboard": {
-                    "title": "Um painel web de verdade",
-                    "description": "Configure tudo direto do navegador. Login com OAuth do Discord, sem arquivos JSON, sem SSH."
+                "free": {
+                    "title": "Efeitos, letras e 24/7 sem assinatura",
+                    "description": "Bass boost, nightcore e outros efeitos, letra da música atual, autoplay sem limite e modo 24/7 que fica na call."
+                },
+                "languages": {
+                    "title": "Fala a língua do servidor",
+                    "description": "Comandos e respostas em inglês, português e espanhol, seguindo o idioma de cada servidor."
                 }
             }
+        },
+        "stats": {
+            "servers": "servidores",
+            "users": "pessoas alcançadas"
+        },
+        "nowPlaying": {
+            "label": "Tocando agora",
+            "alt": "Lucky tocando uma música no Discord, enfileirando outra e completando a fila com o autoplay",
+            "caption": "Dê /play numa música e o autoplay segue a fila no mesmo clima."
+        },
+        "closing": {
+            "heading": "Coloque o Lucky na sua call",
+            "subheading": "Dois cliques para adicionar. A primeira música toca em menos de dez segundos."
         }
     },
     "login": {

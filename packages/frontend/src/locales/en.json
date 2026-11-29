@@ -201,25 +201,15 @@
     },
     "landing": {
         "meta": {
-            "title": "Lucky — Free Discord music bot with autoplay & dashboard",
+            "title": "Lucky: free Discord music bot with autoplay and weekly recap",
             "description": "Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free, no paywall."
         },
         "hero": {
-            "eyebrow": "Open source · ISC",
+            "eyebrow": "Free music bot · no paywall",
             "headlineLine1": "Learns your server's taste.",
             "headlineLine2": "Keeps the call playing.",
             "subtitle": "No DJ needed. Search by name or paste a Spotify link and autoplay picks up from there. Free, no paywall.",
             "ctaPrimary": "Add to Discord"
-        },
-        "repoCard": {
-            "name": "LucasSantana-Dev / Lucky",
-            "description": "Discord music bot with taste-learning autoplay and a React dashboard.",
-            "license": "ISC",
-            "lang": "TypeScript",
-            "serversLabel": "servers",
-            "usersLabel": "users",
-            "viewOnGithub": "View on GitHub",
-            "copyClone": "Copy clone URL"
         },
         "commands": {
             "heading": "Music commands, right where you need them",
@@ -253,60 +243,31 @@
                     "name": "/recap",
                     "description": "Weekly digest of what this server listened to",
                     "kbd": "music"
+                },
+                "247": {
+                    "name": "/247",
+                    "description": "Keep Lucky in the voice channel around the clock",
+                    "kbd": "music"
                 }
             },
             "more": "+ more commands with /help"
         },
-        "stack": {
-            "heading": "For developers — what you're running",
-            "subheading": "Standard Node + Postgres stack. Nothing exotic. `docker compose up` and you're online. Skip this if you're using the hosted version.",
-            "items": {
-                "bot": {
-                    "name": "lucky-bot",
-                    "description": "discord.js client, Lavalink-free audio via yt-dlp + Opus"
-                },
-                "backend": {
-                    "name": "lucky-backend",
-                    "description": "Express API, OAuth, Prisma to Postgres"
-                },
-                "frontend": {
-                    "name": "lucky-frontend",
-                    "description": "React 19 + Vite + Tailwind, Discord OAuth dashboard"
-                },
-                "postgres": {
-                    "name": "postgres",
-                    "description": "Guild config, music history, autoplay state"
-                },
-                "redis": {
-                    "name": "redis",
-                    "description": "Session cache, rate-limit buckets, autoplay state"
-                },
-                "nginx": {
-                    "name": "nginx",
-                    "description": "Reverse proxy, /webhook → /hooks rewrite for deploy"
-                }
-            }
-        },
-        "footerRepo": {
-            "heading": "Open source under ISC",
-            "subheading": "Fork it, contribute, run it, deploy your own. The code is the spec."
-        },
         "footer": {
-            "tagline": "Open-source Discord bot. Run it yourself or use the hosted version.",
+            "tagline": "Free Discord music bot with smart autoplay and a weekly recap.",
             "links": "Product",
             "support": "Community",
-            "supportCopy": "Issues and PRs welcome on GitHub. Or hop in the Discord support server.",
+            "supportCopy": "Questions or ideas? Hop in the Discord support server.",
             "terms": "Terms",
             "privacy": "Privacy",
             "github": "Source code",
             "docs": "Docs",
             "changelog": "Changelog",
             "discord": "Support server",
-            "copyright": "© 2026 Lucky. ISC."
+            "copyright": "© 2026 Lucky."
         },
         "features": {
-            "heading": "What Lucky does",
-            "subheading": "Everything most servers need, in one bot. No premium tier paywalling the good parts.",
+            "heading": "Everything a music bot should do, free",
+            "subheading": "What other bots put behind a subscription is free here. No premium tier hiding the good parts.",
             "items": {
                 "music": {
                     "title": "Music with smart autoplay",
@@ -316,11 +277,28 @@
                     "title": "Weekly recap, automatically",
                     "description": "Every Sunday, Lucky posts a digest of what the server listened to: top tracks, total plays, and listening time."
                 },
-                "dashboard": {
-                    "title": "A real web dashboard",
-                    "description": "Configure everything from your browser. Discord OAuth login, no JSON files, no SSH."
+                "free": {
+                    "title": "Effects, lyrics and 24/7, no subscription",
+                    "description": "Bass boost, nightcore and other effects, lyrics for the current song, unlimited autoplay and a 24/7 mode that stays in the call."
+                },
+                "languages": {
+                    "title": "Speaks your server's language",
+                    "description": "Commands and replies in English, Portuguese and Spanish, following each server's language."
                 }
             }
+        },
+        "stats": {
+            "servers": "servers",
+            "users": "people reached"
+        },
+        "nowPlaying": {
+            "label": "Now playing",
+            "alt": "Lucky playing a song in Discord, queueing another and filling the queue with autoplay",
+            "caption": "/play a song, and autoplay keeps the queue going in the same vibe."
+        },
+        "closing": {
+            "heading": "Put Lucky in your call",
+            "subheading": "Two clicks to add. The first song plays in under ten seconds."
         }
     },
     "login": {
