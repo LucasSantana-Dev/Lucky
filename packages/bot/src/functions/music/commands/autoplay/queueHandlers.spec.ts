@@ -10,6 +10,15 @@ const mockGetByDiscordId = jest.fn()
 const mockRejectAutoplayPick = jest.fn()
 const mockDropQueuedAutoplayPicksByArtist = jest.fn()
 
+jest.mock('../../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(async () =>
+        jest
+            .requireActual<typeof import('../../../../i18n')>(
+                '../../../../i18n',
+            )
+            .translatorFor('en'),
+    ),
+}))
 jest.mock('../../../../utils/general/interactionReply', () => ({
     interactionReply: (...args: unknown[]) => mockInteractionReply(...args),
 }))
