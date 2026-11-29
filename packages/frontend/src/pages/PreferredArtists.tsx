@@ -22,6 +22,27 @@ function normalizeArtistKey(name: string): string {
     return /[\p{L}\p{N}]/u.test(key) ? key : ''
 }
 
+// Initials and a steady tint per name for artists without a photo, so the
+// grid does not show a column of identical dark circles.
+const AVATAR_HUES = [262, 285, 230, 200, 320, 25] as const
+
+function avatarFallback(name: string): { initials: string; hue: number } {
+    const words = name
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .split(/\s+/)
+        .filter(Boolean)
+    const initials = (
+        words.length > 1
+            ? `${words[0]!.charAt(0)}${words[1]!.charAt(0)}`
+            : (words[0] ?? name).slice(0, 2)
+    ).toUpperCase()
+    let hash = 0
+    for (const ch of name.toLowerCase()) {
+        hash = (hash * 31 + ch.codePointAt(0)!) >>> 0
+    }
+    return { initials, hue: AVATAR_HUES[hash % AVATAR_HUES.length]! }
+}
+
 interface ArtistTileProps {
     artist: SpotifyArtist
     size?: 'sm' | 'md' | 'lg' | 'xl'
@@ -45,10 +66,12 @@ function ArtistTile({
     const [isHovered, setIsHovered] = useState(false)
     const [isFocusWithin, setIsFocusWithin] = useState(false)
     const [imageBroken, setImageBroken] = useState(false)
+    const [imageLoaded, setImageLoaded] = useState(false)
     const prefersReducedMotion = useReducedMotion()
 
     useEffect(() => {
         setImageBroken(false)
+        setImageLoaded(false)
     }, [artist.imageUrl])
 
     const sizeClasses = {
@@ -65,8 +88,9 @@ function ArtistTile({
         xl: 'text-base',
     }
 
-    const displayName = capitalizeWords(artist.name)
-    const initial = displayName.charAt(0)
+    const name = capitalizeWords(artist.name)
+    const fallback = avatarFallback(name)
+    const showImage = Boolean(artist.imageUrl) && !imageBroken
 
     const getRingColor = () => {
         if (active) return 'ring-lucky-brand'
@@ -108,23 +132,42 @@ function ArtistTile({
                         !prefersReducedMotion && isHovered && 'scale-105',
                     )}
                 >
-                    {artist.imageUrl && !imageBroken ? (
-                        <img
-                            src={artist.imageUrl}
-                            alt={displayName}
-                            className='w-full h-full object-cover'
-                            loading='lazy'
-                            referrerPolicy='no-referrer'
-                            onError={() => setImageBroken(true)}
-                        />
-                    ) : (
-                        <div className='w-full h-full bg-lucky-bg-active flex items-center justify-center'>
-                            <span className='font-semibold text-lucky-text-secondary text-xl'>
-                                {initial}
+                    {(!showImage || !imageLoaded) && (
+                        <div
+                            data-testid='artist-fallback'
+                            className={cn(
+                                'absolute inset-0 flex items-center justify-center',
+                                showImage && 'animate-pulse',
+                            )}
+                            style={{
+                                backgroundColor: `hsl(${fallback.hue} 28% 24%)`,
+                            }}
+                            aria-hidden='true'
+                        >
+                            <span
+                                className='font-semibold text-xl tracking-wide'
+                                style={{
+                                    color: `hsl(${fallback.hue} 45% 82%)`,
+                                }}
+                            >
+                                {fallback.initials}
                             </span>
                         </div>
                     )}
-                    {}
+                    {showImage && (
+                        <img
+                            src={artist.imageUrl ?? undefined}
+                            alt={name}
+                            className={cn(
+                                'relative w-full h-full object-cover transition-opacity duration-200',
+                                imageLoaded ? 'opacity-100' : 'opacity-0',
+                            )}
+                            loading='lazy'
+                            referrerPolicy='no-referrer'
+                            onLoad={() => setImageLoaded(true)}
+                            onError={() => setImageBroken(true)}
+                        />
+                    )}
                     {preference === 'prefer' && (
                         <>
                             <div className='absolute inset-0 bg-white/20 flex items-center justify-center'>
@@ -150,7 +193,7 @@ function ArtistTile({
                         isHovered && 'text-lucky-text-primary',
                     )}
                 >
-                    {displayName}
+                    {name}
                 </span>
             </button>
             {(onPrefer || onBlock) && (isHovered || isFocusWithin) && (
@@ -247,7 +290,7 @@ export default function PreferredArtistsPage() {
         setSuggestionsLoading(true)
         setSuggestionsError(null)
         try {
-            const res = await api.artists.getSuggestions()
+            const res = await api.artists.getSuggestions(guildId)
             setFeedArtists(res.data.artists)
         } catch (err) {
             setFeedArtists([])
@@ -259,7 +302,7 @@ export default function PreferredArtistsPage() {
         } finally {
             setSuggestionsLoading(false)
         }
-    }, [])
+    }, [guildId])
 
     useEffect(() => {
         loadPreferences()

@@ -1,9 +1,6 @@
 import { describe, test, expect, beforeEach, jest } from '@jest/globals'
 import type { SpotifyArtist } from '@lucky/shared/utils'
-import {
-    ArtistSuggestionService,
-    pickPopularResults,
-} from '../../../src/services/artistSuggestion'
+import { ArtistSuggestionService } from '../../../src/services/artistSuggestion'
 import { AppError } from '../../../src/errors/AppError'
 import {
     isSpotifyAuthConfigured,
@@ -47,6 +44,12 @@ describe('ArtistSuggestionService', () => {
         genres: ['pop', 'rock'],
     }
 
+    // Spotify answering every search with a profile named after the query,
+    // so pickArtistMatch accepts it. Same id for all: they merge into one.
+    const echoSearch =
+        (artist: SpotifyArtist = mockSpotifyArtist) =>
+        async (_token: string, query: string) => [{ ...artist, name: query }]
+
     beforeEach(() => {
         jest.clearAllMocks()
 
@@ -75,31 +78,46 @@ describe('ArtistSuggestionService', () => {
     })
 
     describe('getSuggestions', () => {
-        test('should return preferred artists when cache misses on top artists', async () => {
+        test('leaves out artists already preferred or blocked in this server', async () => {
             jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
-
-            const mockPref = {
-                spotifyId: 'pref_artist_1',
-                artistKey: 'testartist',
-                artistName: 'Test Artist',
-                imageUrl: 'https://example.com/pref.jpg',
-            }
-
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
             mockPrisma.userArtistPreference.findMany.mockResolvedValue([
-                mockPref,
+                {
+                    spotifyId: 'x',
+                    artistKey: 'taylorswift',
+                    artistName: 'Taylor Swift',
+                    imageUrl: null,
+                    preference: 'prefer',
+                },
+                {
+                    spotifyId: null,
+                    artistKey: 'drake',
+                    artistName: 'drake',
+                    imageUrl: null,
+                    preference: 'block',
+                },
             ])
             jest.mocked(
                 spotifyLinkService.getValidAccessToken,
             ).mockResolvedValue(null)
-
-            const suggestions = await service.getSuggestions('user_123')
-
-            expect(suggestions).toContainEqual(
-                expect.objectContaining({
-                    id: 'pref_artist_1',
-                    name: 'Test Artist',
-                }),
+            const { searchSpotifyArtists } = await import('@lucky/shared/utils')
+            let n = 0
+            jest.mocked(searchSpotifyArtists).mockImplementation(
+                async (_t, query) => [
+                    { ...mockSpotifyArtist, id: `id_${n++}`, name: query },
+                ],
             )
+
+            try {
+                const names = (
+                    await service.getSuggestions('user_123', 'guild_1')
+                ).map((a) => a.name)
+                expect(names).not.toContain('Taylor Swift')
+                expect(names).not.toContain('Drake')
+                expect(names).toContain('Dua Lipa')
+            } finally {
+                jest.mocked(searchSpotifyArtists).mockReset()
+            }
         })
 
         test('should throw when Spotify is not configured', async () => {
@@ -158,67 +176,96 @@ describe('ArtistSuggestionService', () => {
         })
     })
 
-    describe('photos and look-alikes', () => {
-        const artist = (
-            name: string,
-            popularity: number,
-            imageUrl: string | null = 'https://i.scdn.co/x.jpg',
-        ): SpotifyArtist => ({
-            id: name,
-            name,
-            imageUrl,
-            popularity,
-            genres: [],
-        })
-
-        test('popular search keeps the artist and well-known acts only', () => {
-            const kept = pickPopularResults('Taylor Swift', [
-                artist('Taylor Swift', 100),
-                artist('Taylor Swift Piano Covers', 20),
-                artist('Bella Taylor', 12),
-                artist('Sabrina Carpenter', 90),
-                artist('Kendrick', 60, null),
-            ]).map((a) => a.name)
-
-            expect(kept).toEqual(['Taylor Swift', 'Sabrina Carpenter'])
-        })
-
-        test('fills the photo of a preference saved without one', async () => {
+    describe('history tier', () => {
+        test('puts the artists people here ask for first, weighting own requests', async () => {
             jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
-            jest.mocked(getSpotifyClientToken).mockResolvedValue('token')
-            mockPrisma.userArtistPreference.findMany.mockResolvedValue([
-                {
-                    spotifyId: null,
-                    artistKey: 'marilia mendonca',
-                    artistName: 'marilia mendonça',
-                    imageUrl: null,
-                },
-            ])
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
+            mockPrisma.userArtistPreference.findMany.mockResolvedValue([])
             jest.mocked(
                 spotifyLinkService.getValidAccessToken,
             ).mockResolvedValue(null)
+            mockPrisma.trackHistory = {
+                groupBy: jest.fn(async (args: any) =>
+                    args.where.playedBy
+                        ? [
+                              {
+                                  author: 'Matuê - Topic',
+                                  _count: { _all: 4 },
+                              },
+                          ]
+                        : [
+                              {
+                                  author: 'Henrique e Juliano',
+                                  _count: { _all: 10 },
+                              },
+                              {
+                                  author: 'Matuê feat. Teto',
+                                  _count: { _all: 1 },
+                              },
+                          ],
+                ),
+            }
             const { searchSpotifyArtists } = await import('@lucky/shared/utils')
-            const search = jest.mocked(searchSpotifyArtists)
-            search.mockImplementation(async (_token, query) =>
-                query === 'marilia mendonça'
-                    ? [
-                          artist('Marília Mendonça Tributo', 10, 'https://bad'),
-                          artist('Marília Mendonça', 80, 'https://good'),
-                      ]
-                    : [],
+            let n = 0
+            jest.mocked(searchSpotifyArtists).mockImplementation(
+                async (_t, query) => [
+                    { ...mockSpotifyArtist, id: `id_${n++}`, name: query },
+                ],
             )
 
-            const first = await service.getSuggestions('user_123')
-            expect(first[0].imageUrl).toBe('https://good')
+            try {
+                const names = (
+                    await service.getSuggestions('user_123', 'guild_1')
+                ).map((a) => a.name)
+                // 4 own plays x3 + 1 from the server = 13, ahead of 10.
+                expect(names.slice(0, 2)).toEqual([
+                    'Matuê',
+                    'Henrique e Juliano',
+                ])
+                // Matuê once, though it came from two differently named uploads
+                // and the popular list may hold more.
+                expect(names.filter((x) => x === 'Matuê')).toHaveLength(1)
 
-            const lookups = search.mock.calls.filter(
-                ([, q]) => q === 'marilia mendonça',
-            ).length
-            await service.getSuggestions('user_123')
-            expect(
-                search.mock.calls.filter(([, q]) => q === 'marilia mendonça')
-                    .length,
-            ).toBe(lookups)
+                const calls = mockPrisma.trackHistory.groupBy.mock.calls
+                for (const [args] of calls) {
+                    expect(args.where.isAutoplay).toBe(false)
+                }
+                expect(calls.map(([a]: any) => a.where.guildId)).toContain(
+                    'guild_1',
+                )
+            } finally {
+                jest.mocked(searchSpotifyArtists).mockReset()
+            }
+        })
+
+        test('drops an author Spotify has no profile for', async () => {
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
+            mockPrisma.userArtistPreference.findMany.mockResolvedValue([])
+            jest.mocked(
+                spotifyLinkService.getValidAccessToken,
+            ).mockResolvedValue(null)
+            mockPrisma.trackHistory = {
+                groupBy: jest.fn(async () => [
+                    { author: 'Some Random Channel', _count: { _all: 9 } },
+                ]),
+            }
+            const { searchSpotifyArtists } = await import('@lucky/shared/utils')
+            jest.mocked(searchSpotifyArtists).mockResolvedValue([
+                { ...mockSpotifyArtist, name: 'Completely Different' },
+            ])
+
+            try {
+                const suggestions = await service.getSuggestions(
+                    'user_123',
+                    'guild_1',
+                )
+                expect(suggestions.map((a) => a.name)).not.toContain(
+                    'Completely Different',
+                )
+            } finally {
+                jest.mocked(searchSpotifyArtists).mockReset()
+            }
         })
     })
 
@@ -266,25 +313,22 @@ describe('ArtistSuggestionService', () => {
 
         test('should return suggestions when all conditions met', async () => {
             jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
-
-            const mockPref = {
-                spotifyId: 'artist_1',
-                artistKey: 'testartist',
-                artistName: 'Test Artist',
-                imageUrl: null,
-            }
-
-            mockPrisma.userArtistPreference.findMany.mockResolvedValue([
-                mockPref,
-            ])
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
+            mockPrisma.userArtistPreference.findMany.mockResolvedValue([])
             jest.mocked(
                 spotifyLinkService.getValidAccessToken,
             ).mockResolvedValue(null)
+            const { searchSpotifyArtists } = await import('@lucky/shared/utils')
+            jest.mocked(searchSpotifyArtists).mockImplementation(echoSearch())
 
-            const suggestions = await service.handleGetSuggestions('user_123')
-
-            expect(suggestions).toHaveLength(1)
-            expect(suggestions[0]).toMatchObject({ id: 'artist_1' })
+            try {
+                const suggestions =
+                    await service.handleGetSuggestions('user_123')
+                expect(suggestions).toHaveLength(1)
+                expect(suggestions[0]).toMatchObject({ id: 'artist_1' })
+            } finally {
+                jest.mocked(searchSpotifyArtists).mockReset()
+            }
         })
 
         test('converts an unexpected getSuggestions failure to 503 and captures it', async () => {
@@ -463,6 +507,60 @@ describe('ArtistSuggestionService', () => {
                 where: { discordUserId: 'user_123' },
                 orderBy: { createdAt: 'desc' },
             })
+        })
+
+        test('fills missing photos and fixes the casing from Spotify', async () => {
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
+            mockPrisma.userArtistPreference.findMany.mockResolvedValue([
+                {
+                    artistKey: 'michaeljackson',
+                    artistName: 'michael jackson',
+                    imageUrl: null,
+                },
+                {
+                    artistKey: 'frankocea',
+                    artistName: 'frank ocea',
+                    imageUrl: null,
+                },
+            ])
+            const { searchSpotifyArtists } = await import('@lucky/shared/utils')
+            jest.mocked(searchSpotifyArtists).mockImplementation(
+                async (_t, query) => [
+                    {
+                        ...mockSpotifyArtist,
+                        name: query.startsWith('michael')
+                            ? 'Michael Jackson'
+                            : 'Frank Ocean',
+                        imageUrl: `https://img/${query}`,
+                    },
+                ],
+            )
+
+            try {
+                const rows = (await service.handleGetPreferredArtists(
+                    'user_123',
+                    'guild_1',
+                )) as {
+                    artistKey: string
+                    artistName: string
+                    imageUrl: string
+                }[]
+                expect(rows[0]).toMatchObject({
+                    artistKey: 'michaeljackson',
+                    artistName: 'Michael Jackson',
+                    imageUrl: 'https://img/michael jackson',
+                })
+                // Near match: the photo helps, but the saved name is kept
+                // (capitalized) since it is a different key.
+                expect(rows[1]).toMatchObject({
+                    artistKey: 'frankocea',
+                    artistName: 'Frank Ocea',
+                    imageUrl: 'https://img/frank ocea',
+                })
+            } finally {
+                jest.mocked(searchSpotifyArtists).mockReset()
+            }
         })
 
         test('should filter by guildId when provided', async () => {
@@ -750,9 +848,7 @@ describe('ArtistSuggestionService', () => {
             jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
 
             const { searchSpotifyArtists } = await import('@lucky/shared/utils')
-            jest.mocked(searchSpotifyArtists).mockResolvedValue([
-                mockSpotifyArtist,
-            ])
+            jest.mocked(searchSpotifyArtists).mockImplementation(echoSearch())
 
             await service.prewarmCache()
             const callsAfterWarm =
@@ -778,7 +874,7 @@ describe('ArtistSuggestionService', () => {
 
             const { searchSpotifyArtists } = await import('@lucky/shared/utils')
             const search = jest.mocked(searchSpotifyArtists)
-            search.mockResolvedValue([mockSpotifyArtist])
+            search.mockImplementation(echoSearch())
             await service.prewarmCache()
 
             const fresh = { ...mockSpotifyArtist, id: 'artist_fresh' }
@@ -786,9 +882,9 @@ describe('ArtistSuggestionService', () => {
             const refreshGate = new Promise<void>((resolve) => {
                 releaseRefresh = resolve
             })
-            search.mockImplementation(async () => {
+            search.mockImplementation(async (_t, query) => {
                 await refreshGate
-                return [fresh]
+                return [{ ...fresh, name: query }]
             })
 
             const realNow = Date.now()
@@ -800,7 +896,9 @@ describe('ArtistSuggestionService', () => {
                 // Cache expired and the refetch is still pending: the old
                 // list comes back right away instead of an empty 503.
                 const stale = await service.getSuggestions('user_123')
-                expect(stale).toEqual([mockSpotifyArtist])
+                expect(stale).toEqual([
+                    expect.objectContaining({ id: 'artist_1' }),
+                ])
 
                 // A second request while refreshing shares the same fetch.
                 const callsDuringRefresh = search.mock.calls.length
@@ -834,7 +932,7 @@ describe('ArtistSuggestionService', () => {
 
             const { searchSpotifyArtists } = await import('@lucky/shared/utils')
             const search = jest.mocked(searchSpotifyArtists)
-            search.mockResolvedValue([mockSpotifyArtist])
+            search.mockImplementation(echoSearch())
             await service.prewarmCache()
 
             const nowSpy = jest
@@ -844,7 +942,7 @@ describe('ArtistSuggestionService', () => {
                 // Spotify returns nothing: the sweep comes back empty.
                 search.mockResolvedValue([])
                 expect(await service.getSuggestions('user_123')).toEqual([
-                    mockSpotifyArtist,
+                    expect.objectContaining({ id: 'artist_1' }),
                 ])
                 await new Promise((resolve) => setImmediate(resolve))
                 const callsAfterEmpty = search.mock.calls.length
@@ -852,7 +950,7 @@ describe('ArtistSuggestionService', () => {
                 // The old list was re-armed for another TTL, so the next
                 // request is served from cache with no new sweep.
                 expect(await service.getSuggestions('user_123')).toEqual([
-                    mockSpotifyArtist,
+                    expect.objectContaining({ id: 'artist_1' }),
                 ])
                 expect(search.mock.calls.length).toBe(callsAfterEmpty)
             } finally {
