@@ -616,11 +616,14 @@ export async function executePlayAtTop({
     )
 
     const rawQuery = interaction.options.getString('query', true)
+    // Only `/play now:true` has a provider option; `/playskip` reads null.
+    const provider = interaction.options.getString('provider') ?? null
 
     // Checked before deferring so the "YouTube is unavailable" notice can
     // still be its own ephemeral reply instead of editing the public defer
     // below, which would strip the ephemeral flag.
-    if (await replyYoutubeDisabledIfNeeded(interaction, rawQuery)) return
+    if (await replyYoutubeDisabledIfNeeded(interaction, rawQuery, provider))
+        return
 
     if (!(await deferPublicReply(interaction))) return
 
@@ -631,14 +634,14 @@ export async function executePlayAtTop({
     if (!reservation) return
 
     // After the defer: short link expansion can take a few seconds.
-    const query = await prepareQuery(rawQuery, null)
+    const query = await prepareQuery(rawQuery, provider)
 
     try {
         const result = await playWithFallbacks({
             client,
             voiceChannel,
             query,
-            searchEngine: resolveSearchEngine(query),
+            searchEngine: resolveSearchEngine(query, provider),
             afterSearch: buildAfterSearch(query),
         })
         const track = result.track

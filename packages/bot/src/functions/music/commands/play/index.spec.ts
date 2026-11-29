@@ -100,6 +100,12 @@ jest.mock('../../../../services/musicManagement/queueResolver', () => ({
         resolveGuildQueueMock(client, guildId),
 }))
 
+const executePlayAtTopMock = jest.fn<Promise<void>, [options: unknown]>()
+jest.mock('./queryUtils', () => ({
+    ...jest.requireActual('./queryUtils'),
+    executePlayAtTop: (options: unknown) => executePlayAtTopMock(options),
+}))
+
 const playSpotifyArtistLinkMock = jest.fn()
 jest.mock('./handlers/spotifyArtistLink', () => ({
     ...jest.requireActual('./handlers/spotifyArtistLink'),
@@ -205,7 +211,10 @@ function createInteraction(guildId: string | null) {
         member: { voice: { channel: { id: 'voice-1' } } },
         channelId: 'channel-1',
         options: {
-            getString: jest.fn(() => 'test query'),
+            getString: jest.fn((name: string) =>
+                name === 'query' ? 'test query' : null,
+            ),
+            getBoolean: jest.fn((_name: string): boolean | null => null),
         },
         reply: jest.fn(),
         deferReply: jest.fn(),
@@ -597,6 +606,51 @@ describe('play command', () => {
             expect.anything(),
             track,
         )
+    })
+
+    it('jumps the queue and skips the current song with now: true', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.options.getBoolean = jest.fn(
+            (name: string) => name === 'now',
+        )
+        const client = createClient(async () => ({}))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect(executePlayAtTopMock).toHaveBeenCalledWith({
+            client,
+            interaction,
+            skipCurrent: true,
+            commandName: 'play',
+        })
+        expect(client.player.play).not.toHaveBeenCalled()
+    })
+
+    it('queues as usual when now is false', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.options.getBoolean = jest.fn(() => false)
+        const client = createClient(async () => ({
+            track: { title: 'Song A', author: 'Artist A' },
+            searchResult: { playlist: null, tracks: [] },
+        }))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect(executePlayAtTopMock).not.toHaveBeenCalled()
+        expect(client.player.play).toHaveBeenCalled()
+    })
+
+    it('keeps the voice guard before playing now', async () => {
+        requireVoiceChannelMock.mockResolvedValue(false)
+        const interaction = createInteraction('guild-1')
+        interaction.options.getBoolean = jest.fn(() => true)
+
+        await playCommand.execute({
+            client: createClient(async () => ({})),
+            interaction,
+        } as any)
+
+        expect(executePlayAtTopMock).not.toHaveBeenCalled()
     })
 
     it('stops when voice channel validation fails', async () => {

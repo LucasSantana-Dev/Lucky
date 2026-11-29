@@ -228,6 +228,10 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
         pt: 'Onde buscar (padrão: spotify)',
         es: 'Dónde buscar (predeterminado: spotify)',
     },
+    'play.now': {
+        pt: 'Toca na hora, pulando a música atual',
+        es: 'Suena ya, saltando la canción actual',
+    },
     queue: {
         pt: '📋 Mostra e gerencia a fila de músicas',
         es: '📋 Muestra y gestiona la cola de canciones',
