@@ -6,6 +6,7 @@ import {
 import type { CommandExecuteParams } from '../../../../types/CommandData'
 import Command from '../../../../models/Command'
 import { executePlayHandler } from './handlers/playHandler'
+import { executePlayAtTop } from './queryUtils'
 import type { GuildMember } from 'discord.js'
 import { translatorForInteraction } from '../../../../i18n/translatorForInteraction'
 import { asReplayInteraction } from '../../../../services/onboarding/playOnVoiceJoin'
@@ -33,6 +34,12 @@ export default new Command({
                     { name: 'YouTube', value: 'youtube' },
                     { name: 'SoundCloud', value: 'soundcloud' },
                 )
+                .setRequired(false),
+        )
+        .addBooleanOption((option) =>
+            option
+                .setName('now')
+                .setDescription('Play it right away, skipping the current song')
                 .setRequired(false),
         ),
     category: 'music',
@@ -62,9 +69,27 @@ export default new Command({
         if (!(await requireDJRoleInGuild(params.interaction, 'preceding')))
             return
 
-        await executePlayHandler(params)
+        await runPlay(params)
     },
 })
+
+/**
+ * `now: true` jumps the queue and skips what is playing, the same path as
+ * `/playskip`, which the hosted picker does not list. Members asked for it
+ * with `/play` then `/skip` a few seconds later (29/11 server follow-up).
+ */
+async function runPlay(params: CommandExecuteParams): Promise<void> {
+    if (params.interaction.options.getBoolean('now') === true) {
+        await executePlayAtTop({
+            client: params.client,
+            interaction: params.interaction,
+            skipCurrent: true,
+            commandName: 'play',
+        })
+        return
+    }
+    await executePlayHandler(params)
+}
 
 /**
  * The /play a member sent from outside voice, run once they join a channel.
@@ -81,5 +106,5 @@ async function replayOnVoiceJoin(params: CommandExecuteParams): Promise<void> {
         t('music.errors.notInVoiceStarting', { channel: `<#${channelId}>` }),
     )
     if (!(await requireDJRoleInGuild(interaction, 'preceding'))) return
-    await executePlayHandler({ ...params, interaction })
+    await runPlay({ ...params, interaction })
 }

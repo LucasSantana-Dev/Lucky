@@ -73,7 +73,11 @@ function createMockInteraction(overrides = {}) {
         guildId: 'guild-1',
         user: { id: 'user-1', username: 'testuser' },
         member: { voice: { channel: { id: 'voice-1' } } },
-        options: { getString: jest.fn().mockReturnValue('test query') },
+        options: {
+            getString: jest.fn((name: string) =>
+                name === 'query' ? 'test query' : null,
+            ),
+        },
         deferReply: jest.fn(),
         reply: jest.fn(),
         ...overrides,
@@ -152,7 +156,9 @@ describe('playtop command', () => {
         const queue = createMockQueue()
         const interaction = createMockInteraction({
             options: {
-                getString: jest.fn().mockReturnValue('spotify:track:abc'),
+                getString: jest.fn((name: string) =>
+                    name === 'query' ? 'spotify:track:abc' : null,
+                ),
             },
         })
         ;(resolveGuildQueue as jest.Mock).mockReturnValue({ queue })
