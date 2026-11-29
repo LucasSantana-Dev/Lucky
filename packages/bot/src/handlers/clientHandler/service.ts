@@ -6,6 +6,7 @@ import { config } from '@lucky/shared/config'
 import type Command from '../../models/Command'
 import type ContextMenuCommand from '../../models/ContextMenuCommand'
 import { startPresenceRotation } from './presence'
+import { installCommandTiming } from '../../utils/monitoring/commandTiming'
 import {
     getFullCommandsGuildIds,
     splitCommandsForRegistration,
@@ -65,6 +66,7 @@ export async function createClient(): Promise<CustomClient> {
         client.commands = new Collection<string, Command>()
         client.contextMenus = new Collection<string, ContextMenuCommand>()
         client.player = null as unknown as Player
+        installCommandTiming(client.rest)
 
         debugLog({ message: 'Discord client created successfully' })
         return client

@@ -2,9 +2,11 @@ const pushMock = jest.fn()
 const warnLogMock = jest.fn()
 const incMock = jest.fn()
 const observeMock = jest.fn()
+const infoLogMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     warnLog: (...a: unknown[]) => warnLogMock(...a),
+    infoLog: (...a: unknown[]) => infoLogMock(...a),
 }))
 jest.mock('./commandEventBuffer', () => ({
     getCommandEventBuffer: () => ({
@@ -35,6 +37,44 @@ describe('recordCommandEvent', () => {
         incMock.mockReset()
         observeMock.mockReset()
         warnLogMock.mockReset()
+        infoLogMock.mockReset()
+    })
+
+    it('logs one timing line with the receive delay', () => {
+        recordCommandEvent({
+            interaction: interaction({ id: '9', createdTimestamp: 1_000 }),
+            kind: 'slash',
+            outcome: 'ok',
+            startedAt: 1_250,
+            known: true,
+        })
+        expect(infoLogMock).toHaveBeenCalledWith({
+            message: 'Command timing',
+            data: expect.objectContaining({
+                command: 'play',
+                kind: 'slash',
+                outcome: 'ok',
+                receiveDelayMs: 250,
+                firstResponseMs: null,
+                gateMs: null,
+            }),
+        })
+    })
+
+    it('keeps the row and metrics when the timing log throws', () => {
+        infoLogMock.mockImplementation(() => {
+            throw new Error('log down')
+        })
+        recordCommandEvent({
+            interaction: interaction(),
+            kind: 'slash',
+            outcome: 'ok',
+            startedAt: Date.now(),
+            known: true,
+        })
+        expect(pushMock).toHaveBeenCalledTimes(1)
+        expect(observeMock).toHaveBeenCalledTimes(1)
+        expect(warnLogMock).not.toHaveBeenCalled()
     })
 
     it('pushes a row and updates metrics without guild/user labels', () => {
