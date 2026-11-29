@@ -1681,6 +1681,7 @@ describe('eventHandler', () => {
                 recordGuildLeaveMock.mockClear()
                 guildLeavesTotalIncMock.mockClear()
                 cleanupGuildStateMock.mockClear()
+                infoLogMock.mockClear()
 
                 handleEvents(asClient(client))
 
@@ -1694,6 +1695,12 @@ describe('eventHandler', () => {
                 expect(recordGuildLeaveMock).not.toHaveBeenCalled()
                 expect(guildLeavesTotalIncMock).not.toHaveBeenCalled()
                 expect(cleanupGuildStateMock).not.toHaveBeenCalled()
+                expect(infoLogMock).toHaveBeenCalledWith(
+                    expect.objectContaining({ message: 'Guild unavailable' }),
+                )
+                expect(infoLogMock).not.toHaveBeenCalledWith(
+                    expect.objectContaining({ message: 'Guild left' }),
+                )
             })
 
             it('logs error if recording guild leave fails', async () => {

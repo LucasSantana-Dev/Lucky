@@ -711,8 +711,11 @@ function handleDebug(client: Client): void {
 function handleGuildDelete(client: Client): void {
     client.on(Events.GuildDelete, async (guild) => {
         const totalGuilds = client.guilds.cache.size
+        // available === false means a Discord outage, not a real leave:
+        // log it apart so leave counts in Sentry stay real.
+        const unavailable = guild.available === false
         infoLog({
-            message: 'Guild left',
+            message: unavailable ? 'Guild unavailable' : 'Guild left',
             data: {
                 guildId: guild.id,
                 guildName: guild.name,
@@ -721,9 +724,8 @@ function handleGuildDelete(client: Client): void {
                 totalGuilds,
             },
         })
-        // available === false means a Discord outage, not a real leave:
-        // keep metrics, DB state and in-memory caches untouched.
-        if (guild.available === false) return
+        // Keep metrics, DB state and in-memory caches untouched.
+        if (unavailable) return
         guildLeavesTotal.inc()
         await recordGuildLeave(guild.id, guild.name).catch((error) => {
             errorLog({
