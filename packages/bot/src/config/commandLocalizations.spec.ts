@@ -9,6 +9,21 @@ import {
 } from './commandLocalizations'
 import { HOSTED_COMMAND_NAMES } from './hostedCommands'
 
+type Localized = { [key: string]: unknown } & {
+    description_localizations?: Record<string, string>
+    name_localizations?: Record<string, string>
+    choices?: Localized[]
+    options?: Localized[]
+}
+
+/** The payload under test is plain JSON; read it back loosely typed. */
+function localize(payload: {
+    name: string
+    [key: string]: unknown
+}): Localized {
+    return localizeCommandPayload(payload) as Localized
+}
+
 describe('commandLocalizations', () => {
     it('covers every public command', () => {
         for (const name of HOSTED_COMMAND_NAMES) {
@@ -32,7 +47,7 @@ describe('commandLocalizations', () => {
     })
 
     it('adds Portuguese and both Spanish locales to the command, options and choices', () => {
-        const payload = localizeCommandPayload({
+        const payload = localize({
             name: 'queue',
             description: 'Show and manage the current music queue',
             options: [
@@ -70,7 +85,7 @@ describe('commandLocalizations', () => {
     })
 
     it('walks nested subcommand groups', () => {
-        const payload = localizeCommandPayload({
+        const payload = localize({
             name: 'autoplay',
             description: 'Manage autoplay',
             options: [
@@ -96,6 +111,6 @@ describe('commandLocalizations', () => {
 
     it('leaves a command without translations untouched', () => {
         const payload = { name: 'ban', description: 'Ban a member' }
-        expect(localizeCommandPayload(payload)).toEqual(payload)
+        expect(localize(payload)).toEqual(payload)
     })
 })
