@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import {
     Dialog,
@@ -28,6 +29,7 @@ export function ImportDialog({
     guildId,
     onSuccess,
 }: ImportDialogProps) {
+    const { t } = useTranslation()
     const [jsonInput, setJsonInput] = useState('')
     const [validationErrors, setValidationErrors] = useState<string[]>([])
     const [isImporting, setIsImporting] = useState(false)
@@ -68,14 +70,21 @@ export function ImportDialog({
 
         for (let i = 0; i < result.data.length; i++) {
             const payload = result.data[i]
-            setImportProgress(`Creating ${i + 1}/${result.data.length}...`)
+            setImportProgress(
+                t('reactionRoles.importCreating', {
+                    current: i + 1,
+                    total: result.data.length,
+                }),
+            )
 
             try {
                 await api.reactionRoles.create(guildId, payload)
                 successCount++
             } catch (error) {
                 errors[i] =
-                    error instanceof Error ? error.message : 'Unknown error'
+                    error instanceof Error
+                        ? error.message
+                        : t('reactionRoles.unknownError')
             }
         }
 
@@ -84,11 +93,14 @@ export function ImportDialog({
         if (Object.keys(errors).length > 0) {
             setImportErrors(errors)
             setImportProgress(
-                `Completed with ${Object.keys(errors).length} error(s). ${successCount} created.`,
+                t('reactionRoles.importCompletedWithErrors', {
+                    errors: Object.keys(errors).length,
+                    created: successCount,
+                }),
             )
         } else {
             setImportProgress(
-                `Successfully created ${successCount} message(s)!`,
+                t('reactionRoles.importSuccess', { count: successCount }),
             )
             setTimeout(() => {
                 setJsonInput('')
@@ -104,15 +116,19 @@ export function ImportDialog({
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className='max-h-[90vh] max-w-2xl overflow-y-auto'>
                 <DialogHeader>
-                    <DialogTitle>Import Reaction Roles</DialogTitle>
+                    <DialogTitle>{t('reactionRoles.importTitle')}</DialogTitle>
                 </DialogHeader>
 
                 <div className='space-y-4'>
                     <div>
-                        <Label htmlFor='json-paste'>Paste JSON</Label>
+                        <Label htmlFor='json-paste'>
+                            {t('reactionRoles.pasteJson')}
+                        </Label>
                         <AutoGrowTextarea
                             id='json-paste'
-                            placeholder='Paste JSON exported from the dashboard...'
+                            placeholder={t(
+                                'reactionRoles.pasteJsonPlaceholder',
+                            )}
                             value={jsonInput}
                             onChange={(e) =>
                                 handleJsonChange(e.currentTarget.value)
@@ -123,7 +139,9 @@ export function ImportDialog({
                     </div>
 
                     <div>
-                        <Label htmlFor='json-file'>Or upload a file</Label>
+                        <Label htmlFor='json-file'>
+                            {t('reactionRoles.uploadFile')}
+                        </Label>
                         <Input
                             id='json-file'
                             type='file'
@@ -139,7 +157,7 @@ export function ImportDialog({
                                 <AlertCircle className='h-5 w-5 shrink-0 text-lucky-error-text' />
                                 <div className='space-y-1'>
                                     <p className='type-body-sm font-medium text-lucky-error-text'>
-                                        Validation errors
+                                        {t('reactionRoles.validationErrors')}
                                     </p>
                                     {validationErrors.map((error, i) => (
                                         <p
@@ -165,7 +183,7 @@ export function ImportDialog({
                     {Object.keys(importErrors).length > 0 && (
                         <Card className='border-lucky-error/30 bg-lucky-error/5 p-4'>
                             <p className='type-body-sm font-medium text-lucky-error-text mb-2'>
-                                Import errors
+                                {t('reactionRoles.importErrors')}
                             </p>
                             {Object.entries(importErrors).map(
                                 ([index, error]) => (
@@ -173,7 +191,11 @@ export function ImportDialog({
                                         key={index}
                                         className='type-body-sm text-lucky-error-text/90'
                                     >
-                                        • Item {index}: {error}
+                                        •{' '}
+                                        {t('reactionRoles.importItemError', {
+                                            index,
+                                            error,
+                                        })}
                                     </p>
                                 ),
                             )}
@@ -187,7 +209,7 @@ export function ImportDialog({
                         onClick={onClose}
                         disabled={isImporting}
                     >
-                        Cancel
+                        {t('common.cancel')}
                     </Button>
                     <Button
                         onClick={handleImport}
@@ -196,7 +218,7 @@ export function ImportDialog({
                         {isImporting && (
                             <Loader2 className='h-4 w-4 mr-2 animate-spin' />
                         )}
-                        Import
+                        {t('reactionRoles.import')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

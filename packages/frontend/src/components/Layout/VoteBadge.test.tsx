@@ -84,7 +84,7 @@ describe('VoteBadge', () => {
         const link = screen.getByRole('link')
         expect(link).toHaveAttribute(
             'title',
-            'Lucky Fan — 7-vote streak. Click to vote again.',
+            'Lucky Fan, 7-vote streak. Click to vote again.',
         )
     })
 

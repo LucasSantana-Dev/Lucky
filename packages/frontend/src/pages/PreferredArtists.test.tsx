@@ -100,6 +100,8 @@ vi.mock('react-i18next', () => ({
                 searchForArtist: 'Search for an artist...',
                 searching: 'Searching...',
                 failedToSearchArtists: 'Failed to search artists',
+                failedToLoadSuggestions: 'Failed to load suggestions',
+                tryAgain: 'Try again',
                 noArtistsFound: 'No artists found',
                 noSuggestionsAvailable:
                     'No suggestions available. Try searching for artists above.',

@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
     Play,
     Pause,
@@ -62,6 +63,7 @@ export function PlaybackControls({
     onShuffle,
     onRepeatCycle,
 }: PlaybackControlsProps) {
+    const { t } = useTranslation()
     const canPlay = (hasTrack || isPaused) && isConnected && !pendingAction
     const canTrack = hasTrack && isConnected && !pendingAction
     const canAux = isConnected && !pendingAction
@@ -69,14 +71,14 @@ export function PlaybackControls({
         <div
             className='flex items-center justify-between mt-3 sm:mt-4'
             role='toolbar'
-            aria-label='Playback controls'
+            aria-label={t('music.playbackControls')}
             aria-disabled={!isConnected}
         >
             <button
                 onClick={onShuffle}
                 disabled={!canAux}
                 className='p-2.5 sm:p-2 rounded-lg hover:bg-lucky-bg-tertiary active:bg-lucky-bg-tertiary text-lucky-text-secondary hover:text-white transition-colors disabled:opacity-40'
-                aria-label='Shuffle'
+                aria-label={t('music.shuffle')}
                 aria-busy={pendingAction === 'shuffle'}
             >
                 <BusyIcon
@@ -90,7 +92,7 @@ export function PlaybackControls({
                 <button
                     onClick={onPrevious}
                     className='p-2.5 sm:p-2 rounded-lg hover:bg-lucky-bg-tertiary active:bg-lucky-bg-tertiary text-lucky-text-secondary hover:text-white transition-colors rotate-180 disabled:opacity-40'
-                    aria-label='Previous'
+                    aria-label={t('music.previous')}
                     disabled={!canTrack}
                     aria-busy={pendingAction === 'previous'}
                 >
@@ -102,7 +104,7 @@ export function PlaybackControls({
                     onClick={onPlayPause}
                     className='p-3.5 sm:p-3 rounded-full bg-primary hover:bg-primary/80 active:bg-primary/70 text-white transition-colors disabled:opacity-40'
                     disabled={!canPlay}
-                    aria-label={isPlaying ? 'Pause' : 'Play'}
+                    aria-label={isPlaying ? t('music.pause') : t('music.play')}
                     aria-busy={
                         pendingAction === 'pause' || pendingAction === 'resume'
                     }
@@ -124,7 +126,7 @@ export function PlaybackControls({
                 <button
                     onClick={onSkip}
                     className='p-2.5 sm:p-2 rounded-lg hover:bg-lucky-bg-tertiary active:bg-lucky-bg-tertiary text-lucky-text-secondary hover:text-white transition-colors disabled:opacity-40'
-                    aria-label='Skip'
+                    aria-label={t('music.skip')}
                     disabled={!canTrack}
                     aria-busy={pendingAction === 'skip'}
                 >
@@ -135,7 +137,7 @@ export function PlaybackControls({
                 <button
                     onClick={onStop}
                     className='p-2.5 sm:p-2 rounded-lg hover:bg-lucky-bg-tertiary active:bg-lucky-bg-tertiary text-lucky-text-secondary hover:text-white transition-colors disabled:opacity-40'
-                    aria-label='Stop'
+                    aria-label={t('music.stop')}
                     disabled={!canTrack}
                     aria-busy={pendingAction === 'stop'}
                 >
@@ -151,7 +153,11 @@ export function PlaybackControls({
                 onClick={onRepeatCycle}
                 disabled={!canAux}
                 className={`p-2.5 sm:p-2 rounded-lg hover:bg-lucky-bg-tertiary active:bg-lucky-bg-tertiary transition-colors disabled:opacity-40 ${repeatMode !== 'off' ? 'text-primary' : 'text-lucky-text-secondary hover:text-white'}`}
-                aria-label={`Repeat mode: ${repeatMode}`}
+                aria-label={t('music.repeatModeLabel', {
+                    mode: t(`music.repeatModes.${repeatMode}`, {
+                        defaultValue: repeatMode,
+                    }),
+                })}
                 aria-busy={pendingAction === 'repeat'}
             >
                 <BusyIcon
@@ -175,6 +181,7 @@ interface VolumeSliderProps {
 }
 
 export function VolumeSlider({ volume, onChange }: VolumeSliderProps) {
+    const { t } = useTranslation()
     const [localVol, setLocalVol] = useState(volume)
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const onChangeRef = useRef(onChange)
@@ -213,7 +220,7 @@ export function VolumeSlider({ volume, onChange }: VolumeSliderProps) {
         <div
             className='flex items-center gap-3 mt-2 sm:mt-3'
             role='group'
-            aria-label='Volume control'
+            aria-label={t('music.volumeControl')}
         >
             <button
                 onClick={() => {
@@ -223,7 +230,7 @@ export function VolumeSlider({ volume, onChange }: VolumeSliderProps) {
                     onChange(v)
                 }}
                 className='p-1.5 text-lucky-text-secondary hover:text-white active:text-white transition-colors'
-                aria-label={volume === 0 ? 'Unmute' : 'Mute'}
+                aria-label={volume === 0 ? t('music.unmute') : t('music.mute')}
             >
                 {volume === 0 ? (
                     <VolumeX className='h-5 w-5 sm:h-4 sm:w-4' />
@@ -238,7 +245,7 @@ export function VolumeSlider({ volume, onChange }: VolumeSliderProps) {
                 value={displayVol}
                 onChange={handleChange}
                 className='flex-1 h-2 sm:h-1 accent-primary cursor-pointer touch-none'
-                aria-label='Volume'
+                aria-label={t('music.volume')}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={displayVol}

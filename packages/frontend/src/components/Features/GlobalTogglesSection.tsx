@@ -1,4 +1,5 @@
 import { Globe } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import FeatureCard from './FeatureCard'
 import { useFeaturesStore } from '@/stores/featuresStore'
@@ -15,9 +16,9 @@ interface GlobalTogglesSectionProps {
     onToggle: (name: FeatureToggleName, enabled: boolean) => void
 }
 
-const providerLabel: Record<GlobalFeatureToggleProvider, string> = {
-    database: 'Database',
-    environment: 'Environment',
+const providerLabelKeys: Record<GlobalFeatureToggleProvider, string> = {
+    database: 'features.providerDatabase',
+    environment: 'features.providerEnvironment',
 }
 
 export default function GlobalTogglesSection({
@@ -26,6 +27,7 @@ export default function GlobalTogglesSection({
     writable,
     onToggle,
 }: GlobalTogglesSectionProps) {
+    const { t } = useTranslation()
     const features = useFeaturesStore((state) => state.features)
 
     return (
@@ -36,19 +38,19 @@ export default function GlobalTogglesSection({
                     aria-hidden='true'
                 />
                 <h3 className='text-lg font-semibold text-white'>
-                    Global Feature Toggles
+                    {t('features.globalTogglesTitle')}
                 </h3>
                 <Badge className='bg-lucky-purple/20 text-lucky-brand-text text-xs'>
-                    Admin Only
+                    {t('features.adminOnly')}
                 </Badge>
                 <Badge className='bg-lucky-bg-tertiary text-lucky-text-secondary text-xs'>
-                    {providerLabel[provider]}
+                    {t(providerLabelKeys[provider])}
                 </Badge>
             </div>
             <p className='text-sm text-lucky-text-secondary mb-4'>
                 {writable
-                    ? 'Toggle features on or off globally. Changes take effect immediately for all servers.'
-                    : 'These toggles are managed externally and cannot be changed here.'}
+                    ? t('features.globalTogglesWritable')
+                    : t('features.globalTogglesReadOnly')}
             </p>
             <div className='grid gap-4'>
                 {features.map((feature) => (

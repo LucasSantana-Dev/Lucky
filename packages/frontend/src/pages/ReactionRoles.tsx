@@ -91,7 +91,11 @@ function MappingPill({
     style: string
     roleId: string
 }) {
-    const styleLabel = BUTTON_STYLE_LABELS[style] ?? style
+    const { t } = useTranslation()
+    const styleKey = BUTTON_STYLE_LABELS[style] ?? style
+    const styleLabel = t(`reactionRoles.styles.${styleKey}`, {
+        defaultValue: styleKey,
+    })
     const styleColor =
         BUTTON_STYLE_COLORS[style] ??
         'bg-purple-500/15 text-purple-400 border-purple-500/30'
@@ -200,7 +204,7 @@ function MessageCard({
                     <Button
                         variant='secondary'
                         size='sm'
-                        aria-label='Edit'
+                        aria-label={t('common.edit')}
                         onClick={() => onEdit(message)}
                         className='text-lucky-text-secondary'
                     >
@@ -209,7 +213,7 @@ function MessageCard({
                     <Button
                         variant='secondary'
                         size='sm'
-                        aria-label='Delete'
+                        aria-label={t('common.delete')}
                         onClick={() => void handleDelete()}
                         disabled={deleting}
                         className='text-lucky-error-text hover:border-lucky-error/40 hover:bg-lucky-error/10'
@@ -367,7 +371,7 @@ function MessageForm({
                 setRoles(ro.data.roles)
                 setBotHighestPosition(ro.data.botHighestPosition ?? null)
             })
-            .catch(() => setError('Failed to load channels/roles'))
+            .catch(() => setError(t('reactionRoles.loadOptionsFailed')))
             .finally(() => setLoadingOptions(false))
     }, [open, guildId])
 
@@ -641,7 +645,7 @@ function MessageForm({
                             <div className='mt-2 overflow-hidden rounded-md border border-lucky-border'>
                                 <img
                                     src={imageUrlPreviewSrc}
-                                    alt='Preview'
+                                    alt={t('reactionRoles.previewAlt')}
                                     className='max-h-40 w-full object-cover'
                                     onError={(e) => {
                                         const img = e.target as HTMLImageElement
@@ -675,7 +679,9 @@ function MessageForm({
                                     accept='image/*'
                                     onChange={handleFileSelect}
                                     className='hidden'
-                                    aria-label='Upload image file'
+                                    aria-label={t(
+                                        'reactionRoles.uploadImageFile',
+                                    )}
                                 />
                             </Button>
                             {imageFile && (
@@ -687,7 +693,9 @@ function MessageForm({
                                         type='button'
                                         onClick={handleFileClear}
                                         className='ml-2 text-lucky-text-tertiary hover:text-lucky-error-text'
-                                        aria-label='Clear file'
+                                        aria-label={t(
+                                            'reactionRoles.clearFile',
+                                        )}
                                     >
                                         <X className='h-3.5 w-3.5' />
                                     </button>
@@ -698,7 +706,7 @@ function MessageForm({
                             <div className='mt-2 overflow-hidden rounded-md border border-lucky-border'>
                                 <img
                                     src={imageFilePreviewSrc}
-                                    alt='File preview'
+                                    alt={t('reactionRoles.filePreviewAlt')}
                                     className='max-h-40 w-full object-cover'
                                 />
                             </div>
@@ -729,12 +737,16 @@ function MessageForm({
                                 >
                                     <div className='flex items-center justify-between'>
                                         <span className='type-body-sm font-medium text-lucky-text-secondary'>
-                                            Role {i + 1}
+                                            {t('reactionRoles.roleNumber', {
+                                                number: i + 1,
+                                            })}
                                         </span>
                                         {entries.length > 1 && (
                                             <button
                                                 type='button'
-                                                aria-label='Remove'
+                                                aria-label={t(
+                                                    'reactionRoles.remove',
+                                                )}
                                                 onClick={() => removeEntry(i)}
                                                 className='text-lucky-text-tertiary hover:text-lucky-error-text'
                                             >
@@ -852,7 +864,13 @@ function MessageForm({
                                                             key={s}
                                                             value={s}
                                                         >
-                                                            {s}
+                                                            {t(
+                                                                `reactionRoles.styles.${s}`,
+                                                                {
+                                                                    defaultValue:
+                                                                        s,
+                                                                },
+                                                            )}
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>
@@ -1010,8 +1028,8 @@ export default function ReactionRoles() {
     return (
         <div className='space-y-6'>
             <SectionHeader
-                title='Reaction Roles'
-                description='Create Discord messages with button-based role assignment directly from the dashboard.'
+                title={t('reactionRoles.pageTitle')}
+                description={t('reactionRoles.pageDescription')}
                 actions={
                     <div className='flex gap-2'>
                         <Button
@@ -1049,7 +1067,7 @@ export default function ReactionRoles() {
                             className='mt-3'
                             onClick={() => void fetchMessages()}
                         >
-                            Retry
+                            {t('common.retry')}
                         </Button>
                     )}
                 </Card>

@@ -1,4 +1,5 @@
 import { reportError } from '@/lib/sentry'
+import { useTranslation } from 'react-i18next'
 import { useState, useEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -67,6 +68,7 @@ interface MusicConfigProps {
 }
 
 export default function MusicConfig({ guildId }: MusicConfigProps) {
+    const { t } = useTranslation()
     const [isLoading, setIsLoading] = useState(false)
     const { selectedGuild } = useGuildSelection()
     const isMounted = useRef(true)
@@ -126,11 +128,11 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                 toApiSettings(data),
             )
             if (isMounted.current) {
-                toast.success('Music configuration saved successfully!')
+                toast.success(t('config.musicSaved'))
             }
         } catch (error) {
             if (isMounted.current) {
-                toast.error('Failed to save music configuration')
+                toast.error(t('config.musicSaveFailed'))
             }
             reportError('Error saving music config:', error, {
                 component: 'MusicConfig',
@@ -148,11 +150,11 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
             <div className='flex items-center gap-2 mb-4'>
                 <Music2 className='h-5 w-5 text-primary' aria-hidden='true' />
                 <h2 className='text-xl font-bold text-white'>
-                    Music Configuration
+                    {t('config.musicConfiguration')}
                 </h2>
             </div>
             <p className='text-lucky-text-secondary mb-6'>
-                Configure music playback settings for your Discord bot
+                {t('config.musicConfigurationDescription')}
             </p>
 
             <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-6'>
@@ -163,7 +165,7 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                             className='flex items-center gap-2'
                         >
                             <Volume2 className='h-4 w-4' aria-hidden='true' />
-                            Volume
+                            {t('config.volume')}
                         </Label>
                         <span
                             className='text-sm font-medium text-lucky-text-secondary'
@@ -180,20 +182,20 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                         step={1}
                         {...form.register('volume', { valueAsNumber: true })}
                         className='w-full'
-                        aria-label='Volume level'
+                        aria-label={t('config.volumeLevel')}
                     />
                     <p className='text-xs text-lucky-text-secondary'>
-                        Set the default volume level (1-200)
+                        {t('config.volumeHint')}
                     </p>
                 </div>
 
                 <div className='flex items-center justify-between rounded-lg border border-lucky-border bg-lucky-bg-tertiary p-4'>
                     <div className='space-y-0.5'>
                         <Label htmlFor='autoplay' className='text-base'>
-                            Autoplay
+                            {t('config.autoplay')}
                         </Label>
                         <p className='text-xs text-lucky-text-secondary'>
-                            Automatically play next song in queue
+                            {t('config.autoplayHint')}
                         </p>
                     </div>
                     <Switch
@@ -202,7 +204,7 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                         onCheckedChange={(checked: boolean) =>
                             form.setValue('autoplay', checked)
                         }
-                        aria-label='Toggle autoplay'
+                        aria-label={t('config.toggleAutoplay')}
                     />
                 </div>
 
@@ -212,7 +214,7 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                         className='flex items-center gap-2'
                     >
                         <Repeat className='h-4 w-4' aria-hidden='true' />
-                        Repeat Mode
+                        {t('config.repeatMode')}
                     </Label>
                     <Select
                         value={form.watch('repeatMode')}
@@ -225,18 +227,26 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                     >
                         <SelectTrigger
                             id='repeatMode'
-                            aria-label='Select repeat mode'
+                            aria-label={t('config.selectRepeatMode')}
                         >
-                            <SelectValue placeholder='Select repeat mode' />
+                            <SelectValue
+                                placeholder={t('config.selectRepeatMode')}
+                            />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value='off'>Off</SelectItem>
-                            <SelectItem value='track'>Repeat Track</SelectItem>
-                            <SelectItem value='queue'>Repeat Queue</SelectItem>
+                            <SelectItem value='off'>
+                                {t('config.repeatOff')}
+                            </SelectItem>
+                            <SelectItem value='track'>
+                                {t('config.repeatTrack')}
+                            </SelectItem>
+                            <SelectItem value='queue'>
+                                {t('config.repeatQueue')}
+                            </SelectItem>
                         </SelectContent>
                     </Select>
                     <p className='text-xs text-lucky-text-secondary'>
-                        Choose how music should repeat
+                        {t('config.repeatModeHint')}
                     </p>
                 </div>
 
@@ -247,10 +257,10 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                             className='text-base flex items-center gap-2'
                         >
                             <Shuffle className='h-4 w-4' aria-hidden='true' />
-                            Shuffle
+                            {t('config.shuffle')}
                         </Label>
                         <p className='text-xs text-lucky-text-secondary'>
-                            Randomize playback order
+                            {t('config.shuffleHint')}
                         </p>
                     </div>
                     <Switch
@@ -259,7 +269,7 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                         onCheckedChange={(checked: boolean) =>
                             form.setValue('shuffle', checked)
                         }
-                        aria-label='Toggle shuffle'
+                        aria-label={t('config.toggleShuffle')}
                     />
                 </div>
 
@@ -270,7 +280,7 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                     className='w-full'
                 >
                     <Save className='mr-2 h-4 w-4' aria-hidden='true' />
-                    Save Configuration
+                    {t('config.saveConfiguration')}
                 </Button>
             </form>
         </Card>

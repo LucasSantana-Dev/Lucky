@@ -1,4 +1,5 @@
 import { Shield } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import Skeleton from '@/components/ui/Skeleton'
 import FeatureCard from '@/components/Features/FeatureCard'
 import FeatureErrorBanner from '@/components/Features/FeatureErrorBanner'
@@ -7,11 +8,12 @@ import { useFeatures } from '@/hooks/useFeatures'
 import { usePageMetadata } from '@/hooks/usePageMetadata'
 
 export default function FeaturesPage() {
+    const { t } = useTranslation()
     const features = useFeaturesStore((state) => state.features)
     const { globalToggles, isLoading, loadError, retryLoad } = useFeatures()
     usePageMetadata({
-        title: 'Features - Lucky',
-        description: 'View available bot features and their current status',
+        title: t('features.pageTitle'),
+        description: t('features.pageDescription'),
     })
 
     if (isLoading) {
@@ -34,7 +36,9 @@ export default function FeaturesPage() {
                     className='w-7 h-7 text-lucky-brand-text'
                     aria-hidden='true'
                 />
-                <h1 className='type-h1 text-lucky-text-primary'>Features</h1>
+                <h1 className='type-h1 text-lucky-text-primary'>
+                    {t('features.heading')}
+                </h1>
             </header>
 
             {loadError && (
@@ -46,11 +50,10 @@ export default function FeaturesPage() {
 
             <section>
                 <h2 className='text-lg font-semibold text-white mb-2'>
-                    Available Features
+                    {t('features.availableTitle')}
                 </h2>
                 <p className='text-sm text-lucky-text-secondary mb-6'>
-                    Features currently available on this bot. Contact an admin
-                    if a feature you need is disabled.
+                    {t('features.availableDescription')}
                 </p>
                 <div className='grid grid-cols-1 gap-4'>
                     {features.map((feature) => (

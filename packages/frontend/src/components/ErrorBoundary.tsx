@@ -1,6 +1,7 @@
 import { Component, ErrorInfo, ReactNode } from 'react'
 import Button from './ui/Button'
 import { reportError } from '@/lib/sentry'
+import i18n from '@/lib/i18n'
 
 interface Props {
     children: ReactNode
@@ -50,19 +51,20 @@ class ErrorBoundary extends Component<Props, State> {
             const reportHref = `/support?category=web-error${
                 cid ? `&cid=${encodeURIComponent(cid)}` : ''
             }`
+            const t = i18n.t.bind(i18n)
             return (
                 <div className='flex items-center justify-center min-h-screen bg-lucky-bg-primary'>
                     <div className='text-center space-y-4 p-6'>
                         <h1 className='text-2xl font-bold text-white'>
-                            Something went wrong
+                            {t('errorBoundary.title')}
                         </h1>
                         <p className='text-lucky-text-secondary'>
                             {this.state.error?.message ||
-                                'An unexpected error occurred'}
+                                t('errorBoundary.unexpectedError')}
                         </p>
                         {cid && (
                             <p className='text-sm text-lucky-text-tertiary'>
-                                Error ID: <code>{cid}</code>
+                                {t('errorBoundary.errorId')} <code>{cid}</code>
                             </p>
                         )}
                         <div className='flex items-center justify-center gap-3'>
@@ -77,13 +79,13 @@ class ErrorBoundary extends Component<Props, State> {
                                 }}
                                 className='bg-lucky-red hover:bg-lucky-red/90'
                             >
-                                Reload Page
+                                {t('errorBoundary.reload')}
                             </Button>
                             <a
                                 href={reportHref}
                                 className='inline-flex items-center justify-center rounded-lg border border-lucky-border px-4 py-2 text-sm text-lucky-text-secondary hover:text-lucky-text-primary hover:border-lucky-text-tertiary transition-colors'
                             >
-                                Report this problem
+                                {t('errorBoundary.report')}
                             </a>
                         </div>
                     </div>

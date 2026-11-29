@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Wand2, X } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import { Input } from '@/components/ui/input'
@@ -24,6 +25,7 @@ export function AddStyledRoleForm({
     groupId,
     onSuccess,
 }: AddStyledRoleFormProps) {
+    const { t } = useTranslation()
     const [name, setName] = useState('')
     const [label, setLabel] = useState('')
     const [emoji, setEmoji] = useState('')
@@ -49,7 +51,7 @@ export function AddStyledRoleForm({
             const msg =
                 err instanceof Error
                     ? err.message
-                    : 'Failed to generate preview'
+                    : t('roleGroups.previewFailed')
             setError(msg)
         } finally {
             setLoading(false)
@@ -80,7 +82,9 @@ export function AddStyledRoleForm({
             onSuccess()
         } catch (err) {
             const msg =
-                err instanceof Error ? err.message : 'Failed to add role'
+                err instanceof Error
+                    ? err.message
+                    : t('roleGroups.addRoleFailed')
             setError(msg)
         } finally {
             setConfirming(false)
@@ -105,7 +109,7 @@ export function AddStyledRoleForm({
             {!preview ? (
                 <Card className='space-y-4 p-5'>
                     <h3 className='type-body-md font-semibold text-lucky-text-primary'>
-                        Add Styled Role
+                        {t('roleGroups.addStyledRoleTitle')}
                     </h3>
 
                     {error && (
@@ -118,29 +122,33 @@ export function AddStyledRoleForm({
 
                     <div className='grid gap-4'>
                         <div className='space-y-1.5'>
-                            <Label>Role Name</Label>
+                            <Label>{t('roleGroups.roleName')}</Label>
                             <Input
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
-                                placeholder='e.g. Moderator'
+                                placeholder={t(
+                                    'roleGroups.roleNamePlaceholder',
+                                )}
                                 maxLength={100}
                                 disabled={loading}
                             />
                         </div>
 
                         <div className='space-y-1.5'>
-                            <Label>Button Label (optional)</Label>
+                            <Label>{t('roleGroups.buttonLabelOptional')}</Label>
                             <Input
                                 value={label}
                                 onChange={(e) => setLabel(e.target.value)}
-                                placeholder='Defaults to role name'
+                                placeholder={t(
+                                    'roleGroups.buttonLabelPlaceholder',
+                                )}
                                 maxLength={80}
                                 disabled={loading}
                             />
                         </div>
 
                         <div className='space-y-1.5'>
-                            <Label>Emoji (optional)</Label>
+                            <Label>{t('roleGroups.emojiOptional')}</Label>
                             <EmojiPicker
                                 value={emoji}
                                 onChange={setEmoji}
@@ -149,13 +157,17 @@ export function AddStyledRoleForm({
                         </div>
 
                         <div className='space-y-1.5'>
-                            <Label>Color Override (optional)</Label>
+                            <Label>
+                                {t('roleGroups.colorOverrideOptional')}
+                            </Label>
                             <Input
                                 value={colorOverride}
                                 onChange={(e) =>
                                     setColorOverride(e.target.value)
                                 }
-                                placeholder='e.g. 0xFF0000'
+                                placeholder={t(
+                                    'roleGroups.colorOverridePlaceholder',
+                                )}
                                 maxLength={8}
                                 disabled={loading}
                             />
@@ -184,20 +196,20 @@ export function AddStyledRoleForm({
                         className='w-full'
                     >
                         <Wand2 className='h-4 w-4' />
-                        Preview
+                        {t('roleGroups.preview')}
                     </Button>
                 </Card>
             ) : isDryRun ? (
                 <Card className='space-y-4 p-5'>
                     <div className='flex items-center justify-between'>
                         <h3 className='type-body-md font-semibold text-lucky-text-primary'>
-                            Preview
+                            {t('roleGroups.preview')}
                         </h3>
                         <button
                             type='button'
                             onClick={handleReset}
                             className='text-lucky-text-tertiary hover:text-lucky-error-text'
-                            aria-label='Close preview'
+                            aria-label={t('roleGroups.closePreview')}
                         >
                             <X className='h-4 w-4' />
                         </button>
@@ -214,7 +226,7 @@ export function AddStyledRoleForm({
                     <div className='space-y-3 rounded-lg border border-lucky-border bg-lucky-bg-tertiary/50 p-4'>
                         <div className='space-y-1'>
                             <p className='type-body-sm text-lucky-text-tertiary'>
-                                Role Name
+                                {t('roleGroups.roleName')}
                             </p>
                             <p className='type-body-md font-medium text-lucky-text-primary'>
                                 {preview.plan.roleName}
@@ -223,7 +235,7 @@ export function AddStyledRoleForm({
 
                         <div className='space-y-1'>
                             <p className='type-body-sm text-lucky-text-tertiary'>
-                                Button Label
+                                {t('roleGroups.buttonLabel')}
                             </p>
                             <div className='flex items-center gap-2'>
                                 {preview.plan.emoji && (
@@ -239,7 +251,7 @@ export function AddStyledRoleForm({
 
                         <div className='space-y-1'>
                             <p className='type-body-sm text-lucky-text-tertiary'>
-                                Color
+                                {t('roleGroups.color')}
                             </p>
                             <div className='flex items-center gap-2'>
                                 <div
@@ -266,21 +278,23 @@ export function AddStyledRoleForm({
                             disabled={confirming}
                             className='flex-1'
                         >
-                            Back
+                            {t('roleGroups.back')}
                         </Button>
                         <Button
                             onClick={() => void handleConfirm()}
                             disabled={confirming}
                             className='flex-1'
                         >
-                            {confirming ? 'Confirming…' : 'Confirm'}
+                            {confirming
+                                ? t('roleGroups.confirming')
+                                : t('roleGroups.confirm')}
                         </Button>
                     </div>
                 </Card>
             ) : isApplied ? (
                 <Card className='space-y-4 p-5'>
                     <h3 className='type-body-md font-semibold text-lucky-text-primary'>
-                        Role Added
+                        {t('roleGroups.roleAdded')}
                     </h3>
 
                     {error && (
@@ -294,7 +308,7 @@ export function AddStyledRoleForm({
                     <div className='space-y-3 rounded-lg border border-lucky-border bg-lucky-bg-tertiary/50 p-4'>
                         <div className='space-y-1'>
                             <p className='type-body-sm text-lucky-text-tertiary'>
-                                Role
+                                {t('roleGroups.role')}
                             </p>
                             <p className='type-body-md font-medium text-lucky-text-primary'>
                                 {preview.role.name}
@@ -302,7 +316,7 @@ export function AddStyledRoleForm({
                         </div>
                         <div className='space-y-1'>
                             <p className='type-body-sm text-lucky-text-tertiary'>
-                                Button
+                                {t('roleGroups.button')}
                             </p>
                             <div className='flex items-center gap-2'>
                                 {preview.mapping.emoji && (
@@ -320,14 +334,13 @@ export function AddStyledRoleForm({
                     {isPartialSuccess && (
                         <div className='rounded-md border border-blue-500/30 bg-blue-500/10 px-3 py-2'>
                             <p className='type-body-sm text-blue-400'>
-                                Role added successfully. The Discord message
-                                will re-sync shortly.
+                                {t('roleGroups.partialSuccess')}
                             </p>
                         </div>
                     )}
 
                     <Button onClick={handleReset} className='w-full'>
-                        Add Another
+                        {t('roleGroups.addAnother')}
                     </Button>
                 </Card>
             ) : null}

@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useGuildStore } from '@/stores/guildStore'
 import ServerCard from './ServerCard'
 import Skeleton from '@/components/ui/Skeleton'
@@ -6,6 +7,7 @@ import { useServerFilter } from '@/hooks/useServerFilter'
 import { cn } from '@/lib/utils'
 
 export default function ServerGrid() {
+    const { t } = useTranslation()
     const guilds = useGuildStore((state) => state.guilds)
     const isLoading = useGuildStore((state) => state.isLoading)
     const { filter, setFilter, filteredGuilds } = useServerFilter(guilds)
@@ -22,13 +24,10 @@ export default function ServerGrid() {
             <div
                 className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
                 role='status'
-                aria-label='Loading servers'
+                aria-label={t('servers.loadingServers')}
             >
                 {[1, 2, 3].map((i) => (
-                    <div
-                        key={i}
-                        className='surface-card p-5 space-y-4'
-                    >
+                    <div key={i} className='surface-card p-5 space-y-4'>
                         <div className='flex items-center gap-4'>
                             <Skeleton className='w-14 h-14 rounded-full' />
                             <div className='flex-1 space-y-2'>
@@ -45,7 +44,7 @@ export default function ServerGrid() {
 
     return (
         <div className='space-y-6'>
-            <nav aria-label='Server filter'>
+            <nav aria-label={t('servers.serverFilter')}>
                 <div className='flex gap-2'>
                     {(['all', 'with-bot', 'without-bot'] as const).map(
                         (filterType) => (
@@ -61,10 +60,10 @@ export default function ServerGrid() {
                                 aria-pressed={filter === filterType}
                             >
                                 {filterType === 'all'
-                                    ? 'All Servers'
+                                    ? t('servers.filterAll')
                                     : filterType === 'with-bot'
-                                      ? 'With Bot'
-                                      : 'Without Bot'}
+                                      ? t('servers.filterWithBot')
+                                      : t('servers.filterWithoutBot')}
                             </button>
                         ),
                     )}
@@ -80,7 +79,7 @@ export default function ServerGrid() {
                     className='type-body text-lucky-text-secondary text-center py-12'
                     role='status'
                 >
-                    No servers found matching the filter.
+                    {t('servers.noServersMatchFilter')}
                 </div>
             )}
         </div>

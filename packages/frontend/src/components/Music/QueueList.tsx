@@ -1,4 +1,5 @@
 import { memo, useState, useCallback, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ListMusic, Trash2, GripVertical, ChevronDown } from 'lucide-react'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
@@ -28,6 +29,7 @@ export default memo(function QueueList({
     onMove,
     onClear,
 }: QueueListProps) {
+    const { t } = useTranslation()
     const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE)
     const visibleTracks = tracks.slice(0, visibleCount)
     const hasMore = tracks.length > visibleCount
@@ -65,12 +67,12 @@ export default memo(function QueueList({
             const from = dragIndexRef.current
             if (from !== null && from !== index) {
                 onMove(from, index)
-                toast.success('Track moved')
+                toast.success(t('music.trackMoved'))
             }
             dragIndexRef.current = null
             setDropTarget(null)
         },
-        [onMove, disabled],
+        [onMove, disabled, t],
     )
 
     const handleDragEnd = useCallback(() => {
@@ -89,10 +91,15 @@ export default memo(function QueueList({
                         aria-hidden='true'
                     />
                     <h3 className='type-title text-lucky-text-primary'>
-                        Queue
+                        {t('music.queue')}
                     </h3>
                     <span className='type-body-sm text-lucky-text-secondary tabular-nums'>
-                        ({tracks.length} track{tracks.length !== 1 ? 's' : ''})
+                        {t(
+                            tracks.length === 1
+                                ? 'music.queueTrackCountOne'
+                                : 'music.queueTrackCountOther',
+                            { count: tracks.length },
+                        )}
                     </span>
                 </div>
                 {tracks.length > 0 && (
@@ -103,13 +110,15 @@ export default memo(function QueueList({
                         onClick={() => {
                             if (disabled) return
                             onClear()
-                            toast.success('Queue cleared')
+                            toast.success(t('music.queueCleared'))
                         }}
                         className='text-red-400 hover:text-red-300 hover:bg-red-500/10 h-9 px-3'
-                        aria-label='Clear queue'
+                        aria-label={t('music.clearQueue')}
                     >
                         <Trash2 className='h-4 w-4 mr-1' aria-hidden='true' />
-                        <span className='hidden sm:inline'>Clear</span>
+                        <span className='hidden sm:inline'>
+                            {t('music.clear')}
+                        </span>
                     </Button>
                 )}
             </div>
@@ -120,12 +129,12 @@ export default memo(function QueueList({
                     icon={
                         <ListMusic className='h-10 w-10' aria-hidden='true' />
                     }
-                    title='Queue is empty'
-                    description='Search for a song or import a playlist to get started'
+                    title={t('music.queueEmptyTitle')}
+                    description={t('music.queueEmptyDescription')}
                     className='min-h-[180px]'
                 />
             ) : (
-                <div role='list' aria-label='Music queue'>
+                <div role='list' aria-label={t('music.musicQueue')}>
                     <div
                         className='space-y-0.5 sm:space-y-1 max-h-[60vh] sm:max-h-96 overflow-y-auto overscroll-contain'
                         style={{ contain: 'layout style' }}
@@ -149,14 +158,20 @@ export default memo(function QueueList({
                         <button
                             onClick={showMore}
                             className='w-full mt-2 min-h-[44px] type-body-sm text-lucky-text-secondary hover:text-white flex items-center justify-center gap-1 rounded-lg hover:bg-lucky-bg-tertiary active:bg-lucky-bg-tertiary transition-colors'
-                            aria-label={`Show more tracks (${tracks.length - visibleCount} remaining)`}
+                            aria-label={t('music.showMoreTracksLabel', {
+                                count: tracks.length - visibleCount,
+                            })}
                         >
                             <ChevronDown
                                 className='h-4 w-4'
                                 aria-hidden='true'
                             />
-                            Show {Math.min(20, tracks.length - visibleCount)}{' '}
-                            more
+                            {t('music.showMore', {
+                                count: Math.min(
+                                    20,
+                                    tracks.length - visibleCount,
+                                ),
+                            })}
                         </button>
                     )}
                 </div>
@@ -210,6 +225,7 @@ const QueueItem = memo(function QueueItem({
     onDrop: (index: number) => void
     onDragEnd: () => void
 }) {
+    const { t } = useTranslation()
     return (
         <div
             className={`flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-lg hover:bg-lucky-bg-tertiary active:bg-lucky-bg-tertiary group transition-colors ${
@@ -263,11 +279,11 @@ const QueueItem = memo(function QueueItem({
                 onClick={() => {
                     if (disabled) return
                     onRemove(index)
-                    toast.success('Track removed')
+                    toast.success(t('music.trackRemoved'))
                 }}
                 disabled={disabled}
                 className='min-h-[44px] min-w-[44px] flex items-center justify-center rounded hover:bg-red-500/10 active:bg-red-500/10 text-lucky-text-secondary hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0 disabled:opacity-40 disabled:cursor-not-allowed'
-                aria-label={`Remove ${track.title} from queue`}
+                aria-label={t('music.removeFromQueue', { title: track.title })}
             >
                 <Trash2 className='h-4 w-4' />
             </button>

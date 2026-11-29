@@ -24,14 +24,14 @@ export default memo(function ImportPlaylist({
         setIsImporting(true)
         try {
             await onImport(url.trim())
-            toast.success('Playlist imported successfully')
+            toast.success(t('music.playlistImported'))
             setUrl('')
         } catch {
-            toast.error('Failed to import playlist')
+            toast.error(t('music.playlistImportFailed'))
         } finally {
             setIsImporting(false)
         }
-    }, [url, onImport, disabled])
+    }, [url, onImport, disabled, t])
 
     return (
         <Card className='p-4 sm:p-6'>
@@ -41,7 +41,7 @@ export default memo(function ImportPlaylist({
                     aria-hidden='true'
                 />
                 <h3 className='type-title text-lucky-text-primary'>
-                    Import Playlist
+                    {t('music.importPlaylist')}
                 </h3>
             </div>
             <p className='type-body-sm text-lucky-text-secondary mb-3 sm:mb-4'>
@@ -53,14 +53,14 @@ export default memo(function ImportPlaylist({
                     e.preventDefault()
                     handleImport()
                 }}
-                aria-label='Import playlist'
+                aria-label={t('music.importPlaylistLabel')}
             >
                 <Input
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
-                    placeholder='Paste playlist URL...'
+                    placeholder={t('music.pastePlaylistUrl')}
                     className='flex-1 h-10 sm:h-9'
-                    aria-label='Playlist URL'
+                    aria-label={t('music.playlistUrl')}
                     autoComplete='off'
                     enterKeyHint='go'
                     inputMode='url'
@@ -72,7 +72,7 @@ export default memo(function ImportPlaylist({
                     className='h-10 sm:h-9 px-4 shrink-0'
                 >
                     <Import className='h-4 w-4 mr-1.5' aria-hidden='true' />
-                    Import
+                    {t('music.import')}
                 </Button>
             </form>
         </Card>

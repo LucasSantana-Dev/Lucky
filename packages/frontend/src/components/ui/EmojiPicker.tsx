@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Smile, Loader2 } from 'lucide-react'
 import Button from './Button'
 
@@ -129,6 +130,7 @@ interface CustomEmoji {
 }
 
 function EmojiPicker({ value, onChange, guildId }: EmojiPickerProps) {
+    const { t } = useTranslation()
     const [open, setOpen] = useState(false)
     const [activeTab, setActiveTab] = useState<'emoji' | 'server'>('emoji')
     const [customEmojis, setCustomEmojis] = useState<CustomEmoji[]>([])
@@ -206,7 +208,9 @@ function EmojiPicker({ value, onChange, guildId }: EmojiPickerProps) {
                 ) : (
                     <>
                         <Smile className='h-4 w-4' />
-                        <span className='ml-2 text-xs'>Pick emoji</span>
+                        <span className='ml-2 text-xs'>
+                            {t('emojiPicker.pick')}
+                        </span>
                     </>
                 )}
             </Button>
@@ -224,7 +228,7 @@ function EmojiPicker({ value, onChange, guildId }: EmojiPickerProps) {
                                     : 'text-lucky-text-secondary hover:text-lucky-text-primary'
                             }`}
                         >
-                            Emoji
+                            {t('emojiPicker.tabEmoji')}
                         </button>
                         <button
                             type='button'
@@ -235,7 +239,7 @@ function EmojiPicker({ value, onChange, guildId }: EmojiPickerProps) {
                                     : 'text-lucky-text-secondary hover:text-lucky-text-primary'
                             }`}
                         >
-                            Server
+                            {t('emojiPicker.tabServer')}
                         </button>
                     </div>
 
@@ -247,7 +251,10 @@ function EmojiPicker({ value, onChange, guildId }: EmojiPickerProps) {
                                     ([category, emojis]) => (
                                         <div key={category}>
                                             <div className='mb-2 text-xs font-medium text-lucky-text-secondary'>
-                                                {category}
+                                                {t(
+                                                    `emojiPicker.categories.${category}`,
+                                                    { defaultValue: category },
+                                                )}
                                             </div>
                                             <div className='grid grid-cols-8 gap-1'>
                                                 {emojis.map((emoji, idx) => (
@@ -305,7 +312,7 @@ function EmojiPicker({ value, onChange, guildId }: EmojiPickerProps) {
                                     </div>
                                 ) : (
                                     <div className='py-8 text-center text-xs text-lucky-text-tertiary'>
-                                        No custom emojis found
+                                        {t('emojiPicker.noCustom')}
                                     </div>
                                 )}
                             </div>

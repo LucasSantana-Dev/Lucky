@@ -19,7 +19,9 @@
         "name": "Nome",
         "error": "Erro",
         "color": "Cor",
-        "selectServerDesc": "Selecione um servidor para continuar"
+        "selectServerDesc": "Selecione um servidor para continuar",
+        "loadingPage": "Carregando...",
+        "moduleStatus": "Status do módulo"
     },
     "linkResult": {
         "spotifyLinked": "Conta do Spotify vinculada com sucesso.",
@@ -112,7 +114,13 @@
             "nowPlaying": "Tocando agora",
             "spotify": "Spotify",
             "thisWeek": "Esta semana"
-        }
+        },
+        "notificationsCount": "{{count}} notificações",
+        "adminPanel": "Painel de administração",
+        "admin": "Admin",
+        "mainNavigation": "Navegação principal",
+        "openNavigationMenu": "Abrir menu de navegação",
+        "navigationSidebar": "Barra lateral de navegação"
     },
     "layout": {
         "routes": {
@@ -208,7 +216,11 @@
                 "title": "Esta semana",
                 "subtitle": "O que o servidor ouviu na semana, o recap semanal e o 24/7."
             }
-        }
+        },
+        "skipToContent": "Ir para o conteúdo",
+        "voteForPerks": "Vote no Lucky no top.gg para desbloquear vantagens",
+        "vote": "Votar",
+        "voteStreakTitle": "{{tier}}, sequência de {{streak}} votos. Clique para votar de novo."
     },
     "landing": {
         "meta": {
@@ -348,7 +360,8 @@
             "client_id_not_configured": "O serviço de autenticação não está configurado corretamente. Entre em contato com o suporte.",
             "redirect_error": "Falha ao redirecionar para o serviço de autenticação. Tente novamente.",
             "generic": "Ocorreu um erro"
-        }
+        },
+        "legalLinks": "Links legais"
     },
     "support": {
         "title": "Relatar um problema",
@@ -418,7 +431,8 @@
         "bulkDeleteFailed": "Falha ao deletar {{count}} funções",
         "selectedCount": "{{count}} funções selecionadas",
         "delete": "Deletar",
-        "roles": "funções"
+        "roles": "funções",
+        "roleNamePlaceholder": "Nome do cargo"
     },
     "admin": {
         "adminPanel": "Painel de Administrador",
@@ -428,7 +442,13 @@
         "globalFeatureToggles": "Alternância Global de Recursos",
         "manageFeatureFlags": "Gerencie sinalizadores de recursos em todos os servidores",
         "serverManagement": "Gerenciamento de Servidor",
-        "viewAndManageBotActivity": "Visualize e gerencie a atividade do bot em todos os servidores"
+        "viewAndManageBotActivity": "Visualize e gerencie a atividade do bot em todos os servidores",
+        "botServers": "Servidores do bot",
+        "serverListLoadFailed": "Falha ao carregar a lista de servidores.",
+        "noServersFound": "Nenhum servidor encontrado. O bot pode não estar conectado.",
+        "pageTitle": "Admin - Lucky",
+        "pageDescription": "Painel de admin do bot Lucky: gerenciamento global de recursos",
+        "retryLoadingFeatures": "Tentar carregar os recursos novamente"
     },
     "autoMessages": {
         "title": "Mensagens Automáticas",
@@ -512,7 +532,27 @@
         "setupAutoModeration": "Configure auto-moderação, filtros e ações de moderação",
         "back": "Voltar",
         "pageTitle": "Configuração - Lucky",
-        "pageDescription": "Configure módulos e comandos para seus servidores do Discord"
+        "pageDescription": "Configure módulos e comandos para seus servidores do Discord",
+        "musicConfiguration": "Configuração de música",
+        "musicConfigurationDescription": "Configure as opções de reprodução de música do seu bot do Discord",
+        "musicSaved": "Configuração de música salva com sucesso!",
+        "musicSaveFailed": "Falha ao salvar a configuração de música",
+        "volume": "Volume",
+        "volumeLevel": "Nível de volume",
+        "volumeHint": "Defina o nível de volume padrão (1-200)",
+        "autoplay": "Autoplay",
+        "autoplayHint": "Tocar automaticamente a próxima música da fila",
+        "toggleAutoplay": "Alternar autoplay",
+        "repeatMode": "Modo de repetição",
+        "selectRepeatMode": "Selecionar modo de repetição",
+        "repeatOff": "Desligado",
+        "repeatTrack": "Repetir música",
+        "repeatQueue": "Repetir fila",
+        "repeatModeHint": "Escolha como a música deve se repetir",
+        "shuffle": "Aleatório",
+        "shuffleHint": "Embaralhar a ordem de reprodução",
+        "toggleShuffle": "Alternar modo aleatório",
+        "saveConfiguration": "Salvar configuração"
     },
     "dashboard": {
         "noServerSelected": "Nenhum Servidor Selecionado",
@@ -832,7 +872,60 @@
             "LASTFM_GENRE_FALLBACK": "Gênero no Last.fm",
             "ARTIST_FALLBACK": "Mesmo artista",
             "GENRE_TAG": "Tags de gênero"
-        }
+        },
+        "genrePreferencesTitle": "Preferências de gênero do autoplay",
+        "genrePreferencesDescription": "Selecione gêneros para direcionar as recomendações do autoplay para estilos musicais específicos. Deixe vazio para não filtrar por gênero.",
+        "genresLoadFailed": "Falha ao carregar os gêneros do autoplay",
+        "genresUpdateFailed": "Falha ao atualizar os gêneros do autoplay",
+        "genresUpdated": "Gêneros do autoplay atualizados",
+        "genreNameRequired": "Digite o nome de um gênero",
+        "genreAlreadyAdded": "Gênero já adicionado",
+        "genresMax": "Máximo de {{max}} gêneros permitido",
+        "selectedGenres": "Gêneros selecionados ({{current}}/{{max}})",
+        "removeGenre": "Remover o gênero {{genre}}",
+        "addGenre": "Adicionar gênero",
+        "genrePlaceholder": "ex.: rock, pop, jazz...",
+        "add": "Adicionar",
+        "suggestedGenres": "Gêneros sugeridos",
+        "importPlaylist": "Importar playlist",
+        "playlistImported": "Playlist importada com sucesso",
+        "playlistImportFailed": "Falha ao importar a playlist",
+        "pastePlaylistUrl": "Cole o link da playlist...",
+        "playlistUrl": "Link da playlist",
+        "import": "Importar",
+        "playbackControls": "Controles de reprodução",
+        "previous": "Anterior",
+        "skip": "Pular",
+        "stop": "Parar",
+        "repeatModeLabel": "Modo de repetição: {{mode}}",
+        "repeatModes": {
+            "off": "desligado",
+            "track": "música",
+            "queue": "fila"
+        },
+        "volumeControl": "Controle de volume",
+        "mute": "Silenciar",
+        "unmute": "Ativar o som",
+        "trackMoved": "Música movida",
+        "trackRemoved": "Música removida",
+        "queueCleared": "Fila limpa",
+        "queueTrackCountOne": "({{count}} música)",
+        "queueTrackCountOther": "({{count}} músicas)",
+        "clear": "Limpar",
+        "clearQueue": "Limpar fila",
+        "queueEmptyTitle": "A fila está vazia",
+        "queueEmptyDescription": "Pesquise uma música ou importe uma playlist para começar",
+        "musicQueue": "Fila de músicas",
+        "showMoreTracksLabel": "Mostrar mais músicas ({{count}} restantes)",
+        "showMore": "Mostrar mais {{count}}",
+        "removeFromQueue": "Remover {{title}} da fila",
+        "searchAndPlay": "Buscar e tocar",
+        "trackAddedToQueue": "Música adicionada à fila",
+        "playFailed": "Falha ao tocar a música",
+        "searchForMusic": "Buscar músicas",
+        "searchPlaceholder": "Nome da música, artista ou link...",
+        "searchQuery": "Termo de busca",
+        "importPlaylistLabel": "Importar playlist"
     },
     "preferredArtists": {
         "noServerSelected": "Nenhum Servidor Selecionado",
@@ -857,7 +950,9 @@
         "savePreferences": "Salvar Preferências ({{count}})",
         "saving": "Salvando...",
         "prefer": "Preferir",
-        "block": "Bloquear"
+        "block": "Bloquear",
+        "failedToLoadSuggestions": "Falha ao carregar as sugestões",
+        "tryAgain": "Tentar novamente"
     },
     "reactionRoles": {
         "title": "Título",
@@ -908,7 +1003,34 @@
         "createRoleGroupTitle": "Crie um grupo de cargos para gerenciar cargos estilizados",
         "addStyledRole": "Adicionar cargo estilizado",
         "defaultRoleGroupName": "Grupo de Cargos {{timestamp}}",
-        "createRoleGroupError": "Falha ao criar o grupo de cargos."
+        "createRoleGroupError": "Falha ao criar o grupo de cargos.",
+        "importTitle": "Importar reaction roles",
+        "pasteJson": "Colar JSON",
+        "pasteJsonPlaceholder": "Cole o JSON exportado do dashboard...",
+        "uploadFile": "Ou envie um arquivo",
+        "validationErrors": "Erros de validação",
+        "importErrors": "Erros de importação",
+        "importItemError": "Item {{index}}: {{error}}",
+        "unknownError": "Erro desconhecido",
+        "importCreating": "Criando {{current}}/{{total}}...",
+        "importCompletedWithErrors": "Concluído com {{errors}} erro(s). {{created}} criado(s).",
+        "importSuccess": "{{count}} mensagem(ns) criada(s) com sucesso!",
+        "loadOptionsFailed": "Falha ao carregar canais/cargos",
+        "previewAlt": "Prévia",
+        "uploadImageFile": "Enviar arquivo de imagem",
+        "clearFile": "Remover arquivo",
+        "filePreviewAlt": "Prévia do arquivo",
+        "roleNumber": "Cargo {{number}}",
+        "remove": "Remover",
+        "pageTitle": "Reaction roles",
+        "pageDescription": "Crie mensagens no Discord com atribuição de cargos por botões direto do dashboard.",
+        "styles": {
+            "Primary": "Primário",
+            "Secondary": "Secundário",
+            "Success": "Sucesso",
+            "Danger": "Perigo",
+            "Link": "Link"
+        }
     },
     "serverLogs": {
         "title": "Logs do Servidor",
@@ -1007,7 +1129,22 @@
         "noServersTitle": "Nenhum servidor ainda",
         "noServersDescription": "Junte-se a um servidor Discord e Lucky aparecerá aqui.",
         "loadErrorTitle": "Não foi possível carregar seus servidores",
-        "retry": "Tentar novamente"
+        "retry": "Tentar novamente",
+        "iconAlt": "Ícone de {{name}}",
+        "botIsInstalled": "O bot está instalado",
+        "botInstalled": "Bot instalado",
+        "botNotInstalled": "Bot não instalado",
+        "botActive": "Bot ativo",
+        "noBot": "Sem bot",
+        "membersLabel": "{{members}} membros",
+        "manage": "Gerenciar",
+        "manageGuild": "Gerenciar {{name}}",
+        "loadingServers": "Carregando servidores",
+        "serverFilter": "Filtro de servidores",
+        "filterAll": "Todos os servidores",
+        "filterWithBot": "Com bot",
+        "filterWithoutBot": "Sem bot",
+        "noServersMatchFilter": "Nenhum servidor encontrado para o filtro."
     },
     "spotify": {
         "eyebrow": "Personalização de música",
@@ -1171,7 +1308,28 @@
         "saved": "Grupo de cargos atualizado",
         "saveError": "Falha ao salvar grupo de cargos",
         "addRole": "Adicionar cargo estilizado",
-        "cancelAddRole": "Cancelar"
+        "cancelAddRole": "Cancelar",
+        "previewFailed": "Falha ao gerar a prévia",
+        "addRoleFailed": "Falha ao adicionar o cargo",
+        "addStyledRoleTitle": "Adicionar cargo estilizado",
+        "roleName": "Nome do cargo",
+        "roleNamePlaceholder": "ex.: Moderador",
+        "buttonLabelOptional": "Texto do botão (opcional)",
+        "buttonLabelPlaceholder": "Usa o nome do cargo por padrão",
+        "emojiOptional": "Emoji (opcional)",
+        "colorOverrideOptional": "Cor personalizada (opcional)",
+        "colorOverridePlaceholder": "ex.: 0xFF0000",
+        "preview": "Prévia",
+        "closePreview": "Fechar prévia",
+        "buttonLabel": "Texto do botão",
+        "back": "Voltar",
+        "confirm": "Confirmar",
+        "confirming": "Confirmando…",
+        "roleAdded": "Cargo adicionado",
+        "role": "Cargo",
+        "button": "Botão",
+        "partialSuccess": "Cargo adicionado com sucesso. A mensagem do Discord será sincronizada novamente em instantes.",
+        "addAnother": "Adicionar outro"
     },
     "miniPlayer": {
         "label": "Player",
@@ -1236,5 +1394,51 @@
         "djHint": "Músicas que os membros pediram. O que o autoplay escolheu não conta.",
         "djEmpty": "Ninguém pediu música ainda nesta semana.",
         "unknownMember": "Um membro"
+    },
+    "errorBoundary": {
+        "title": "Algo deu errado",
+        "unexpectedError": "Ocorreu um erro inesperado",
+        "errorId": "ID do erro:",
+        "reload": "Recarregar a página",
+        "report": "Informar este problema"
+    },
+    "features": {
+        "enabledToast": "{{name}} ativado",
+        "disabledToast": "{{name}} desativado",
+        "updateFailed": "Falha ao atualizar {{name}}",
+        "globalFeature": "Recurso global",
+        "perServerFeature": "Recurso por servidor",
+        "managed": "Gerenciado",
+        "global": "Global",
+        "perServer": "Por servidor",
+        "enabled": "Ativado",
+        "disabled": "Desativado",
+        "toggle": "Alternar {{name}}",
+        "loadErrorTitle": "Não foi possível carregar os dados dos recursos",
+        "reauthenticate": "Autenticar novamente",
+        "providerDatabase": "Banco de dados",
+        "providerEnvironment": "Ambiente",
+        "globalTogglesTitle": "Recursos globais",
+        "adminOnly": "Somente admin",
+        "globalTogglesWritable": "Ative ou desative recursos globalmente. As mudanças valem imediatamente para todos os servidores.",
+        "globalTogglesReadOnly": "Estes controles são gerenciados externamente e não podem ser alterados aqui.",
+        "pageTitle": "Recursos - Lucky",
+        "pageDescription": "Veja os recursos disponíveis do bot e o status atual de cada um",
+        "heading": "Recursos",
+        "availableTitle": "Recursos disponíveis",
+        "availableDescription": "Recursos disponíveis neste bot no momento. Fale com um admin se um recurso de que você precisa estiver desativado."
+    },
+    "emojiPicker": {
+        "pick": "Escolher emoji",
+        "tabEmoji": "Emoji",
+        "tabServer": "Servidor",
+        "noCustom": "Nenhum emoji personalizado encontrado",
+        "categories": {
+            "Popular": "Populares",
+            "Smileys": "Carinhas",
+            "Hands": "Mãos",
+            "Objects": "Objetos",
+            "Nature": "Natureza"
+        }
     }
 }

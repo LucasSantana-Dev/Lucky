@@ -1,5 +1,6 @@
 import { memo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { CheckCircle2, ExternalLink, XCircle } from 'lucide-react'
 import type { Guild } from '@/types'
 import { cn } from '@/lib/utils'
@@ -14,6 +15,7 @@ interface ServerCardProps {
 }
 
 function ServerCard({ guild }: ServerCardProps) {
+    const { t } = useTranslation()
     const navigate = useNavigate()
     const { selectGuild } = useGuildStore()
 
@@ -41,7 +43,7 @@ function ServerCard({ guild }: ServerCardProps) {
                                     ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128`
                                     : undefined
                             }
-                            alt={`${guild.name} icon`}
+                            alt={t('servers.iconAlt', { name: guild.name })}
                         />
                         <AvatarFallback className='type-h2 bg-lucky-bg-active text-lucky-text-secondary'>
                             {guild.name.charAt(0).toUpperCase()}
@@ -50,7 +52,7 @@ function ServerCard({ guild }: ServerCardProps) {
                     {guild.botAdded && (
                         <div
                             className='absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-lucky-bg-secondary bg-lucky-success'
-                            aria-label='Bot is installed'
+                            aria-label={t('servers.botIsInstalled')}
                         >
                             <CheckCircle2
                                 className='h-3 w-3 text-white'
@@ -78,8 +80,8 @@ function ServerCard({ guild }: ServerCardProps) {
                             )}
                             aria-label={
                                 guild.botAdded
-                                    ? 'Bot installed'
-                                    : 'Bot not installed'
+                                    ? t('servers.botInstalled')
+                                    : t('servers.botNotInstalled')
                             }
                         >
                             {guild.botAdded ? (
@@ -88,7 +90,7 @@ function ServerCard({ guild }: ServerCardProps) {
                                         className='h-3 w-3'
                                         aria-hidden='true'
                                     />
-                                    Bot Active
+                                    {t('servers.botActive')}
                                 </>
                             ) : (
                                 <>
@@ -96,13 +98,15 @@ function ServerCard({ guild }: ServerCardProps) {
                                         className='h-3 w-3'
                                         aria-hidden='true'
                                     />
-                                    No Bot
+                                    {t('servers.noBot')}
                                 </>
                             )}
                         </Badge>
                         {guild.memberCount != null && (
                             <span className='type-meta text-lucky-text-tertiary normal-case tracking-normal'>
-                                {guild.memberCount.toLocaleString()} members
+                                {t('servers.membersLabel', {
+                                    members: guild.memberCount.toLocaleString(),
+                                })}
                             </span>
                         )}
                     </div>
@@ -114,13 +118,15 @@ function ServerCard({ guild }: ServerCardProps) {
                     <Button
                         onClick={handleManage}
                         className='flex-1 gap-1.5'
-                        aria-label={`Manage ${guild.name}`}
+                        aria-label={t('servers.manageGuild', {
+                            name: guild.name,
+                        })}
                     >
                         <ExternalLink
                             className='h-3.5 w-3.5'
                             aria-hidden='true'
                         />
-                        Manage
+                        {t('servers.manage')}
                     </Button>
                 ) : (
                     <AddBotButton guild={guild} />

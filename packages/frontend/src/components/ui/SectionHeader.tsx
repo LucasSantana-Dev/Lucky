@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 export type StatusBandTone =
@@ -42,6 +43,7 @@ export default function SectionHeader({
     className,
     headingLevel = 1,
 }: SectionHeaderProps) {
+    const { t } = useTranslation()
     const Heading = headingLevel === 2 ? 'h2' : 'h1'
     return (
         <div className={cn('space-y-4', className)}>
@@ -80,7 +82,7 @@ export default function SectionHeader({
                 <div
                     className='grid grid-cols-2 gap-2 rounded-2xl border border-panel bg-sidebar p-2 md:grid-cols-4 md:p-1.5'
                     role='list'
-                    aria-label='Module status'
+                    aria-label={t('common.moduleStatus')}
                 >
                     {statusBand.map((tile, index) => {
                         const toneClass = TONE_TEXT[tile.tone ?? 'muted']

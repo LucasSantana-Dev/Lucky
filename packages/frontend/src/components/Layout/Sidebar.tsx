@@ -31,6 +31,7 @@ function NavLinkItem({
     active,
     badge,
 }: NavLinkItemProps) {
+    const { t } = useTranslation()
     return (
         <li>
             <Link
@@ -66,7 +67,9 @@ function NavLinkItem({
                 {badge !== undefined && badge > 0 && (
                     <span
                         className='ml-auto inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-lucky-brand-strong px-1 text-[11px] font-semibold text-white'
-                        aria-label={`${badge} notifications`}
+                        aria-label={t('sidebar.notificationsCount', {
+                            count: badge,
+                        })}
                     >
                         {badge > 99 ? '99+' : badge}
                     </span>
@@ -160,7 +163,11 @@ function NavSections({
 }: NavSectionsProps) {
     const { t } = useTranslation()
     const adminLinks = [
-        { to: ADMIN_PATHS[0], label: 'Admin Panel', icon: ShieldCheck },
+        {
+            to: ADMIN_PATHS[0],
+            label: t('sidebar.adminPanel'),
+            icon: ShieldCheck,
+        },
         {
             to: ADMIN_PATHS[1],
             label: t('sidebar.nav.supportReports'),
@@ -169,7 +176,10 @@ function NavSections({
     ]
     return (
         <ScrollArea className='flex-1 py-3'>
-            <nav aria-label='Main navigation' className='space-y-4 px-2'>
+            <nav
+                aria-label={t('sidebar.mainNavigation')}
+                className='space-y-4 px-2'
+            >
                 {navSections.map((section, index) => (
                     <NavSectionBlock
                         key={section.titleKey}
@@ -181,7 +191,7 @@ function NavSections({
                 ))}
                 {isDeveloper && (
                     <div className='border-t border-lucky-border/70 pt-4'>
-                        <SectionTitle>Admin</SectionTitle>
+                        <SectionTitle>{t('sidebar.admin')}</SectionTitle>
                         <ul className='space-y-0.5' role='list'>
                             {adminLinks.map((link) => (
                                 <NavLinkItem
@@ -225,6 +235,7 @@ function SidebarBrand() {
 }
 
 function Sidebar() {
+    const { t } = useTranslation()
     const location = useLocation()
     const { isDeveloper } = useAuthStore()
     const { isActive, canViewModule } = useNavigation()
@@ -252,7 +263,7 @@ function Sidebar() {
                 type='button'
                 className='lucky-focus-visible fixed left-3 top-3 z-50 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-lucky-border bg-lucky-bg-secondary text-lucky-text-primary transition-colors hover:bg-lucky-bg-tertiary lg:hidden'
                 onClick={() => setMobileOpen(true)}
-                aria-label='Open navigation menu'
+                aria-label={t('sidebar.openNavigationMenu')}
                 aria-expanded={mobileOpen}
                 aria-controls='mobile-sidebar'
             >
@@ -302,7 +313,7 @@ function Sidebar() {
                                   }
                         }
                         className='fixed inset-y-0 left-0 z-50 w-64 bg-lucky-bg-secondary border-r border-lucky-border lg:hidden'
-                        aria-label='Navigation sidebar'
+                        aria-label={t('sidebar.navigationSidebar')}
                     >
                         {sidebarContent}
                     </motion.aside>
@@ -311,7 +322,7 @@ function Sidebar() {
 
             <aside
                 className='hidden h-screen w-64 shrink-0 border-r border-lucky-border bg-lucky-bg-secondary lg:flex lg:sticky lg:top-0 lg:flex-col'
-                aria-label='Navigation sidebar'
+                aria-label={t('sidebar.navigationSidebar')}
             >
                 {sidebarContent}
             </aside>

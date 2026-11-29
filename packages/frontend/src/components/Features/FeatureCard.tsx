@@ -1,4 +1,5 @@
 import { memo, useState, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
@@ -27,6 +28,7 @@ function FeatureCard({
     isGlobal = false,
     readOnly = false,
 }: FeatureCardProps) {
+    const { t } = useTranslation()
     const [isUpdating, setIsUpdating] = useState(false)
 
     const handleToggle = useCallback(
@@ -38,17 +40,24 @@ function FeatureCard({
             try {
                 await onToggle(checked)
                 toast.success(
-                    `${formatFeatureName(feature.name)} ${checked ? 'enabled' : 'disabled'}`,
+                    t(
+                        checked
+                            ? 'features.enabledToast'
+                            : 'features.disabledToast',
+                        { name: formatFeatureName(feature.name) },
+                    ),
                 )
             } catch {
                 toast.error(
-                    `Failed to update ${formatFeatureName(feature.name)}`,
+                    t('features.updateFailed', {
+                        name: formatFeatureName(feature.name),
+                    }),
                 )
             } finally {
                 setIsUpdating(false)
             }
         },
-        [feature.name, onToggle, readOnly],
+        [feature.name, onToggle, readOnly, t],
     )
 
     const featureName = formatFeatureName(feature.name)
@@ -72,15 +81,15 @@ function FeatureCard({
                             )}
                             aria-label={
                                 isGlobal
-                                    ? 'Global feature'
-                                    : 'Per-server feature'
+                                    ? t('features.globalFeature')
+                                    : t('features.perServerFeature')
                             }
                         >
                             {readOnly
-                                ? 'Managed'
+                                ? t('features.managed')
                                 : isGlobal
-                                  ? 'Global'
-                                  : 'Per-Server'}
+                                  ? t('features.global')
+                                  : t('features.perServer')}
                         </Badge>
                     </div>
                     <p className='text-sm text-lucky-text-secondary'>
@@ -97,13 +106,15 @@ function FeatureCard({
                         )}
                         aria-live='polite'
                     >
-                        {enabled ? 'Enabled' : 'Disabled'}
+                        {enabled
+                            ? t('features.enabled')
+                            : t('features.disabled')}
                     </span>
                     <Switch
                         checked={enabled}
                         onCheckedChange={handleToggle}
                         disabled={isUpdating || readOnly}
-                        aria-label={`Toggle ${featureName}`}
+                        aria-label={t('features.toggle', { name: featureName })}
                     />
                 </div>
             </div>

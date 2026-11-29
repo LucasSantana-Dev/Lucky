@@ -19,7 +19,9 @@
         "name": "Name",
         "error": "Error",
         "color": "Color",
-        "selectServerDesc": "Select a server to continue"
+        "selectServerDesc": "Select a server to continue",
+        "loadingPage": "Loading...",
+        "moduleStatus": "Module status"
     },
     "linkResult": {
         "spotifyLinked": "Spotify account linked successfully.",
@@ -112,7 +114,13 @@
             "nowPlaying": "Now playing",
             "spotify": "Spotify",
             "thisWeek": "This week"
-        }
+        },
+        "notificationsCount": "{{count}} notifications",
+        "adminPanel": "Admin Panel",
+        "admin": "Admin",
+        "mainNavigation": "Main navigation",
+        "openNavigationMenu": "Open navigation menu",
+        "navigationSidebar": "Navigation sidebar"
     },
     "layout": {
         "routes": {
@@ -208,7 +216,11 @@
                 "title": "This week",
                 "subtitle": "What your server played this week, the weekly recap and 24/7."
             }
-        }
+        },
+        "skipToContent": "Skip to content",
+        "voteForPerks": "Vote for Lucky on top.gg to unlock perks",
+        "vote": "Vote",
+        "voteStreakTitle": "{{tier}}, {{streak}}-vote streak. Click to vote again."
     },
     "landing": {
         "meta": {
@@ -348,7 +360,8 @@
             "client_id_not_configured": "Authentication service is not properly configured. Please contact support.",
             "redirect_error": "Failed to redirect to authentication service. Please try again.",
             "generic": "An error occurred"
-        }
+        },
+        "legalLinks": "Legal links"
     },
     "support": {
         "title": "Report a problem",
@@ -418,7 +431,8 @@
         "bulkDeleteFailed": "Failed to delete {{count}} roles",
         "selectedCount": "{{count}} roles selected",
         "delete": "Delete",
-        "roles": "roles"
+        "roles": "roles",
+        "roleNamePlaceholder": "Role name"
     },
     "admin": {
         "adminPanel": "Admin Panel",
@@ -428,7 +442,13 @@
         "globalFeatureToggles": "Global Feature Toggles",
         "manageFeatureFlags": "Manage feature flags across all servers",
         "serverManagement": "Server Management",
-        "viewAndManageBotActivity": "View and manage bot activity across all servers"
+        "viewAndManageBotActivity": "View and manage bot activity across all servers",
+        "botServers": "Bot Servers",
+        "serverListLoadFailed": "Failed to load server list.",
+        "noServersFound": "No servers found. The bot may not be connected.",
+        "pageTitle": "Admin - Lucky",
+        "pageDescription": "Admin panel for Lucky bot: global feature management",
+        "retryLoadingFeatures": "Retry loading features"
     },
     "autoMessages": {
         "title": "Auto Messages",
@@ -512,7 +532,27 @@
         "setupAutoModeration": "Set up auto-moderation, filters, and moderation actions",
         "back": "Back",
         "pageTitle": "Configuration - Lucky",
-        "pageDescription": "Configure modules and commands for your Discord servers"
+        "pageDescription": "Configure modules and commands for your Discord servers",
+        "musicConfiguration": "Music Configuration",
+        "musicConfigurationDescription": "Configure music playback settings for your Discord bot",
+        "musicSaved": "Music configuration saved successfully!",
+        "musicSaveFailed": "Failed to save music configuration",
+        "volume": "Volume",
+        "volumeLevel": "Volume level",
+        "volumeHint": "Set the default volume level (1-200)",
+        "autoplay": "Autoplay",
+        "autoplayHint": "Automatically play next song in queue",
+        "toggleAutoplay": "Toggle autoplay",
+        "repeatMode": "Repeat Mode",
+        "selectRepeatMode": "Select repeat mode",
+        "repeatOff": "Off",
+        "repeatTrack": "Repeat Track",
+        "repeatQueue": "Repeat Queue",
+        "repeatModeHint": "Choose how music should repeat",
+        "shuffle": "Shuffle",
+        "shuffleHint": "Randomize playback order",
+        "toggleShuffle": "Toggle shuffle",
+        "saveConfiguration": "Save Configuration"
     },
     "dashboard": {
         "noServerSelected": "No Server Selected",
@@ -832,7 +872,60 @@
             "LASTFM_GENRE_FALLBACK": "Last.fm genre",
             "ARTIST_FALLBACK": "Same artist",
             "GENRE_TAG": "Genre tags"
-        }
+        },
+        "genrePreferencesTitle": "Autoplay Genre Preferences",
+        "genrePreferencesDescription": "Select genres to focus your autoplay recommendations on specific music styles. Leave empty for no genre filtering.",
+        "genresLoadFailed": "Failed to load autoplay genres",
+        "genresUpdateFailed": "Failed to update autoplay genres",
+        "genresUpdated": "Autoplay genres updated",
+        "genreNameRequired": "Please enter a genre name",
+        "genreAlreadyAdded": "Genre already added",
+        "genresMax": "Maximum {{max}} genres allowed",
+        "selectedGenres": "Selected Genres ({{current}}/{{max}})",
+        "removeGenre": "Remove {{genre}} genre",
+        "addGenre": "Add Genre",
+        "genrePlaceholder": "e.g., rock, pop, jazz...",
+        "add": "Add",
+        "suggestedGenres": "Suggested Genres",
+        "importPlaylist": "Import Playlist",
+        "playlistImported": "Playlist imported successfully",
+        "playlistImportFailed": "Failed to import playlist",
+        "pastePlaylistUrl": "Paste playlist URL...",
+        "playlistUrl": "Playlist URL",
+        "import": "Import",
+        "playbackControls": "Playback controls",
+        "previous": "Previous",
+        "skip": "Skip",
+        "stop": "Stop",
+        "repeatModeLabel": "Repeat mode: {{mode}}",
+        "repeatModes": {
+            "off": "off",
+            "track": "track",
+            "queue": "queue"
+        },
+        "volumeControl": "Volume control",
+        "mute": "Mute",
+        "unmute": "Unmute",
+        "trackMoved": "Track moved",
+        "trackRemoved": "Track removed",
+        "queueCleared": "Queue cleared",
+        "queueTrackCountOne": "({{count}} track)",
+        "queueTrackCountOther": "({{count}} tracks)",
+        "clear": "Clear",
+        "clearQueue": "Clear queue",
+        "queueEmptyTitle": "Queue is empty",
+        "queueEmptyDescription": "Search for a song or import a playlist to get started",
+        "musicQueue": "Music queue",
+        "showMoreTracksLabel": "Show more tracks ({{count}} remaining)",
+        "showMore": "Show {{count}} more",
+        "removeFromQueue": "Remove {{title}} from queue",
+        "searchAndPlay": "Search & Play",
+        "trackAddedToQueue": "Track added to queue",
+        "playFailed": "Failed to play track",
+        "searchForMusic": "Search for music",
+        "searchPlaceholder": "Song name, artist, or URL...",
+        "searchQuery": "Search query",
+        "importPlaylistLabel": "Import playlist"
     },
     "preferredArtists": {
         "noServerSelected": "No Server Selected",
@@ -857,7 +950,9 @@
         "savePreferences": "Save Preferences ({{count}})",
         "saving": "Saving...",
         "prefer": "Prefer",
-        "block": "Block"
+        "block": "Block",
+        "failedToLoadSuggestions": "Failed to load suggestions",
+        "tryAgain": "Try again"
     },
     "reactionRoles": {
         "title": "Title",
@@ -908,7 +1003,34 @@
         "createRoleGroupTitle": "Create a role group to manage styled roles",
         "addStyledRole": "Add styled role",
         "defaultRoleGroupName": "Role Group {{timestamp}}",
-        "createRoleGroupError": "Failed to create role group."
+        "createRoleGroupError": "Failed to create role group.",
+        "importTitle": "Import Reaction Roles",
+        "pasteJson": "Paste JSON",
+        "pasteJsonPlaceholder": "Paste JSON exported from the dashboard...",
+        "uploadFile": "Or upload a file",
+        "validationErrors": "Validation errors",
+        "importErrors": "Import errors",
+        "importItemError": "Item {{index}}: {{error}}",
+        "unknownError": "Unknown error",
+        "importCreating": "Creating {{current}}/{{total}}...",
+        "importCompletedWithErrors": "Completed with {{errors}} error(s). {{created}} created.",
+        "importSuccess": "Successfully created {{count}} message(s)!",
+        "loadOptionsFailed": "Failed to load channels/roles",
+        "previewAlt": "Preview",
+        "uploadImageFile": "Upload image file",
+        "clearFile": "Clear file",
+        "filePreviewAlt": "File preview",
+        "roleNumber": "Role {{number}}",
+        "remove": "Remove",
+        "pageTitle": "Reaction Roles",
+        "pageDescription": "Create Discord messages with button-based role assignment directly from the dashboard.",
+        "styles": {
+            "Primary": "Primary",
+            "Secondary": "Secondary",
+            "Success": "Success",
+            "Danger": "Danger",
+            "Link": "Link"
+        }
     },
     "serverLogs": {
         "title": "Server Logs",
@@ -1007,7 +1129,22 @@
         "noServersTitle": "No servers yet",
         "noServersDescription": "Join a Discord server and Lucky will appear here.",
         "loadErrorTitle": "Unable to load your servers",
-        "retry": "Retry"
+        "retry": "Retry",
+        "iconAlt": "{{name}} icon",
+        "botIsInstalled": "Bot is installed",
+        "botInstalled": "Bot installed",
+        "botNotInstalled": "Bot not installed",
+        "botActive": "Bot Active",
+        "noBot": "No Bot",
+        "membersLabel": "{{members}} members",
+        "manage": "Manage",
+        "manageGuild": "Manage {{name}}",
+        "loadingServers": "Loading servers",
+        "serverFilter": "Server filter",
+        "filterAll": "All Servers",
+        "filterWithBot": "With Bot",
+        "filterWithoutBot": "Without Bot",
+        "noServersMatchFilter": "No servers found matching the filter."
     },
     "spotify": {
         "eyebrow": "Music personalization",
@@ -1171,7 +1308,28 @@
         "saved": "Role group updated",
         "saveError": "Failed to save role group",
         "addRole": "Add styled role",
-        "cancelAddRole": "Cancel"
+        "cancelAddRole": "Cancel",
+        "previewFailed": "Failed to generate preview",
+        "addRoleFailed": "Failed to add role",
+        "addStyledRoleTitle": "Add Styled Role",
+        "roleName": "Role Name",
+        "roleNamePlaceholder": "e.g. Moderator",
+        "buttonLabelOptional": "Button Label (optional)",
+        "buttonLabelPlaceholder": "Defaults to role name",
+        "emojiOptional": "Emoji (optional)",
+        "colorOverrideOptional": "Color Override (optional)",
+        "colorOverridePlaceholder": "e.g. 0xFF0000",
+        "preview": "Preview",
+        "closePreview": "Close preview",
+        "buttonLabel": "Button Label",
+        "back": "Back",
+        "confirm": "Confirm",
+        "confirming": "Confirming…",
+        "roleAdded": "Role Added",
+        "role": "Role",
+        "button": "Button",
+        "partialSuccess": "Role added successfully. The Discord message will re-sync shortly.",
+        "addAnother": "Add Another"
     },
     "miniPlayer": {
         "label": "Player",
@@ -1236,5 +1394,51 @@
         "djHint": "Songs members asked for. Autoplay picks don't count.",
         "djEmpty": "Nobody queued a song yet this week.",
         "unknownMember": "A member"
+    },
+    "errorBoundary": {
+        "title": "Something went wrong",
+        "unexpectedError": "An unexpected error occurred",
+        "errorId": "Error ID:",
+        "reload": "Reload Page",
+        "report": "Report this problem"
+    },
+    "features": {
+        "enabledToast": "{{name}} enabled",
+        "disabledToast": "{{name}} disabled",
+        "updateFailed": "Failed to update {{name}}",
+        "globalFeature": "Global feature",
+        "perServerFeature": "Per-server feature",
+        "managed": "Managed",
+        "global": "Global",
+        "perServer": "Per-Server",
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "toggle": "Toggle {{name}}",
+        "loadErrorTitle": "Unable to load feature data",
+        "reauthenticate": "Re-authenticate",
+        "providerDatabase": "Database",
+        "providerEnvironment": "Environment",
+        "globalTogglesTitle": "Global Feature Toggles",
+        "adminOnly": "Admin Only",
+        "globalTogglesWritable": "Toggle features on or off globally. Changes take effect immediately for all servers.",
+        "globalTogglesReadOnly": "These toggles are managed externally and cannot be changed here.",
+        "pageTitle": "Features - Lucky",
+        "pageDescription": "View available bot features and their current status",
+        "heading": "Features",
+        "availableTitle": "Available Features",
+        "availableDescription": "Features currently available on this bot. Contact an admin if a feature you need is disabled."
+    },
+    "emojiPicker": {
+        "pick": "Pick emoji",
+        "tabEmoji": "Emoji",
+        "tabServer": "Server",
+        "noCustom": "No custom emojis found",
+        "categories": {
+            "Popular": "Popular",
+            "Smileys": "Smileys",
+            "Hands": "Hands",
+            "Objects": "Objects",
+            "Nature": "Nature"
+        }
     }
 }
