@@ -60,6 +60,8 @@
             "notInGuild": "Este comando só funciona dentro de um servidor.",
             "notInVoice": "Entre em um canal de voz primeiro.",
             "notInVoiceTitle": "Fora do canal de voz",
+            "notInVoiceJoinChannel": "Entre em {{channel}} (ou em qualquer canal de voz) e mande `{{command}}` de novo.",
+            "notInVoiceRetry": "Entre em um canal de voz e mande `{{command}}` de novo.",
             "notSameVoiceTitle": "Canal de voz errado",
             "notSameVoice": "Entre em {{channel}} para controlar a música.",
             "nothingPlaying": "Nada está tocando no momento.",
