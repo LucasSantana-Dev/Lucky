@@ -403,3 +403,376 @@ describe('ChannelPurgeScheduler.tick — purge branches', () => {
         await expect(runTick(makeClient(channel))).resolves.toBeUndefined()
     })
 })
+
+describe('ChannelPurgeScheduler.tick — what a purge does', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([])
+        channelCleanupServiceMock.markPurgeExecuted.mockResolvedValue(undefined)
+        channelCleanupServiceMock.recordPurgeFailure.mockResolvedValue({
+            enabled: true,
+            consecutiveFailures: 1,
+            lastError: null,
+        })
+        serverLogServiceMock.createLog.mockResolvedValue(undefined)
+    })
+
+    const cfg = {
+        id: 'p1',
+        guildId: GUILD,
+        channelId: CHANNEL,
+        mode: 'purge_interval',
+        intervalMinutes: 60,
+        ttlSeconds: null,
+    }
+
+    const fullPage = () =>
+        new Collection<string, any>(
+            Array.from({ length: 100 }, (_, i) => [
+                String(i),
+                msg(String(i), 1000),
+            ]),
+        )
+
+    it('fetches pages of 100 and bulk-deletes them skipping old messages', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        const page = new Collection([['m1', msg('m1', 1000)]])
+        const bulkDelete = jest.fn().mockResolvedValue({ size: 1 })
+        const channel = makeChannel(page, bulkDelete)
+
+        await runTick(makeClient(channel))
+
+        expect(channel.messages.fetch).toHaveBeenCalledWith({ limit: 100 })
+        expect(bulkDelete).toHaveBeenCalledWith(page, true)
+    })
+
+    it('audit-logs the total deleted across pages', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        const fetch = jest
+            .fn()
+            .mockResolvedValueOnce(fullPage())
+            .mockResolvedValueOnce(new Collection([['x', msg('x', 1000)]]))
+        const bulkDelete = jest
+            .fn()
+            .mockResolvedValueOnce({ size: 100 })
+            .mockResolvedValueOnce({ size: 1 })
+        const channel = {
+            isTextBased: () => true,
+            guild: { id: GUILD },
+            messages: { fetch },
+            bulkDelete,
+        }
+
+        await runTick(makeClient(channel))
+
+        expect(serverLogServiceMock.createLog).toHaveBeenCalledWith(
+            GUILD,
+            'mod_action',
+            'Channel purge executed',
+            { deletedMessages: 101, configId: 'p1' },
+            { channelId: CHANNEL },
+        )
+    })
+
+    it('stops after 5 full pages in one tick', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        const fetch = jest.fn().mockImplementation(async () => fullPage())
+        const bulkDelete = jest.fn().mockResolvedValue({ size: 100 })
+        const channel = {
+            isTextBased: () => true,
+            guild: { id: GUILD },
+            messages: { fetch },
+            bulkDelete,
+        }
+
+        await runTick(makeClient(channel))
+
+        expect(bulkDelete).toHaveBeenCalledTimes(5)
+        expect(serverLogServiceMock.createLog).toHaveBeenCalledWith(
+            GUILD,
+            'mod_action',
+            'Channel purge executed',
+            { deletedMessages: 500, configId: 'p1' },
+            { channelId: CHANNEL },
+        )
+    })
+
+    it('stops at the first failing page and keeps what it already deleted out of the retry', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        const fetch = jest.fn().mockImplementation(async () => fullPage())
+        const bulkDelete = jest
+            .fn()
+            .mockResolvedValueOnce({ size: 100 })
+            .mockRejectedValueOnce(new Error('rate limited'))
+        const channel = {
+            isTextBased: () => true,
+            guild: { id: GUILD },
+            messages: { fetch },
+            bulkDelete,
+        }
+
+        await runTick(makeClient(channel))
+
+        expect(bulkDelete).toHaveBeenCalledTimes(2)
+        expect(errorLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: { channelId: CHANNEL, guildId: GUILD, attempt: 2 },
+            }),
+        )
+        expect(
+            channelCleanupServiceMock.recordPurgeFailure,
+        ).toHaveBeenCalledWith('p1', 'rate limited')
+        expect(
+            channelCleanupServiceMock.markPurgeExecuted,
+        ).not.toHaveBeenCalled()
+    })
+
+    it('records a non-Error rejection as its string form', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        const bulkDelete = jest.fn().mockRejectedValue('50013')
+        const channel = makeChannel(
+            new Collection([['m1', msg('m1', 1000)]]),
+            bulkDelete,
+        )
+
+        await runTick(makeClient(channel))
+
+        expect(
+            channelCleanupServiceMock.recordPurgeFailure,
+        ).toHaveBeenCalledWith('p1', '50013')
+    })
+
+    it('skips a channel that is not text-based', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        const channel = {
+            ...makeChannel(new Collection(), jest.fn()),
+            isTextBased: () => false,
+        }
+
+        await runTick(makeClient(channel))
+
+        expect(channel.messages.fetch).not.toHaveBeenCalled()
+        expect(
+            channelCleanupServiceMock.markPurgeExecuted,
+        ).not.toHaveBeenCalled()
+    })
+
+    it('skips a channel with no guild', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        const { guild: _guild, ...dm } = makeChannel(
+            new Collection(),
+            jest.fn(),
+        )
+
+        await runTick(makeClient(dm))
+
+        expect(dm.messages.fetch).not.toHaveBeenCalled()
+    })
+
+    it('treats a channel fetch rejection as a missing channel', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        const client = {
+            channels: {
+                fetch: jest
+                    .fn()
+                    .mockRejectedValue(new Error('Unknown Channel')),
+            },
+        }
+
+        await runTick(client)
+
+        expect(client.channels.fetch).toHaveBeenCalledWith(CHANNEL)
+        expect(
+            channelCleanupServiceMock.markPurgeExecuted,
+        ).not.toHaveBeenCalled()
+        expect(errorLog).not.toHaveBeenCalled()
+    })
+
+    it('still marks the purge executed when the audit log fails', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        serverLogServiceMock.createLog.mockRejectedValue(new Error('db down'))
+        const channel = makeChannel(
+            new Collection([['m1', msg('m1', 1000)]]),
+            jest.fn().mockResolvedValue({ size: 1 }),
+        )
+
+        await runTick(makeClient(channel))
+
+        expect(
+            channelCleanupServiceMock.markPurgeExecuted,
+        ).toHaveBeenCalledWith('p1')
+        expect(errorLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Failed to log channel purge audit entry',
+            }),
+        )
+    })
+
+    it('keeps purging the next config after one fails', async () => {
+        const other = { ...cfg, id: 'p2', channelId: 'c2' }
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([
+            cfg,
+            other,
+        ])
+        channelCleanupServiceMock.markPurgeExecuted
+            .mockRejectedValueOnce(new Error('db down'))
+            .mockResolvedValueOnce(undefined)
+        const channel = makeChannel(
+            new Collection([['m1', msg('m1', 1000)]]),
+            jest.fn().mockResolvedValue({ size: 1 }),
+        )
+
+        await runTick(makeClient(channel))
+
+        expect(
+            channelCleanupServiceMock.markPurgeExecuted,
+        ).toHaveBeenNthCalledWith(2, 'p2')
+    })
+})
+
+describe('ChannelPurgeScheduler — tick scheduling', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        jest.useFakeTimers()
+    })
+
+    afterEach(() => jest.useRealTimers())
+
+    it('runs a tick right away on start()', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([])
+        const scheduler = new ChannelPurgeScheduler({ tickIntervalMs: 60000 })
+
+        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        await jest.advanceTimersByTimeAsync(0)
+        scheduler.stop()
+
+        expect(
+            channelCleanupServiceMock.getPurgeConfigsDue,
+        ).toHaveBeenCalledTimes(1)
+    })
+
+    it('skips a tick while the previous one is still running', async () => {
+        let release: (v: unknown[]) => void = () => undefined
+        channelCleanupServiceMock.getPurgeConfigsDue.mockImplementation(
+            () => new Promise((resolve) => (release = resolve)),
+        )
+        const scheduler = new ChannelPurgeScheduler({ tickIntervalMs: 1000 })
+
+        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        await jest.advanceTimersByTimeAsync(3000)
+        expect(
+            channelCleanupServiceMock.getPurgeConfigsDue,
+        ).toHaveBeenCalledTimes(1)
+
+        release([])
+        await jest.advanceTimersByTimeAsync(1000)
+        scheduler.stop()
+        expect(
+            channelCleanupServiceMock.getPurgeConfigsDue,
+        ).toHaveBeenCalledTimes(2)
+    })
+
+    it('logs a failed tick and runs the next one', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue
+            .mockRejectedValueOnce(new Error('db down'))
+            .mockResolvedValue([])
+        const scheduler = new ChannelPurgeScheduler({ tickIntervalMs: 1000 })
+
+        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        await jest.advanceTimersByTimeAsync(1000)
+        scheduler.stop()
+
+        expect(errorLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Error in channel purge scheduler tick',
+            }),
+        )
+        expect(
+            channelCleanupServiceMock.getPurgeConfigsDue,
+        ).toHaveBeenCalledTimes(2)
+    })
+
+    it('does nothing when ticked before start()', async () => {
+        const scheduler = new ChannelPurgeScheduler()
+        await (scheduler as unknown as { tick: () => Promise<void> }).tick()
+        expect(
+            channelCleanupServiceMock.getPurgeConfigsDue,
+        ).not.toHaveBeenCalled()
+    })
+})
+
+describe('ChannelPurgeScheduler.tick — failure signals', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        channelCleanupServiceMock.markPurgeExecuted.mockResolvedValue(undefined)
+        serverLogServiceMock.createLog.mockResolvedValue(undefined)
+    })
+
+    const cfg = {
+        id: 'p1',
+        guildId: GUILD,
+        channelId: CHANNEL,
+        mode: 'purge_interval',
+        intervalMinutes: 60,
+        ttlSeconds: null,
+    }
+
+    const failingChannel = () =>
+        makeChannel(
+            new Collection([['m1', msg('m1', 1000)]]),
+            jest.fn().mockRejectedValue(new Error('missing ManageMessages')),
+        )
+
+    it('skips a channel whose guild is null without raising', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        const channel = {
+            ...makeChannel(new Collection(), jest.fn()),
+            guild: null,
+        }
+
+        await runTick(makeClient(channel))
+
+        expect(channel.messages.fetch).not.toHaveBeenCalled()
+        expect(errorLog).not.toHaveBeenCalled()
+    })
+
+    it('logs when recording the failure itself fails', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        channelCleanupServiceMock.recordPurgeFailure.mockRejectedValue(
+            new Error('db down'),
+        )
+
+        await runTick(makeClient(failingChannel()))
+
+        expect(errorLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Failed to record channel purge failure',
+                data: { channelId: CHANNEL, guildId: GUILD },
+            }),
+        )
+    })
+
+    it('logs when the auto-disable audit entry cannot be written', async () => {
+        channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([cfg])
+        channelCleanupServiceMock.recordPurgeFailure.mockResolvedValue({
+            enabled: false,
+            consecutiveFailures: 5,
+            lastError: 'missing ManageMessages',
+        })
+        serverLogServiceMock.createLog.mockRejectedValue(new Error('db down'))
+
+        await runTick(makeClient(failingChannel()))
+
+        expect(errorLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Channel purge auto-disabled after repeated failures',
+                data: expect.objectContaining({ consecutiveFailures: 5 }),
+            }),
+        )
+        expect(errorLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Failed to log channel purge auto-disable audit entry',
+            }),
+        )
+    })
+})
