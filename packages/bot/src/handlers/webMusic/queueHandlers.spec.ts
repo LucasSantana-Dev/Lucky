@@ -21,6 +21,15 @@ jest.mock('./mappers', () => ({
     buildQueueState: (...args: unknown[]) => buildQueueStateMock(...args),
 }))
 
+jest.mock('@lucky/shared/utils', () => ({ warnLog: jest.fn() }))
+jest.mock('@lucky/shared/config', () => ({
+    ENVIRONMENT_CONFIG: { PLAYER: { CONNECTION_TIMEOUT: 1000 } },
+}))
+
+jest.mock('../../services/musicManagement/queueLeaveOptions', () => ({
+    queueLeaveOptionsFor: jest.fn(async () => ({})),
+}))
+
 jest.mock('../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
 }))
@@ -61,7 +70,7 @@ const missCases: QueueHandlerCase[] = [
         name: 'handleImportPlaylist',
         run: handleImportPlaylist,
         data: { url: 'https://youtube.com/watch?v=123' },
-        expectedError: 'No active queue. Start playing from Discord first.',
+        expectedError: 'Join a voice channel in Discord, then try again.',
     },
 ]
 
@@ -77,7 +86,13 @@ function createCommand(data: Record<string, unknown>): QueueHandlerCommand {
 }
 
 function createClient(): QueueHandlerClient {
+    const guild = {
+        id: 'guild-1',
+        voiceStates: { cache: { get: () => undefined } },
+        channels: { cache: { get: () => undefined } },
+    }
     return {
+        guilds: { cache: { get: () => guild } },
         player: {
             search: jest.fn(),
         },

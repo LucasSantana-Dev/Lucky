@@ -7,6 +7,7 @@ import {
 import { buildQueueState } from './mappers'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
+import { ensureDashboardQueue } from './dashboardQueue'
 
 type Result = MusicCommandResult
 
@@ -90,13 +91,11 @@ export async function handleImportPlaylist(
     const url = cmd.data?.url as string
     if (!url) return fail(cmd.id, cmd.guildId, 'No URL provided')
 
-    const queue = resolveGuildQueue(client, cmd.guildId).queue
-    if (!queue)
-        return fail(
-            cmd.id,
-            cmd.guildId,
-            'No active queue. Start playing from Discord first.',
-        )
+    const guild = client.guilds.cache.get(cmd.guildId)
+    if (!guild) return fail(cmd.id, cmd.guildId, 'Guild not found')
+    const joined = await ensureDashboardQueue(client, guild, cmd)
+    if ('error' in joined) return fail(cmd.id, cmd.guildId, joined.error)
+    const { queue } = joined
 
     const result = await client.player.search(url, { requestedBy: undefined })
     if (!result?.tracks.length)

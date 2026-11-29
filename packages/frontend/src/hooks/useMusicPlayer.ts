@@ -7,7 +7,7 @@ import {
 } from 'react'
 import { api } from '@/services/api'
 import { useMusicCommands, type MusicActionKey } from './useMusicCommands'
-import type { QueueState } from '@/types'
+import type { MusicCommandResult, QueueState } from '@/types'
 
 export type { MusicActionKey }
 
@@ -212,13 +212,23 @@ export function useMusicPlayer(guildId: string | undefined) {
             setIsLoading(true)
             if (actionKey) setPendingAction(actionKey)
             setError(null)
+            let succeeded = false
 
             if (optimistic) {
                 setState((prev) => ({ ...prev, ...optimistic }))
             }
 
             try {
-                await action()
+                const response = await action()
+                // The API answers 200 with success: false when the bot
+                // refused the command (no voice channel, no results...).
+                const result = (
+                    response as { data?: Partial<MusicCommandResult> } | null
+                )?.data
+                if (result?.success === false) {
+                    throw new Error(result.error ?? 'Command failed')
+                }
+                succeeded = true
             } catch (err) {
                 if (!isLiveCommand()) return
 
@@ -270,6 +280,7 @@ export function useMusicPlayer(guildId: string | undefined) {
                     setPendingAction(pendingCommand?.actionKey ?? null)
                 }
             }
+            return succeeded
         },
         [guildId, applyState],
     )

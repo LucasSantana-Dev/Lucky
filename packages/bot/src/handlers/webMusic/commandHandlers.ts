@@ -9,6 +9,7 @@ import {
 import { buildQueueState, repeatModeToEnum } from './mappers'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { setReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
+import { ensureDashboardQueue } from './dashboardQueue'
 import { resumeAutoplay } from '../player/autoplayFailureStreak'
 import {
     SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS,
@@ -113,13 +114,9 @@ export async function handlePlay(
     if (!tracks.length)
         return fail(cmd.id, cmd.guildId, new AsmrBlockedError().message)
 
-    const queue = getQueue(client, cmd.guildId)
-    if (!queue)
-        return fail(
-            cmd.id,
-            cmd.guildId,
-            'No active queue. Start playing from Discord first.',
-        )
+    const joined = await ensureDashboardQueue(client, guild, cmd)
+    if ('error' in joined) return fail(cmd.id, cmd.guildId, joined.error)
+    const { queue } = joined
 
     setReplenishSuppressed(cmd.guildId, 0)
     for (const track of tracks) queue.addTrack(track)

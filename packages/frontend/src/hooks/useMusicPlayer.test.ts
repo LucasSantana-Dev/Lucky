@@ -642,4 +642,32 @@ describe('useMusicPlayer', () => {
             'volume: command failed. Queue refresh failed: refresh unavailable',
         )
     })
+
+    test('treats a success: false answer as a failed command', async () => {
+        const { sse } = makeMockSSE()
+        mockCreateSSEConnection.mockReturnValue(sse)
+        mockGetState.mockResolvedValue({ data: makeState('guild-1') })
+
+        const { result } = renderHook(() => useMusicPlayer('guild-1'))
+        await waitFor(() =>
+            expect(result.current.lastStateUpdate).toEqual(expect.any(Number)),
+        )
+
+        let refused: boolean | undefined
+        let accepted: boolean | undefined
+        await act(async () => {
+            refused = await sendCommand(async () => ({
+                data: { success: false, error: 'Join a voice channel' },
+            }))
+        })
+        expect(refused).toBe(false)
+        expect(result.current.error).toContain('Join a voice channel')
+
+        await act(async () => {
+            accepted = await sendCommand(async () => ({
+                data: { success: true },
+            }))
+        })
+        expect(accepted).toBe(true)
+    })
 })

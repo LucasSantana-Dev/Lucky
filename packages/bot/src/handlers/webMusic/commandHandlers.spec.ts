@@ -67,6 +67,14 @@ jest.mock('./mappers', () => ({
     repeatModeToEnum: jest.fn(() => 0),
 }))
 
+jest.mock('@lucky/shared/config', () => ({
+    ENVIRONMENT_CONFIG: { PLAYER: { CONNECTION_TIMEOUT: 1000 } },
+}))
+
+jest.mock('../../services/musicManagement/queueLeaveOptions', () => ({
+    queueLeaveOptionsFor: jest.fn(async () => ({})),
+}))
+
 jest.mock('../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
 }))
