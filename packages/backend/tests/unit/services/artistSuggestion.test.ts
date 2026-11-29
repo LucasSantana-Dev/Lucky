@@ -1,6 +1,9 @@
 import { describe, test, expect, beforeEach, jest } from '@jest/globals'
 import type { SpotifyArtist } from '@lucky/shared/utils'
-import { ArtistSuggestionService } from '../../../src/services/artistSuggestion'
+import {
+    ArtistSuggestionService,
+    pickPopularResults,
+} from '../../../src/services/artistSuggestion'
 import { AppError } from '../../../src/errors/AppError'
 import {
     isSpotifyAuthConfigured,
@@ -152,6 +155,70 @@ describe('ArtistSuggestionService', () => {
             const suggestions = await service.getSuggestions('user_123')
 
             expect(suggestions.length).toBeLessThanOrEqual(10)
+        })
+    })
+
+    describe('photos and look-alikes', () => {
+        const artist = (
+            name: string,
+            popularity: number,
+            imageUrl: string | null = 'https://i.scdn.co/x.jpg',
+        ): SpotifyArtist => ({
+            id: name,
+            name,
+            imageUrl,
+            popularity,
+            genres: [],
+        })
+
+        test('popular search keeps the artist and well-known acts only', () => {
+            const kept = pickPopularResults('Taylor Swift', [
+                artist('Taylor Swift', 100),
+                artist('Taylor Swift Piano Covers', 20),
+                artist('Bella Taylor', 12),
+                artist('Sabrina Carpenter', 90),
+                artist('Kendrick', 60, null),
+            ]).map((a) => a.name)
+
+            expect(kept).toEqual(['Taylor Swift', 'Sabrina Carpenter'])
+        })
+
+        test('fills the photo of a preference saved without one', async () => {
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token')
+            mockPrisma.userArtistPreference.findMany.mockResolvedValue([
+                {
+                    spotifyId: null,
+                    artistKey: 'marilia mendonca',
+                    artistName: 'marilia mendonça',
+                    imageUrl: null,
+                },
+            ])
+            jest.mocked(
+                spotifyLinkService.getValidAccessToken,
+            ).mockResolvedValue(null)
+            const { searchSpotifyArtists } = await import('@lucky/shared/utils')
+            const search = jest.mocked(searchSpotifyArtists)
+            search.mockImplementation(async (_token, query) =>
+                query === 'marilia mendonça'
+                    ? [
+                          artist('Marília Mendonça Tributo', 10, 'https://bad'),
+                          artist('Marília Mendonça', 80, 'https://good'),
+                      ]
+                    : [],
+            )
+
+            const first = await service.getSuggestions('user_123')
+            expect(first[0].imageUrl).toBe('https://good')
+
+            const lookups = search.mock.calls.filter(
+                ([, q]) => q === 'marilia mendonça',
+            ).length
+            await service.getSuggestions('user_123')
+            expect(
+                search.mock.calls.filter(([, q]) => q === 'marilia mendonça')
+                    .length,
+            ).toBe(lookups)
         })
     })
 
