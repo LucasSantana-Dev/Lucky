@@ -821,7 +821,18 @@
         "autoplayLoadFailed": "Failed to load autoplay acceptance data.",
         "noAutoplayHistoryTitle": "No autoplay history yet",
         "noAutoplayHistoryDescription": "No recommendations were recorded for this server in the last {{days}} days.",
-        "autoplayOverallSummary": "{{accepted}} of {{total}} picks accepted overall ({{rate}}) in the last {{days}} days."
+        "autoplayOverallSummary": "{{accepted}} of {{total}} picks accepted overall ({{rate}}) in the last {{days}} days.",
+        "autoplaySources": {
+            "SPOTIFY_REC": "Spotify recommendations",
+            "SPOTIFY_TASTE": "Spotify taste",
+            "SEED_SIMILAR": "Similar to the current track",
+            "LASTFM_LOVED": "Last.fm loved tracks",
+            "LASTFM_PROFILE": "Last.fm profile",
+            "LASTFM_SIMILAR": "Last.fm similar tracks",
+            "LASTFM_GENRE_FALLBACK": "Last.fm genre",
+            "ARTIST_FALLBACK": "Same artist",
+            "GENRE_TAG": "Genre tags"
+        }
     },
     "preferredArtists": {
         "noServerSelected": "No Server Selected",

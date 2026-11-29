@@ -1,5 +1,11 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { cn, formatDate, timeAgo } from './utils'
+import {
+    capitalizeWords,
+    cn,
+    formatDate,
+    timeAgo,
+    titleCaseWords,
+} from './utils'
 
 describe('cn', () => {
     test('joins truthy class names and drops falsy ones', () => {
@@ -54,5 +60,30 @@ describe('timeAgo', () => {
         expect(timeAgo(ago(30 * 86_400_000))).toBe(
             formatDate(ago(30 * 86_400_000)),
         )
+    })
+})
+
+describe('titleCaseWords', () => {
+    test.each([
+        ['rock', 'Rock'],
+        ['hip-hop', 'Hip-Hop'],
+        ['r&b', 'R&B'],
+        ['edm', 'EDM'],
+        ['classic rock', 'Classic Rock'],
+        ['SEED_SIMILAR', 'Seed Similar'],
+    ])('%s becomes %s', (input, expected) => {
+        expect(titleCaseWords(input)).toBe(expected)
+    })
+})
+
+describe('capitalizeWords', () => {
+    test.each([
+        ['marilia mendonça', 'Marilia Mendonça'],
+        ['Sabrina carpenters', 'Sabrina Carpenters'],
+        ['SZA', 'SZA'],
+        ['McCartney', 'McCartney'],
+        ['Tyler, The Creator', 'Tyler, The Creator'],
+    ])('%s becomes %s', (input, expected) => {
+        expect(capitalizeWords(input)).toBe(expected)
     })
 })
