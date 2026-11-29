@@ -1,5 +1,11 @@
 import type { CustomClient } from '../../types'
 
+const registerNowPlayingMessageMock = jest.fn()
+jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
+    registerNowPlayingMessage: (...a: unknown[]) =>
+        registerNowPlayingMessageMock(...a),
+}))
+
 jest.mock('@lucky/shared/config', () => ({
     ENVIRONMENT_CONFIG: { MUSIC: { SESSION_RESTORE_ENABLED: true } },
 }))
@@ -74,8 +80,20 @@ function clientWith(
             return { size: humans.length }
         },
     }
-    const channel = { isVoiceBased: () => channelVoice, members }
-    const guild = { channels: { cache: { get: () => channel } } }
+    const channel = {
+        id: 'vc-1',
+        isVoiceBased: () => channelVoice,
+        isTextBased: () => true,
+        members,
+    }
+    const textChannel = { id: 'text-1', isTextBased: () => true }
+    const guild = {
+        channels: {
+            cache: {
+                get: (id: string) => (id === 'text-1' ? textChannel : channel),
+            },
+        },
+    }
     const queue = { connection: null, connect: jest.fn(async () => undefined) }
     return {
         guilds: {
@@ -122,6 +140,46 @@ describe('restoreSessionsOnStartup', () => {
 
         await restoreSessionsOnStartup(clientWith('g1'))
         expect(restoreSnapshotMock).toHaveBeenCalledTimes(1)
+    })
+
+    // A restored queue with no text channel played on without a panel while
+    // the panel from before the restart stayed frozen on the old song.
+    it('brings the panel back to its old chat and takes over the old message', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 60_000,
+            voiceChannelId: 'vc-1',
+            currentTrack: {
+                panelChannelId: 'text-1',
+                panelMessageId: 'msg-1',
+            },
+        })
+        const client = clientWith('g1')
+
+        await restoreSessionsOnStartup(client)
+
+        const create = client.player.nodes.create as jest.Mock
+        expect(create.mock.calls[0][1].metadata.channel.id).toBe('text-1')
+        expect(registerNowPlayingMessageMock).toHaveBeenCalledWith(
+            'g1',
+            'msg-1',
+            'text-1',
+        )
+    })
+
+    it("falls back to the voice channel's chat for older snapshots", async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 60_000,
+            voiceChannelId: 'vc-1',
+        })
+        const client = clientWith('g1')
+
+        await restoreSessionsOnStartup(client)
+
+        const create = client.player.nodes.create as jest.Mock
+        expect(create.mock.calls[0][1].metadata.channel.id).toBe('vc-1')
+        expect(registerNowPlayingMessageMock).not.toHaveBeenCalled()
     })
 
     // #3061: the restored queue kept repeat mode OFF, so autoplay never ran

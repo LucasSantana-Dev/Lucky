@@ -82,8 +82,14 @@ const getSongInfoMessageMock = jest.fn<
     { messageId: string; channelId: string } | undefined,
     [guildId: string]
 >()
+const refreshNowPlayingPanelMock = jest.fn(async (_queue: unknown) => true)
+const scheduleNowPlayingRefreshMock = jest.fn()
 jest.mock('./player/nowPlayingDisplay', () => ({
     getSongInfoMessage: (guildId: string) => getSongInfoMessageMock(guildId),
+    refreshNowPlayingPanel: (queue: unknown) =>
+        refreshNowPlayingPanelMock(queue),
+    scheduleNowPlayingRefresh: (queue: unknown) =>
+        scheduleNowPlayingRefreshMock(queue),
 }))
 
 jest.mock('../i18n/translatorForInteraction', () => ({
@@ -529,6 +535,64 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
         expect(refreshMusicComponentsMock).toHaveBeenCalledWith(rows, queue)
         expect(interaction.editReply).toHaveBeenCalledWith({
             components: ['refreshed-row'],
+        })
+    })
+
+    it('redraws the whole panel when the click came from it', async () => {
+        const queue = createQueue({
+            guild: { id: 'guild-1' },
+            currentTrack: null,
+            node: {
+                isPaused: jest.fn().mockReturnValue(false),
+                pause: jest.fn(),
+                resume: jest.fn(),
+            },
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        getSongInfoMessageMock.mockReturnValue({
+            messageId: 'panel-1',
+            channelId: 'c1',
+        })
+        const interaction = {
+            ...createInteraction(MUSIC_BUTTON_IDS.PAUSE_RESUME),
+            message: { id: 'panel-1', components: [] },
+        }
+
+        try {
+            await handleMusicButtonInteraction(asButtonInteraction(interaction))
+        } finally {
+            getSongInfoMessageMock.mockReturnValue(undefined)
+        }
+
+        expect(queue.node.pause).toHaveBeenCalled()
+        expect(refreshNowPlayingPanelMock).toHaveBeenCalledWith(queue)
+        expect(interaction.editReply).not.toHaveBeenCalled()
+    })
+
+    it('Queue opens the queue for the clicker only', async () => {
+        const queue = createQueue({ guild: { id: 'guild-1' } })
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        const { createQueueEmbed } = jest.requireMock(
+            '../functions/music/commands/queue/queueEmbed',
+        ) as { createQueueEmbed: jest.Mock }
+        createQueueEmbed.mockResolvedValue({
+            embed: { title: 'queue' },
+            components: ['pages'],
+        })
+        const interaction = createInteraction(MUSIC_BUTTON_IDS.QUEUE)
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(createQueueEmbed).toHaveBeenCalledWith(
+            queue,
+            undefined,
+            0,
+            expect.anything(),
+        )
+        expect(interaction.followUp).toHaveBeenCalledWith({
+            embeds: [{ title: 'queue' }],
+            components: ['pages'],
+            ephemeral: true,
         })
     })
 

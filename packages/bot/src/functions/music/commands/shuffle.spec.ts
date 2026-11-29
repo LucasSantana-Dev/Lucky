@@ -1,3 +1,7 @@
+jest.mock('../../../handlers/player/nowPlayingDisplay', () => ({
+    scheduleNowPlayingRefresh: jest.fn(),
+}))
+
 jest.mock('../../../utils/general/interactionReply', () => ({
     interactionReply: jest.fn(),
 }))

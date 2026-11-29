@@ -1,6 +1,14 @@
 import type { Client, Message } from 'discord.js'
 import { Events } from 'discord.js'
 
+jest.mock('../../services/musicManagement/queueResolver', () => ({
+    resolveGuildQueue: jest.fn(() => ({ queue: null })),
+}))
+
+jest.mock('../player/nowPlayingDisplay', () => ({
+    notePanelChannelMessage: jest.fn(),
+}))
+
 jest.mock('@lucky/shared/services', () => ({
     featureToggleService: {
         isEnabled: jest.fn(),

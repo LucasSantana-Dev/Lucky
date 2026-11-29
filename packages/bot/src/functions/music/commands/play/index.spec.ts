@@ -65,12 +65,17 @@ const registerNowPlayingMessageMock = jest.fn<
     [guildId: string, messageId: string, channelId: string]
 >()
 
+const isNowPlayingPanelRenderedMock = jest.fn(
+    (_guildId: string, _messageId: string) => false,
+)
 jest.mock('../../../../handlers/player/nowPlayingDisplay', () => ({
     registerNowPlayingMessage: (
         guildId: string,
         messageId: string,
         channelId: string,
     ) => registerNowPlayingMessageMock(guildId, messageId, channelId),
+    isNowPlayingPanelRendered: (guildId: string, messageId: string) =>
+        isNowPlayingPanelRenderedMock(guildId, messageId),
 }))
 
 jest.mock('discord-player', () => ({
@@ -1030,6 +1035,28 @@ describe('play command: early reply and start failure (#2741)', () => {
         resolveGuildQueueMock.mockReturnValue({ queue: null })
         interactionReplyMock.mockResolvedValue(undefined)
         buildPlayResponseEmbedMock.mockReturnValue({ title: 'embed' })
+    })
+
+    // The reply doubles as the panel: once playerStart drew it there, the
+    // "now playing" reply must not paint over the live panel.
+    it('leaves the reply alone once the panel took it over', async () => {
+        const interaction = createInteraction('guild-1')
+        isNowPlayingPanelRenderedMock.mockReturnValue(true)
+        const client = createClient(
+            async (_channel: unknown, _query: unknown, opts: unknown) => {
+                await afterSearchOf(opts)(searchResult)
+                return { track, searchResult }
+            },
+        )
+
+        try {
+            await playCommand.execute({ client, interaction } as any)
+        } finally {
+            isNowPlayingPanelRenderedMock.mockReturnValue(false)
+        }
+
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+        expect(interaction.editReply).not.toHaveBeenCalled()
     })
 
     it('replies right after the search, before play() resolves', async () => {

@@ -9,6 +9,7 @@ import {
     requireSameVoiceChannel,
 } from '../../../utils/command/commandValidations'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
+import { scheduleNowPlayingRefresh } from '../../../handlers/player/nowPlayingDisplay'
 import { resumeAutoplay } from '../../../handlers/player/autoplayFailureStreak'
 
 const REPEAT_MODES: Record<
@@ -67,6 +68,7 @@ export default new Command({
 
         queue?.setRepeatMode(repeatMode)
         if (repeatMode === QueueRepeatMode.AUTOPLAY) resumeAutoplay(guildId)
+        if (queue) scheduleNowPlayingRefresh(queue)
 
         await interactionReply({
             interaction,

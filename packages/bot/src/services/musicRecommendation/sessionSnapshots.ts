@@ -11,6 +11,7 @@ import {
     warnLog,
 } from '@lucky/shared/utils'
 import type { Prisma } from '@lucky/shared/utils'
+import { getSongInfoMessage } from '../../handlers/player/nowPlayingDisplay'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { trackSource } from '../../utils/music/trackFields'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
@@ -45,6 +46,11 @@ export type SnapshotTrack = {
     positionMs?: number
     durationMs?: number
     paused?: boolean
+    // Current track only: where the now-playing panel lived, so a restart
+    // brings the panel back to the same chat and takes over the old message
+    // instead of leaving it frozen on the song from before the restart.
+    panelChannelId?: string
+    panelMessageId?: string
 }
 
 export type QueueSessionSnapshot = {
@@ -169,6 +175,22 @@ export function toSnapshotTrack(track: Track): SnapshotTrack {
     }
 }
 
+/** Where the now-playing panel is, for {@link SnapshotTrack.panelChannelId}. */
+function panelLocation(
+    queue: GuildQueue,
+): Pick<SnapshotTrack, 'panelChannelId' | 'panelMessageId'> {
+    const panel = getSongInfoMessage(queue.guild.id)
+    if (panel) {
+        return {
+            panelChannelId: panel.channelId,
+            panelMessageId: panel.messageId,
+        }
+    }
+    const channelId = (queue.metadata as { channel?: { id?: string } } | null)
+        ?.channel?.id
+    return channelId ? { panelChannelId: channelId } : {}
+}
+
 /** Position, length and paused state of the playing track, when the node knows them. */
 function playbackState(
     queue: GuildQueue,
@@ -287,6 +309,7 @@ export class MusicSessionSnapshotService {
                 ? {
                       ...toSnapshotTrack(currentTrack as Track),
                       ...playbackState(queue, currentTrack as Track),
+                      ...panelLocation(queue),
                   }
                 : null
             const sessionSnapshotId = randomUUID()

@@ -76,6 +76,7 @@ jest.mock('../../utils/music/duplicateDetection', () => ({
 jest.mock('./nowPlayingDisplay', () => ({
     sendNowPlayingEmbed: (...args: unknown[]) =>
         sendNowPlayingEmbedMock(...args),
+    scheduleNowPlayingRefresh: jest.fn(),
 }))
 
 jest.mock('./lastfmScrobbler', () => ({

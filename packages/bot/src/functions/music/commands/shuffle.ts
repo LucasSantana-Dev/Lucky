@@ -15,6 +15,7 @@ import type { CommandExecuteParams } from '../../../types/CommandData'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { smartShuffle } from '../../../utils/music/queue/smartShuffle'
 import { parseIntEnv } from '@lucky/shared/utils/env'
+import { scheduleNowPlayingRefresh } from '../../../handlers/player/nowPlayingDisplay'
 import { assertDefined } from '@lucky/shared/utils/guards'
 
 const STREAK_LIMIT = parseIntEnv('SMART_SHUFFLE_STREAK_LIMIT', 2)
@@ -100,5 +101,6 @@ export default new Command({
                 },
             })
         }
+        if (queue) scheduleNowPlayingRefresh(queue)
     },
 })
