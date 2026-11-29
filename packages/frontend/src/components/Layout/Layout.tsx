@@ -1,4 +1,10 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef } from 'react'
+import {
+    type MouseEvent,
+    type ReactNode,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+} from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Sidebar from './Sidebar'
@@ -19,6 +25,8 @@ interface LayoutProps {
 
 interface RouteCopy {
     title: string
+    /** Browser tab title for the route. */
+    documentTitle: string
 }
 
 const ROUTE_KEYS: Record<string, string> = {
@@ -58,8 +66,10 @@ function useRouteCopy(pathname: string): RouteCopy {
         key = ROUTE_KEYS[pathname] ?? 'fallback'
     }
 
+    const title = t(`layout.routes.${key}.title`)
     return {
-        title: t(`layout.routes.${key}.title`),
+        title,
+        documentTitle: key === 'fallback' ? 'Lucky' : `${title} - Lucky`,
     }
 }
 
@@ -152,6 +162,13 @@ function Layout({ children }: LayoutProps) {
     const location = useLocation()
     const routeCopy = useRouteCopy(location.pathname)
     const mainRef = useRef<HTMLElement>(null)
+
+    // The tab follows the current route. A layout effect runs before the
+    // pages' own effects, so a page that sets a more specific title
+    // (usePageMetadata) still wins, and leaving it never keeps its title.
+    useLayoutEffect(() => {
+        document.title = routeCopy.documentTitle
+    }, [routeCopy.documentTitle])
 
     // A new page opens at its top. The shell scrolls in <main> on desktop and
     // the window on small screens, so both are reset on every route change.
