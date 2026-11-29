@@ -1193,6 +1193,24 @@
         "yearPosted": "A retrospectiva de {{year}} já foi postada.",
         "stayTitle": "Modo 24/7",
         "stayOnHint": "O Lucky fica no canal de voz quando a fila acaba ou todo mundo sai. Desligue com /247 enabled:false.",
-        "stayOffHint": "O Lucky sai do canal de voz quando a fila acaba ou o canal esvazia. Para ele ficar na call, use /247 enabled:true."
+        "stayOffHint": "O Lucky sai do canal de voz quando a fila acaba ou o canal esvazia. Para ele ficar na call, use /247 enabled:true.",
+        "comparedWithLastWeek": "Comparado com os mesmos dias da semana passada.",
+        "noLastWeek": "Nada tocou nos mesmos dias da semana passada.",
+        "mosaicLabel": "Capas das músicas mais tocadas da semana",
+        "byDay": "Músicas por dia",
+        "dayPlays_one": "{{day}}: {{count}} música",
+        "dayPlays_other": "{{day}}: {{count}} músicas",
+        "clockTitle": "Relógio de escuta",
+        "clockHint": "Quando o servidor ouve música, no seu fuso horário.",
+        "clockPeak": "Horário mais movimentado: {{hour}}",
+        "hourPlays_one": "{{hour}}: {{count}} música",
+        "hourPlays_other": "{{hour}}: {{count}} músicas",
+        "newTitle": "Novidades da semana",
+        "newHint": "Artistas que tocaram pela primeira vez no servidor.",
+        "newEmpty": "Nenhum artista novo ainda. Tudo o que tocou nesta semana já tinha tocado antes.",
+        "djTitle": "Quem mais pediu",
+        "djHint": "Músicas que os membros pediram. O que o autoplay escolheu não conta.",
+        "djEmpty": "Ninguém pediu música ainda nesta semana.",
+        "unknownMember": "Um membro"
     }
 }

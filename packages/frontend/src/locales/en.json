@@ -1193,6 +1193,24 @@
         "yearPosted": "Your {{year}} retrospective has been posted.",
         "stayTitle": "24/7 mode",
         "stayOnHint": "Lucky stays in the voice channel when the queue ends or everyone leaves. Turn it off with /247 enabled:false.",
-        "stayOffHint": "Lucky leaves the voice channel when the queue ends or the channel empties. Keep it in the call with /247 enabled:true."
+        "stayOffHint": "Lucky leaves the voice channel when the queue ends or the channel empties. Keep it in the call with /247 enabled:true.",
+        "comparedWithLastWeek": "Compared with the same days last week.",
+        "noLastWeek": "Nothing played in the same days last week.",
+        "mosaicLabel": "Covers of this week's most played songs",
+        "byDay": "Plays per day",
+        "dayPlays_one": "{{day}}: {{count}} play",
+        "dayPlays_other": "{{day}}: {{count}} plays",
+        "clockTitle": "Listening clock",
+        "clockHint": "When the server listens, in your time zone.",
+        "clockPeak": "Busiest hour: {{hour}}",
+        "hourPlays_one": "{{hour}}: {{count}} play",
+        "hourPlays_other": "{{hour}}: {{count}} plays",
+        "newTitle": "New this week",
+        "newHint": "Artists the server played for the first time.",
+        "newEmpty": "No new artists yet. Everything this week has played here before.",
+        "djTitle": "Who queued the most",
+        "djHint": "Songs members asked for. Autoplay picks don't count.",
+        "djEmpty": "Nobody queued a song yet this week.",
+        "unknownMember": "A member"
     }
 }
