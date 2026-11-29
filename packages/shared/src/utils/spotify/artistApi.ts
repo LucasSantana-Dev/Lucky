@@ -4,6 +4,7 @@ import {
     sanitizeLogInput,
 } from '../general/errorSanitizer'
 import { mapSpotifyAlbum, type SpotifyAlbumMatch } from './albumApi'
+import { normalizeArtistKey } from '../artistKey'
 
 export interface SpotifyArtist {
     id: string
@@ -28,6 +29,45 @@ function mapSpotifyArtist(raw: {
         popularity: raw.popularity ?? 0,
         genres: raw.genres ?? [],
     }
+}
+
+/**
+ * The search result that is really the artist asked for, or null. Spotify's
+ * first hit for "Taylor Swift" can be "Taylor Swift Tribute" or a namesake
+ * like "Taylor", so the top hit alone is not trusted:
+ * 1. an exact name match (same artistKey) wins, the most popular first,
+ *    since impostor profiles copy the name but have almost no listeners;
+ * 2. otherwise a name that extends or is extended by the query ("Frank Ocea"
+ *    and "Frank Ocean", "Daft Punk (Guy-Manuel...)" and "Daft Punk"), when the
+ *    shorter side has at least 4 characters, again the most popular first.
+ */
+export function pickArtistMatch(
+    query: string,
+    candidates: readonly SpotifyArtist[],
+): SpotifyArtist | null {
+    const want = normalizeArtistKey(query)
+    if (!want) return null
+    const byPopularity = (a: SpotifyArtist, b: SpotifyArtist) =>
+        b.popularity - a.popularity
+    const keyed = candidates.map((artist) => ({
+        artist,
+        key: normalizeArtistKey(artist.name),
+    }))
+    const exact = keyed
+        .filter((c) => c.key === want)
+        .map((c) => c.artist)
+        .sort(byPopularity)
+    if (exact[0]) return exact[0]
+    const near = keyed
+        .filter(
+            (c) =>
+                c.key.length > 0 &&
+                Math.min(c.key.length, want.length) >= 4 &&
+                (c.key.startsWith(want) || want.startsWith(c.key)),
+        )
+        .map((c) => c.artist)
+        .sort(byPopularity)
+    return near[0] ?? null
 }
 
 /**
@@ -173,8 +213,8 @@ export async function getSpotifyRelatedArtists(
             similarNames
                 .slice(0, lookupCount)
                 .map((name) =>
-                    searchSpotifyArtists(accessToken, name, 1).then(
-                        (r) => r[0] ?? null,
+                    searchSpotifyArtists(accessToken, name, 5).then((r) =>
+                        pickArtistMatch(name, r),
                     ),
                 ),
         )

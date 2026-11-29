@@ -115,17 +115,16 @@ describe('Spotify Artist API', () => {
         })
 
         test('deduplicates artists with the same Spotify ID', async () => {
+            // Both similar names land on the same Spotify profile.
             const sameArtistBody = JSON.stringify({
                 artists: {
-                    items: [
-                        {
-                            id: 'art-1',
-                            name: 'Same Artist',
-                            images: [],
-                            popularity: 70,
-                            genres: [],
-                        },
-                    ],
+                    items: ['Similar 1', 'Similar 2'].map((name) => ({
+                        id: 'art-1',
+                        name,
+                        images: [],
+                        popularity: 70,
+                        genres: [],
+                    })),
                 },
             })
             const fetchSpy = jest
