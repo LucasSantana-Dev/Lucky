@@ -7,7 +7,7 @@ export async function navigateToServers(page: Page): Promise<void> {
 }
 
 export async function navigateToDashboard(page: Page): Promise<void> {
-    await page.goto('/')
+    await page.goto('/overview')
     await page.waitForLoadState('domcontentloaded')
     await page.waitForSelector('body', { state: 'visible' })
 }
@@ -97,7 +97,7 @@ export async function waitForDashboard(
     await page
         .locator('main')
         .getByRole('heading', {
-            name: /Dashboard|Select a Server|No Server Selected/i,
+            name: /Overview|Dashboard|Select a Server|No Server Selected/i,
         })
         .first()
         .waitFor({
