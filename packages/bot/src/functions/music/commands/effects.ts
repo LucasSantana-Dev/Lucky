@@ -17,6 +17,7 @@ import {
 } from '../../../utils/command/commandValidations'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { assertDefined } from '@lucky/shared/utils/guards'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 const BASS_BOOST_LEVELS: Record<number, (keyof QueueFilters)[]> = {
     0: [],
@@ -29,11 +30,19 @@ const BASS_BOOST_LEVELS: Record<number, (keyof QueueFilters)[]> = {
 
 async function replyError(
     interaction: ChatInputCommandInteraction,
-    message: string,
+    key: string,
 ): Promise<void> {
+    const t = await translatorForInteraction(interaction)
     await interactionReply({
         interaction,
-        content: { embeds: [createErrorEmbed('Error', message)] },
+        content: {
+            embeds: [
+                createErrorEmbed(
+                    t('music.common.error'),
+                    t(`music.commands.effects.${key}`),
+                ),
+            ],
+        },
     })
 }
 
@@ -43,10 +52,7 @@ async function handleBassBoost(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
     if (level < 0 || level > 5) {
-        await replyError(
-            interaction,
-            '🔊 Bass boost level must be between 0 and 5!',
-        )
+        await replyError(interaction, 'bassBoostOutOfRange')
         return
     }
 
@@ -59,18 +65,24 @@ async function handleBassBoost(
             await queue.filters.ffmpeg.toggle(['bassboost_high'])
         }
 
+        const t = await translatorForInteraction(interaction)
         const message =
             level === 0
-                ? 'Bass boost disabled'
-                : `Bass boost level set to ${level}`
+                ? t('music.commands.effects.bassBoostOff')
+                : t('music.commands.effects.bassBoostSet', { level })
         await interactionReply({
             interaction,
             content: {
-                embeds: [createSuccessEmbed('Bass boost', `🔊 ${message}`)],
+                embeds: [
+                    createSuccessEmbed(
+                        t('music.commands.effects.bassBoostTitle'),
+                        `🔊 ${message}`,
+                    ),
+                ],
             },
         })
     } catch {
-        await replyError(interaction, 'Failed to apply bass boost effect.')
+        await replyError(interaction, 'bassBoostFailed')
     }
 }
 
@@ -81,7 +93,10 @@ async function handleNightcore(
     try {
         const enabled =
             queue.filters.resampler?.toggleFilter('nightcore') ?? false
-        const message = enabled ? 'Nightcore enabled' : 'Nightcore disabled'
+        const t = await translatorForInteraction(interaction)
+        const message = enabled
+            ? t('music.commands.effects.nightcoreOn')
+            : t('music.commands.effects.nightcoreOff')
         await interactionReply({
             interaction,
             content: {
@@ -89,7 +104,7 @@ async function handleNightcore(
             },
         })
     } catch {
-        await replyError(interaction, 'Failed to toggle nightcore effect.')
+        await replyError(interaction, 'nightcoreFailed')
     }
 }
 
@@ -100,19 +115,20 @@ async function handleReset(
     try {
         await queue.filters.ffmpeg.setFilters([])
         queue.filters.resampler?.toggleFilter('nightcore')
+        const t = await translatorForInteraction(interaction)
         await interactionReply({
             interaction,
             content: {
                 embeds: [
                     createSuccessEmbed(
-                        'Effects reset',
-                        '✨ All effects have been cleared.',
+                        t('music.commands.effects.resetTitle'),
+                        t('music.commands.effects.resetDescription'),
                     ),
                 ],
             },
         })
     } catch {
-        await replyError(interaction, 'Failed to reset effects.')
+        await replyError(interaction, 'resetFailed')
     }
 }
 

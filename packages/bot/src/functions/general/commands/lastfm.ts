@@ -6,6 +6,7 @@ import { createErrorEmbed } from '../../../utils/general/embeds'
 import { buildPlatformAttribEmbed } from '../../../utils/general/responseEmbeds'
 import { isLastFmConfigured } from '../../../lastfm'
 import { lastFmLinkService } from '@lucky/shared/services'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 function encodeState(discordId: string, secret: string): string {
     const payload = Buffer.from(discordId, 'utf8').toString('base64url')
@@ -21,9 +22,11 @@ function getAbsoluteOrigin(rawUrl?: string): string | null {
     if (!value) return null
     try {
         const parsed = new URL(value)
-        const isHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:'
+        const isHttp =
+            parsed.protocol === 'http:' || parsed.protocol === 'https:'
         if (!isHttp) return null
-        if (parsed.hostname.toLowerCase() === 'nexus.lucassantana.tech') return null
+        if (parsed.hostname.toLowerCase() === 'nexus.lucassantana.tech')
+            return null
         return parsed.origin
     } catch {
         return null
@@ -96,9 +99,14 @@ export default new Command({
                 })
                 return
             }
+            const t = await translatorForInteraction(interaction)
             const embed = buildPlatformAttribEmbed('lastfm', {
-                title: 'Connect your Last.fm account',
-                description: `Click the link below to authorize Lucky with your Last.fm account. After you connect, tracks you request will be scrobbled to your profile.\n\n**[Click here to connect](${url})**\n\nThis link is valid for a short time and is only for you. Do not share it.`,
+                title: t('music.commands.link.title', { service: 'Last.fm' }),
+                description: t('music.commands.link.description', {
+                    service: 'Last.fm',
+                    benefit: t('music.commands.lastfm.benefit'),
+                    url,
+                }),
             })
             await interactionReply({
                 interaction,
@@ -112,12 +120,15 @@ export default new Command({
 
         if (subcommand === 'status') {
             const link = await lastFmLinkService.getByDiscordId(discordId)
+            const t = await translatorForInteraction(interaction)
             if (link) {
                 const description = link.lastFmUsername
-                    ? `Your account **${link.lastFmUsername}** is connected. Tracks you request will be scrobbled.`
-                    : 'Your Last.fm account is connected. Tracks you request will be scrobbled.'
+                    ? t('music.commands.lastfm.linkedAs', {
+                          username: link.lastFmUsername,
+                      })
+                    : t('music.commands.lastfm.linked')
                 const embed = buildPlatformAttribEmbed('lastfm', {
-                    title: 'Last.fm linked',
+                    title: t('music.commands.lastfm.linkedTitle'),
                     description,
                 })
                 await interactionReply({
@@ -133,8 +144,8 @@ export default new Command({
                     content: {
                         embeds: [
                             createErrorEmbed(
-                                'Not linked',
-                                'Your Last.fm account is not linked. Use `/lastfm link` to get a connection link.',
+                                t('music.common.notLinked'),
+                                t('music.commands.lastfm.notLinkedHint'),
                             ),
                         ],
                         ephemeral: true,
