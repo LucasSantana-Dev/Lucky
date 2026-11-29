@@ -31,6 +31,13 @@ function mockRecommendationHistory(
     )
 }
 
+/** The telemetry lives in the collapsed Autoplay settings panel. */
+async function openAutoplaySettings(page: import('@playwright/test').Page) {
+    await page.getByText('Autoplay settings', { exact: true }).click({
+        timeout: 10000,
+    })
+}
+
 test.describe('Autoplay telemetry panel on the Music page', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockApiResponses(page)
@@ -62,6 +69,7 @@ test.describe('Autoplay telemetry panel on the Music page', () => {
 
         await page.goto('/music')
         await page.waitForLoadState('domcontentloaded')
+        await openAutoplaySettings(page)
 
         const panel = page
             .getByText('Autoplay acceptance', { exact: false })
@@ -80,6 +88,7 @@ test.describe('Autoplay telemetry panel on the Music page', () => {
 
         await page.goto('/music')
         await page.waitForLoadState('domcontentloaded')
+        await openAutoplaySettings(page)
 
         await expect(page.getByText('No autoplay history yet')).toBeVisible({
             timeout: 10000,
