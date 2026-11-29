@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.89.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.88.0...v2.89.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** log where each command's time goes ([#3444](https://github.com/LucasSantana-Dev/Lucky/issues/3444)) ([333c19e](https://github.com/LucasSantana-Dev/Lucky/commit/333c19e81df31d0a9e7aa7ea9caeac8bbfa26eb3))
+* **deploy:** restart the bot between songs instead of waiting for empty rooms ([#3440](https://github.com/LucasSantana-Dev/Lucky/issues/3440)) ([7640c26](https://github.com/LucasSantana-Dev/Lucky/commit/7640c261f7592272c8b9b407777f7f431a937290))
+* **frontend:** dashboard in Spanish ([#3443](https://github.com/LucasSantana-Dev/Lucky/issues/3443)) ([0251e1c](https://github.com/LucasSantana-Dev/Lucky/commit/0251e1c95ec1171920e0fe71ad35f739796255c9))
+* **frontend:** dashboard opens as a web player ([#3437](https://github.com/LucasSantana-Dev/Lucky/issues/3437)) ([6138455](https://github.com/LucasSantana-Dev/Lucky/commit/6138455d59362bff7bba2ffd480e8faaf00c8116))
+* **frontend:** player escuro palette and music-first landing ([#3436](https://github.com/LucasSantana-Dev/Lucky/issues/3436)) ([8ad6b5d](https://github.com/LucasSantana-Dev/Lucky/commit/8ad6b5d27263ac134d32baeb6802566b0a18c0a8))
+* **frontend:** this week page gets a cover mosaic, comparisons and a listening clock ([#3441](https://github.com/LucasSantana-Dev/Lucky/issues/3441)) ([f37d775](https://github.com/LucasSantana-Dev/Lucky/commit/f37d775b097e9de73f72e4bb5c433d5dbe1c8062))
+* **frontend:** this week page with the weekly recap and 24/7 ([#3439](https://github.com/LucasSantana-Dev/Lucky/issues/3439)) ([9698ce4](https://github.com/LucasSantana-Dev/Lucky/commit/9698ce4245fa3436bb3c2aa8cac9ea4ec466dfc4))
+
+
+### Bug Fixes
+
+* **deploy:** give the webhook enough memory to run docker compose ([#3434](https://github.com/LucasSantana-Dev/Lucky/issues/3434)) ([4b89606](https://github.com/LucasSantana-Dev/Lucky/commit/4b89606c873ce1c2150629698dad85ecf391e202))
+* **player:** start the next song's yt-dlp before the current one ends ([#3442](https://github.com/LucasSantana-Dev/Lucky/issues/3442)) ([2e54eff](https://github.com/LucasSantana-Dev/Lucky/commit/2e54effd8beb8e8aeebd0632d3fdb83b61ecf7a0))
+
 ## [2.88.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.87.0...v2.88.0) (2026-11-29)
 
 
