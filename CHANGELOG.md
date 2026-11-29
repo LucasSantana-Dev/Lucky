@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.84.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.83.0...v2.84.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** post a yearly retrospective, Lucky em 2026, to every recap channel in December ([#3409](https://github.com/LucasSantana-Dev/Lucky/issues/3409)) ([61d6d0b](https://github.com/LucasSantana-Dev/Lucky/commit/61d6d0be550c8039765816f2113923a7befa0402))
+
 ## [2.83.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.82.0...v2.83.0) (2026-11-29)
 
 
