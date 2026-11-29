@@ -60,6 +60,13 @@ export async function listTestFiles(root = repoRoot) {
     return out.sort()
 }
 
+// Identifiers that appear on the right of an assignment, e.g. `thrown = e`.
+// A fixed regex instead of one built from the catch variable's name: a name
+// like `$e` would otherwise be read as regex syntax.
+function assignedNames(text) {
+    return new Set([...text.matchAll(/=\s*([A-Za-z_$][\w$]*)/g)].map((m) => m[1]))
+}
+
 function calleeRootName(expr) {
     // expect(x).toBe -> 'expect'; assert.equal -> 'assert'; t.assert.ok -> 'assert'
     let e = expr
@@ -271,7 +278,7 @@ export function scanSource(fileName, text) {
                 const recordsError =
                     n.variableDeclaration &&
                     ts.isIdentifier(n.variableDeclaration.name) &&
-                    new RegExp(`=\\s*${n.variableDeclaration.name.text}\\b`).test(text)
+                    assignedNames(text).has(n.variableDeclaration.name.text)
                 if (!/\bthrow\b/.test(text) && !SKIP_LOG_RE.test(text) && !recordsError)
                     push('swallowed-catch', n)
             }
