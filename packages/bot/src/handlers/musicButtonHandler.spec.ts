@@ -564,7 +564,7 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
             getSongInfoMessageMock.mockReturnValue(undefined)
         }
 
-        expect(queue.node.pause).toHaveBeenCalled()
+        expect((queue.node as { pause: jest.Mock }).pause).toHaveBeenCalled()
         expect(refreshNowPlayingPanelMock).toHaveBeenCalledWith(queue)
         expect(interaction.editReply).not.toHaveBeenCalled()
     })
