@@ -4,6 +4,11 @@ import {
     MusicSessionSnapshotService,
     backfillTrackText,
 } from './sessionSnapshots'
+import {
+    holdAtTrackStart,
+    requestRestartAtBoundary,
+    resetRestartDrainForTests,
+} from '../musicManagement/restartDrain'
 
 jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
     getSongInfoMessage: jest.fn(() => undefined),
@@ -1155,6 +1160,40 @@ describe('MusicSessionSnapshotService', () => {
                 durationMs: 300_000,
                 paused: true,
             })
+        })
+
+        it('saves a session held for a restart between songs as playing', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-held' },
+                currentTrack: {
+                    title: 'Next Song',
+                    author: 'Artist',
+                    url: 'https://example.com/next',
+                    duration: '3:00',
+                    durationMS: 180_000,
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: {
+                    playbackTime: 200,
+                    isPaused: () => true,
+                    pause: () => true,
+                    resume: () => true,
+                },
+            } as unknown as GuildQueue
+            requestRestartAtBoundary()
+            holdAtTrackStart('guild-held', queue as never)
+
+            try {
+                const result = await service.saveSnapshot(queue)
+                expect(result?.currentTrack).toMatchObject({
+                    positionMs: 200,
+                    paused: false,
+                })
+            } finally {
+                resetRestartDrainForTests()
+            }
         })
 
         it('does not put a position on upcoming tracks', async () => {
