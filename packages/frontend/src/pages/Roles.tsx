@@ -652,7 +652,9 @@ export default function RolesPage() {
                                             {role.name}
                                         </div>
                                         <div className='text-xs text-zinc-400'>
-                                            Position: {role.position}
+                                            {t('ui.roles.position', {
+                                                position: role.position,
+                                            })}
                                         </div>
                                     </div>
 

@@ -138,7 +138,9 @@ function CaseDetailPanel({
                                     />
                                 </div>
                                 <h2 className='type-title text-lucky-text-primary'>
-                                    Case #{caseData.caseNumber}
+                                    {t('caseDetailTitle', {
+                                        number: caseData.caseNumber,
+                                    })}
                                 </h2>
                             </div>
                             <button

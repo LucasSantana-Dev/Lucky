@@ -737,7 +737,9 @@ function MessageForm({
                                 >
                                     <div className='flex items-center justify-between'>
                                         <span className='type-body-sm font-medium text-lucky-text-secondary'>
-                                            Role {i + 1}
+                                            {t('ui.reactionRoles.roleN', {
+                                                n: i + 1,
+                                            })}
                                         </span>
                                         {entries.length > 1 && (
                                             <button
@@ -1061,7 +1063,7 @@ export default function ReactionRoles() {
                             className='mt-3'
                             onClick={() => void fetchMessages()}
                         >
-                            Retry
+                            {t('common.retry')}
                         </Button>
                     )}
                 </Card>

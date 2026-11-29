@@ -426,7 +426,7 @@
         "accessDenied": "Acceso denegado",
         "accessDeniedDesc": "Esta página es solo para administradores del bot.",
         "globalFeatureToggles": "Funciones globales",
-        "manageFeatureFlags": "Gestiona los feature flags en todos los servidores",
+        "manageFeatureFlags": "Gestiona los módulos en todos los servidores",
         "serverManagement": "Gestión de servidores",
         "viewAndManageBotActivity": "Consulta y gestiona la actividad del bot en todos los servidores"
     },
@@ -1327,7 +1327,10 @@
             "filterAll": "Todos los servidores",
             "filterWithBot": "Con el bot",
             "filterWithoutBot": "Sin el bot",
-            "noMatch": "Ningún servidor coincide con el filtro."
+            "noMatch": "Ningún servidor coincide con el filtro.",
+            "members_one": "{{formatted}} miembro",
+            "members_other": "{{formatted}} miembros",
+            "manage": "Gestionar"
         },
         "features": {
             "loadFailed": "No se pudieron cargar los módulos",
@@ -1337,7 +1340,8 @@
             "available": "Módulos disponibles",
             "title": "Módulos",
             "availableDescription": "Módulos disponibles en este bot. Habla con un administrador si necesitas uno que está desactivado.",
-            "toggleFailed": "No se pudo actualizar el módulo global"
+            "toggleFailed": "No se pudo actualizar el módulo global",
+            "reauth": "Volver a iniciar sesión"
         },
         "vote": {
             "title": "Vota por Lucky en top.gg para desbloquear ventajas",
@@ -1401,7 +1405,8 @@
             "importErrors": "Errores de importación",
             "title": "Importar roles por reacción",
             "paste": "Pegar JSON",
-            "upload": "O sube un archivo"
+            "upload": "O sube un archivo",
+            "itemError": "Elemento {{index}}: {{error}}"
         },
         "meta": {
             "adminTitle": "Administración - Lucky",
@@ -1430,7 +1435,8 @@
             "navAdd": "añadir"
         },
         "roles": {
-            "namePlaceholder": "Nombre del rol"
+            "namePlaceholder": "Nombre del rol",
+            "position": "Posición: {{position}}"
         },
         "reactionRoles": {
             "uploadImage": "Subir imagen",
@@ -1438,7 +1444,8 @@
             "filePreview": "Vista previa del archivo",
             "remove": "Quitar",
             "title": "Roles por reacción",
-            "description": "Crea mensajes en Discord con botones que asignan roles, directo desde el panel."
+            "description": "Crea mensajes en Discord con botones que asignan roles, directo desde el panel.",
+            "roleN": "Rol {{n}}"
         },
         "buttonStyles": {
             "Primary": "Principal",
@@ -1446,6 +1453,18 @@
             "Success": "Éxito",
             "Danger": "Peligro",
             "Link": "Enlace"
+        },
+        "levels": {
+            "short": "Nv.{{level}}",
+            "compact": "Nv{{level}}"
+        },
+        "pagination": {
+            "range": "{{from}}-{{to}} de {{total}}"
+        },
+        "support": {
+            "guild": "Servidor",
+            "category": "Categoría",
+            "surface": "Dónde"
         }
     }
 }

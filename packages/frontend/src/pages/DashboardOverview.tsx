@@ -681,7 +681,9 @@ export default function DashboardOverview() {
                                             className='grid grid-cols-3 items-center gap-2 px-4 py-3 transition-colors hover:bg-lucky-bg-tertiary/50'
                                         >
                                             <p className='type-body-sm text-lucky-text-primary'>
-                                                Lv{member.level}
+                                                {t('ui.levels.compact', {
+                                                    level: member.level,
+                                                })}
                                             </p>
                                             <p className='type-body-sm truncate text-lucky-text-secondary'>
                                                 {member.userId}

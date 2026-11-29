@@ -37,7 +37,7 @@ export default function FeatureErrorBanner({
                                 href={api.auth.getDiscordLoginUrl()}
                                 className='text-sm text-lucky-text-secondary hover:text-lucky-text-primary'
                             >
-                                Re-authenticate
+                                {t('ui.features.reauth')}
                             </a>
                         )}
                     </div>

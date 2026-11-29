@@ -373,7 +373,7 @@ export default function GuildAutomation() {
                             </Badge>
                         ) : (
                             <Badge className='text-xs border bg-lucky-bg-active/60 text-lucky-text-muted border-lucky-border'>
-                                unknown
+                                {t('music:unknown')}
                             </Badge>
                         )}
                     </div>

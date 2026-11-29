@@ -369,7 +369,9 @@ function Levels() {
                                 >
                                     <div className='flex-1'>
                                         <p className='text-lucky-brand-text'>
-                                            Lv.{reward.level}
+                                            {t('ui.levels.short', {
+                                                level: reward.level,
+                                            })}
                                         </p>
                                         <p className='text-sm text-lucky-text-secondary'>
                                             {getRoleName(reward.roleId)}

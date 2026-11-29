@@ -1327,7 +1327,10 @@
             "filterAll": "All Servers",
             "filterWithBot": "With Bot",
             "filterWithoutBot": "Without Bot",
-            "noMatch": "No servers found matching the filter."
+            "noMatch": "No servers found matching the filter.",
+            "members_one": "{{formatted}} member",
+            "members_other": "{{formatted}} members",
+            "manage": "Manage"
         },
         "features": {
             "loadFailed": "Unable to load feature data",
@@ -1337,7 +1340,8 @@
             "available": "Available Features",
             "title": "Features",
             "availableDescription": "Features currently available on this bot. Contact an admin if a feature you need is disabled.",
-            "toggleFailed": "Failed to update global toggle"
+            "toggleFailed": "Failed to update global toggle",
+            "reauth": "Re-authenticate"
         },
         "vote": {
             "title": "Vote for Lucky on top.gg to unlock perks",
@@ -1401,7 +1405,8 @@
             "importErrors": "Import errors",
             "title": "Import Reaction Roles",
             "paste": "Paste JSON",
-            "upload": "Or upload a file"
+            "upload": "Or upload a file",
+            "itemError": "Item {{index}}: {{error}}"
         },
         "meta": {
             "adminTitle": "Admin - Lucky",
@@ -1430,7 +1435,8 @@
             "navAdd": "add"
         },
         "roles": {
-            "namePlaceholder": "Role name"
+            "namePlaceholder": "Role name",
+            "position": "Position: {{position}}"
         },
         "reactionRoles": {
             "uploadImage": "Upload image file",
@@ -1438,7 +1444,8 @@
             "filePreview": "File preview",
             "remove": "Remove",
             "title": "Reaction Roles",
-            "description": "Create Discord messages with button-based role assignment directly from the dashboard."
+            "description": "Create Discord messages with button-based role assignment directly from the dashboard.",
+            "roleN": "Role {{n}}"
         },
         "buttonStyles": {
             "Primary": "Primary",
@@ -1446,6 +1453,18 @@
             "Success": "Success",
             "Danger": "Danger",
             "Link": "Link"
+        },
+        "levels": {
+            "short": "Lv.{{level}}",
+            "compact": "Lv{{level}}"
+        },
+        "pagination": {
+            "range": "{{from}}-{{to}} of {{total}}"
+        },
+        "support": {
+            "guild": "Server",
+            "category": "Category",
+            "surface": "Where"
         }
     }
 }

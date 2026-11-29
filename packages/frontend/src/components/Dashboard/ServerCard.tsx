@@ -104,7 +104,11 @@ function ServerCard({ guild }: ServerCardProps) {
                         </Badge>
                         {guild.memberCount != null && (
                             <span className='type-meta text-lucky-text-tertiary normal-case tracking-normal'>
-                                {guild.memberCount.toLocaleString()} members
+                                {t('ui.servers.members', {
+                                    count: guild.memberCount,
+                                    formatted:
+                                        guild.memberCount.toLocaleString(),
+                                })}
                             </span>
                         )}
                     </div>
@@ -122,7 +126,7 @@ function ServerCard({ guild }: ServerCardProps) {
                             className='h-3.5 w-3.5'
                             aria-hidden='true'
                         />
-                        Manage
+                        {t('ui.servers.manage')}
                     </Button>
                 ) : (
                     <AddBotButton guild={guild} />

@@ -181,7 +181,11 @@ export function ImportDialog({
                                         key={index}
                                         className='type-body-sm text-lucky-error-text/90'
                                     >
-                                        • Item {index}: {error}
+                                        •{' '}
+                                        {t('ui.rrImport.itemError', {
+                                            index,
+                                            error,
+                                        })}
                                     </p>
                                 ),
                             )}
