@@ -261,6 +261,20 @@ describe('sentry telemetry helpers', () => {
         expect(JSON.stringify(telemetryCallArgs)).not.toContain('user-42')
     })
 
+    it('monitorCommandExecution records the guild and user locales', () => {
+        monitorCommandExecution('play', 'user-42', 'guild-7', {
+            guildLocale: 'en-GB',
+            userLocale: 'it',
+        })
+
+        expect(telemetryLog).toHaveBeenCalledWith('command_executed', {
+            guildId: 'guild-7',
+            command: 'play',
+            guildLocale: 'en-GB',
+            userLocale: 'it',
+        })
+    })
+
     it('monitorCommandExecution uses "dm" as the guildId sentinel outside a guild', () => {
         monitorCommandExecution('play', 'user-42')
 

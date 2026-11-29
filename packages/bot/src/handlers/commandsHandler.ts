@@ -319,6 +319,16 @@ const dispatchAndRecord = async ({
     }
 }
 
+function localesOf(interaction: {
+    locale?: string | null
+    guild?: { preferredLocale?: string | null } | null
+}): { guildLocale?: string | null; userLocale?: string | null } {
+    return {
+        guildLocale: interaction.guild?.preferredLocale,
+        userLocale: interaction.locale,
+    }
+}
+
 export const executeCommand = async ({
     interaction,
     client,
@@ -330,6 +340,7 @@ export const executeCommand = async ({
         interaction.commandName,
         userId,
         interaction.guild?.id,
+        localesOf(interaction),
     )
 
     const spamKey = `cmd-spam:${guildId}:${userId}`
@@ -364,6 +375,7 @@ export const executeContextMenu = async ({
         interaction.commandName,
         interaction.user.id,
         interaction.guild?.id,
+        localesOf(interaction),
     )
 
     await dispatchAndRecord({

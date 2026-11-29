@@ -210,6 +210,7 @@ function handleGuildCreate(client: Client): void {
                 guildId: guild.id,
                 guildName: guild.name,
                 memberCount: guild.memberCount,
+                preferredLocale: guild.preferredLocale,
                 totalGuilds,
             },
         })
@@ -715,6 +716,7 @@ function handleGuildDelete(client: Client): void {
                 guildId: guild.id,
                 guildName: guild.name,
                 memberCount: guild.memberCount,
+                preferredLocale: guild.preferredLocale,
                 totalGuilds,
             },
         })
