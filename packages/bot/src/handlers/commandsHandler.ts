@@ -19,6 +19,7 @@ import { interactionReply } from '../utils/general/interactionReply'
 import { monitorCommandExecution } from '../utils/monitoring'
 import { createUserFriendlyError } from '@lucky/shared/utils/general/errorSanitizer'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
+import { noteGateMs } from '../utils/monitoring/commandTiming'
 import {
     classifyOutcome,
     takeCommandOutcome,
@@ -278,7 +279,9 @@ const dispatchAndRecord = async ({
             signal = { reason: 'not_found' }
         } else {
             known = true
+            const gatesStartedAt = Date.now()
             const stopped = await runGates(interaction, target)
+            noteGateMs(interaction.id, Date.now() - gatesStartedAt)
             if (stopped) {
                 signal = { reason: stopped }
             } else {

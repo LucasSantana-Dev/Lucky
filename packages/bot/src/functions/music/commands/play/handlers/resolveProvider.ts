@@ -766,6 +766,20 @@ export function emitPlayResolutionTelemetry(
                     : {}),
             },
         )
+        infoLog({
+            message: 'Play: resolution timing',
+            data: {
+                requestedProvider: telemetry.requestedProvider,
+                resolvedVia: telemetry.resolvedVia,
+                ms: telemetry.latencyMs,
+                ...(telemetry.errorClass
+                    ? { errorClass: telemetry.errorClass }
+                    : {}),
+                ...(telemetry.titleFallbackVia
+                    ? { titleFallbackVia: telemetry.titleFallbackVia }
+                    : {}),
+            },
+        })
     } catch {
         // Telemetry must never break the play flow
     }
