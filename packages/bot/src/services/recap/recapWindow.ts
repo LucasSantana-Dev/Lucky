@@ -59,3 +59,23 @@ export function yearRecapDue(boundary: Date): number | null {
         ? boundary.getUTCFullYear()
         : null
 }
+
+/**
+ * The same stretch one week earlier: what a recap over `[from, to)` is
+ * compared with. A preview of a week still in progress is then compared with
+ * the same days of last week, not with a whole one.
+ */
+export function previousWindow(window: { from: Date; to: Date }): {
+    from: Date
+    to: Date
+} {
+    return {
+        from: new Date(window.from.getTime() - WEEK_MS),
+        to: new Date(window.to.getTime() - WEEK_MS),
+    }
+}
+
+/** The Sunday 18:00 UTC after `now`: when the week in progress closes. */
+export function nextRecapBoundary(now: Date): Date {
+    return new Date(latestRecapBoundary(now).getTime() + WEEK_MS)
+}

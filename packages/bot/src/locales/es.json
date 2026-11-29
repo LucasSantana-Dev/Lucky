@@ -194,7 +194,26 @@
                     "title": "Servidor ecléctico",
                     "line": "Al menos {{count}} artistas distintos sonaron aquí."
                 }
-            }
+            },
+            "compareName": "Frente a la semana pasada",
+            "compareUp": "📈 **+{{percent}}%** de canciones reproducidas ({{previous}} → {{plays}})",
+            "compareDown": "📉 **-{{percent}}%** de canciones reproducidas ({{previous}} → {{plays}})",
+            "compareSame": "➡️ Las mismas canciones que la semana pasada ({{plays}})",
+            "compareBack": "🎉 Volvió la música después de una semana tranquila",
+            "compareArtistStays": "👑 {{artist}} sigue en lo más alto",
+            "compareArtistNew": "🆕 {{artist}} le quitó el primer puesto a {{previous}}",
+            "compareNewTracks_one": "🔥 {{count}} canción del top no estaba la semana pasada",
+            "compareNewTracks_other": "🔥 {{count}} canciones del top no estaban la semana pasada",
+            "previewIntro": "👀 Solo tú ves este avance de la semana hasta ahora. El resumen cierra {{date}} ({{relative}}); la comparación usa los mismos días de la semana pasada.",
+            "previewNotEnough": "Hasta ahora esta semana: {{plays}} canciones. El resumen sale cuando la semana tiene al menos {{min}}, así que pon más con `/play` y vuelve a mirar.",
+            "statusOff": "🔕 El resumen semanal está desactivado. Actívalo con `/recap channel`.",
+            "statusOn": "📅 El resumen semanal está activado en <#{{channel}}>.",
+            "statusNext": "Próximo envío: {{date}} ({{relative}}).",
+            "statusDueNow": "El resumen de esta semana ya cerró y sale dentro de una hora.",
+            "statusYearNext": "🎁 Si el año tiene suficiente música, ese envío será la retrospectiva de {{year}} en lugar del resumen semanal.",
+            "statusChannelBroken": "⚠️ No puedo publicar en ese canal ahora. Necesito Ver canal, Enviar mensajes e Insertar enlaces allí, o elige otro canal con `/recap channel`. Sin acceso, el resumen se desactiva en el próximo envío.",
+            "statusNoAttach": "ℹ️ Sin Adjuntar archivos en ese canal, el resumen sale solo como texto, sin el collage de portadas.",
+            "statusSoFar": "Hasta ahora esta semana: {{plays}} canciones (necesita {{min}} para salir). Míralo con `/recap preview`."
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 activado. Me quedaré en el canal de voz cuando la cola termine o todos se vayan, y pausaré mientras el canal esté vacío.",

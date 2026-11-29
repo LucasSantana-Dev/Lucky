@@ -226,3 +226,27 @@ export async function releaseRecapYear(
         data: { recapYearPostedFor: null },
     })
 }
+
+/**
+ * What /recap status shows: the channel, or null when the recap is off, and
+ * when the last week was claimed.
+ */
+export async function getRecapSettings(guildId: string): Promise<{
+    channelId: string | null
+    lastPostedAt: Date | null
+    yearPostedFor: number | null
+}> {
+    const row = await getPrismaClient().guildSettings.findUnique({
+        where: { guildId },
+        select: {
+            recapChannelId: true,
+            recapLastPostedAt: true,
+            recapYearPostedFor: true,
+        },
+    })
+    return {
+        channelId: row?.recapChannelId ?? null,
+        lastPostedAt: row?.recapLastPostedAt ?? null,
+        yearPostedFor: row?.recapYearPostedFor ?? null,
+    }
+}

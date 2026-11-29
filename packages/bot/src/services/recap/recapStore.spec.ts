@@ -6,6 +6,7 @@ const prisma = {
         createMany: jest.fn(),
         findMany: jest.fn(),
         update: jest.fn(),
+        findUnique: jest.fn(),
     },
 }
 
@@ -20,6 +21,7 @@ import {
     claimRecapYear,
     disableRecap,
     enableRecap,
+    getRecapSettings,
     listDueRecaps,
     releaseRecapWeek,
     releaseRecapYear,
@@ -296,6 +298,26 @@ describe('recapStore yearly retrospective', () => {
         expect(prisma.guildSettings.updateMany).toHaveBeenCalledWith({
             where: { guildId: 'g-1', recapYearPostedFor: 2026 },
             data: { recapYearPostedFor: null },
+        })
+    })
+
+    it('reads the settings /recap status shows, all null for an unknown guild', async () => {
+        prisma.guildSettings.findUnique.mockResolvedValueOnce({
+            recapChannelId: 'c-1',
+            recapLastPostedAt: NOW,
+            recapYearPostedFor: 2025,
+        })
+        await expect(getRecapSettings('g-1')).resolves.toEqual({
+            channelId: 'c-1',
+            lastPostedAt: NOW,
+            yearPostedFor: 2025,
+        })
+
+        prisma.guildSettings.findUnique.mockResolvedValueOnce(null)
+        await expect(getRecapSettings('g-2')).resolves.toEqual({
+            channelId: null,
+            lastPostedAt: null,
+            yearPostedFor: null,
         })
     })
 })
