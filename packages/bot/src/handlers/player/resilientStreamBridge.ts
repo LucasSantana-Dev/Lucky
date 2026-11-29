@@ -1,3 +1,4 @@
+import { streamViaYtDlpPrewarmed } from './nextTrackPrewarm'
 import type { Readable } from 'node:stream'
 import type { Track } from 'discord-player'
 import { debugLog, infoLog, warnLog } from '@lucky/shared/utils'
@@ -215,7 +216,7 @@ async function attemptYtDlpUrl(
 ): Promise<Readable | null> {
     const startedAt = Date.now()
     try {
-        const stream = await streamViaYtDlp(track.url as string)
+        const stream = await streamViaYtDlpPrewarmed(track.url as string)
         const durationMs = observeStage('ytdlp_url', startedAt, 'ok')
         recordYtDlpSuccess()
         addBreadcrumb(
@@ -517,7 +518,7 @@ async function attemptCachedSpotifySource(
 ): Promise<{ stream: Readable | null; killSwitch: boolean }> {
     const startedAt = Date.now()
     try {
-        const stream = await streamViaYtDlp(cachedUrl)
+        const stream = await streamViaYtDlpPrewarmed(cachedUrl)
         const durationMs = observeStage('ytdlp_search', startedAt, 'ok')
         recordYtDlpSuccess()
         infoLog({
