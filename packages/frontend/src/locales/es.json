@@ -385,7 +385,7 @@
             },
             "source": {
                 "web": "Web",
-                "feedback": "Sugerencias",
+                "feedback": "Feedback",
                 "help": "Canal de ayuda",
                 "bot": "Bot"
             }

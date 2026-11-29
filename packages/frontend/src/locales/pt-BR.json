@@ -97,7 +97,7 @@
             "reactionRoles": "Cargos por reação",
             "guildAutomation": "Automação do servidor",
             "levelSystem": "Sistema de níveis",
-            "musicPlayer": "Reprodutor de música",
+            "musicPlayer": "Player de música",
             "trackHistory": "Histórico de faixas",
             "lyrics": "Letras",
             "musicalTaste": "Gosto musical",
@@ -369,7 +369,7 @@
         },
         "admin": {
             "title": "Relatos de suporte",
-            "subtitle": "Relatos do site, sugestões do /feedback e mensagens do canal de ajuda.",
+            "subtitle": "Relatos do site, feedback do /feedback e mensagens do canal de ajuda.",
             "loadError": "Não foi possível carregar os relatos.",
             "emptyTitle": "Nenhum relato",
             "emptyDescription": "Nenhum relato de suporte corresponde a este filtro.",
@@ -385,7 +385,7 @@
             },
             "source": {
                 "web": "Site",
-                "feedback": "Sugestões",
+                "feedback": "Feedback",
                 "help": "Canal de ajuda",
                 "bot": "Bot"
             }
@@ -543,7 +543,7 @@
         "tuneFiltersAntiSpamAutomation": "Ajuste filtros e automação anti-spam.",
         "serverLogs": "Registros do Servidor",
         "auditEventsAndModerationActivity": "Eventos de auditoria e atividade de moderação.",
-        "musicPlayer": "Reprodutor de Música",
+        "musicPlayer": "Player de música",
         "viewQueuePlaybackTrackHistory": "Veja fila, reprodução e histórico de faixas.",
         "levelsAndXP": "Níveis e XP",
         "configureXPLevelRewardsLeaderboards": "Configure XP, recompensas de nível e placares.",
@@ -677,7 +677,7 @@
         "settings": "Configurações",
         "enableXp": "Ativar XP",
         "xpPerMessage": "XP Por Mensagem",
-        "cooldown": "Intervalo (ms)",
+        "cooldown": "Cooldown (ms)",
         "announceChannel": "Canal de Anúncio",
         "channelIdOptional": "ID do Canal (opcional)",
         "saveSettings": "Salvar Configurações",
@@ -785,7 +785,7 @@
         "autoplaySettingsHint": "Gêneros e como as escolhas estão indo",
         "noServerSelected": "Nenhum Servidor Selecionado",
         "selectServerToControlMusic": "Selecione um servidor para controlar a reprodução de música",
-        "musicPlayer": "Reprodutor de Música",
+        "musicPlayer": "Player de música",
         "connectedToVoiceChannel": "Conectado a {{channel}}",
         "notConnectedToVoiceChannel": "Não conectado a um canal de voz",
         "connected": "Ao Vivo",
@@ -809,7 +809,7 @@
         "progressMayBeOutdated": "pode estar desatualizado",
         "commandInProgress": "Executando o comando…",
         "dismissError": "Dispensar",
-        "playerNotConnected": "O reprodutor não está conectado",
+        "playerNotConnected": "O player não está conectado",
         "viewDiscussion": "Ver discussão no Discord",
         "autoplayAcceptance": "Aceitação do autoplay",
         "timeWindow": "Janela de tempo",
@@ -962,7 +962,7 @@
         "musicDefaults": "Padrões de Música",
         "defaultVolume": "Volume Padrão",
         "maxQueueSize": "Tamanho Máximo da Fila",
-        "commandCooldown": "Intervalo entre comandos (segundos)",
+        "commandCooldown": "Cooldown dos comandos (segundos)",
         "voteSkipThreshold": "Limite de Votos para Pular (%)",
         "allowPlaylists": "Permitir Playlists",
         "allowPlaylistsDescription": "Permite que membros adicionem playlists inteiras, não só faixas únicas",
@@ -1175,8 +1175,8 @@
         "cancelAddRole": "Cancelar"
     },
     "miniPlayer": {
-        "label": "Reprodutor",
-        "open": "Abrir o reprodutor",
+        "label": "Player",
+        "open": "Abrir o player",
         "play": "Tocar",
         "pause": "Pausar",
         "skip": "Pular"
