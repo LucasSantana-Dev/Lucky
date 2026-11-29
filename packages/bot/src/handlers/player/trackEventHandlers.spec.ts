@@ -1,6 +1,10 @@
 import { type GuildQueue, type Track } from 'discord-player'
 import { setupTrackHandlers } from './trackEventHandlers'
 import {
+    requestRestartAtBoundary,
+    resetRestartDrainForTests,
+} from '../../services/musicManagement/restartDrain'
+import {
     asGuildQueue,
     asParam,
     asTrack,
@@ -285,6 +289,39 @@ describe('trackHandlers autoplay replenishment', () => {
         expect(telemetryLogMock).toHaveBeenCalledWith('track_stream_source', {
             guildId: 'guild-1',
             source: 'soundcloud-bridge',
+        })
+    })
+
+    describe('restart between songs', () => {
+        afterEach(() => resetRestartDrainForTests())
+
+        it('holds the new track and saves the session once a restart is requested', async () => {
+            const handlers = setupHandlers()
+            const queue = createQueue(QueueRepeatMode.OFF) as unknown as {
+                node: Record<string, unknown>
+            }
+            const pause = jest.fn(() => true)
+            queue.node.pause = pause
+            queue.node.resume = jest.fn(() => true)
+            requestRestartAtBoundary()
+
+            await handlers.playerStart(queue as never, createTrack())
+
+            expect(pause).toHaveBeenCalledTimes(1)
+            expect(saveSnapshotMock).toHaveBeenCalledWith(queue)
+        })
+
+        it('does not pause anything without a request', async () => {
+            const handlers = setupHandlers()
+            const queue = createQueue(QueueRepeatMode.OFF) as unknown as {
+                node: Record<string, unknown>
+            }
+            const pause = jest.fn(() => true)
+            queue.node.pause = pause
+
+            await handlers.playerStart(queue as never, createTrack())
+
+            expect(pause).not.toHaveBeenCalled()
         })
     })
 

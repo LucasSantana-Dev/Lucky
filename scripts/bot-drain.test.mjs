@@ -257,3 +257,65 @@ test('recreates instead of deferring when the deferral start cannot be recorded'
         rmSync(r.dir, { recursive: true, force: true })
     }
 })
+
+// Restart between songs: the deferral also signals the bot once.
+// docker's output is discarded by the script, so kills are logged to a file
+// and printed at the end of the body.
+const killStub =
+    'docker() { [ "$1" = kill ] && { echo "KILL ${*:2}" >>"$BOT_DRAIN_PID_FILE.kills"; return 0; }; return 1; }'
+const boundary = (body, { supported = true, env = {}, listeners = ['2'] } = {}) =>
+    run(`${killStub}\n${body}\ncat "$BOT_DRAIN_PID_FILE.kills" 2>/dev/null; true`, {
+        listeners,
+        env: {
+            BOT_DRAIN_SUPPORTED_CMD: supported ? 'true' : 'false',
+            ...env,
+        },
+    })
+
+test('a deferral asks a bot that supports it to restart between songs, once', () => {
+    const r = boundary(
+        'BOT_BOUNDARY_SIGNALED_FILE="$BOT_DRAIN_PID_FILE.sig"; bot_drain_decide; bot_drain_decide; echo "DECISION $BOT_DRAIN_DECISION"; [ -f "$BOT_BOUNDARY_SIGNALED_FILE" ] && echo SIGNALED',
+    )
+    assert.equal(r.status, 0, r.err)
+    assert.equal(r.out.match(/KILL -s USR2 lucky-bot/g)?.length, 1)
+    assert.match(r.out, /asked the bot to restart between songs/)
+    assert.match(r.out, /DECISION defer/)
+    assert.match(r.out, /SIGNALED/)
+})
+
+test('a bot without the handler is never signaled', () => {
+    const r = boundary('bot_drain_decide; echo "DECISION $BOT_DRAIN_DECISION"', {
+        supported: false,
+    })
+    assert.equal(r.status, 0, r.err)
+    assert.doesNotMatch(r.out, /KILL/)
+    assert.match(r.out, /predates restart between songs/)
+    assert.match(r.out, /DECISION defer/)
+})
+
+test('BOT_DRAIN_BOUNDARY_RESTART=false keeps the plain wait', () => {
+    const r = boundary('bot_drain_decide', {
+        env: { BOT_DRAIN_BOUNDARY_RESTART: 'false' },
+    })
+    assert.equal(r.status, 0, r.err)
+    assert.doesNotMatch(r.out, /KILL/)
+})
+
+test('a signal older than the bot hold is sent again', () => {
+    const r = boundary(
+        'BOT_BOUNDARY_SIGNALED_FILE="$BOT_DRAIN_PID_FILE.sig"; echo $(( $(date +%s) - 700 )) >"$BOT_BOUNDARY_SIGNALED_FILE"; bot_drain_decide',
+    )
+    assert.equal(r.status, 0, r.err)
+    assert.match(r.out, /KILL -s USR2 lucky-bot/)
+})
+
+test('nobody listening recreates without signaling, and clear drops the signal mark', () => {
+    const r = boundary(
+        'BOT_BOUNDARY_SIGNALED_FILE="$BOT_DRAIN_PID_FILE.sig"; date +%s >"$BOT_BOUNDARY_SIGNALED_FILE"; bot_drain_decide; echo "DECISION $BOT_DRAIN_DECISION"; bot_drain_clear; [ -f "$BOT_BOUNDARY_SIGNALED_FILE" ] || echo CLEARED',
+        { listeners: ['0'] },
+    )
+    assert.equal(r.status, 0, r.err)
+    assert.doesNotMatch(r.out, /KILL/)
+    assert.match(r.out, /DECISION recreate/)
+    assert.match(r.out, /CLEARED/)
+})

@@ -1,4 +1,5 @@
 import type { GuildQueue, Track } from 'discord-player'
+import { isHeldForRestart } from '../musicManagement/restartDrain'
 import { QueryType } from 'discord-player'
 import type { User } from 'discord.js'
 import { randomUUID } from 'crypto'
@@ -206,7 +207,10 @@ function playbackState(
         state.durationMs = track.durationMS
     }
     if (typeof queue.node?.isPaused === 'function') {
-        state.paused = queue.node.isPaused()
+        // A session paused only to wait for a restart between songs must come
+        // back playing, not paused.
+        state.paused =
+            queue.node.isPaused() && !isHeldForRestart(queue.guild?.id ?? '')
     }
     return state
 }
