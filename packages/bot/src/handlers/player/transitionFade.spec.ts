@@ -13,12 +13,15 @@ import {
 
 const GUILD = '123456789012345678'
 
+/**
+ * Mirrors discord-player: the transformer write is what node.volume reads,
+ * and the dispatcher's volume event copies it into the filters cache.
+ */
 function fakeQueue({
-    current = 0,
+    current = 0 as number | null,
     durationMS = 200_000,
     chosen = 80,
-}: { current?: number; durationMS?: number; chosen?: number } = {}) {
-    const setVolume = jest.fn(() => true)
+}: { current?: number | null; durationMS?: number; chosen?: number } = {}) {
     const state = { current }
     const queue = {
         guild: { id: GUILD },
@@ -26,13 +29,26 @@ function fakeQueue({
         currentTrack: { durationMS } as { durationMS: number } | null,
         node: {
             volume: chosen,
-            getTimestamp: () => ({ current: { value: state.current } }),
+            getTimestamp: () =>
+                state.current === null
+                    ? null
+                    : { current: { value: state.current } },
+            setVolume(volume: number) {
+                setVolume(volume)
+            },
         },
         filters: {
-            volume: { setVolume },
+            volume: { setVolume: (volume: number) => setVolume(volume) } as {
+                setVolume(volume: number): boolean
+            } | null,
             _lastFiltersCache: { volume: chosen },
         },
     }
+    const setVolume = jest.fn((volume: number) => {
+        queue.node.volume = volume
+        queue.filters._lastFiltersCache.volume = volume
+        return true
+    })
     return { queue, setVolume, state }
 }
 
@@ -88,21 +104,65 @@ describe('transitionFade', () => {
         const { queue, setVolume, state } = fakeQueue()
         startTransitionFade(queue as never)
 
-        queue.filters._lastFiltersCache.volume = 50
+        queue.node.setVolume(50)
+        reapplyTransitionFade(queue as never)
         state.current = 60_000
         jest.advanceTimersByTime(FADE_TICK_MS)
 
         expect(setVolume).toHaveBeenLastCalledWith(50)
     })
 
-    it('stops when the track is gone', () => {
+    it('keeps the chosen volume although the ramp writes the cache', () => {
+        const { queue, setVolume, state } = fakeQueue()
+        startTransitionFade(queue as never)
+        expect(queue.filters._lastFiltersCache.volume).toBe(0)
+
+        state.current = 60_000
+        jest.advanceTimersByTime(FADE_TICK_MS)
+
+        expect(setVolume).toHaveBeenLastCalledWith(80)
+    })
+
+    it('waits for the timestamp instead of staying silent', () => {
+        const { queue, setVolume, state } = fakeQueue({ current: null })
+        startTransitionFade(queue as never)
+
+        jest.advanceTimersByTime(FADE_TICK_MS * 2)
+        expect(setVolume).toHaveBeenLastCalledWith(0)
+        expect(jest.getTimerCount()).toBe(1)
+
+        state.current = 60_000
+        jest.advanceTimersByTime(FADE_TICK_MS)
+        expect(setVolume).toHaveBeenLastCalledWith(80)
+    })
+
+    it('puts the chosen volume back when a step throws', () => {
+        const { queue, setVolume } = fakeQueue()
+        startTransitionFade(queue as never)
+        queue.node.getTimestamp = () => {
+            throw new Error('boom')
+        }
+
+        jest.advanceTimersByTime(FADE_TICK_MS)
+
+        expect(setVolume).toHaveBeenLastCalledWith(80)
+        expect(jest.getTimerCount()).toBe(0)
+    })
+
+    it('does not mute a track whose duration is wrong', () => {
+        expect(fadeFactor(10_000, 500)).toBe(1)
+        expect(fadeFactor(250_000, 200_000)).toBe(1)
+    })
+
+    it('stops and restores the volume when the track is gone', () => {
         const { queue, setVolume } = fakeQueue()
         startTransitionFade(queue as never)
         queue.currentTrack = null
 
         jest.advanceTimersByTime(FADE_TICK_MS * 3)
 
-        expect(setVolume).toHaveBeenCalledTimes(1)
+        expect(setVolume).toHaveBeenCalledTimes(2)
+        expect(setVolume).toHaveBeenLastCalledWith(80)
         expect(jest.getTimerCount()).toBe(0)
     })
 
@@ -134,7 +194,7 @@ describe('transitionFade', () => {
         const { queue, setVolume, state } = fakeQueue()
         startTransitionFade(queue as never)
         state.current = FADE_IN_MS / 2
-        queue.filters._lastFiltersCache.volume = 100
+        queue.node.setVolume(100)
 
         reapplyTransitionFade(queue as never)
 
