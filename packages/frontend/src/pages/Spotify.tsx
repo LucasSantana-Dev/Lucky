@@ -3,6 +3,7 @@ import { Check, ExternalLink, Link2, Loader2, Music, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import SectionHeader from '@/components/ui/SectionHeader'
+import { BrandIcon, brandButtonStyle } from '@/components/ui/BrandIcon'
 
 interface SpotifyStatus {
     configured: boolean
@@ -65,7 +66,7 @@ export default function SpotifyPage() {
                     eyebrow={t('eyebrow')}
                     title={t('title')}
                     description={t('description')}
-                    actions={<Music className='h-5 w-5 text-lucky-accent' />}
+                    actions={<BrandIcon brand='spotify' className='h-6 w-6' />}
                 />
                 <div className='surface-panel space-y-4 p-8'>
                     <div className='h-24 animate-pulse rounded-lg bg-lucky-bg-tertiary' />
@@ -82,7 +83,7 @@ export default function SpotifyPage() {
                 eyebrow={t('eyebrow')}
                 title={t('title')}
                 description={t('description')}
-                actions={<Music className='h-5 w-5 text-lucky-accent' />}
+                actions={<BrandIcon brand='spotify' className='h-6 w-6' />}
             />
 
             {error && (
@@ -178,9 +179,14 @@ export default function SpotifyPage() {
 
                     <button
                         onClick={handleConnect}
-                        className='inline-flex items-center gap-2 rounded-lg bg-lucky-accent px-6 py-3 type-body-sm font-600 text-white transition-all hover:bg-lucky-accent-soft active:scale-95 lucky-focus-visible'
+                        style={brandButtonStyle('spotify')}
+                        className='inline-flex items-center gap-2 rounded-lg px-6 py-3 type-body-sm font-600 transition-all hover:opacity-90 active:scale-95 lucky-focus-visible'
                     >
-                        <Link2 className='h-4 w-4' />
+                        <BrandIcon
+                            brand='spotify'
+                            color='currentColor'
+                            className='h-5 w-5'
+                        />
                         {t('connectWithSpotify')}
                     </button>
                 </section>
