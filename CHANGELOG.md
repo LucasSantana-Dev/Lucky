@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.90.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.89.0...v2.90.0) (2026-11-29)
+
+
+### Features
+
+* **frontend:** brand buttons for discord, twitch and linked states ([#3448](https://github.com/LucasSantana-Dev/Lucky/issues/3448)) ([ca3920e](https://github.com/LucasSantana-Dev/Lucky/commit/ca3920ee30f8ae7a7567217528362599727dcef1))
+* **frontend:** suggest songs while typing in Search & Play and the header search ([#3456](https://github.com/LucasSantana-Dev/Lucky/issues/3456)) ([25cadd9](https://github.com/LucasSantana-Dev/Lucky/commit/25cadd95370161ff18eaef333e8cee5cfd784cc4))
+* **frontend:** track covers and lighter music pages ([#3455](https://github.com/LucasSantana-Dev/Lucky/issues/3455)) ([1f265fa](https://github.com/LucasSantana-Dev/Lucky/commit/1f265fac59fc0e2bfebdf510a42423fda915a17a))
+* **frontend:** use spotify, last.fm and twitch brand marks and colors ([#3446](https://github.com/LucasSantana-Dev/Lucky/issues/3446)) ([a0b1246](https://github.com/LucasSantana-Dev/Lucky/commit/a0b12466f66623124d7e79dd67560998c7f295ce))
+* readable autoplay labels, capitalized names and real artist photos ([#3457](https://github.com/LucasSantana-Dev/Lucky/issues/3457)) ([2972172](https://github.com/LucasSantana-Dev/Lucky/commit/2972172f9f92eb39a89da80c84d7ac0985acfd6e))
+* **support:** show feedback and help channel messages in the support inbox ([#3451](https://github.com/LucasSantana-Dev/Lucky/issues/3451)) ([7aed375](https://github.com/LucasSantana-Dev/Lucky/commit/7aed3759998d9b96e8af8c7a3764e477b6658817))
+
+
+### Bug Fixes
+
+* **artists:** merge duplicates, real photos and history-based Discover ([#3458](https://github.com/LucasSantana-Dev/Lucky/issues/3458)) ([ff3a6c7](https://github.com/LucasSantana-Dev/Lucky/commit/ff3a6c7444b666c52dd34bf8e644443c2d51ab03))
+* **backend:** open the music stream right away for idle guilds ([#3454](https://github.com/LucasSantana-Dev/Lucky/issues/3454)) ([d812047](https://github.com/LucasSantana-Dev/Lucky/commit/d81204730c80a49ae22f84add7a8278eb4b703ef))
+* **bot:** dashboard play joins the requester's voice channel ([#3453](https://github.com/LucasSantana-Dev/Lucky/issues/3453)) ([7defcae](https://github.com/LucasSantana-Dev/Lucky/commit/7defcaeeafca7e159afeb2fa3a17856c9fc6c917))
+* **forums:** answer a missing forum thread with null instead of 404 ([#3463](https://github.com/LucasSantana-Dev/Lucky/issues/3463)) ([8c9eaa1](https://github.com/LucasSantana-Dev/Lucky/commit/8c9eaa1584fe39aea38d6c4814dd10f93915038b))
+* **frontend:** each dashboard page opens at its top ([#3450](https://github.com/LucasSantana-Dev/Lucky/issues/3450)) ([bab41b7](https://github.com/LucasSantana-Dev/Lucky/commit/bab41b7bbd21ea15917741f254b9af6f75c1ee8e))
+* **frontend:** keep the tab title in sync with the current page ([#3459](https://github.com/LucasSantana-Dev/Lucky/issues/3459)) ([b356ec6](https://github.com/LucasSantana-Dev/Lucky/commit/b356ec633cbdee955b79d95c27f25113ba1a50c6))
+* **frontend:** translate the dashboard text that was fixed in English ([#3462](https://github.com/LucasSantana-Dev/Lucky/issues/3462)) ([883ea3f](https://github.com/LucasSantana-Dev/Lucky/commit/883ea3ffb2d8ec88fe8e9fa53d77c3fae697ad67))
+* **history:** show member nicknames instead of user ids ([#3445](https://github.com/LucasSantana-Dev/Lucky/issues/3445)) ([bde9abb](https://github.com/LucasSantana-Dev/Lucky/commit/bde9abb316f41eed05e1367d54899442372fbb84))
+* **lyrics:** find lyrics by title alone and show a miss as not found ([#3452](https://github.com/LucasSantana-Dev/Lucky/issues/3452)) ([20384c9](https://github.com/LucasSantana-Dev/Lucky/commit/20384c932ec18d5844839e0a5a50a4acbdbe48c8))
+
 ## [2.89.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.88.0...v2.89.0) (2026-11-29)
 
 
