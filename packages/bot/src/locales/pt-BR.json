@@ -389,6 +389,22 @@
                 "linkedTitle": "Last.fm conectado",
                 "linkedAs": "Sua conta **{{username}}** está conectada. As faixas que você pedir serão registradas.",
                 "linked": "Sua conta do Last.fm está conectada. As faixas que você pedir serão registradas."
+            },
+            "trackEmbed": {
+                "kind": {
+                    "playing": "Tocando agora",
+                    "queued": "Na fila",
+                    "recommended": "Recomendada",
+                    "history": "Do histórico"
+                },
+                "requestedBy": "Pedida por {{user}}",
+                "unknownTrack": "Faixa desconhecida",
+                "by": "de **{{author}}**",
+                "unknownArtist": "Artista desconhecido",
+                "duration": "Duração",
+                "source": "Fonte",
+                "why": "Por que esta faixa",
+                "progress": "Progresso"
             }
         }
     }

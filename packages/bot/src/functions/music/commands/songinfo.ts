@@ -12,6 +12,7 @@ import {
     requireCurrentTrack,
 } from '../../../utils/command/commandValidations'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -36,6 +37,7 @@ export default new Command({
         const progressBar =
             queue?.node.createProgressBar({ length: 18, timecodes: true }) ??
             null
+        const t = await translatorForInteraction(interaction)
         const embed = buildTrackEmbed(
             trackData,
             'playing',
@@ -45,7 +47,7 @@ export default new Command({
                 displayAvatarURL: (options) =>
                     interaction.user.displayAvatarURL(options),
             },
-            { progressBar },
+            { progressBar, t },
         )
 
         await interactionReply({

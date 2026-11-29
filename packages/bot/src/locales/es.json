@@ -389,6 +389,22 @@
                 "linkedTitle": "Last.fm vinculado",
                 "linkedAs": "Tu cuenta **{{username}}** está conectada. Las canciones que pidas se registrarán.",
                 "linked": "Tu cuenta de Last.fm está conectada. Las canciones que pidas se registrarán."
+            },
+            "trackEmbed": {
+                "kind": {
+                    "playing": "Sonando ahora",
+                    "queued": "En la cola",
+                    "recommended": "Recomendada",
+                    "history": "Del historial"
+                },
+                "requestedBy": "Pedida por {{user}}",
+                "unknownTrack": "Canción desconocida",
+                "by": "de **{{author}}**",
+                "unknownArtist": "Artista desconocido",
+                "duration": "Duración",
+                "source": "Fuente",
+                "why": "Por qué esta canción",
+                "progress": "Progreso"
             }
         }
     }

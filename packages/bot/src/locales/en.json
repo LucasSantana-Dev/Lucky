@@ -390,6 +390,22 @@
                 "linkedTitle": "Last.fm linked",
                 "linkedAs": "Your account **{{username}}** is connected. Tracks you request will be scrobbled.",
                 "linked": "Your Last.fm account is connected. Tracks you request will be scrobbled."
+            },
+            "trackEmbed": {
+                "kind": {
+                    "playing": "Now Playing",
+                    "queued": "Queued",
+                    "recommended": "Recommended",
+                    "history": "From History"
+                },
+                "requestedBy": "Requested by {{user}}",
+                "unknownTrack": "Unknown Track",
+                "by": "by **{{author}}**",
+                "unknownArtist": "Unknown artist",
+                "duration": "Duration",
+                "source": "Source",
+                "why": "Why this track",
+                "progress": "Progress"
             }
         }
     }
