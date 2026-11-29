@@ -162,6 +162,13 @@ function Layout({ children }: LayoutProps) {
         document.title = `${routeCopy.title} - Lucky`
     }, [routeCopy.title])
 
+    // A new page opens at its top. The shell scrolls in <main> on desktop and
+    // the window on small screens, so both are reset on every route change.
+    useEffect(() => {
+        mainRef.current?.scrollTo?.({ top: 0 })
+        window.scrollTo?.({ top: 0 })
+    }, [location.pathname])
+
     const handleSkipLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
         event.preventDefault()
         mainRef.current?.focus({ preventScroll: true })
