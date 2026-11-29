@@ -92,7 +92,7 @@ function AddToDiscordButton({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
             <button
                 disabled
                 className={`inline-flex items-center justify-center rounded-md bg-lucky-border-soft font-semibold text-lucky-text-muted cursor-not-allowed opacity-50 ${base}`}
-                aria-label='Add to Discord (not configured)'
+                aria-label={t('ui.landing.addNotConfigured')}
             >
                 {t('landing.hero.ctaPrimary')}
                 <ArrowUpRight size={15} aria-hidden />
@@ -336,6 +336,7 @@ function ClosingButton() {
 }
 
 function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
+    const { t } = useTranslation()
     const botInviteUrl = getLandingAddUrl()
     return (
         <header className='sticky top-0 z-30 border-b border-lucky-border-soft bg-lucky-surface-canvas/85 backdrop-blur supports-[backdrop-filter]:bg-lucky-surface-canvas/65'>
@@ -361,27 +362,27 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                         href='/docs'
                         className='hidden sm:inline-flex items-center rounded-md px-2.5 py-1.5 hover:bg-lucky-surface-panel hover:text-lucky-text-strong transition-colors'
                     >
-                        docs
+                        {t('ui.landing.navDocs')}
                     </a>
                     <button
                         onClick={onOpenDashboard}
                         className='hidden sm:inline-flex items-center rounded-md px-2.5 py-1.5 hover:bg-lucky-surface-panel hover:text-lucky-text-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus'
                     >
-                        dashboard
+                        {t('ui.landing.navDashboard')}
                     </button>
                     {botInviteUrl ? (
                         <a
                             href={botInviteUrl}
                             target='_blank'
                             rel='noopener noreferrer'
-                            aria-label='Add to Discord'
+                            aria-label={t('ui.landing.add')}
                             className='ml-1 inline-flex items-center gap-1 rounded-md bg-lucky-brand-strong px-2.5 py-1.5 sm:px-3 font-semibold text-white hover:bg-lucky-brand-deep transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas whitespace-nowrap'
                         >
                             <span className='xs:hidden' aria-hidden>
-                                add
+                                {t('ui.landing.navAdd')}
                             </span>
                             <span className='hidden xs:inline' aria-hidden>
-                                add to discord
+                                {t('ui.landing.navAddLong')}
                             </span>{' '}
                             <ArrowUpRight size={12} aria-hidden />
                         </a>
@@ -389,13 +390,13 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                         <button
                             disabled
                             className='ml-1 inline-flex items-center gap-1 rounded-md bg-lucky-border-soft px-2.5 py-1.5 sm:px-3 font-semibold text-lucky-text-muted cursor-not-allowed opacity-50 whitespace-nowrap'
-                            aria-label='Add to Discord (not configured)'
+                            aria-label={t('ui.landing.addNotConfigured')}
                         >
                             <span className='xs:hidden' aria-hidden>
-                                add
+                                {t('ui.landing.navAdd')}
                             </span>
                             <span className='hidden xs:inline' aria-hidden>
-                                add to discord
+                                {t('ui.landing.navAddLong')}
                             </span>{' '}
                             <ArrowUpRight size={12} aria-hidden />
                         </button>

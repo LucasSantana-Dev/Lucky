@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Globe } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import FeatureCard from './FeatureCard'
@@ -26,6 +27,7 @@ export default function GlobalTogglesSection({
     writable,
     onToggle,
 }: GlobalTogglesSectionProps) {
+    const { t } = useTranslation()
     const features = useFeaturesStore((state) => state.features)
 
     return (
@@ -36,10 +38,10 @@ export default function GlobalTogglesSection({
                     aria-hidden='true'
                 />
                 <h3 className='text-lg font-semibold text-white'>
-                    Global Feature Toggles
+                    {t('ui.features.globalToggles')}
                 </h3>
                 <Badge className='bg-lucky-purple/20 text-lucky-brand-text text-xs'>
-                    Admin Only
+                    {t('ui.features.adminOnly')}
                 </Badge>
                 <Badge className='bg-lucky-bg-tertiary text-lucky-text-secondary text-xs'>
                     {providerLabel[provider]}

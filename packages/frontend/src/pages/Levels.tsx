@@ -121,7 +121,7 @@ function Levels() {
                 component: 'Levels',
                 action: 'saveSettings',
             })
-            toast.error('Failed to save settings')
+            toast.error(t('levels.failedToSaveSettings'))
         } finally {
             setSaving(false)
         }

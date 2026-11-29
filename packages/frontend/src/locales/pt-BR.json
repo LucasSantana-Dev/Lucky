@@ -845,7 +845,8 @@
         "savePreferences": "Salvar Preferências ({{count}})",
         "saving": "Salvando...",
         "prefer": "Preferir",
-        "block": "Bloquear"
+        "block": "Bloquear",
+        "tryAgain": "Tentar de novo"
     },
     "reactionRoles": {
         "title": "Título",
@@ -1219,5 +1220,220 @@
         "djHint": "Músicas que os membros pediram. O que o autoplay escolheu não conta.",
         "djEmpty": "Ninguém pediu música ainda nesta semana.",
         "unknownMember": "Um membro"
+    },
+    "ui": {
+        "music": {
+            "trackAdded": "Música adicionada à fila",
+            "playFailed": "Não foi possível tocar a música",
+            "searchTitle": "Buscar e tocar",
+            "searchFormLabel": "Buscar música",
+            "searchPlaceholder": "Nome da música, artista ou link...",
+            "searchQueryLabel": "Termo de busca",
+            "importSuccess": "Playlist importada",
+            "importFailed": "Não foi possível importar a playlist",
+            "importTitle": "Importar playlist",
+            "importPlaceholder": "Cole o link da playlist...",
+            "importUrlLabel": "Link da playlist",
+            "importButton": "Importar",
+            "trackMoved": "Música movida",
+            "trackCount_one": "{{count}} música",
+            "trackCount_other": "{{count}} músicas",
+            "queueCleared": "Fila limpa",
+            "clearQueue": "Limpar fila",
+            "clear": "Limpar",
+            "queueEmptyTitle": "A fila está vazia",
+            "queueEmptyDescription": "Busque uma música ou importe uma playlist para começar",
+            "queueLabel": "Fila de músicas",
+            "showMoreLabel_one": "Mostrar mais músicas (falta {{count}})",
+            "showMoreLabel_other": "Mostrar mais músicas (faltam {{count}})",
+            "showMore_one": "Mostrar mais {{count}}",
+            "showMore_other": "Mostrar mais {{count}}",
+            "trackRemoved": "Música removida",
+            "removeTrack": "Remover {{title}} da fila",
+            "playbackControls": "Controles de reprodução",
+            "stop": "Parar",
+            "repeatModes": {
+                "off": "desligado",
+                "track": "música",
+                "queue": "fila",
+                "autoplay": "autoplay"
+            },
+            "volumeControl": "Controle de volume",
+            "unmute": "Ativar som",
+            "mute": "Silenciar",
+            "previous": "Anterior",
+            "skip": "Pular",
+            "repeatModeLabel": "Modo de repetição: {{mode}}"
+        },
+        "genres": {
+            "loadFailed": "Não foi possível carregar os gêneros do autoplay",
+            "enterName": "Digite o nome de um gênero",
+            "alreadyAdded": "Esse gênero já foi adicionado",
+            "maxAllowed": "No máximo {{max}} gêneros",
+            "updated": "Gêneros do autoplay atualizados",
+            "updateFailed": "Não foi possível atualizar os gêneros do autoplay",
+            "title": "Gêneros preferidos do autoplay",
+            "description": "Escolha gêneros para o autoplay focar em estilos específicos. Deixe vazio para não filtrar por gênero.",
+            "selected": "Gêneros escolhidos ({{count}}/{{max}})",
+            "add": "Adicionar gênero",
+            "placeholder": "ex.: rock, pop, jazz...",
+            "addButton": "Adicionar",
+            "suggested": "Gêneros sugeridos"
+        },
+        "musicConfig": {
+            "saved": "Configurações de música salvas!",
+            "saveFailed": "Não foi possível salvar as configurações de música",
+            "title": "Configurações de música",
+            "description": "Ajuste como o bot toca música no seu servidor",
+            "volumeLevel": "Nível de volume",
+            "volumeHint": "Volume padrão (1 a 200)",
+            "autoplay": "Autoplay",
+            "autoplayHint": "Continua tocando sozinho quando a fila acaba",
+            "autoplayToggle": "Ligar ou desligar o autoplay",
+            "repeatMode": "Modo de repetição",
+            "repeatSelect": "Escolha o modo de repetição",
+            "repeatOff": "Desligado",
+            "repeatTrack": "Repetir música",
+            "repeatQueue": "Repetir fila",
+            "repeatHint": "Escolha como a música se repete",
+            "shuffleHint": "Toca a fila em ordem aleatória",
+            "shuffleToggle": "Ligar ou desligar o modo aleatório",
+            "save": "Salvar configurações"
+        },
+        "admin": {
+            "botServers": "Servidores do bot",
+            "noBotServers": "Nenhum servidor encontrado. O bot pode estar desconectado."
+        },
+        "servers": {
+            "botIsInstalled": "Bot instalado",
+            "botInstalled": "Bot instalado",
+            "botNotInstalled": "Bot não instalado",
+            "botActive": "Bot ativo",
+            "noBot": "Sem bot",
+            "loading": "Carregando servidores",
+            "filter": "Filtro de servidores",
+            "filterAll": "Todos os servidores",
+            "filterWithBot": "Com o bot",
+            "filterWithoutBot": "Sem o bot",
+            "noMatch": "Nenhum servidor corresponde ao filtro."
+        },
+        "features": {
+            "loadFailed": "Não foi possível carregar os módulos",
+            "globalToggles": "Módulos globais",
+            "adminOnly": "Só administradores",
+            "retryLoad": "Tentar carregar os módulos de novo",
+            "available": "Módulos disponíveis",
+            "title": "Módulos",
+            "availableDescription": "Módulos disponíveis neste bot. Fale com um administrador se precisar de um que está desligado.",
+            "toggleFailed": "Não foi possível atualizar o módulo global"
+        },
+        "vote": {
+            "title": "Vote no Lucky no top.gg para ganhar vantagens",
+            "label": "Votar"
+        },
+        "error": {
+            "title": "Algo deu errado",
+            "unexpected": "Ocorreu um erro inesperado",
+            "id": "ID do erro:",
+            "reload": "Recarregar a página",
+            "report": "Relatar este problema"
+        },
+        "nav": {
+            "main": "Navegação principal",
+            "openMenu": "Abrir o menu",
+            "sidebar": "Barra lateral",
+            "adminPanel": "Painel de administração",
+            "admin": "Administração",
+            "skipToContent": "Pular para o conteúdo",
+            "moduleStatus": "Status do módulo"
+        },
+        "emoji": {
+            "noCustom": "Nenhum emoji personalizado",
+            "pick": "Escolher emoji",
+            "categories": {
+                "Popular": "Populares",
+                "Smileys": "Carinhas",
+                "Hands": "Mãos",
+                "Objects": "Objetos",
+                "Nature": "Natureza"
+            },
+            "serverTab": "Servidor"
+        },
+        "styledRole": {
+            "previewFailed": "Não foi possível gerar a prévia",
+            "addFailed": "Não foi possível adicionar o cargo",
+            "title": "Adicionar cargo estilizado",
+            "namePlaceholder": "ex.: Moderador",
+            "labelPlaceholder": "Usa o nome do cargo se ficar vazio",
+            "colorPlaceholder": "ex.: 0xFF0000",
+            "preview": "Prévia",
+            "closePreview": "Fechar prévia",
+            "roleName": "Nome do cargo",
+            "buttonLabel": "Texto do botão",
+            "back": "Voltar",
+            "added": "Cargo adicionado",
+            "role": "Cargo",
+            "button": "Botão",
+            "addAnother": "Adicionar outro",
+            "buttonLabelOptional": "Texto do botão (opcional)",
+            "emojiOptional": "Emoji (opcional)",
+            "colorOptional": "Cor personalizada (opcional)",
+            "confirming": "Confirmando…",
+            "confirm": "Confirmar",
+            "partialSuccess": "Cargo adicionado. A mensagem no Discord vai se atualizar em instantes."
+        },
+        "rrImport": {
+            "unknownError": "Erro desconhecido",
+            "placeholder": "Cole o JSON exportado pelo painel...",
+            "validationErrors": "Erros de validação",
+            "importErrors": "Erros na importação",
+            "title": "Importar cargos por reação",
+            "paste": "Colar JSON",
+            "upload": "Ou envie um arquivo"
+        },
+        "meta": {
+            "adminTitle": "Administração - Lucky",
+            "adminDescription": "Painel de administração do Lucky: módulos globais",
+            "featuresTitle": "Módulos - Lucky",
+            "featuresDescription": "Veja os módulos do bot e se estão ligados",
+            "serversTitle": "Servidores - Lucky",
+            "serversDescription": "Gerencie seus servidores do Discord com o Lucky",
+            "notFoundTitle": "Página não encontrada - Lucky",
+            "notFoundDescription": "A página que você procura não existe."
+        },
+        "login": {
+            "signIn": "Entrar com o Discord",
+            "legalLinks": "Links legais",
+            "dashboardTitle": "Painel do bot do Discord",
+            "statModules": "Módulos",
+            "statCommands": "Comandos",
+            "statUptime": "No ar"
+        },
+        "landing": {
+            "addNotConfigured": "Adicionar ao Discord (não configurado)",
+            "add": "Adicionar ao Discord",
+            "navDocs": "docs",
+            "navDashboard": "painel",
+            "navAddLong": "adicionar ao discord",
+            "navAdd": "adicionar"
+        },
+        "roles": {
+            "namePlaceholder": "Nome do cargo"
+        },
+        "reactionRoles": {
+            "uploadImage": "Enviar imagem",
+            "clearFile": "Remover arquivo",
+            "filePreview": "Prévia do arquivo",
+            "remove": "Remover",
+            "title": "Cargos por reação",
+            "description": "Crie mensagens no Discord com botões que dão cargos, direto pelo painel."
+        },
+        "buttonStyles": {
+            "Primary": "Principal",
+            "Secondary": "Secundário",
+            "Success": "Sucesso",
+            "Danger": "Perigo",
+            "Link": "Link"
+        }
     }
 }

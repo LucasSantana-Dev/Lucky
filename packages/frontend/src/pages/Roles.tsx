@@ -121,7 +121,7 @@ function RoleDialog({
                                     name: e.target.value,
                                 })
                             }
-                            placeholder='Role name'
+                            placeholder={t('ui.roles.namePlaceholder')}
                         />
                     </div>
 

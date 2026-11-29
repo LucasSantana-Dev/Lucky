@@ -24,8 +24,8 @@ export default function AdminPage() {
         handleGlobalToggle,
     } = useFeatures()
     usePageMetadata({
-        title: 'Admin - Lucky',
-        description: 'Admin panel for Lucky bot — global feature management',
+        title: t('ui.meta.adminTitle'),
+        description: t('ui.meta.adminDescription'),
     })
 
     if (!isAuthenticated) {
@@ -54,7 +54,7 @@ export default function AdminPage() {
                     </div>
                 </div>
                 <Button onClick={login} className='w-fit'>
-                    Sign in with Discord
+                    {t('ui.login.signIn')}
                 </Button>
             </main>
         )
@@ -127,7 +127,7 @@ export default function AdminPage() {
                             size='sm'
                             onClick={retryLoad}
                             className='text-lucky-text-secondary hover:text-lucky-text-primary'
-                            aria-label='Retry loading features'
+                            aria-label={t('ui.features.retryLoad')}
                         >
                             <RotateCcw className='w-4 h-4' />
                         </Button>

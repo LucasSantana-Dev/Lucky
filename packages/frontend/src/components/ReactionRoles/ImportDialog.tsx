@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import {
@@ -28,6 +29,7 @@ export function ImportDialog({
     guildId,
     onSuccess,
 }: ImportDialogProps) {
+    const { t } = useTranslation()
     const [jsonInput, setJsonInput] = useState('')
     const [validationErrors, setValidationErrors] = useState<string[]>([])
     const [isImporting, setIsImporting] = useState(false)
@@ -75,7 +77,9 @@ export function ImportDialog({
                 successCount++
             } catch (error) {
                 errors[i] =
-                    error instanceof Error ? error.message : 'Unknown error'
+                    error instanceof Error
+                        ? error.message
+                        : t('ui.rrImport.unknownError')
             }
         }
 
@@ -104,15 +108,17 @@ export function ImportDialog({
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className='max-h-[90vh] max-w-2xl overflow-y-auto'>
                 <DialogHeader>
-                    <DialogTitle>Import Reaction Roles</DialogTitle>
+                    <DialogTitle>{t('ui.rrImport.title')}</DialogTitle>
                 </DialogHeader>
 
                 <div className='space-y-4'>
                     <div>
-                        <Label htmlFor='json-paste'>Paste JSON</Label>
+                        <Label htmlFor='json-paste'>
+                            {t('ui.rrImport.paste')}
+                        </Label>
                         <AutoGrowTextarea
                             id='json-paste'
-                            placeholder='Paste JSON exported from the dashboard...'
+                            placeholder={t('ui.rrImport.placeholder')}
                             value={jsonInput}
                             onChange={(e) =>
                                 handleJsonChange(e.currentTarget.value)
@@ -123,7 +129,9 @@ export function ImportDialog({
                     </div>
 
                     <div>
-                        <Label htmlFor='json-file'>Or upload a file</Label>
+                        <Label htmlFor='json-file'>
+                            {t('ui.rrImport.upload')}
+                        </Label>
                         <Input
                             id='json-file'
                             type='file'
@@ -139,7 +147,7 @@ export function ImportDialog({
                                 <AlertCircle className='h-5 w-5 shrink-0 text-lucky-error-text' />
                                 <div className='space-y-1'>
                                     <p className='type-body-sm font-medium text-lucky-error-text'>
-                                        Validation errors
+                                        {t('ui.rrImport.validationErrors')}
                                     </p>
                                     {validationErrors.map((error, i) => (
                                         <p
@@ -165,7 +173,7 @@ export function ImportDialog({
                     {Object.keys(importErrors).length > 0 && (
                         <Card className='border-lucky-error/30 bg-lucky-error/5 p-4'>
                             <p className='type-body-sm font-medium text-lucky-error-text mb-2'>
-                                Import errors
+                                {t('ui.rrImport.importErrors')}
                             </p>
                             {Object.entries(importErrors).map(
                                 ([index, error]) => (
@@ -187,7 +195,7 @@ export function ImportDialog({
                         onClick={onClose}
                         disabled={isImporting}
                     >
-                        Cancel
+                        {t('common.cancel')}
                     </Button>
                     <Button
                         onClick={handleImport}
@@ -196,7 +204,7 @@ export function ImportDialog({
                         {isImporting && (
                             <Loader2 className='h-4 w-4 mr-2 animate-spin' />
                         )}
-                        Import
+                        {t('ui.music.importButton')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

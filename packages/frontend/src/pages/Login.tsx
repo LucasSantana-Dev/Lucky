@@ -78,7 +78,7 @@ export default function LoginPage() {
                     >
                         <div className='space-y-4'>
                             <h3 className='text-lg font-semibold text-lucky-text-primary'>
-                                Discord Bot Dashboard
+                                {t('ui.login.dashboardTitle')}
                             </h3>
                             <div className='grid grid-cols-3 gap-4'>
                                 <div className='text-center'>
@@ -86,7 +86,7 @@ export default function LoginPage() {
                                         32+
                                     </p>
                                     <p className='text-xs text-lucky-text-tertiary mt-1'>
-                                        Modules
+                                        {t('ui.login.statModules')}
                                     </p>
                                 </div>
                                 <div className='text-center'>
@@ -94,7 +94,7 @@ export default function LoginPage() {
                                         100+
                                     </p>
                                     <p className='text-xs text-lucky-text-tertiary mt-1'>
-                                        Commands
+                                        {t('ui.login.statCommands')}
                                     </p>
                                 </div>
                                 <div className='text-center'>
@@ -102,7 +102,7 @@ export default function LoginPage() {
                                         24/7
                                     </p>
                                     <p className='text-xs text-lucky-text-tertiary mt-1'>
-                                        Uptime
+                                        {t('ui.login.statUptime')}
                                     </p>
                                 </div>
                             </div>
@@ -163,7 +163,7 @@ export default function LoginPage() {
                     <div className='mt-8 space-y-3 text-center'>
                         <nav
                             className='flex items-center justify-center gap-3'
-                            aria-label='Legal links'
+                            aria-label={t('ui.login.legalLinks')}
                         >
                             <a
                                 href='/terms'

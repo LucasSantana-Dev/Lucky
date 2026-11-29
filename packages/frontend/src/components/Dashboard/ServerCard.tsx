@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { memo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, ExternalLink, XCircle } from 'lucide-react'
@@ -14,6 +15,7 @@ interface ServerCardProps {
 }
 
 function ServerCard({ guild }: ServerCardProps) {
+    const { t } = useTranslation()
     const navigate = useNavigate()
     const { selectGuild } = useGuildStore()
 
@@ -50,7 +52,7 @@ function ServerCard({ guild }: ServerCardProps) {
                     {guild.botAdded && (
                         <div
                             className='absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-lucky-bg-secondary bg-lucky-success'
-                            aria-label='Bot is installed'
+                            aria-label={t('ui.servers.botIsInstalled')}
                         >
                             <CheckCircle2
                                 className='h-3 w-3 text-white'
@@ -78,8 +80,8 @@ function ServerCard({ guild }: ServerCardProps) {
                             )}
                             aria-label={
                                 guild.botAdded
-                                    ? 'Bot installed'
-                                    : 'Bot not installed'
+                                    ? t('ui.servers.botInstalled')
+                                    : t('ui.servers.botNotInstalled')
                             }
                         >
                             {guild.botAdded ? (
@@ -88,7 +90,7 @@ function ServerCard({ guild }: ServerCardProps) {
                                         className='h-3 w-3'
                                         aria-hidden='true'
                                     />
-                                    Bot Active
+                                    {t('ui.servers.botActive')}
                                 </>
                             ) : (
                                 <>
@@ -96,7 +98,7 @@ function ServerCard({ guild }: ServerCardProps) {
                                         className='h-3 w-3'
                                         aria-hidden='true'
                                     />
-                                    No Bot
+                                    {t('ui.servers.noBot')}
                                 </>
                             )}
                         </Badge>

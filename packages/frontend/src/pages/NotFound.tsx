@@ -7,8 +7,8 @@ import { usePageMetadata } from '@/hooks/usePageMetadata'
 export default function NotFoundPage() {
     const { t } = useTranslation()
     usePageMetadata({
-        title: 'Page not found - Lucky',
-        description: 'The page you are looking for does not exist.',
+        title: t('ui.meta.notFoundTitle'),
+        description: t('ui.meta.notFoundDescription'),
     })
 
     return (
