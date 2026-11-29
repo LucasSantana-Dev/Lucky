@@ -109,7 +109,8 @@
             "supportReports": "Support Reports",
             "roleGroups": "Role Groups",
             "nowPlaying": "Now playing",
-            "spotify": "Spotify"
+            "spotify": "Spotify",
+            "thisWeek": "This week"
         }
     },
     "layout": {
@@ -201,6 +202,10 @@
             "roleGroups": {
                 "title": "Role Groups",
                 "subtitle": "Create and manage styled role collections."
+            },
+            "serverWeek": {
+                "title": "This week",
+                "subtitle": "What your server played this week, the weekly recap and 24/7."
             }
         }
     },
@@ -1159,5 +1164,35 @@
     "headerSearch": {
         "label": "Search for a song",
         "placeholder": "Search a song, artist or paste a link"
+    },
+    "serverWeek": {
+        "noServerSelected": "No server selected",
+        "selectServer": "Pick a server to see its week in music.",
+        "failedToLoad": "Could not load this week. Try again in a moment.",
+        "retry": "Try again",
+        "weekTitle": "This week so far",
+        "weekRange": "Since {{from}}. The week closes {{to}}.",
+        "plays": "Songs played",
+        "listened": "Time listened",
+        "topArtists": "Top artists",
+        "topTracks": "Top songs",
+        "playsCount_one": "{{count}} play",
+        "playsCount_other": "{{count}} plays",
+        "emptyWeek": "Nothing played yet this week. Start something with /play and it shows up here.",
+        "recapTitle": "Weekly recap",
+        "recapOn": "On",
+        "recapOff": "Off",
+        "recapPostsIn": "Posts in {{channel}}",
+        "recapChannelFallback": "the chosen channel",
+        "recapNext": "Next recap: {{date}}",
+        "recapLast": "Last one: {{date}}",
+        "recapOffHint": "The recap posts a summary of the week every Sunday. Turn it on with /recap channel in Discord.",
+        "recapOnHint": "Change the channel with /recap channel, see a preview with /recap preview, or turn it off with /recap off.",
+        "yearTitle": "Your year in music",
+        "yearHint": "The yearly retrospective arrives with a Sunday recap from December 13. You can see it any time with /recap year.",
+        "yearPosted": "Your {{year}} retrospective has been posted.",
+        "stayTitle": "24/7 mode",
+        "stayOnHint": "Lucky stays in the voice channel when the queue ends or everyone leaves. Turn it off with /247 enabled:false.",
+        "stayOffHint": "Lucky leaves the voice channel when the queue ends or the channel empties. Keep it in the call with /247 enabled:true."
     }
 }

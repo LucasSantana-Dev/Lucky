@@ -52,6 +52,7 @@ const ReactionRolesPage = lazy(() => import('./pages/ReactionRoles'))
 const GuildAutomationPage = lazy(() => import('./pages/GuildAutomation'))
 const LevelsPage = lazy(() => import('./pages/Levels'))
 const TrackHistoryPage = lazy(() => import('./pages/TrackHistory'))
+const ServerWeekPage = lazy(() => import('./pages/ServerWeek'))
 const LyricsPage = lazy(() => import('./pages/Lyrics'))
 const PreferredArtistsPage = lazy(() => import('./pages/PreferredArtists'))
 const TwitchNotificationsPage = lazy(
@@ -167,6 +168,7 @@ const AUTHENTICATED_PATHS = [
     '/levels',
     '/music',
     '/music/history',
+    '/music/week',
     '/lyrics',
     '/music/artists',
     '/twitch',
@@ -246,6 +248,10 @@ function AuthenticatedRoutes() {
             <Route
                 path='/music'
                 element={guardedRoute('music', <MusicPage />)}
+            />
+            <Route
+                path='/music/week'
+                element={guardedRoute('music', <ServerWeekPage />)}
             />
             <Route
                 path='/music/history'

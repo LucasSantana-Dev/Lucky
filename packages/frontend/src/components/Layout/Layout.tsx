@@ -49,6 +49,8 @@ function useRouteCopy(pathname: string): RouteCopy {
     let key: string
     if (pathname.startsWith('/music/history')) {
         key = 'trackHistory'
+    } else if (pathname.startsWith('/music/week')) {
+        key = 'serverWeek'
     } else if (pathname.startsWith('/music/artists')) {
         key = 'preferredArtists'
     } else if (pathname.startsWith('/music')) {
