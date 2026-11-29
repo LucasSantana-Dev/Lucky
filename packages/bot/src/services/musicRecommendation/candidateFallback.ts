@@ -61,6 +61,7 @@ export interface CandidateContext {
     implicitLikeKeys?: Set<string>
     sessionMood?: SessionMood | null
     seedArtistStreak?: number
+    autoplayOnlyArtistPicks?: Map<string, number>
     genreContext?: {
         currentTrackTags?: string[]
         sessionGenreFamilies?: Set<string>
@@ -107,6 +108,7 @@ function addGenreTrackCandidate(
         dislikedWeights: ctx.dislikedTrackKeys,
         sessionMood: ctx.sessionMood,
         seedArtistStreak: ctx.seedArtistStreak,
+        autoplayOnlyArtistPicks: ctx.autoplayOnlyArtistPicks,
         genreContext: {
             candidateTags,
             currentTrackTags: ctx.genreContext?.currentTrackTags,
@@ -207,6 +209,7 @@ export async function collectBroadFallbackCandidates(
                     dislikedWeights: ctx.dislikedWeights,
                     sessionMood: ctx.sessionMood,
                     seedArtistStreak: ctx.seedArtistStreak,
+                    autoplayOnlyArtistPicks: ctx.autoplayOnlyArtistPicks,
                     genreContext: {
                         candidateTags,
                         currentTrackTags,

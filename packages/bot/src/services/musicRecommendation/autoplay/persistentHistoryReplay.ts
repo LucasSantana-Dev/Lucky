@@ -40,6 +40,19 @@ export function dedupeReplayPool<T extends ReplayItem>(
     })
 }
 
+/**
+ * Items a person asked for, or every item when there are none. Autoplay's own
+ * past picks only fill in when the history holds nothing else, so a replay
+ * does not bring back an artist no one chose.
+ */
+export function preferRequested<T>(
+    items: T[],
+    isAutoplay: (item: T) => boolean,
+): T[] {
+    const requested = items.filter((item) => !isAutoplay(item))
+    return requested.length > 0 ? requested : items
+}
+
 /** Fisher-Yates shuffle in place, so successive passes vary the replay. */
 export function shuffleInPlace<T>(items: T[]): T[] {
     for (let i = items.length - 1; i > 0; i--) {
@@ -103,7 +116,11 @@ export async function resolvePersistentHistoryReplay(
     )
     // Over-fetch once: a search can miss or resolve to something queued.
     const picks = shuffleInPlace(
-        dedupeReplayPool(playable, excludedUrls, excludedKeys),
+        // Songs someone asked for first (see preferRequested).
+        preferRequested(
+            dedupeReplayPool(playable, excludedUrls, excludedKeys),
+            (e) => e.isAutoplay === true,
+        ),
     ).slice(0, limit * 2)
     if (picks.length === 0) return []
 

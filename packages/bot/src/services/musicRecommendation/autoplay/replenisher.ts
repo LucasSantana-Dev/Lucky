@@ -66,6 +66,7 @@ import { getRejectionCounts } from './candidateContracts'
 import { getAllHistoryTracks } from '../../../utils/music/historyTracks'
 import {
     dedupeReplayPool,
+    preferRequested,
     resolvePersistentHistoryReplay,
     shuffleInPlace,
 } from './persistentHistoryReplay'
@@ -287,6 +288,7 @@ async function _replenishQueue(
             recentArtistIndices,
             artistFrequency,
             seedArtistStreak,
+            autoplayOnlyArtistPicks,
         } = buildExclusionAndDerivedSignals(
             queue,
             currentTrack,
@@ -350,6 +352,7 @@ async function _replenishQueue(
             replayFrequentArtists: replayFrequency?.artists ?? new Set(),
             recentArtistIndices,
             seedArtistStreak,
+            autoplayOnlyArtistPicks,
             auditCollector: new AutoplayAuditCollector(),
         }
 
@@ -711,6 +714,7 @@ export function buildExclusionAndDerivedSignals(
     recentArtistIndices: Map<string, number>
     artistFrequency: Map<string, number>
     seedArtistStreak: number
+    autoplayOnlyArtistPicks: Map<string, number>
 } {
     const excludedUrls = buildExcludedUrls(
         queue,
@@ -749,6 +753,11 @@ export function buildExclusionAndDerivedSignals(
         allHistoryTracks,
     )
 
+    const autoplayOnlyArtistPicks = buildAutoplayOnlyArtistPicks(
+        currentTrack,
+        allHistoryTracks,
+    )
+
     return {
         excludedUrls,
         excludedKeys,
@@ -756,7 +765,40 @@ export function buildExclusionAndDerivedSignals(
         recentArtistIndices,
         artistFrequency,
         seedArtistStreak,
+        autoplayOnlyArtistPicks,
     }
+}
+
+function isAutoplayPick(track: Track): boolean {
+    return (
+        (track.metadata as { isAutoplay?: boolean } | undefined)?.isAutoplay ===
+        true
+    )
+}
+
+/**
+ * Session artists that only autoplay has picked, keyed by primary artist with
+ * the pick count (current track included). An artist anyone asked for in the
+ * session is dropped: that is a person's taste, not autoplay feeding on its
+ * own picks.
+ */
+export function buildAutoplayOnlyArtistPicks(
+    currentTrack: Track,
+    allHistoryTracks: Track[],
+): Map<string, number> {
+    const picks = new Map<string, number>()
+    const requested = new Set<string>()
+    for (const track of [currentTrack, ...allHistoryTracks]) {
+        const artist = primaryArtistKey(track.author ?? '')
+        if (!artist) continue
+        if (isAutoplayPick(track)) {
+            picks.set(artist, (picks.get(artist) ?? 0) + 1)
+        } else {
+            requested.add(artist)
+        }
+    }
+    for (const artist of requested) picks.delete(artist)
+    return picks
 }
 
 /** True when an autoplay pick from the seed's artist or related artists is still queued. */
@@ -1051,6 +1093,8 @@ export async function collectAllCandidates(
                 implicitLikeKeys: autoplayContext.implicitLikeKeys,
                 sessionMood: autoplayContext.sessionMood,
                 seedArtistStreak: autoplayContext.seedArtistStreak,
+                autoplayOnlyArtistPicks:
+                    autoplayContext.autoplayOnlyArtistPicks,
                 spotifySearchBudget: spotifySearchBudgetFor(autoplayContext),
                 genreContext: {
                     currentTrackTags:
@@ -1285,10 +1329,15 @@ export async function enqueueAndFinalize(
         )
         // Shuffle so successive empty passes don't always replay the same track.
         let historyReplay = shuffleInPlace(
-            dedupeReplayPool(
-                replayHistory.session ?? [],
-                replayExcluded,
-                replayKeys,
+            // Songs someone asked for first: replaying autoplay's own picks
+            // is how one unrequested artist kept coming back.
+            preferRequested(
+                dedupeReplayPool(
+                    replayHistory.session ?? [],
+                    replayExcluded,
+                    replayKeys,
+                ),
+                isAutoplayPick,
             ),
         ).slice(0, HISTORY_REPLAY_LIMIT)
         let replaySource = 'session'
