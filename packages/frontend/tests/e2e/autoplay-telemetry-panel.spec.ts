@@ -67,8 +67,8 @@ test.describe('Autoplay telemetry panel on the Music page', () => {
             .getByText('Autoplay acceptance', { exact: false })
             .locator('xpath=ancestor::*[contains(@class, "surface-card")]')
         await expect(panel).toBeVisible({ timeout: 10000 })
-        await expect(panel.getByText('youtube', { exact: true })).toBeVisible()
-        await expect(panel.getByText('spotify', { exact: true })).toBeVisible()
+        await expect(panel.getByText('Youtube', { exact: true })).toBeVisible()
+        await expect(panel.getByText('Spotify', { exact: true })).toBeVisible()
         await expect(panel.getByText('80%', { exact: true })).toBeVisible()
         await expect(
             panel.getByText(/30 of 40 picks accepted overall/i),
