@@ -19,23 +19,23 @@ test.describe('Layout and Navigation', () => {
     test('navigation items work', async ({ page }) => {
         await navigateToDashboard(page)
 
-        const featuresLink = page.locator('a:has-text("Features")').first()
-        await featuresLink.click()
-        await page.waitForURL(/\/features/, { timeout: 5000 })
-        expect(page.url()).toContain('/features')
+        const lyricsLink = page.locator('a:has-text("Lyrics")').first()
+        await lyricsLink.click()
+        await page.waitForURL(/\/lyrics/, { timeout: 5000 })
+        expect(page.url()).toContain('/lyrics')
 
-        const dashboardLink = page.locator('a:has-text("Dashboard")').first()
-        await dashboardLink.click()
-        await page.waitForTimeout(1000)
-        expect(page.url()).not.toContain('/features')
+        const overviewLink = page.locator('a:has-text("Overview")').first()
+        await overviewLink.click()
+        await page.waitForURL(/\/overview/, { timeout: 5000 })
+        expect(page.url()).not.toContain('/lyrics')
     })
 
     test('active route highlighting', async ({ page }) => {
         await navigateToDashboard(page)
 
-        const dashboardLink = page.locator('a:has-text("Dashboard")').first()
-        await expect(dashboardLink).toBeVisible({ timeout: 5000 })
-        await expect(dashboardLink).toHaveAttribute('data-active', 'true')
+        const overviewLink = page.locator('a:has-text("Overview")').first()
+        await expect(overviewLink).toBeVisible({ timeout: 5000 })
+        await expect(overviewLink).toHaveAttribute('data-active', 'true')
     })
 
     test('user info in header', async ({ page }) => {
@@ -104,7 +104,7 @@ test.describe('Layout and Navigation', () => {
         await expect(mobileSidebar).toBeVisible()
         await expect(toggle).toHaveAttribute('aria-expanded', 'true')
         await expect(
-            mobileSidebar.getByRole('link', { name: 'Features' }),
+            mobileSidebar.getByRole('link', { name: 'Lyrics' }),
         ).toBeVisible()
     })
 

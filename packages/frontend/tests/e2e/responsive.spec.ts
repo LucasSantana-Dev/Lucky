@@ -67,7 +67,7 @@ test.describe('Responsive Design', () => {
         await expect(mobileSidebar).toBeVisible()
         await expect(menuButton).toHaveAttribute('aria-expanded', 'true')
         await expect(
-            mobileSidebar.getByRole('link', { name: 'Features' }),
+            mobileSidebar.getByRole('link', { name: 'Lyrics' }),
         ).toBeVisible()
 
         await page.mouse.click(340, 400)
@@ -85,10 +85,10 @@ test.describe('Responsive Design', () => {
         await page.locator('[aria-controls="mobile-sidebar"]').click()
         await page
             .locator('#mobile-sidebar')
-            .getByRole('link', { name: 'Features' })
+            .getByRole('link', { name: 'Lyrics' })
             .click()
 
-        await expect(page).toHaveURL(/\/features$/)
+        await expect(page).toHaveURL(/\/lyrics$/)
         await expect(page.locator('#mobile-sidebar')).toHaveCount(0)
     })
 
@@ -133,11 +133,11 @@ test.describe('Responsive Design', () => {
     test('navigation accessibility', async ({ page }) => {
         await navigateToDashboard(page)
 
-        const dashboardLink = page.locator('a:has-text("Dashboard")').first()
-        await expect(dashboardLink).toBeVisible()
+        const overviewLink = page.locator('a:has-text("Overview")').first()
+        await expect(overviewLink).toBeVisible()
 
-        const featuresLink = page.locator('a:has-text("Features")').first()
-        await expect(featuresLink).toBeVisible()
+        const lyricsLink = page.locator('a:has-text("Lyrics")').first()
+        await expect(lyricsLink).toBeVisible()
     })
 
     test('sidebar hidden on mobile by default', async ({ page }) => {
@@ -187,8 +187,6 @@ test.describe('Responsive Design', () => {
         const active = links.locator('xpath=self::*[@data-active="true"]')
         const inactive = links.locator('xpath=self::*[@data-active="false"]')
 
-        const dropShadow = 'rgba(0, 0, 0, 0.18) 0px 8px 24px 0px'
-
         for (const link of [active.first(), inactive.first()]) {
             await link.focus()
             await page.keyboard.press('Shift+Tab')
@@ -198,13 +196,8 @@ test.describe('Responsive Design', () => {
                     link.evaluate((el) => getComputedStyle(el).boxShadow),
                 )
                 .toContain(
-                    'rgb(15, 17, 23) 0px 0px 0px 2px, rgb(116, 128, 247) 0px 0px 0px 4px',
+                    'rgb(18, 16, 26) 0px 0px 0px 2px, rgb(201, 182, 240) 0px 0px 0px 4px',
                 )
         }
-
-        const activeShadow = await active
-            .first()
-            .evaluate((el) => getComputedStyle(el).boxShadow)
-        expect(activeShadow).toContain(dropShadow)
     })
 })

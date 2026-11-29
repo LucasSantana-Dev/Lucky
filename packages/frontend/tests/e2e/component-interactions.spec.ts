@@ -43,7 +43,7 @@ test.describe('Component Interactions', () => {
 
         await getManageButton(page, lastGuildWithBot.name).click()
 
-        await expect(page).toHaveURL(/\/$/)
+        await expect(page).toHaveURL(/\/music$/)
         await expect(
             page.getByRole('button', {
                 name: `Active server: ${lastGuildWithBot.name}. Click to switch.`,

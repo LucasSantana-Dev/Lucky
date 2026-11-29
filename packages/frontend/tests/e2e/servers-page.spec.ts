@@ -95,7 +95,7 @@ test.describe('Servers Page', () => {
         await expect(manageButton).toBeVisible()
         await manageButton.click()
 
-        await expect(page).toHaveURL(/\/$/)
+        await expect(page).toHaveURL(/\/music$/)
         await expect(
             page.getByRole('button', {
                 name: `Active server: ${serverWithBot.name}. Click to switch.`,

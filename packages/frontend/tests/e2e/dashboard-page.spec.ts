@@ -78,7 +78,7 @@ test.describe('Dashboard Page', () => {
             })
             .click()
 
-        await expect(page).toHaveURL(/\/$/)
+        await expect(page).toHaveURL(/\/music$/)
         await expect(getServerSelector(page)).toHaveAccessibleName(
             `Active server: ${secondBotServer.name}. Click to switch.`,
         )
@@ -116,8 +116,8 @@ test.describe('Dashboard Page', () => {
         await navigateToDashboard(page)
         await waitForDashboard(page)
 
-        await page.getByRole('link', { name: 'Features' }).first().click()
-        await expect(page).toHaveURL(/\/features/)
+        await page.getByRole('link', { name: 'Lyrics' }).first().click()
+        await expect(page).toHaveURL(/\/lyrics/)
 
         await expect(getServerSelector(page)).toHaveAccessibleName(
             `Active server: ${FIRST_BOT_SERVER.name}. Click to switch.`,
