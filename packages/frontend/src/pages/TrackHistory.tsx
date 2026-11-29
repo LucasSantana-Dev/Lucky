@@ -27,6 +27,7 @@ interface TrackEntry {
     url: string
     timestamp: number
     playedBy?: string
+    playedByName?: string | null
 }
 
 interface Stats {
@@ -306,12 +307,12 @@ export default function TrackHistoryPage() {
                                                     <p className='type-body-sm text-lucky-text-tertiary'>
                                                         {track.duration}
                                                     </p>
-                                                    {track.playedBy && (
+                                                    {track.playedByName && (
                                                         <p className='type-body-sm text-lucky-text-tertiary'>
                                                             <Trans
                                                                 i18nKey='trackHistory.playedBy'
                                                                 values={{
-                                                                    user: track.playedBy,
+                                                                    user: track.playedByName,
                                                                 }}
                                                                 components={{
                                                                     bold: (

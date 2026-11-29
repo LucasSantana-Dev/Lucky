@@ -42,6 +42,13 @@ jest.mock('@lucky/shared/services', () => ({
     },
 }))
 
+const mockMemberDisplay = jest.fn<AsyncMockFn>()
+jest.mock('../../../src/services/MemberDisplayService', () => ({
+    memberDisplayService: {
+        get: (...a: any[]) => mockMemberDisplay(...a),
+    },
+}))
+
 describe('Track History Routes', () => {
     let app: express.Express
 
@@ -136,6 +143,41 @@ describe('Track History Routes', () => {
             expect(res.body.history).toHaveLength(1)
             expect(res.body.total).toBe(1)
             expect(mockGetHistory).toHaveBeenCalledWith(GUILD_ID, 10, 0)
+        })
+
+        test('resolves each requester to a display name, never the raw id', async () => {
+            authed()
+            const entry = {
+                trackId: 't1',
+                title: 'Song A',
+                author: 'Artist',
+                duration: '3:45',
+                url: 'https://example.com/a',
+                timestamp: Date.now(),
+            }
+            mockGetHistory.mockResolvedValue([
+                { ...entry, playedBy: '111111111111111111' },
+                { ...entry, trackId: 't2', playedBy: '111111111111111111' },
+                { ...entry, trackId: 't3', playedBy: '222222222222222222' },
+                { ...entry, trackId: 't4' },
+            ])
+            mockMemberDisplay.mockImplementation(async (_g, id) =>
+                id === '111111111111111111'
+                    ? { name: 'Alice', avatarUrl: null }
+                    : null,
+            )
+
+            const res = await request(app)
+                .get(`/api/guilds/${GUILD_ID}/music/history`)
+                .set('Cookie', ['sessionId=valid_session_id'])
+
+            expect(res.status).toBe(200)
+            expect(
+                res.body.history.map(
+                    (t: { playedByName: string | null }) => t.playedByName,
+                ),
+            ).toEqual(['Alice', 'Alice', null, null])
+            expect(mockMemberDisplay).toHaveBeenCalledTimes(2)
         })
 
         test('should accept limit query param', async () => {
