@@ -428,6 +428,14 @@ describe('pickArtistMatch', () => {
         ).toBe('Daft Punk')
     })
 
+    it('ignores accents', () => {
+        expect(
+            pickArtistMatch('marilia mendonca', [
+                artist('Marília Mendonça', 80),
+            ])?.name,
+        ).toBe('Marília Mendonça')
+    })
+
     it('rejects an unrelated hit', () => {
         expect(pickArtistMatch('The Weeknd', [artist('Weekend', 30)])).toBe(
             null,

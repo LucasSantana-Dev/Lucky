@@ -45,13 +45,17 @@ export function pickArtistMatch(
     query: string,
     candidates: readonly SpotifyArtist[],
 ): SpotifyArtist | null {
-    const want = normalizeArtistKey(query)
+    // Accents folded too: names typed in the bot often drop them
+    // ("marilia mendonca" for "Marília Mendonça").
+    const fold = (name: string) =>
+        normalizeArtistKey(name.normalize('NFD').replaceAll(/\p{M}/gu, ''))
+    const want = fold(query)
     if (!want) return null
     const byPopularity = (a: SpotifyArtist, b: SpotifyArtist) =>
         b.popularity - a.popularity
     const keyed = candidates.map((artist) => ({
         artist,
-        key: normalizeArtistKey(artist.name),
+        key: fold(artist.name),
     }))
     const exact = keyed
         .filter((c) => c.key === want)
