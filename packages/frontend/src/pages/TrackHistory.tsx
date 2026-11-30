@@ -1,4 +1,10 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react'
+import {
+    useState,
+    useEffect,
+    useCallback,
+    useMemo,
+    type ReactNode,
+} from 'react'
 import { History, BarChart3, Music2, Trash2, Clock } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -8,6 +14,8 @@ import { hasModuleAccess } from '@/lib/rbac'
 import { api } from '@/services/api'
 import StatTile from '@/components/ui/StatTile'
 import TrackCover from '@/components/Music/TrackCover'
+import ArtistAvatar from '@/components/Music/ArtistAvatar'
+import { useArtistPhotos } from '@/hooks/useArtistPhotos'
 import EmptyState from '@/components/ui/EmptyState'
 import SectionHeader from '@/components/ui/SectionHeader'
 import Button from '@/components/ui/Button'
@@ -85,6 +93,14 @@ export default function TrackHistoryPage() {
     const [error, setError] = useState<string | null>(null)
     const [page, setPage] = useState(1)
     const [total, setTotal] = useState(0)
+    const topArtistNames = useMemo(
+        () =>
+            (stats?.topArtists ?? [])
+                .slice(0, RANKING_ROWS)
+                .map((a) => a.artist),
+        [stats],
+    )
+    const artistPhotos = useArtistPhotos(topArtistNames)
 
     const loadData = useCallback(
         async (reset = true) => {
@@ -257,6 +273,12 @@ export default function TrackHistoryPage() {
                                 items={stats.topArtists.map((a) => ({
                                     label: a.artist,
                                     count: a.plays,
+                                    cover: (
+                                        <ArtistAvatar
+                                            name={a.artist}
+                                            imageUrl={artistPhotos[a.artist]}
+                                        />
+                                    ),
                                 }))}
                             />
                         </div>
@@ -419,6 +441,9 @@ export default function TrackHistoryPage() {
     )
 }
 
+// Rows shown per ranking card.
+const RANKING_ROWS = 5
+
 function RankingCard({
     title,
     items,
@@ -436,7 +461,7 @@ function RankingCard({
         <div className='p-4 rounded-sm bg-lucky-bg-tertiary border border-lucky-border'>
             <h3 className='type-title mb-3 text-lucky-text-primary'>{title}</h3>
             <div className='space-y-2.5'>
-                {items.slice(0, 5).map((item, i) => (
+                {items.slice(0, RANKING_ROWS).map((item, i) => (
                     <div key={item.label} className='flex items-center gap-3'>
                         {item.cover ?? (
                             <span className='type-meta text-lucky-text-tertiary w-4'>
