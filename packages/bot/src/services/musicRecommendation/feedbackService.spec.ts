@@ -494,6 +494,48 @@ describe('implicit feedback', () => {
             mockUserArtistPreference.findMany.mockClear()
         })
 
+        it('getPreferredArtistNames reads the whole call in one query', async () => {
+            const service = new RecommendationFeedbackService(30)
+            mockUserArtistPreference.findMany.mockResolvedValueOnce([
+                { artistName: 'Frank Ocean' },
+                { artistName: '' },
+                { artistName: 'SZA' },
+            ])
+
+            const names = await service.getPreferredArtistNames('guild-1', [
+                'user-1',
+                '',
+                'user-2',
+            ])
+
+            expect(names).toEqual(['Frank Ocean', 'SZA'])
+            expect(mockUserArtistPreference.findMany).toHaveBeenCalledTimes(1)
+            expect(mockUserArtistPreference.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: {
+                        guildId: 'guild-1',
+                        discordUserId: { in: ['user-1', 'user-2'] },
+                        preference: 'prefer',
+                    },
+                }),
+            )
+        })
+
+        it('getPreferredArtistNames skips the query without members and survives a DB error', async () => {
+            const service = new RecommendationFeedbackService(30)
+            expect(
+                await service.getPreferredArtistNames('guild-1', []),
+            ).toEqual([])
+            expect(mockUserArtistPreference.findMany).not.toHaveBeenCalled()
+
+            mockUserArtistPreference.findMany.mockRejectedValueOnce(
+                new Error('db down'),
+            )
+            expect(
+                await service.getPreferredArtistNames('guild-1', ['user-1']),
+            ).toEqual([])
+        })
+
         it('setArtistFeedback upserts to Postgres', async () => {
             const service = new RecommendationFeedbackService(30)
 

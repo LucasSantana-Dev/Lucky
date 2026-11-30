@@ -462,6 +462,40 @@ export class RecommendationFeedbackService {
         return this.getArtistPreferencesByType(guildId, userId, 'prefer')
     }
 
+    /**
+     * Display names of the artists these people saved as preferred in this
+     * server, for autoplay to search (the keys lose spacing and case). One
+     * query for the whole call.
+     */
+    async getPreferredArtistNames(
+        guildId: string,
+        userIds: readonly string[],
+    ): Promise<string[]> {
+        const ids = userIds.filter(Boolean)
+        if (ids.length === 0) return []
+        try {
+            const db = getPrismaClient()
+            const rows = await db.userArtistPreference.findMany({
+                where: {
+                    guildId,
+                    discordUserId: { in: [...ids] },
+                    preference: 'prefer',
+                },
+                select: { artistName: true },
+                orderBy: { updatedAt: 'desc' },
+                take: 200,
+            })
+            return rows.map((r) => r.artistName).filter(Boolean)
+        } catch (error) {
+            errorLog({
+                message: 'Failed to load preferred artist names',
+                error,
+                data: { guildId, members: ids.length },
+            })
+            return []
+        }
+    }
+
     async getBlockedArtistKeys(
         guildId: string,
         userId: string | undefined,

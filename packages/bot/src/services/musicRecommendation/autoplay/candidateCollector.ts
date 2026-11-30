@@ -7,7 +7,7 @@ import {
     claimSpotifySearch,
     spotifySearchBudgetFor,
 } from './spotifySearchBudget'
-import { calculateRecommendationScore } from './candidateScorer'
+import { scoreInContext } from './contextScore'
 import { normalizeTrackKey } from './scoringUtils'
 import { primaryArtistKey } from '../../../utils/music/trackNormalization'
 import {
@@ -141,31 +141,10 @@ export async function collectRecommendationCandidates(
             ) {
                 continue
             }
-            const rec = calculateRecommendationScore({
-                candidate,
-                currentTrack: ctx.currentTrack,
-                recentArtists: ctx.recentArtists,
-                likedWeights: ctx.likedWeights,
-                likedArtistWeights: ctx.likedArtistWeights,
-                dislikedArtistWeights: ctx.dislikedArtistWeights,
-                preferredArtistKeys: ctx.preferredArtistKeys,
-                blockedArtistKeys: ctx.blockedArtistKeys,
-                autoplayMode: ctx.autoplayMode,
-                artistFrequency: ctx.artistFrequency,
-                recentArtistIndices: ctx.recentArtistIndices,
-                seedArtistStreak: ctx.seedArtistStreak,
-                autoplayOnlyArtistPicks: ctx.autoplayOnlyArtistPicks,
-                implicitDislikeKeys: ctx.implicitDislikeKeys,
-                implicitLikeKeys: ctx.implicitLikeKeys,
-                dislikedWeights: ctx.dislikedWeights,
-                sessionMood: ctx.sessionMood,
-                genreContext: {
-                    candidateTags: tags,
-                    currentTrackTags,
-                    sessionGenreFamilies,
-                },
-                replayFrequentTrackIds: ctx.replayFrequentTrackIds,
-                replayFrequentArtists: ctx.replayFrequentArtists,
+            const rec = scoreInContext(ctx, candidate, {
+                candidateTags: tags,
+                currentTrackTags,
+                sessionGenreFamilies,
             })
             upsertScoredCandidate(
                 candidates,

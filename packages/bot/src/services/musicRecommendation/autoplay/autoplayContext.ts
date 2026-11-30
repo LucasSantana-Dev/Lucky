@@ -2,6 +2,7 @@ import type { Track, GuildQueue } from 'discord-player'
 import type { SessionMood } from './sessionMood'
 import type { ArtistTagFetcher } from './artistTagCache'
 import type { AutoplayAuditCollector } from './autoplayAudit'
+import type { TrackHistoryEntry } from '@lucky/shared/services'
 
 /** Spotify text searches still allowed in one replenish pass (#2972). */
 export interface SpotifySearchBudget {
@@ -47,6 +48,10 @@ export interface AutoplayContext {
      * An artist anyone asked for is left out (see buildAutoplayOnlyArtistPicks).
      */
     autoplayOnlyArtistPicks?: Map<string, number>
+    /** Requester and people in the call, whose taste artists autoplay searches. */
+    tasteMemberIds?: string[]
+    /** Recent server history (human requests feed the taste artists). */
+    persistentHistory?: TrackHistoryEntry[]
     /** One per replenish pass; emitted once in enqueueAndFinalize. */
     auditCollector?: AutoplayAuditCollector
     /** Created lazily, shared by every Spotify search in this replenish pass. */
