@@ -188,10 +188,15 @@ export function setupSpotifyRoutes(app: Express): void {
                 }
                 const backendBaseUrl = resolveBackendBaseUrl(req)
                 const callbackUrl = `${backendBaseUrl}/api/spotify/callback?state=${encodeURIComponent(state)}`
+                // Playlists feed autoplay's taste (#3495). Links made before
+                // they were asked for keep working without them until the
+                // person links Spotify again.
                 const scopes = [
                     'user-top-read',
                     'user-read-recently-played',
                     'user-library-read',
+                    'playlist-read-private',
+                    'playlist-read-collaborative',
                 ]
                 const authUrl = `https://accounts.spotify.com/authorize?client_id=${encodeURIComponent(clientId)}&response_type=code&redirect_uri=${encodeURIComponent(callbackUrl)}&scope=${encodeURIComponent(scopes.join(' '))}`
                 res.redirect(authUrl)

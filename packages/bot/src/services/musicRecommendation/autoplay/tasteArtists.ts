@@ -2,10 +2,12 @@ import type { TrackHistoryEntry } from '@lucky/shared/services'
 import { normalizeArtistKey } from '@lucky/shared/utils/artistKey'
 import { cleanAuthor } from '../../../utils/music/searchQueryCleaner'
 import { primaryArtistName } from '../../../utils/music/trackNormalization'
+import type { SpotifyListeningTaste } from '../../../spotify/spotifyListeningTaste'
 
 /**
  * An artist the people in the call like: one they saved as preferred on the
- * Musical taste page, or one they keep asking for. Autoplay searches these
+ * Musical taste page, one they keep asking for, or one at the top of their
+ * linked Spotify (top artists and the songs they last added to playlists). Autoplay searches these
  * artists directly, so the taste profile brings songs instead of only
  * re-scoring what the other sources found.
  */
@@ -25,6 +27,14 @@ export const MEMBER_REQUEST_WEIGHT = 1
  * the call has a profile yet, but a one-off request by a stranger does not.
  */
 export const GUILD_REQUEST_WEIGHT = 0.25
+/** One of the first ten Spotify top artists of someone in the call. */
+export const SPOTIFY_TOP_WEIGHT = 1
+/** Top artists 11 to 20 count half. */
+export const SPOTIFY_TOP_TAIL_WEIGHT = 0.5
+/** One song by the artist recently added to one of their playlists. */
+export const PLAYLIST_SONG_WEIGHT = 0.25
+/** A single playlist full of one artist still counts as a strong signal. */
+export const PLAYLIST_ARTIST_CAP = 1.5
 export const MIN_TASTE_SCORE = 1
 /** Only the strongest few rotate, so a weak signal never steers the session. */
 export const TASTE_POOL_SIZE = 8
@@ -53,6 +63,36 @@ function addTally(
     tallies.set(key, { name, score: weight, preferred })
 }
 
+function addSpotifyTaste(
+    tallies: Map<string, Tally>,
+    taste: SpotifyListeningTaste,
+): void {
+    taste.topArtists.forEach((name, index) => {
+        addTally(
+            tallies,
+            name,
+            index < 10 ? SPOTIFY_TOP_WEIGHT : SPOTIFY_TOP_TAIL_WEIGHT,
+            false,
+        )
+    })
+    const songs = new Map<string, { name: string; count: number }>()
+    for (const name of taste.playlistArtists) {
+        const key = normalizeArtistKey(name)
+        if (!key) continue
+        const entry = songs.get(key) ?? { name, count: 0 }
+        entry.count++
+        songs.set(key, entry)
+    }
+    for (const { name, count } of songs.values()) {
+        addTally(
+            tallies,
+            name,
+            Math.min(PLAYLIST_ARTIST_CAP, count * PLAYLIST_SONG_WEIGHT),
+            false,
+        )
+    }
+}
+
 /**
  * Taste artists for this call, strongest first. Only human requests count
  * (an autoplay pick played through is not taste, #3433), and a request that
@@ -64,6 +104,8 @@ export function rankTasteArtists(input: {
     history: readonly TrackHistoryEntry[]
     memberIds: readonly string[]
     excludeKeys: ReadonlySet<string>
+    /** Linked Spotify accounts of people in the call: top artists, playlists. */
+    spotify?: readonly SpotifyListeningTaste[]
 }): TasteArtist[] {
     const members = new Set(input.memberIds.filter(Boolean))
     const tallies = new Map<string, Tally>()
@@ -79,6 +121,7 @@ export function rankTasteArtists(input: {
                 : GUILD_REQUEST_WEIGHT
         addTally(tallies, entry.author, weight, false)
     }
+    for (const taste of input.spotify ?? []) addSpotifyTaste(tallies, taste)
 
     return [...tallies.entries()]
         .filter(

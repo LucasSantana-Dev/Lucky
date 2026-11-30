@@ -584,7 +584,10 @@
                 "lessDone": "🚫 Anotado: o autoplay não toca mais **{{artist}}** pra você neste servidor. Pra desfazer: `/taste remove`.",
                 "removeDone": "↩️ **{{artist}}** voltou ao normal no seu gosto.",
                 "artistMissing": "Não achei esse artista. Tente escolher uma opção da lista.",
-                "failed": "Não deu para salvar agora. Tente de novo daqui a pouco."
+                "failed": "Não deu para salvar agora. Tente de novo daqui a pouco.",
+                "spotifyField": "Do seu Spotify",
+                "relinkTitle": "Suas playlists também",
+                "relinkHint": "Vincule o Spotify de novo no painel pra o autoplay seguir também as suas playlists mais recentes."
             }
         },
         "buttons": {

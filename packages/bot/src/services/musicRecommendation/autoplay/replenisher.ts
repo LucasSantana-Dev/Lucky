@@ -77,6 +77,7 @@ import {
     recentlyPlayedKeys,
     resolvePersistentHistoryReplay,
 } from './persistentHistoryReplay'
+import { spotifyTasteOfMembers } from '../../../spotify/spotifyListeningTaste'
 
 // Autoplay backfill target. Reduced from 8→2 to prevent over-queueing: when
 // too many songs are queued ahead, most get evicted before playerStart without
@@ -972,6 +973,12 @@ async function settlesWithin(
  * when seed-grounded picks already fill the gap, since taste picks only fill
  * the slots those leave (same tiering as the Last.fm library, #3335).
  */
+/**
+ * How long a refill waits for the Spotify taste of the call. The first read
+ * per person takes a few calls; it keeps running and the next refill uses it.
+ */
+const SPOTIFY_TASTE_WAIT_MS = 1500
+
 async function collectTasteStep(
     autoplayContext: AutoplayContext,
     candidates: Map<string, ScoredTrack>,
@@ -1011,11 +1018,16 @@ async function collectTasteStep(
             .map((name) => normalizeArtistKey(cleanAuthor(name ?? '')))
             .filter(Boolean),
     )
+    const spotify = await spotifyTasteOfMembers(
+        memberIds,
+        SPOTIFY_TASTE_WAIT_MS,
+    )
     const ranked = rankTasteArtists({
         preferredNames,
         history: autoplayContext.persistentHistory ?? [],
         memberIds,
         excludeKeys,
+        spotify,
     })
     if (ranked.length === 0) return { skipped: true, reason: 'no-taste' }
     const artists = pickTasteArtistsForPass(
