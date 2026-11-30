@@ -84,8 +84,10 @@ const getSongInfoMessageMock = jest.fn<
 >()
 const refreshNowPlayingPanelMock = jest.fn(async (_queue: unknown) => true)
 const scheduleNowPlayingRefreshMock = jest.fn()
+const panelLabels = { previous: 'Previous' }
 jest.mock('./player/nowPlayingDisplay', () => ({
     getSongInfoMessage: (guildId: string) => getSongInfoMessageMock(guildId),
+    panelLabelsForGuild: async () => panelLabels,
     refreshNowPlayingPanel: (queue: unknown) =>
         refreshNowPlayingPanelMock(queue),
     scheduleNowPlayingRefresh: (queue: unknown) =>
@@ -532,7 +534,11 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
 
         await handleMusicButtonInteraction(asButtonInteraction(interaction))
 
-        expect(refreshMusicComponentsMock).toHaveBeenCalledWith(rows, queue)
+        expect(refreshMusicComponentsMock).toHaveBeenCalledWith(
+            rows,
+            queue,
+            panelLabels,
+        )
         expect(interaction.editReply).toHaveBeenCalledWith({
             components: ['refreshed-row'],
         })
@@ -614,7 +620,11 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
         await handleMusicButtonInteraction(asButtonInteraction(interaction))
 
         expect(queue.setRepeatMode).toHaveBeenCalledWith(0)
-        expect(refreshMusicComponentsMock).toHaveBeenCalledWith(rows, queue)
+        expect(refreshMusicComponentsMock).toHaveBeenCalledWith(
+            rows,
+            queue,
+            panelLabels,
+        )
         expect(interaction.editReply).toHaveBeenCalledWith({
             components: ['refreshed-row'],
         })

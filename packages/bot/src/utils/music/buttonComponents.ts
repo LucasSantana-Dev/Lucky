@@ -228,11 +228,26 @@ type MessageRowLike = {
  * state, keeping each message's own layout: the compact now-playing row stays
  * compact and rows the music buttons do not own (queue pages) stay as they
  * are. A message without rows gets the full two-row panel.
+ *
+ * The full now-playing panel (the one with a Queue button) is rebuilt whole
+ * with its own labels. Rebuilding its rows one by one mixed two layouts and
+ * repeated Loop and Shuffle, which Discord refuses (LUCKY-8S).
  */
 export function refreshMusicComponents(
     rows: readonly MessageRowLike[] | undefined,
     queue: GuildQueue,
+    panelLabels?: NowPlayingButtonLabels,
 ): ActionRowBuilder<ButtonBuilder>[] {
+    const isNowPlayingPanel = rows?.some((row) =>
+        row.components.some((c) => c.customId === MUSIC_BUTTON_IDS.QUEUE),
+    )
+    if (rows && isNowPlayingPanel) {
+        return panelLabels
+            ? createNowPlayingButtons(queue, panelLabels)
+            : rows.map((row) =>
+                  ActionRowBuilder.from<ButtonBuilder>(row as never),
+              )
+    }
     if (!rows?.length) {
         return [
             createMusicControlButtons(queue),

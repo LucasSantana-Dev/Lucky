@@ -384,4 +384,59 @@ describe('refreshMusicComponents', () => {
         expect(idsOf(rows[0])).toContain(MUSIC_BUTTON_IDS.PAUSE_RESUME)
         expect(idsOf(rows[1])).toContain(MUSIC_BUTTON_IDS.STOP)
     })
+
+    const panelRows = () => [
+        row(
+            MUSIC_BUTTON_IDS.PREVIOUS,
+            MUSIC_BUTTON_IDS.PAUSE_RESUME,
+            MUSIC_BUTTON_IDS.SKIP,
+            MUSIC_BUTTON_IDS.STOP,
+        ),
+        row(
+            MUSIC_BUTTON_IDS.LOOP,
+            MUSIC_BUTTON_IDS.SHUFFLE,
+            MUSIC_BUTTON_IDS.QUEUE,
+            MUSIC_BUTTON_IDS.LIKE,
+            MUSIC_BUTTON_IDS.DISLIKE,
+        ),
+    ]
+    const labels = {
+        previous: 'Previous',
+        pause: 'Pause',
+        resume: 'Resume',
+        skip: 'Skip',
+        stop: 'Stop',
+        shuffle: 'Shuffle',
+        queue: 'Queue',
+        loop: {
+            off: 'Repeat: off',
+            track: 'Repeat: song',
+            queue: 'Repeat: queue',
+            autoplay: 'Autoplay',
+        },
+    }
+
+    it('rebuilds the now-playing panel whole, without repeated buttons (LUCKY-8S)', () => {
+        const rows = refreshMusicComponents(
+            panelRows(),
+            createMockQueue(false, 0, 0) as never,
+            labels,
+        )
+
+        expect(rows).toHaveLength(2)
+        const ids = [...idsOf(rows[0]), ...idsOf(rows[1])]
+        expect(new Set(ids).size).toBe(ids.length)
+        expect(idsOf(rows[0])).toContain(MUSIC_BUTTON_IDS.STOP)
+        expect(idsOf(rows[1])).toContain(MUSIC_BUTTON_IDS.QUEUE)
+    })
+
+    it('keeps the now-playing panel as it is when no labels are given', () => {
+        const rows = panelRows()
+        const refreshed = refreshMusicComponents(
+            rows,
+            createMockQueue(false, 0, 0) as never,
+        )
+
+        expect(refreshed).toEqual([{ keptRow: rows[0] }, { keptRow: rows[1] }])
+    })
 })
