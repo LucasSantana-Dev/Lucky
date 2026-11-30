@@ -584,7 +584,10 @@
                 "lessDone": "🚫 Listo: el autoplay ya no pondrá **{{artist}}** para ti en este servidor. Para deshacerlo: `/taste remove`.",
                 "removeDone": "↩️ **{{artist}}** volvió a la normalidad en tu gusto.",
                 "artistMissing": "No encontré ese artista. Prueba eligiendo una opción de la lista.",
-                "failed": "No se pudo guardar ahora. Inténtalo de nuevo en un momento."
+                "failed": "No se pudo guardar ahora. Inténtalo de nuevo en un momento.",
+                "spotifyField": "De tu Spotify",
+                "relinkTitle": "También tus playlists",
+                "relinkHint": "Vuelve a vincular Spotify en el panel para que el autoplay también siga tus playlists más recientes."
             }
         },
         "buttons": {

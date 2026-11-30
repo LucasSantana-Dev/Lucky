@@ -24,6 +24,10 @@ import {
     type ArtistCount,
 } from '../../../services/musicTaste/tasteProfile'
 import { getFrontendOrigin } from '../../../services/recap/recapNews'
+import {
+    spotifyTasteOfMembers,
+    type SpotifyListeningTaste,
+} from '../../../spotify/spotifyListeningTaste'
 
 type T = Awaited<ReturnType<typeof translatorForInteraction>>
 
@@ -31,6 +35,8 @@ type T = Awaited<ReturnType<typeof translatorForInteraction>>
 const MAX_ARTIST_LENGTH = 100
 /** Field values are capped at 1024 characters by Discord. */
 const MAX_FIELD_LENGTH = 1000
+/** How long `/taste view` waits for a first read of the person's Spotify. */
+const SPOTIFY_WAIT_MS = 3000
 
 function joinNames(names: readonly string[], limit = 10): string {
     return names.slice(0, limit).join(', ').slice(0, MAX_FIELD_LENGTH)
@@ -54,6 +60,54 @@ function panelRow(t: T): ActionRowBuilder<ButtonBuilder>[] {
                 .setStyle(ButtonStyle.Link),
         ),
     ]
+}
+
+/** Top artists first, then the artists filling their latest playlists. */
+function spotifyArtists(taste: SpotifyListeningTaste): string[] {
+    const counts = new Map<string, { name: string; count: number }>()
+    for (const name of taste.playlistArtists) {
+        const key = normalizeArtistKey(name)
+        if (!key) continue
+        const entry = counts.get(key) ?? { name, count: 0 }
+        entry.count++
+        counts.set(key, entry)
+    }
+    const fromPlaylists = [...counts.values()]
+        .sort((a, b) => b.count - a.count)
+        .map((e) => e.name)
+    const seen = new Set<string>()
+    return [...taste.topArtists, ...fromPlaylists].filter((name) => {
+        const key = normalizeArtistKey(name)
+        if (!key || seen.has(key)) return false
+        seen.add(key)
+        return true
+    })
+}
+
+/**
+ * The person's own Spotify, only to themselves: what autoplay reads from it,
+ * and a nudge to link again when the link predates playlist access.
+ */
+async function addSpotifyFields(
+    embed: EmbedBuilder,
+    userId: string,
+    t: T,
+): Promise<void> {
+    const [taste] = await spotifyTasteOfMembers([userId], SPOTIFY_WAIT_MS)
+    if (!taste) return
+    const names = spotifyArtists(taste)
+    if (names.length > 0) {
+        embed.addFields({
+            name: t('music.commands.taste.spotifyField'),
+            value: joinNames(names),
+        })
+    }
+    if (!taste.playlistsAllowed) {
+        embed.addFields({
+            name: t('music.commands.taste.relinkTitle'),
+            value: t('music.commands.taste.relinkHint'),
+        })
+    }
 }
 
 async function replyEmbed(
@@ -124,6 +178,7 @@ async function handleView(
             value: joinNames(taste.blocked),
         })
     }
+    if (isSelf) await addSpotifyFields(embed, target.id, t)
     await replyEmbed(interaction, embed, panelRow(t))
 }
 

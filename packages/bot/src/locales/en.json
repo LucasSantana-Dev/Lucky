@@ -585,7 +585,10 @@
                 "lessDone": "🚫 Got it: autoplay won't play **{{artist}}** for you in this server anymore. To undo: `/taste remove`.",
                 "removeDone": "↩️ **{{artist}}** is back to normal in your taste.",
                 "artistMissing": "I couldn't find that artist. Try picking an option from the list.",
-                "failed": "Couldn't save that right now. Try again in a moment."
+                "failed": "Couldn't save that right now. Try again in a moment.",
+                "spotifyField": "From your Spotify",
+                "relinkTitle": "Your playlists too",
+                "relinkHint": "Link Spotify again in the dashboard so autoplay also follows your latest playlists."
             }
         },
         "buttons": {

@@ -28,6 +28,59 @@ function entry(
 const none = new Set<string>()
 
 describe('rankTasteArtists', () => {
+    it('adds the linked Spotify of people in the call', () => {
+        const ranked = rankTasteArtists({
+            preferredNames: [],
+            history: [],
+            memberIds: ['u1'],
+            excludeKeys: none,
+            spotify: [
+                {
+                    topArtists: [
+                        'Djavan',
+                        ...Array.from({ length: 12 }, (_, i) => `Top ${i}`),
+                    ],
+                    playlistArtists: [
+                        ...Array.from({ length: 10 }, () => 'Liniker'),
+                        'Gal Costa',
+                        'Gal Costa',
+                    ],
+                    playlistsAllowed: true,
+                },
+            ],
+        })
+        const names = ranked.map((a) => a.name)
+        // A playlist full of one artist is capped at 1.5, above one top artist.
+        expect(names[0]).toBe('Liniker')
+        expect(names).toContain('Djavan')
+        // Two playlist songs (0.5) or a top artist past the tenth (0.5) alone
+        // are not enough.
+        expect(names).not.toContain('Gal Costa')
+        expect(names).not.toContain('Top 11')
+    })
+
+    it('adds up the same artist across people and sources', () => {
+        const ranked = rankTasteArtists({
+            preferredNames: [],
+            history: [],
+            memberIds: ['u1', 'u2'],
+            excludeKeys: none,
+            spotify: [
+                {
+                    topArtists: [],
+                    playlistArtists: ['SZA', 'SZA'],
+                    playlistsAllowed: true,
+                },
+                {
+                    topArtists: [],
+                    playlistArtists: ['SZA', 'SZA'],
+                    playlistsAllowed: true,
+                },
+            ],
+        })
+        expect(ranked.map((a) => a.name)).toEqual(['SZA'])
+    })
+
     it('puts a preferred artist of someone in the call above requested ones', () => {
         const ranked = rankTasteArtists({
             preferredNames: ['Frank Ocean'],

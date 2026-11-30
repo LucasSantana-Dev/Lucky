@@ -6,6 +6,7 @@ const getMemberTasteMock = jest.fn()
 const getServerTasteMock = jest.fn()
 const invalidateMock = jest.fn()
 const getFrontendOriginMock = jest.fn()
+const spotifyTasteMock = jest.fn()
 
 jest.mock('../../../i18n/translatorForInteraction', () => ({
     translatorForInteraction: jest.fn(async () =>
@@ -44,6 +45,10 @@ jest.mock('../../../services/recap/recapNews', () => ({
     getFrontendOrigin: () => getFrontendOriginMock(),
 }))
 
+jest.mock('../../../spotify/spotifyListeningTaste', () => ({
+    spotifyTasteOfMembers: (...args: unknown[]) => spotifyTasteMock(...args),
+}))
+
 import tasteCommand from './taste'
 
 type Options = {
@@ -76,6 +81,7 @@ describe('/taste', () => {
         jest.clearAllMocks()
         requireGuildMock.mockResolvedValue(true)
         getFrontendOriginMock.mockReturnValue('https://lucky.example')
+        spotifyTasteMock.mockResolvedValue([])
         getMemberTasteMock.mockResolvedValue({
             preferred: ['Frank Ocean', 'SZA'],
             blocked: ['miseryswin'],
@@ -111,6 +117,32 @@ describe('/taste', () => {
         expect(button.url).toBe('https://lucky.example/music/artists')
     })
 
+    it('view shows your own Spotify artists, top ones first', async () => {
+        spotifyTasteMock.mockResolvedValue([
+            {
+                topArtists: ['Djavan', 'Gal Costa'],
+                playlistArtists: ['Liniker', 'Liniker', 'Djavan', 'Tim Maia'],
+                playlistsAllowed: true,
+            },
+        ])
+        await run({ sub: 'view' })
+
+        expect(spotifyTasteMock).toHaveBeenCalledWith(['user-1'], 3000)
+        const spotify = fields().find((f) => f.name === 'From your Spotify')
+        expect(spotify?.value).toBe('Djavan, Gal Costa, Liniker, Tim Maia')
+        expect(JSON.stringify(fields())).not.toContain('Link Spotify again')
+    })
+
+    it('view asks to link Spotify again when playlists are not allowed', async () => {
+        spotifyTasteMock.mockResolvedValue([
+            { topArtists: ['SZA'], playlistArtists: [], playlistsAllowed: false },
+        ])
+        await run({ sub: 'view' })
+
+        const hint = fields().find((f) => f.name === 'Your playlists too')
+        expect(hint?.value).toContain('Link Spotify again in the dashboard')
+    })
+
     it('view of someone else hides their less list', async () => {
         await run({
             sub: 'view',
@@ -118,6 +150,7 @@ describe('/taste', () => {
         })
 
         expect(getMemberTasteMock).toHaveBeenCalledWith('guild-1', 'user-2')
+        expect(spotifyTasteMock).not.toHaveBeenCalled()
         expect(fields()).toHaveLength(2)
         expect(JSON.stringify(fields())).not.toContain('miseryswin')
     })
