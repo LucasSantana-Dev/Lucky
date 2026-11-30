@@ -25,9 +25,8 @@ export const SUPPORT_SERVER_INVITE_URL = 'https://discord.gg/jAq6Ya4n5e'
 export const SUPPORT_GUILD_ID = '1541452011466268704'
 
 /**
- * Where "Follow updates" buttons send people: the support server, where the
- * announcements channel sits at the top with Discord's own Follow button.
- * Point it at an invite that targets the announcements channel itself
- * (never expires, no use limit) once one exists, so the click lands there.
+ * Where "Follow updates" buttons send people: a permanent invite (never
+ * expires, no use limit) that lands on the support server's announcements
+ * channel, where Discord's own Follow button sits in the header.
  */
-export const UPDATES_FOLLOW_URL = SUPPORT_SERVER_INVITE_URL
+export const UPDATES_FOLLOW_URL = 'https://discord.gg/khChwjHqys'
