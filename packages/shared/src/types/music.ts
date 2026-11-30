@@ -9,6 +9,8 @@ export interface TrackMetadata {
     source?: string
     engine?: string
     recommendationReason?: string
+    /** Readable reason autoplay picked it (a WhyPlayed), when it did. */
+    recommendationWhy?: unknown
 }
 
 export interface TrackTimestamp {

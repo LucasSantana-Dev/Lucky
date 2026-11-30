@@ -11,6 +11,11 @@ import {
     type MusicAction,
 } from '../../music/musicActionStyle'
 import { formatDurationClock } from '../formatDuration'
+import {
+    describeWhyPlayed,
+    readWhyPlayed,
+    type WhyPlayed,
+} from '../../../services/musicRecommendation/autoplay/whyPlayed'
 
 export type TrackEmbedKind = 'queued' | 'playing' | 'recommended' | 'history'
 
@@ -23,6 +28,8 @@ export type TrackData = {
     source?: string | null
     /** Why autoplay picked this track, when present. */
     recommendationReason?: string
+    /** The same, as data for a readable sentence. */
+    recommendationWhy?: WhyPlayed
 }
 
 const ACTION_OF_KIND: Record<TrackEmbedKind, MusicAction> = {
@@ -124,16 +131,13 @@ export function buildTrackEmbed(
         inline: true,
     })
 
-    if (track.recommendationReason) {
-        // Discord embed field values cap at 1024; open-ended autoplay signals
-        // from Last.fm/Spotify can theoretically exceed that and drop the embed.
-        const reason =
-            track.recommendationReason.length > 1024
-                ? `${track.recommendationReason.slice(0, 1021)}...`
-                : track.recommendationReason
+    if (track.recommendationReason || track.recommendationWhy) {
         fields.push({
             name: t('music.commands.trackEmbed.why'),
-            value: reason,
+            value: describeWhyPlayed(
+                t,
+                track.recommendationWhy ?? { kind: 'autoplay' },
+            ),
             inline: false,
         })
     }
@@ -182,6 +186,7 @@ export function playerTrackToData(track: PlayerTrackDataSource): TrackData {
 
 export function trackToData(track: TrackDataSource): TrackData {
     const recommendationReason = track.metadata?.recommendationReason
+    const recommendationWhy = readWhyPlayed(track.metadata?.recommendationWhy)
 
     return {
         title: track.title,
@@ -193,6 +198,7 @@ export function trackToData(track: TrackDataSource): TrackData {
             : undefined,
         source: trackSource(track) ?? null,
         ...(recommendationReason ? { recommendationReason } : {}),
+        ...(recommendationWhy ? { recommendationWhy } : {}),
     }
 }
 
@@ -206,5 +212,10 @@ function normalizeTrackMetadata(metadata: unknown): TrackMetadata | null {
         return null
     }
 
-    return { recommendationReason: metadata.recommendationReason }
+    return {
+        recommendationReason: metadata.recommendationReason,
+        ...('recommendationWhy' in metadata
+            ? { recommendationWhy: metadata.recommendationWhy }
+            : {}),
+    }
 }

@@ -11,6 +11,7 @@ import {
 import { primaryArtistKey } from '../../../utils/music/trackNormalization'
 import { calculateStringSimilarity } from '../../../utils/music/duplicateDetection/similarityChecker'
 import { markAndRecordAutoplayTrack } from './queueMarkers'
+import type { WhyPlayedContext } from './whyPlayed'
 import { extractYouTubeVideoId, seedFirstTier } from './scoringUtils'
 import { trackSource, trackAlbumName } from '../../../utils/music/trackFields'
 import type { RecommendationBasis } from './recommendationBasis.js'
@@ -605,6 +606,21 @@ export function selectDiverseCandidates(
     return selected
 }
 
+/** What the "why it played" line can name: the seed song and the requester. */
+function whyContextOf(
+    queue: GuildQueue,
+    requestedById?: string,
+    seedTitle?: string,
+): WhyPlayedContext {
+    const member = requestedById
+        ? queue.guild.members?.cache?.get(requestedById)
+        : undefined
+    return {
+        seedTitle: seedTitle ?? queue.currentTrack?.title,
+        requesterName: member?.displayName,
+    }
+}
+
 export async function addSelectedTracks(
     queue: GuildQueue,
     selected: ScoredTrack[],
@@ -612,9 +628,11 @@ export async function addSelectedTracks(
     excludedKeys: Set<string>,
     requestedById?: string,
     mode?: 'similar' | 'discover' | 'popular',
+    seedTitle?: string,
 ): Promise<void> {
     const telemetryWrites: Promise<void>[] = []
     const guildId = queue.guild.id
+    const whyContext = whyContextOf(queue, requestedById, seedTitle)
 
     for (const candidate of selected) {
         telemetryWrites.push(
@@ -624,6 +642,7 @@ export async function addSelectedTracks(
                 guildId,
                 requestedById,
                 mode,
+                whyContext,
             ),
         )
         queue.addTrack(candidate.track)

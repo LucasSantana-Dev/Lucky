@@ -29,6 +29,7 @@ import ForumThreadCta from '@/components/Music/ForumThreadCta'
 import EmptyState from '@/components/ui/EmptyState'
 import Skeleton from '@/components/ui/Skeleton'
 import type { QueueState } from '@/types'
+import { whyPlayedText } from '@/components/Music/whyPlayed'
 import type { MusicActionKey } from '@/hooks/useMusicPlayer'
 
 export default function MusicPage() {
@@ -276,6 +277,7 @@ function NowPlayingHero({
 }) {
     const { t } = useTranslation()
     const currentTrack = state.currentTrack ?? state.tracks[0]
+    const currentWhy = currentTrack ? whyPlayedText(t, currentTrack) : null
     const busy = Boolean(pendingAction)
     const [now, setNow] = useState(() => Date.now())
 
@@ -358,9 +360,9 @@ function NowPlayingHero({
                             <p className='type-body text-lucky-text-secondary mb-1'>
                                 {currentTrack.author || t('music.unknown')}
                             </p>
-                            {currentTrack.recommendationReason ? (
+                            {currentWhy ? (
                                 <p className='type-body-sm text-lucky-text-tertiary mb-4 line-clamp-2'>
-                                    {currentTrack.recommendationReason}
+                                    {currentWhy}
                                 </p>
                             ) : (
                                 <div className='mb-4' />

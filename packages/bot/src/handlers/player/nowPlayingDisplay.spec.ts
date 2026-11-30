@@ -275,9 +275,10 @@ describe('nowPlayingDisplay', () => {
             expect(sentPayload().embeds[0].data.footer).toBeUndefined()
         })
 
-        it('puts the autoplay line, reason and count in the footer of an autoplay pick', async () => {
+        it('puts the autoplay line and count in the footer and the why under the title', async () => {
             ;(mockTrack as { metadata: unknown }).metadata = {
-                recommendationReason: 'similar to Test Artist',
+                recommendationReason: 'seed similar • liked artist',
+                recommendationWhy: { kind: 'similar', song: 'Seed *Song*' },
             }
 
             await sendNowPlayingEmbed(
@@ -286,14 +287,35 @@ describe('nowPlayingDisplay', () => {
                 true,
             )
 
-            expect(sentPayload().embeds[0].data.footer?.text).toBe(
-                '✨ Autoplay from your session listening history · similar to Test Artist · 3/50 songs',
+            const data = sentPayload().embeds[0].data
+            expect(data.footer?.text).toBe(
+                '✨ Autoplay from your session listening history · 3/50 songs',
+            )
+            expect(data.description).toContain(
+                '\n-# 🔗 Similar to Seed \\*Song\\*',
+            )
+            expect(data.description).not.toContain('seed similar')
+        })
+
+        it('says it was autoplay when a pick has no readable why', async () => {
+            ;(mockTrack as { metadata: unknown }).metadata = {
+                recommendationReason: 'seed similar',
+                recommendationWhy: { kind: 'nope' },
+            }
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                true,
+            )
+
+            expect(sentPayload().embeds[0].data.description).toContain(
+                '-# 🔄 Picked by autoplay',
             )
         })
 
-        it('appends the acceptance rate to the reason when known', async () => {
+        it('adds the acceptance rate to the footer when known', async () => {
             ;(mockTrack as { metadata: unknown }).metadata = {
-                recommendationReason: 'similar to Test Artist',
                 recommendationSource: 'lastfm',
             }
             mockGetAcceptanceRates.mockResolvedValue([
@@ -307,7 +329,23 @@ describe('nowPlayingDisplay', () => {
             )
 
             expect(sentPayload().embeds[0].data.footer?.text).toContain(
-                'similar to Test Artist · 62% accepted',
+                '62% accepted',
+            )
+        })
+
+        it('shows no why line on a song someone asked for', async () => {
+            ;(mockTrack as { metadata: unknown }).metadata = {
+                recommendationWhy: { kind: 'taste' },
+            }
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            expect(sentPayload().embeds[0].data.description).not.toContain(
+                '-#',
             )
         })
 

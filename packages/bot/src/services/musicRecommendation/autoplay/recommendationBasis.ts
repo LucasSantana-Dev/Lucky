@@ -64,6 +64,10 @@ export type VetoReason =
 export interface RecommendationBasis {
     source: RecommendationSource
     signals: RecommendationSignal[]
+    /** Server genre that found it, for `genre-tag` picks. */
+    genre?: string
+    /** A history replay after every collector came back empty. */
+    replay?: boolean
 }
 
 /**

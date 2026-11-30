@@ -1370,6 +1370,7 @@ describe('diversitySelector', () => {
                 'guild-id-123',
                 'requesting-user-id',
                 undefined,
+                { seedTitle: undefined, requesterName: undefined },
             )
 
             jest.clearAllMocks()
@@ -1385,6 +1386,7 @@ describe('diversitySelector', () => {
                 'guild-id-123',
                 undefined,
                 undefined,
+                expect.any(Object),
             )
         })
 
@@ -1428,6 +1430,7 @@ describe('diversitySelector', () => {
                 'guild-id-123',
                 'user-id',
                 'discover',
+                expect.any(Object),
             )
 
             jest.clearAllMocks()
@@ -1445,6 +1448,7 @@ describe('diversitySelector', () => {
                 'guild-id-123',
                 'user-id',
                 'popular',
+                expect.any(Object),
             )
 
             jest.clearAllMocks()
@@ -1462,6 +1466,7 @@ describe('diversitySelector', () => {
                 'guild-id-123',
                 'user-id',
                 'similar',
+                expect.any(Object),
             )
         })
     })

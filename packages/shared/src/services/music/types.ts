@@ -32,6 +32,21 @@ export interface MusicCommand {
     timestamp: number
 }
 
+/**
+ * Why autoplay picked a track, as data: the bot card and the dashboard each
+ * turn it into a sentence in their reader's language.
+ */
+export type WhyPlayed =
+    | { kind: 'preferredArtist'; artist: string }
+    | { kind: 'likedTrack' }
+    | { kind: 'likedArtist'; artist: string }
+    | { kind: 'taste' }
+    | { kind: 'similar'; song: string }
+    | { kind: 'lastfm'; name: string }
+    | { kind: 'spotify'; name: string }
+    | { kind: 'genre'; genre: string }
+    | { kind: 'autoplay' }
+
 /** Information about a playable track. */
 export interface TrackInfo {
     id: string
@@ -44,6 +59,8 @@ export interface TrackInfo {
     requestedBy?: string
     source: 'youtube' | 'spotify' | 'soundcloud' | 'unknown'
     recommendationReason?: string
+    /** Readable reason autoplay picked it, when it did. */
+    recommendationWhy?: WhyPlayed
     recommendationFeedback?: 'like' | 'dislike'
     sessionSnapshotId?: string
 }
