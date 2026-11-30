@@ -196,7 +196,9 @@ async function candidateNames(
         ])
         // Already saved either way: offering them again reads as a no-op.
         const saved = new Set(
-            [...prefs.preferred, ...prefs.blocked].map(normalizeArtistKey),
+            [...prefs.preferred, ...prefs.blocked].map((n) =>
+                normalizeArtistKey(n),
+            ),
         )
         names = [...own, ...server]
             .map((a) => a.name)

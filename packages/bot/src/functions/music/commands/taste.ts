@@ -90,6 +90,10 @@ async function handleView(
         target.globalName ??
         target.username
 
+    const emptyMoreKey = isSelf
+        ? 'music.commands.taste.moreEmptySelf'
+        : 'music.commands.taste.moreEmptyOther'
+
     const embed = new EmbedBuilder()
         .setColor(COLOR.LUCKY_PURPLE)
         .setTitle(t('music.commands.taste.viewTitle', { name }))
@@ -99,11 +103,7 @@ async function handleView(
                 value:
                     taste.preferred.length > 0
                         ? joinNames(taste.preferred)
-                        : t(
-                              isSelf
-                                  ? 'music.commands.taste.moreEmptySelf'
-                                  : 'music.commands.taste.moreEmptyOther',
-                          ),
+                        : t(emptyMoreKey),
             },
             {
                 name: t('music.commands.taste.requestedField', {
