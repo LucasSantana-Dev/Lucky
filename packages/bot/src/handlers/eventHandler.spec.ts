@@ -718,6 +718,30 @@ describe('eventHandler', () => {
             expect(respondMock).toHaveBeenCalledWith(choices)
         })
 
+        it('answers the /play query option with the same track suggestions', async () => {
+            const choices = [
+                {
+                    name: 'Let It Happen, Tame Impala',
+                    value: 'https://open.spotify.com/track/t2',
+                },
+            ]
+            suggestTracksMock.mockResolvedValue(choices)
+            const respondMock = jest.fn()
+
+            await dispatchAutocomplete(
+                createAutocompleteInteraction({
+                    commandName: 'play',
+                    subcommand: null,
+                    focusedName: 'query',
+                    focusedValue: 'let it hap',
+                    respondMock,
+                }),
+            )
+
+            expect(suggestTracksMock).toHaveBeenCalledWith('let it hap')
+            expect(respondMock).toHaveBeenCalledWith(choices)
+        })
+
         it('suggests Spotify albums for the /album query option', async () => {
             searchSpotifyAlbumsMock.mockResolvedValue([
                 {

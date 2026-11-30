@@ -23,7 +23,8 @@ export default new Command({
                 .setDescription(
                     'Song name, artist, YouTube URL, or Spotify URL',
                 )
-                .setRequired(true),
+                .setRequired(true)
+                .setAutocomplete(true),
         )
         .addStringOption((option) =>
             option
