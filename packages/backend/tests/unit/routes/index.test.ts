@@ -14,6 +14,7 @@ const setupGuildSettingsRoutes = jest.fn()
 const setupTrackHistoryRoutes = jest.fn()
 const setupTwitchRoutes = jest.fn()
 const setupLyricsRoutes = jest.fn()
+const setupWeekSettingsRoutes = jest.fn()
 const setupRolesRoutes = jest.fn()
 const setupRoleGroupsRoutes = jest.fn()
 const setupRbacRoutes = jest.fn()
@@ -37,6 +38,10 @@ const writeLimiter = jest.fn()
 const requireAuth = jest.fn()
 const requireAdmin = jest.fn()
 const errorHandler = jest.fn()
+
+jest.mock('../../../src/routes/weekSettings', () => ({
+    setupWeekSettingsRoutes,
+}))
 
 jest.mock('../../../src/routes/health', () => ({
     setupHealthRoutes,
@@ -266,9 +271,9 @@ describe('setupRoutes', () => {
         // is wired too: for a path that is not /manage, the guard must
         // call the automation module-check (the mocked tag, a plain
         // string above, not a function), so invoking it throws.
-        expect(() =>
-            rolesGuard({ path: '/exclusive' }, {}, jest.fn()),
-        ).toThrow(TypeError)
+        expect(() => rolesGuard({ path: '/exclusive' }, {}, jest.fn())).toThrow(
+            TypeError,
+        )
 
         // #2410: role-groups must NOT force manage mode on every method. GET
         // should resolve to view like its /roles and /reaction-roles
@@ -291,6 +296,7 @@ describe('setupRoutes', () => {
         expect(setupTrackHistoryRoutes).toHaveBeenCalledWith(app)
         expect(setupTwitchRoutes).toHaveBeenCalledWith(app)
         expect(setupLyricsRoutes).toHaveBeenCalledWith(app)
+        expect(setupWeekSettingsRoutes).toHaveBeenCalledWith(app)
         expect(setupRolesRoutes).toHaveBeenCalledWith(app)
         expect(setupRoleGroupsRoutes).toHaveBeenCalledWith(app)
         expect(setupRbacRoutes).toHaveBeenCalledWith(app)
