@@ -30,6 +30,7 @@ import {
 import { buildYearRecapMessage, YEAR_RECAP_MIN_PLAYS } from './recapYear'
 import { renderYearCards } from './recapYearCards'
 import { buildComebackEmbed, buildComebackRow } from './recapComeback'
+import { scheduledRecapSend } from './recapSendTime'
 import {
     claimRecapComeback,
     claimRecapWeek,
@@ -60,6 +61,7 @@ type FallbackReason = RenderFailureReason | 'disabled' | 'no_attach_permission'
 /** How one due guild ended in a tick, counted in the `recap: tick` line. */
 type RecapOutcome =
     | 'posted'
+    | 'waiting'
     | 'quiet'
     | 'comeback'
     | 'year'
@@ -167,8 +169,9 @@ type RecapSchedulerOptions = {
 
 /**
  * Posts the weekly recap (#2678). Hourly tick; a guild is due once the most
- * recent Sunday 18:00 UTC is later than its last post, so a restart or a missed
- * hour posts on the next tick. Each week is claimed before it is sent, so it
+ * recent Sunday 18:00 UTC is later than its last post, and it posts once its
+ * listening hour comes around (at most 23 hours later), so a restart or a
+ * missed hour posts on the next tick. Each week is claimed before it is sent, so it
  * never posts twice; a transient send failure releases the claim to retry. Guilds are processed one at a time: about 50 guilds,
  * each a few queries and one message.
  */
@@ -176,6 +179,9 @@ export class RecapScheduler extends IntervalScheduler {
     private readonly clock: () => Date
     private summarizedBoundary: number | undefined
     private archivedBoundary: number | undefined
+    /** Send time per guild for `sendAtBoundary`, read once per week. */
+    private sendAt = new Map<string, Date>()
+    private sendAtBoundary: number | undefined
 
     constructor(options: RecapSchedulerOptions = {}) {
         super(options.tickIntervalMs ?? HOUR_MS)
@@ -194,11 +200,10 @@ export class RecapScheduler extends IntervalScheduler {
         const due = await listDueRecaps(boundary)
         const outcomes: Partial<Record<RecapOutcome, number>> = {}
         for (const { guildId, channelId } of due) {
-            const outcome = await this.postForGuild(
-                guildId,
-                channelId,
-                boundary,
-            )
+            const outcome =
+                this.clock() < (await this.sendTimeFor(guildId, boundary))
+                    ? 'waiting'
+                    : await this.postForGuild(guildId, channelId, boundary)
             outcomes[outcome] = (outcomes[outcome] ?? 0) + 1
         }
         // The per-guild skips are debug lines, which prod logs drop, so a
@@ -217,6 +222,23 @@ export class RecapScheduler extends IntervalScheduler {
             })
         }
         await this.archiveWeeks(boundary)
+    }
+
+    /**
+     * When this guild's recap goes out: its listening hour after the
+     * boundary (recapSendTime.ts). Cached for the week, so the hourly tick
+     * reads it once per guild.
+     */
+    private async sendTimeFor(guildId: string, boundary: Date): Promise<Date> {
+        if (this.sendAtBoundary !== boundary.getTime()) {
+            this.sendAtBoundary = boundary.getTime()
+            this.sendAt.clear()
+        }
+        const cached = this.sendAt.get(guildId)
+        if (cached) return cached
+        const at = await scheduledRecapSend(guildId, boundary)
+        this.sendAt.set(guildId, at)
+        return at
     }
 
     /**

@@ -286,7 +286,7 @@
                 },
                 "recap": {
                     "title": "Resumen semanal, automático",
-                    "description": "Cada domingo, Lucky publica un resumen de lo que escuchó el servidor: canciones más escuchadas, reproducciones totales y tiempo de escucha."
+                    "description": "Una vez por semana, Lucky publica un resumen de lo que escuchó el servidor: canciones más escuchadas, reproducciones totales y tiempo de escucha."
                 },
                 "free": {
                     "title": "Efectos, letras y 24/7, sin suscripción",
@@ -1215,7 +1215,7 @@
         "recapChannelFallback": "el canal elegido",
         "recapNext": "Próximo resumen: {{date}}",
         "recapLast": "Último: {{date}}",
-        "recapOffHint": "El resumen publica lo mejor de la semana cada domingo. Actívalo con /recap channel en Discord.",
+        "recapOffHint": "El resumen publica lo mejor de la semana una vez por semana, a la hora en que el servidor suele escuchar. Actívalo con /recap channel en Discord.",
         "recapOnHint": "Cambia el canal con /recap channel, mira una vista previa con /recap preview o desactívalo con /recap off.",
         "yearTitle": "Tu año en música",
         "yearHint": "El resumen del año llega con un resumen de domingo a partir del 13 de diciembre. Puedes verlo cuando quieras con /recap year.",
@@ -1252,10 +1252,10 @@
             "recapPick": "Elige un canal",
             "recapTurnOn": "Activar resumen",
             "recapTurnOff": "Desactivar",
-            "recapTurnedOn": "Resumen semanal activado. El primero sale el próximo domingo.",
+            "recapTurnedOn": "Resumen semanal activado. El primero sale cuando cierre la semana.",
             "recapTurnedOff": "Resumen semanal desactivado",
             "recapMoved": "Canal del resumen cambiado",
-            "recapOffHint": "Cada domingo sale un resumen de la semana. Elige el canal y actívalo.",
+            "recapOffHint": "Cada semana sale un resumen, a la hora en que el servidor suele escuchar. Elige el canal y actívalo.",
             "recapOnHint": "Cambia el canal arriba cuando quieras. Para ver una vista previa, usa /recap preview en Discord.",
             "recapNoPermission": "Lucky no puede publicar en ese canal. Permítele ver el canal, enviar mensajes e insertar enlaces, o elige otro.",
             "recapBadChannel": "Ese canal no sirve para el resumen. Elige un canal de texto.",

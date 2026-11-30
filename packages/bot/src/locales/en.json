@@ -79,7 +79,7 @@
         "nowPlaying": "Now playing {{title}}, don't stop",
         "onboarding": {
             "title": "🎵 Lucky is ready to play",
-            "description": "Join a voice channel and press **Start Listening**, or use `/play` with a song name or a Spotify link.\n\nWhen the queue ends, Lucky keeps going with similar songs. `/247` keeps it in the voice channel between sessions.\n\nAfter the first song, Lucky posts a Sunday recap of the server's most-played tracks and artists in the text channel where it was requested, if it can post there. A server admin can turn it off with the button on the recap or `/recap off`.",
+            "description": "Join a voice channel and press **Start Listening**, or use `/play` with a song name or a Spotify link.\n\nWhen the queue ends, Lucky keeps going with similar songs. `/247` keeps it in the voice channel between sessions.\n\nAfter the first song, Lucky posts a weekly recap of the server's most-played tracks and artists in the text channel where it was requested, if it can post there. A server admin can turn it off with the button on the recap or `/recap off`.",
             "playButton": "▶ Start Listening",
             "reminderTitle": "🎧 Lucky hasn't played anything here yet",
             "reminderDescription": "It takes ten seconds: join a voice channel and press **Start Listening**, or use `/play` with a song name or a Spotify link.\n\nThis is the only reminder Lucky sends."
@@ -134,7 +134,7 @@
             "topTracksName": "Top tracks",
             "cardAlt": "Weekly recap: top tracks collage",
             "topArtistsName": "Top artists",
-            "enabled": "📅 The weekly recap will post in <#{{channel}}> every Sunday at 18:00 UTC.",
+            "enabled": "📅 The weekly recap will post in <#{{channel}}> once a week, at the hour this server usually listens to music.",
             "disabled": "🔕 Weekly recap turned off.",
             "offButton": "Turn off weekly recap",
             "feedbackButton": "What's missing?",

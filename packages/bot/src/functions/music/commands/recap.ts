@@ -26,6 +26,7 @@ import {
     yearRecapDue,
 } from '../../../services/recap/recapWindow'
 import { buildRecapEmbed } from '../../../services/recap/recapEmbed'
+import { scheduledRecapSend } from '../../../services/recap/recapSendTime'
 import { isRecapRenderEnabled } from '../../../config/featureFlags'
 import {
     buildYearRecapMessage,
@@ -50,17 +51,23 @@ async function recapStatus(guild: Guild, t: TFunction, now: Date) {
 
     const latest = latestRecapBoundary(now)
     const due = !settings.lastPostedAt || settings.lastPostedAt < latest
-    const next = due ? latest : nextRecapBoundary(now)
+    const boundary = due ? latest : nextRecapBoundary(now)
+    // The same send time the scheduler uses: the guild's listening hour.
+    const sendAt = await scheduledRecapSend(
+        guild.id,
+        boundary,
+        due ? latest : now,
+    )
     const lines = [
         t('music.recap.statusOn', { channel: settings.channelId }),
-        due
+        due && sendAt <= now
             ? t('music.recap.statusDueNow')
             : t('music.recap.statusNext', {
-                  date: stamp(next, 'F'),
-                  relative: stamp(next, 'R'),
+                  date: stamp(sendAt, 'F'),
+                  relative: stamp(sendAt, 'R'),
               }),
     ]
-    const year = yearRecapDue(next)
+    const year = yearRecapDue(boundary)
     if (
         year !== null &&
         (settings.yearPostedFor === null || settings.yearPostedFor < year)
