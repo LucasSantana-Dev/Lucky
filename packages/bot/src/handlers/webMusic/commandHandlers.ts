@@ -17,10 +17,8 @@ import {
 import { isUrl } from '../../functions/music/commands/play/queryUtils'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
 import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
-import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
-import { queueLeaveOptionsFor } from '../../services/musicManagement/queueLeaveOptions'
-import type { Guild, VoiceBasedChannel } from 'discord.js'
 import type { GuildQueue, Track } from 'discord-player'
+import { dashboardVoiceChannel, startInVoiceChannel } from './voiceJoin'
 
 type Result = MusicCommandResult
 
@@ -89,44 +87,6 @@ export async function handleGetState(
     const state = await buildQueueState(client, cmd.guildId)
     await musicControlService.publishState(state)
     return ok(cmd.id, cmd.guildId)
-}
-
-/** The channel picked in the dashboard, else the one the requester is in. */
-function dashboardVoiceChannel(
-    guild: Guild,
-    voiceChannelId: string | undefined,
-    userId: string,
-): VoiceBasedChannel | null {
-    if (voiceChannelId) {
-        const picked = guild.channels.cache.get(voiceChannelId)
-        return picked?.isVoiceBased() ? picked : null
-    }
-    return guild.voiceStates?.cache.get(userId)?.channel ?? null
-}
-
-async function startInVoiceChannel(
-    client: CustomClient,
-    guild: Guild,
-    channel: VoiceBasedChannel,
-    cmd: MusicCommand,
-    tracks: Track[],
-): Promise<void> {
-    const requestedBy = guild.members.cache.get(cmd.userId)?.user ?? null
-    const vcMemberIds = Array.from(channel.members.values())
-        .filter((m) => !m.user.bot)
-        .map((m) => m.id)
-    await client.player.play(channel, tracks[0], {
-        nodeOptions: {
-            metadata: { channel: null, requestedBy, vcMemberIds },
-            selfDeaf: true,
-            connectionTimeout: ENVIRONMENT_CONFIG.PLAYER.CONNECTION_TIMEOUT,
-            ...(await queueLeaveOptionsFor(guild.id)),
-        },
-        requestedBy: requestedBy ?? undefined,
-    })
-    if (tracks.length === 1) return
-    const queue = getQueue(client, guild.id)
-    for (const track of tracks.slice(1)) queue?.addTrack(track)
 }
 
 /**

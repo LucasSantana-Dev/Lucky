@@ -26,6 +26,7 @@ vi.mock('@/services/api', () => ({
 describe('useMusicCommands', () => {
     const sendCommand = vi.fn(async (action: () => Promise<unknown>) => {
         await action()
+        return true
     })
     const tracks = [
         { id: '1', title: 'A' },

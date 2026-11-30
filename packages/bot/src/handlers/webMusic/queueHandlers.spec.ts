@@ -25,6 +25,15 @@ jest.mock('../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
 }))
 
+const dashboardVoiceChannelMock = jest.fn()
+const startInVoiceChannelMock = jest.fn()
+jest.mock('./voiceJoin', () => ({
+    dashboardVoiceChannel: (...args: unknown[]) =>
+        dashboardVoiceChannelMock(...args),
+    startInVoiceChannel: (...args: unknown[]) =>
+        startInVoiceChannelMock(...args),
+}))
+
 type QueueHandlerCase = {
     name: string
     run: (
@@ -57,12 +66,6 @@ const missCases: QueueHandlerCase[] = [
         data: {},
         expectedError: 'No active queue',
     },
-    {
-        name: 'handleImportPlaylist',
-        run: handleImportPlaylist,
-        data: { url: 'https://youtube.com/watch?v=123' },
-        expectedError: 'No active queue. Start playing from Discord first.',
-    },
 ]
 
 function createCommand(data: Record<string, unknown>): QueueHandlerCommand {
@@ -81,6 +84,7 @@ function createClient(): QueueHandlerClient {
         player: {
             search: jest.fn(),
         },
+        guilds: { cache: new Map([['guild-1', { id: 'guild-1' }]]) },
     } as unknown as QueueHandlerClient
 }
 
@@ -148,6 +152,7 @@ describe('web music queueHandlers queue resolution', () => {
         resolveGuildQueueMock.mockReturnValue({
             queue: {
                 addTrack,
+                channel: { id: 'voice-1' },
                 node: { isPlaying: () => true, isPaused: () => false },
             },
         })
@@ -167,5 +172,56 @@ describe('web music queueHandlers queue resolution', () => {
         expect(
             (result as { data?: { tracksAdded?: number } }).data?.tracksAdded,
         ).toBe(1)
+    })
+
+    it('joins the requester voice channel to import with nothing playing', async () => {
+        const song = { title: 'Song' }
+        const channel = { id: 'voice-1' }
+        dashboardVoiceChannelMock.mockReturnValue(channel)
+        startInVoiceChannelMock.mockResolvedValue(undefined)
+        const client = createClient()
+        ;(client.player.search as jest.Mock).mockResolvedValue({
+            tracks: [song],
+            playlist: { title: 'Mix' },
+        } as never)
+        const cmd = createCommand({
+            url: 'https://open.spotify.com/playlist/1',
+        })
+
+        const result = await handleImportPlaylist(client, cmd)
+
+        expect(dashboardVoiceChannelMock).toHaveBeenCalledWith(
+            { id: 'guild-1' },
+            undefined,
+            'user-1',
+        )
+        expect(startInVoiceChannelMock).toHaveBeenCalledWith(
+            client,
+            { id: 'guild-1' },
+            channel,
+            cmd,
+            [song],
+        )
+        expect(result.success).toBe(true)
+        expect(publishStateMock).toHaveBeenCalled()
+    })
+
+    it('asks to join a voice channel when importing with nothing playing', async () => {
+        dashboardVoiceChannelMock.mockReturnValue(null)
+        const client = createClient()
+        ;(client.player.search as jest.Mock).mockResolvedValue({
+            tracks: [{ title: 'Song' }],
+        } as never)
+
+        const result = await handleImportPlaylist(
+            client,
+            createCommand({ url: 'https://open.spotify.com/playlist/1' }),
+        )
+
+        expect(result.success).toBe(false)
+        expect(result.error).toBe(
+            'Join a voice channel first, then import the playlist.',
+        )
+        expect(startInVoiceChannelMock).not.toHaveBeenCalled()
     })
 })

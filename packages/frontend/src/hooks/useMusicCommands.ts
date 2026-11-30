@@ -23,7 +23,7 @@ type SendCommand = (
     action: () => Promise<unknown>,
     optimistic?: Partial<QueueState>,
     actionKey?: MusicActionKey,
-) => Promise<void> | undefined
+) => Promise<boolean | undefined> | undefined
 
 export function useMusicCommands(
     guildId: string | undefined,

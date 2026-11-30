@@ -7,7 +7,7 @@ type SendCommand = (
     action: () => Promise<unknown>,
     optimistic?: Partial<QueueState>,
     actionKey?: string,
-) => Promise<void> | undefined
+) => Promise<boolean | undefined> | undefined
 
 const mockCreateSSEConnection = vi.fn()
 const mockGetState = vi.fn()
@@ -501,7 +501,7 @@ describe('useMusicPlayer', () => {
             { initialProps: { guildId: 'guild-1' } },
         )
         const action = createDeferred<unknown>()
-        let command: Promise<void> | undefined
+        let command: Promise<boolean | undefined> | undefined
 
         act(() => {
             command = sendCommand(
@@ -538,8 +538,8 @@ describe('useMusicPlayer', () => {
 
         const firstAction = createDeferred<unknown>()
         const secondAction = createDeferred<unknown>()
-        let firstCommand: Promise<void> | undefined
-        let secondCommand: Promise<void> | undefined
+        let firstCommand: Promise<boolean | undefined> | undefined
+        let secondCommand: Promise<boolean | undefined> | undefined
 
         act(() => {
             firstCommand = sendCommand(
@@ -583,8 +583,8 @@ describe('useMusicPlayer', () => {
 
         const firstAction = createDeferred<unknown>()
         const secondAction = createDeferred<unknown>()
-        let firstCommand: Promise<void> | undefined
-        let secondCommand: Promise<void> | undefined
+        let firstCommand: Promise<boolean | undefined> | undefined
+        let secondCommand: Promise<boolean | undefined> | undefined
 
         act(() => {
             firstCommand = sendCommand(
@@ -641,5 +641,33 @@ describe('useMusicPlayer', () => {
         expect(result.current.error).toBe(
             'volume: command failed. Queue refresh failed: refresh unavailable',
         )
+    })
+
+    test('treats a success: false answer as a failed command', async () => {
+        const { sse } = makeMockSSE()
+        mockCreateSSEConnection.mockReturnValue(sse)
+        mockGetState.mockResolvedValue({ data: makeState('guild-1') })
+
+        const { result } = renderHook(() => useMusicPlayer('guild-1'))
+        await waitFor(() =>
+            expect(result.current.lastStateUpdate).toEqual(expect.any(Number)),
+        )
+
+        let refused: boolean | undefined
+        let accepted: boolean | undefined
+        await act(async () => {
+            refused = await sendCommand(async () => ({
+                data: { success: false, error: 'Join a voice channel' },
+            }))
+        })
+        expect(refused).toBe(false)
+        expect(result.current.error).toContain('Join a voice channel')
+
+        await act(async () => {
+            accepted = await sendCommand(async () => ({
+                data: { success: true },
+            }))
+        })
+        expect(accepted).toBe(true)
     })
 })
