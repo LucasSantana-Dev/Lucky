@@ -53,6 +53,38 @@ export function preferRequested<T>(
     return requested.length > 0 ? requested : items
 }
 
+/**
+ * Plays a song sits out before the last-resort replay may bring it back,
+ * about an hour of music. Without it, a 3.5 h session where every autoplay
+ * source came back empty (Spotify rate-limited, 2026-11-28) drew the same
+ * song from a pool of ~20 every 25 minutes until the server left.
+ */
+export const REPLAY_COOLDOWN_PLAYS = 15
+
+/**
+ * Song identity keys of the last `plays` plays. `recentFirst` is ordered most
+ * recent first, as queue history is (discord-player keeps it LIFO).
+ */
+export function recentlyPlayedKeys(
+    recentFirst: Pick<ReplayItem, 'title' | 'author'>[],
+    plays = REPLAY_COOLDOWN_PLAYS,
+): Set<string> {
+    return new Set(
+        recentFirst
+            .slice(0, plays)
+            .map((t) => normalizeTrackKey(t.title, t.author)),
+    )
+}
+
+/**
+ * A recent-first pool reordered so the song heard longest ago leads: when a
+ * replay has to repeat, the loop is as long as the history allows instead of
+ * a random draw that can bring one song back twice in a row.
+ */
+export function leastRecentFirst<T>(recentFirst: T[]): T[] {
+    return [...recentFirst].reverse()
+}
+
 /** Fisher-Yates shuffle in place, so successive passes vary the replay. */
 export function shuffleInPlace<T>(items: T[]): T[] {
     for (let i = items.length - 1; i > 0; i--) {
@@ -96,11 +128,16 @@ export async function resolvePersistentHistoryReplay(
     limit: number,
     requestedBy: User | null,
     timeoutMs = PERSISTENT_REPLAY_TIMEOUT_MS,
+    /** Songs heard too recently to come back (see REPLAY_COOLDOWN_PLAYS). */
+    restingKeys: Set<string> = new Set(),
 ): Promise<Track[]> {
     // Only playing/queued state: passing persistentHistory here would
     // exclude every entry this replay could pick.
     const excludedUrls = buildExcludedUrls(queue, currentTrack, [])
-    const excludedKeys = buildExcludedKeys(queue, currentTrack, [])
+    const excludedKeys = new Set([
+        ...buildExcludedKeys(queue, currentTrack, []),
+        ...restingKeys,
+    ])
     // No YouTube extractor is registered when hosted YouTube is off, so
     // those entries are guaranteed misses (#2486).
     const youtubeOff = !isHostedYoutubeEnabled()

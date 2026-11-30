@@ -8,12 +8,21 @@ export type AnchorSignals = {
 }
 
 /**
+ * Longer than this is a mix or a compilation ("Top Pop Songs 2025 - Billboard
+ * Top 100"), not a song. Last.fm has no similar tracks for it and its author is
+ * an upload channel, so anchoring on it left every seed source empty for the
+ * rest of a session (2026-11-28).
+ */
+export const MAX_ANCHOR_DURATION_MS = 20 * 60 * 1000
+
+/**
  * A track the session's vibe can be anchored on (#2934): one a person asked
  * for, or an autoplay pick they liked or played through. An early skip
  * (implicit dislike) disqualifies either. Seeding from unvetted picks is what
- * let autoplay drift one pick at a time.
+ * let autoplay drift one pick at a time. A mix is never an anchor.
  */
 export function isAnchorTrack(track: Track, signals: AnchorSignals): boolean {
+    if ((track.durationMS ?? 0) > MAX_ANCHOR_DURATION_MS) return false
     const key = normalizeTrackKey(track.title, track.author)
     if (signals.implicitDislikeKeys.has(key)) return false
     const isAutoplay =

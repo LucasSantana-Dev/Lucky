@@ -345,6 +345,18 @@ export function buildExcludedKeys(
     return new Set(keys)
 }
 
+// These keys keep only a-z and 0-9, so a Japanese, Korean or Cyrillic title
+// comes out empty ("" or "::artist"). Every such song then shares one key, and
+// once one of them had played, every other one counted as a duplicate:
+// autoplay found nothing new in a J-pop session and looped its history for
+// hours (2026-11-28). Such a key identifies no song; the Unicode-aware
+// song:: keys and the URL still catch a real repeat.
+const NO_KEY = '\u0000'
+
+function usableKey(key: string): string {
+    return key === '' || key.startsWith('::') ? NO_KEY : key
+}
+
 export function isDuplicateCandidate(
     track: Track,
     excludedUrls: Set<string>,
@@ -355,16 +367,22 @@ export function isDuplicateCandidate(
         const vid = extractYouTubeVideoId(track.url)
         if (vid && excludedUrls.has(vid)) return true
     }
-    if (excludedKeys.has(normalizeTrackKey(track.title, track.author)))
+    if (
+        excludedKeys.has(
+            usableKey(normalizeTrackKey(track.title, track.author)),
+        )
+    )
         return true
-    if (excludedKeys.has(normalizeTitleOnly(track.title))) return true
+    if (excludedKeys.has(usableKey(normalizeTitleOnly(track.title))))
+        return true
     if (songKeysOf(track).some((key) => excludedKeys.has(key))) return true
     // The candidate's song half against songs already played: "Don't Stop Me
     // Now - ...Revisited" is the "Don't Stop Me Now" that just played.
     if (songHalfOf(track).some((half) => excludedKeys.has(`song::${half}`)))
         return true
     const core = extractSongCore(track.title ?? '', track.author)
-    if (core !== null && excludedKeys.has(normalizeText(core))) return true
+    if (core !== null && excludedKeys.has(usableKey(normalizeText(core))))
+        return true
 
     if (matchesPlayedHalf(track, excludedKeys)) return true
 

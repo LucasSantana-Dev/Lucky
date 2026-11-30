@@ -2,7 +2,9 @@ import type { GuildQueue, Track } from 'discord-player'
 import type { TrackHistoryEntry } from '@lucky/shared/services'
 import {
     dedupeReplayPool,
+    leastRecentFirst,
     preferRequested,
+    recentlyPlayedKeys,
     resolvePersistentHistoryReplay,
 } from './persistentHistoryReplay'
 
@@ -152,6 +154,30 @@ describe('resolvePersistentHistoryReplay', () => {
         expect(search.mock.calls[0][0]).toBe('https://x/kept')
     })
 
+    it('leaves out songs heard too recently to come back', async () => {
+        const search = jest.fn(async (query: string) => ({
+            tracks: [trackFor(query)],
+        }))
+        const resting = recentlyPlayedKeys([
+            { title: 'Rested', author: 'Artist' },
+        ])
+
+        const tracks = await resolvePersistentHistoryReplay(
+            queueWith(search),
+            current,
+            [
+                entry({ url: 'https://x/rested', title: 'Rested' }),
+                entry({ url: 'https://x/older', title: 'Older' }),
+            ],
+            2,
+            null,
+            undefined,
+            resting,
+        )
+
+        expect(tracks.map((t) => t.url)).toEqual(['https://x/older'])
+    })
+
     it('skips entries that are playing or queued, before and after search', async () => {
         const search = jest.fn(async (_query: string) => ({
             tracks: [trackFor('https://x/playing', 'Playing')],
@@ -238,5 +264,29 @@ describe('resolvePersistentHistoryReplay', () => {
         )
         expect(tracks).toEqual([])
         expect(search).not.toHaveBeenCalled()
+    })
+})
+
+describe('recentlyPlayedKeys', () => {
+    it('keys only the most recent plays, Japanese titles included', () => {
+        const keys = recentlyPlayedKeys(
+            [
+                { title: '捕食者', author: 'カナリア' },
+                { title: 'Kafuka', author: 'Artist' },
+                { title: 'Old', author: 'Artist' },
+            ],
+            2,
+        )
+        expect(keys.size).toBe(2)
+        expect(keys.has('old::artist')).toBe(false)
+        expect(keys.has('kafuka::artist')).toBe(true)
+    })
+})
+
+describe('leastRecentFirst', () => {
+    it('puts the item heard longest ago first without changing the input', () => {
+        const recentFirst = ['new', 'mid', 'old']
+        expect(leastRecentFirst(recentFirst)).toEqual(['old', 'mid', 'new'])
+        expect(recentFirst).toEqual(['new', 'mid', 'old'])
     })
 })

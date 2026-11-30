@@ -369,6 +369,30 @@ describe('replenishQueue', () => {
         )
     }
 
+    function sessionOf(count: number): Track[] {
+        // Most recent first, as the player keeps its history.
+        return Array.from({ length: count }, (_, i) =>
+            createTrack({
+                id: `s${i}`,
+                url: `https://x/s${i}`,
+                title: `Song ${i}`,
+                author: `Artist ${i}`,
+            }),
+        )
+    }
+
+    it('replays the songs heard longest ago, never one from the last hour (2026-11-28)', async () => {
+        // 20 plays: the 15 most recent rest, Song 19 was heard longest ago.
+        expect(await replayedTitles(sessionOf(20))).toEqual([
+            'Song 19',
+            'Song 18',
+        ])
+    })
+
+    it('repeats the songs heard longest ago when every song is resting', async () => {
+        expect(await replayedTitles(sessionOf(6))).toEqual(['Song 5', 'Song 4'])
+    })
+
     it('replays one of two entries with the same title and artist (#3077)', async () => {
         const a1 = createTrack({
             id: 'a1',
