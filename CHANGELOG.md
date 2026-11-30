@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.94.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.93.0...v2.94.0) (2026-11-30)
+
+
+### Features
+
+* **i18n:** translate the friendly error texts users see ([#3484](https://github.com/LucasSantana-Dev/Lucky/issues/3484)) ([440b32e](https://github.com/LucasSantana-Dev/Lucky/commit/440b32e5f4839f4bbde274f4f1a0cb22876c5b3b))
+
+
+### Bug Fixes
+
+* **player:** stop audio stutter at track starts from CPU contention ([#3486](https://github.com/LucasSantana-Dev/Lucky/issues/3486)) ([37073f1](https://github.com/LucasSantana-Dev/Lucky/commit/37073f1fce65f8c876db57268c8b5db73a46d578))
+
+
+### Performance Improvements
+
+* **player:** search YouTube through youtubei before spawning yt-dlp ([#3487](https://github.com/LucasSantana-Dev/Lucky/issues/3487)) ([0f54874](https://github.com/LucasSantana-Dev/Lucky/commit/0f5487425abc16bbb70e99f22791aaf83d501805))
+
 ## [2.93.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.92.0...v2.93.0) (2026-11-30)
 
 
