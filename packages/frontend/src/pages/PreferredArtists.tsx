@@ -10,6 +10,7 @@ import type { SpotifyArtist, ArtistPreference } from '@/services/artistsApi'
 import SectionHeader from '@/components/ui/SectionHeader'
 import EmptyState from '@/components/ui/EmptyState'
 import { capitalizeWords, cn } from '@/lib/utils'
+import { avatarFallback } from '@/lib/artistAvatar'
 
 // Mirrors normalizeArtistKey in @lucky/shared/utils/artistKey (the backend
 // re-normalizes whatever key is sent): Unicode letters, marks and digits are
@@ -20,27 +21,6 @@ function normalizeArtistKey(name: string): string {
         .toLowerCase()
         .replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
     return /[\p{L}\p{N}]/u.test(key) ? key : ''
-}
-
-// Initials and a steady tint per name for artists without a photo, so the
-// grid does not show a column of identical dark circles.
-const AVATAR_HUES = [262, 285, 230, 200, 320, 25] as const
-
-function avatarFallback(name: string): { initials: string; hue: number } {
-    const words = name
-        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-        .split(/\s+/)
-        .filter(Boolean)
-    const initials = (
-        words.length > 1
-            ? `${words[0]!.charAt(0)}${words[1]!.charAt(0)}`
-            : (words[0] ?? name).slice(0, 2)
-    ).toUpperCase()
-    let hash = 0
-    for (const ch of name.toLowerCase()) {
-        hash = (hash * 31 + ch.codePointAt(0)!) >>> 0
-    }
-    return { initials, hue: AVATAR_HUES[hash % AVATAR_HUES.length]! }
 }
 
 interface ArtistTileProps {
