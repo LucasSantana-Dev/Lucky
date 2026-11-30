@@ -31,10 +31,10 @@ export function useMusicCommands(
     tracks: QueueState['tracks'],
 ) {
     const play = useCallback(
-        (query: string, voiceChannelId?: string) => {
+        (query: string, voiceChannelId?: string, now = false) => {
             if (!guildId) return
             return sendCommand(
-                () => api.music.play(guildId, query, voiceChannelId),
+                () => api.music.play(guildId, query, voiceChannelId, now),
                 undefined,
                 'play',
             )

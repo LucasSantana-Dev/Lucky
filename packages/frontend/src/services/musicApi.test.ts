@@ -15,6 +15,7 @@ describe('createMusicApi', () => {
 
         api.getState('g1')
         api.play('g1', 'query', 'vc1')
+        api.play('g1', 'now query', undefined, true)
         api.pause('g1')
         api.resume('g1')
         api.skip('g1')
@@ -34,6 +35,11 @@ describe('createMusicApi', () => {
         expect(post).toHaveBeenCalledWith('/guilds/g1/music/play', {
             query: 'query',
             voiceChannelId: 'vc1',
+        })
+        expect(post).toHaveBeenCalledWith('/guilds/g1/music/play', {
+            query: 'now query',
+            voiceChannelId: undefined,
+            now: true,
         })
         expect(post).toHaveBeenCalledWith('/guilds/g1/music/pause')
         expect(post).toHaveBeenCalledWith('/guilds/g1/music/resume')

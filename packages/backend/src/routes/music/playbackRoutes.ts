@@ -12,6 +12,8 @@ import { param, buildCommand } from './helpers'
 const playBodySchema = z.object({
     query: z.string().min(1),
     voiceChannelId: z.string().min(1).optional(),
+    /** Jump the queue and skip what is playing, like `/play now:true`. */
+    now: z.boolean().optional(),
 })
 
 const volumeBodySchema = z.object({
@@ -49,10 +51,11 @@ export function setupPlaybackRoutes(app: Express): void {
                 throw AppError.badRequest('Query is required')
             }
 
-            const { query, voiceChannelId } = body.data
+            const { query, voiceChannelId, now } = body.data
             const cmd = buildCommand(guildId, userId, 'play', {
                 query,
                 voiceChannelId,
+                ...(now ? { now: true } : {}),
             })
             res.json(await musicControlService.sendCommand(cmd))
         }),

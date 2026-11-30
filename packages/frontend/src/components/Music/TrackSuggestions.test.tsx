@@ -40,7 +40,11 @@ const tracks: TrackSuggestion[] = [
     },
 ]
 
-function Field({ onPick }: { onPick: (t: TrackSuggestion) => void }) {
+function Field({
+    onPick,
+}: {
+    onPick: (t: TrackSuggestion, now: boolean) => void
+}) {
     const [query, setQuery] = useState('')
     const combobox = useTrackCombobox({ query, onPick })
     return (
@@ -121,8 +125,31 @@ describe('track suggestions', () => {
         expect(input).toHaveAttribute('aria-activedescendant', first.id)
 
         fireEvent.keyDown(input, { key: 'Enter' })
-        expect(onPick).toHaveBeenCalledWith(tracks[0])
+        expect(onPick).toHaveBeenCalledWith(tracks[0], false)
         expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+
+    test('Shift+Enter picks the highlighted song to play now', async () => {
+        const onPick = vi.fn()
+        render(<Field onPick={onPick} />)
+        await typeAndWait('queen')
+        const input = screen.getByRole('combobox')
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
+        expect(onPick).toHaveBeenCalledWith(tracks[0], true)
+    })
+
+    test('the play button on a row plays it now, not queued', async () => {
+        const onPick = vi.fn()
+        render(<Field onPick={onPick} />)
+        await typeAndWait('queen')
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Play now: Love of My Life',
+            }),
+        )
+        expect(onPick).toHaveBeenCalledTimes(1)
+        expect(onPick).toHaveBeenCalledWith(tracks[1], true)
     })
 
     test('Enter with nothing highlighted is left to the form', async () => {
@@ -138,7 +165,7 @@ describe('track suggestions', () => {
         render(<Field onPick={onPick} />)
         await typeAndWait('queen')
         fireEvent.click(screen.getAllByRole('option')[1])
-        expect(onPick).toHaveBeenCalledWith(tracks[1])
+        expect(onPick).toHaveBeenCalledWith(tracks[1], false)
 
         await typeAndWait('queen ii')
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })

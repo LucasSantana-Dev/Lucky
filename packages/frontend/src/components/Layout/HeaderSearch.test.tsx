@@ -84,4 +84,37 @@ describe('HeaderSearch', () => {
             '/music?q=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F7&play=1',
         )
     })
+
+    test('the play now button opens the player with play=now', async () => {
+        vi.useFakeTimers()
+        mockSearch.mockResolvedValue({
+            data: {
+                tracks: [
+                    {
+                        title: 'All the Small Things',
+                        artist: 'blink-182',
+                        url: 'https://open.spotify.com/track/7',
+                        durationMs: 168000,
+                        imageUrl: null,
+                        album: null,
+                    },
+                ],
+            },
+        })
+        renderSearch()
+        fireEvent.change(screen.getByRole('combobox'), {
+            target: { value: 'small things' },
+        })
+        await act(async () => {
+            vi.advanceTimersByTime(SUGGEST_DEBOUNCE_MS)
+        })
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Play now: All the Small Things',
+            }),
+        )
+        expect(screen.getByTestId('where')).toHaveTextContent(
+            '/music?q=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F7&play=now',
+        )
+    })
 })
