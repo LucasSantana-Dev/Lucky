@@ -364,6 +364,8 @@ describe('Artists Routes', () => {
             expect(jest.mocked(getSpotifyRelatedArtists)).toHaveBeenCalledWith(
                 'client-token',
                 'spotify-1',
+                30,
+                undefined,
             )
             expect(res.json).toHaveBeenCalledWith({
                 artists: [mockArtist],

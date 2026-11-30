@@ -190,9 +190,14 @@ export async function getSpotifyRelatedArtists(
     accessToken: string,
     artistId: string,
     limit = 30,
+    /** Known artist name: skips the id lookup, and works for ids that are
+     * not Spotify ids (a preference saved without one, "pref:<key>"). */
+    knownName?: string,
 ): Promise<SpotifyArtist[]> {
     try {
-        const seedName = await fetchSpotifyArtistName(accessToken, artistId)
+        const seedName =
+            knownName?.trim() ||
+            (await fetchSpotifyArtistName(accessToken, artistId))
         if (!seedName) {
             warnLog({
                 message: '[Spotify] could not fetch artist name',

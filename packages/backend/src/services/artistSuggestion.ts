@@ -35,12 +35,15 @@ export interface ArtistSuggestionServiceConfig {
     maxSuggestions?: number
     fallbackCacheTtlSeconds?: number
     userTopArtistsCacheTtlSeconds?: number
+    /** How long a load waits for Spotify name lookups (see the comment above HISTORY_CACHE_MS). */
+    lookupBudgetMs?: number
 }
 
 const DEFAULT_CONFIG: Required<ArtistSuggestionServiceConfig> = {
     maxSuggestions: 150,
     fallbackCacheTtlSeconds: 60 * 60, // 1 hour
     userTopArtistsCacheTtlSeconds: 15 * 60, // 15 minutes
+    lookupBudgetMs: 1500,
 }
 
 // History window and size for the "what this person and this server ask
@@ -55,6 +58,15 @@ const SIMILAR_SEEDS = 3
 const SIMILAR_PER_SEED = 15
 // Spotify searches in flight at once when resolving names.
 const RESOLVE_CONCURRENCY = 6
+// How long a page load waits for Spotify name lookups (the default of
+// lookupBudgetMs in DEFAULT_CONFIG above). What is not back by
+// then keeps resolving in the background and shows on the next load, so the
+// page never waits on a cold cache (the 2.90.0 Discover took several
+// seconds: ~40 searches, then ~90 for similar artists, one tier after the
+// other).
+// The history ranking is two GROUP BY over 180 days; recomputed at most
+// this often per person and server.
+const HISTORY_CACHE_MS = 10 * 60 * 1000
 
 /**
  * Collects suggestions in tier order. One entry per artist: a second sighting
@@ -138,6 +150,7 @@ export class ArtistSuggestionService {
     private maxSuggestions: number
     private fallbackCacheTtlSeconds: number
     private userTopArtistsCacheTtlSeconds: number
+    private lookupBudgetMs: number
     private fallbackCacheKey = 'artist:suggestions:fallback:v3'
     // Per-tier deadline. A cache miss used to mean an unbounded synchronous
     // Spotify fetch with no timeout anywhere, so the Discover tab spun forever.
@@ -168,6 +181,17 @@ export class ArtistSuggestionService {
         ttlMs: 24 * 60 * 60 * 1000,
         maxEntries: 2000,
     })
+    private readonly similarInFlight = new Set<string>()
+    // Name lookups already running, shared by every caller.
+    private readonly resolveInFlight = new Map<
+        string,
+        Promise<SpotifyArtist | null>
+    >()
+    // Ranked history names per person and server (HISTORY_CACHE_MS).
+    private readonly historyCache = new TtlCache<string[]>({
+        ttlMs: HISTORY_CACHE_MS,
+        maxEntries: 2000,
+    })
 
     constructor(config: ArtistSuggestionServiceConfig = {}) {
         const merged = { ...DEFAULT_CONFIG, ...config }
@@ -175,6 +199,7 @@ export class ArtistSuggestionService {
         this.fallbackCacheTtlSeconds = merged.fallbackCacheTtlSeconds
         this.userTopArtistsCacheTtlSeconds =
             merged.userTopArtistsCacheTtlSeconds
+        this.lookupBudgetMs = merged.lookupBudgetMs
         this.userTopArtistsCache = new TtlCache<SpotifyArtist[]>({
             ttlMs: this.userTopArtistsCacheTtlSeconds * 1000,
             maxEntries: 1000,
@@ -197,40 +222,27 @@ export class ArtistSuggestionService {
             throw new Error('Spotify not configured')
         }
 
-        const prefs = await this.runTier('preferences', () =>
-            this.loadPreferenceRows(discordUserId, guildId),
-        )
+        // Independent reads run together; the popular list is cached.
+        const [prefs, fromHistory, spotifyTop, popular] = await Promise.all([
+            this.runTier('preferences', () =>
+                this.loadPreferenceRows(discordUserId, guildId),
+            ),
+            this.runTier('history', () =>
+                this.loadHistoryArtists(discordUserId, guildId),
+            ),
+            this.runTier('spotify-top', () =>
+                this.loadSpotifyTopArtists(discordUserId),
+            ),
+            this.runTier('popular', () => this.loadPopularArtistsFallback()),
+        ])
         const collector = new SuggestionCollector(
             this.maxSuggestions,
             new Set(prefs.map((p) => p.artistKey)),
         )
-
-        const fromHistory = await this.runTier('history', () =>
-            this.loadHistoryArtists(discordUserId, guildId),
-        )
         collector.addAll(fromHistory)
-        if (collector.full) return collector.list()
-
-        collector.addAll(
-            await this.runTier('similar', () =>
-                this.loadSimilarArtists(fromHistory.slice(0, SIMILAR_SEEDS)),
-            ),
-        )
-        if (collector.full) return collector.list()
-
-        collector.addAll(
-            await this.runTier('spotify-top', () =>
-                this.loadSpotifyTopArtists(discordUserId),
-            ),
-        )
-        if (collector.full) return collector.list()
-
-        collector.addAll(
-            await this.runTier('popular', () =>
-                this.loadPopularArtistsFallback(),
-            ),
-        )
-
+        collector.addAll(this.cachedSimilarArtists(fromHistory))
+        collector.addAll(spotifyTop)
+        collector.addAll(popular)
         return collector.list()
     }
 
@@ -272,14 +284,28 @@ export class ArtistSuggestionService {
      * The Spotify profile for a name, cached by artistKey. Null when the
      * search finds no profile with that name (see pickArtistMatch).
      */
-    private async resolveArtist(
+    private resolveArtist(
         token: string,
         name: string,
     ): Promise<SpotifyArtist | null> {
         const key = normalizeArtistKey(name)
-        if (!key) return null
+        if (!key) return Promise.resolve(null)
         const cached = this.nameCache.get(key)
-        if (cached) return cached.artist
+        if (cached) return Promise.resolve(cached.artist)
+        const running = this.resolveInFlight.get(key)
+        if (running) return running
+        const lookup = this.lookupArtist(token, name, key).finally(() => {
+            this.resolveInFlight.delete(key)
+        })
+        this.resolveInFlight.set(key, lookup)
+        return lookup
+    }
+
+    private async lookupArtist(
+        token: string,
+        name: string,
+        key: string,
+    ): Promise<SpotifyArtist | null> {
         try {
             const results = (await searchSpotifyArtists(token, name, 5)) ?? []
             const artist = pickArtistMatch(name, results)
@@ -307,6 +333,37 @@ export class ArtistSuggestionService {
         return mapWithConcurrency(names, RESOLVE_CONCURRENCY, (name) =>
             this.resolveArtist(token, name),
         )
+    }
+
+    /**
+     * Spotify profiles for names, waiting at most lookupBudgetMs. Names
+     * still being looked up after that come back as null now and are cached
+     * for the next load, which the lookup keeps running in the background
+     * to fill.
+     */
+    private async resolveWithinBudget(
+        names: readonly string[],
+    ): Promise<(SpotifyArtist | null)[]> {
+        if (names.length === 0) return []
+        const all = this.resolveArtists(names).catch((error: unknown) => {
+            debugLog({
+                message: 'Background artist lookup failed',
+                data: { error: String(error) },
+            })
+            return names.map(() => null)
+        })
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const budget = new Promise<null>((resolve) => {
+            timer = setTimeout(() => resolve(null), this.lookupBudgetMs)
+            timer.unref?.()
+        })
+        const done = await Promise.race([all, budget])
+        clearTimeout(timer)
+        if (done) return done
+        return names.map((name) => {
+            const key = normalizeArtistKey(name)
+            return (key && this.nameCache.get(key)?.artist) || null
+        })
     }
 
     /** The person's saved preferences (prefer and block) for this server. */
@@ -353,44 +410,13 @@ export class ArtistSuggestionService {
         guildId: string | undefined,
     ): Promise<ArtistSuggestion[]> {
         try {
-            const db = getPrismaClient()
-            const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000)
-            const base = { isAutoplay: false, playedAt: { gte: since } }
-            const groupByAuthor = (where: Record<string, unknown>) =>
-                db.trackHistory.groupBy({
-                    by: ['author'],
-                    where: { ...base, ...where },
-                    _count: { _all: true },
-                    orderBy: [{ _count: { author: 'desc' } }],
-                    take: HISTORY_GROUPS,
-                })
-            const [own, server] = await Promise.all([
-                groupByAuthor({ playedBy: discordUserId }),
-                guildId ? groupByAuthor({ guildId }) : Promise.resolve([]),
-            ])
-
-            const scores = new Map<string, { name: string; score: number }>()
-            const tally = (
-                rows: { author: string; _count: { _all: number } }[],
-                weight: number,
-            ) => {
-                for (const row of rows ?? []) {
-                    const name = primaryArtistFromAuthor(row.author)
-                    const key = normalizeArtistKey(name)
-                    if (!key) continue
-                    const entry = scores.get(key) ?? { name, score: 0 }
-                    entry.score += row._count._all * weight
-                    scores.set(key, entry)
-                }
+            const cacheKey = `${discordUserId}:${guildId ?? ''}`
+            let names = this.historyCache.get(cacheKey)
+            if (!names) {
+                names = await this.rankHistoryNames(discordUserId, guildId)
+                this.historyCache.set(cacheKey, names)
             }
-            tally(own, OWN_REQUEST_WEIGHT)
-            tally(server, 1)
-
-            const names = Array.from(scores.values())
-                .sort((a, b) => b.score - a.score)
-                .slice(0, HISTORY_ARTISTS)
-                .map((e) => e.name)
-            const resolved = await this.resolveArtists(names)
+            const resolved = await this.resolveWithinBudget(names)
             return resolved.filter((a): a is SpotifyArtist => a !== null)
         } catch (error) {
             errorLog({
@@ -402,47 +428,107 @@ export class ArtistSuggestionService {
     }
 
     /**
-     * Artists similar to each seed, interleaved so every seed gets a turn
-     * near the top instead of the first seed taking all the slots.
+     * Main artists of the human requests, best first. In a server, only that
+     * server's rows are read (the guildId + playedAt index); the person's
+     * own requests there weigh OWN_REQUEST_WEIGHT.
      */
-    private async loadSimilarArtists(
-        seeds: readonly SpotifyArtist[],
-    ): Promise<ArtistSuggestion[]> {
-        if (seeds.length === 0) return []
-        try {
-            const token = await getSpotifyClientToken()
-            if (!token) return []
-            const lists = await Promise.all(
-                seeds.map(async (seed) => {
-                    const cached = this.similarCache.get(seed.id)
-                    if (cached) return cached
-                    const related =
-                        (await getSpotifyRelatedArtists(
-                            token,
-                            seed.id,
-                            SIMILAR_PER_SEED,
-                        )) ?? []
-                    const top = related.slice(0, SIMILAR_PER_SEED)
-                    if (top.length > 0) this.similarCache.set(seed.id, top)
-                    return top
-                }),
-            )
-            const out: ArtistSuggestion[] = []
-            const longest = Math.max(...lists.map((l) => l.length))
-            for (let i = 0; i < longest; i++) {
-                for (const list of lists) {
-                    const artist = list[i]
-                    if (artist) out.push(artist)
-                }
-            }
-            return out
-        } catch (error) {
-            errorLog({
-                message: 'Failed to load similar artists for suggestions',
-                error,
+    private async rankHistoryNames(
+        discordUserId: string,
+        guildId: string | undefined,
+    ): Promise<string[]> {
+        const db = getPrismaClient()
+        const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000)
+        const base = { isAutoplay: false, playedAt: { gte: since } }
+        const groupByAuthor = (where: Record<string, unknown>) =>
+            db.trackHistory.groupBy({
+                by: ['author'],
+                where: { ...base, ...where },
+                _count: { _all: true },
+                orderBy: [{ _count: { author: 'desc' } }],
+                take: HISTORY_GROUPS,
             })
-            return []
+        const [own, server] = await Promise.all([
+            groupByAuthor({
+                playedBy: discordUserId,
+                ...(guildId ? { guildId } : {}),
+            }),
+            guildId ? groupByAuthor({ guildId }) : Promise.resolve([]),
+        ])
+
+        const scores = new Map<string, { name: string; score: number }>()
+        const tally = (
+            rows: { author: string; _count: { _all: number } }[],
+            weight: number,
+        ) => {
+            for (const row of rows ?? []) {
+                const name = primaryArtistFromAuthor(row.author)
+                const key = normalizeArtistKey(name)
+                if (!key) continue
+                const entry = scores.get(key) ?? { name, score: 0 }
+                entry.score += row._count._all * weight
+                scores.set(key, entry)
+            }
         }
+        tally(own, OWN_REQUEST_WEIGHT)
+        tally(server, 1)
+
+        return Array.from(scores.values())
+            .sort((a, b) => b.score - a.score)
+            .slice(0, HISTORY_ARTISTS)
+            .map((e) => e.name)
+    }
+
+    /**
+     * Artists similar to the top history artists, from cache only, each seed
+     * taking turns so none takes all the slots. A seed not cached yet is
+     * fetched in the background (Last.fm plus ~30 Spotify searches) and
+     * shows on the next load.
+     */
+    private cachedSimilarArtists(
+        history: readonly SpotifyArtist[],
+    ): ArtistSuggestion[] {
+        const seeds = history.slice(0, SIMILAR_SEEDS)
+        const lists: SpotifyArtist[][] = []
+        for (const seed of seeds) {
+            const cached = this.similarCache.get(seed.id)
+            if (cached) lists.push(cached)
+            else this.warmSimilar(seed.id)
+        }
+        const out: ArtistSuggestion[] = []
+        const longest = Math.max(0, ...lists.map((l) => l.length))
+        for (let i = 0; i < longest; i++) {
+            for (const list of lists) {
+                const artist = list[i]
+                if (artist) out.push(artist)
+            }
+        }
+        return out
+    }
+
+    private warmSimilar(seedId: string): void {
+        if (this.similarInFlight.has(seedId)) return
+        this.similarInFlight.add(seedId)
+        void (async () => {
+            try {
+                const token = await getSpotifyClientToken()
+                if (!token) return
+                const related =
+                    (await getSpotifyRelatedArtists(
+                        token,
+                        seedId,
+                        SIMILAR_PER_SEED,
+                    )) ?? []
+                const top = related.slice(0, SIMILAR_PER_SEED)
+                if (top.length > 0) this.similarCache.set(seedId, top)
+            } catch (error) {
+                debugLog({
+                    message: 'Similar artists warm-up failed',
+                    data: { seedId, error: String(error) },
+                })
+            } finally {
+                this.similarInFlight.delete(seedId)
+            }
+        })()
     }
 
     /**
@@ -468,19 +554,8 @@ export class ArtistSuggestionService {
             ),
         ]
         const matches = new Map<string, SpotifyArtist | null>()
-        try {
-            const found = await withTimeout(
-                this.resolveArtists(missing),
-                this.tierTimeoutMs,
-                'preferred:display',
-            )
-            missing.forEach((name, i) => matches.set(name, found[i] ?? null))
-        } catch (error) {
-            warnLog({
-                message: 'Preferred artist photos timed out',
-                error,
-            })
-        }
+        const found = await this.resolveWithinBudget(missing)
+        missing.forEach((name, i) => matches.set(name, found[i] ?? null))
         return rows.map((row) => {
             const match = matches.get(row.artistName)
             const sameArtist =
@@ -752,6 +827,10 @@ export class ArtistSuggestionService {
         this.staleFallback = []
         this.fallbackRefresh = null
         this.nameCache.clear()
+        this.historyCache.clear()
+        this.similarCache.clear()
+        this.resolveInFlight.clear()
+        this.similarInFlight.clear()
     }
 
     // Route handlers — handle validation and return responses or throw errors
@@ -851,6 +930,7 @@ export class ArtistSuggestionService {
 
     async handleGetRelatedArtists(
         artistId: string | undefined,
+        artistName?: unknown,
     ): Promise<SpotifyArtist[]> {
         if (!artistId) {
             throw AppError.badRequest('Missing artistId parameter')
@@ -862,7 +942,18 @@ export class ArtistSuggestionService {
         if (!token) {
             throw AppError.serviceUnavailable('Failed to get Spotify token')
         }
-        return getSpotifyRelatedArtists(token, artistId)
+        const name =
+            typeof artistName === 'string' && artistName.trim()
+                ? artistName.trim()
+                : undefined
+        const cached = this.similarCache.get(`related:${artistId}`)
+        if (cached) return cached
+        const related =
+            (await getSpotifyRelatedArtists(token, artistId, 30, name)) ?? []
+        if (related.length > 0) {
+            this.similarCache.set(`related:${artistId}`, related)
+        }
+        return related
     }
 
     async handleGetPreferredArtists(
