@@ -209,6 +209,8 @@
             "compareArtistNew": "🆕 {{artist}} le quitó el primer puesto a {{previous}}",
             "compareNewTracks_one": "🔥 {{count}} canción del top no estaba la semana pasada",
             "compareNewTracks_other": "🔥 {{count}} canciones del top no estaban la semana pasada",
+            "newsName": "✨ Novedad de la semana",
+            "newsPanel": "El panel tiene nueva cara: reproductor en el navegador, búsqueda con sugerencias que reproduce al momento, portadas, Gusto musical y la página Esta semana. [Abrir el reproductor]({{url}})",
             "previewIntro": "👀 Solo tú ves este avance de la semana hasta ahora. El resumen cierra {{date}} ({{relative}}); la comparación usa los mismos días de la semana pasada.",
             "previewNotEnough": "Hasta ahora esta semana: {{plays}} canciones. El resumen sale cuando la semana tiene al menos {{min}}, así que pon más con `/play` y vuelve a mirar.",
             "statusOff": "🔕 El resumen semanal está desactivado. Actívalo con `/recap channel`.",

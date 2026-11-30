@@ -3,6 +3,7 @@ import { escapeMarkdown } from 'discord.js'
 import type { TFunction } from 'i18next'
 import { COLOR } from '@lucky/shared/constants'
 import type { RecapPayload } from '@lucky/shared/services'
+import { recapNewsLine } from './recapNews'
 
 const FIELD_LIMIT = 1024
 const LINE_LIMIT = 90
@@ -171,6 +172,15 @@ export function buildRecapEmbed(
                     plays: artist.plays,
                 })),
             ),
+            inline: false,
+        })
+    }
+
+    const news = recapNewsLine(recap, t)
+    if (news) {
+        fields.push({
+            name: t('music.recap.newsName'),
+            value: clip(news, FIELD_LIMIT),
             inline: false,
         })
     }
