@@ -215,6 +215,30 @@ function ArtistTile({
     )
 }
 
+/**
+ * A 503 here means Spotify answered too slowly (a slow or rate-limited
+ * lookup), and that slow lookup keeps filling the server's caches after the
+ * answer, so a second try a few seconds later usually has artists. Retry
+ * quietly before showing an error.
+ */
+const SUGGESTION_RETRY_DELAYS_MS = [3_000, 8_000]
+
+async function fetchSuggestionsWithRetry(
+    guildId: string | undefined,
+): Promise<SpotifyArtist[]> {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            const res = await api.artists.getSuggestions(guildId)
+            return res.data.artists
+        } catch (err) {
+            const delay = SUGGESTION_RETRY_DELAYS_MS[attempt]
+            const retryable = err instanceof ApiError && err.status === 503
+            if (!retryable || delay === undefined) throw err
+            await new Promise((resolve) => setTimeout(resolve, delay))
+        }
+    }
+}
+
 export default function PreferredArtistsPage() {
     const { t } = useTranslation('preferredArtists')
     const { selectedGuild } = useGuildSelection()
@@ -270,15 +294,12 @@ export default function PreferredArtistsPage() {
         setSuggestionsLoading(true)
         setSuggestionsError(null)
         try {
-            const res = await api.artists.getSuggestions(guildId)
-            setFeedArtists(res.data.artists)
-        } catch (err) {
+            setFeedArtists(await fetchSuggestionsWithRetry(guildId))
+        } catch {
             setFeedArtists([])
-            setSuggestionsError(
-                err instanceof ApiError
-                    ? err.message
-                    : 'Failed to load suggestions',
-            )
+            // The server's own text is English-only and reads like an
+            // outage; say what to do instead.
+            setSuggestionsError('suggestionsUnavailable')
         } finally {
             setSuggestionsLoading(false)
         }
@@ -698,7 +719,7 @@ export default function PreferredArtistsPage() {
                             !suggestionsLoading && (
                                 <div className='py-6 text-center space-y-3'>
                                     <p className='type-body-sm text-lucky-error-text'>
-                                        {suggestionsError}
+                                        {t(suggestionsError)}
                                     </p>
                                     <button
                                         type='button'

@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import PreferredArtistsPage from './PreferredArtists'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
+import { ApiError } from '@/services/ApiError'
 
 vi.mock('@/hooks/useGuildSelection')
 vi.mock('@/hooks/usePageMetadata', () => ({ usePageMetadata: vi.fn() }))
@@ -96,6 +97,8 @@ vi.mock('react-i18next', () => ({
                     "Choose artists to guide autoplay recommendations. When multiple people are in voice, Lucky blends everyone's preferences.",
                 discoverTab: 'Discover',
                 tryAgain: 'Try again',
+                suggestionsUnavailable:
+                    'Suggestions are taking longer than usual.',
                 preferredTab: 'Preferred',
                 blockedTab: 'Blocked',
                 searchForArtist: 'Search for an artist...',
@@ -928,6 +931,33 @@ describe('PreferredArtistsPage', () => {
         expect(inactiveBadge?.className).toContain('text-lucky-brand-text')
     })
 
+    test('retries a 503 quietly before showing suggestions', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        try {
+            vi.mocked(useGuildSelection).mockReturnValue({
+                selectedGuild: mockGuild,
+            } as any)
+            mockGetSuggestions
+                .mockRejectedValueOnce(new ApiError(503, 'unavailable'))
+                .mockResolvedValueOnce({ data: { artists: [mockArtist] } })
+
+            renderPage()
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(3_000)
+            })
+
+            await waitFor(() => {
+                expect(screen.getByText('The Beatles')).toBeInTheDocument()
+            })
+            expect(mockGetSuggestions).toHaveBeenCalledTimes(2)
+            expect(
+                screen.queryByText('Suggestions are taking longer than usual.'),
+            ).not.toBeInTheDocument()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
     test('shows error + Try again on suggestions failure; retry re-fetches', async () => {
         vi.mocked(useGuildSelection).mockReturnValue({
             selectedGuild: mockGuild,
@@ -939,7 +969,7 @@ describe('PreferredArtistsPage', () => {
         renderPage()
         await waitFor(() => {
             expect(
-                screen.getByText('Failed to load suggestions'),
+                screen.getByText('Suggestions are taking longer than usual.'),
             ).toBeInTheDocument()
         })
 

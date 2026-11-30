@@ -847,6 +847,7 @@
         "searching": "Buscando...",
         "failedToSearchArtists": "No se pudieron buscar artistas",
         "noArtistsFound": "No se encontraron artistas para \"{{query}}\"",
+        "suggestionsUnavailable": "Las sugerencias están tardando más de lo normal. Inténtalo de nuevo o busca un artista arriba.",
         "noSuggestionsAvailable": "No hay sugerencias disponibles. Prueba a buscar artistas arriba.",
         "noPreferredArtistsYet": "Todavía no tienes artistas preferidos",
         "addFromDiscover": "Añade algunos desde Descubrir.",
