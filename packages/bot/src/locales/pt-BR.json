@@ -13,7 +13,18 @@
             "featureDisabled": "Este recurso está desligado no momento.",
             "missingBotPermission_one": "Estou sem a permissão **{{permissions}}**. Peça a um admin para liberar ou me adicionar de novo.",
             "missingBotPermission_other": "Estou sem as permissões **{{permissions}}**. Peça a um admin para liberar ou me adicionar de novo.",
-            "reportButton": "Reportar erro"
+            "reportButton": "Reportar erro",
+            "friendly": {
+                "trackUnplayable": "Não deu pra tocar essa música. O vídeo pode estar indisponível ou com restrição. Tente buscar pelo nome.",
+                "youtubeUnavailable": "Não deu pra carregar esse vídeo do YouTube. Ele pode estar indisponível, ter restrição de idade ou estar bloqueado nesta região.",
+                "audioProcessing": "O processamento de áudio está indisponível agora. Tente de novo mais tarde.",
+                "downloadFailed": "O download falhou. O conteúdo pode estar indisponível ou com restrição.",
+                "connection": "Erro de conexão. Tente de novo daqui a pouco.",
+                "timeout": "Demorou demais. Tente de novo.",
+                "permissionDenied": "Permissão negada. Confira as configurações do servidor e tente de novo.",
+                "unknown": "Algo deu errado. Tente de novo daqui a pouco.",
+                "systemConfig": "Tem algo errado na configuração do bot. Se continuar, avise pelo /feedback."
+            }
         },
         "invite": {
             "title": "🔗 Adicione o Lucky ao seu servidor",
@@ -105,7 +116,8 @@
             "youtubeVideoUnavailable": "Não deu para tocar este link do YouTube agora. Tente digitar o nome da música e do artista.",
             "asmrBlocked": "ASMR não é permitido neste bot. Escolha uma música.",
             "unsupportedLink": "Esse link não é suportado. O Lucky toca músicas, álbuns e playlists do Spotify, links do SoundCloud, Apple Music e Vimeo, ou arquivos de áudio diretos. Você também pode digitar o nome da música.",
-            "nothingPlayingTitle": "Nada tocando"
+            "nothingPlayingTitle": "Nada tocando",
+            "sourcesUnreachable": "As fontes de música estão fora do ar agora. Tente de novo em alguns minutos."
         },
         "nowPlaying": "Tocando agora {{title}}, não pare",
         "onboarding": {

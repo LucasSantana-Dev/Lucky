@@ -209,7 +209,10 @@ describe('resolvePlayErrorMessage for YouTube links', () => {
             `No results found for "${query}" (Extractor: com.discord-player.attachmentextractor)`,
         )
 
-        expect(resolvePlayErrorMessage(error, query, t)).toMatch(
+        expect(resolvePlayErrorMessage(error, query, t)).toBe(
+            't:music.errors.sourcesUnreachable',
+        )
+        expect(resolvePlayErrorMessage(error, query)).toMatch(
             /currently unreachable/,
         )
     })

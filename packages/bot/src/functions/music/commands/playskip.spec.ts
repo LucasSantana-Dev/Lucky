@@ -32,6 +32,10 @@ jest.mock('../../../services/musicManagement/queueResolver', () => ({
 
 jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
     createUserFriendlyError: jest.fn((error) => 'User friendly error'),
+    classifyUserFriendlyError: () => ({
+        key: null,
+        message: 'User friendly error',
+    }),
 }))
 
 const requireDJRoleMock = jest.fn()

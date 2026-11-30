@@ -19,7 +19,7 @@ import {
     rescueQueue,
 } from '../../../../services/musicManagement/queueManipulation'
 import { resolveGuildQueue } from '../../../../services/musicManagement/queueResolver'
-import { createUserFriendlyError } from '@lucky/shared/utils/general/errorSanitizer'
+import { translatedUserFriendlyError } from '../../../../utils/general/friendlyError'
 
 type QueueAction = 'show' | 'smartshuffle' | 'rescue'
 
@@ -151,7 +151,7 @@ export default new Command({
             })
 
             const errorEmbed = createQueueErrorEmbed(
-                createUserFriendlyError(error),
+                translatedUserFriendlyError(error, t),
                 t,
             )
 

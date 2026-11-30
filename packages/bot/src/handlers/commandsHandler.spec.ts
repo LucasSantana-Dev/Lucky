@@ -54,9 +54,19 @@ jest.mock('../utils/monitoring/recordCommandEvent', () => ({
     recordCommandEvent: jest.fn(),
 }))
 
-jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
-    createUserFriendlyError: jest.fn().mockReturnValue('An error occurred'),
-}))
+jest.mock('@lucky/shared/utils/general/errorSanitizer', () => {
+    const createUserFriendlyError = jest
+        .fn()
+        .mockReturnValue('An error occurred')
+    return {
+        createUserFriendlyError,
+        // Unknown errors keep their own text, so the reply is that mock's text.
+        classifyUserFriendlyError: (error: unknown) => ({
+            key: null,
+            message: createUserFriendlyError(error),
+        }),
+    }
+})
 
 import { errorLog, captureException } from '@lucky/shared/utils'
 import { recordWithCooldown, emitAlert } from '@lucky/shared/utils/alerts'

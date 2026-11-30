@@ -49,6 +49,11 @@ jest.mock('../utils/general/interactionReply', () => ({
 jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
     createUserFriendlyError: (...args: unknown[]) =>
         createUserFriendlyErrorMock(...args),
+    // Unknown errors keep their own text, so the reply is that mock's text.
+    classifyUserFriendlyError: (...args: unknown[]) => ({
+        key: null,
+        message: createUserFriendlyErrorMock(...args),
+    }),
 }))
 
 jest.mock('./messageHandler', () => ({

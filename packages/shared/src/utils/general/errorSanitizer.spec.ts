@@ -5,6 +5,7 @@ import {
     sanitizeStack,
     sanitizeLogInput,
     createUserFriendlyError,
+    classifyUserFriendlyError,
 } from './errorSanitizer.js'
 
 describe('sanitizeErrorMessage', () => {
@@ -544,5 +545,26 @@ describe('sanitizeLogInput', () => {
         expect(sanitizeLogInput('4tZwfgckVyPFmNkEnHHIax')).toBe(
             '4tZwfgckVyPFmNkEnHHIax',
         )
+    })
+})
+
+describe('classifyUserFriendlyError', () => {
+    it('names the known failures so callers can translate them', () => {
+        expect(
+            classifyUserFriendlyError(new Error('Request timeout after 5s')),
+        ).toEqual({
+            key: 'timeout',
+            message: 'Request timed out. Please try again.',
+        })
+        expect(classifyUserFriendlyError(null)).toEqual({
+            key: 'unknown',
+            message: 'An unknown error occurred',
+        })
+    })
+
+    it('keeps an error of its own without a key', () => {
+        expect(
+            classifyUserFriendlyError(new Error('No results found')),
+        ).toEqual({ key: null, message: 'No results found' })
     })
 })

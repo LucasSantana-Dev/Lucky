@@ -22,7 +22,7 @@ import {
     searchSpotifyAlbums,
 } from '@lucky/shared/utils'
 import { interactionReply } from '../utils/general/interactionReply'
-import { createUserFriendlyError } from '@lucky/shared/utils/general/errorSanitizer'
+import { translatedUserFriendlyError } from '../utils/general/friendlyError'
 import { mintCorrelationId } from '@lucky/shared/utils/support/correlationId'
 import { handleMessageCreate } from './messageHandler'
 import { handleMemberEvents } from './memberHandler'
@@ -313,7 +313,10 @@ async function handleInteractionError(
     // Safely create user-friendly error; fall back if transformation fails
     let userFriendlyError: string
     try {
-        userFriendlyError = createUserFriendlyError(error)
+        userFriendlyError = translatedUserFriendlyError(
+            error,
+            await translatorForInteraction(interaction),
+        )
     } catch (sanitizationError) {
         errorLog({
             message: 'Failed to create user-friendly error',

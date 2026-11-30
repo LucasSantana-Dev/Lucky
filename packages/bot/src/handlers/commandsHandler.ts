@@ -18,7 +18,7 @@ import type { CommandCategory } from '../config/constants'
 import { interactionReply } from '../utils/general/interactionReply'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { monitorCommandExecution } from '../utils/monitoring'
-import { createUserFriendlyError } from '@lucky/shared/utils/general/errorSanitizer'
+import { translatedUserFriendlyError } from '../utils/general/friendlyError'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
 import { noteGateMs } from '../utils/monitoring/commandTiming'
 import {
@@ -195,7 +195,10 @@ const replyExecutionError = async (
         await interactionReply({
             interaction,
             content: {
-                content: createUserFriendlyError(error),
+                content: translatedUserFriendlyError(
+                    error,
+                    await translatorForInteraction(interaction),
+                ),
                 ephemeral: true,
                 components,
             },
