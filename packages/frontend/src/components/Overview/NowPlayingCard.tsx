@@ -6,7 +6,7 @@ import TrackCover from '@/components/Music/TrackCover'
 import { useNowPlaying } from '@/hooks/useOverviewMusic'
 
 const openPlayerClass =
-    'lucky-focus-visible inline-flex items-center gap-1.5 rounded-md bg-lucky-brand px-3.5 py-2 type-body-sm font-semibold text-white transition-colors hover:bg-lucky-brand/90'
+    'lucky-focus-visible inline-flex items-center gap-1.5 rounded-md bg-lucky-brand-strong px-3.5 py-2 type-body-sm font-semibold text-white transition-colors hover:bg-lucky-brand-deep'
 
 /** What is playing in the server now, with a way into the full player. */
 export default function NowPlayingCard({ guildId }: { guildId: string }) {
