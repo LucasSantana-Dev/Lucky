@@ -296,7 +296,10 @@
             "liked": "👍 **{{title}}** foi para as suas curtidas. O autoplay puxa músicas assim nas que você coloca.",
             "disliked": "👎 Anotado. O autoplay evita músicas como **{{title}}** nas que você coloca.",
             "noTrack": "Não há música para avaliar agora.",
-            "failed": "Não deu para salvar agora. Tente de novo daqui a pouco."
+            "failed": "Não deu para salvar agora. Tente de novo daqui a pouco.",
+            "moreOfArtist": "⭐ Mais de {{artist}}",
+            "lessOfArtist": "🚫 Menos de {{artist}}",
+            "justThisSong": "Só essa música"
         },
         "autoplayFeedback": {
             "prompt": "Essa música veio do autoplay. Combinou com você?",

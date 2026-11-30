@@ -68,6 +68,10 @@ import { aiDevToolkitService } from '../services/AiDevToolkitService'
 import { namedSessionService } from '../services/musicManagement/namedSessions'
 import { findLikedTracks } from '../services/likedTracks'
 import { suggestTasteArtists } from '../services/musicTaste/tasteProfile'
+import {
+    handleTasteArtistButton,
+    TASTE_ARTIST_BUTTON_PREFIX,
+} from '../services/musicTaste/tasteArtistButtons'
 import { cleanupGuildState } from './player/nowPlayingDisplay'
 import { clearAutoplayGuildState } from '../services/musicRecommendation/autoplay/replenisher'
 import {
@@ -531,6 +535,9 @@ function buttonFamily(id: string): string | null {
     if (id.startsWith(ONBOARDING_STATION_BUTTON_PREFIX)) {
         return 'onboarding_station_button'
     }
+    if (id.startsWith(TASTE_ARTIST_BUTTON_PREFIX)) {
+        return 'taste_artist_button'
+    }
     // Handled by that command's own collector, which is not an event here.
     if (id.startsWith(VAGA_BUTTON_PREFIX) || id.startsWith('batch_'))
         return null
@@ -634,6 +641,11 @@ async function routeButtonInteraction(
     }
     if (id.startsWith(ONBOARDING_STATION_BUTTON_PREFIX)) {
         await handleOnboardingStationButton(interaction)
+        return
+    }
+    // "More of / Less of {artist}" on the 👍/👎 reply. Works with no queue.
+    if (id.startsWith(TASTE_ARTIST_BUTTON_PREFIX)) {
+        await handleTasteArtistButton(interaction)
         return
     }
     // `/vaga` preview buttons are handled by that command's own

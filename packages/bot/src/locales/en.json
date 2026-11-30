@@ -297,7 +297,10 @@
             "liked": "👍 Added **{{title}}** to your likes. Autoplay leans toward them on the songs you queue.",
             "disliked": "👎 Noted. Autoplay steers away from **{{title}}** on the songs you queue.",
             "noTrack": "There's no track to rate right now.",
-            "failed": "Could not save that right now. Try again in a moment."
+            "failed": "Could not save that right now. Try again in a moment.",
+            "moreOfArtist": "⭐ More of {{artist}}",
+            "lessOfArtist": "🚫 Less of {{artist}}",
+            "justThisSong": "Just this song"
         },
         "autoplayFeedback": {
             "prompt": "That song came from autoplay. Did it fit you?",

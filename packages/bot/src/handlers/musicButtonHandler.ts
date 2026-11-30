@@ -28,6 +28,7 @@ import { buildListPageEmbed } from '../utils/general/responseEmbeds'
 import { levelService } from '@lucky/shared/services'
 import { setReplenishSuppressed } from '../services/musicManagement/replenishSuppressionStore'
 import { resumeAutoplay } from './player/autoplayFailureStreak'
+import { buildTasteArtistRow } from '../services/musicTaste/tasteArtistButtons'
 import {
     getSongInfoMessage,
     panelLabelsForGuild,
@@ -187,11 +188,15 @@ async function handleTrackFeedback(
     feedback: 'like' | 'dislike',
 ): Promise<void> {
     const t = await translatorForInteraction(interaction)
-    const reply = (content: string) =>
+    const reply = (
+        content: string,
+        components: ReturnType<typeof buildTasteArtistRow>[] = [],
+    ) =>
         interaction.followUp({
             content,
             ephemeral: true,
             allowedMentions: { parse: [] },
+            components: components.filter((row) => row !== null),
         })
 
     const track = queue.currentTrack
@@ -223,6 +228,7 @@ async function handleTrackFeedback(
             ? `${track.title.slice(0, THUMBS_TITLE_LIMIT - 1)}…`
             : track.title,
     )
+    // Offer to turn the vote into one for the artist (/taste more|less).
     await reply(
         t(
             feedback === 'like'
@@ -232,6 +238,7 @@ async function handleTrackFeedback(
                 title,
             },
         ),
+        [buildTasteArtistRow(t, track.author, feedback)],
     )
 }
 
