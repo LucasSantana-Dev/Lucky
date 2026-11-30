@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.93.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.92.0...v2.93.0) (2026-11-30)
+
+
+### Features
+
+* **i18n:** translate the bot's buttons, menus and their replies ([#3483](https://github.com/LucasSantana-Dev/Lucky/issues/3483)) ([3d1532d](https://github.com/LucasSantana-Dev/Lucky/commit/3d1532db77e3ea9395f2a67efa64e074ca413884))
+* **recap:** post the weekly recap at the hour each server listens ([#3478](https://github.com/LucasSantana-Dev/Lucky/issues/3478)) ([cd23083](https://github.com/LucasSantana-Dev/Lucky/commit/cd2308381dbe7d1d40fce645995f2873f3296a92))
+* **recap:** remind a guild that tried a few songs and went silent ([#3477](https://github.com/LucasSantana-Dev/Lucky/issues/3477)) ([015654e](https://github.com/LucasSantana-Dev/Lucky/commit/015654ea5591b111fa2d37e0c146d73c508cd492))
+* **recap:** store recap deliveries per guild to measure who comes back ([#3481](https://github.com/LucasSantana-Dev/Lucky/issues/3481)) ([8c91b0e](https://github.com/LucasSantana-Dev/Lucky/commit/8c91b0e91d36ef30b972b3d1345276e0af792b27))
+* **support:** ask-for-help button in the help channel ([#3482](https://github.com/LucasSantana-Dev/Lucky/issues/3482)) ([05fc8f6](https://github.com/LucasSantana-Dev/Lucky/commit/05fc8f66dabc0becf1ae582d1253bc20597084ad))
+
+
+### Bug Fixes
+
+* **autoplay:** stop the replay loop that drove a J-pop server away ([#3479](https://github.com/LucasSantana-Dev/Lucky/issues/3479)) ([74d5062](https://github.com/LucasSantana-Dev/Lucky/commit/74d50622586bc146bdc2abfc5a0f89939a561293))
+
 ## [2.92.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.91.0...v2.92.0) (2026-11-30)
 
 
