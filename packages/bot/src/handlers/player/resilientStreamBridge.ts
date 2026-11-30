@@ -27,7 +27,9 @@ import {
     playStageSeconds,
     spotifyCacheTotal,
 } from '../../utils/monitoring/prometheus'
-import { searchYtDlpCandidates, streamViaYtDlp } from './ytdlpProcess'
+import { streamViaYtDlp } from './ytdlpProcess'
+import { searchYouTubeCandidates } from './youtubeSearch'
+import type { YouTubeSearchVia } from './youtubeSearch'
 import {
     searchYoutubeiCandidates,
     streamViaYoutubei,
@@ -260,7 +262,12 @@ async function attemptYtDlpUrl(
 }
 
 type SearchOutcome =
-    | { stream: Readable; pick: ScoredYouTubeCandidate; searchMs: number }
+    | {
+          stream: Readable
+          pick: ScoredYouTubeCandidate
+          searchMs: number
+          searchVia: YouTubeSearchVia
+      }
     | { stream: null; rejected: RejectedYouTubeCandidate[] }
 
 // Lists the top hits, plays the best one that passes validation, and never
@@ -273,7 +280,7 @@ async function streamValidatedSearchHit(
     track: BridgeTrack,
 ): Promise<SearchOutcome> {
     const searchStartedAt = Date.now()
-    const candidates = await searchYtDlpCandidates(query)
+    const { candidates, via: searchVia } = await searchYouTubeCandidates(query)
     const searchMs = Date.now() - searchStartedAt
     const { pick, rejected } = pickYouTubeCandidate(
         {
@@ -286,7 +293,7 @@ async function streamValidatedSearchHit(
     )
     if (!pick) return { stream: null, rejected }
     const stream = await streamViaYtDlp(youtubeWatchUrl(pick.id))
-    return { stream, pick, searchMs }
+    return { stream, pick, searchMs, searchVia }
 }
 
 function describePick(pick: ScoredYouTubeCandidate) {
@@ -356,6 +363,7 @@ async function attemptYtDlpSearch(
                 title: cleanedTitle,
                 ...describePick(outcome.pick),
                 searchMs: outcome.searchMs,
+                searchVia: outcome.searchVia,
                 durationMs,
             },
         })
@@ -476,6 +484,7 @@ async function attemptBroadYtDlpSearch(
                 title: cleanedTitle,
                 ...describePick(outcome.pick),
                 searchMs: outcome.searchMs,
+                searchVia: outcome.searchVia,
                 durationMs,
             },
         })

@@ -100,6 +100,14 @@ jest.mock('../../utils/monitoring/sentry', () => ({
             }
         }),
 }))
+// The yt-dlp search stays the one under test here: the youtubei-first
+// search has its own spec (youtubeSearch.spec.ts).
+jest.mock('./youtubeSearch', () => ({
+    searchYouTubeCandidates: (query: string) =>
+        Promise.resolve(mockSearchYtDlpCandidates(query)).then(
+            (candidates: unknown) => ({ candidates, via: 'yt-dlp' }),
+        ),
+}))
 jest.mock('./ytdlpProcess', () => ({
     streamViaYtDlp: (...args: unknown[]) => mockStreamViaYtDlp(...args),
     searchYtDlpCandidates: (...args: unknown[]) =>
@@ -281,6 +289,7 @@ describe('createResilientStream', () => {
             expect(stageCalls()).toEqual([
                 { stage: 'soundcloud_full', outcome: 'fail' },
                 { stage: 'ytdlp_search', outcome: 'ok' },
+                { stage: 'soundcloud_title', outcome: 'fail' },
                 { stage: 'bridge_total', outcome: 'ok' },
             ])
         })
@@ -795,11 +804,15 @@ describe('fallback stage stamping', () => {
         mockCleanTitle.mockReturnValue('Song (Official) Mix')
         const track = makeTrack({ title: 'Song (Official) Mix' })
         mockStreamViaSoundCloud.mockRejectedValue(miss)
-        await expect(createResilientStream(track)).rejects.toThrow(/^Bridge exhausted: no stream for "Song \(Official\) Mix"/)
+        await expect(createResilientStream(track)).rejects.toThrow(
+            /^Bridge exhausted: no stream for "Song \(Official\) Mix"/,
+        )
 
         mockWarnLog.mockClear()
         mockStreamViaSoundCloud.mockRejectedValue(new Error('socket hang up'))
-        await expect(createResilientStream(track)).rejects.toThrow(/^Bridge exhausted: no stream for "Song \(Official\) Mix"/)
+        await expect(createResilientStream(track)).rejects.toThrow(
+            /^Bridge exhausted: no stream for "Song \(Official\) Mix"/,
+        )
 
         const exhausted = mockWarnLog.mock.calls
             .map(([entry]) => entry as { message: string; data?: object })
@@ -1071,8 +1084,8 @@ describe('Spotify source cache', () => {
         expect(mockObserve.mock.calls.map((c) => c[0])).toEqual([
             { stage: 'ytdlp_search', outcome: 'fail' },
             { stage: 'soundcloud_full', outcome: 'fail' },
-            { stage: 'ytdlp_search', outcome: 'ok' },
             { stage: 'soundcloud_title', outcome: 'fail' },
+            { stage: 'ytdlp_search', outcome: 'ok' },
             { stage: 'bridge_total', outcome: 'ok' },
         ])
     })

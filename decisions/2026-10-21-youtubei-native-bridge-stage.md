@@ -77,3 +77,13 @@ Same `query_range` call shape as the 2026-08-03 ADR (RFC3339 bounds), from the d
 - If #2912's sidecar goes on in the same window, read the two separately: the yt-dlp stages'
   "Bridge: streamed via" lines measure the sidecar, the youtubei line measures this stage.
 - 2026-11-20 (the second 30-day window): read the exhaustion rate against the Lavalink trigger.
+
+## Amendment 2026-11-30: youtubei.js searches first
+
+The bridge's YouTube search for a Spotify track (and the next-track prefetch) now asks
+youtubei.js first (`youtubeSearch.ts`, 2 s budget) and falls back to the yt-dlp search on an
+error or an empty answer. The yt-dlp search spawned a Python process and took 1.8 to 2.1 s of a
+4.3 to 4.7 s play start (prod logs, 2026-11-27); Innertube search is one request from the
+instance already running in the bot. The native stream stays a late stage: in prod it mostly
+fails with "Stream extraction failed", so only the search moves. Read `searchVia` on the
+"Bridge: streamed via yt-dlp YouTube search" lines to see which client answered.
