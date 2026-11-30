@@ -7,6 +7,7 @@ import {
     isHeldForRestart,
     isHoldGraceOver,
     isRestartRequested,
+    onRestartReleased,
     releaseHeldSessions,
     requestRestartAtBoundary,
     resetRestartDrainForTests,
@@ -89,5 +90,32 @@ describe('restartDrain', () => {
 
         expect(ok.node.resume).toHaveBeenCalledTimes(1)
         expect(isHeldForRestart('g2')).toBe(false)
+    })
+
+    it('tells whether the call made the request', () => {
+        expect(requestRestartAtBoundary()).toBe(true)
+        expect(requestRestartAtBoundary()).toBe(false)
+    })
+
+    it('runs release listeners once when a request ends without a restart', () => {
+        const listener = jest.fn()
+        const broken = jest.fn(() => {
+            throw new Error('boom')
+        })
+        const offBroken = onRestartReleased(broken)
+        const off = onRestartReleased(listener)
+
+        releaseHeldSessions()
+        expect(listener).not.toHaveBeenCalled()
+
+        requestRestartAtBoundary()
+        jest.advanceTimersByTime(RELEASE_MS)
+        expect(listener).toHaveBeenCalledTimes(1)
+
+        off()
+        offBroken()
+        requestRestartAtBoundary()
+        releaseHeldSessions()
+        expect(listener).toHaveBeenCalledTimes(1)
     })
 })

@@ -33,6 +33,12 @@ jest.mock('discord-player', () => ({
     QueryType: { AUTO: 'auto' },
 }))
 
+const mockRestartNoticeLocation = jest.fn((_guildId: string) => ({}))
+jest.mock('../musicManagement/restartNotice', () => ({
+    restartNoticeLocation: (guildId: string) =>
+        mockRestartNoticeLocation(guildId),
+}))
+
 const mockGetPrismaClient = jest.mocked(getPrismaClient)
 const mockFindUnique = jest.fn()
 const mockFindMany = jest.fn()
@@ -1194,6 +1200,37 @@ describe('MusicSessionSnapshotService', () => {
             } finally {
                 resetRestartDrainForTests()
             }
+        })
+
+        it('saves where the restart notice is, so the next bot can settle it', async () => {
+            const service = new MusicSessionSnapshotService()
+            mockRestartNoticeLocation.mockReturnValueOnce({
+                restartNoticeChannelId: 'text-1',
+                restartNoticeMessageId: 'notice-1',
+            })
+            const queue = {
+                guild: { id: 'guild-notice' },
+                currentTrack: {
+                    title: 'Song',
+                    author: 'Artist',
+                    url: 'https://example.com/song',
+                    duration: '3:00',
+                    durationMS: 180_000,
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 0, isPaused: () => false },
+            } as unknown as GuildQueue
+
+            const result = await service.saveSnapshot(queue)
+
+            expect(mockRestartNoticeLocation).toHaveBeenCalledWith(
+                'guild-notice',
+            )
+            expect(result?.currentTrack).toMatchObject({
+                restartNoticeChannelId: 'text-1',
+                restartNoticeMessageId: 'notice-1',
+            })
         })
 
         it('does not put a position on upcoming tracks', async () => {

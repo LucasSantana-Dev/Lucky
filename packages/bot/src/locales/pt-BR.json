@@ -576,6 +576,10 @@
             },
             "queueCleared": "🗑️ Fila limpa",
             "autoplayOff": "🤖 Autoplay desligado"
+        },
+        "restartNotice": {
+            "updating": "🔄 Uma nova versão do Lucky está subindo. A música pode pausar por alguns segundos e volta sozinha.",
+            "back": "✅ Lucky atualizado, a música voltou."
         }
     },
     "helpDesk": {

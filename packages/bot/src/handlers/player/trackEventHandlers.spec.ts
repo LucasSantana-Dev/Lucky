@@ -63,6 +63,11 @@ jest.mock('discord-player', () => ({
     },
 }))
 
+const postRestartNoticeMock = jest.fn(async (..._a: unknown[]) => undefined)
+jest.mock('../../services/musicManagement/restartNotice', () => ({
+    postRestartNotice: (...a: unknown[]) => postRestartNoticeMock(...a),
+}))
+
 jest.mock('@lucky/shared/services', () => ({
     featureToggleService: {
         isEnabled: (...args: unknown[]) => featureEnabledMock(...args),
@@ -308,6 +313,7 @@ describe('trackHandlers autoplay replenishment', () => {
             await handlers.playerStart(queue as never, createTrack())
 
             expect(pause).toHaveBeenCalledTimes(1)
+            expect(postRestartNoticeMock).toHaveBeenCalledWith(queue)
             expect(saveSnapshotMock).toHaveBeenCalledWith(queue)
         })
 
@@ -322,6 +328,7 @@ describe('trackHandlers autoplay replenishment', () => {
             await handlers.playerStart(queue as never, createTrack())
 
             expect(pause).not.toHaveBeenCalled()
+            expect(postRestartNoticeMock).not.toHaveBeenCalled()
         })
     })
 
