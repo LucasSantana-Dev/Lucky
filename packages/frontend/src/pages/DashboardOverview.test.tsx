@@ -10,11 +10,13 @@ import {
 } from '@/hooks/useModerationQueries'
 import { useRecentTracks } from '@/hooks/useTrackHistoryQueries'
 import { useLevelLeaderboard } from '@/hooks/useLevelQueries'
+import { useGuildRecap, useNowPlaying } from '@/hooks/useOverviewMusic'
 
 vi.mock('@/stores/guildStore')
 vi.mock('@/hooks/useModerationQueries')
 vi.mock('@/hooks/useTrackHistoryQueries')
 vi.mock('@/hooks/useLevelQueries')
+vi.mock('@/hooks/useOverviewMusic')
 
 const useReducedMotionMock = vi.hoisted(() => vi.fn(() => false))
 vi.mock('framer-motion', async () => {
@@ -127,6 +129,8 @@ function setupQueryHookMocks(
     casesData: any = null,
     tracksData: any = null,
     leaderboardData: any = null,
+    nowPlaying: any = null,
+    recap: any = null,
 ) {
     vi.mocked(useModerationStats).mockReturnValue({
         data: statsData,
@@ -144,6 +148,37 @@ function setupQueryHookMocks(
         data: leaderboardData,
         isLoading: false,
     } as any)
+    vi.mocked(useNowPlaying).mockReturnValue({
+        data: nowPlaying,
+        isLoading: false,
+    } as any)
+    vi.mocked(useGuildRecap).mockReturnValue({
+        data: recap,
+        isLoading: false,
+    } as any)
+}
+
+const mockNowPlaying = {
+    currentTrack: {
+        id: 'np1',
+        title: 'Live Song',
+        author: 'Live Artist',
+        url: 'https://www.youtube.com/watch?v=abc',
+        duration: 200,
+        durationFormatted: '3:20',
+        source: 'youtube',
+    },
+    isPlaying: true,
+    isPaused: false,
+    voiceChannelName: 'Lounge',
+}
+
+const mockRecap = {
+    week: {
+        plays: 42,
+        listenedSeconds: 7500,
+        topArtists: [{ name: 'Top Band', plays: 9 }],
+    },
 }
 
 const renderPage = () =>
@@ -622,6 +657,147 @@ describe('DashboardOverview', () => {
             expect(
                 screen.queryByText('Level Leaderboard'),
             ).not.toBeInTheDocument()
+        })
+    })
+
+    describe('Music first layout', () => {
+        const fullSetup = () =>
+            setupQueryHookMocks(
+                mockStats,
+                { cases: mockCases },
+                mockTracks,
+                mockLeaderboard,
+                mockNowPlaying,
+                mockRecap,
+            )
+
+        test('shows what is playing with a link to open the player', () => {
+            mockGuildStoreFn(mockGuild)
+            fullSetup()
+            renderPage()
+            expect(screen.getByText('Now playing')).toBeInTheDocument()
+            expect(screen.getByText('Live Song')).toBeInTheDocument()
+            expect(screen.getByText(/In Lounge/)).toBeInTheDocument()
+            expect(
+                screen.getByRole('link', { name: /Open the player/ }),
+            ).toHaveAttribute('href', '/music')
+        })
+
+        test('says how to start when nothing is playing', () => {
+            mockGuildStoreFn(mockGuild)
+            setupQueryHookMocks(
+                mockStats,
+                { cases: mockCases },
+                mockTracks,
+                mockLeaderboard,
+                { currentTrack: null, isPlaying: false, isPaused: false },
+                mockRecap,
+            )
+            renderPage()
+            expect(
+                screen.getByText('Nothing playing right now'),
+            ).toBeInTheDocument()
+            expect(
+                screen.getByText(/type \/play in Discord/),
+            ).toBeInTheDocument()
+            expect(
+                screen.getByRole('link', { name: /Open the player/ }),
+            ).toBeInTheDocument()
+        })
+
+        test('summarizes the week and links to it', () => {
+            mockGuildStoreFn(mockGuild)
+            fullSetup()
+            renderPage()
+            expect(screen.getByText('42')).toBeInTheDocument()
+            expect(screen.getByText('2h 5m')).toBeInTheDocument()
+            expect(screen.getByText('Top Band')).toBeInTheDocument()
+            expect(
+                screen.getByRole('link', { name: /See the week/ }),
+            ).toHaveAttribute('href', '/music/week')
+        })
+
+        test('shows the empty week hint when nothing played', () => {
+            mockGuildStoreFn(mockGuild)
+            setupQueryHookMocks(
+                mockStats,
+                { cases: mockCases },
+                mockTracks,
+                mockLeaderboard,
+                mockNowPlaying,
+                { week: { plays: 0, listenedSeconds: 0, topArtists: [] } },
+            )
+            renderPage()
+            expect(
+                screen.getByText(/Nothing played yet this week/),
+            ).toBeInTheDocument()
+        })
+
+        test('lists music quick actions before moderation ones', () => {
+            mockGuildStoreFn(mockGuild)
+            fullSetup()
+            renderPage()
+            const nav = screen.getByRole('navigation')
+            const hrefs = Array.from(nav.querySelectorAll('a')).map((a) =>
+                a.getAttribute('href'),
+            )
+            expect(hrefs).toEqual([
+                '/music',
+                '/music/week',
+                '/music/history',
+                '/moderation',
+                '/automod',
+                '/logs',
+                '/levels',
+            ])
+        })
+
+        test('puts moderation below the music content', () => {
+            mockGuildStoreFn(mockGuild)
+            fullSetup()
+            renderPage()
+            const before = (a: string, b: string) =>
+                Boolean(
+                    screen
+                        .getByText(a)
+                        .compareDocumentPosition(screen.getByText(b)) &
+                    Node.DOCUMENT_POSITION_FOLLOWING,
+                )
+            expect(before('Now playing', 'Recent Cases')).toBe(true)
+            expect(before('Recent Music', 'Recent Cases')).toBe(true)
+            expect(before('Quick Actions', 'Recent Cases')).toBe(true)
+        })
+
+        test('hides moderation and skips its queries without moderation access', () => {
+            mockGuildStoreFn({
+                ...mockGuild,
+                effectiveAccess: { ...fullAccess, moderation: 'none' },
+            })
+            fullSetup()
+            renderPage()
+            expect(screen.queryByText('Recent Cases')).not.toBeInTheDocument()
+            expect(screen.queryByText('Active Cases')).not.toBeInTheDocument()
+            expect(
+                screen.queryByText('Moderation Cases'),
+            ).not.toBeInTheDocument()
+            expect(useModerationStats).toHaveBeenCalledWith('123', false)
+            expect(useModerationCases).toHaveBeenCalledWith(
+                '123',
+                { limit: 8 },
+                false,
+            )
+            expect(screen.getByText('Total Members')).toBeInTheDocument()
+        })
+
+        test('hides the music cards without music access', () => {
+            mockGuildStoreFn({
+                ...mockGuild,
+                effectiveAccess: { ...fullAccess, music: 'none' },
+            })
+            fullSetup()
+            renderPage()
+            expect(screen.queryByText('Now playing')).not.toBeInTheDocument()
+            expect(screen.queryByText('See the week')).not.toBeInTheDocument()
         })
     })
 })

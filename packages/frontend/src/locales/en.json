@@ -556,7 +556,22 @@
         "levelLeaderboard": "Level Leaderboard",
         "topMembersByXP": "Top members by XP",
         "noLeaderboardData": "No leaderboard data",
-        "casesByType": "Cases by Type"
+        "casesByType": "Cases by Type",
+        "nowPlaying": "Now playing",
+        "statePlaying": "Playing",
+        "statePaused": "Paused",
+        "inChannel": "In {{channel}}",
+        "openPlayer": "Open the player",
+        "nothingPlayingTitle": "Nothing playing right now",
+        "nothingPlayingHint": "Open the player and pick a song, or type /play in Discord.",
+        "thisWeek": "This week",
+        "thisWeekHint": "What the server listened to since Sunday",
+        "seeWeek": "See the week",
+        "topArtist": "Top artist",
+        "weekActionHint": "Plays, top artists and the weekly recap.",
+        "trackHistory": "Track history",
+        "trackHistoryHint": "Everything the server has played.",
+        "moderationSection": "Moderation"
     },
     "embedBuilder": {
         "pageTitle": "Embed Builder",
