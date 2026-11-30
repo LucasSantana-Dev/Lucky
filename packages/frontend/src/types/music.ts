@@ -1,3 +1,7 @@
+import type { WhyPlayed } from '@lucky/shared/types'
+
+export type { WhyPlayed }
+
 export interface TrackInfo {
     id: string
     title: string
@@ -8,8 +12,10 @@ export interface TrackInfo {
     durationFormatted: string
     requestedBy?: string
     source: 'youtube' | 'spotify' | 'soundcloud' | 'unknown'
-    /** Why autoplay picked this track, when present. */
+    /** Why autoplay picked this track, when present (technical label). */
     recommendationReason?: string
+    /** The same reason, for a readable sentence in the viewer's language. */
+    recommendationWhy?: WhyPlayed
 }
 
 export interface QueueState {

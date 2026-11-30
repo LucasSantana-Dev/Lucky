@@ -2,6 +2,11 @@ import type { Track } from 'discord-player'
 import type { RecommendationBasis } from './recommendationBasis'
 import { serializeBasis } from './recommendationBasis'
 import { recordRecommendationPick } from '../recommendationTelemetry'
+import {
+    buildWhyPlayed,
+    type WhyPlayed,
+    type WhyPlayedContext,
+} from './whyPlayed'
 
 /**
  * Mark a track as autoplay-generated with optional metadata.
@@ -13,6 +18,7 @@ export function markAsAutoplayTrack(
     recommendationReason: string,
     requestedById?: string,
     recommendationSource?: string,
+    recommendationWhy?: WhyPlayed,
 ): void {
     const descriptor = Object.getOwnPropertyDescriptor(track, 'metadata')
 
@@ -30,6 +36,8 @@ export function markAsAutoplayTrack(
                 meta['requestedById'] = requestedById
             if (recommendationSource !== undefined)
                 meta['recommendationSource'] = recommendationSource
+            if (recommendationWhy !== undefined)
+                meta['recommendationWhy'] = recommendationWhy
         }
         return
     }
@@ -51,6 +59,7 @@ export function markAsAutoplayTrack(
             ...(recommendationSource !== undefined && {
                 recommendationSource,
             }),
+            ...(recommendationWhy !== undefined && { recommendationWhy }),
         },
         writable: true,
         configurable: true,
@@ -70,6 +79,7 @@ export function markAsAutoplayTrack(
  * @param guildId - The guild where the track is being queued
  * @param discordUserId - Optional: the Discord user who initiated the replenish
  * @param mode - Optional: the active autoplay mode (similar | discover | popular)
+ * @param whyContext - Optional: what the readable "why it played" line names
  */
 export async function markAndRecordAutoplayTrack(
     track: Track,
@@ -77,10 +87,17 @@ export async function markAndRecordAutoplayTrack(
     guildId: string,
     discordUserId?: string,
     mode?: 'similar' | 'discover' | 'popular',
+    whyContext?: WhyPlayedContext,
 ): Promise<void> {
     // Mark the track synchronously with serialized reason and source
     const serializedReason = serializeBasis(basis)
-    markAsAutoplayTrack(track, serializedReason, discordUserId, basis.source)
+    markAsAutoplayTrack(
+        track,
+        serializedReason,
+        discordUserId,
+        basis.source,
+        buildWhyPlayed(basis, track.author, whyContext),
+    )
 
     // Fire telemetry asynchronously (non-blocking)
     // recordRecommendationPick is non-throwing, so we don't need try/catch

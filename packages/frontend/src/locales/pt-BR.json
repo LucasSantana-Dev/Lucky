@@ -847,6 +847,17 @@
             "LASTFM_GENRE_FALLBACK": "Gênero no Last.fm",
             "ARTIST_FALLBACK": "Mesmo artista",
             "GENRE_TAG": "Tags de gênero"
+        },
+        "whyPlayed": {
+            "preferredArtist": "🎧 Porque alguém na call pediu mais de {{artist}}",
+            "likedTrack": "👍 Porque alguém na call curtiu essa música",
+            "likedArtist": "👍 Porque alguém na call curte {{artist}}",
+            "taste": "🎧 Do gosto de quem está na call",
+            "similar": "🔗 Parecida com {{song}}",
+            "lastfm": "📻 Do Last.fm de {{name}}",
+            "spotify": "🟢 Do Spotify de {{name}}",
+            "genre": "🏷️ Do gênero {{genre}} escolhido no servidor",
+            "autoplay": "🔄 Escolhida pelo autoplay"
         }
     },
     "preferredArtists": {

@@ -75,6 +75,8 @@ export function upsertScoredCandidate(
         signals: RecommendationSignal[]
         /** Hard-reject reason from the scorer, forwarded to the audit log. */
         veto?: VetoReason
+        /** Server genre that found it, shown as the reason it played. */
+        genre?: string
     },
     auditCollector?: AutoplayAuditCollector,
 ): boolean {
@@ -108,6 +110,7 @@ export function upsertScoredCandidate(
     const basis: RecommendationBasis = {
         source: scored.source,
         signals: scored.signals,
+        ...(scored.genre ? { genre: scored.genre } : {}),
     }
     const normalizedKey = normalizeTrackKey(candidate.title, candidate.author)
     const candidateKey =

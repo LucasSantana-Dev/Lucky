@@ -612,6 +612,17 @@
         "restartNotice": {
             "updating": "🔄 A new version of Lucky is rolling out. The music may pause for a few seconds and will come back on its own.",
             "back": "✅ Lucky is updated and the music is back."
+        },
+        "whyPlayed": {
+            "preferredArtist": "🎧 Because someone in the call wants more {{artist}}",
+            "likedTrack": "👍 Because someone in the call liked this song",
+            "likedArtist": "👍 Because someone in the call likes {{artist}}",
+            "taste": "🎧 From the taste of the people in the call",
+            "similar": "🔗 Similar to {{song}}",
+            "lastfm": "📻 From {{name}}'s Last.fm",
+            "spotify": "🟢 From {{name}}'s Spotify",
+            "genre": "🏷️ From the {{genre}} genre this server picked",
+            "autoplay": "🔄 Picked by autoplay"
         }
     },
     "helpDesk": {

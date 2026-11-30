@@ -81,9 +81,11 @@ describe('QueueList', () => {
         expect(screen.getByText('(3 tracks)')).toBeInTheDocument()
     })
 
-    test('shows recommendationReason when present on a track', () => {
-        const tracks = makeTracks(1)
-        tracks[0].recommendationReason = 'similar vibes'
+    test('shows the readable why for an autoplay pick', () => {
+        const tracks = makeTracks(2)
+        tracks[0].recommendationReason = 'seed similar • liked artist'
+        tracks[0].recommendationWhy = { kind: 'likedArtist', artist: 'SZA' }
+        tracks[1].recommendationReason = 'seed similar'
         render(
             <QueueList
                 tracks={tracks}
@@ -93,7 +95,11 @@ describe('QueueList', () => {
             />,
         )
 
-        expect(screen.getByText('similar vibes')).toBeInTheDocument()
+        expect(
+            screen.getByText('👍 Because someone in the call likes SZA'),
+        ).toBeInTheDocument()
+        expect(screen.getByText('🔄 Picked by autoplay')).toBeInTheDocument()
+        expect(screen.queryByText(/seed similar/)).not.toBeInTheDocument()
     })
 
     test('shows singular track count for 1 track', () => {

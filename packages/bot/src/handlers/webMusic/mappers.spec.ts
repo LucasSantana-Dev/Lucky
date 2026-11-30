@@ -92,6 +92,25 @@ describe('mapTrack', () => {
         expect(track.recommendationReason).toBe('similar vibes')
     })
 
+    it('forwards a valid readable why and drops a malformed one', () => {
+        const good = mapTrack(
+            makeRawTrack({
+                metadata: {
+                    isAutoplay: true,
+                    recommendationWhy: { kind: 'similar', song: 'Ivy' },
+                },
+            }),
+        )
+        expect(good.recommendationWhy).toEqual({ kind: 'similar', song: 'Ivy' })
+
+        const bad = mapTrack(
+            makeRawTrack({
+                metadata: { isAutoplay: true, recommendationWhy: { kind: 1 } },
+            }),
+        )
+        expect(bad.recommendationWhy).toBeUndefined()
+    })
+
     it('omits recommendationReason when metadata has none', () => {
         const track = mapTrack(makeRawTrack({ metadata: { isAutoplay: true } }))
         expect(track.recommendationReason).toBeUndefined()

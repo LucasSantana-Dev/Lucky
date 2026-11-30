@@ -91,6 +91,7 @@ function addGenreTrackCandidate(
     track: Track,
     candidateTags: string[],
     ctx: CandidateContext,
+    genre: string,
 ): void {
     const rec = calculateRecommendationScore({
         candidate: track,
@@ -123,6 +124,7 @@ function addGenreTrackCandidate(
             source: 'genre-tag',
             signals: rec.signals,
             veto: rec.veto,
+            genre,
         },
         ctx.auditCollector,
     )
@@ -311,7 +313,7 @@ export async function collectGenreCandidates(
                     })),
                 )
                 for (const { track, tags } of tagged)
-                    addGenreTrackCandidate(track, tags, ctx)
+                    addGenreTrackCandidate(track, tags, ctx, tag)
             } catch (err: unknown) {
                 logAndSwallow(err, 'candidateFallback.searchLastFmQuery', {
                     tag,

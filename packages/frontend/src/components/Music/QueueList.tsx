@@ -8,6 +8,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import { toast } from 'sonner'
 import type { TrackInfo } from '@/types'
 import TrackCover from './TrackCover'
+import { whyPlayedText } from './whyPlayed'
 
 interface QueueListProps {
     tracks: TrackInfo[]
@@ -221,6 +222,7 @@ const QueueItem = memo(function QueueItem({
     onDragEnd: () => void
 }) {
     const { t } = useTranslation()
+    const why = whyPlayedText(t, track)
     return (
         <div
             className={`flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-lg hover:bg-lucky-bg-tertiary active:bg-lucky-bg-tertiary group transition-colors ${
@@ -256,12 +258,12 @@ const QueueItem = memo(function QueueItem({
                 <p className='type-meta text-lucky-text-secondary truncate'>
                     {track.author}
                 </p>
-                {track.recommendationReason ? (
+                {why ? (
                     <p
                         className='type-meta text-lucky-text-tertiary truncate'
-                        title={track.recommendationReason}
+                        title={why}
                     >
-                        {track.recommendationReason}
+                        {why}
                     </p>
                 ) : null}
             </div>

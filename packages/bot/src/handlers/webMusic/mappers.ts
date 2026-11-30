@@ -5,6 +5,7 @@ import type {
 } from '@lucky/shared/services'
 import type { CustomClient } from '../../types'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
+import { readWhyPlayed } from '../../services/musicRecommendation/autoplay/whyPlayed'
 
 interface RawTrack {
     id: string
@@ -19,6 +20,7 @@ interface RawTrack {
     metadata?: {
         isAutoplay?: boolean
         recommendationReason?: string
+        recommendationWhy?: unknown
     } | null
 }
 
@@ -27,6 +29,7 @@ const KNOWN_SOURCES = ['youtube', 'spotify', 'soundcloud']
 export function mapTrack(track: RawTrack): TrackInfo {
     const rawReason = track.metadata?.recommendationReason
     const reason = typeof rawReason === 'string' ? rawReason : undefined
+    const why = readWhyPlayed(track.metadata?.recommendationWhy)
     return {
         id: track.id,
         title: track.title,
@@ -40,6 +43,7 @@ export function mapTrack(track: RawTrack): TrackInfo {
             ? track.source
             : 'unknown') as TrackInfo['source'],
         ...(reason ? { recommendationReason: reason } : {}),
+        ...(why ? { recommendationWhy: why } : {}),
     }
 }
 

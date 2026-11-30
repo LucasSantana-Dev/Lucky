@@ -1,5 +1,5 @@
 import { QueueRepeatMode, type Track, type GuildQueue } from 'discord-player'
-import { EmbedBuilder, type Message } from 'discord.js'
+import { EmbedBuilder, escapeMarkdown, type Message } from 'discord.js'
 import type { TFunction } from 'i18next'
 import { LRUCache } from 'lru-cache'
 import { debugLog, warnLog } from '@lucky/shared/utils'
@@ -18,6 +18,10 @@ import { MUSIC_ACTION_STYLE } from '../../utils/music/musicActionStyle'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import { getPerSourceAcceptanceRateCached } from '../../services/musicRecommendation/autoplay/autoplayAcceptanceCache'
+import {
+    describeWhyPlayed,
+    readWhyPlayed,
+} from '../../services/musicRecommendation/autoplay/whyPlayed'
 import { getSkipReasonEmojis } from '../../utils/music/skipReasonMap'
 import { trackAlbumPosition } from '../../utils/music/trackFields'
 import { getStreamBridgeFallbackLabel } from './streamFallbackState'
@@ -172,38 +176,38 @@ export function cleanupGuildState(guildId: string): void {
     trackNowPlayingState.cleanupGuild(guildId)
 }
 
-/** Longest recommendation reason kept in the footer. */
-const REASON_LIMIT = 100
-
 /**
- * Append the per-source acceptance rate to the recommendation reason.
- * Returns the original reason if the rate is unavailable or if reading fails.
+ * Per-source acceptance rate of autoplay picks, as "62% accepted". Null when
+ * the source or the rate is unknown, or reading fails.
  */
-async function appendAcceptanceRate(
-    reason: string,
+async function acceptanceRateLabel(
     recommendationSource: string | undefined,
     guildId: string,
     t: TFunction,
-): Promise<string> {
-    // Graceful omission if source is not available
-    if (!recommendationSource) {
-        return reason
-    }
-
+): Promise<string | null> {
+    if (!recommendationSource) return null
     try {
         const rows = await getPerSourceAcceptanceRateCached(guildId)
         const sourceRow = rows.find((r) => r.source === recommendationSource)
-
-        if (!sourceRow || sourceRow.acceptanceRate === null) {
-            return reason
-        }
-
+        if (!sourceRow || sourceRow.acceptanceRate === null) return null
         const ratePercent = Math.round(sourceRow.acceptanceRate * 100)
-        return `${reason} · ${t('music.messages.accepted', { rate: ratePercent })}`
+        return t('music.messages.accepted', { rate: ratePercent })
     } catch {
         // On any error (cache issue, service issue), omit the rate gracefully
-        return reason
+        return null
     }
+}
+
+/**
+ * The readable "why it played" line under the title, only on autoplay picks.
+ * A pick restored from before this line existed says it was autoplay.
+ */
+function whyPlayedLine(track: Track, t: TFunction): string {
+    const metadata = (track.metadata ?? {}) as { recommendationWhy?: unknown }
+    const why = readWhyPlayed(metadata.recommendationWhy) ?? {
+        kind: 'autoplay' as const,
+    }
+    return `\n-# ${escapeMarkdown(describeWhyPlayed(t, why))}`
 }
 
 async function prefillSkipReasonReactions(
@@ -406,23 +410,14 @@ async function buildNowPlayingFooter(
     if (isAutoplay) {
         parts.push(t('music.messages.autoplay'))
         const metadata = (track.metadata ?? {}) as {
-            recommendationReason?: string
             recommendationSource?: string
         }
-        if (metadata.recommendationReason) {
-            const reason =
-                metadata.recommendationReason.length > REASON_LIMIT
-                    ? `${metadata.recommendationReason.slice(0, REASON_LIMIT - 1)}…`
-                    : metadata.recommendationReason
-            parts.push(
-                await appendAcceptanceRate(
-                    reason,
-                    metadata.recommendationSource,
-                    queue.guild.id,
-                    t,
-                ),
-            )
-        }
+        const rate = await acceptanceRateLabel(
+            metadata.recommendationSource,
+            queue.guild.id,
+            t,
+        )
+        if (rate) parts.push(rate)
         const autoplayCount = await getAutoplayCount(queue.guild.id)
         parts.push(
             t('music.messages.autoplayCount', {
@@ -501,7 +496,7 @@ async function buildNowPlayingEmbed(
         .setColor(style.color)
         .setAuthor({ name: heading })
         .setDescription(
-            `${formatTrackLine(track, t)}\n\n⏭️ ${nextUpLine(queue, t)}`,
+            `${formatTrackLine(track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}\n\n⏭️ ${nextUpLine(queue, t)}`,
         )
     const thumbnail = thumbnailOf(track)
     if (thumbnail) embed.setThumbnail(thumbnail)

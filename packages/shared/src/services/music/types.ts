@@ -1,3 +1,7 @@
+import type { WhyPlayed } from '../../types/music.js'
+
+export type { WhyPlayed }
+
 /** Music command types supported by the queue. */
 export type MusicCommandType =
     | 'play'
@@ -44,6 +48,8 @@ export interface TrackInfo {
     requestedBy?: string
     source: 'youtube' | 'spotify' | 'soundcloud' | 'unknown'
     recommendationReason?: string
+    /** Readable reason autoplay picked it, when it did. */
+    recommendationWhy?: WhyPlayed
     recommendationFeedback?: 'like' | 'dislike'
     sessionSnapshotId?: string
 }

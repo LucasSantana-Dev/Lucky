@@ -93,14 +93,28 @@ describe('buildTrackEmbed', () => {
         expect(progress?.inline).toBe(false)
     })
 
-    it('adds a Why this track field when recommendationReason is set', () => {
+    it('adds a readable Why this track field for an autoplay pick', () => {
+        const embed = buildTrackEmbed(
+            {
+                ...baseTrack,
+                recommendationReason: 'similar vibes',
+                recommendationWhy: { kind: 'likedArtist', artist: 'SZA' },
+            },
+            'playing',
+            fakeUser,
+        )
+        const why = embed.data.fields?.find((f) => f.name === 'Why this track')
+        expect(why?.value).toBe('👍 Because someone in the call likes SZA')
+    })
+
+    it('falls back to "Picked by autoplay" for a raw reason only', () => {
         const embed = buildTrackEmbed(
             { ...baseTrack, recommendationReason: 'similar vibes' },
             'playing',
             fakeUser,
         )
         const why = embed.data.fields?.find((f) => f.name === 'Why this track')
-        expect(why?.value).toBe('similar vibes')
+        expect(why?.value).toBe('🔄 Picked by autoplay')
     })
 
     it('omits the Progress field when no/null progress bar', () => {

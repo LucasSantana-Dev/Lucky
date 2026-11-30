@@ -1510,7 +1510,11 @@ export async function enqueueAndFinalize(
                 historyReplay.map((track) => ({
                     track,
                     score: 0,
-                    basis: { source: 'artist-fallback', signals: [] },
+                    basis: {
+                        source: 'artist-fallback',
+                        signals: [],
+                        replay: true,
+                    },
                 })),
                 excludedUrls,
                 excludedKeys,
@@ -1565,6 +1569,7 @@ export async function enqueueAndFinalize(
         excludedKeys,
         requestedBy?.id,
         autoplayMode,
+        currentTrack?.title,
     )
 
     // Increment replenish counter for next call's query variation
