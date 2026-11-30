@@ -22,7 +22,8 @@ export function formatSuggestionDuration(ms: number | null): string {
 /**
  * Keyboard and ARIA wiring for a search field that offers songs while the
  * person types: arrows move through the list, Enter picks the highlighted
- * song (or submits the typed text when none is), Escape closes the list.
+ * song (or submits the typed text when none is), Shift+Enter picks it to
+ * play right away, Escape closes the list.
  */
 export function useTrackCombobox({
     query,
@@ -30,7 +31,8 @@ export function useTrackCombobox({
     disabled = false,
 }: {
     query: string
-    onPick: (track: TrackSuggestion) => void
+    /** `now` asks to skip what is playing, like `/play now:true`. */
+    onPick: (track: TrackSuggestion, now: boolean) => void
     disabled?: boolean
 }) {
     const listId = useId()
@@ -46,9 +48,9 @@ export function useTrackCombobox({
     }, [])
 
     const pick = useCallback(
-        (track: TrackSuggestion) => {
+        (track: TrackSuggestion, now = false) => {
             close()
-            onPick(track)
+            onPick(track, now)
         },
         [close, onPick],
     )
@@ -69,7 +71,7 @@ export function useTrackCombobox({
             const track = expanded ? tracks[activeIndex] : undefined
             if (!track) return
             e.preventDefault()
-            pick(track)
+            pick(track, e.shiftKey)
         } else if (e.key === 'Escape' && expanded) {
             e.preventDefault()
             close()

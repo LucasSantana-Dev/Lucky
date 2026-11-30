@@ -49,6 +49,39 @@ describe('SearchBar', () => {
         expect(screen.getByRole('combobox')).toHaveValue('')
     })
 
+    test('the play now button skips to the song', async () => {
+        vi.useFakeTimers()
+        const onPlay = vi.fn().mockResolvedValue(undefined)
+        render(<SearchBar onPlay={onPlay} />)
+        fireEvent.change(screen.getByRole('combobox'), {
+            target: { value: 'bohemian' },
+        })
+        await act(async () => {
+            vi.advanceTimersByTime(SUGGEST_DEBOUNCE_MS)
+        })
+        await act(async () => {
+            fireEvent.click(
+                screen.getByRole('button', {
+                    name: 'Play now: Bohemian Rhapsody',
+                }),
+            )
+        })
+        expect(onPlay).toHaveBeenCalledWith(song.url, true)
+    })
+
+    test('autoPlayNow plays the header pick right away', async () => {
+        const onPlay = vi.fn().mockResolvedValue(undefined)
+        render(
+            <SearchBar
+                onPlay={onPlay}
+                initialQuery={song.url}
+                autoPlay
+                autoPlayNow
+            />,
+        )
+        await waitFor(() => expect(onPlay).toHaveBeenCalledWith(song.url, true))
+    })
+
     test('typed text without a pick still plays as typed', async () => {
         const onPlay = vi.fn().mockResolvedValue(undefined)
         render(<SearchBar onPlay={onPlay} />)
