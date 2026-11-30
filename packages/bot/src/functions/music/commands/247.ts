@@ -5,19 +5,13 @@ import {
     PermissionsBitField,
     type ChatInputCommandInteraction,
 } from 'discord.js'
-import { guildSettingsService } from '@lucky/shared/services'
 import { errorLog, infoLog } from '@lucky/shared/utils'
 import Command from '../../../models/Command'
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import { interactionReply } from '../../../utils/general/interactionReply'
 import { requireGuild } from '../../../utils/command/commandValidations'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
-import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
-import { applyLeaveOptionsToQueue } from '../../../services/musicManagement/queueLeaveOptions'
-import {
-    clearIdleTimer,
-    leaveIfIdle,
-} from '../../../services/musicManagement/idleDisconnect'
+import { setStayConnected } from '../../../services/musicManagement/stayConnected'
 
 /**
  * Manage Server check. `memberPermissions` can be missing on raw or uncached
@@ -42,22 +36,6 @@ function canManageGuild(interaction: ChatInputCommandInteraction): boolean {
  * channel empties, instead of leaving. Playback still pauses in an empty
  * channel (discord-player's pauseOnEmpty), so it never streams to nobody.
  */
-// A queue kept alive by 24/7 after playback ended still exists, so look at
-// what it holds, not just whether it is there.
-function isPlaying(
-    queue:
-        | {
-              deleted?: boolean
-              currentTrack?: unknown
-              tracks?: { size?: number }
-          }
-        | null
-        | undefined,
-): boolean {
-    if (!queue || queue.deleted) return false
-    return Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0
-}
-
 export default new Command({
     data: new SlashCommandBuilder()
         .setName('247')
@@ -93,35 +71,20 @@ export default new Command({
 
         const enabled = interaction.options.getBoolean('enabled', true)
         try {
-            const saved = await guildSettingsService.updateGuildSettings(
-                guildId,
-                { stayConnected: enabled },
-            )
-            if (!saved) {
+            const outcome = await setStayConnected(client, guildId, enabled)
+            if (!outcome.saved) {
                 await reply(t('music.stayConnected.failed'))
                 return
             }
 
-            // A running queue reads these options live, so it follows the
-            // toggle without a restart.
-            const { queue } = resolveGuildQueue(client, guildId)
-            if (queue && !queue.deleted) {
-                applyLeaveOptionsToQueue(queue, enabled)
-                // Turning 24/7 off: a queue that already ran dry (or sits in
-                // an empty channel) will never see another end/empty event,
-                // so leave now instead of staying connected forever.
-                if (!enabled) leaveIfIdle(queue)
-            }
-            if (enabled) clearIdleTimer(guildId)
-
             infoLog({
                 message: `24/7 mode turned ${enabled ? 'on' : 'off'}`,
-                data: { guildId, liveQueue: Boolean(queue) },
+                data: { guildId, liveQueue: outcome.liveQueue },
             })
             // 24/7 alone never joins a channel: a guild that turns it on
             // before playing anything needs to be told how to start.
             const idleHint =
-                enabled && !isPlaying(queue)
+                enabled && !outcome.playing
                     ? `\n${t('music.stayConnected.enabledIdle')}`
                     : ''
             await reply(

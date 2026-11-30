@@ -15,6 +15,9 @@ export type MusicCommandType =
     | 'import_playlist'
     | 'seek'
     | 'get_state'
+    | 'stay_connected'
+    | 'recap_channel'
+    | 'recap_off'
 
 /** Repeat mode for playback. */
 export type RepeatMode = 'off' | 'track' | 'queue' | 'autoplay'

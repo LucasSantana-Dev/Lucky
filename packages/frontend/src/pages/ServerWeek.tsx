@@ -16,6 +16,13 @@ import { api, type GuildRecap } from '@/services/api'
 import EmptyState from '@/components/ui/EmptyState'
 import SectionHeader from '@/components/ui/SectionHeader'
 import StatTile from '@/components/ui/StatTile'
+import { useGuildStore } from '@/stores/guildStore'
+import { hasModuleAccess } from '@/lib/rbac'
+import type { GuildChannelOption } from '@/types'
+import {
+    RecapChannelControl,
+    StayConnectedSwitch,
+} from '@/components/ServerWeek/WeekSettings'
 
 function formatListened(seconds: number): string {
     const hrs = Math.floor(seconds / 3600)
@@ -369,16 +376,31 @@ function Requesters({ rows }: { rows: GuildRecap['week']['requesters'] }) {
     )
 }
 
+/** Channels the recap can post in: text channels (the recap refuses the rest). */
+function recapChannels(channels: GuildChannelOption[]) {
+    return channels.filter((ch) => ch.type === undefined || ch.type === 0)
+}
+
 /**
  * The server's week in music: what played since Sunday, the weekly recap and
- * 24/7 mode. Read-only: the bot's /recap and /247 commands change them, so a
- * running queue picks the change up at once.
+ * 24/7 mode. Members who manage the server's settings and music can turn the
+ * recap and 24/7 on or off here; the bot applies them, so a running queue
+ * picks the change up at once. Everyone else sees the /recap and /247 hints.
  */
 export default function ServerWeekPage() {
     const { t } = useTranslation()
     const formatDate = useDateFormat()
     const { selectedGuild } = useGuildSelection()
+    const { memberContext } = useGuildStore()
     const guildId = selectedGuild?.id
+    const effectiveAccess =
+        memberContext?.effectiveAccess ?? selectedGuild?.effectiveAccess
+    // Same bar as the server's routes: /247 and /recap need Manage Server.
+    const canManage =
+        hasModuleAccess(effectiveAccess, 'settings', 'manage') &&
+        hasModuleAccess(effectiveAccess, 'music', 'manage')
+    const [channels, setChannels] = useState<GuildChannelOption[] | null>(null)
+    const [stayIdleHint, setStayIdleHint] = useState(false)
     const [recap, setRecap] = useState<GuildRecap | null>(null)
     const [channelName, setChannelName] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
@@ -391,18 +413,20 @@ export default function ServerWeekPage() {
         setChannelName(null)
         try {
             const res = await api.recap.get(guildId)
-            if (res.data.channelId) {
+            if (res.data.channelId || canManage) {
                 // The channel list needs the integrations module; without it
-                // the recap still shows, just without the channel's name.
+                // the recap still shows, just without the channel's name, and
+                // the controls fall back to the /recap hints.
                 api.guilds
                     .getChannels(guildId)
                     .then((c) => {
+                        setChannels(c.data.channels)
                         const name = c.data.channels.find(
                             (ch) => ch.id === res.data.channelId,
                         )?.name
                         if (name) setChannelName(`#${name}`)
                     })
-                    .catch(() => undefined)
+                    .catch(() => setChannels(null))
             }
             setRecap(res.data)
         } catch {
@@ -410,10 +434,12 @@ export default function ServerWeekPage() {
         } finally {
             setIsLoading(false)
         }
-    }, [guildId])
+    }, [guildId, canManage])
 
     useEffect(() => {
         setRecap(null)
+        setChannels(null)
+        setStayIdleHint(false)
         load()
     }, [load])
 
@@ -625,6 +651,15 @@ export default function ServerWeekPage() {
                                 />
                             }
                         >
+                            {canManage && guildId && channels && (
+                                <RecapChannelControl
+                                    key={recap.channelId ?? 'off'}
+                                    guildId={guildId}
+                                    channelId={recap.channelId}
+                                    channels={recapChannels(channels)}
+                                    onChange={load}
+                                />
+                            )}
                             {recapOn ? (
                                 <>
                                     <p className='type-body-sm text-lucky-text-primary'>
@@ -655,12 +690,18 @@ export default function ServerWeekPage() {
                                         </p>
                                     )}
                                     <p className='type-body-sm text-lucky-text-tertiary'>
-                                        {t('serverWeek.recapOnHint')}
+                                        {canManage && channels
+                                            ? t(
+                                                  'serverWeek.controls.recapOnHint',
+                                              )
+                                            : t('serverWeek.recapOnHint')}
                                     </p>
                                 </>
                             ) : (
                                 <p className='type-body-sm text-lucky-text-secondary'>
-                                    {t('serverWeek.recapOffHint')}
+                                    {canManage && channels
+                                        ? t('serverWeek.controls.recapOffHint')
+                                        : t('serverWeek.recapOffHint')}
                                 </p>
                             )}
                         </Panel>
@@ -669,21 +710,49 @@ export default function ServerWeekPage() {
                             icon={<RefreshCw className='h-4 w-4' />}
                             title={t('serverWeek.stayTitle')}
                             aside={
-                                <StatusPill
-                                    on={recap.stayConnected}
-                                    label={
-                                        recap.stayConnected
-                                            ? t('serverWeek.recapOn')
-                                            : t('serverWeek.recapOff')
-                                    }
-                                />
+                                canManage && guildId ? (
+                                    <StayConnectedSwitch
+                                        guildId={guildId}
+                                        enabled={recap.stayConnected}
+                                        onChange={(enabled, playing) => {
+                                            setRecap((r) =>
+                                                r
+                                                    ? {
+                                                          ...r,
+                                                          stayConnected:
+                                                              enabled,
+                                                      }
+                                                    : r,
+                                            )
+                                            setStayIdleHint(enabled && !playing)
+                                        }}
+                                    />
+                                ) : (
+                                    <StatusPill
+                                        on={recap.stayConnected}
+                                        label={
+                                            recap.stayConnected
+                                                ? t('serverWeek.recapOn')
+                                                : t('serverWeek.recapOff')
+                                        }
+                                    />
+                                )
                             }
                         >
                             <p className='type-body-sm text-lucky-text-secondary'>
-                                {recap.stayConnected
-                                    ? t('serverWeek.stayOnHint')
-                                    : t('serverWeek.stayOffHint')}
+                                {canManage
+                                    ? recap.stayConnected
+                                        ? t('serverWeek.controls.stayOnHint')
+                                        : t('serverWeek.controls.stayOffHint')
+                                    : recap.stayConnected
+                                      ? t('serverWeek.stayOnHint')
+                                      : t('serverWeek.stayOffHint')}
                             </p>
+                            {canManage && stayIdleHint && (
+                                <p className='type-body-sm text-lucky-text-tertiary'>
+                                    {t('serverWeek.controls.stayIdleHint')}
+                                </p>
+                            )}
                         </Panel>
                     </div>
 

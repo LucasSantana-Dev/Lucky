@@ -477,6 +477,24 @@ export const api = {
     recap: {
         get: (guildId: string) =>
             apiClient.get<GuildRecap>(`/guilds/${guildId}/music/recap`),
+        /** 24/7 on or off; the bot applies it to the queue playing now. */
+        setStayConnected: (guildId: string, enabled: boolean) =>
+            apiClient.put<{
+                stayConnected: boolean
+                liveQueue: boolean
+                playing: boolean
+            }>(`/guilds/${guildId}/music/stay-connected`, { enabled }),
+        /** Turns the weekly recap on in a channel, or moves it. */
+        setChannel: (guildId: string, channelId: string) =>
+            apiClient.put<{ channelId: string; canAttach: boolean }>(
+                `/guilds/${guildId}/music/recap/channel`,
+                { channelId },
+            ),
+        /** Turns the weekly recap off. */
+        disable: (guildId: string) =>
+            apiClient.delete<{ wasOn: boolean }>(
+                `/guilds/${guildId}/music/recap/channel`,
+            ),
     },
 
     lyrics: {

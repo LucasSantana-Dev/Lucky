@@ -33,6 +33,7 @@ jest.mock('./mappers', () => ({
 }))
 jest.mock('./commandHandlers', () => ({}))
 jest.mock('./queueHandlers', () => ({}))
+jest.mock('./settingsHandlers', () => ({}))
 
 import { setupWebMusicHandler } from './index'
 

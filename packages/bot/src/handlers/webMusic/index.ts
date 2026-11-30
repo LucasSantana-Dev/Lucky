@@ -8,6 +8,7 @@ import { infoLog, errorLog, warnLog, debugLog } from '@lucky/shared/utils'
 import { buildQueueState } from './mappers'
 import * as playback from './commandHandlers'
 import * as queue from './queueHandlers'
+import * as settings from './settingsHandlers'
 import { createGuildWarnThrottle } from '../../utils/misc/guildWarnThrottle'
 
 // #2160: the periodic publish tick runs every 30s, so cap its failure warn to
@@ -33,6 +34,9 @@ const commandMap: Record<
     queue_remove: queue.handleQueueRemove,
     queue_clear: queue.handleQueueClear,
     import_playlist: queue.handleImportPlaylist,
+    stay_connected: settings.handleStayConnected,
+    recap_channel: settings.handleRecapChannel,
+    recap_off: settings.handleRecapOff,
 }
 
 async function handleCommand(
