@@ -9,6 +9,7 @@ import {
 import type { TFunction } from 'i18next'
 import { errorLog, infoLog } from '@lucky/shared/utils'
 import { TOP_GG_VOTE_URL } from '@lucky/shared/constants'
+import { recordActivationEvent } from '@lucky/shared/services'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { disableRecap } from '../../services/recap/recapStore'
 import { buildRecapMixButton } from './recapMixButton'
@@ -94,6 +95,7 @@ export async function handleRecapOffButton(
                 message: 'recap: disabled from the card',
                 data: { guildId },
             })
+            void recordActivationEvent(guildId, 'recap_disabled', 'card')
         }
         await interaction.editReply({ components: [] })
         await reply(

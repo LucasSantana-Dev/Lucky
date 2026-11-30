@@ -19,7 +19,11 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 jest.mock('../../services/feedbackService', () => ({
     buildFeedbackReportCustomId: (name: string) => `feedback_report:${name}:`,
 }))
-jest.mock('@lucky/shared/services', () => ({ getWeeklyRecap: jest.fn() }))
+const recordActivationEventMock = jest.fn()
+jest.mock('@lucky/shared/services', () => ({
+    getWeeklyRecap: jest.fn(),
+    recordActivationEvent: (...a: unknown[]) => recordActivationEventMock(...a),
+}))
 jest.mock('@lucky/shared/config', () => ({
     ENVIRONMENT_CONFIG: { PLAYER: { CONNECTION_TIMEOUT: 5000 } },
 }))
@@ -138,6 +142,11 @@ describe('recap off button (#2738)', () => {
         expect(interaction.followUp).toHaveBeenCalledWith(
             ephemeral('music.recap.disabled'),
         )
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_disabled',
+            'card',
+        )
     })
 
     it('says so when the recap was already off', async () => {
@@ -149,6 +158,7 @@ describe('recap off button (#2738)', () => {
         expect(interaction.followUp).toHaveBeenCalledWith(
             ephemeral('music.recap.alreadyOff'),
         )
+        expect(recordActivationEventMock).not.toHaveBeenCalled()
     })
 
     it('refuses members without Manage Server and keeps the button', async () => {

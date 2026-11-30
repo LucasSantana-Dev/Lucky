@@ -4,6 +4,10 @@ const disableRecapMock = jest.fn()
 const resolveRecapChannelMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({ infoLog: jest.fn() }))
+const recordActivationEventMock = jest.fn()
+jest.mock('@lucky/shared/services', () => ({
+    recordActivationEvent: (...a: unknown[]) => recordActivationEventMock(...a),
+}))
 jest.mock('../../services/musicManagement/stayConnected', () => ({
     setStayConnected: (...a: unknown[]) => setStayConnectedMock(...a),
 }))
@@ -130,5 +134,10 @@ describe('dashboard settings handlers', () => {
         const result = await handleRecapOff(client, cmd('recap_off'))
         expect(disableRecapMock).toHaveBeenCalledWith('g-1')
         expect(result).toMatchObject({ success: true, data: { wasOn: true } })
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_disabled',
+            'dashboard',
+        )
     })
 })

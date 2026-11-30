@@ -1,5 +1,9 @@
 import { infoLog } from '@lucky/shared/utils'
-import type { MusicCommand, MusicCommandResult } from '@lucky/shared/services'
+import {
+    recordActivationEvent,
+    type MusicCommand,
+    type MusicCommandResult,
+} from '@lucky/shared/services'
 import type { CustomClient } from '../../types'
 import { setStayConnected } from '../../services/musicManagement/stayConnected'
 import { disableRecap, enableRecap } from '../../services/recap/recapStore'
@@ -98,5 +102,8 @@ export async function handleRecapOff(
         message: 'recap: disabled from the dashboard',
         data: { guildId: cmd.guildId, userId: cmd.userId, wasOn },
     })
+    if (wasOn) {
+        void recordActivationEvent(cmd.guildId, 'recap_disabled', 'dashboard')
+    }
     return ok(cmd, { wasOn })
 }

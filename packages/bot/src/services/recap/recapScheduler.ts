@@ -3,8 +3,10 @@ import { AttachmentBuilder, ChannelType, PermissionFlagsBits } from 'discord.js'
 import {
     getWeeklyRecap,
     getYearRecap,
+    recordActivationEvent,
     type RecapPayload,
 } from '@lucky/shared/services'
+import type { ActivationEventKind } from '@lucky/shared/constants'
 import { debugLog, errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import { IntervalScheduler } from '../../utils/general/IntervalScheduler'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
@@ -72,6 +74,22 @@ type RecapOutcome =
     | 'failed'
 
 const CARD_FILE = 'recap.jpg'
+
+/**
+ * The outcomes a guild can see, stored per guild in `activation_events` so
+ * "who got the recap and played again" is one SQL query (Grafana, Negócio,
+ * Retenção). Sentry logs keep the same lines, but only for 30 days and only
+ * as text to be read by hand. Outcomes that post nothing are left out.
+ */
+const OUTCOME_EVENTS: Partial<
+    Record<RecapOutcome, { kind: ActivationEventKind; reason?: string }>
+> = {
+    posted: { kind: 'recap_posted', reason: 'week' },
+    year: { kind: 'recap_posted', reason: 'year' },
+    comeback: { kind: 'recap_comeback_posted' },
+    channel_unusable: { kind: 'recap_disabled', reason: 'channel_unusable' },
+    send_refused: { kind: 'recap_disabled', reason: 'send_refused' },
+}
 
 /**
  * Attach Files is deliberately NOT here: it would make a channel without it
@@ -205,6 +223,11 @@ export class RecapScheduler extends IntervalScheduler {
                     ? 'waiting'
                     : await this.postForGuild(guildId, channelId, boundary)
             outcomes[outcome] = (outcomes[outcome] ?? 0) + 1
+            const event = OUTCOME_EVENTS[outcome]
+            // Never throws: a failed insert only costs the row.
+            if (event) {
+                await recordActivationEvent(guildId, event.kind, event.reason)
+            }
         }
         // The per-guild skips are debug lines, which prod logs drop, so a
         // Sunday with no opted-in guild looked the same as one where every
@@ -339,7 +362,7 @@ export class RecapScheduler extends IntervalScheduler {
                     message: 'recap: comeback refused, opt-in cleared',
                     data: { guildId, channelId },
                 })
-                return 'quiet'
+                return 'send_refused'
             }
             errorLog({
                 message: 'recap: comeback failed',

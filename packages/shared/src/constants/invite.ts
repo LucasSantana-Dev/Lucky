@@ -136,6 +136,11 @@ export const ACTIVATION_EVENT_KINDS = [
     'recap_auto_enabled',
     'first_play_reminder',
     'admin_feedback_prompt',
+    // Recap delivery and opt-out per guild (reason: week/year, or how it
+    // was turned off), read against track_history to see who came back.
+    'recap_posted',
+    'recap_comeback_posted',
+    'recap_disabled',
 ] as const
 
 export type ActivationEventKind = (typeof ACTIVATION_EVENT_KINDS)[number]

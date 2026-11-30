@@ -614,6 +614,40 @@ def produto():
              "tocar ou usar comando a partir do dia 1, 7 e 30 depois da entrada. Vazio = a semana ainda não chegou naquele dia. "
              "Normal: D1 > D7 > D30. D7 abaixo de 10% em várias semanas seguidas é preocupante (a meta do music-first é 15% no dia 8).")
 
+    recap_ev = (
+        "ev AS (SELECT \"guildDiscordId\" AS g, kind, reason, \"occurredAt\" AS t FROM activation_events "
+        "WHERE kind IN ('recap_posted', 'recap_comeback_posted') AND $__timeFilter(\"occurredAt\") "
+        f"AND \"guildDiscordId\" NOT IN {EXCL}), "
+        "r AS (SELECT ev.*, CASE WHEN kind = 'recap_comeback_posted' THEN 'Card de volta' "
+        "WHEN reason = 'year' THEN 'Retrospectiva do ano' ELSE 'Recap da semana' END AS tipo, "
+        "(SELECT min(th.\"playedAt\") FROM track_history th WHERE th.\"guildId\" = ev.g "
+        "AND th.\"playedAt\" > ev.t AND th.\"playedAt\" <= ev.t + interval '7 days') AS voltou, "
+        "(SELECT count(*) FROM track_history th WHERE th.\"guildId\" = ev.g "
+        "AND th.\"playedAt\" > ev.t AND th.\"playedAt\" <= ev.t + interval '7 days') AS faixas, "
+        "(SELECT min(a.\"occurredAt\") FROM activation_events a WHERE a.\"guildDiscordId\" = ev.g "
+        "AND a.kind = 'recap_disabled' AND a.\"occurredAt\" > ev.t AND a.\"occurredAt\" <= ev.t + interval '7 days') AS desligou "
+        "FROM ev) ")
+    b.add("table", "Recap: quem recebeu e voltou (resumo do período)", [sql(
+        f"WITH {recap_ev}"
+        "SELECT tipo AS \"Recebeu\", count(*) AS \"Enviados\", count(*) FILTER (WHERE voltou IS NOT NULL) AS \"Voltaram em 7 dias\", "
+        "round(100.0 * count(*) FILTER (WHERE voltou IS NOT NULL) / nullif(count(*), 0), 1) AS \"Voltaram (%)\", "
+        "count(*) FILTER (WHERE desligou IS NOT NULL) AS \"Desligaram o recap\", "
+        "count(*) FILTER (WHERE t > now() - interval '7 days') AS \"Janela ainda aberta\" "
+        "FROM r GROUP BY 1 ORDER BY 1")], w=24, h=6, no_value="nenhum recap enviado no período",
+        desc="Cada envio do recap (semana ou retrospectiva do ano) e do card de volta, guardado por servidor em activation_events, "
+             "sem os servidores do operador. 'Voltaram' = tocou pelo menos uma faixa nos 7 dias depois do envio (track_history). "
+             "'Desligaram' = o recap foi desligado nos 7 dias depois (botão do card, painel, /recap off ou canal que o bot perdeu). "
+             "Envios dos últimos 7 dias ainda podem virar retorno: veja 'Janela ainda aberta'. "
+             "O histórico começa no deploy desta instrumentação (lote de 30/11/2026); antes disso, só os logs do Sentry.")
+    b.add("table", "Recap: cada envio e o que aconteceu depois", [sql(
+        f"WITH {recap_ev}"
+        "SELECT coalesce(gu.name, r.g) AS \"Servidor\", tipo AS \"Recebeu\", r.t AS \"Enviado em\", "
+        "r.voltou AS \"Voltou a tocar em\", r.faixas AS \"Faixas em 7 dias\", r.desligou AS \"Desligou o recap em\", "
+        "r.g AS \"Id\" FROM r LEFT JOIN guilds gu ON gu.\"discordId\" = r.g ORDER BY r.t DESC")], w=24, h=12,
+        no_value="nenhum recap enviado no período",
+        desc="Um envio por linha, do mais recente ao mais antigo. Voltou a tocar em: a primeira faixa depois do envio, em até 7 dias "
+             "(track_history grava quando a faixa termina). Vazio em 'Voltou' com 'Desligou' preenchido é o sinal de que o recap incomodou.")
+
     b.row("Comandos (filtros Guilda e Comando)")
     b.add("timeseries", "Comandos por dia", [sql(
         "SELECT date_trunc('day', ce.\"occurredAt\") AS time, count(*) FILTER (WHERE ce.outcome = 'ok') AS \"Deram certo\", "
