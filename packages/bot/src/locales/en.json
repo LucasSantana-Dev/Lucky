@@ -578,6 +578,13 @@
             "queueCleared": "🗑️ Queue cleared",
             "autoplayOff": "🤖 Autoplay turned off"
         },
+        "sessionResume": {
+            "button": "Continue where you left off",
+            "resumed": "▶️ Picking your queue back up.",
+            "alreadyPlaying": "Something is already playing here.",
+            "gone": "The old queue is no longer available. Use `/play` to start something new.",
+            "failed": "Couldn't bring the queue back. Try again in a moment, or use `/play`."
+        },
         "restartNotice": {
             "updating": "🔄 A new version of Lucky is rolling out. The music may pause for a few seconds and will come back on its own.",
             "back": "✅ Lucky is updated and the music is back."

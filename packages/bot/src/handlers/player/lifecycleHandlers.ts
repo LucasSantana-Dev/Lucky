@@ -23,6 +23,7 @@ import { isReplenishSuppressed } from '../../services/musicManagement/replenishS
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import { sessionRestoreTotal } from '../../utils/monitoring/prometheus'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
+import { offerSessionResume } from './sessionResume'
 import { collaborativePlaylistService } from '../../services/musicRecommendation/collaborativePlaylist'
 
 export const setupVoiceKickDetection = (client: Client): void => {
@@ -359,7 +360,11 @@ export const setupLifecycleHandlers = (player: {
         infoLog({ message: `Channel is empty in ${queue.guild.name}` })
         await voiceStatus.clearStatus(queue)
         if (!musicWatchdogService.isIntentionalStop(queue.guild.id)) {
-            await musicSessionSnapshotService.saveSnapshot(queue)
+            const snapshot =
+                await musicSessionSnapshotService.saveSnapshot(queue)
+            // saveSnapshot returns null when there was nothing to save, so a
+            // snapshot here always holds at least one track.
+            if (snapshot) await offerSessionResume(queue)
         }
         musicWatchdogService.clear(queue.guild.id)
     })
