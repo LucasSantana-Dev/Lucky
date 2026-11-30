@@ -29,16 +29,11 @@ posted.
 
 Both use `UPDATES_FOLLOW_URL` in `packages/shared/src/constants/support.ts`.
 
-## One-time setup in Discord (server owner)
+## Discord setup (done 2026-11-30)
 
-Publishing only works in an **Announcement** channel, and that channel type
-needs **Community** on.
+- Community is on (rules in `📌-start-here`, Discord notices in `🔒-staff`).
+- `📣-announcements` is an Announcement channel, so posts can be published.
+- `UPDATES_FOLLOW_URL` is a permanent invite to that channel.
 
-1. Server Settings, Enable Community (if it is off), follow the steps.
-2. Right click `📣-announcements`, Edit Channel, Overview, turn on
-   **Announcement Channel**, save.
-3. Optional: Invite People on that channel, Never expire, No limit, and put
-   the link in `UPDATES_FOLLOW_URL` so the button lands right on it.
-
-While the channel is plain text the bot still posts, logs a warning, and
-followers receive nothing.
+If the channel ever goes back to plain text, the bot still posts, logs a
+warning, and followers receive nothing.
