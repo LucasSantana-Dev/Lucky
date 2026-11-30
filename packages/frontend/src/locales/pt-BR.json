@@ -1240,7 +1240,29 @@
         "djTitle": "Quem mais pediu",
         "djHint": "Músicas que os membros pediram. O que o autoplay escolheu não conta.",
         "djEmpty": "Ninguém pediu música ainda nesta semana.",
-        "unknownMember": "Um membro"
+        "unknownMember": "Um membro",
+        "controls": {
+            "stayToggle": "Ligar ou desligar o modo 24/7",
+            "stayOnHint": "O Lucky fica no canal de voz quando a fila acaba ou todo mundo sai. Vale na hora, até para a fila que está tocando.",
+            "stayOffHint": "O Lucky sai do canal de voz quando a fila acaba ou o canal esvazia. Ligue para ele ficar no canal.",
+            "stayIdleHint": "O 24/7 sozinho não entra no canal: toque algo com /play ou pelo player para o Lucky entrar e ficar.",
+            "stayTurnedOn": "Modo 24/7 ligado",
+            "stayTurnedOff": "Modo 24/7 desligado",
+            "recapChannel": "Canal do resumo semanal",
+            "recapPick": "Escolha um canal",
+            "recapTurnOn": "Ligar resumo",
+            "recapTurnOff": "Desligar",
+            "recapTurnedOn": "Resumo semanal ligado. O primeiro sai no próximo domingo.",
+            "recapTurnedOff": "Resumo semanal desligado",
+            "recapMoved": "Canal do resumo trocado",
+            "recapOffHint": "Todo domingo sai um resumo da semana. Escolha o canal e ligue.",
+            "recapOnHint": "Troque o canal acima quando quiser. Para ver uma prévia, use /recap preview no Discord.",
+            "recapNoPermission": "O Lucky não tem permissão para enviar mensagens nesse canal. Libere ver o canal, enviar mensagens e inserir links, ou escolha outro.",
+            "recapBadChannel": "Esse canal não serve para o resumo. Escolha um canal de texto.",
+            "noAccess": "Você precisa poder gerenciar as configurações do servidor para mudar isso.",
+            "botAway": "O Lucky não respondeu agora. Tente de novo em instantes.",
+            "failed": "Não deu para salvar. Tente de novo."
+        }
     },
     "ui": {
         "music": {

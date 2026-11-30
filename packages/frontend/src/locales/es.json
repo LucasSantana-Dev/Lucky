@@ -1240,7 +1240,29 @@
         "djTitle": "Quién puso más canciones",
         "djHint": "Canciones que pidieron los miembros. Lo que elige el autoplay no cuenta.",
         "djEmpty": "Nadie puso una canción en la cola esta semana.",
-        "unknownMember": "Un miembro"
+        "unknownMember": "Un miembro",
+        "controls": {
+            "stayToggle": "Activar o desactivar el modo 24/7",
+            "stayOnHint": "Lucky se queda en el canal de voz cuando la cola termina o todos se van. Se aplica al instante, incluso a la cola que está sonando.",
+            "stayOffHint": "Lucky sale del canal de voz cuando la cola termina o el canal se vacía. Actívalo para que se quede en la llamada.",
+            "stayIdleHint": "El 24/7 por sí solo no entra al canal: pon algo con /play o desde el reproductor para que Lucky entre y se quede.",
+            "stayTurnedOn": "Modo 24/7 activado",
+            "stayTurnedOff": "Modo 24/7 desactivado",
+            "recapChannel": "Canal del resumen semanal",
+            "recapPick": "Elige un canal",
+            "recapTurnOn": "Activar resumen",
+            "recapTurnOff": "Desactivar",
+            "recapTurnedOn": "Resumen semanal activado. El primero sale el próximo domingo.",
+            "recapTurnedOff": "Resumen semanal desactivado",
+            "recapMoved": "Canal del resumen cambiado",
+            "recapOffHint": "Cada domingo sale un resumen de la semana. Elige el canal y actívalo.",
+            "recapOnHint": "Cambia el canal arriba cuando quieras. Para ver una vista previa, usa /recap preview en Discord.",
+            "recapNoPermission": "Lucky no puede publicar en ese canal. Permítele ver el canal, enviar mensajes e insertar enlaces, o elige otro.",
+            "recapBadChannel": "Ese canal no sirve para el resumen. Elige un canal de texto.",
+            "noAccess": "Necesitas poder gestionar la configuración del servidor para cambiar esto.",
+            "botAway": "Lucky no respondió ahora. Inténtalo de nuevo en un momento.",
+            "failed": "No se pudo guardar. Inténtalo de nuevo."
+        }
     },
     "ui": {
         "music": {

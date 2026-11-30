@@ -5,9 +5,14 @@ import ServerWeekPage from './ServerWeek'
 import { api, type GuildRecap } from '@/services/api'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import type { Guild } from '@/types'
+import { toast } from 'sonner'
+import { ApiError } from '@/services/ApiError'
 
 vi.mock('@/services/api')
 vi.mock('@/hooks/useGuildSelection')
+vi.mock('sonner', () => ({
+    toast: { success: vi.fn(), error: vi.fn() },
+}))
 
 const guild: Guild = {
     id: '987654321',
@@ -222,5 +227,117 @@ describe('ServerWeekPage', () => {
         renderPage()
         expect(screen.getByText('No server selected')).toBeInTheDocument()
         expect(api.recap.get).not.toHaveBeenCalled()
+    })
+    describe('controls for members who manage the server', () => {
+        const manager: Guild = {
+            ...guild,
+            effectiveAccess: {
+                overview: 'manage',
+                settings: 'manage',
+                moderation: 'manage',
+                automation: 'manage',
+                music: 'manage',
+                integrations: 'manage',
+            },
+        }
+
+        beforeEach(() => {
+            vi.mocked(useGuildSelection).mockReturnValue({
+                guilds: [manager],
+                selectedGuild: manager,
+                selectGuild: vi.fn(),
+            })
+        })
+
+        test('turns 24/7 off from the page and the queue follows', async () => {
+            mockRecap(baseRecap)
+            vi.mocked(api.recap.setStayConnected).mockResolvedValue({
+                data: { stayConnected: false, liveQueue: true, playing: true },
+            } as never)
+            renderPage()
+            const toggle = await screen.findByRole('switch', {
+                name: 'Turn 24/7 mode on or off',
+            })
+            expect(toggle).toHaveAttribute('aria-checked', 'true')
+            fireEvent.click(toggle)
+            await waitFor(() =>
+                expect(toggle).toHaveAttribute('aria-checked', 'false'),
+            )
+            expect(api.recap.setStayConnected).toHaveBeenCalledWith(
+                '987654321',
+                false,
+            )
+            expect(toast.success).toHaveBeenCalledWith('24/7 mode off')
+            expect(screen.queryByText(/\/247 enabled/)).not.toBeInTheDocument()
+        })
+
+        test('says how to start when 24/7 goes on with nothing playing', async () => {
+            mockRecap({ ...baseRecap, stayConnected: false })
+            vi.mocked(api.recap.setStayConnected).mockResolvedValue({
+                data: { stayConnected: true, liveQueue: false, playing: false },
+            } as never)
+            renderPage()
+            fireEvent.click(await screen.findByRole('switch'))
+            expect(
+                await screen.findByText(/24\/7 alone does not join a channel/),
+            ).toBeInTheDocument()
+        })
+
+        test('keeps 24/7 as it was when the bot does not answer', async () => {
+            mockRecap(baseRecap)
+            vi.mocked(api.recap.setStayConnected).mockRejectedValue(
+                new ApiError(503, 'Bot unavailable'),
+            )
+            renderPage()
+            const toggle = await screen.findByRole('switch')
+            fireEvent.click(toggle)
+            await waitFor(() =>
+                expect(toast.error).toHaveBeenCalledWith(
+                    "Lucky didn't answer just now. Try again in a moment.",
+                ),
+            )
+            expect(toggle).toHaveAttribute('aria-checked', 'true')
+        })
+
+        test('turns the recap off and reloads the page', async () => {
+            mockRecap(baseRecap)
+            vi.mocked(api.recap.disable).mockResolvedValue({
+                data: { wasOn: true },
+            } as never)
+            renderPage()
+            fireEvent.click(
+                await screen.findByRole('button', { name: 'Turn off' }),
+            )
+            await waitFor(() =>
+                expect(api.recap.disable).toHaveBeenCalledWith('987654321'),
+            )
+            await waitFor(() => expect(api.recap.get).toHaveBeenCalledTimes(2))
+            expect(toast.success).toHaveBeenCalledWith('Weekly recap off')
+        })
+
+        test('needs a channel before the recap can go on', async () => {
+            mockRecap({ ...baseRecap, channelId: null, nextPostAt: null })
+            renderPage()
+            expect(
+                await screen.findByRole('button', { name: 'Turn recap on' }),
+            ).toBeDisabled()
+            expect(
+                screen.getByText(/Pick a channel and turn it on/),
+            ).toBeInTheDocument()
+        })
+
+        test('falls back to the commands when the channel list is not allowed', async () => {
+            mockRecap({ ...baseRecap, channelId: null, nextPostAt: null })
+            vi.mocked(api.guilds.getChannels).mockRejectedValue(
+                new Error('403'),
+            )
+            renderPage()
+            expect(
+                await screen.findByText(/\/recap channel/),
+            ).toBeInTheDocument()
+            expect(
+                screen.queryByRole('button', { name: 'Turn recap on' }),
+            ).not.toBeInTheDocument()
+        })
     })
 })

@@ -1240,7 +1240,29 @@
         "djTitle": "Who queued the most",
         "djHint": "Songs members asked for. Autoplay picks don't count.",
         "djEmpty": "Nobody queued a song yet this week.",
-        "unknownMember": "A member"
+        "unknownMember": "A member",
+        "controls": {
+            "stayToggle": "Turn 24/7 mode on or off",
+            "stayOnHint": "Lucky stays in the voice channel when the queue ends or everyone leaves. It applies right away, even to the queue playing now.",
+            "stayOffHint": "Lucky leaves the voice channel when the queue ends or the channel empties. Turn it on to keep Lucky in the call.",
+            "stayIdleHint": "24/7 alone does not join a channel: play something with /play or from the player so Lucky joins and stays.",
+            "stayTurnedOn": "24/7 mode on",
+            "stayTurnedOff": "24/7 mode off",
+            "recapChannel": "Weekly recap channel",
+            "recapPick": "Pick a channel",
+            "recapTurnOn": "Turn recap on",
+            "recapTurnOff": "Turn off",
+            "recapTurnedOn": "Weekly recap on. The first one posts next Sunday.",
+            "recapTurnedOff": "Weekly recap off",
+            "recapMoved": "Recap channel changed",
+            "recapOffHint": "Every Sunday a recap of the week goes out. Pick a channel and turn it on.",
+            "recapOnHint": "Change the channel above any time. For a preview, use /recap preview in Discord.",
+            "recapNoPermission": "Lucky can't post in that channel. Allow it to view the channel, send messages and embed links, or pick another one.",
+            "recapBadChannel": "That channel can't take the recap. Pick a text channel.",
+            "noAccess": "You need to manage the server's settings to change this.",
+            "botAway": "Lucky didn't answer just now. Try again in a moment.",
+            "failed": "Couldn't save. Try again."
+        }
     },
     "ui": {
         "music": {
