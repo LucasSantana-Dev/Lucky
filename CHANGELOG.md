@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.92.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.91.0...v2.92.0) (2026-11-30)
+
+
+### Features
+
+* **bot:** product updates channel that other servers can follow ([#3472](https://github.com/LucasSantana-Dev/Lucky/issues/3472)) ([4455b4b](https://github.com/LucasSantana-Dev/Lucky/commit/4455b4be32403741b739216b010e43aaaa7b6204))
+* **recap:** one-week news line pointing to the new dashboard ([#3471](https://github.com/LucasSantana-Dev/Lucky/issues/3471)) ([7df1255](https://github.com/LucasSantana-Dev/Lucky/commit/7df1255f49bfae8b0f3d939bbb3e4f50b109c543))
+* **support:** follow updates button lands on the announcements channel ([#3474](https://github.com/LucasSantana-Dev/Lucky/issues/3474)) ([f0be6ff](https://github.com/LucasSantana-Dev/Lucky/commit/f0be6ff7708944fd5ded4ac351b5496e73585213))
+
+
+### Bug Fixes
+
+* **bot:** redraw an old now-playing panel without repeating Loop and Shuffle ([#3476](https://github.com/LucasSantana-Dev/Lucky/issues/3476)) ([2cbbf56](https://github.com/LucasSantana-Dev/Lucky/commit/2cbbf569450c10f98b95712fa03d6b24a01b8509))
+* **dashboard:** import a playlist with nothing playing and show refused commands as errors ([#3475](https://github.com/LucasSantana-Dev/Lucky/issues/3475)) ([2bd5cbf](https://github.com/LucasSantana-Dev/Lucky/commit/2bd5cbf922eb56a29eb8b0b7d7eca2f1838c8be5))
+
 ## [2.91.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.90.0...v2.91.0) (2026-11-30)
 
 
