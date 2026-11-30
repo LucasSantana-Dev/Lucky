@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.95.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.94.0...v2.95.0) (2026-11-30)
+
+
+### Features
+
+* **autoplay:** search the call's taste artists when the seed runs short ([#3495](https://github.com/LucasSantana-Dev/Lucky/issues/3495)) ([25615c8](https://github.com/LucasSantana-Dev/Lucky/commit/25615c8404a85177f220f05179da7611e8ad906d))
+* **dashboard:** open the overview on music, moderation below ([#3493](https://github.com/LucasSantana-Dev/Lucky/issues/3493)) ([6d52bcb](https://github.com/LucasSantana-Dev/Lucky/commit/6d52bcb30069435d4c5b92d9f48148e0a66a4851))
+* **player:** offer to continue the queue after everyone leaves the channel ([#3492](https://github.com/LucasSantana-Dev/Lucky/issues/3492)) ([916d0ed](https://github.com/LucasSantana-Dev/Lucky/commit/916d0ed04a7a3b33a94ae0f1ddeb208d3a352b22))
+* **player:** tell listeners when a new version is rolling out ([#3488](https://github.com/LucasSantana-Dev/Lucky/issues/3488)) ([da14045](https://github.com/LucasSantana-Dev/Lucky/commit/da1404519b3944dbefc719f56dd2b995223e32be))
+* **play:** suggest songs while typing the /play query ([#3490](https://github.com/LucasSantana-Dev/Lucky/issues/3490)) ([57d23a1](https://github.com/LucasSantana-Dev/Lucky/commit/57d23a18fff667874eb0628eb65ae246de142d29))
+* **taste:** /taste command to see and tune music taste from Discord ([#3497](https://github.com/LucasSantana-Dev/Lucky/issues/3497)) ([e3b9d5f](https://github.com/LucasSantana-Dev/Lucky/commit/e3b9d5f0322a23ace903a3bdb0d860784890c3d6))
+* **taste:** offer More of / Less of the artist after a thumbs vote ([#3498](https://github.com/LucasSantana-Dev/Lucky/issues/3498)) ([5dd7ecb](https://github.com/LucasSantana-Dev/Lucky/commit/5dd7ecb7405242ea27e82030dd9afafb3049dc53))
+
+
+### Bug Fixes
+
+* **dashboard:** keep the live player connected instead of looping on 429 ([#3491](https://github.com/LucasSantana-Dev/Lucky/issues/3491)) ([6d89be9](https://github.com/LucasSantana-Dev/Lucky/commit/6d89be9ce06f7dafba0bb71d939c12c35af1d3a2))
+* **dashboard:** retry artist suggestions before showing an error ([#3494](https://github.com/LucasSantana-Dev/Lucky/issues/3494)) ([90a3180](https://github.com/LucasSantana-Dev/Lucky/commit/90a3180d36161facbe3c5c5830bdbb927832e9f0))
+* **spotify:** one gate for every Spotify call in the bot and the backend ([#3496](https://github.com/LucasSantana-Dev/Lucky/issues/3496)) ([f191e1e](https://github.com/LucasSantana-Dev/Lucky/commit/f191e1ee9efa9221d9a251e9654eb86065a57433))
+
 ## [2.94.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.93.0...v2.94.0) (2026-11-30)
 
 
