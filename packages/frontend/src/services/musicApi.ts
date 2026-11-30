@@ -11,10 +11,17 @@ export function createMusicApi(apiClient: AxiosInstance) {
             }),
         getState: (guildId: string) =>
             apiClient.get<QueueState>(`/guilds/${guildId}/music/state`),
-        play: (guildId: string, query: string, voiceChannelId?: string) =>
+        play: (
+            guildId: string,
+            query: string,
+            voiceChannelId?: string,
+            now = false,
+        ) =>
             apiClient.post<MusicCommandResult>(
                 `/guilds/${guildId}/music/play`,
-                { query, voiceChannelId },
+                now
+                    ? { query, voiceChannelId, now: true }
+                    : { query, voiceChannelId },
             ),
         pause: (guildId: string) =>
             apiClient.post<MusicCommandResult>(

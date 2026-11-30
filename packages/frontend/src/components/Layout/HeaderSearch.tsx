@@ -9,7 +9,8 @@ import type { TrackSuggestion } from '@/types'
 /**
  * Search field in the dashboard header. Sends the query to the player page,
  * which fills its search box with it so one click queues the song. Picking
- * one of the songs offered while typing queues it right away.
+ * one of the songs offered while typing queues it right away; its play
+ * button (or Shift+Enter) plays it now, skipping the current song.
  */
 export default function HeaderSearch() {
     const { t } = useTranslation()
@@ -17,8 +18,10 @@ export default function HeaderSearch() {
     const [query, setQuery] = useState('')
 
     const onPick = useCallback(
-        (track: TrackSuggestion) => {
-            navigate(`/music?q=${encodeURIComponent(track.url)}&play=1`)
+        (track: TrackSuggestion, now: boolean) => {
+            navigate(
+                `/music?q=${encodeURIComponent(track.url)}&play=${now ? 'now' : '1'}`,
+            )
             setQuery('')
         },
         [navigate],

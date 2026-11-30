@@ -104,6 +104,38 @@ describe('Music Playback Routes', () => {
             )
         })
 
+        test('passes now:true through to the bot', async () => {
+            authed()
+            mockSendCommand.mockResolvedValue({ success: true })
+
+            await request(app)
+                .post(`/api/guilds/${GUILD_ID}/music/play`)
+                .set('Cookie', SESSION_COOKIE)
+                .send({ query: 'bohemian rhapsody', now: true })
+                .expect(200)
+
+            expect(mockSendCommand).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ now: true }),
+                }),
+            )
+        })
+
+        test('leaves now out of a plain play', async () => {
+            authed()
+            mockSendCommand.mockResolvedValue({ success: true })
+
+            await request(app)
+                .post(`/api/guilds/${GUILD_ID}/music/play`)
+                .set('Cookie', SESSION_COOKIE)
+                .send({ query: 'bohemian rhapsody', now: false })
+                .expect(200)
+
+            const cmd = mockSendCommand.mock.calls.at(-1)?.[0] as
+                { data?: Record<string, unknown> } | undefined
+            expect(cmd?.data).not.toHaveProperty('now')
+        })
+
         test('returns 403 for a user without music access to this guild (IDOR regression, #2243)', async () => {
             authed()
             const mockGuildAccessService = guildAccessService as jest.Mocked<

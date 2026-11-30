@@ -10,7 +10,8 @@ import { useTrackCombobox } from '@/hooks/useTrackCombobox'
 import type { TrackSuggestion } from '@/types'
 
 interface SearchBarProps {
-    onPlay: (query: string) => Promise<void>
+    /** `now` skips what is playing instead of queueing. */
+    onPlay: (query: string, now?: boolean) => Promise<void>
     disabled?: boolean
     /** Prefilled from the header search (?q=), focused so Enter queues it. */
     initialQuery?: string
@@ -19,6 +20,8 @@ interface SearchBarProps {
      * from the header suggestions (?play=1). Called once it was sent.
      */
     autoPlay?: boolean
+    /** With autoPlay, play it right away instead (?play=now). */
+    autoPlayNow?: boolean
     onAutoPlayed?: () => void
 }
 
@@ -27,6 +30,7 @@ export default memo(function SearchBar({
     disabled = false,
     initialQuery = '',
     autoPlay = false,
+    autoPlayNow = false,
     onAutoPlayed,
 }: SearchBarProps) {
     const { t } = useTranslation()
@@ -34,15 +38,20 @@ export default memo(function SearchBar({
     const [isSearching, setIsSearching] = useState(false)
 
     const play = useCallback(
-        async (playQuery: string, label?: string) => {
+        async (playQuery: string, label?: string, now = false) => {
             if (!playQuery.trim() || disabled) return
             setIsSearching(true)
             try {
-                await onPlay(playQuery.trim())
+                if (now) await onPlay(playQuery.trim(), true)
+                else await onPlay(playQuery.trim())
                 toast.success(
-                    label
-                        ? t('trackSuggestions.queued', { title: label })
-                        : t('ui.music.trackAdded'),
+                    now
+                        ? label
+                            ? t('trackSuggestions.playingNow', { title: label })
+                            : t('trackSuggestions.playingNowPlain')
+                        : label
+                          ? t('trackSuggestions.queued', { title: label })
+                          : t('ui.music.trackAdded'),
                 )
                 setQuery('')
             } catch {
@@ -55,9 +64,9 @@ export default memo(function SearchBar({
     )
 
     const onPick = useCallback(
-        (track: TrackSuggestion) => {
+        (track: TrackSuggestion, now: boolean) => {
             setQuery(`${track.title} ${track.artist}`)
-            void play(track.url, `${track.title}, ${track.artist}`)
+            void play(track.url, `${track.title}, ${track.artist}`, now)
         },
         [play],
     )
@@ -72,8 +81,10 @@ export default memo(function SearchBar({
     useEffect(() => {
         if (!autoPlay || disabled || autoPlayed.current || !initialQuery) return
         autoPlayed.current = true
-        void play(initialQuery).finally(() => onAutoPlayed?.())
-    }, [autoPlay, disabled, initialQuery, play, onAutoPlayed])
+        void play(initialQuery, undefined, autoPlayNow).finally(() =>
+            onAutoPlayed?.(),
+        )
+    }, [autoPlay, autoPlayNow, disabled, initialQuery, play, onAutoPlayed])
 
     return (
         <Card className='p-4 sm:p-6'>

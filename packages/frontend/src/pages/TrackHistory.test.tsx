@@ -176,6 +176,43 @@ describe('TrackHistoryPage', () => {
         expect(screen.getAllByText('3:32').length).toBeGreaterThanOrEqual(1)
     })
 
+    test('shows artist photos in the top artists ranking', async () => {
+        mockGuildSelection(mockGuild)
+        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
+            data: { history: mockHistory },
+        } as any)
+        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
+            data: { stats: mockStats },
+        } as any)
+        vi.mocked(api.artists.getPhotos).mockResolvedValue({
+            data: {
+                photos: [
+                    { name: 'Queen', imageUrl: 'https://i.scdn.co/queen.jpg' },
+                    { name: 'Rick Astley', imageUrl: null },
+                ],
+            },
+        } as any)
+
+        renderPage()
+
+        await waitFor(() => {
+            expect(
+                document.querySelector(
+                    'img[src="https://i.scdn.co/queen.jpg"]',
+                ),
+            ).not.toBeNull()
+        })
+        expect(api.artists.getPhotos).toHaveBeenCalledWith([
+            'Queen',
+            'Rick Astley',
+        ])
+        expect(
+            screen
+                .getAllByTestId('artist-avatar-fallback')
+                .some((el) => el.textContent === 'RA'),
+        ).toBe(true)
+    })
+
     test('renders exactly one h1', async () => {
         mockGuildSelection(mockGuild)
         vi.mocked(api.trackHistory.getHistory).mockResolvedValue({

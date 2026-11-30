@@ -1188,7 +1188,11 @@
     "trackSuggestions": {
         "label": "Suggested songs",
         "loading": "Searching…",
-        "queued": "Added to queue: {{title}}"
+        "queued": "Added to queue: {{title}}",
+        "playNowLabel": "Play now: {{title}}",
+        "playNowHint": "Play now, skipping the current song (Shift+Enter)",
+        "playingNow": "Now playing: {{title}}",
+        "playingNowPlain": "Now playing"
     },
     "serverWeek": {
         "noServerSelected": "No server selected",

@@ -344,6 +344,70 @@ describe('Artists Routes', () => {
         })
     })
 
+    describe('GET /api/artists/photos', () => {
+        const photosHandler = () => {
+            setupArtistsRoutes(mockApp)
+            return getRouteHandler(jest.mocked(mockApp.get), 4)
+        }
+
+        test('returns the Spotify photo per ranking name, cleaning YouTube suffixes', async () => {
+            jest.mocked(searchSpotifyArtists).mockImplementation(
+                async (_t: string, query: string) =>
+                    query === 'Drake' ? [mockArtist] : [],
+            )
+            const req = createMockRequest({
+                user: { id: 'discord-123' },
+                query: { name: ['Drake - Topic', 'Nobody Known'] },
+            }) as any
+            const res = createMockResponse()
+
+            await photosHandler()(req, res, createMockNext())
+
+            expect(jest.mocked(searchSpotifyArtists)).toHaveBeenCalledWith(
+                'client-token',
+                'Drake',
+                5,
+            )
+            expect(res.json).toHaveBeenCalledWith({
+                photos: [
+                    { name: 'Drake - Topic', imageUrl: mockArtist.imageUrl },
+                    { name: 'Nobody Known', imageUrl: null },
+                ],
+            })
+        })
+
+        test('accepts a single name and answers null photos without Spotify', async () => {
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(false)
+            const req = createMockRequest({
+                user: { id: 'discord-123' },
+                query: { name: 'Drake' },
+            }) as any
+            const res = createMockResponse()
+
+            await photosHandler()(req, res, createMockNext())
+
+            expect(jest.mocked(searchSpotifyArtists)).not.toHaveBeenCalled()
+            expect(res.json).toHaveBeenCalledWith({
+                photos: [{ name: 'Drake', imageUrl: null }],
+            })
+        })
+
+        test('answers null photos when the Spotify token fails', async () => {
+            jest.mocked(getSpotifyClientToken).mockResolvedValue(null as never)
+            const req = createMockRequest({
+                user: { id: 'discord-123' },
+                query: { name: ['Drake', 'Drake', ' '] },
+            }) as any
+            const res = createMockResponse()
+
+            await photosHandler()(req, res, createMockNext())
+
+            expect(res.json).toHaveBeenCalledWith({
+                photos: [{ name: 'Drake', imageUrl: null }],
+            })
+        })
+    })
+
     describe('GET /api/artists/:artistId/related', () => {
         test('should fetch related artists', async () => {
             const req = createMockRequest({

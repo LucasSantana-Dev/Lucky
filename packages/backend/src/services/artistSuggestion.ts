@@ -40,6 +40,11 @@ export interface ArtistSuggestionServiceConfig {
     lookupBudgetMs?: number
 }
 
+export interface ArtistPhoto {
+    name: string
+    imageUrl: string | null
+}
+
 const DEFAULT_CONFIG: Required<ArtistSuggestionServiceConfig> = {
     maxSuggestions: 150,
     fallbackCacheTtlSeconds: 60 * 60, // 1 hour
@@ -911,6 +916,38 @@ export class ArtistSuggestionService {
             throw AppError.serviceUnavailable(
                 'Artist suggestions temporarily unavailable',
             )
+        }
+    }
+
+    /**
+     * Spotify photos for the names in a ranking (history authors such as
+     * "Taylor Swift - Topic" are cleaned first). Always answers: a name with
+     * no match, no Spotify setup or a slow lookup gets imageUrl null, and the
+     * page shows initials instead. Reuses the 24h name cache, so a ranking
+     * reloaded during the day costs no Spotify search.
+     */
+    async handleGetArtistPhotos(
+        names: readonly string[],
+    ): Promise<ArtistPhoto[]> {
+        const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))]
+        const empty = unique.map((name) => ({ name, imageUrl: null }))
+        if (unique.length === 0 || !isSpotifyAuthConfigured()) return empty
+        const lookups = unique.map(
+            (name) => primaryArtistFromAuthor(name) || name,
+        )
+        try {
+            const found = await withTimeout(
+                this.resolveArtists(lookups),
+                this.tierTimeoutMs,
+                'ranking:photos',
+            )
+            return unique.map((name, i) => ({
+                name,
+                imageUrl: found[i]?.imageUrl ?? null,
+            }))
+        } catch (error) {
+            warnLog({ message: 'Ranking artist photos timed out', error })
+            return empty
         }
     }
 

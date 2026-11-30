@@ -24,11 +24,9 @@ vi.mock('@/services/api', () => ({
 }))
 
 describe('useMusicCommands', () => {
-    const sendCommand = vi.fn(
-        async (action: () => Promise<unknown>) => {
-            await action()
-        },
-    )
+    const sendCommand = vi.fn(async (action: () => Promise<unknown>) => {
+        await action()
+    })
     const tracks = [
         { id: '1', title: 'A' },
         { id: '2', title: 'B' },
@@ -84,7 +82,12 @@ describe('useMusicCommands', () => {
             await result.current.importPlaylist('https://playlist', 'vc-1')
         })
 
-        expect(api.music.play).toHaveBeenCalledWith('guild-1', 'hello', 'vc-1')
+        expect(api.music.play).toHaveBeenCalledWith(
+            'guild-1',
+            'hello',
+            'vc-1',
+            false,
+        )
         expect(api.music.pause).toHaveBeenCalledWith('guild-1')
         expect(api.music.resume).toHaveBeenCalledWith('guild-1')
         expect(api.music.skip).toHaveBeenCalledWith('guild-1')
