@@ -459,7 +459,10 @@ describe('PreferredArtistsPage', () => {
             fireEvent.click(beatlesBtn!)
         })
         await waitFor(() => {
-            expect(mockGetRelated).toHaveBeenCalledWith('artist-1')
+            expect(mockGetRelated).toHaveBeenCalledWith(
+                'artist-1',
+                'The Beatles',
+            )
         })
         await waitFor(() => {
             expect(screen.getByText('Led Zeppelin')).toBeInTheDocument()
@@ -471,6 +474,49 @@ describe('PreferredArtistsPage', () => {
                 b.textContent?.includes('Led Zeppelin'),
             )
             expect(ledZeppIndex).toBeGreaterThan(beatlesIndex)
+        })
+    })
+
+    test('liking an artist opens its similar artists right after it', async () => {
+        vi.mocked(useGuildSelection).mockReturnValue({
+            selectedGuild: mockGuild,
+        } as any)
+        mockGetSuggestions.mockResolvedValue({
+            data: { artists: [mockArtist] },
+        })
+        mockGetRelated.mockResolvedValue({
+            data: {
+                artists: [
+                    {
+                        id: 'related-1',
+                        name: 'Led Zeppelin',
+                        imageUrl: null,
+                        popularity: 75,
+                        genres: ['rock'],
+                    },
+                ],
+            },
+        })
+        renderPage()
+        await waitFor(() => {
+            expect(screen.getByText('The Beatles')).toBeInTheDocument()
+        })
+        const tile = screen
+            .getAllByRole('button')
+            .find((b) => b.textContent?.includes('The Beatles'))!
+        await act(async () => {
+            fireEvent.mouseEnter(tile)
+        })
+        await act(async () => {
+            fireEvent.click(screen.getAllByLabelText('Prefer')[0]!)
+        })
+
+        await waitFor(() => {
+            expect(mockGetRelated).toHaveBeenCalledWith(
+                'artist-1',
+                'The Beatles',
+            )
+            expect(screen.getByText('Led Zeppelin')).toBeInTheDocument()
         })
     })
 

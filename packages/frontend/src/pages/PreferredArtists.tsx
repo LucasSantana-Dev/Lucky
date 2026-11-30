@@ -353,7 +353,7 @@ export default function PreferredArtistsPage() {
 
             setLoadingId(artist.id)
             try {
-                const res = await api.artists.getRelated(artist.id)
+                const res = await api.artists.getRelated(artist.id, artist.name)
 
                 const existingKeys = new Set<string>()
                 for (const a of feedArtists) {
@@ -657,12 +657,27 @@ export default function PreferredArtistsPage() {
                                                     onClick={() =>
                                                         expandArtist(artist)
                                                     }
-                                                    onPrefer={() =>
+                                                    onPrefer={() => {
+                                                        // Liking an artist opens
+                                                        // its similar artists right
+                                                        // after it, so the grid grows
+                                                        // with what you like.
+                                                        const liking =
+                                                            pref !== 'prefer'
                                                         togglePreference(
                                                             artist,
                                                             'prefer',
                                                         )
-                                                    }
+                                                        if (
+                                                            liking &&
+                                                            !isExpanded &&
+                                                            !isLoading
+                                                        ) {
+                                                            void expandArtist(
+                                                                artist,
+                                                            )
+                                                        }
+                                                    }}
                                                     onBlock={() =>
                                                         togglePreference(
                                                             artist,

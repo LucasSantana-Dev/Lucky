@@ -25,6 +25,7 @@ jest.mock('@lucky/shared/utils', () => {
         getPrismaClient: jest.fn(),
         searchSpotifyArtists: jest.fn(),
         getSpotifyRelatedArtists: jest.fn(),
+        getSimilarArtistsByName: jest.fn(),
         errorLog: jest.fn(),
         warnLog: jest.fn(),
         debugLog: jest.fn(),
@@ -269,6 +270,78 @@ describe('ArtistSuggestionService', () => {
         })
     })
 
+    describe('speed', () => {
+        const setup = () => {
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
+            mockPrisma.userArtistPreference.findMany.mockResolvedValue([])
+            jest.mocked(
+                spotifyLinkService.getValidAccessToken,
+            ).mockResolvedValue(null)
+            mockPrisma.trackHistory = {
+                groupBy: jest.fn(async () => [
+                    { author: 'Slowpoke Band', _count: { _all: 5 } },
+                ]),
+            }
+        }
+
+        test('does not wait on a slow Spotify lookup, and shows it next load', async () => {
+            setup()
+            const fast = new ArtistSuggestionService({
+                maxSuggestions: 10,
+                lookupBudgetMs: 20,
+            })
+            const { searchSpotifyArtists } = await import('@lucky/shared/utils')
+            let release: () => void = () => {}
+            const gate = new Promise<void>((r) => {
+                release = r
+            })
+            jest.mocked(searchSpotifyArtists).mockImplementation(
+                async (_t, query) => {
+                    if (query === 'Slowpoke Band') await gate
+                    return [{ ...mockSpotifyArtist, id: query, name: query }]
+                },
+            )
+
+            try {
+                const started = Date.now()
+                const first = await fast.getSuggestions('user_123', 'guild_1')
+                expect(Date.now() - started).toBeLessThan(1000)
+                expect(first.map((a) => a.name)).not.toContain('Slowpoke Band')
+
+                release()
+                await new Promise((r) => setImmediate(r))
+
+                const second = await fast.getSuggestions('user_123', 'guild_1')
+                expect(second[0]?.name).toBe('Slowpoke Band')
+                // The history ranking was read once for both loads.
+                expect(mockPrisma.trackHistory.groupBy).toHaveBeenCalledTimes(2)
+            } finally {
+                jest.mocked(searchSpotifyArtists).mockReset()
+            }
+        })
+
+        test('reads only this server when counting own requests', async () => {
+            setup()
+            const { searchSpotifyArtists } = await import('@lucky/shared/utils')
+            jest.mocked(searchSpotifyArtists).mockResolvedValue([])
+            try {
+                await service.getSuggestions('user_123', 'guild_1')
+                const wheres = mockPrisma.trackHistory.groupBy.mock.calls.map(
+                    ([a]: any) => a.where,
+                )
+                expect(wheres).toContainEqual(
+                    expect.objectContaining({
+                        playedBy: 'user_123',
+                        guildId: 'guild_1',
+                    }),
+                )
+            } finally {
+                jest.mocked(searchSpotifyArtists).mockReset()
+            }
+        })
+    })
+
     describe('handleGetSuggestions', () => {
         test('should throw 401 when discordUserId is missing', async () => {
             const error = (await service
@@ -475,7 +548,29 @@ describe('ArtistSuggestionService', () => {
             expect(getSpotifyRelatedArtists).toHaveBeenCalledWith(
                 'token_123',
                 'artist_1',
+                30,
             )
+        })
+
+        test('uses the artist name sent by the page and caches the answer', async () => {
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
+            const { getSimilarArtistsByName, getSpotifyRelatedArtists } =
+                await import('@lucky/shared/utils')
+            jest.mocked(getSimilarArtistsByName).mockResolvedValue([
+                mockSpotifyArtist,
+            ])
+
+            await service.handleGetRelatedArtists('pref:anitta', 'Anitta')
+            await service.handleGetRelatedArtists('pref:anitta', 'Anitta')
+
+            expect(getSimilarArtistsByName).toHaveBeenCalledTimes(1)
+            expect(getSimilarArtistsByName).toHaveBeenCalledWith(
+                'token_123',
+                'Anitta',
+                30,
+            )
+            expect(getSpotifyRelatedArtists).not.toHaveBeenCalled()
         })
     })
 

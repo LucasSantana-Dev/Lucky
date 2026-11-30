@@ -39,7 +39,9 @@ const photos = asyncHandler(async (r: AuthenticatedRequest, res: Response) => {
 const related = asyncHandler(async (r: AuthenticatedRequest, res: Response) => {
     const artistId =
         typeof r.params.artistId === 'string' ? r.params.artistId : ''
-    res.json({ artists: await svc.handleGetRelatedArtists(artistId) })
+    res.json({
+        artists: await svc.handleGetRelatedArtists(artistId, r.query.name),
+    })
 })
 
 const prefs = asyncHandler(async (r: AuthenticatedRequest, res: Response) => {

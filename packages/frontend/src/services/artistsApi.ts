@@ -48,10 +48,14 @@ export function createArtistsApi(apiClient: AxiosInstance) {
                 paramsSerializer: { indexes: null },
             }),
 
-        getRelated: (artistId: string) =>
-            apiClient.get<{ artists: SpotifyArtist[] }>(
-                `/artists/${encodeURIComponent(artistId)}/related`,
-            ),
+        getRelated: (artistId: string, name?: string) => {
+            const url = `/artists/${encodeURIComponent(artistId)}/related`
+            return name
+                ? apiClient.get<{ artists: SpotifyArtist[] }>(url, {
+                      params: { name },
+                  })
+                : apiClient.get<{ artists: SpotifyArtist[] }>(url)
+        },
 
         getPreferences: (guildId: string) =>
             apiClient.get<{ preferences: ArtistPreference[] }>(
