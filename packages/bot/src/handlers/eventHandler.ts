@@ -1,4 +1,5 @@
 import { suggestTracks } from './trackSuggestions'
+import { withLowSpotifyPriority } from '@lucky/shared/utils/spotify/spotifyGate'
 import {
     Events,
     ChannelType,
@@ -413,7 +414,9 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
             } else {
                 let timer: NodeJS.Timeout | undefined
                 albums = await Promise.race([
-                    searchSpotifyAlbums(search, 10),
+                    withLowSpotifyPriority(() =>
+                        searchSpotifyAlbums(search, 10),
+                    ),
                     new Promise<[]>((resolve) => {
                         timer = setTimeout(() => resolve([]), 2500)
                     }),

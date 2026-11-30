@@ -14,6 +14,7 @@ import {
     debugLog,
     errorLog,
     infoLog,
+    installSpotifyGate,
     sanitizeErrorMessage,
     sanitizeStack,
 } from '@lucky/shared/utils'
@@ -55,6 +56,9 @@ async function gracefulShutdown(signal: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
+    // Every request to api.spotify.com goes through one gate that shares the
+    // 429 block with the backend and caps bursts (spotifyGate.ts).
+    installSpotifyGate('bot')
     // Before the first await, so a signal during startup is still logged.
     process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
     process.on('SIGINT', () => gracefulShutdown('SIGINT'))

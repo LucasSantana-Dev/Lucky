@@ -5,6 +5,7 @@ import {
 import { redisClient } from '@lucky/shared/services'
 import {
     initializeSentry,
+    installSpotifyGate,
     setupErrorHandlers,
     startHeartbeat,
     verifyRequiredDatabaseRelations,
@@ -16,6 +17,10 @@ export async function bootstrapBackend(): Promise<void> {
     await ensureEnvironment()
     validateBackendEnvironment()
     setupErrorHandlers()
+    // Shares the Spotify 429 block with the bot and caps bursts. Low
+    // priority: photos, suggestions and search-as-you-type give way first,
+    // so the dashboard cannot spend the quota the music needs.
+    installSpotifyGate('backend', { priority: 'low' })
     initializeSentry({
         appName: 'lucky',
         serviceName: 'backend',
