@@ -7,7 +7,7 @@ exports[`buildOnboardingEmbed renders the English onboarding embed 1`] = `
 
 When the queue ends, Lucky keeps going with similar songs. \`/247\` keeps it in the voice channel between sessions.
 
-After the first song, Lucky posts a Sunday recap of the server's most-played tracks and artists in the text channel where it was requested, if it can post there. A server admin can turn it off with the button on the recap or \`/recap off\`.",
+After the first song, Lucky posts a weekly recap of the server's most-played tracks and artists in the text channel where it was requested, if it can post there. A server admin can turn it off with the button on the recap or \`/recap off\`.",
   "footer": {
     "icon_url": undefined,
     "text": "Lucky",
@@ -23,7 +23,7 @@ exports[`buildOnboardingEmbed renders the es onboarding embed 1`] = `
 
 Cuando la cola termina, Lucky sigue con canciones parecidas. Con \`/247\` se queda en el canal de voz entre una sesión y otra.
 
-Tras la primera canción, Lucky publica los domingos, en el canal de texto donde se pidió, un resumen de las canciones y artistas más escuchados del servidor, si puede publicar en él. Un administrador puede desactivarlo con el botón del resumen o con \`/recap off\`.",
+Tras la primera canción, Lucky publica una vez por semana, en el canal de texto donde se pidió, un resumen de las canciones y artistas más escuchados del servidor, si puede publicar en él. Un administrador puede desactivarlo con el botón del resumen o con \`/recap off\`.",
   "footer": {
     "icon_url": undefined,
     "text": "Lucky",
@@ -39,7 +39,7 @@ exports[`buildOnboardingEmbed renders the pt-BR onboarding embed 1`] = `
 
 Quando a fila acaba, o Lucky continua com músicas parecidas. Com \`/247\` ele fica no canal de voz entre uma sessão e outra.
 
-Depois da primeira música, o Lucky publica aos domingos, no canal de texto onde ela foi pedida, um resumo das faixas e artistas mais tocados no servidor, se puder postar nele. Um administrador pode desligar pelo botão no resumo ou com \`/recap off\`.",
+Depois da primeira música, o Lucky publica uma vez por semana, no canal de texto onde ela foi pedida, um resumo das faixas e artistas mais tocados no servidor, se puder postar nele. Um administrador pode desligar pelo botão no resumo ou com \`/recap off\`.",
   "footer": {
     "icon_url": undefined,
     "text": "Lucky",
