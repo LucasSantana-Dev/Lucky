@@ -106,9 +106,11 @@ export function useMusicPlayer(guildId: string | undefined) {
         }
 
         let cancelled = false
+        let waitingForFocus = false
 
         function connect() {
             if (cancelled) return
+            waitingForFocus = false
 
             const sse = api.music.createSSEConnection(guildId!)
             sseRef.current = sse
@@ -125,6 +127,16 @@ export function useMusicPlayer(guildId: string | undefined) {
                     const payload = JSON.parse(event.data) as {
                         type?: string
                     } & QueueState
+                    // A newer page of this person took the stream (the server
+                    // keeps a few per person). Reconnecting now would push that
+                    // one out in turn, so wait until this tab is looked at.
+                    if (payload?.type === 'replaced') {
+                        sse.close()
+                        sseRef.current = null
+                        setIsConnected(false)
+                        waitingForFocus = true
+                        return
+                    }
                     // Heartbeat is liveness only; do not clobber queue state.
                     if (payload?.type === 'heartbeat') {
                         setLastStateUpdate(Date.now())
@@ -152,6 +164,24 @@ export function useMusicPlayer(guildId: string | undefined) {
                 retryTimerRef.current = setTimeout(connect, delay)
             }
         }
+
+        function reconnectWhenSeen() {
+            if (!waitingForFocus || document.visibilityState !== 'visible') {
+                return
+            }
+            retryRef.current = 0
+            connect()
+            api.music
+                .getState(guildId!)
+                .then((res) => {
+                    if (!cancelled) applyState(res.data)
+                })
+                .catch(() => {
+                    /* the stream's first payload brings the state anyway */
+                })
+        }
+        document.addEventListener('visibilitychange', reconnectWhenSeen)
+        window.addEventListener('focus', reconnectWhenSeen)
 
         connect()
 
@@ -183,6 +213,8 @@ export function useMusicPlayer(guildId: string | undefined) {
 
         return () => {
             cancelled = true
+            document.removeEventListener('visibilitychange', reconnectWhenSeen)
+            window.removeEventListener('focus', reconnectWhenSeen)
             sseRef.current?.close()
             sseRef.current = null
             if (retryTimerRef.current) clearTimeout(retryTimerRef.current)

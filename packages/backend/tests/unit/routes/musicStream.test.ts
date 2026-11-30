@@ -9,7 +9,11 @@ import {
 import { EventEmitter } from 'events'
 import type { Express } from 'express'
 import { setupStateRoutes } from '../../../src/routes/music/stateRoutes'
-import { sseClients, sseStreamCounts } from '../../../src/routes/music/helpers'
+import {
+    sseClients,
+    sseStreamCounts,
+    sseStreamEvictors,
+} from '../../../src/routes/music/helpers'
 
 const mockGetState = jest.fn<(guildId: string) => Promise<unknown>>()
 
@@ -81,6 +85,7 @@ describe('music stream route lifecycle', () => {
         mockGetState.mockReset()
         sseClients.clear()
         sseStreamCounts.clear()
+        sseStreamEvictors.clear()
         handler = captureStreamHandler()
     })
 
@@ -162,33 +167,36 @@ describe('music stream route lifecycle', () => {
         expect(sseClients.get(GUILD_ID)?.size ?? 0).toBe(0)
     })
 
-    test('rejects streams over the per user and guild cap with 429', async () => {
+    test('a stream over the per user and guild cap replaces the oldest one', async () => {
         mockGetState.mockResolvedValue(null)
-        const open: Array<ReturnType<typeof makeReq>> = []
+        const opened: Array<ReturnType<typeof makeRes>> = []
         for (let i = 0; i < 3; i++) {
-            const req = makeReq('user-1', `sess-${i}`)
             const res = makeRes()
-            await handler(req, res)
+            await handler(makeReq('user-1', `sess-${i}`), res)
             expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything())
-            open.push(req)
+            opened.push(res)
         }
 
-        const extraRes = makeRes()
-        await handler(makeReq('user-1', 'sess-x'), extraRes)
-        expect(extraRes.status).toHaveBeenCalledWith(429)
-        expect(extraRes.writeHead).not.toHaveBeenCalled()
-        expect(mockGetState).toHaveBeenCalledTimes(3)
+        const newest = makeRes()
+        await handler(makeReq('user-1', 'sess-x'), newest)
+        expect(newest.status).not.toHaveBeenCalled()
+        expect(newest.writeHead).toHaveBeenCalledWith(200, expect.anything())
+
+        // The oldest is told it was replaced and ended; the others stay.
+        expect(opened[0].write).toHaveBeenCalledWith(
+            `data: ${JSON.stringify({ type: 'replaced' })}\n\n`,
+        )
+        expect(opened[0].end).toHaveBeenCalled()
+        expect(opened[1].end).not.toHaveBeenCalled()
+        expect(opened[2].end).not.toHaveBeenCalled()
+        expect(sseStreamCounts.get(`user-1:${GUILD_ID}`)).toBe(3)
+        expect(sseClients.get(GUILD_ID)?.has(opened[0] as never)).toBe(false)
 
         // A different user is unaffected.
         const otherRes = makeRes()
         await handler(makeReq('user-2', 'sess-2'), otherRes)
         expect(otherRes.writeHead).toHaveBeenCalledWith(200, expect.anything())
-
-        // Closing one stream frees a slot (normal tab refresh).
-        open[0].emit('close')
-        const retryRes = makeRes()
-        await handler(makeReq('user-1', 'sess-y'), retryRes)
-        expect(retryRes.writeHead).toHaveBeenCalledWith(200, expect.anything())
+        expect(opened[1].end).not.toHaveBeenCalled()
     })
 
     test('a double close only frees one slot', async () => {
@@ -203,8 +211,7 @@ describe('music stream route lifecycle', () => {
         reqs[0].emit('close')
 
         await handler(makeReq(), makeRes())
-        const extraRes = makeRes()
-        await handler(makeReq(), extraRes)
-        expect(extraRes.status).toHaveBeenCalledWith(429)
+        expect(sseStreamCounts.get(`user-1:${GUILD_ID}`)).toBe(3)
+        expect(sseStreamEvictors.get(`user-1:${GUILD_ID}`)).toHaveLength(3)
     })
 })
