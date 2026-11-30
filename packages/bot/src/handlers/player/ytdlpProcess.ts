@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { accessSync, constants, mkdtempSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { setPriority, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import type { Readable } from 'node:stream'
@@ -14,6 +14,12 @@ import {
     countYtDlpFailure,
     markYtDlpBudgetMiss,
 } from './ytdlpBlockBreaker'
+import {
+    RaceLostError,
+    isRaceLostError,
+    onRaceLost,
+    raceLostByThisArm,
+} from './bridgeRace'
 
 // Absolute path, not a bare "yt-dlp" resolved via PATH lookup (CWE-426):
 // the Dockerfile symlinks the venv binary to this fixed location. Override
@@ -312,7 +318,12 @@ function spawnTimed(
             return stream
         },
         (error: unknown) => {
-            report(classifyYtDlpFailure(error), startTimingOf(error))
+            report(
+                isRaceLostError(error)
+                    ? 'race_lost'
+                    : classifyYtDlpFailure(error),
+                startTimingOf(error),
+            )
             throw error
         },
     )
@@ -465,6 +476,8 @@ function spawnYtDlp(
     cookiesArgs: string[],
     timeoutMs = YTDLP_STREAM_START_TIMEOUT_MS,
 ): Promise<Readable> {
+    // Another source already won this play: spawning would only burn CPU.
+    if (raceLostByThisArm()) return Promise.reject(new RaceLostError())
     return new Promise<Readable>((resolve, reject) => {
         // Monotonic: a wall-clock step must not stretch or cut the budget.
         const startedAt = performance.now()
@@ -530,6 +543,15 @@ function spawnYtDlp(
 
         let settled = false
 
+        // Losing a bridge race: stop now instead of running to the budget.
+        onRaceLost(() => {
+            if (settled) return
+            settled = true
+            clearTimeout(timeout)
+            kill()
+            reject(new RaceLostError())
+        })
+
         assertDefined(proc.stdout, 'stdout guaranteed by stdio config').once(
             'data',
             (firstChunk: Buffer) => {
@@ -583,6 +605,25 @@ function spawnYtDlp(
     })
 }
 
+/**
+ * Niceness for yt-dlp children. The bot container has a CPU quota, and a
+ * yt-dlp start (Python, the JS challenge solver it spawns, the HLS ffmpeg)
+ * competed on equal terms with the Node thread that feeds the voice
+ * connection every 20 ms: the event loop stalled 1.2 to 1.5 s at track
+ * starts (prod 2026-11-30) and the audio stuttered, then played fast while
+ * the player caught up. Children forked later by yt-dlp inherit the value.
+ */
+export const YTDLP_NICENESS = 10
+
+function lowerPriority(proc: ChildProcess): void {
+    if (proc.pid === undefined) return
+    try {
+        setPriority(proc.pid, YTDLP_NICENESS)
+    } catch {
+        // Not fatal: the child runs at normal priority.
+    }
+}
+
 // SIGTERM alone is not enough: a yt-dlp blocked on a full pipe, or one whose
 // ffmpeg child holds the download, can outlive it (#3119).
 export const YTDLP_KILL_ESCALATION_MS = 3_000
@@ -609,6 +650,7 @@ function trackYtDlpChild(proc: ChildProcess): () => void {
     proc.once('exit', markGone)
     proc.once('close', markGone)
     proc.once('error', markGone)
+    lowerPriority(proc)
     return () => {
         if (gone || killed) return
         killed = true
@@ -761,6 +803,7 @@ export function searchYtDlpCandidates(
             new Error('yt-dlp: YouTube disabled (HOSTED_YOUTUBE_ENABLED)'),
         )
     }
+    if (raceLostByThisArm()) return Promise.reject(new RaceLostError())
     return new Promise<YtSearchCandidate[]>((resolve, reject) => {
         const proc = spawn(
             YTDLP_BINARY_PATH,
@@ -788,6 +831,12 @@ export function searchYtDlpCandidates(
             kill()
             finish(new Error('yt-dlp: timed out resolving search results'))
         }, YTDLP_SEARCH_RESOLVE_TIMEOUT_MS)
+
+        onRaceLost(() => {
+            if (settled) return
+            kill()
+            finish(new RaceLostError())
+        })
 
         const stdoutChunks: Buffer[] = []
         let stdoutBytes = 0

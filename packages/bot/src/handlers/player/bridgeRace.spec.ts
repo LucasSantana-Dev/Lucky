@@ -8,6 +8,8 @@ jest.mock('@lucky/shared/utils', () => ({
 
 import {
     claimStageResult,
+    onRaceLost,
+    raceLostByThisArm,
     raceStreams,
     raceWonByAnotherArm,
 } from './bridgeRace'
@@ -279,5 +281,87 @@ describe('claimed then empty', () => {
         ])
 
         expect(result).toBe(stream)
+    })
+})
+
+describe('onRaceLost', () => {
+    it('runs the losing arm handlers when another arm wins, not the winner ones', async () => {
+        const loser = jest.fn()
+        const winnerHandler = jest.fn()
+        const slow = deferred()
+        const winner = new PassThrough()
+
+        const result = raceStreams([
+            {
+                name: 'slow',
+                run: () => {
+                    onRaceLost(loser)
+                    return slow.promise
+                },
+            },
+            {
+                name: 'fast',
+                run: async () => {
+                    onRaceLost(winnerHandler)
+                    await flush()
+                    return winner
+                },
+            },
+        ])
+
+        await expect(result).resolves.toBe(winner)
+        expect(loser).toHaveBeenCalledTimes(1)
+        expect(winnerHandler).not.toHaveBeenCalled()
+        slow.resolve(null)
+    })
+
+    it('runs at once for an arm that registers after losing', async () => {
+        const late = jest.fn()
+        let lostSeen: boolean | undefined
+        const gate = deferred()
+        const winner = new PassThrough()
+
+        const result = raceStreams([
+            {
+                name: 'late',
+                run: async () => {
+                    await gate.promise
+                    lostSeen = raceLostByThisArm()
+                    onRaceLost(late)
+                    return null
+                },
+            },
+            { name: 'fast', run: async () => winner },
+        ])
+        await expect(result).resolves.toBe(winner)
+        gate.resolve(null)
+        await flush()
+
+        expect(lostSeen).toBe(true)
+        expect(late).toHaveBeenCalledTimes(1)
+    })
+
+    it('never runs when no arm wins', async () => {
+        const handler = jest.fn()
+        const result = raceStreams([
+            {
+                name: 'a',
+                run: async () => {
+                    onRaceLost(handler)
+                    return null
+                },
+            },
+            { name: 'b', run: async () => null },
+        ])
+
+        await expect(result).resolves.toBeNull()
+        expect(handler).not.toHaveBeenCalled()
+    })
+
+    it('is a no-op outside a race', () => {
+        const handler = jest.fn()
+        onRaceLost(handler)
+        expect(handler).not.toHaveBeenCalled()
+        expect(raceLostByThisArm()).toBe(false)
     })
 })

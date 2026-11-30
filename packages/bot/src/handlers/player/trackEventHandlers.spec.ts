@@ -41,7 +41,7 @@ const errorLogMock = jest.fn()
 const warnLogMock = jest.fn()
 const setReplenishSuppressedMock = jest.fn()
 const recordImplicitFeedbackMock = jest.fn()
-const prefetchNextSpotifyTrackMock = jest.fn()
+const scheduleNextSpotifyPrefetchMock = jest.fn()
 
 const clearIdleTimerMock = jest.fn()
 jest.mock('../../services/musicManagement/idleDisconnect', () => ({
@@ -50,8 +50,8 @@ jest.mock('../../services/musicManagement/idleDisconnect', () => ({
 }))
 
 jest.mock('./spotifyPrefetch', () => ({
-    prefetchNextSpotifyTrack: (...args: unknown[]) =>
-        prefetchNextSpotifyTrackMock(...args),
+    scheduleNextSpotifyPrefetch: (...args: unknown[]) =>
+        scheduleNextSpotifyPrefetchMock(...args),
 }))
 
 jest.mock('discord-player', () => ({
@@ -350,35 +350,27 @@ describe('trackHandlers autoplay replenishment', () => {
         )
     })
 
-    it('prefetches the next Spotify track only after handlePlayerStart finished', async () => {
+    it('schedules the next Spotify prefetch only after handlePlayerStart finished', async () => {
         const handlers = setupHandlers()
         const queue = createQueue(QueueRepeatMode.OFF)
+        const track = createTrack()
         const order: string[] = []
         sendNowPlayingEmbedMock.mockImplementationOnce(async () => {
             await Promise.resolve()
             order.push('handlePlayerStart')
         })
-        prefetchNextSpotifyTrackMock.mockImplementationOnce(async () => {
+        scheduleNextSpotifyPrefetchMock.mockImplementationOnce(() => {
             order.push('prefetch')
         })
 
-        await handlers.playerStart(queue, createTrack())
+        await handlers.playerStart(queue, track)
 
-        expect(prefetchNextSpotifyTrackMock).toHaveBeenCalledTimes(1)
-        expect(prefetchNextSpotifyTrackMock).toHaveBeenCalledWith(queue)
+        expect(scheduleNextSpotifyPrefetchMock).toHaveBeenCalledTimes(1)
+        expect(scheduleNextSpotifyPrefetchMock).toHaveBeenCalledWith(
+            queue,
+            track,
+        )
         expect(order).toEqual(['handlePlayerStart', 'prefetch'])
-    })
-
-    it('does not wait for the prefetch before playerStart resolves', async () => {
-        const handlers = setupHandlers()
-        prefetchNextSpotifyTrackMock.mockReturnValueOnce(new Promise(() => {}))
-
-        await expect(
-            handlers.playerStart(
-                createQueue(QueueRepeatMode.OFF),
-                createTrack(),
-            ),
-        ).resolves.toBeUndefined()
     })
 
     it('retries the refill after 5s when the first one reports a failure', async () => {

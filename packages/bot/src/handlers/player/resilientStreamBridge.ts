@@ -72,6 +72,7 @@ import {
 import { isPlayProbe } from './probeContext'
 import {
     claimStageResult,
+    isRaceLostError,
     raceStreams,
     raceWonByAnotherArm,
 } from './bridgeRace'
@@ -234,6 +235,8 @@ async function attemptYtDlpUrl(
         })
         return stream
     } catch (ytdlpError) {
+        // Stopped because SoundCloud won: not a yt-dlp failure.
+        if (isRaceLostError(ytdlpError)) return null
         const durationMs = observeStage('ytdlp_url', startedAt, 'fail')
         recordYouTubeFailure(track, ytdlpError)
         addBreadcrumb(
@@ -361,6 +364,7 @@ async function attemptYtDlpSearch(
         })
         return outcome.stream
     } catch (ytSearchError) {
+        if (isRaceLostError(ytSearchError)) return null
         const durationMs = observeStage('ytdlp_search', startedAt, 'fail')
         recordYouTubeFailure(track, ytSearchError)
         addBreadcrumb(
@@ -481,6 +485,7 @@ async function attemptBroadYtDlpSearch(
         })
         return outcome.stream
     } catch (broadError) {
+        if (isRaceLostError(broadError)) return null
         const durationMs = observeStage('ytdlp_search_broad', startedAt, 'fail')
         recordYouTubeFailure(track, broadError)
         addBreadcrumb(
@@ -527,6 +532,7 @@ async function attemptCachedSpotifySource(
         })
         return { stream, killSwitch: false }
     } catch (error) {
+        if (isRaceLostError(error)) return { stream: null, killSwitch: false }
         const durationMs = observeStage('ytdlp_search', startedAt, 'fail')
         recordYouTubeFailure(track, error, cachedUrl)
         addBreadcrumb(
@@ -782,6 +788,8 @@ async function attemptSoundCloud(
         })
         return stream
     } catch (error) {
+        // Stopped because yt-dlp won: not a SoundCloud miss.
+        if (isRaceLostError(error)) return null
         const durationMs = observeStage(
             stageLabel === 'soundcloud-title'
                 ? 'soundcloud_title'

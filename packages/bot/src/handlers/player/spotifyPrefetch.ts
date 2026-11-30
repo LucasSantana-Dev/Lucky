@@ -23,6 +23,65 @@ import { ensureSpotifyIsrc } from './spotifyIsrc'
 const inFlight = new Map<string, Promise<void>>()
 
 /**
+ * How long after a track starts the next Spotify track is resolved. The
+ * prefetch spawns a yt-dlp search, and at the very start of a track the CPU
+ * is already busy with that track's own stream (prod 2026-11-30: event loop
+ * stalls of 1.2 to 1.5 s at track starts, audio stuttering). A few seconds in,
+ * the start is over and the search still finishes long before the track ends.
+ */
+export const SPOTIFY_PREFETCH_DELAY_MS = 15_000
+/**
+ * The prefetch must be done before the next track's prewarm, which starts
+ * PREWARM_LEAD_MS (10 s) before the end: on a short track the delay shrinks
+ * so the search (5 s budget, plus margin) still lands first.
+ */
+const PREFETCH_DONE_BEFORE_END_MS = 20_000
+
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+
+type PrefetchQueue = GuildQueue & { deleted?: boolean }
+
+/**
+ * Called when a track starts: prefetches the next Spotify track once the
+ * start is over. A new start for the guild replaces the pending one, and a
+ * track that is no longer the current one when the timer fires does nothing.
+ */
+export function scheduleNextSpotifyPrefetch(
+    queue: PrefetchQueue,
+    current: Track,
+): void {
+    const guildId = queue.guild.id
+    cancelNextSpotifyPrefetch(guildId)
+    const durationMs = current.durationMS ?? 0
+    const delayMs =
+        durationMs > 0
+            ? Math.min(
+                  SPOTIFY_PREFETCH_DELAY_MS,
+                  Math.max(0, durationMs - PREFETCH_DONE_BEFORE_END_MS),
+              )
+            : SPOTIFY_PREFETCH_DELAY_MS
+    const timer = setTimeout(() => {
+        timers.delete(guildId)
+        if (queue.deleted || queue.currentTrack !== current) return
+        void prefetchNextSpotifyTrack(queue)
+    }, delayMs)
+    timer.unref?.()
+    timers.set(guildId, timer)
+}
+
+export function cancelNextSpotifyPrefetch(guildId: string): void {
+    const timer = timers.get(guildId)
+    if (timer) clearTimeout(timer)
+    timers.delete(guildId)
+}
+
+/** Test seam. */
+export function resetSpotifyPrefetchTimersForTests(): void {
+    for (const timer of timers.values()) clearTimeout(timer)
+    timers.clear()
+}
+
+/**
  * When a track starts playing, peek at the next track in queue. If it is a
  * Spotify track that is not yet cached, resolve its YouTube URL in the
  * background so the cache is warm before playback reaches it.

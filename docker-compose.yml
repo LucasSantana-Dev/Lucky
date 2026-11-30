@@ -108,6 +108,13 @@ services:
                 SERVICE: bot
                 NODE_ENV: production
         container_name: lucky-bot
+        # 2 CPUs, not the large-svc 1: each track start runs yt-dlp (Python,
+        # its JS challenge solver, ffmpeg) next to the Node thread that sends
+        # a voice packet every 20 ms. With 1 CPU the container was throttled
+        # in up to 26% of periods and the event loop stalled 1.2 to 1.5 s at
+        # track starts (2026-11-30): audio stuttered, then played fast while
+        # the player caught up. The host has 4 cores at a load of about 0.7.
+        cpus: 2.0
         # PID 1 reaps the yt-dlp/ffmpeg children (#2983); the pid cap bounds a
         # runaway spawn loop; 30s lets the SIGTERM handler drain before SIGKILL.
         init: true

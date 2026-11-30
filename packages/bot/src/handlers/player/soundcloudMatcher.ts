@@ -4,6 +4,7 @@ import { debugLog, infoLog, warnLog } from '@lucky/shared/utils'
 import { withTimeout } from './withTimeout'
 import { hasVersionMarker } from '../../utils/music/searchQueryCleaner'
 import { streamViaYtDlp } from './ytdlpProcess'
+import { isRaceLostError } from './bridgeRace'
 
 type SoundCloudSearchResult = {
     name: string
@@ -358,6 +359,9 @@ async function streamMatch(
         try {
             return await streamViaYtDlp(match.permalink)
         } catch (err) {
+            // The race was won by another source: play-dl would only redo
+            // the work that was just stopped.
+            if (isRaceLostError(err)) throw err
             // play-dl cannot stream it either, and its failure would also
             // spend a client ID refresh. Skip straight to the next stage.
             if (isDrmProtectedError(err)) {

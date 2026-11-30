@@ -149,6 +149,7 @@ jest.mock('./ytdlpBlockBreaker', () => ({
 
 import { isReportedBridgeExhausted } from './bridgeExhaustedError'
 import { runAsPlayProbe } from './probeContext'
+import { RaceLostError } from './bridgeRace'
 import {
     createResilientStream,
     streamSpotifyTrackViaBridge,
@@ -795,11 +796,15 @@ describe('fallback stage stamping', () => {
         mockCleanTitle.mockReturnValue('Song (Official) Mix')
         const track = makeTrack({ title: 'Song (Official) Mix' })
         mockStreamViaSoundCloud.mockRejectedValue(miss)
-        await expect(createResilientStream(track)).rejects.toThrow(/^Bridge exhausted: no stream for "Song \(Official\) Mix"/)
+        await expect(createResilientStream(track)).rejects.toThrow(
+            /^Bridge exhausted: no stream for "Song \(Official\) Mix"/,
+        )
 
         mockWarnLog.mockClear()
         mockStreamViaSoundCloud.mockRejectedValue(new Error('socket hang up'))
-        await expect(createResilientStream(track)).rejects.toThrow(/^Bridge exhausted: no stream for "Song \(Official\) Mix"/)
+        await expect(createResilientStream(track)).rejects.toThrow(
+            /^Bridge exhausted: no stream for "Song \(Official\) Mix"/,
+        )
 
         const exhausted = mockWarnLog.mock.calls
             .map(([entry]) => entry as { message: string; data?: object })
@@ -2308,6 +2313,47 @@ describe('yt-dlp and SoundCloud race (#2871)', () => {
 
         expect(ytStream.destroy).toHaveBeenCalledTimes(1)
         expect(sc.destroy).not.toHaveBeenCalled()
+        expect(unhandled).toEqual([])
+    })
+
+    it('does not count a yt-dlp stopped by the race as a yt-dlp failure', async () => {
+        const yt = defer()
+        const sc = makeStream()
+        mockStreamViaYtDlp.mockReturnValue(yt.promise)
+        mockStreamViaSoundCloud.mockResolvedValue(sc)
+
+        await expect(createResilientStream(track())).resolves.toBe(sc)
+        yt.reject(new RaceLostError())
+        await flush()
+
+        expect(mockRecordYtDlpFailure).not.toHaveBeenCalled()
+        expect(stageCalls()).not.toContainEqual({
+            stage: 'ytdlp_url',
+            outcome: 'fail',
+        })
+        expect(mockWarnLog).not.toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Bridge: yt-dlp failed, falling back to SoundCloud',
+            }),
+        )
+        expect(unhandled).toEqual([])
+    })
+
+    it('does not count a SoundCloud stopped by the race as a SoundCloud miss', async () => {
+        const sc = defer()
+        const ytStream = makeStream()
+        mockStreamViaYtDlp.mockResolvedValue(ytStream)
+        mockStreamViaSoundCloud.mockReturnValue(sc.promise)
+
+        await expect(createResilientStream(track())).resolves.toBe(ytStream)
+        sc.reject(new RaceLostError())
+        await flush()
+
+        expect(stageCalls()).not.toContainEqual({
+            stage: 'soundcloud_full',
+            outcome: 'fail',
+        })
+        expect(mockWarnLog).not.toHaveBeenCalled()
         expect(unhandled).toEqual([])
     })
 
