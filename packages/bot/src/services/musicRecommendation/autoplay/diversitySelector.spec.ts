@@ -158,6 +158,40 @@ describe('diversitySelector', () => {
                 [],
             )
 
+        test('does not treat every Japanese song as a repeat of the last one (prod 2026-11-28)', () => {
+            // An ASCII-only key turns "捕食者" by "カナリア" into "::". Every
+            // other all-Japanese song got the same key and was dropped as a
+            // duplicate, so autoplay found nothing new for hours.
+            const keys = playedKeys('捕食者', 'カナリア', 'spotify')
+
+            expect(
+                isDuplicateCandidate(
+                    track('アイデンティティ', 'カナリア', 'youtube'),
+                    new Set(),
+                    keys,
+                ),
+            ).toBe(false)
+            expect(
+                isDuplicateCandidate(
+                    track('うっせぇわ', 'Ado', 'youtube'),
+                    new Set(),
+                    keys,
+                ),
+            ).toBe(false)
+        })
+
+        test('still treats the same Japanese song as a repeat', () => {
+            const keys = playedKeys('捕食者', 'カナリア', 'spotify')
+
+            expect(
+                isDuplicateCandidate(
+                    track('捕食者', 'カナリア', 'youtube'),
+                    new Set(),
+                    keys,
+                ),
+            ).toBe(true)
+        })
+
         test('treats another version of a song that just played as a repeat (prod 2026-11-15)', () => {
             // After The Vandals' "Don't Stop Me Now (BBC)" played, autoplay
             // queued Queen's "Don't Stop Me Now - ...Revisited".

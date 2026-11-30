@@ -66,9 +66,10 @@ import { getRejectionCounts } from './candidateContracts'
 import { getAllHistoryTracks } from '../../../utils/music/historyTracks'
 import {
     dedupeReplayPool,
+    leastRecentFirst,
     preferRequested,
+    recentlyPlayedKeys,
     resolvePersistentHistoryReplay,
-    shuffleInPlace,
 } from './persistentHistoryReplay'
 
 // Autoplay backfill target. Reduced from 8→2 to prevent over-queueing: when
@@ -85,7 +86,7 @@ const HISTORY_SEED_LIMIT = 3
 // under 8s (#2870).
 const BROAD_FALLBACK_TIMEOUT_MS = 4_000
 // How many in-session history tracks to replay when every collector returns
-// empty (#2870). Picks are shuffled so the same track never leads every time.
+// empty (#2870). The song heard longest ago leads, see enqueueAndFinalize.
 const HISTORY_REPLAY_LIMIT = 2
 const MAX_TRACKS_PER_ARTIST = 2
 const MAX_TRACKS_PER_SOURCE = 3
@@ -1308,8 +1309,7 @@ export async function enqueueAndFinalize(
         })
 
         // History replay: fall back to recent session history so the queue
-        // doesn't hard-stall. Pick tracks not already excluded, shuffle to
-        // avoid the same track leading every time (#2870).
+        // doesn't hard-stall (#2870). Pick tracks not already excluded.
         // excludedUrls already holds every session-history URL, so filtering
         // on it would always empty the pool. Replay only needs to avoid what
         // is playing or already queued.
@@ -1327,22 +1327,32 @@ export async function enqueueAndFinalize(
                 .filter((t): t is Track => Boolean(t))
                 .map((t) => normalizeTrackKey(t.title, t.author)),
         )
-        // Shuffle so successive empty passes don't always replay the same track.
-        let historyReplay = shuffleInPlace(
+        // Songs heard in about the last hour sit out (REPLAY_COOLDOWN_PLAYS),
+        // and the one heard longest ago leads: a random draw from a ~20 song
+        // session brought the same song back every 25 minutes (2026-11-28).
+        const sessionHistory = replayHistory.session ?? []
+        const restingKeys = recentlyPlayedKeys(
+            currentTrack ? [currentTrack, ...sessionHistory] : sessionHistory,
+        )
+        const sessionPool = dedupeReplayPool(
+            sessionHistory,
+            replayExcluded,
+            replayKeys,
+        )
+        const isResting = (t: Track) =>
+            restingKeys.has(normalizeTrackKey(t.title, t.author))
+        let historyReplay = leastRecentFirst(
             // Songs someone asked for first: replaying autoplay's own picks
             // is how one unrequested artist kept coming back.
             preferRequested(
-                dedupeReplayPool(
-                    replayHistory.session ?? [],
-                    replayExcluded,
-                    replayKeys,
-                ),
+                sessionPool.filter((t) => !isResting(t)),
                 isAutoplayPick,
             ),
         ).slice(0, HISTORY_REPLAY_LIMIT)
         let replaySource = 'session'
-        // A restored session has no in-session history: fall back to the
-        // guild history persisted across restarts (#3277).
+        // Nothing rested in this session (or a restored session has no
+        // history, #3277): look further back in the guild history persisted
+        // across restarts.
         if (historyReplay.length === 0 && currentTrack) {
             historyReplay = await resolvePersistentHistoryReplay(
                 queue,
@@ -1350,6 +1360,8 @@ export async function enqueueAndFinalize(
                 replayHistory.persisted ?? [],
                 HISTORY_REPLAY_LIMIT,
                 requestedBy,
+                undefined,
+                restingKeys,
             )
             replaySource = 'persisted'
             // The searches awaited above can outlive the refill deadline;
@@ -1362,6 +1374,14 @@ export async function enqueueAndFinalize(
                 })
                 return
             }
+        }
+        // Still nothing: repeat the session songs heard longest ago, so the
+        // loop is as long as the history allows.
+        if (historyReplay.length === 0 && sessionPool.length > 0) {
+            historyReplay = leastRecentFirst(
+                preferRequested(sessionPool, isAutoplayPick),
+            ).slice(0, HISTORY_REPLAY_LIMIT)
+            replaySource = 'session-recent'
         }
         if (historyReplay.length > 0) {
             // Same path as selected candidates: autoplay marking, buffer

@@ -27,6 +27,22 @@ describe('isAnchorTrack', () => {
         expect(isAnchorTrack(track('Song', 'Artist'), signals())).toBe(true)
     })
 
+    it('does not anchor a requested hour-long mix', () => {
+        const mix = {
+            ...track('Top Pop Songs 2025 - Billboard Top 100', 'Pop Hits'),
+            durationMS: 3 * 60 * 60 * 1000,
+        } as Track
+        expect(isAnchorTrack(mix, signals())).toBe(false)
+    })
+
+    it('still anchors a long song under the mix limit', () => {
+        const long = {
+            ...track('Echoes', 'Pink Floyd'),
+            durationMS: 19 * 60 * 1000,
+        } as Track
+        expect(isAnchorTrack(long, signals())).toBe(true)
+    })
+
     it('does not anchor a requested track the listener skipped early', () => {
         const t = track('Song', 'Artist')
         const s = signals({
@@ -87,6 +103,18 @@ describe('selectAnchorSeeds', () => {
         const seeds = selectAnchorSeeds(current, [requested], signals(), 4)
 
         expect(seeds).toEqual([requested])
+    })
+
+    it('seeds from the song before a requested mix', () => {
+        const mix = {
+            ...track('Pop Music 2025 - Top 100', 'Hits Channel'),
+            durationMS: 2 * 60 * 60 * 1000,
+        } as Track
+        const song = track('Kafuka', 'Band')
+
+        const seeds = selectAnchorSeeds(mix, [song], signals(), 4)
+
+        expect(seeds).toEqual([song])
     })
 
     it('keeps order and caps at the limit', () => {
