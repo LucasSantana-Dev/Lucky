@@ -324,6 +324,46 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
         pt: 'Verifica se sua conta do Spotify está conectada',
         es: 'Comprueba si tu cuenta de Spotify está conectada',
     },
+    taste: {
+        pt: '🎧 Veja e ajuste o seu gosto musical, que guia o autoplay',
+        es: '🎧 Mira y ajusta tu gusto musical, que guía el autoplay',
+    },
+    'taste.view': {
+        pt: 'Mostra o seu gosto musical neste servidor (ou o de outra pessoa)',
+        es: 'Muestra tu gusto musical en este servidor (o el de otra persona)',
+    },
+    'taste.view.member': {
+        pt: 'De quem mostrar o gosto (padrão: você)',
+        es: 'De quién mostrar el gusto (predeterminado: tú)',
+    },
+    'taste.server': {
+        pt: 'Mostra o que este servidor mais escuta',
+        es: 'Muestra lo que más se escucha en este servidor',
+    },
+    'taste.more': {
+        pt: 'O autoplay traz mais desse artista quando você está na call',
+        es: 'El autoplay trae más de este artista cuando estás en la llamada',
+    },
+    'taste.more.artist': {
+        pt: 'Nome do artista',
+        es: 'Nombre del artista',
+    },
+    'taste.less': {
+        pt: 'O autoplay para de tocar esse artista pra você',
+        es: 'El autoplay deja de poner este artista para ti',
+    },
+    'taste.less.artist': {
+        pt: 'Nome do artista',
+        es: 'Nombre del artista',
+    },
+    'taste.remove': {
+        pt: 'Desfaz o mais ou o menos de um artista',
+        es: 'Deshace el más o el menos de un artista',
+    },
+    'taste.remove.artist': {
+        pt: 'Nome do artista',
+        es: 'Nombre del artista',
+    },
     stop: {
         pt: '⏹️ Para a reprodução e limpa a fila.',
         es: '⏹️ Detiene la reproducción y vacía la cola.',

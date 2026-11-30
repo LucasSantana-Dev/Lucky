@@ -561,6 +561,27 @@
                 "noQueue": "Nada está tocando agora.",
                 "unknownSubcommand": "Use skip, clear, status, analytics ou mode.",
                 "failed": "Deu um erro ao processar o seu pedido."
+            },
+            "taste": {
+                "openPanel": "Abrir no painel",
+                "viewTitle": "🎧 Gosto musical de {{name}}",
+                "moreField": "⭐ Mais disso",
+                "moreEmptySelf": "Nada ainda. Use `/taste more` ou 👍 no player.",
+                "moreEmptyOther": "Nada salvo ainda.",
+                "requestedField": "Mais pedidos aqui (últimos {{days}} dias)",
+                "requestedEmpty": "Nenhum pedido aqui ainda.",
+                "lessField": "🚫 Menos disso (só você vê)",
+                "viewFooter": "O autoplay mistura o gosto de todo mundo que está na call.",
+                "serverTitle": "🎧 O que {{server}} escuta",
+                "serverArtistsField": "Artistas mais pedidos (últimos {{days}} dias)",
+                "serverEmpty": "Ninguém pediu música aqui ainda.",
+                "serverRequestersField": "Quem mais pede música",
+                "serverFooter": "Só conta o que alguém pediu. O que o autoplay escolheu fica de fora.",
+                "moreDone": "⭐ Anotado: o autoplay vai trazer mais **{{artist}}** quando você estiver na call.",
+                "lessDone": "🚫 Anotado: o autoplay não toca mais **{{artist}}** pra você neste servidor. Pra desfazer: `/taste remove`.",
+                "removeDone": "↩️ **{{artist}}** voltou ao normal no seu gosto.",
+                "artistMissing": "Não achei esse artista. Tente escolher uma opção da lista.",
+                "failed": "Não deu para salvar agora. Tente de novo daqui a pouco."
             }
         },
         "buttons": {

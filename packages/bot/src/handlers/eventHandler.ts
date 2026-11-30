@@ -67,6 +67,7 @@ import { syncAllGuildFollowerRoles } from '../twitch/followerRoleSync'
 import { aiDevToolkitService } from '../services/AiDevToolkitService'
 import { namedSessionService } from '../services/musicManagement/namedSessions'
 import { findLikedTracks } from '../services/likedTracks'
+import { suggestTasteArtists } from '../services/musicTaste/tasteProfile'
 import { cleanupGuildState } from './player/nowPlayingDisplay'
 import { clearAutoplayGuildState } from '../services/musicRecommendation/autoplay/replenisher'
 import {
@@ -391,6 +392,18 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
                     name: `${track.title}, ${track.author}`.slice(0, 100),
                     value: track.id,
                 })),
+            )
+            return
+        }
+
+        if (command === 'taste' && focusedOption.name === 'artist') {
+            await interaction.respond(
+                await suggestTasteArtists(
+                    interaction.guildId,
+                    interaction.user.id,
+                    subcommand === 'remove' ? 'remove' : 'add',
+                    focusedOption.value,
+                ),
             )
             return
         }

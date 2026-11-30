@@ -561,6 +561,27 @@
                 "noQueue": "No está sonando nada ahora.",
                 "unknownSubcommand": "Usa skip, clear, status, analytics o mode.",
                 "failed": "Ocurrió un error al procesar tu solicitud."
+            },
+            "taste": {
+                "openPanel": "Abrir en el panel",
+                "viewTitle": "🎧 Gusto musical de {{name}}",
+                "moreField": "⭐ Más de esto",
+                "moreEmptySelf": "Nada todavía. Usa `/taste more` o 👍 en el player.",
+                "moreEmptyOther": "Nada guardado todavía.",
+                "requestedField": "Lo más pedido aquí (últimos {{days}} días)",
+                "requestedEmpty": "Todavía no hay pedidos aquí.",
+                "lessField": "🚫 Menos de esto (solo lo ves tú)",
+                "viewFooter": "El autoplay mezcla el gusto de todos los que están en la llamada.",
+                "serverTitle": "🎧 Lo que escucha {{server}}",
+                "serverArtistsField": "Artistas más pedidos (últimos {{days}} días)",
+                "serverEmpty": "Nadie ha pedido música aquí todavía.",
+                "serverRequestersField": "Quién pide más música",
+                "serverFooter": "Solo cuenta lo que alguien pidió. Lo que eligió el autoplay queda fuera.",
+                "moreDone": "⭐ Listo: el autoplay traerá más **{{artist}}** cuando estés en la llamada.",
+                "lessDone": "🚫 Listo: el autoplay ya no pondrá **{{artist}}** para ti en este servidor. Para deshacerlo: `/taste remove`.",
+                "removeDone": "↩️ **{{artist}}** volvió a la normalidad en tu gusto.",
+                "artistMissing": "No encontré ese artista. Prueba eligiendo una opción de la lista.",
+                "failed": "No se pudo guardar ahora. Inténtalo de nuevo en un momento."
             }
         },
         "buttons": {
