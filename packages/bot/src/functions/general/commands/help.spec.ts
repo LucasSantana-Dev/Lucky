@@ -34,6 +34,7 @@ jest.mock('../../../i18n/translatorForInteraction.js', () => ({
 import { errorLog } from '@lucky/shared/utils'
 import type { StringSelectMenuInteraction } from 'discord.js'
 import type { TFunction } from 'i18next'
+import { UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import helpCommand, {
     buildHelpLinkRow,
     handleHelpCategorySelect,
@@ -237,7 +238,7 @@ describe('/help', () => {
         expect(call.content.components?.length).toBe(2)
     })
 
-    test('link row offers a tracked invite and the top.gg vote', () => {
+    test('link row offers a tracked invite, the top.gg vote and follow updates', () => {
         const t = ((key: string) => key) as unknown as TFunction
         const saved = process.env.WEBAPP_BACKEND_URL
         process.env.WEBAPP_BACKEND_URL = 'https://api.example.com'
@@ -254,8 +255,12 @@ describe('/help', () => {
             expect.objectContaining({
                 url: expect.stringContaining('top.gg/bot/'),
             }),
+            expect.objectContaining({
+                url: UPDATES_FOLLOW_URL,
+                label: 'general.links.followUpdates',
+            }),
         ])
-        expect(withoutBackend).toHaveLength(1)
+        expect(withoutBackend).toHaveLength(2)
     })
 
     test('category select updates the message in place with the chosen category', async () => {

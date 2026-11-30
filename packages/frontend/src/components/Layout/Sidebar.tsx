@@ -2,7 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, LifeBuoy, Menu, ShieldCheck } from 'lucide-react'
+import {
+    ChevronDown,
+    LifeBuoy,
+    Megaphone,
+    Menu,
+    ShieldCheck,
+} from 'lucide-react'
+import { UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
@@ -228,6 +235,26 @@ function SidebarBrand() {
     )
 }
 
+/** Opt-in product news: the support server's announcements channel, which
+ * a server admin can Follow to get each update in their own channel. */
+function SidebarUpdatesLink() {
+    const { t } = useTranslation()
+    return (
+        <div className='shrink-0 border-t border-lucky-border px-2 py-3'>
+            <a
+                href={UPDATES_FOLLOW_URL}
+                target='_blank'
+                rel='noreferrer'
+                title={t('ui.nav.followUpdatesHint')}
+                className='lucky-focus-visible flex items-center gap-2.5 rounded-md px-2.5 py-2 type-body-sm text-lucky-text-secondary transition-colors hover:bg-lucky-bg-tertiary hover:text-lucky-text-primary'
+            >
+                <Megaphone className='h-4 w-4 shrink-0' aria-hidden='true' />
+                <span>{t('ui.nav.followUpdates')}</span>
+            </a>
+        </div>
+    )
+}
+
 function Sidebar() {
     const { t } = useTranslation()
     const location = useLocation()
@@ -248,6 +275,7 @@ function Sidebar() {
                 canViewModule={canViewModule}
                 isDeveloper={isDeveloper}
             />
+            <SidebarUpdatesLink />
         </div>
     )
 

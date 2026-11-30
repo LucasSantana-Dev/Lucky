@@ -19,3 +19,15 @@
  * check this invite first.
  */
 export const SUPPORT_SERVER_INVITE_URL = 'https://discord.gg/jAq6Ya4n5e'
+
+/** The Lucky support server (public guild id). Product announcements live in
+ * its announcement channel, which other servers can "Follow". */
+export const SUPPORT_GUILD_ID = '1541452011466268704'
+
+/**
+ * Where "Follow updates" buttons send people: the support server, where the
+ * announcements channel sits at the top with Discord's own Follow button.
+ * Point it at an invite that targets the announcements channel itself
+ * (never expires, no use limit) once one exists, so the click lands there.
+ */
+export const UPDATES_FOLLOW_URL = SUPPORT_SERVER_INVITE_URL

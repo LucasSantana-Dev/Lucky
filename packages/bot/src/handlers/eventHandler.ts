@@ -83,6 +83,7 @@ import {
     handleFeedbackFixedButton,
     notifyFixedFeedbackAuthors,
 } from '../services/feedbackFixNotice'
+import { postReleaseUpdate } from '../services/updatesChannel/updatesChannel'
 import {
     handleReminderStopButton,
     REMINDER_STOP_BUTTON_PREFIX,
@@ -123,6 +124,9 @@ function handleClientReady(client: Client): void {
                 error,
             })
         })
+        // Product update for this release in the support server's
+        // announcements channel, published to every server that follows it.
+        void postReleaseUpdate(client)
         if (process.env.AI_DEV_TOOLKIT_BOARD_ENABLED === 'true') {
             aiDevToolkitService.start(client).catch((error) => {
                 errorLog({

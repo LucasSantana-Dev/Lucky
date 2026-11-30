@@ -20,7 +20,7 @@ import {
 import { EMBED_COLORS } from '../../../utils/general/embeds'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 import { isCommandAvailableInGuild } from '../../../config/hostedCommands'
-import { TOP_GG_VOTE_URL } from '@lucky/shared/constants'
+import { TOP_GG_VOTE_URL, UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import type { TFunction } from 'i18next'
 import { buildTrackedInviteUrl } from '../../../utils/general/trackedInviteUrl'
 
@@ -244,7 +244,8 @@ function buildCategorySelectRow(
 
 /**
  * Link row under the help reply: add Lucky to another server (recorded as
- * source `bot`, medium `help`) and vote on top.gg. Help is often read by
+ * source `bot`, medium `help`), vote on top.gg, and follow the updates
+ * channel (opt-in product news, in the server's own channel). Help is often read by
  * people deciding whether the bot is worth keeping or bringing elsewhere.
  */
 export function buildHelpLinkRow(
@@ -266,6 +267,11 @@ export function buildHelpLinkRow(
             .setURL(TOP_GG_VOTE_URL)
             .setLabel(t('general.links.vote'))
             .setEmoji('💛')
+            .setStyle(ButtonStyle.Link),
+        new ButtonBuilder()
+            .setURL(UPDATES_FOLLOW_URL)
+            .setLabel(t('general.links.followUpdates'))
+            .setEmoji('📣')
             .setStyle(ButtonStyle.Link),
     )
     return row

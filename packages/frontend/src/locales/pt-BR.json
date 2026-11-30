@@ -1388,6 +1388,8 @@
         "nav": {
             "main": "Navegação principal",
             "openMenu": "Abrir o menu",
+            "followUpdates": "Seguir novidades",
+            "followUpdatesHint": "Receba as novidades do Lucky no seu servidor",
             "sidebar": "Barra lateral",
             "adminPanel": "Painel de administração",
             "admin": "Administração",
