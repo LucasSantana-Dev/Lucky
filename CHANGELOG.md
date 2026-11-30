@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.91.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.90.0...v2.91.0) (2026-11-30)
+
+
+### Features
+
+* **dashboard:** turn 24/7 and the weekly recap on from the week page ([#3468](https://github.com/LucasSantana-Dev/Lucky/issues/3468)) ([74ad5dd](https://github.com/LucasSantana-Dev/Lucky/commit/74ad5ddffeb17f8c9dacf0d4e36981a8c567a199))
+* **frontend:** show artist photos in the top artists rankings ([#3469](https://github.com/LucasSantana-Dev/Lucky/issues/3469)) ([b39f637](https://github.com/LucasSantana-Dev/Lucky/commit/b39f6372434bb8b27952a1484215211bc363abe7))
+* **music:** play a search suggestion now, skipping the current song ([#3465](https://github.com/LucasSantana-Dev/Lucky/issues/3465)) ([aacc51d](https://github.com/LucasSantana-Dev/Lucky/commit/aacc51d2a746fb6548e13049fa14bc84d605b3c8))
+
+
+### Bug Fixes
+
+* **artists:** fast music taste page and similar artists on like ([#3470](https://github.com/LucasSantana-Dev/Lucky/issues/3470)) ([af62299](https://github.com/LucasSantana-Dev/Lucky/commit/af622990ac14d37da095968b22a2ae2ed96b56d2))
+* **deps:** bump @hookform/resolvers from 5.9.1 to 7.0.6 ([#3390](https://github.com/LucasSantana-Dev/Lucky/issues/3390)) ([53ab77c](https://github.com/LucasSantana-Dev/Lucky/commit/53ab77ce2effe5df6e33a2d9d7fcbc13f67d934d))
+
 ## [2.90.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.89.0...v2.90.0) (2026-11-29)
 
 
