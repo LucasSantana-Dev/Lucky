@@ -2156,6 +2156,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- feat(frontend): the song suggestions in Search & Play and the header search have a play button (and Shift+Enter) that plays the song right away, skipping the current one like `/play now:true`; picking a row or Enter still queues it
 - feat(frontend): connect and sign-in buttons use each service's own color and logo: "Sign in with Discord" is Discord blurple, the landing CTA shows the Discord mark, Twitch add/save buttons use Twitch purple, linked Spotify/Last.fm states show the service logo, and Spotify green follows the current #1ED760
 - feat(recap): the recap scheduler stores each finished week of every guild that played (plays, skips, time listened and the top 50 tracks and artists, no user ids) in a new `recap_weeks` table that the 30-day history sweep leaves alone, so a yearly retrospective has data; its first run back-fills the weeks still in the history
 - feat(bot): when a new song starts and 5 or more messages have buried the music controls, the bot posts them again at the bottom and takes the buttons off the old message (it is never deleted); in a quiet channel it still updates the same message (#3057)
