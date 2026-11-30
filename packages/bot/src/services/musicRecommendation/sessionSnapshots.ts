@@ -1,5 +1,6 @@
 import type { GuildQueue, Track } from 'discord-player'
 import { isHeldForRestart } from '../musicManagement/restartDrain'
+import { restartNoticeLocation } from '../musicManagement/restartNotice'
 import { QueryType } from 'discord-player'
 import type { User } from 'discord.js'
 import { randomUUID } from 'crypto'
@@ -52,6 +53,10 @@ export type SnapshotTrack = {
     // instead of leaving it frozen on the song from before the restart.
     panelChannelId?: string
     panelMessageId?: string
+    // Current track only: the "new version rolling out" note the old bot
+    // posted, so the new bot can turn it into a "back" note (restartNotice.ts).
+    restartNoticeChannelId?: string
+    restartNoticeMessageId?: string
 }
 
 export type QueueSessionSnapshot = {
@@ -314,6 +319,7 @@ export class MusicSessionSnapshotService {
                       ...toSnapshotTrack(currentTrack as Track),
                       ...playbackState(queue, currentTrack as Track),
                       ...panelLocation(queue),
+                      ...restartNoticeLocation(guildId),
                   }
                 : null
             const sessionSnapshotId = randomUUID()

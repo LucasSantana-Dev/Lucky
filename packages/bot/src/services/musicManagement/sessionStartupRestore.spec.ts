@@ -51,6 +51,16 @@ jest.mock(
     }),
 )
 
+const settleRestartNoticeMock = jest.fn(async (..._a: unknown[]) => undefined)
+jest.mock('./restartNotice', () => ({
+    ...jest.requireActual<object>('./restartNotice'),
+    settleRestartNotice: (...a: unknown[]) => settleRestartNoticeMock(...a),
+}))
+jest.mock('../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(),
+}))
+jest.mock('../../bot/clientStore', () => ({ getStoredClient: () => null }))
+
 import { restoreSessionsOnStartup } from './sessionStartupRestore'
 
 // The real module reads guild settings from Postgres.
@@ -250,5 +260,59 @@ describe('restoreSessionsOnStartup', () => {
         await restoreSessionsOnStartup(clientWith('g1'))
         expect(deleteSnapshotMock).toHaveBeenCalledWith('g1')
         expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
+    describe('the "new version rolling out" note', () => {
+        const notice = {
+            restartNoticeChannelId: 'text-1',
+            restartNoticeMessageId: 'm1',
+        }
+        const snapshotWith = (savedAgoMs: number) => ({
+            savedAt: Date.now() - savedAgoMs,
+            voiceChannelId: 'vc-1',
+            currentTrack: { title: 't', ...notice },
+        })
+
+        it('is settled as back once the session is restored', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue(snapshotWith(60_000))
+            restoreSnapshotMock.mockResolvedValue({
+                restoredCount: 1,
+                sessionSnapshotId: 's1',
+            })
+
+            await restoreSessionsOnStartup(clientWith('g1'))
+
+            expect(settleRestartNoticeMock).toHaveBeenCalledWith(
+                expect.anything(),
+                notice,
+                true,
+            )
+        })
+
+        it('is settled as not back when nobody is in the room', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue(snapshotWith(60_000))
+
+            await restoreSessionsOnStartup(clientWith('g1', true, 0))
+
+            expect(settleRestartNoticeMock).toHaveBeenCalledWith(
+                expect.anything(),
+                notice,
+                false,
+            )
+        })
+
+        it('is left alone when the snapshot has none', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 60_000,
+                voiceChannelId: 'vc-1',
+            })
+
+            await restoreSessionsOnStartup(clientWith('g1'))
+
+            expect(settleRestartNoticeMock).not.toHaveBeenCalled()
+        })
     })
 })

@@ -28,9 +28,20 @@ type Resumable = { node: { resume(): boolean } }
 let requestedAt: number | null = null
 const held = new Map<string, Resumable>()
 let releaseTimer: ReturnType<typeof setTimeout> | null = null
+const releaseListeners = new Set<() => void>()
 
-export function requestRestartAtBoundary(now = Date.now()): void {
-    if (requestedAt !== null) return
+/**
+ * Runs `listener` when a request ends without a restart (RELEASE_MS passed
+ * and the held sessions were resumed). Returns an unsubscribe function.
+ */
+export function onRestartReleased(listener: () => void): () => void {
+    releaseListeners.add(listener)
+    return () => releaseListeners.delete(listener)
+}
+
+/** Returns true when this call made the request, false when one was pending. */
+export function requestRestartAtBoundary(now = Date.now()): boolean {
+    if (requestedAt !== null) return false
     requestedAt = now
     infoLog({
         message:
@@ -38,6 +49,7 @@ export function requestRestartAtBoundary(now = Date.now()): void {
     })
     releaseTimer = setTimeout(releaseHeldSessions, RELEASE_MS)
     releaseTimer.unref?.()
+    return true
 }
 
 export function isRestartRequested(): boolean {
@@ -89,7 +101,16 @@ export function releaseHeldSessions(): void {
             data: { count },
         })
     }
+    const wasRequested = requestedAt !== null
     requestedAt = null
+    if (!wasRequested) return
+    for (const listener of releaseListeners) {
+        try {
+            listener()
+        } catch {
+            // A listener failing must not keep the others from running.
+        }
+    }
 }
 
 /** Test seam. */

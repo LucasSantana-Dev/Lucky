@@ -4,6 +4,11 @@ import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
 import { queueLeaveOptionsFor } from './queueLeaveOptions'
 import { musicWatchdogService } from './watchdog'
+import {
+    restartNoticeFrom,
+    settleRestartNotice,
+    type RestartNoticeLocation,
+} from './restartNotice'
 import { registerNowPlayingMessage } from '../../handlers/player/nowPlayingDisplay'
 import type { SnapshotTrack } from '../musicRecommendation/sessionSnapshots'
 import type { QueueMetadata } from '../../types/QueueMetadata'
@@ -33,6 +38,11 @@ export async function restoreSessionsOnStartup(
     })
 
     for (const guildId of guildIds) {
+        // The "new version rolling out" note the old bot posted: edited into
+        // a "back" note when the session comes back, deleted otherwise.
+        let notice: RestartNoticeLocation | null = null
+        let noticeGuild: Guild | undefined
+        let restored = false
         try {
             const guild = client.guilds.cache.get(guildId)
             if (!guild) {
@@ -47,6 +57,8 @@ export async function restoreSessionsOnStartup(
             const snapshot =
                 await musicSessionSnapshotService.getSnapshot(guildId)
             if (!snapshot) continue
+            notice = restartNoticeFrom(snapshot.currentTrack)
+            noticeGuild = guild
 
             if (!snapshot.voiceChannelId) {
                 warnLog({
@@ -137,6 +149,7 @@ export async function restoreSessionsOnStartup(
                 release()
             }
 
+            restored = result.restoredCount > 0
             if (result.restoredCount > 0) {
                 infoLog({
                     message: 'Startup session sweep: restored snapshot',
@@ -154,6 +167,10 @@ export async function restoreSessionsOnStartup(
                 error,
                 data: { guildId },
             })
+        } finally {
+            if (notice && noticeGuild) {
+                void settleRestartNotice(noticeGuild, notice, restored)
+            }
         }
     }
 }
