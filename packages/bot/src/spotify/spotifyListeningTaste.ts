@@ -122,15 +122,15 @@ async function readPlaylistArtists(token: string): Promise<string[] | null> {
     )
     if (page === 401 || page === 403) return null
     if (typeof page === 'number') return []
-    const names: string[] = []
-    for (const playlist of (page.items ?? []).slice(0, PLAYLISTS_READ)) {
-        const total = playlist?.tracks?.total ?? 0
-        if (!playlist?.id || total <= 0) continue
-        names.push(
-            ...(await readPlaylistSongArtists(token, playlist.id, total)),
-        )
-    }
-    return names
+    const reads = (page.items ?? [])
+        .slice(0, PLAYLISTS_READ)
+        .flatMap((playlist) => {
+            const total = playlist?.tracks?.total ?? 0
+            return playlist?.id && total > 0
+                ? [readPlaylistSongArtists(token, playlist.id, total)]
+                : []
+        })
+    return (await Promise.all(reads)).flat()
 }
 
 async function readTaste(
