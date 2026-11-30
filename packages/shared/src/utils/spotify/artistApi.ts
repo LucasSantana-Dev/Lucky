@@ -190,14 +190,9 @@ export async function getSpotifyRelatedArtists(
     accessToken: string,
     artistId: string,
     limit = 30,
-    /** Known artist name: skips the id lookup, and works for ids that are
-     * not Spotify ids (a preference saved without one, "pref:<key>"). */
-    knownName?: string,
 ): Promise<SpotifyArtist[]> {
     try {
-        const seedName =
-            knownName?.trim() ||
-            (await fetchSpotifyArtistName(accessToken, artistId))
+        const seedName = await fetchSpotifyArtistName(accessToken, artistId)
         if (!seedName) {
             warnLog({
                 message: '[Spotify] could not fetch artist name',
@@ -205,37 +200,7 @@ export async function getSpotifyRelatedArtists(
             })
             return []
         }
-        const lastFmLimit = Math.min(limit, 50)
-        const similarNames = await fetchLastFmSimilarArtists(
-            seedName,
-            lastFmLimit,
-        )
-        if (similarNames.length === 0) {
-            warnLog({
-                message: '[Spotify] Last.fm returned no similar artists',
-                data: { seedName: sanitizeLogInput(seedName) },
-            })
-            return []
-        }
-        const lookupCount = Math.max(limit, 30)
-        const lookups = await Promise.all(
-            similarNames
-                .slice(0, lookupCount)
-                .map((name) =>
-                    searchSpotifyArtists(accessToken, name, 5).then((r) =>
-                        pickArtistMatch(name, r),
-                    ),
-                ),
-        )
-        const seenIds = new Set<string>()
-        const artists: SpotifyArtist[] = []
-        for (const a of lookups) {
-            if (a && !seenIds.has(a.id)) {
-                seenIds.add(a.id)
-                artists.push(a)
-            }
-        }
-        return artists
+        return await getSimilarArtistsByName(accessToken, seedName, limit)
     } catch (error) {
         errorLog({
             message: `[Spotify] getSpotifyRelatedArtists error: ${sanitizeErrorMessage(error)}`,
@@ -243,6 +208,46 @@ export async function getSpotifyRelatedArtists(
         })
         return []
     }
+}
+
+/**
+ * Similar artists for an artist name (Last.fm similar, matched on Spotify).
+ * Used directly when the name is known, which also covers artists saved
+ * without a Spotify id ("pref:<key>").
+ */
+export async function getSimilarArtistsByName(
+    accessToken: string,
+    seedName: string,
+    limit = 30,
+): Promise<SpotifyArtist[]> {
+    const lastFmLimit = Math.min(limit, 50)
+    const similarNames = await fetchLastFmSimilarArtists(seedName, lastFmLimit)
+    if (similarNames.length === 0) {
+        warnLog({
+            message: '[Spotify] Last.fm returned no similar artists',
+            data: { seedName: sanitizeLogInput(seedName) },
+        })
+        return []
+    }
+    const lookupCount = Math.max(limit, 30)
+    const lookups = await Promise.all(
+        similarNames
+            .slice(0, lookupCount)
+            .map((name) =>
+                searchSpotifyArtists(accessToken, name, 5).then((r) =>
+                    pickArtistMatch(name, r),
+                ),
+            ),
+    )
+    const seenIds = new Set<string>()
+    const artists: SpotifyArtist[] = []
+    for (const a of lookups) {
+        if (a && !seenIds.has(a.id)) {
+            seenIds.add(a.id)
+            artists.push(a)
+        }
+    }
+    return artists
 }
 
 export interface SpotifyTrackRef {

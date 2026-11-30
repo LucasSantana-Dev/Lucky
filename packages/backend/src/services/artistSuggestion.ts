@@ -7,6 +7,7 @@ import {
     getPrismaClient,
     searchSpotifyArtists,
     getSpotifyRelatedArtists,
+    getSimilarArtistsByName,
     pickArtistMatch,
     warnLog,
 } from '@lucky/shared/utils'
@@ -949,7 +950,9 @@ export class ArtistSuggestionService {
         const cached = this.similarCache.get(`related:${artistId}`)
         if (cached) return cached
         const related =
-            (await getSpotifyRelatedArtists(token, artistId, 30, name)) ?? []
+            (name
+                ? await getSimilarArtistsByName(token, name, 30)
+                : await getSpotifyRelatedArtists(token, artistId, 30)) ?? []
         if (related.length > 0) {
             this.similarCache.set(`related:${artistId}`, related)
         }

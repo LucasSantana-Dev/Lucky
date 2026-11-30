@@ -25,6 +25,7 @@ jest.mock('@lucky/shared/utils', () => {
         getPrismaClient: jest.fn(),
         searchSpotifyArtists: jest.fn(),
         getSpotifyRelatedArtists: jest.fn(),
+        getSimilarArtistsByName: jest.fn(),
         errorLog: jest.fn(),
         warnLog: jest.fn(),
         debugLog: jest.fn(),
@@ -548,29 +549,28 @@ describe('ArtistSuggestionService', () => {
                 'token_123',
                 'artist_1',
                 30,
-                undefined,
             )
         })
 
         test('uses the artist name sent by the page and caches the answer', async () => {
             jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
             jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
-            const { getSpotifyRelatedArtists } =
+            const { getSimilarArtistsByName, getSpotifyRelatedArtists } =
                 await import('@lucky/shared/utils')
-            jest.mocked(getSpotifyRelatedArtists).mockResolvedValue([
+            jest.mocked(getSimilarArtistsByName).mockResolvedValue([
                 mockSpotifyArtist,
             ])
 
             await service.handleGetRelatedArtists('pref:anitta', 'Anitta')
             await service.handleGetRelatedArtists('pref:anitta', 'Anitta')
 
-            expect(getSpotifyRelatedArtists).toHaveBeenCalledTimes(1)
-            expect(getSpotifyRelatedArtists).toHaveBeenCalledWith(
+            expect(getSimilarArtistsByName).toHaveBeenCalledTimes(1)
+            expect(getSimilarArtistsByName).toHaveBeenCalledWith(
                 'token_123',
-                'pref:anitta',
-                30,
                 'Anitta',
+                30,
             )
+            expect(getSpotifyRelatedArtists).not.toHaveBeenCalled()
         })
     })
 

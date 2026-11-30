@@ -28,6 +28,7 @@ jest.mock('@lucky/shared/utils', () => ({
     getPrismaClient: jest.fn(),
     searchSpotifyArtists: jest.fn(),
     getSpotifyRelatedArtists: jest.fn(),
+    getSimilarArtistsByName: jest.fn(),
     pickArtistMatch: jest.requireActual<{ pickArtistMatch: unknown }>(
         '@lucky/shared/utils',
     ).pickArtistMatch,
@@ -365,7 +366,6 @@ describe('Artists Routes', () => {
                 'client-token',
                 'spotify-1',
                 30,
-                undefined,
             )
             expect(res.json).toHaveBeenCalledWith({
                 artists: [mockArtist],
