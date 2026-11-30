@@ -47,6 +47,12 @@ import {
 import { collectLastFmCandidates, spotifySearchBudgetFor } from './lastFmSeeder'
 import { collectSeedSimilarCandidates } from './seedSimilarityCollector'
 import { collectRelatedArtistCandidates } from './relatedArtistCollector'
+import {
+    collectTasteArtistCandidates,
+    TASTE_ARTISTS_PER_PASS,
+} from './tasteArtistCollector'
+import { pickTasteArtistsForPass, rankTasteArtists } from './tasteArtists'
+import { normalizeArtistKey } from '@lucky/shared/utils/artistKey'
 import { isAnchorTrack, selectAnchorSeeds } from './anchorSeeds'
 import { serializeBasis } from './recommendationBasis'
 import { cleanAuthor } from '../../../utils/music/searchQueryCleaner'
@@ -85,6 +91,8 @@ const HISTORY_SEED_LIMIT = 3
 // with their own network round-trips. Caps the tail so the cycle p95 stays
 // under 8s (#2870).
 const BROAD_FALLBACK_TIMEOUT_MS = 4_000
+// Two artist searches; YouTube answers in about a second each.
+const TASTE_TIMEOUT_MS = 4_000
 // How many in-session history tracks to replay when every collector returns
 // empty (#2870). The song heard longest ago leads, see enqueueAndFinalize.
 const HISTORY_REPLAY_LIMIT = 2
@@ -236,6 +244,7 @@ async function _replenishQueue(
         lastfm: 0,
         fallback: 0,
         genre: 0,
+        taste: 0,
     }
 
     try {
@@ -354,6 +363,8 @@ async function _replenishQueue(
             recentArtistIndices,
             seedArtistStreak,
             autoplayOnlyArtistPicks,
+            tasteMemberIds: allMemberIds,
+            persistentHistory,
             auditCollector: new AutoplayAuditCollector(),
         }
 
@@ -940,6 +951,97 @@ async function collectBroadFallbackWithTimeout(
 }
 
 /**
+ * Taste artists step: the preferred and most requested artists of the people
+ * in the call become a source, searched on whatever engine is up. Skipped
+ * when seed-grounded picks already fill the gap, since taste picks only fill
+ * the slots those leave (same tiering as the Last.fm library, #3335).
+ */
+async function collectTasteStep(
+    autoplayContext: AutoplayContext,
+    candidates: Map<string, ScoredTrack>,
+    replenishCount: number,
+    missingTracks?: number,
+): Promise<SourceCount> {
+    if (
+        missingTracks !== undefined &&
+        seedCoversBuffer(
+            candidates,
+            missingTracks,
+            autoplayContext.currentTrack,
+            !hasQueuedSeedSimilarPick(autoplayContext.queue),
+        )
+    ) {
+        return { skipped: true, reason: 'seed-covered' }
+    }
+    const guildId = autoplayContext.queue.guild.id
+    const memberIds = autoplayContext.tasteMemberIds ?? []
+    // Async wrapper so a failing (or absent) lookup degrades to history only.
+    const preferredNames = await (async () => {
+        try {
+            return await recommendationFeedbackService.getPreferredArtistNames(
+                guildId,
+                memberIds,
+            )
+        } catch {
+            return [] as string[]
+        }
+    })()
+    const excludeKeys = new Set(
+        [
+            ...autoplayContext.blockedArtistKeys,
+            autoplayContext.currentTrack.author,
+            ...autoplayContext.recentArtists,
+        ]
+            .map((name) => normalizeArtistKey(cleanAuthor(name ?? '')))
+            .filter(Boolean),
+    )
+    const ranked = rankTasteArtists({
+        preferredNames,
+        history: autoplayContext.persistentHistory ?? [],
+        memberIds,
+        excludeKeys,
+    })
+    if (ranked.length === 0) return { skipped: true, reason: 'no-taste' }
+    const artists = pickTasteArtistsForPass(
+        ranked,
+        replenishCount,
+        TASTE_ARTISTS_PER_PASS,
+    )
+    const scratch = new Map(candidates)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const finished = await Promise.race([
+        collectTasteArtistCandidates(
+            autoplayContext,
+            artists,
+            scratch,
+            autoplayContext.auditCollector,
+        ).then(
+            () => true,
+            () => false,
+        ),
+        new Promise<boolean>((resolve) => {
+            timer = setTimeout(() => resolve(false), TASTE_TIMEOUT_MS)
+        }),
+    ])
+    if (timer) clearTimeout(timer)
+    const before = candidates.size
+    // A late search keeps writing to its scratch map, never to the pool.
+    if (finished) for (const [k, v] of scratch) candidates.set(k, v)
+    debugLog({
+        message: 'Autoplay: taste artist candidates',
+        data: {
+            guildId,
+            artists: artists.map((a) => a.name),
+            reasons: artists.map((a) => a.reason),
+            added: candidates.size - before,
+            timedOut: !finished,
+            source: 'taste',
+        },
+    })
+    return candidates.size - before
+}
+
+/**
  * True when seed-grounded picks alone fill the buffer gap. Last.fm library
  * picks only fill the slots those leave (#3335), so collecting them would
  * spend their Spotify searches for nothing. Dry-runs the selector with the
@@ -988,6 +1090,7 @@ export async function collectAllCandidates(
         lastfm: 0,
         fallback: 0,
         genre: 0,
+        taste: 0,
     }
 
     const guildId = autoplayContext.queue.guild.id
@@ -1035,6 +1138,13 @@ export async function collectAllCandidates(
             source: 'seed-similar',
         },
     })
+
+    sourcesCounts.taste = await collectTasteStep(
+        autoplayContext,
+        candidates,
+        replenishCount,
+        missingTracks,
+    )
 
     if (
         requestedBy?.id &&

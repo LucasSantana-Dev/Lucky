@@ -40,6 +40,7 @@ jest.mock('../../../services/musicRecommendation/feedbackService', () => ({
         getImplicitLikeKeys: jest.fn(),
         getPreferredArtistKeys: jest.fn(),
         getBlockedArtistKeys: jest.fn(),
+        getPreferredArtistNames: jest.fn().mockResolvedValue([]),
         getGuildImplicitDislikeKeys: jest.fn(),
         getGuildImplicitArtistDislikeWeights: jest.fn(),
     },
@@ -95,6 +96,11 @@ jest.mock('./seedSimilarityCollector', () => ({
 
 jest.mock('./relatedArtistCollector', () => ({
     collectRelatedArtistCandidates: jest.fn(),
+}))
+
+jest.mock('./tasteArtistCollector', () => ({
+    collectTasteArtistCandidates: jest.fn().mockResolvedValue(0),
+    TASTE_ARTISTS_PER_PASS: 2,
 }))
 
 jest.mock('../../../spotify/spotifyApi', () => ({
@@ -1052,6 +1058,19 @@ describe('replenisher seam functions', () => {
                 )
             })
 
+            it('skips the taste artists too', async () => {
+                const { result } = await collect([
+                    seedPick('Tcheca', 'Danny Bond'),
+                    seedPick('Say So', 'Doja Cat'),
+                    seedPick('Bond+', 'PZZS'),
+                ])
+
+                expect(result.sourcesCounts.taste).toEqual({
+                    skipped: true,
+                    reason: 'seed-covered',
+                })
+            })
+
             it('runs it when a seed pick is penalised', async () => {
                 const { collectLastFmCandidates } = await collect([
                     seedPick('Tcheca', 'Danny Bond'),
@@ -1140,6 +1159,133 @@ describe('replenisher seam functions', () => {
                 skipped: true,
                 reason: 'no-requester',
             })
+        })
+    })
+
+    describe('taste artists step', () => {
+        const {
+            recommendationFeedbackService,
+        } = require('../../../services/musicRecommendation/feedbackService')
+        const tasteContext = (extra: Record<string, unknown> = {}) => ({
+            queue: createGuildQueue(),
+            currentTrack: createTrack(),
+            recentArtists: new Set(),
+            autoplayMode: 'similar' as const,
+            artistFrequency: new Map(),
+            excludedUrls: new Set(),
+            excludedKeys: new Set(),
+            preferredArtistKeys: new Set(),
+            blockedArtistKeys: new Set(),
+            implicitDislikeKeys: new Set(),
+            implicitLikeKeys: new Set(),
+            dislikedWeights: new Map(),
+            likedWeights: new Map(),
+            sessionMood: {
+                deepDiveArtist: null,
+                preferLong: false,
+                preferShort: false,
+                restless: false,
+                dominantLocale: null,
+            },
+            genreContext: {
+                getArtistTags: jest.fn().mockResolvedValue([]),
+                currentTrackTags: [],
+                sessionGenreFamilies: new Set(),
+            },
+            replayFrequentTrackIds: new Set(),
+            replayFrequentArtists: new Set(),
+            recentArtistIndices: new Map(),
+            tasteMemberIds: ['u1'],
+            ...extra,
+        })
+        const run = async (ctx: ReturnType<typeof tasteContext>) => {
+            const {
+                collectRecommendationCandidates,
+            } = require('./candidateCollector')
+            collectRecommendationCandidates.mockResolvedValue(new Map())
+            const { selectDiverseCandidates } = require('./diversitySelector')
+            selectDiverseCandidates.mockReturnValue([])
+            return collectAllCandidates(
+                ctx as never,
+                [createTrack()],
+                null,
+                false,
+                null,
+                new Map(),
+                2,
+            )
+        }
+
+        it('searches the preferred artists of the people in the call, without a requester', async () => {
+            const {
+                collectTasteArtistCandidates,
+            } = require('./tasteArtistCollector')
+            collectTasteArtistCandidates.mockClear()
+            recommendationFeedbackService.getPreferredArtistNames.mockResolvedValueOnce(
+                ['Frank Ocean'],
+            )
+
+            await run(tasteContext())
+
+            expect(
+                recommendationFeedbackService.getPreferredArtistNames,
+            ).toHaveBeenCalledWith(expect.any(String), ['u1'])
+            expect(collectTasteArtistCandidates).toHaveBeenCalledWith(
+                expect.anything(),
+                [
+                    {
+                        name: 'Frank Ocean',
+                        key: 'frankocean',
+                        reason: 'preferred',
+                    },
+                ],
+                expect.any(Map),
+                undefined,
+            )
+        })
+
+        it('reports no-taste when nobody has a profile or history', async () => {
+            const {
+                collectTasteArtistCandidates,
+            } = require('./tasteArtistCollector')
+            collectTasteArtistCandidates.mockClear()
+
+            const result = await run(tasteContext({ persistentHistory: [] }))
+
+            expect(collectTasteArtistCandidates).not.toHaveBeenCalled()
+            expect(result.sourcesCounts.taste).toEqual({
+                skipped: true,
+                reason: 'no-taste',
+            })
+        })
+
+        it('falls back to history when the preference lookup fails', async () => {
+            const {
+                collectTasteArtistCandidates,
+            } = require('./tasteArtistCollector')
+            collectTasteArtistCandidates.mockClear()
+            recommendationFeedbackService.getPreferredArtistNames.mockRejectedValueOnce(
+                new Error('db down'),
+            )
+            const asked = {
+                trackId: 't',
+                title: 'Snooze',
+                author: 'SZA',
+                duration: '3:00',
+                url: 'u',
+                timestamp: 0,
+                guildId: 'g',
+                playedBy: 'u1',
+                isAutoplay: false,
+            }
+
+            await run(tasteContext({ persistentHistory: [asked] }))
+
+            expect(
+                collectTasteArtistCandidates.mock.calls[0][1].map(
+                    (a: { name: string }) => a.name,
+                ),
+            ).toEqual(['SZA'])
         })
     })
 

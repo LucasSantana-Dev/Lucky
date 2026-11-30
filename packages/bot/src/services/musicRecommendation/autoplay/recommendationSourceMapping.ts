@@ -34,6 +34,10 @@ export function recommendationSourceToPrisma(
             return PrismaRecommendationSource.ARTIST_FALLBACK
         case 'genre-tag':
             return PrismaRecommendationSource.GENRE_TAG
+        // No enum value of its own yet: telemetry rows group it with the
+        // other artist searches, the audit log keeps the 'taste artist' label.
+        case 'taste-artist':
+            return PrismaRecommendationSource.ARTIST_FALLBACK
         default:
             const _exhaustive: never = src
             return _exhaustive

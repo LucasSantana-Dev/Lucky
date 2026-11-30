@@ -13,6 +13,7 @@ export type RecommendationSource =
     | 'lastfm-genre-fallback'
     | 'artist-fallback'
     | 'genre-tag'
+    | 'taste-artist'
 
 export type RecommendationSignal =
     | 'preferred artist'
@@ -86,6 +87,7 @@ export function serializeBasis(basis: RecommendationBasis): string {
         'lastfm-genre-fallback': 'last.fm genre',
         'artist-fallback': 'artist fallback',
         'genre-tag': 'genre tag',
+        'taste-artist': 'taste artist',
     }
 
     const sourceLabel = sourceLabels[basis.source]
