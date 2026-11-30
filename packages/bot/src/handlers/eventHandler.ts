@@ -442,7 +442,12 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
             return
         }
 
-        if (command === 'search' && focusedOption.name === 'query') {
+        // /play and /search share the same track suggestions: a pick sends the
+        // exact Spotify link, and typing past them still searches the text.
+        if (
+            (command === 'search' || command === 'play') &&
+            focusedOption.name === 'query'
+        ) {
             await interaction.respond(await suggestTracks(focusedOption.value))
             return
         }

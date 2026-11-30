@@ -54,7 +54,7 @@ function choiceName(name: string, artist: string): string {
 }
 
 /**
- * Choices for the `/search` query option: Spotify tracks matching what was
+ * Choices for the `/play` and `/search` query options: Spotify tracks matching what was
  * typed, each valued with its track URL so the command plays exactly the one
  * picked. A pasted link or fewer than three letters gets no choices, and so
  * does a slow or failed lookup, which leaves the typed text usable as is.
