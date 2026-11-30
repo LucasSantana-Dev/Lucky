@@ -131,7 +131,8 @@ describe('Music Playback Routes', () => {
                 .send({ query: 'bohemian rhapsody', now: false })
                 .expect(200)
 
-            const cmd = mockSendCommand.mock.calls.at(-1)?.[0]
+            const cmd = mockSendCommand.mock.calls.at(-1)?.[0] as
+                { data?: Record<string, unknown> } | undefined
             expect(cmd?.data).not.toHaveProperty('now')
         })
 
