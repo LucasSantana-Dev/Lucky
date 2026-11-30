@@ -562,6 +562,27 @@
                 "noQueue": "No music is currently playing.",
                 "unknownSubcommand": "Please use skip, clear, status, analytics, or mode.",
                 "failed": "An error occurred while processing your request."
+            },
+            "taste": {
+                "openPanel": "Open in the dashboard",
+                "viewTitle": "🎧 {{name}}'s music taste",
+                "moreField": "⭐ More of this",
+                "moreEmptySelf": "Nothing yet. Use `/taste more` or 👍 on the player.",
+                "moreEmptyOther": "Nothing saved yet.",
+                "requestedField": "Most requested here (last {{days}} days)",
+                "requestedEmpty": "No requests here yet.",
+                "lessField": "🚫 Less of this (only you see this)",
+                "viewFooter": "Autoplay mixes the taste of everyone in the call.",
+                "serverTitle": "🎧 What {{server}} listens to",
+                "serverArtistsField": "Most requested artists (last {{days}} days)",
+                "serverEmpty": "Nobody has requested songs here yet.",
+                "serverRequestersField": "Who requests the most",
+                "serverFooter": "Only songs people asked for count. What autoplay picked is left out.",
+                "moreDone": "⭐ Got it: autoplay will bring more **{{artist}}** when you are in the call.",
+                "lessDone": "🚫 Got it: autoplay won't play **{{artist}}** for you in this server anymore. To undo: `/taste remove`.",
+                "removeDone": "↩️ **{{artist}}** is back to normal in your taste.",
+                "artistMissing": "I couldn't find that artist. Try picking an option from the list.",
+                "failed": "Couldn't save that right now. Try again in a moment."
             }
         },
         "buttons": {

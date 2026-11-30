@@ -6,7 +6,8 @@ import { warnLog } from '@lucky/shared/utils'
  * 1, #2736). About 90 global commands and pt-BR `/vaga` in the picker were
  * part of why 28% of adds left within 5 minutes.
  *
- * Music playback (with `/search`, audio effects and liked songs, which the
+ * Music playback (with `/search`, audio effects, liked songs and `/taste`,
+ * the music taste autoplay follows, which the
  * listing promises as free), queue editing (`/remove` and `/clear`, which
  * the docs list), 24/7 mode, the weekly recap, account linking, and the three support
  * commands (`/help`, `/invite` that the now-playing footer advertises,
@@ -33,6 +34,7 @@ export const HOSTED_COMMAND_NAMES: ReadonlySet<string> = new Set([
     'effects',
     'like',
     'liked',
+    'taste',
     'recap',
     '247',
     'spotify',
