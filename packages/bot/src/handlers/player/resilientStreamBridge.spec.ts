@@ -100,6 +100,14 @@ jest.mock('../../utils/monitoring/sentry', () => ({
             }
         }),
 }))
+// The yt-dlp search stays the one under test here: the youtubei-first
+// search has its own spec (youtubeSearch.spec.ts).
+jest.mock('./youtubeSearch', () => ({
+    searchYouTubeCandidates: (query: string) =>
+        Promise.resolve(mockSearchYtDlpCandidates(query)).then(
+            (candidates: unknown) => ({ candidates, via: 'yt-dlp' }),
+        ),
+}))
 jest.mock('./ytdlpProcess', () => ({
     streamViaYtDlp: (...args: unknown[]) => mockStreamViaYtDlp(...args),
     searchYtDlpCandidates: (...args: unknown[]) =>
@@ -282,6 +290,7 @@ describe('createResilientStream', () => {
             expect(stageCalls()).toEqual([
                 { stage: 'soundcloud_full', outcome: 'fail' },
                 { stage: 'ytdlp_search', outcome: 'ok' },
+                { stage: 'soundcloud_title', outcome: 'fail' },
                 { stage: 'bridge_total', outcome: 'ok' },
             ])
         })
@@ -1076,8 +1085,8 @@ describe('Spotify source cache', () => {
         expect(mockObserve.mock.calls.map((c) => c[0])).toEqual([
             { stage: 'ytdlp_search', outcome: 'fail' },
             { stage: 'soundcloud_full', outcome: 'fail' },
-            { stage: 'ytdlp_search', outcome: 'ok' },
             { stage: 'soundcloud_title', outcome: 'fail' },
+            { stage: 'ytdlp_search', outcome: 'ok' },
             { stage: 'bridge_total', outcome: 'ok' },
         ])
     })

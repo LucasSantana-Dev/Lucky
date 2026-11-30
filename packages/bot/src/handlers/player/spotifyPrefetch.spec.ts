@@ -13,6 +13,14 @@ const mockEnsureSpotifyIsrc = jest.fn()
 jest.mock('./ytdlpBlockBreaker', () => ({
     isYtDlpBlocked: () => mockIsYtDlpBlocked(),
 }))
+// The yt-dlp search stays the one under test here: the youtubei-first
+// search has its own spec (youtubeSearch.spec.ts).
+jest.mock('./youtubeSearch', () => ({
+    searchYouTubeCandidates: (query: string) =>
+        Promise.resolve(mockSearchYtDlpCandidates(query)).then(
+            (candidates: unknown) => ({ candidates, via: 'yt-dlp' }),
+        ),
+}))
 jest.mock('./ytdlpProcess', () => ({
     searchYtDlpCandidates: (...args: unknown[]) =>
         mockSearchYtDlpCandidates(...args),

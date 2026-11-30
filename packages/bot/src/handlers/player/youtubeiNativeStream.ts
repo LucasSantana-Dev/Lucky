@@ -76,12 +76,13 @@ export async function streamViaYoutubei(videoId: string): Promise<Readable> {
 export async function searchYoutubeiCandidates(
     query: string,
     limit = 5,
+    timeoutMs = YOUTUBEI_SEARCH_TIMEOUT_MS,
 ): Promise<YtSearchCandidate[]> {
     if (!query.trim()) throw new Error('youtubei search: empty query')
     if (!isHostedYoutubeEnabled()) throw new Error(KILL_SWITCH_ERROR)
     const results = await withTimeout(
         getTube().then((tube) => tube.search(query, { type: 'video' })),
-        YOUTUBEI_SEARCH_TIMEOUT_MS,
+        timeoutMs,
         'youtubei search',
     )
     const candidates: YtSearchCandidate[] = []

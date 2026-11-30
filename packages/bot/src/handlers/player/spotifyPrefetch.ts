@@ -7,7 +7,7 @@ import {
 } from '../../utils/music/searchQueryCleaner'
 import { isHost } from '../../utils/general/urlHost'
 import { isYtDlpBlocked } from './ytdlpBlockBreaker'
-import { searchYtDlpCandidates } from './ytdlpProcess'
+import { searchYouTubeCandidates } from './youtubeSearch'
 import { pickYouTubeCandidate } from './youtubeSearchMatcher'
 import {
     getSpotifySource,
@@ -145,7 +145,7 @@ async function resolveAndCache(
     const ytQuery = `${cleanSearchQuery(cleanedTitle, cleanedAuthor)} official audio`
 
     try {
-        const candidates = await searchYtDlpCandidates(ytQuery)
+        const { candidates } = await searchYouTubeCandidates(ytQuery)
         const { pick } = pickYouTubeCandidate(
             {
                 title: cleanedTitle,

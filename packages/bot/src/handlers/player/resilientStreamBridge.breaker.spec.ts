@@ -8,6 +8,14 @@ const mockGetSpotifySource = jest.fn()
 const mockFailureInc = jest.fn()
 let mockSoundCloudAvailable = true
 
+// The yt-dlp search stays the one under test here: the youtubei-first
+// search has its own spec (youtubeSearch.spec.ts).
+jest.mock('./youtubeSearch', () => ({
+    searchYouTubeCandidates: (query: string) =>
+        Promise.resolve(mockSearchYtDlpCandidates(query)).then(
+            (candidates: unknown) => ({ candidates, via: 'yt-dlp' }),
+        ),
+}))
 jest.mock('./ytdlpProcess', () => ({
     streamViaYtDlp: (...args: unknown[]) => mockStreamViaYtDlp(...args),
     searchYtDlpCandidates: (...args: unknown[]) =>
@@ -149,6 +157,14 @@ describe('block breaker: one streak failure per play', () => {
         mockSearchYtDlpCandidates
             .mockRejectedValueOnce(empty())
             .mockRejectedValueOnce(botcheck())
+        // SoundCloud answers after the broad search ran, as in prod where
+        // its search and stream take about a second.
+        mockStreamViaSoundCloud.mockImplementation(
+            () =>
+                new Promise((resolve) =>
+                    setTimeout(() => resolve('soundcloud-stream'), 30),
+                ),
+        )
 
         await expect(
             createResilientStream(spotifyTrack('two') as never),
