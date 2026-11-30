@@ -58,14 +58,6 @@ export async function createClient(): Promise<CustomClient> {
                 GatewayIntentBits.GuildMessages,
                 GatewayIntentBits.GuildVoiceStates,
                 GatewayIntentBits.GuildMessageReactions,
-                // MessageContent (privileged) is only requested when the
-                // support help-channel inbox is on: it is the one feature that
-                // reads other authors' text, and only in that channel. Turn the
-                // portal toggle on BEFORE setting SUPPORT_HELP_CHANNEL_ID, or
-                // the gateway rejects the login with "Disallowed intents".
-                ...(process.env.SUPPORT_HELP_CHANNEL_ID?.trim()
-                    ? [GatewayIntentBits.MessageContent]
-                    : []),
             ],
         }) as CustomClient
 
