@@ -389,14 +389,54 @@ describe('RecapScheduler (#2678)', () => {
             )
         })
 
-        it('stays silent when the month was quiet too', async () => {
-            quietWeekAfter(recap(4))
+        it('stays silent when the month had no play either', async () => {
+            quietWeekAfter(recap(0))
             const { client, send } = makeClient('text')
 
             await runTick(client)
 
             expect(claimRecapComebackMock).not.toHaveBeenCalled()
             expect(send).not.toHaveBeenCalled()
+        })
+
+        it('reminds a guild that tried a few songs and went silent', async () => {
+            quietWeekAfter({
+                ...recap(3),
+                topArtists: [{ name: 'Daft Punk', plays: 3 }],
+            })
+            const { client, send } = makeClient('text')
+
+            await runTick(client)
+
+            expect(claimRecapComebackMock).toHaveBeenCalledTimes(1)
+            expect(send).toHaveBeenCalledTimes(1)
+            expect(send.mock.calls[0][0].embeds[0].toJSON().title).toBe(
+                'music.recap.comebackTitle',
+            )
+        })
+
+        it('keeps the active-month bar when the week had a few plays', async () => {
+            // The guild played this week: a "quiet week" card would not fit.
+            getWeeklyRecapMock
+                .mockResolvedValueOnce(recap(2))
+                .mockResolvedValueOnce(recap(4))
+            const { client, send } = makeClient('text')
+
+            await runTick(client)
+
+            expect(claimRecapComebackMock).not.toHaveBeenCalled()
+            expect(send).not.toHaveBeenCalled()
+        })
+
+        it('still reminds an active month after a week with a few plays', async () => {
+            getWeeklyRecapMock
+                .mockResolvedValueOnce(recap(2))
+                .mockResolvedValueOnce(month)
+            const { client, send } = makeClient('text')
+
+            await runTick(client)
+
+            expect(send).toHaveBeenCalledTimes(1)
         })
 
         it('stays silent when a card already went out in the window', async () => {
