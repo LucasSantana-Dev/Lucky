@@ -1188,7 +1188,11 @@
     "trackSuggestions": {
         "label": "Canciones sugeridas",
         "loading": "Buscando…",
-        "queued": "Añadida a la cola: {{title}}"
+        "queued": "Añadida a la cola: {{title}}",
+        "playNowLabel": "Reproducir ahora: {{title}}",
+        "playNowHint": "Reproducir ahora, saltando la actual (Shift+Enter)",
+        "playingNow": "Sonando ahora: {{title}}",
+        "playingNowPlain": "Sonando ahora"
     },
     "serverWeek": {
         "noServerSelected": "Ningún servidor seleccionado",

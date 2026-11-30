@@ -26,6 +26,16 @@ const search = asyncHandler(async (r: AuthenticatedRequest, res: Response) => {
     res.json({ artists: await svc.handleSearchArtists(r.query.q) })
 })
 
+const photos = asyncHandler(async (r: AuthenticatedRequest, res: Response) => {
+    // Express 5 parses req.query again on each read, so the schema's
+    // single-name-to-array transform is redone here.
+    const raw: unknown = r.query.name
+    const names = (Array.isArray(raw) ? raw : [raw]).filter(
+        (n): n is string => typeof n === 'string',
+    )
+    res.json({ photos: await svc.handleGetArtistPhotos(names) })
+})
+
 const related = asyncHandler(async (r: AuthenticatedRequest, res: Response) => {
     const artistId =
         typeof r.params.artistId === 'string' ? r.params.artistId : ''
@@ -78,6 +88,13 @@ export function setupArtistsRoutes(app: Express): void {
         requireAuth,
         validateQuery(s.preferredArtistsQuery),
         prefs,
+    )
+    app.get(
+        '/api/artists/photos',
+        apiLimiter,
+        requireAuth,
+        validateQuery(s.photosQuery),
+        photos,
     )
     app.post(
         '/api/users/me/preferred-artists',

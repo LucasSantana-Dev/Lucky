@@ -100,6 +100,33 @@ describe('ServerWeekPage', () => {
         expect(api.recap.get).toHaveBeenCalledWith('987654321')
     })
 
+    test('shows artist photos in the top and new artists lists', async () => {
+        vi.mocked(api.artists.getPhotos).mockResolvedValue({
+            data: {
+                photos: [
+                    { name: 'blink-182', imageUrl: 'https://i.scdn.co/b.jpg' },
+                    { name: 'Pitty', imageUrl: null },
+                ],
+            },
+        } as never)
+        mockRecap(baseRecap)
+        renderPage()
+        await waitFor(() =>
+            expect(
+                document.querySelector('img[src="https://i.scdn.co/b.jpg"]'),
+            ).not.toBeNull(),
+        )
+        expect(api.artists.getPhotos).toHaveBeenCalledWith([
+            'blink-182',
+            'Pitty',
+        ])
+        expect(
+            screen
+                .getAllByTestId('artist-avatar-fallback')
+                .some((el) => el.textContent === 'PI'),
+        ).toBe(true)
+    })
+
     test('compares with last week and shows the mosaic', async () => {
         mockRecap(baseRecap)
         renderPage()

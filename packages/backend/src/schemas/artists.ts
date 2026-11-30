@@ -5,6 +5,15 @@ const searchQuery = z.object({
     q: z.string().min(1, 'Search query is required').max(200),
 })
 
+// GET /api/artists/photos?name=A&name=B (one ranking, up to 20 names).
+// Express gives a string for a single name and an array for several.
+const photosQuery = z.object({
+    name: z
+        .union([z.string(), z.array(z.string())])
+        .transform((v) => (Array.isArray(v) ? v : [v]))
+        .pipe(z.array(z.string().min(1).max(200)).min(1).max(20)),
+})
+
 const preferredArtistsQuery = guildIdParam
 
 const savePreferenceBody = z.object({
@@ -38,6 +47,7 @@ const deletePreferenceParams = z.object({
 
 export const artistsSchemas = {
     searchQuery,
+    photosQuery,
     preferredArtistsQuery,
     savePreferenceBody,
     batchSavePreferencesBody,

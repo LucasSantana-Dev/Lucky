@@ -644,6 +644,78 @@ describe('handlePlay', () => {
         expect(result.success).toBe(false)
         expect(result.error).toBe('No results found')
     })
+
+    function setupPlaying(paused = false) {
+        const search = jest.fn(async () => found)
+        const queue = {
+            addTrack: jest.fn(),
+            insertTrack: jest.fn(),
+            channel: { id: 'vc-1' },
+            currentTrack: { title: 'Current' },
+            node: {
+                isPlaying: () => !paused,
+                isPaused: () => paused,
+                play: jest.fn(),
+                resume: jest.fn(),
+                skip: jest.fn(),
+            },
+        }
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        const client = {
+            guilds: {
+                cache: {
+                    get: () => ({ channels: { cache: { get: () => ({}) } } }),
+                },
+            },
+            player: { search },
+        }
+        return { client, queue }
+    }
+
+    it('now:true puts the song on top and skips the current one', async () => {
+        const { client, queue } = setupPlaying()
+
+        const result = await handlePlay(
+            client as any,
+            {
+                id: 'cmd-p',
+                guildId: 'guild-1',
+                data: { query: 'spotify link', now: true },
+            } as any,
+        )
+
+        expect(result.success).toBe(true)
+        expect(queue.insertTrack).toHaveBeenCalledWith(track, 0)
+        expect(queue.addTrack).not.toHaveBeenCalled()
+        expect(queue.node.skip).toHaveBeenCalledTimes(1)
+        expect(queue.node.resume).not.toHaveBeenCalled()
+    })
+
+    it('now:true resumes a paused player', async () => {
+        const { client, queue } = setupPlaying(true)
+
+        await handlePlay(
+            client as any,
+            {
+                id: 'cmd-p',
+                guildId: 'guild-1',
+                data: { query: 'spotify link', now: true },
+            } as any,
+        )
+
+        expect(queue.node.resume).toHaveBeenCalled()
+        expect(queue.node.skip).toHaveBeenCalled()
+    })
+
+    it('without now, a playing queue only gets the song at the end', async () => {
+        const { client, queue } = setupPlaying()
+
+        await handlePlay(client as any, cmd('spotify link'))
+
+        expect(queue.addTrack).toHaveBeenCalledWith(track)
+        expect(queue.insertTrack).not.toHaveBeenCalled()
+        expect(queue.node.skip).not.toHaveBeenCalled()
+    })
 })
 
 describe('handleRepeat', () => {

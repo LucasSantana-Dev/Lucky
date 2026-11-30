@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import {
     CalendarDays,
@@ -23,6 +29,8 @@ import {
     RecapChannelControl,
     StayConnectedSwitch,
 } from '@/components/ServerWeek/WeekSettings'
+import ArtistAvatar from '@/components/Music/ArtistAvatar'
+import { useArtistPhotos } from '@/hooks/useArtistPhotos'
 
 function formatListened(seconds: number): string {
     const hrs = Math.floor(seconds / 3600)
@@ -95,6 +103,8 @@ function TopList({
         primary: string
         secondary?: string
         plays: number
+        /** Artist photo or track cover, shown after the position. */
+        avatar?: ReactNode
     }>
 }) {
     const { t } = useTranslation()
@@ -117,6 +127,7 @@ function TopList({
                         <span className='type-body-sm w-5 shrink-0 text-right tabular-nums text-lucky-text-subtle'>
                             {i + 1}
                         </span>
+                        {row.avatar}
                         <span className='min-w-0 flex-1'>
                             <span className='type-body-sm block truncate font-semibold text-lucky-text-primary'>
                                 {row.primary}
@@ -443,6 +454,15 @@ export default function ServerWeekPage() {
         load()
     }, [load])
 
+    const artistNames = useMemo(
+        () => [
+            ...(recap?.week.topArtists ?? []).map((a) => a.name),
+            ...(recap?.week.newArtists ?? []).map((a) => a.name),
+        ],
+        [recap],
+    )
+    const artistPhotos = useArtistPhotos(artistNames)
+
     if (!selectedGuild) {
         return (
             <EmptyState
@@ -568,6 +588,12 @@ export default function ServerWeekPage() {
                                         key: a.name,
                                         primary: a.name,
                                         plays: a.plays,
+                                        avatar: (
+                                            <ArtistAvatar
+                                                name={a.name}
+                                                imageUrl={artistPhotos[a.name]}
+                                            />
+                                        ),
                                     }))}
                                 />
                                 <TopList
@@ -611,6 +637,12 @@ export default function ServerWeekPage() {
                                         key: a.name,
                                         primary: a.name,
                                         plays: a.plays,
+                                        avatar: (
+                                            <ArtistAvatar
+                                                name={a.name}
+                                                imageUrl={artistPhotos[a.name]}
+                                            />
+                                        ),
                                     }))}
                                 />
                             ) : (

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Loader2, Music2 } from 'lucide-react'
+import { Loader2, Music2, Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
     formatSuggestionDuration,
@@ -55,7 +55,7 @@ export function TrackSuggestionList({
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault()
-                                combobox.pick(track)
+                                combobox.pick(track, e.shiftKey)
                             }
                         }}
                         className={cn(
@@ -94,6 +94,31 @@ export function TrackSuggestionList({
                                 {duration}
                             </span>
                         ) : null}
+                        {/* Keyboard users get this with Shift+Enter, so the
+                            button stays out of the tab order. */}
+                        <button
+                            type='button'
+                            tabIndex={-1}
+                            aria-label={t('trackSuggestions.playNowLabel', {
+                                title: track.title,
+                            })}
+                            title={t('trackSuggestions.playNowHint')}
+                            onClick={(e) => {
+                                e.stopPropagation()
+                                combobox.pick(track, true)
+                            }}
+                            className={cn(
+                                'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-opacity hover:opacity-90 focus-visible:opacity-100',
+                                // Always shown on touch screens; on wider
+                                // ones it appears on the highlighted row.
+                                index !== activeIndex && 'sm:opacity-0',
+                            )}
+                        >
+                            <Play
+                                className='h-4 w-4 fill-current'
+                                aria-hidden='true'
+                            />
+                        </button>
                     </li>
                 )
             })}

@@ -36,7 +36,10 @@ export default function MusicPage() {
     const { selectedGuild } = useGuildSelection()
     const [searchParams, setSearchParams] = useSearchParams()
     const initialQuery = searchParams.get('q') ?? ''
-    const autoPlay = searchParams.get('play') === '1'
+    // ?play=1 queues the song, ?play=now plays it right away.
+    const playParam = searchParams.get('play')
+    const autoPlay = playParam === '1' || playParam === 'now'
+    const autoPlayNow = playParam === 'now'
     // A song picked in the header search plays once; drop the flag so a
     // reload or going back does not queue it again.
     const clearAutoPlay = useCallback(() => {
@@ -185,13 +188,14 @@ export default function MusicPage() {
                     key={initialQuery}
                     initialQuery={initialQuery}
                     autoPlay={autoPlay}
+                    autoPlayNow={autoPlayNow}
                     onAutoPlayed={clearAutoPlay}
                     disabled={!controlsEnabled}
-                    onPlay={async (q) => {
+                    onPlay={async (q, now) => {
                         if (!controlsEnabled) {
                             throw new Error(t('music.playerNotConnected'))
                         }
-                        await player.play(q)
+                        await player.play(q, undefined, now)
                     }}
                 />
                 <ImportPlaylist

@@ -20,7 +20,7 @@ import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { queueLeaveOptionsFor } from '../../services/musicManagement/queueLeaveOptions'
 import type { Guild, VoiceBasedChannel } from 'discord.js'
-import type { Track } from 'discord-player'
+import type { GuildQueue, Track } from 'discord-player'
 
 type Result = MusicCommandResult
 
@@ -129,6 +129,17 @@ async function startInVoiceChannel(
     for (const track of tracks.slice(1)) queue?.addTrack(track)
 }
 
+/**
+ * "Play now" from the dashboard, the same move as `/play now:true` and
+ * `/playskip`: the picked songs go to the top in order and the current one
+ * is skipped. A paused player resumes, since the person asked to hear it.
+ */
+function jumpQueueAndSkip(queue: GuildQueue, tracks: Track[]): void {
+    tracks.forEach((track, index) => queue.insertTrack(track, index))
+    if (queue.node.isPaused()) queue.node.resume()
+    queue.node.skip()
+}
+
 export async function handlePlay(
     client: CustomClient,
     cmd: MusicCommand,
@@ -157,10 +168,15 @@ export async function handlePlay(
 
     const queue = getQueue(client, cmd.guildId)
     setReplenishSuppressed(cmd.guildId, 0)
+    const playNow = cmd.data?.now === true
     if (queue?.channel) {
-        for (const track of tracks) queue.addTrack(track)
-        if (!queue.node.isPlaying() && !queue.node.isPaused())
-            await queue.node.play()
+        if (playNow && queue.currentTrack) {
+            jumpQueueAndSkip(queue, tracks)
+        } else {
+            for (const track of tracks) queue.addTrack(track)
+            if (!queue.node.isPlaying() && !queue.node.isPaused())
+                await queue.node.play()
+        }
     } else {
         // Nothing playing (or a queue left without a voice connection after
         // a restart): join the requester's voice channel and start there.

@@ -38,6 +38,16 @@ export function createArtistsApi(apiClient: AxiosInstance) {
                 `/artists/search?q=${encodeURIComponent(query)}`,
             ),
 
+        /** Spotify photo (or null) for each name of a ranking, same order. */
+        getPhotos: (names: readonly string[]) =>
+            apiClient.get<{
+                photos: Array<{ name: string; imageUrl: string | null }>
+            }>('/artists/photos', {
+                params: { name: names },
+                // Repeated keys (name=A&name=B): names may hold commas.
+                paramsSerializer: { indexes: null },
+            }),
+
         getRelated: (artistId: string) =>
             apiClient.get<{ artists: SpotifyArtist[] }>(
                 `/artists/${encodeURIComponent(artistId)}/related`,
