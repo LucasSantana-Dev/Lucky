@@ -286,7 +286,7 @@
                 },
                 "recap": {
                     "title": "Resumo semanal automático",
-                    "description": "Todo domingo, o Lucky posta um resumo do que o servidor ouviu: top músicas, total de plays e tempo de escuta."
+                    "description": "Uma vez por semana, o Lucky posta um resumo do que o servidor ouviu: top músicas, total de plays e tempo de escuta."
                 },
                 "free": {
                     "title": "Efeitos, letras e 24/7 sem assinatura",
@@ -1215,7 +1215,7 @@
         "recapChannelFallback": "no canal escolhido",
         "recapNext": "Próximo resumo: {{date}}",
         "recapLast": "Último: {{date}}",
-        "recapOffHint": "Todo domingo sai um resumo da semana. Ligue com /recap channel no Discord.",
+        "recapOffHint": "Toda semana sai um resumo, no horário em que o servidor costuma ouvir. Ligue com /recap channel no Discord.",
         "recapOnHint": "Troque o canal com /recap channel, veja uma prévia com /recap preview ou desligue com /recap off.",
         "yearTitle": "Seu ano em música",
         "yearHint": "A retrospectiva do ano chega junto com um resumo de domingo a partir de 13 de dezembro. Dá para ver a qualquer hora com /recap year.",
@@ -1252,10 +1252,10 @@
             "recapPick": "Escolha um canal",
             "recapTurnOn": "Ligar resumo",
             "recapTurnOff": "Desligar",
-            "recapTurnedOn": "Resumo semanal ligado. O primeiro sai no próximo domingo.",
+            "recapTurnedOn": "Resumo semanal ligado. O primeiro sai quando a semana fechar.",
             "recapTurnedOff": "Resumo semanal desligado",
             "recapMoved": "Canal do resumo trocado",
-            "recapOffHint": "Todo domingo sai um resumo da semana. Escolha o canal e ligue.",
+            "recapOffHint": "Toda semana sai um resumo, no horário em que o servidor costuma ouvir. Escolha o canal e ligue.",
             "recapOnHint": "Troque o canal acima quando quiser. Para ver uma prévia, use /recap preview no Discord.",
             "recapNoPermission": "O Lucky não tem permissão para enviar mensagens nesse canal. Libere ver o canal, enviar mensagens e inserir links, ou escolha outro.",
             "recapBadChannel": "Esse canal não serve para o resumo. Escolha um canal de texto.",

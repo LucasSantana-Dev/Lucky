@@ -286,7 +286,7 @@
                 },
                 "recap": {
                     "title": "Weekly recap, automatically",
-                    "description": "Every Sunday, Lucky posts a digest of what the server listened to: top tracks, total plays, and listening time."
+                    "description": "Once a week, Lucky posts a digest of what the server listened to: top tracks, total plays, and listening time."
                 },
                 "free": {
                     "title": "Effects, lyrics and 24/7, no subscription",
@@ -1215,7 +1215,7 @@
         "recapChannelFallback": "the chosen channel",
         "recapNext": "Next recap: {{date}}",
         "recapLast": "Last one: {{date}}",
-        "recapOffHint": "The recap posts a summary of the week every Sunday. Turn it on with /recap channel in Discord.",
+        "recapOffHint": "The recap posts a summary of the week once a week, at the hour the server usually listens. Turn it on with /recap channel in Discord.",
         "recapOnHint": "Change the channel with /recap channel, see a preview with /recap preview, or turn it off with /recap off.",
         "yearTitle": "Your year in music",
         "yearHint": "The yearly retrospective arrives with a Sunday recap from December 13. You can see it any time with /recap year.",
@@ -1252,10 +1252,10 @@
             "recapPick": "Pick a channel",
             "recapTurnOn": "Turn recap on",
             "recapTurnOff": "Turn off",
-            "recapTurnedOn": "Weekly recap on. The first one posts next Sunday.",
+            "recapTurnedOn": "Weekly recap on. The first one posts when the week closes.",
             "recapTurnedOff": "Weekly recap off",
             "recapMoved": "Recap channel changed",
-            "recapOffHint": "Every Sunday a recap of the week goes out. Pick a channel and turn it on.",
+            "recapOffHint": "Once a week a recap goes out, at the hour the server usually listens. Pick a channel and turn it on.",
             "recapOnHint": "Change the channel above any time. For a preview, use /recap preview in Discord.",
             "recapNoPermission": "Lucky can't post in that channel. Allow it to view the channel, send messages and embed links, or pick another one.",
             "recapBadChannel": "That channel can't take the recap. Pick a text channel.",

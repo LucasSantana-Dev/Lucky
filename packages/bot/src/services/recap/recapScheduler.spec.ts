@@ -22,6 +22,7 @@ const archiveRecapWeeksMock = jest.fn()
 const getYearRecapMock = jest.fn()
 const claimRecapYearMock = jest.fn()
 const releaseRecapYearMock = jest.fn()
+const scheduledRecapSendMock = jest.fn()
 
 jest.mock('../feedbackService', () => ({
     buildFeedbackReportCustomId: (name: string) => `feedback_report:${name}:`,
@@ -46,6 +47,10 @@ jest.mock('@lucky/shared/utils', () => ({
     errorLog: (...a: unknown[]) => errorLogMock(...a),
     infoLog: (...a: unknown[]) => infoLogMock(...a),
     warnLog: (...a: unknown[]) => warnLogMock(...a),
+}))
+
+jest.mock('./recapSendTime', () => ({
+    scheduledRecapSend: (...a: unknown[]) => scheduledRecapSendMock(...a),
 }))
 
 jest.mock('./recapArchive', () => ({
@@ -165,6 +170,65 @@ describe('RecapScheduler (#2678)', () => {
         claimRecapComebackMock.mockResolvedValue(true)
         disableRecapMock.mockResolvedValue(true)
         archiveRecapWeeksMock.mockResolvedValue({ written: 0, failed: 0 })
+        scheduledRecapSendMock.mockImplementation(
+            async (_guildId: string, boundary: Date) => boundary,
+        )
+    })
+
+    describe("guild's listening hour", () => {
+        it('waits, without claiming the week, until the hour comes', async () => {
+            scheduledRecapSendMock.mockResolvedValue(
+                new Date('2026-10-12T02:00:00.000Z'),
+            )
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            const { client, send } = makeClient('text')
+
+            await runTick(client)
+
+            expect(scheduledRecapSendMock).toHaveBeenCalledWith('g-1', BOUNDARY)
+            expect(claimRecapWeekMock).not.toHaveBeenCalled()
+            expect(send).not.toHaveBeenCalled()
+            expect(infoLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({
+                        outcomes: { waiting: 1 },
+                    }),
+                }),
+            )
+        })
+
+        it('posts once the hour has come', async () => {
+            scheduledRecapSendMock.mockResolvedValue(
+                new Date('2026-10-11T18:00:00.000Z'),
+            )
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            const { client, send } = makeClient('text')
+
+            await runTick(client)
+
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+
+        it('reads the hour once per guild per week', async () => {
+            let now = NOW
+            scheduledRecapSendMock.mockResolvedValue(
+                new Date('2026-10-11T20:00:00.000Z'),
+            )
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            const scheduler = new RecapScheduler({ clock: () => now })
+            const { client, send } = makeClient('text')
+            ;(scheduler as unknown as { client: unknown }).client = client
+
+            await scheduler.tick()
+            now = new Date('2026-10-11T19:20:00.000Z')
+            await scheduler.tick()
+            expect(send).not.toHaveBeenCalled()
+            now = new Date('2026-10-11T20:20:00.000Z')
+            await scheduler.tick()
+
+            expect(scheduledRecapSendMock).toHaveBeenCalledTimes(1)
+            expect(send).toHaveBeenCalledTimes(1)
+        })
     })
 
     describe('weekly archive', () => {

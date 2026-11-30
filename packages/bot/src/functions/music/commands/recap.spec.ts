@@ -11,6 +11,9 @@ const buildYearRecapMessageMock = jest.fn(() => ({ embeds: ['YEAR_EMBED'] }))
 const renderYearCardsMock = jest.fn(async () => ({ hero: null, grid: null }))
 const getRecapSettingsMock = jest.fn()
 const getPreviousRecapMock = jest.fn()
+const scheduledRecapSendMock = jest.fn(
+    async (_guildId: string, boundary: Date) => boundary,
+)
 const buildRecapEmbedMock = jest.fn(() => 'RECAP_EMBED')
 const renderEnabledMock = jest.fn(() => true)
 
@@ -32,6 +35,9 @@ jest.mock('../../../services/recap/recapScheduler', () => ({
     RECAP_MIN_PLAYS: 5,
     resolveRecapChannel: (...a: unknown[]) => resolveRecapChannelMock(...a),
     getPreviousRecap: (...a: unknown[]) => getPreviousRecapMock(...a),
+}))
+jest.mock('../../../services/recap/recapSendTime', () => ({
+    scheduledRecapSend: (...a: [string, Date]) => scheduledRecapSendMock(...a),
 }))
 jest.mock('../../../services/recap/recapEmbed', () => ({
     buildRecapEmbed: (...a: unknown[]) => (buildRecapEmbedMock as AnyFn)(...a),
@@ -344,6 +350,45 @@ describe('recap status', () => {
         } as any)
 
         expect(lines()[1]).toBe('music.recap.statusDueNow')
+    })
+
+    it('gives the listening hour when a closed week is still waiting for it', async () => {
+        getRecapSettingsMock.mockResolvedValue({
+            channelId: 'c-1',
+            lastPostedAt: new Date('2026-10-04T18:05:00.000Z'),
+            yearPostedFor: null,
+        })
+        const sendAt = new Date('2026-10-14T20:00:00.000Z')
+        scheduledRecapSendMock.mockResolvedValueOnce(sendAt)
+
+        await recapCommand.execute({
+            interaction: interaction('status'),
+        } as any)
+
+        expect(scheduledRecapSendMock).toHaveBeenCalledWith(
+            'g-1',
+            new Date('2026-10-11T18:00:00.000Z'),
+            new Date('2026-10-11T18:00:00.000Z'),
+        )
+        expect(lines()[1]).toBe('music.recap.statusNext')
+    })
+
+    it('times the next post by the listening hour of the last four weeks', async () => {
+        getRecapSettingsMock.mockResolvedValue({
+            channelId: 'c-1',
+            lastPostedAt: new Date('2026-10-11T18:05:00.000Z'),
+            yearPostedFor: null,
+        })
+
+        await recapCommand.execute({
+            interaction: interaction('status'),
+        } as any)
+
+        expect(scheduledRecapSendMock).toHaveBeenCalledWith(
+            'g-1',
+            new Date('2026-10-18T18:00:00.000Z'),
+            new Date('2026-10-14T09:00:00.000Z'),
+        )
     })
 
     it('warns when the channel no longer works or drops the card', async () => {
