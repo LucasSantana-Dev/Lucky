@@ -521,5 +521,22 @@
                 "failed": "An error occurred while processing your request."
             }
         }
+    },
+    "helpDesk": {
+        "panel": {
+            "title": "Need help with Lucky?",
+            "howItWorks": "Press **Ask for help** and tell us what happened.",
+            "thread": "We open a thread here for your request and answer you in it.",
+            "tips": "Include the server, the command you used and what you expected. Screenshots can go in the thread.",
+            "button": "Ask for help"
+        },
+        "modal": {
+            "title": "Ask for help",
+            "subjectLabel": "In a few words, what is wrong?",
+            "detailsLabel": "Details: server, command, what you expected"
+        },
+        "threadOpened": "Got it! We opened a thread for your request: {{url}}. We'll answer you there.",
+        "received": "Got it! The team received your request and will get back to you here.",
+        "failed": "Something went wrong sending your request. Please try again in a moment."
     }
 }

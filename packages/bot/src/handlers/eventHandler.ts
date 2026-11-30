@@ -76,7 +76,11 @@ import {
 import { handleForumThreadCreate } from './forumThreadHandler'
 import { startBatchJobWorker } from '../workers/batchJobWorker'
 import { handleFeedbackReportButton } from './feedbackButtonHandler'
-import { backfillHelpChannel } from '../services/supportInbox'
+import {
+    ensureHelpPanel,
+    handleHelpRequestButton,
+    HELP_REQUEST_BUTTON_ID,
+} from '../services/supportInbox'
 import { FEEDBACK_REPORT_BUTTON_PREFIX } from '../services/feedbackService'
 import {
     FEEDBACK_FIXED_BUTTON_PREFIX,
@@ -114,8 +118,8 @@ function handleClientReady(client: Client): void {
                 error,
             })
         })
-        // Help-channel messages posted while the bot was offline.
-        void backfillHelpChannel(client)
+        // "Ask for help" panel pinned in the support server's help channel.
+        void ensureHelpPanel(client)
         // Tells feedback authors who opted in that their report's fix shipped,
         // once per report, on the first boot of the release carrying it.
         notifyFixedFeedbackAuthors(client).catch((error) => {
@@ -511,6 +515,7 @@ function buttonFamily(id: string): string | null {
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         return 'reminder_stop_button'
     }
+    if (id === HELP_REQUEST_BUTTON_ID) return 'help_request_button'
     if (id === RECAP_OFF_BUTTON_ID) return 'recap_off_button'
     if (id === RECAP_MIX_BUTTON_ID) return 'recap_mix_button'
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
@@ -622,6 +627,11 @@ async function routeButtonInteraction(
     // "Stop this reminder" button on a recurring reminder (#2619).
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         await handleReminderStopButton(interaction)
+        return
+    }
+    // "Ask for help" on the panel pinned in the support server's help channel.
+    if (id === HELP_REQUEST_BUTTON_ID) {
+        await handleHelpRequestButton(interaction)
         return
     }
     // "Turn off weekly recap" button on every recap (#2738).

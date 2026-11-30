@@ -520,5 +520,22 @@
                 "failed": "Deu um erro ao processar o seu pedido."
             }
         }
+    },
+    "helpDesk": {
+        "panel": {
+            "title": "Precisa de ajuda com o Lucky?",
+            "howItWorks": "Clique em **Pedir ajuda** e conte o que aconteceu.",
+            "thread": "A gente abre um tópico aqui para o seu pedido e te responde nele.",
+            "tips": "Diga o servidor, o comando que você usou e o que esperava. Prints podem ir no tópico.",
+            "button": "Pedir ajuda"
+        },
+        "modal": {
+            "title": "Pedir ajuda",
+            "subjectLabel": "Em poucas palavras, o que está errado?",
+            "detailsLabel": "Detalhes: servidor, comando, o que você esperava"
+        },
+        "threadOpened": "Recebido! Abrimos um tópico para o seu pedido: {{url}}. Vamos te responder lá.",
+        "received": "Recebido! A equipe recebeu seu pedido e vai te responder por aqui.",
+        "failed": "Algo deu errado ao enviar seu pedido. Tente de novo daqui a pouco."
     }
 }
