@@ -249,11 +249,14 @@ describe('handleMusicButtonInteraction - thumbs buttons (#2658)', () => {
                 }),
             )
             // The reply offers to apply the vote to the whole artist.
-            const { components } = interaction.followUp.mock.calls[0][0] as {
-                components: {
-                    toJSON(): { components: { custom_id: string }[] }
-                }[]
-            }
+            const calls = interaction.followUp.mock.calls as unknown as [
+                {
+                    components: {
+                        toJSON(): { components: { custom_id: string }[] }
+                    }[]
+                },
+            ][]
+            const { components } = calls[0][0]
             expect(components[0].toJSON().components[0].custom_id).toBe(
                 `taste_artist:${feedback === 'like' ? 'prefer' : 'block'}:Artist`,
             )
