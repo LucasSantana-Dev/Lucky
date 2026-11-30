@@ -5,10 +5,30 @@ import { asyncHandler } from '../../middleware/asyncHandler'
 import { validateParams } from '../../middleware/validate'
 import { guildIdParam } from '../../schemas/common'
 import { musicControlService, type QueueState } from '@lucky/shared/services'
-import { param, sseClients, sseStreamCounts } from './helpers'
+import {
+    param,
+    sseClients,
+    sseStreamCounts,
+    sseStreamEvictors,
+} from './helpers'
 
 const MAX_STREAMS_PER_USER_GUILD = 3
 const HEARTBEAT_INTERVAL_MS = 30000
+
+/**
+ * Over the cap, the newest stream wins: it is the page the person is looking
+ * at, while the oldest is often a tab that already closed behind a proxy that
+ * has not noticed yet. Refusing the new one left the open page reconnecting
+ * in a loop of 429s. False only when the count has no stream to end.
+ */
+function makeRoomForStream(capKey: string): boolean {
+    while ((sseStreamCounts.get(capKey) ?? 0) >= MAX_STREAMS_PER_USER_GUILD) {
+        const evictOldest = sseStreamEvictors.get(capKey)?.[0]
+        if (!evictOldest) return false
+        evictOldest()
+    }
+    return true
+}
 
 export function setupStateRoutes(app: Express): void {
     app.get(
@@ -23,12 +43,11 @@ export function setupStateRoutes(app: Express): void {
 
             const guildId = param(req.params.guildId)
             const capKey = `${req.userId ?? req.sessionId}:${guildId}`
-            const openStreams = sseStreamCounts.get(capKey) ?? 0
-            if (openStreams >= MAX_STREAMS_PER_USER_GUILD) {
+            if (!makeRoomForStream(capKey)) {
                 res.status(429).json({ error: 'Too many open music streams' })
                 return
             }
-            sseStreamCounts.set(capKey, openStreams + 1)
+            sseStreamCounts.set(capKey, (sseStreamCounts.get(capKey) ?? 0) + 1)
 
             let closed = false
             let heartbeat: ReturnType<typeof setInterval> | null = null
@@ -44,6 +63,11 @@ export function setupStateRoutes(app: Express): void {
                 const remaining = (sseStreamCounts.get(capKey) ?? 1) - 1
                 if (remaining > 0) sseStreamCounts.set(capKey, remaining)
                 else sseStreamCounts.delete(capKey)
+
+                const evictors = sseStreamEvictors.get(capKey)
+                const index = evictors?.indexOf(evict) ?? -1
+                if (evictors && index >= 0) evictors.splice(index, 1)
+                if (evictors?.length === 0) sseStreamEvictors.delete(capKey)
 
                 const guildClients = sseClients.get(guildId)
                 guildClients?.delete(res)
@@ -74,6 +98,18 @@ export function setupStateRoutes(app: Express): void {
             // Node holds headers until the first body write; send them now so
             // the browser sees the stream open right away.
             res.flushHeaders()
+
+            // Tells the page it was replaced, so it waits to be looked at
+            // again instead of reconnecting and pushing out the newer stream.
+            function evict(): void {
+                if (closed) return
+                send({ type: 'replaced' })
+                cleanup()
+                if (!res.writableEnded) res.end()
+            }
+            const evictors = sseStreamEvictors.get(capKey) ?? []
+            evictors.push(evict)
+            sseStreamEvictors.set(capKey, evictors)
 
             let currentState: QueueState | null
             try {

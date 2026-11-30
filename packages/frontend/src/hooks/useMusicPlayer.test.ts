@@ -263,6 +263,46 @@ describe('useMusicPlayer', () => {
         expect(sse.close).toHaveBeenCalled()
     })
 
+    test('a replaced stream waits for the tab to be seen before reconnecting', async () => {
+        vi.useFakeTimers()
+        const first = makeMockSSE()
+        const second = makeMockSSE()
+        mockCreateSSEConnection
+            .mockReturnValueOnce(first.sse)
+            .mockReturnValueOnce(second.sse)
+
+        const { result } = renderHook(() => useMusicPlayer('guild-1'))
+        act(() => {
+            first.listeners.onopen?.()
+        })
+        expect(result.current.isConnected).toBe(true)
+
+        act(() => {
+            first.listeners.onmessage?.({
+                data: JSON.stringify({ type: 'replaced' }),
+            })
+        })
+        expect(first.sse.close).toHaveBeenCalled()
+        expect(result.current.isConnected).toBe(false)
+
+        // No backoff retry: it would push out the newer page's stream.
+        act(() => {
+            vi.advanceTimersByTime(60_000)
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(1)
+
+        act(() => {
+            window.dispatchEvent(new Event('focus'))
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(2)
+
+        // A second focus while connected does not open another stream.
+        act(() => {
+            window.dispatchEvent(new Event('focus'))
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(2)
+    })
+
     test('does not update state after unmount (cancelled flag)', async () => {
         const { sse, listeners } = makeMockSSE()
         mockCreateSSEConnection.mockReturnValue(sse)

@@ -25,3 +25,11 @@ export const sseClients = new Map<string, Set<Response>>()
 
 /** Open music streams per `${userId}:${guildId}`, for the concurrency cap. */
 export const sseStreamCounts = new Map<string, number>()
+
+/**
+ * Open music streams per `${userId}:${guildId}`, oldest first. Each entry
+ * ends its stream. A stream whose tab went away can stay counted until a
+ * write fails (proxies hold the socket), so a new stream over the cap ends
+ * the oldest one instead of being refused.
+ */
+export const sseStreamEvictors = new Map<string, Array<() => void>>()
