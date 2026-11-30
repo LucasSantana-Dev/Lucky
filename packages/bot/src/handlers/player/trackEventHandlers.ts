@@ -44,7 +44,7 @@ import {
 } from '../../services/musicManagement/replenishSuppressionStore'
 import { handleQueueExhaustion } from './queueExhaustion'
 import { recordRecommendationOutcome } from '../../services/musicRecommendation/recommendationTelemetry'
-import { prefetchNextSpotifyTrack } from './spotifyPrefetch'
+import { scheduleNextSpotifyPrefetch } from './spotifyPrefetch'
 import { resetAutoplayFailureStreak } from './autoplayFailureStreak'
 import { dropAsmrTracks } from '../../utils/music/asmrFilter'
 import {
@@ -105,9 +105,10 @@ export const setupTrackHandlers = ({
             scheduleNextTrackPrewarm(queue, track)
         }
         // After handlePlayerStart: it can replenish an empty autoplay queue,
-        // and the prefetch peeks at the next track. The prefetch never throws,
-        // so firing it without awaiting cannot affect playback.
-        void prefetchNextSpotifyTrack(queue)
+        // and the prefetch peeks at the next track. Delayed past the start of
+        // this track so its yt-dlp search does not compete with the stream
+        // that just began. The prefetch never throws.
+        scheduleNextSpotifyPrefetch(queue, track)
     })
     player.events.on(
         'playerFinish',

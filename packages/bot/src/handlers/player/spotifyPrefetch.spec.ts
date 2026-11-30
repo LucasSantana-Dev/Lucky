@@ -42,7 +42,12 @@ jest.mock('@lucky/shared/utils', () => ({
     errorLog: jest.fn(),
 }))
 
-import { prefetchNextSpotifyTrack } from './spotifyPrefetch'
+import {
+    SPOTIFY_PREFETCH_DELAY_MS,
+    prefetchNextSpotifyTrack,
+    resetSpotifyPrefetchTimersForTests,
+    scheduleNextSpotifyPrefetch,
+} from './spotifyPrefetch'
 
 function makeQueue(nextTrack: unknown = null) {
     return {
@@ -368,5 +373,90 @@ describe('prefetchNextSpotifyTrack', () => {
 
         expect(mockSearchYtDlpCandidates).toHaveBeenCalledTimes(2)
         expect(mockSetSpotifySource).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('scheduleNextSpotifyPrefetch', () => {
+    const next = makeTrack()
+
+    function scheduleQueue(current: unknown) {
+        return {
+            guild: { id: 'g1' },
+            currentTrack: current,
+            deleted: false,
+            tracks: { at: jest.fn(() => next) },
+        }
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        jest.useFakeTimers()
+        mockIsYtDlpBlocked.mockReturnValue(false)
+        mockGetSpotifySource.mockResolvedValue('__neg__')
+        mockEnsureSpotifyIsrc.mockResolvedValue(null)
+    })
+
+    afterEach(() => {
+        resetSpotifyPrefetchTimersForTests()
+        jest.useRealTimers()
+    })
+
+    type Q = Parameters<typeof scheduleNextSpotifyPrefetch>[0]
+    type T = Parameters<typeof scheduleNextSpotifyPrefetch>[1]
+
+    it('waits past the start of the track before prefetching', async () => {
+        const current = { durationMS: 200_000 }
+        const queue = scheduleQueue(current)
+        scheduleNextSpotifyPrefetch(queue as unknown as Q, current as T)
+
+        jest.advanceTimersByTime(SPOTIFY_PREFETCH_DELAY_MS - 1)
+        expect(queue.tracks.at).not.toHaveBeenCalled()
+
+        jest.advanceTimersByTime(1)
+        expect(queue.tracks.at).toHaveBeenCalledWith(0)
+    })
+
+    it('prefetches sooner on a short track, before its prewarm', () => {
+        const current = { durationMS: 25_000 }
+        const queue = scheduleQueue(current)
+        scheduleNextSpotifyPrefetch(queue as unknown as Q, current as T)
+
+        jest.advanceTimersByTime(5_000)
+        expect(queue.tracks.at).toHaveBeenCalledWith(0)
+    })
+
+    it('does nothing when another track is playing by then', () => {
+        const current = { durationMS: 200_000 }
+        const queue = scheduleQueue(current)
+        scheduleNextSpotifyPrefetch(queue as unknown as Q, current as T)
+        queue.currentTrack = { durationMS: 1 }
+
+        jest.advanceTimersByTime(SPOTIFY_PREFETCH_DELAY_MS)
+        expect(queue.tracks.at).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the queue was deleted', () => {
+        const current = { durationMS: 200_000 }
+        const queue = scheduleQueue(current)
+        scheduleNextSpotifyPrefetch(queue as unknown as Q, current as T)
+        queue.deleted = true
+
+        jest.advanceTimersByTime(SPOTIFY_PREFETCH_DELAY_MS)
+        expect(queue.tracks.at).not.toHaveBeenCalled()
+    })
+
+    it('a new start replaces the pending prefetch', () => {
+        const first = { durationMS: 200_000 }
+        const second = { durationMS: 200_000 }
+        const queue = scheduleQueue(first)
+        scheduleNextSpotifyPrefetch(queue as unknown as Q, first as T)
+        jest.advanceTimersByTime(10_000)
+        queue.currentTrack = second
+        scheduleNextSpotifyPrefetch(queue as unknown as Q, second as T)
+
+        jest.advanceTimersByTime(SPOTIFY_PREFETCH_DELAY_MS - 1)
+        expect(queue.tracks.at).not.toHaveBeenCalled()
+        jest.advanceTimersByTime(1)
+        expect(queue.tracks.at).toHaveBeenCalledTimes(1)
     })
 })
