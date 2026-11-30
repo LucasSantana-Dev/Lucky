@@ -499,17 +499,89 @@
             "id": 9
         },
         {
+            "type": "table",
+            "title": "Recap: quem recebeu e voltou (resumo do período)",
+            "description": "Cada envio do recap (semana ou retrospectiva do ano) e do card de volta, guardado por servidor em activation_events, sem os servidores do operador. 'Voltaram' = tocou pelo menos uma faixa nos 7 dias depois do envio (track_history). 'Desligaram' = o recap foi desligado nos 7 dias depois (botão do card, painel, /recap off ou canal que o bot perdeu). Envios dos últimos 7 dias ainda podem virar retorno: veja 'Janela ainda aberta'. O histórico começa no deploy desta instrumentação (lote de 30/11/2026); antes disso, só os logs do Sentry.",
+            "gridPos": {
+                "x": 0,
+                "y": 26,
+                "w": 24,
+                "h": 6
+            },
+            "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "${ds_postgres}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "grafana-postgresql-datasource",
+                        "uid": "${ds_postgres}"
+                    },
+                    "rawSql": "WITH ev AS (SELECT \"guildDiscordId\" AS g, kind, reason, \"occurredAt\" AS t FROM activation_events WHERE kind IN ('recap_posted', 'recap_comeback_posted') AND $__timeFilter(\"occurredAt\") AND \"guildDiscordId\" NOT IN (SELECT unnest(string_to_array('$excluidas', ',')) UNION SELECT \"discordId\" FROM guilds WHERE name ILIKE '%test%' UNION SELECT \"guildDiscordId\" FROM guild_membership_events WHERE \"guildName\" ILIKE '%test%')), r AS (SELECT ev.*, CASE WHEN kind = 'recap_comeback_posted' THEN 'Card de volta' WHEN reason = 'year' THEN 'Retrospectiva do ano' ELSE 'Recap da semana' END AS tipo, (SELECT min(th.\"playedAt\") FROM track_history th WHERE th.\"guildId\" = ev.g AND th.\"playedAt\" > ev.t AND th.\"playedAt\" <= ev.t + interval '7 days') AS voltou, (SELECT count(*) FROM track_history th WHERE th.\"guildId\" = ev.g AND th.\"playedAt\" > ev.t AND th.\"playedAt\" <= ev.t + interval '7 days') AS faixas, (SELECT min(a.\"occurredAt\") FROM activation_events a WHERE a.\"guildDiscordId\" = ev.g AND a.kind = 'recap_disabled' AND a.\"occurredAt\" > ev.t AND a.\"occurredAt\" <= ev.t + interval '7 days') AS desligou FROM ev) SELECT tipo AS \"Recebeu\", count(*) AS \"Enviados\", count(*) FILTER (WHERE voltou IS NOT NULL) AS \"Voltaram em 7 dias\", round(100.0 * count(*) FILTER (WHERE voltou IS NOT NULL) / nullif(count(*), 0), 1) AS \"Voltaram (%)\", count(*) FILTER (WHERE desligou IS NOT NULL) AS \"Desligaram o recap\", count(*) FILTER (WHERE t > now() - interval '7 days') AS \"Janela ainda aberta\" FROM r GROUP BY 1 ORDER BY 1",
+                    "format": "table",
+                    "rawQuery": true,
+                    "editorMode": "code",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "nenhum recap enviado no período"
+                },
+                "overrides": []
+            },
+            "options": {},
+            "id": 10
+        },
+        {
+            "type": "table",
+            "title": "Recap: cada envio e o que aconteceu depois",
+            "description": "Um envio por linha, do mais recente ao mais antigo. Voltou a tocar em: a primeira faixa depois do envio, em até 7 dias (track_history grava quando a faixa termina). Vazio em 'Voltou' com 'Desligou' preenchido é o sinal de que o recap incomodou.",
+            "gridPos": {
+                "x": 0,
+                "y": 32,
+                "w": 24,
+                "h": 12
+            },
+            "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "${ds_postgres}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "grafana-postgresql-datasource",
+                        "uid": "${ds_postgres}"
+                    },
+                    "rawSql": "WITH ev AS (SELECT \"guildDiscordId\" AS g, kind, reason, \"occurredAt\" AS t FROM activation_events WHERE kind IN ('recap_posted', 'recap_comeback_posted') AND $__timeFilter(\"occurredAt\") AND \"guildDiscordId\" NOT IN (SELECT unnest(string_to_array('$excluidas', ',')) UNION SELECT \"discordId\" FROM guilds WHERE name ILIKE '%test%' UNION SELECT \"guildDiscordId\" FROM guild_membership_events WHERE \"guildName\" ILIKE '%test%')), r AS (SELECT ev.*, CASE WHEN kind = 'recap_comeback_posted' THEN 'Card de volta' WHEN reason = 'year' THEN 'Retrospectiva do ano' ELSE 'Recap da semana' END AS tipo, (SELECT min(th.\"playedAt\") FROM track_history th WHERE th.\"guildId\" = ev.g AND th.\"playedAt\" > ev.t AND th.\"playedAt\" <= ev.t + interval '7 days') AS voltou, (SELECT count(*) FROM track_history th WHERE th.\"guildId\" = ev.g AND th.\"playedAt\" > ev.t AND th.\"playedAt\" <= ev.t + interval '7 days') AS faixas, (SELECT min(a.\"occurredAt\") FROM activation_events a WHERE a.\"guildDiscordId\" = ev.g AND a.kind = 'recap_disabled' AND a.\"occurredAt\" > ev.t AND a.\"occurredAt\" <= ev.t + interval '7 days') AS desligou FROM ev) SELECT coalesce(gu.name, r.g) AS \"Servidor\", tipo AS \"Recebeu\", r.t AS \"Enviado em\", r.voltou AS \"Voltou a tocar em\", r.faixas AS \"Faixas em 7 dias\", r.desligou AS \"Desligou o recap em\", r.g AS \"Id\" FROM r LEFT JOIN guilds gu ON gu.\"discordId\" = r.g ORDER BY r.t DESC",
+                    "format": "table",
+                    "rawQuery": true,
+                    "editorMode": "code",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "nenhum recap enviado no período"
+                },
+                "overrides": []
+            },
+            "options": {},
+            "id": 11
+        },
+        {
             "type": "row",
             "title": "Comandos (filtros Guilda e Comando)",
             "collapsed": false,
             "panels": [],
             "gridPos": {
                 "x": 0,
-                "y": 26,
+                "y": 44,
                 "w": 24,
                 "h": 1
             },
-            "id": 10
+            "id": 12
         },
         {
             "type": "timeseries",
@@ -517,7 +589,7 @@
             "description": "Barras laranja = uso errado, sem permissão ou falha (detalhe em Lucky: erros). Normal: laranja pequeno perto do verde.",
             "gridPos": {
                 "x": 0,
-                "y": 27,
+                "y": 45,
                 "w": 12,
                 "h": 8
             },
@@ -580,7 +652,7 @@
                     "sort": "desc"
                 }
             },
-            "id": 11
+            "id": 13
         },
         {
             "type": "table",
@@ -588,7 +660,7 @@
             "description": "Mais de 10% que não deram certo num comando costuma ser texto de ajuda confuso ou um bug.",
             "gridPos": {
                 "x": 12,
-                "y": 27,
+                "y": 45,
                 "w": 12,
                 "h": 8
             },
@@ -616,7 +688,7 @@
                 "overrides": []
             },
             "options": {},
-            "id": 12
+            "id": 14
         },
         {
             "type": "table",
@@ -624,7 +696,7 @@
             "description": "Uma guilda com muito mais comandos que as outras pode ser um teste ou uso automatizado.",
             "gridPos": {
                 "x": 0,
-                "y": 35,
+                "y": 53,
                 "w": 24,
                 "h": 9
             },
@@ -652,7 +724,7 @@
                 "overrides": []
             },
             "options": {},
-            "id": 13
+            "id": 15
         }
     ]
 }

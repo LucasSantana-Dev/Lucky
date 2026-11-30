@@ -20,6 +20,7 @@ const infoLogMock = jest.fn()
 const errorLogMock = jest.fn()
 const archiveRecapWeeksMock = jest.fn()
 const getYearRecapMock = jest.fn()
+const recordActivationEventMock = jest.fn()
 const claimRecapYearMock = jest.fn()
 const releaseRecapYearMock = jest.fn()
 const scheduledRecapSendMock = jest.fn()
@@ -40,6 +41,7 @@ jest.mock('./recapStore', () => ({
 jest.mock('@lucky/shared/services', () => ({
     getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
     getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
+    recordActivationEvent: (...a: unknown[]) => recordActivationEventMock(...a),
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -523,6 +525,11 @@ describe('RecapScheduler (#2678)', () => {
             await runTick(client)
 
             expect(disableRecapMock).toHaveBeenCalledWith('g-1', 'c-1')
+            expect(recordActivationEventMock).toHaveBeenCalledWith(
+                'g-1',
+                'recap_disabled',
+                'send_refused',
+            )
         })
 
         it('counts the week as quiet when the card fails for another reason', async () => {
@@ -717,6 +724,63 @@ describe('RecapScheduler (#2678)', () => {
                     }),
                 }),
             ])
+        })
+    })
+
+    describe('stored delivery events', () => {
+        it('stores a posted weekly recap for the guild', async () => {
+            getWeeklyRecapMock
+                .mockResolvedValueOnce(recap(12))
+                .mockResolvedValueOnce(recap(10))
+
+            await runTick(makeClient('text').client)
+
+            expect(recordActivationEventMock).toHaveBeenCalledTimes(1)
+            expect(recordActivationEventMock).toHaveBeenCalledWith(
+                'g-1',
+                'recap_posted',
+                'week',
+            )
+        })
+
+        it('stores a comeback card', async () => {
+            getWeeklyRecapMock
+                .mockResolvedValueOnce(recap(0))
+                .mockResolvedValueOnce(recap(40))
+
+            await runTick(makeClient('text').client)
+
+            expect(recordActivationEventMock).toHaveBeenCalledWith(
+                'g-1',
+                'recap_comeback_posted',
+                undefined,
+            )
+        })
+
+        it('stores nothing when nothing reached the guild', async () => {
+            getWeeklyRecapMock
+                .mockResolvedValueOnce(recap(0))
+                .mockResolvedValueOnce(recap(0))
+
+            await runTick(makeClient('text').client)
+
+            expect(recordActivationEventMock).not.toHaveBeenCalled()
+        })
+
+        it('stores an opt-in cleared by an unusable channel', async () => {
+            await runTick(
+                makeClient('text', {
+                    fetchError: Object.assign(new Error('gone'), {
+                        code: 10003,
+                    }),
+                }).client,
+            )
+
+            expect(recordActivationEventMock).toHaveBeenCalledWith(
+                'g-1',
+                'recap_disabled',
+                'channel_unusable',
+            )
         })
     })
 

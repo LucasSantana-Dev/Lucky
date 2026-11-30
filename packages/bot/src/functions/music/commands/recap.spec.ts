@@ -45,9 +45,11 @@ jest.mock('../../../services/recap/recapEmbed', () => ({
 jest.mock('../../../config/featureFlags', () => ({
     isRecapRenderEnabled: () => renderEnabledMock(),
 }))
+const recordActivationEventMock = jest.fn()
 jest.mock('@lucky/shared/services', () => ({
     getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
     getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
+    recordActivationEvent: (...a: unknown[]) => recordActivationEventMock(...a),
 }))
 jest.mock('../../../services/recap/recapIdentity', () => ({
     recapIdentity: 'IDENTITY',
@@ -151,6 +153,15 @@ describe('recap command (#2678)', () => {
 
         expect(disableRecapMock).toHaveBeenCalledWith('g-1')
         expect(replied()).toBe(key)
+        if (wasOn) {
+            expect(recordActivationEventMock).toHaveBeenCalledWith(
+                'g-1',
+                'recap_disabled',
+                'command',
+            )
+        } else {
+            expect(recordActivationEventMock).not.toHaveBeenCalled()
+        }
     })
 
     it('replies with a generic error when storage fails', async () => {

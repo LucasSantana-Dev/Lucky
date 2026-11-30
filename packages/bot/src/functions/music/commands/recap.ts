@@ -18,7 +18,11 @@ import {
     RECAP_MIN_PLAYS,
     resolveRecapChannel,
 } from '../../../services/recap/recapScheduler'
-import { getWeeklyRecap, getYearRecap } from '@lucky/shared/services'
+import {
+    getWeeklyRecap,
+    getYearRecap,
+    recordActivationEvent,
+} from '@lucky/shared/services'
 import { recapIdentity } from '../../../services/recap/recapIdentity'
 import {
     latestRecapBoundary,
@@ -231,6 +235,17 @@ export default new Command({
             }
             if (sub === 'off') {
                 const wasOn = await disableRecap(guild.id)
+                if (wasOn) {
+                    infoLog({
+                        message: 'recap: disabled with /recap off',
+                        data: { guildId: guild.id },
+                    })
+                    void recordActivationEvent(
+                        guild.id,
+                        'recap_disabled',
+                        'command',
+                    )
+                }
                 await reply(
                     t(
                         wasOn
