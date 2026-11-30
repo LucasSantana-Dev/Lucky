@@ -6,6 +6,7 @@ import { requireGuild } from '../../../utils/command/commandValidations'
 import { createSuccessEmbed, createErrorEmbed, createInfoEmbed } from '../../../utils/general/embeds'
 import { buildUserProfileEmbed, buildListPageEmbed } from '../../../utils/general/responseEmbeds'
 import { errorLog } from '@lucky/shared/utils'
+import { translatorFor } from '../../../i18n'
 import { createUserFriendlyError } from '@lucky/shared/utils/general/errorSanitizer'
 import { levelService, xpNeededForLevel } from '@lucky/shared/services'
 import { createLeaderboardPaginationButtons } from '../../../utils/music/buttonComponents'
@@ -167,7 +168,8 @@ export default new Command({
                 })
 
                 const components = []
-                const paginationRow = createLeaderboardPaginationButtons(currentPage, totalPages)
+                // The leaderboard is English-only for now: keep its page buttons English too.
+                const paginationRow = createLeaderboardPaginationButtons(currentPage, totalPages, translatorFor('en'))
                 if (paginationRow) {
                     components.push(paginationRow)
                 }

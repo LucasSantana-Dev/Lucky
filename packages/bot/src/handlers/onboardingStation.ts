@@ -137,11 +137,15 @@ export async function handleOnboardingStationButton(
             started: false,
             reason: 'invalid_request',
         })
+        const t = await translatorForInteraction(interaction)
         await interactionReply({
             interaction,
             content: {
                 embeds: [
-                    createErrorEmbed('Error', 'This button is not available.'),
+                    createErrorEmbed(
+                        t('general.errors.title'),
+                        t('general.errors.buttonUnavailable'),
+                    ),
                 ],
                 ephemeral: true,
             },

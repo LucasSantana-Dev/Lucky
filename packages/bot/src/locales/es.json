@@ -6,7 +6,14 @@
             "followUpdates": "Seguir novedades"
         },
         "errors": {
-            "menuNotYours": "Este menú no es tuyo. Ejecuta el comando tú mismo para explorar las categorías."
+            "menuNotYours": "Este menú no es tuyo. Ejecuta el comando tú mismo para explorar las categorías.",
+            "title": "Error",
+            "generic": "Algo salió mal. Inténtalo de nuevo en un momento.",
+            "buttonUnavailable": "Este botón ya no está disponible.",
+            "featureDisabled": "Esta función está desactivada en este momento.",
+            "missingBotPermission_one": "Me falta el permiso **{{permissions}}**. Pide a un admin que lo conceda o que me vuelva a añadir.",
+            "missingBotPermission_other": "Me faltan los permisos **{{permissions}}**. Pide a un admin que los conceda o que me vuelva a añadir.",
+            "reportButton": "Reportar error"
         },
         "invite": {
             "title": "🔗 Añade a Lucky a tu servidor",
@@ -14,6 +21,29 @@
             "inviteLink": "🎵 Invitar a Lucky",
             "support": "¿Ya tienes a Lucky en tu servidor? Apóyanos:",
             "voteLink": "💛 Vota por Lucky en top.gg"
+        },
+        "pagination": {
+            "previous": "Anterior",
+            "next": "Siguiente",
+            "page": "Página {{page}}/{{total}}"
+        },
+        "help": {
+            "title": "📚 Comandos de Lucky",
+            "titlePaged": "📚 Comandos de Lucky ({{page}}/{{total}})",
+            "descriptionFiltered": "Escribe `/` para usar cualquier comando. Elige otra categoría en el menú de abajo.",
+            "descriptionAll": "Todos los comandos, agrupados por categoría. Escribe `/` para usar cualquier comando.",
+            "footer_one": "{{count}} comando · Pedido por {{user}}",
+            "footer_other": "{{count}} comandos · Pedido por {{user}}",
+            "continued": "{{category}} (cont.)",
+            "placeholder": "Ver otra categoría de comandos",
+            "error": "❌ Algo salió mal al mostrar los comandos.",
+            "categoryError": "❌ Algo salió mal al mostrar esa categoría.",
+            "categories": {
+                "music": "🎵 Música",
+                "general": "⚙️ General",
+                "moderation": "🛡️ Moderación",
+                "management": "⚙️ Administración"
+            }
         }
     },
     "feedback": {
@@ -74,7 +104,8 @@
             "youtubePlaylistUnavailable": "Las playlists de YouTube no están disponibles por ahora. Pega el enlace de una sola canción o escribe su nombre.",
             "youtubeVideoUnavailable": "No se pudo reproducir este enlace de YouTube ahora. Prueba escribiendo el nombre de la canción y el artista.",
             "asmrBlocked": "ASMR no está permitido en este bot. Elige una canción.",
-            "unsupportedLink": "Ese enlace no es compatible. Lucky reproduce canciones, álbumes y playlists de Spotify, enlaces de SoundCloud, Apple Music y Vimeo, o archivos de audio directos. También puedes escribir el nombre de la canción."
+            "unsupportedLink": "Ese enlace no es compatible. Lucky reproduce canciones, álbumes y playlists de Spotify, enlaces de SoundCloud, Apple Music y Vimeo, o archivos de audio directos. También puedes escribir el nombre de la canción.",
+            "nothingPlayingTitle": "Nada sonando"
         },
         "nowPlaying": "Reproduciendo {{title}}, no pares",
         "onboarding": {
@@ -519,6 +550,20 @@
                 "unknownSubcommand": "Usa skip, clear, status, analytics o mode.",
                 "failed": "Ocurrió un error al procesar tu solicitud."
             }
+        },
+        "buttons": {
+            "clearQueue": "Vaciar",
+            "clearAutoplay": "Vaciar autoplay",
+            "noPrevious": "⏮️ No hay canción anterior en el historial.",
+            "loopMode": "🔁 Repetir: **{{mode}}**",
+            "loopModes": {
+                "off": "Desactivado",
+                "track": "Canción",
+                "queue": "Cola",
+                "autoplay": "Autoplay"
+            },
+            "queueCleared": "🗑️ Cola vaciada",
+            "autoplayOff": "🤖 Autoplay desactivado"
         }
     },
     "helpDesk": {
