@@ -556,7 +556,22 @@
         "levelLeaderboard": "Placar de Níveis",
         "topMembersByXP": "Principais membros por XP",
         "noLeaderboardData": "Sem dados de placar",
-        "casesByType": "Casos por Tipo"
+        "casesByType": "Casos por Tipo",
+        "nowPlaying": "Tocando agora",
+        "statePlaying": "Tocando",
+        "statePaused": "Pausado",
+        "inChannel": "Em {{channel}}",
+        "openPlayer": "Abrir o player",
+        "nothingPlayingTitle": "Nada tocando agora",
+        "nothingPlayingHint": "Abra o player e escolha uma música, ou use /play no Discord.",
+        "thisWeek": "Esta semana",
+        "thisWeekHint": "O que o servidor ouviu desde domingo",
+        "seeWeek": "Ver a semana",
+        "topArtist": "Artista mais tocado",
+        "weekActionHint": "Músicas tocadas, artistas mais tocados e o resumo semanal.",
+        "trackHistory": "Histórico de faixas",
+        "trackHistoryHint": "Tudo o que o servidor já tocou.",
+        "moderationSection": "Moderação"
     },
     "embedBuilder": {
         "pageTitle": "Construtor de Embeds",

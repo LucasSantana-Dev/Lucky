@@ -5,7 +5,10 @@ import type {
 } from '@/types'
 import type { ModerationCaseFilters } from '@/services/moderationApi'
 
-export function useModerationStats(guildId: string | undefined) {
+export function useModerationStats(
+    guildId: string | undefined,
+    enabled = true,
+) {
     return useQuery({
         queryKey: ['moderation', 'stats', guildId],
         queryFn: async () => {
@@ -13,13 +16,14 @@ export function useModerationStats(guildId: string | undefined) {
             const response = await api.moderation.getStats(guildId)
             return response.data.stats as ModerationStats
         },
-        enabled: !!guildId,
+        enabled: !!guildId && enabled,
     })
 }
 
 export function useModerationCases(
     guildId: string | undefined,
     filters?: ModerationCaseFilters,
+    enabled = true,
 ) {
     return useQuery({
         queryKey: ['moderation', 'cases', guildId, filters],
@@ -28,7 +32,7 @@ export function useModerationCases(
             const response = await api.moderation.getCases(guildId, filters)
             return response.data
         },
-        enabled: !!guildId,
+        enabled: !!guildId && enabled,
     })
 }
 

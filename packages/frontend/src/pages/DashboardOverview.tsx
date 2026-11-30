@@ -6,7 +6,9 @@ import {
     AlertTriangle,
     ArrowRight,
     Ban,
+    CalendarDays,
     Clock,
+    History,
     MessageSquare,
     Music,
     ScrollText,
@@ -31,6 +33,8 @@ import {
 } from '@/hooks/useModerationQueries'
 import { useRecentTracks } from '@/hooks/useTrackHistoryQueries'
 import { useLevelLeaderboard } from '@/hooks/useLevelQueries'
+import NowPlayingCard from '@/components/Overview/NowPlayingCard'
+import WeekSummaryCard from '@/components/Overview/WeekSummaryCard'
 import type { ModerationCase, ModuleKey } from '@/types'
 
 const ACTION_COLORS: Record<string, string> = {
@@ -181,22 +185,27 @@ export default function DashboardOverview() {
     const { t } = useTranslation()
     const prefersReducedMotion = useReducedMotion()
     const { selectedGuild, memberContext } = useGuildStore()
+    const effectiveAccess =
+        memberContext?.effectiveAccess ?? selectedGuild?.effectiveAccess
+    const canMusic = hasModuleAccess(effectiveAccess, 'music', 'view')
+    const canModeration = hasModuleAccess(effectiveAccess, 'moderation', 'view')
+    const canSettings = hasModuleAccess(effectiveAccess, 'settings', 'view')
     const { data: stats, isLoading: statsLoading } = useModerationStats(
         selectedGuild?.id,
+        canModeration,
     )
     const { data: casesData, isLoading: casesLoading } = useModerationCases(
         selectedGuild?.id,
         { limit: 8 },
+        canModeration,
     )
     const { data: recentTracksData, isLoading: tracksLoading } =
         useRecentTracks(selectedGuild?.id, 5)
     const { data: leaderboardData, isLoading: leaderboardLoading } =
-        useLevelLeaderboard(selectedGuild?.id, 5)
+        useLevelLeaderboard(selectedGuild?.id, 5, canSettings)
 
     const recentCases = casesData?.cases ?? []
-    const loading = statsLoading || casesLoading
-    const effectiveAccess =
-        memberContext?.effectiveAccess ?? selectedGuild?.effectiveAccess
+    const loading = canModeration && (statsLoading || casesLoading)
     const quickActions: Array<{
         title: string
         description: string
@@ -205,6 +214,29 @@ export default function DashboardOverview() {
         module: ModuleKey
     }> = useMemo(
         () => [
+            {
+                title: t('dashboardOverview.musicPlayer'),
+                description: t(
+                    'dashboardOverview.viewQueuePlaybackTrackHistory',
+                ),
+                icon: <Music className='h-4 w-4' />,
+                href: '/music',
+                module: 'music',
+            },
+            {
+                title: t('dashboardOverview.thisWeek'),
+                description: t('dashboardOverview.weekActionHint'),
+                icon: <CalendarDays className='h-4 w-4' />,
+                href: '/music/week',
+                module: 'music',
+            },
+            {
+                title: t('dashboardOverview.trackHistory'),
+                description: t('dashboardOverview.trackHistoryHint'),
+                icon: <History className='h-4 w-4' />,
+                href: '/music/history',
+                module: 'music',
+            },
             {
                 title: t('dashboardOverview.moderationCases'),
                 description: t(
@@ -231,15 +263,6 @@ export default function DashboardOverview() {
                 icon: <ScrollText className='h-4 w-4' />,
                 href: '/logs',
                 module: 'moderation',
-            },
-            {
-                title: t('dashboardOverview.musicPlayer'),
-                description: t(
-                    'dashboardOverview.viewQueuePlaybackTrackHistory',
-                ),
-                icon: <Music className='h-4 w-4' />,
-                href: '/music',
-                module: 'music',
             },
             {
                 title: t('dashboardOverview.levelsAndXP'),
@@ -285,343 +308,397 @@ export default function DashboardOverview() {
                 eyebrow={t('dashboardOverview.serverAnalytics')}
             />
 
-            {hasModuleAccess(effectiveAccess, 'music', 'view') && (
-                <motion.section
-                    className='surface-panel overflow-hidden border border-lucky-border'
-                    initial={
-                        prefersReducedMotion ? false : { opacity: 0, y: 12 }
-                    }
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: 0 }}
-                >
-                    <div className='flex items-center justify-between border-b border-lucky-border px-4 py-3 sm:px-6'>
-                        <div>
-                            <h2 className='type-title text-lucky-text-primary'>
-                                {t('dashboardOverview.recentMusic')}
-                            </h2>
-                            <p className='type-body-sm text-lucky-text-tertiary'>
-                                {t('dashboardOverview.latestTracksPlayed')}
-                            </p>
-                        </div>
-                        <Link
-                            to='/music/history'
-                            className='type-body-sm inline-flex items-center gap-1 text-lucky-brand-text transition-colors hover:text-lucky-text-strong'
-                        >
-                            {t('dashboardOverview.viewAll')}
-                            <ArrowRight className='h-3.5 w-3.5' />
-                        </Link>
-                    </div>
+            {canMusic && <NowPlayingCard guildId={selectedGuild.id} />}
 
-                    {tracksLoading ? (
-                        <div className='space-y-4 p-4 sm:p-6'>
-                            <div className='flex items-center gap-4'>
-                                <Skeleton className='h-14 w-14 shrink-0 rounded-lg' />
-                                <div className='flex-1 space-y-2'>
-                                    <Skeleton className='h-5 w-1/2' />
-                                    <Skeleton className='h-4 w-1/3' />
-                                </div>
-                            </div>
-                            <div className='space-y-3'>
-                                {Array.from({ length: 3 }).map((_, i) => (
-                                    <Skeleton key={i} className='h-4 w-full' />
-                                ))}
-                            </div>
-                        </div>
-                    ) : recentTracksData && recentTracksData.length > 0 ? (
-                        <div className='p-4 sm:p-6'>
-                            <div className='flex items-center gap-4 rounded-lg bg-lucky-bg-active/40 p-4'>
-                                <TrackCover
-                                    thumbnail={recentTracksData[0].thumbnail}
-                                    url={recentTracksData[0].url}
-                                    size='lg'
-                                    className='shadow-lg shadow-black/30'
-                                />
-                                <div className='min-w-0 flex-1'>
-                                    <p className='type-meta mb-1 font-semibold uppercase tracking-wide text-lucky-text-tertiary'>
-                                        {t('dashboardOverview.lastPlayed')}
-                                    </p>
-                                    <p className='type-h2 truncate text-lucky-text-primary'>
-                                        {recentTracksData[0].title}
-                                    </p>
-                                    <p className='type-body-sm truncate text-lucky-text-tertiary'>
-                                        {recentTracksData[0].author}
-                                    </p>
-                                </div>
-                                <p className='type-body-sm shrink-0 text-right text-lucky-text-tertiary'>
-                                    {timeAgo(
-                                        new Date(
-                                            recentTracksData[0].timestamp,
-                                        ).toISOString(),
-                                    )}
+            <div
+                className={cn(
+                    'grid grid-cols-1 gap-6',
+                    canMusic && 'lg:grid-cols-[2fr_1fr]',
+                )}
+            >
+                {canMusic && (
+                    <motion.section
+                        className='surface-panel overflow-hidden border border-lucky-border'
+                        initial={
+                            prefersReducedMotion ? false : { opacity: 0, y: 12 }
+                        }
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: 0 }}
+                    >
+                        <div className='flex items-center justify-between border-b border-lucky-border px-4 py-3 sm:px-6'>
+                            <div>
+                                <h2 className='type-title text-lucky-text-primary'>
+                                    {t('dashboardOverview.recentMusic')}
+                                </h2>
+                                <p className='type-body-sm text-lucky-text-tertiary'>
+                                    {t('dashboardOverview.latestTracksPlayed')}
                                 </p>
                             </div>
+                            <Link
+                                to='/music/history'
+                                className='type-body-sm inline-flex items-center gap-1 text-lucky-brand-text transition-colors hover:text-lucky-text-strong'
+                            >
+                                {t('dashboardOverview.viewAll')}
+                                <ArrowRight className='h-3.5 w-3.5' />
+                            </Link>
+                        </div>
 
-                            {recentTracksData.length > 1 && (
-                                <div className='mt-2 divide-y divide-lucky-border/50'>
-                                    {recentTracksData
-                                        .slice(1)
-                                        .map((track, index) => (
-                                            <motion.div
-                                                key={track.trackId}
-                                                initial={
-                                                    prefersReducedMotion
-                                                        ? false
-                                                        : { opacity: 0, x: -8 }
-                                                }
-                                                animate={{
-                                                    opacity: 1,
-                                                    x: 0,
-                                                }}
-                                                transition={{
-                                                    duration: 0.2,
-                                                    delay: prefersReducedMotion
-                                                        ? 0
-                                                        : index * 0.05,
-                                                }}
-                                                className='flex items-center gap-3 px-1 py-2.5 transition-colors hover:bg-lucky-bg-tertiary/50'
-                                            >
-                                                <TrackCover
-                                                    thumbnail={track.thumbnail}
-                                                    url={track.url}
-                                                    size='sm'
-                                                />
-                                                <div className='min-w-0 flex-1'>
-                                                    <p className='type-body-sm truncate text-lucky-text-primary'>
-                                                        {track.title}
-                                                    </p>
-                                                    <p className='type-body-sm truncate text-lucky-text-tertiary'>
-                                                        {track.author}
-                                                        {track.playedByName && (
-                                                            <span className='hidden sm:inline'>
-                                                                {' · '}
-                                                                {
-                                                                    track.playedByName
-                                                                }
-                                                            </span>
+                        {tracksLoading ? (
+                            <div className='space-y-4 p-4 sm:p-6'>
+                                <div className='flex items-center gap-4'>
+                                    <Skeleton className='h-14 w-14 shrink-0 rounded-lg' />
+                                    <div className='flex-1 space-y-2'>
+                                        <Skeleton className='h-5 w-1/2' />
+                                        <Skeleton className='h-4 w-1/3' />
+                                    </div>
+                                </div>
+                                <div className='space-y-3'>
+                                    {Array.from({ length: 3 }).map((_, i) => (
+                                        <Skeleton
+                                            key={i}
+                                            className='h-4 w-full'
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        ) : recentTracksData && recentTracksData.length > 0 ? (
+                            <div className='p-4 sm:p-6'>
+                                <div className='flex items-center gap-4 rounded-lg bg-lucky-bg-active/40 p-4'>
+                                    <TrackCover
+                                        thumbnail={
+                                            recentTracksData[0].thumbnail
+                                        }
+                                        url={recentTracksData[0].url}
+                                        size='lg'
+                                        className='shadow-lg shadow-black/30'
+                                    />
+                                    <div className='min-w-0 flex-1'>
+                                        <p className='type-meta mb-1 font-semibold uppercase tracking-wide text-lucky-text-tertiary'>
+                                            {t('dashboardOverview.lastPlayed')}
+                                        </p>
+                                        <p className='type-h2 truncate text-lucky-text-primary'>
+                                            {recentTracksData[0].title}
+                                        </p>
+                                        <p className='type-body-sm truncate text-lucky-text-tertiary'>
+                                            {recentTracksData[0].author}
+                                        </p>
+                                    </div>
+                                    <p className='type-body-sm shrink-0 text-right text-lucky-text-tertiary'>
+                                        {timeAgo(
+                                            new Date(
+                                                recentTracksData[0].timestamp,
+                                            ).toISOString(),
+                                        )}
+                                    </p>
+                                </div>
+
+                                {recentTracksData.length > 1 && (
+                                    <div className='mt-2 divide-y divide-lucky-border/50'>
+                                        {recentTracksData
+                                            .slice(1)
+                                            .map((track, index) => (
+                                                <motion.div
+                                                    key={track.trackId}
+                                                    initial={
+                                                        prefersReducedMotion
+                                                            ? false
+                                                            : {
+                                                                  opacity: 0,
+                                                                  x: -8,
+                                                              }
+                                                    }
+                                                    animate={{
+                                                        opacity: 1,
+                                                        x: 0,
+                                                    }}
+                                                    transition={{
+                                                        duration: 0.2,
+                                                        delay: prefersReducedMotion
+                                                            ? 0
+                                                            : index * 0.05,
+                                                    }}
+                                                    className='flex items-center gap-3 px-1 py-2.5 transition-colors hover:bg-lucky-bg-tertiary/50'
+                                                >
+                                                    <TrackCover
+                                                        thumbnail={
+                                                            track.thumbnail
+                                                        }
+                                                        url={track.url}
+                                                        size='sm'
+                                                    />
+                                                    <div className='min-w-0 flex-1'>
+                                                        <p className='type-body-sm truncate text-lucky-text-primary'>
+                                                            {track.title}
+                                                        </p>
+                                                        <p className='type-body-sm truncate text-lucky-text-tertiary'>
+                                                            {track.author}
+                                                            {track.playedByName && (
+                                                                <span className='hidden sm:inline'>
+                                                                    {' · '}
+                                                                    {
+                                                                        track.playedByName
+                                                                    }
+                                                                </span>
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                    <p className='shrink-0 text-right text-xs text-lucky-text-tertiary'>
+                                                        {timeAgo(
+                                                            new Date(
+                                                                track.timestamp,
+                                                            ).toISOString(),
                                                         )}
                                                     </p>
-                                                </div>
-                                                <p className='shrink-0 text-right text-xs text-lucky-text-tertiary'>
-                                                    {timeAgo(
-                                                        new Date(
-                                                            track.timestamp,
-                                                        ).toISOString(),
-                                                    )}
-                                                </p>
-                                            </motion.div>
-                                        ))}
-                                </div>
-                            )}
-                        </div>
-                    ) : (
-                        <EmptyState
-                            bare
-                            icon={
-                                <Music
-                                    className='h-10 w-10'
-                                    aria-hidden='true'
-                                />
-                            }
-                            title={t('dashboardOverview.noTracksPlayedYet')}
-                            description={t(
-                                'dashboardOverview.trackHistoryWillAppearWhenMusicPlayed',
-                            )}
-                        />
-                    )}
-                </motion.section>
-            )}
-
-            <div className='grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]'>
-                {loading ? (
-                    <>
-                        <div className='surface-panel flex flex-col justify-between gap-6 p-6'>
-                            <Skeleton className='h-4 w-28' />
-                            <Skeleton className='h-12 w-32' />
-                            <Skeleton className='h-4 w-44' />
-                        </div>
-                        <div className='surface-panel divide-y divide-lucky-border/40'>
-                            {Array.from({ length: 3 }).map((_, i) => (
-                                <div
-                                    key={i}
-                                    className='flex items-center justify-between px-4 py-3'
-                                >
-                                    <Skeleton className='h-3 w-24' />
-                                    <Skeleton className='h-5 w-12' />
-                                </div>
-                            ))}
-                        </div>
-                    </>
-                ) : (
-                    <>
-                        <article className='surface-panel flex flex-col justify-between gap-6 p-6 border border-lucky-border'>
-                            <div className='flex items-center justify-between gap-3'>
-                                <p className='type-meta text-lucky-text-tertiary uppercase tracking-wide font-semibold'>
-                                    {t('dashboardOverview.totalMembers')}
-                                </p>
-                                <span className='flex h-8 w-8 items-center justify-center rounded-md bg-lucky-brand/15 text-lucky-brand-text'>
-                                    <Users
-                                        className='h-4 w-4'
+                                                </motion.div>
+                                            ))}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <EmptyState
+                                bare
+                                icon={
+                                    <Music
+                                        className='h-10 w-10'
                                         aria-hidden='true'
                                     />
-                                </span>
-                            </div>
-                            <div>
-                                <p className='font-[var(--font-lucky-display)] text-5xl font-semibold leading-none tracking-tight text-lucky-text-strong'>
-                                    {typeof selectedGuild.memberCount ===
-                                    'number'
-                                        ? selectedGuild.memberCount.toLocaleString()
-                                        : '0'}
-                                </p>
-                            </div>
-                            <p className='type-body-sm text-lucky-text-tertiary'>
-                                {t('dashboardOverview.activeMembersAcross', {
-                                    name: selectedGuild.name,
-                                })}
-                            </p>
-                        </article>
-                        <div className='surface-panel divide-y divide-lucky-border/40 border border-lucky-border'>
-                            <CompactStat
-                                label={t('dashboardOverview.activeCases')}
-                                value={stats?.activeCases || 0}
-                                icon={<Shield className='h-3.5 w-3.5' />}
-                                tone='accent'
+                                }
+                                title={t('dashboardOverview.noTracksPlayedYet')}
+                                description={t(
+                                    'dashboardOverview.trackHistoryWillAppearWhenMusicPlayed',
+                                )}
                             />
-                            <CompactStat
-                                label={t('dashboardOverview.totalCases')}
-                                value={stats?.totalCases || 0}
-                                icon={<MessageSquare className='h-3.5 w-3.5' />}
-                                tone='neutral'
-                            />
-                            <CompactStat
-                                label={t('dashboardOverview.autoModActions')}
-                                value={stats?.casesByType?.warn || 0}
-                                icon={<ShieldAlert className='h-3.5 w-3.5' />}
-                                tone='warning'
-                            />
-                        </div>
-                    </>
+                        )}
+                    </motion.section>
                 )}
+                <div className='space-y-6'>
+                    {canMusic && <WeekSummaryCard guildId={selectedGuild.id} />}
+                    <motion.section
+                        className='space-y-3'
+                        initial={
+                            prefersReducedMotion ? false : { opacity: 0, y: 12 }
+                        }
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                            duration: 0.3,
+                            delay: prefersReducedMotion ? 0 : 0.3,
+                        }}
+                        aria-labelledby='quick-actions-heading'
+                    >
+                        <h2
+                            id='quick-actions-heading'
+                            className='type-h2 text-lucky-text-primary'
+                        >
+                            {t('dashboardOverview.quickActions')}
+                        </h2>
+                        <nav className='surface-panel divide-y divide-lucky-border/40 overflow-hidden border border-lucky-border'>
+                            {visibleQuickActions.map((action) => (
+                                <Link
+                                    key={action.href}
+                                    to={action.href}
+                                    className='group flex items-center gap-3 border-l-2 border-l-transparent px-4 py-2.5 transition-all hover:border-l-lucky-brand hover:bg-lucky-bg-active/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lucky-focus'
+                                >
+                                    <span
+                                        className='flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-lucky-bg-tertiary text-lucky-text-secondary transition-colors group-hover:bg-lucky-brand/15 group-hover:text-lucky-brand-text'
+                                        aria-hidden='true'
+                                    >
+                                        {action.icon}
+                                    </span>
+                                    <div className='min-w-0 flex-1'>
+                                        <p className='type-body-sm font-medium text-lucky-text-primary'>
+                                            {action.title}
+                                        </p>
+                                        <p className='truncate text-xs text-lucky-text-tertiary'>
+                                            {action.description}
+                                        </p>
+                                    </div>
+                                    <ArrowRight
+                                        className='h-3.5 w-3.5 shrink-0 text-lucky-text-tertiary opacity-0 transition-all group-hover:opacity-100 group-hover:text-lucky-brand-text group-hover:translate-x-1'
+                                        aria-hidden='true'
+                                    />
+                                </Link>
+                            ))}
+                        </nav>
+                    </motion.section>
+                </div>
             </div>
 
-            <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
-                <motion.section
-                    className='surface-panel overflow-hidden border border-lucky-border lg:col-span-2'
-                    initial={
-                        prefersReducedMotion ? false : { opacity: 0, y: 12 }
-                    }
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                        duration: 0.3,
-                        delay: prefersReducedMotion ? 0 : 0.2,
-                    }}
+            <section className='space-y-4'>
+                {canModeration && (
+                    <h2 className='type-h2 text-lucky-text-primary'>
+                        {t('dashboardOverview.moderationSection')}
+                    </h2>
+                )}
+                <div
+                    className={cn(
+                        'grid grid-cols-1 gap-4',
+                        canModeration && 'lg:grid-cols-[2fr_1fr]',
+                    )}
                 >
-                    <div className='flex items-center justify-between border-b border-lucky-border px-4 py-3'>
-                        <div>
-                            <h2 className='type-title text-lucky-text-primary'>
-                                {t('dashboardOverview.recentCases')}
-                            </h2>
-                            <p className='type-body-sm text-lucky-text-tertiary'>
-                                {t('dashboardOverview.latestModerationActions')}
-                            </p>
-                        </div>
-                        <Link
-                            to='/moderation'
-                            className='type-body-sm inline-flex items-center gap-1 text-lucky-brand-text transition-colors hover:text-lucky-text-strong'
-                        >
-                            {t('dashboardOverview.viewAll')}
-                            <ArrowRight className='h-3.5 w-3.5' />
-                        </Link>
-                    </div>
-
-                    <div className='divide-y divide-lucky-border/50'>
-                        {loading ? (
-                            Array.from({ length: 5 }).map((_, index) => (
-                                <div
-                                    key={index}
-                                    className='grid grid-cols-[auto_1fr_auto] gap-3 px-4 py-3'
-                                >
-                                    <Skeleton className='h-4 w-8' />
-                                    <div className='space-y-1.5'>
-                                        <Skeleton className='h-4 w-28' />
-                                        <Skeleton className='h-3 w-44' />
+                    {loading ? (
+                        <>
+                            <div className='surface-panel flex flex-col justify-between gap-6 p-6'>
+                                <Skeleton className='h-4 w-28' />
+                                <Skeleton className='h-12 w-32' />
+                                <Skeleton className='h-4 w-44' />
+                            </div>
+                            <div className='surface-panel divide-y divide-lucky-border/40'>
+                                {Array.from({ length: 3 }).map((_, i) => (
+                                    <div
+                                        key={i}
+                                        className='flex items-center justify-between px-4 py-3'
+                                    >
+                                        <Skeleton className='h-3 w-24' />
+                                        <Skeleton className='h-5 w-12' />
                                     </div>
-                                    <Skeleton className='h-5 w-16 rounded-full' />
+                                ))}
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <article className='surface-panel flex flex-col justify-between gap-6 p-6 border border-lucky-border'>
+                                <div className='flex items-center justify-between gap-3'>
+                                    <p className='type-meta text-lucky-text-tertiary uppercase tracking-wide font-semibold'>
+                                        {t('dashboardOverview.totalMembers')}
+                                    </p>
+                                    <span className='flex h-8 w-8 items-center justify-center rounded-md bg-lucky-brand/15 text-lucky-brand-text'>
+                                        <Users
+                                            className='h-4 w-4'
+                                            aria-hidden='true'
+                                        />
+                                    </span>
                                 </div>
-                            ))
-                        ) : recentCases.length > 0 ? (
-                            recentCases.map((item, index) => (
-                                <CaseRow
-                                    key={item.id}
-                                    case={item}
-                                    index={index}
-                                />
-                            ))
-                        ) : (
-                            <div className='px-4 py-10 text-center'>
-                                <Shield className='mx-auto mb-3 h-10 w-10 text-lucky-text-tertiary' />
-                                <p className='type-body text-lucky-text-secondary'>
-                                    {t('dashboardOverview.noModerationCases')}
-                                </p>
+                                <div>
+                                    <p className='font-[var(--font-lucky-display)] text-5xl font-semibold leading-none tracking-tight text-lucky-text-strong'>
+                                        {typeof selectedGuild.memberCount ===
+                                        'number'
+                                            ? selectedGuild.memberCount.toLocaleString()
+                                            : '0'}
+                                    </p>
+                                </div>
                                 <p className='type-body-sm text-lucky-text-tertiary'>
                                     {t(
-                                        'dashboardOverview.casesCasesWillAppear',
+                                        'dashboardOverview.activeMembersAcross',
+                                        {
+                                            name: selectedGuild.name,
+                                        },
+                                    )}
+                                </p>
+                            </article>
+                            {canModeration && (
+                                <div className='surface-panel divide-y divide-lucky-border/40 border border-lucky-border'>
+                                    <CompactStat
+                                        label={t(
+                                            'dashboardOverview.activeCases',
+                                        )}
+                                        value={stats?.activeCases || 0}
+                                        icon={
+                                            <Shield className='h-3.5 w-3.5' />
+                                        }
+                                        tone='accent'
+                                    />
+                                    <CompactStat
+                                        label={t(
+                                            'dashboardOverview.totalCases',
+                                        )}
+                                        value={stats?.totalCases || 0}
+                                        icon={
+                                            <MessageSquare className='h-3.5 w-3.5' />
+                                        }
+                                        tone='neutral'
+                                    />
+                                    <CompactStat
+                                        label={t(
+                                            'dashboardOverview.autoModActions',
+                                        )}
+                                        value={stats?.casesByType?.warn || 0}
+                                        icon={
+                                            <ShieldAlert className='h-3.5 w-3.5' />
+                                        }
+                                        tone='warning'
+                                    />
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+
+                {canModeration && (
+                    <motion.section
+                        className='surface-panel overflow-hidden border border-lucky-border'
+                        initial={
+                            prefersReducedMotion ? false : { opacity: 0, y: 12 }
+                        }
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                            duration: 0.3,
+                            delay: prefersReducedMotion ? 0 : 0.2,
+                        }}
+                    >
+                        <div className='flex items-center justify-between border-b border-lucky-border px-4 py-3'>
+                            <div>
+                                <h2 className='type-title text-lucky-text-primary'>
+                                    {t('dashboardOverview.recentCases')}
+                                </h2>
+                                <p className='type-body-sm text-lucky-text-tertiary'>
+                                    {t(
+                                        'dashboardOverview.latestModerationActions',
                                     )}
                                 </p>
                             </div>
-                        )}
-                    </div>
-                </motion.section>
-
-                <motion.section
-                    className='space-y-3'
-                    initial={
-                        prefersReducedMotion ? false : { opacity: 0, y: 12 }
-                    }
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                        duration: 0.3,
-                        delay: prefersReducedMotion ? 0 : 0.3,
-                    }}
-                    aria-labelledby='quick-actions-heading'
-                >
-                    <h2
-                        id='quick-actions-heading'
-                        className='type-h2 text-lucky-text-primary'
-                    >
-                        {t('dashboardOverview.quickActions')}
-                    </h2>
-                    <nav className='surface-panel divide-y divide-lucky-border/40 overflow-hidden border border-lucky-border'>
-                        {visibleQuickActions.map((action) => (
                             <Link
-                                key={action.href}
-                                to={action.href}
-                                className='group flex items-center gap-3 border-l-2 border-l-transparent px-4 py-2.5 transition-all hover:border-l-lucky-brand hover:bg-lucky-bg-active/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lucky-focus'
+                                to='/moderation'
+                                className='type-body-sm inline-flex items-center gap-1 text-lucky-brand-text transition-colors hover:text-lucky-text-strong'
                             >
-                                <span
-                                    className='flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-lucky-bg-tertiary text-lucky-text-secondary transition-colors group-hover:bg-lucky-brand/15 group-hover:text-lucky-brand-text'
-                                    aria-hidden='true'
-                                >
-                                    {action.icon}
-                                </span>
-                                <div className='min-w-0 flex-1'>
-                                    <p className='type-body-sm font-medium text-lucky-text-primary'>
-                                        {action.title}
+                                {t('dashboardOverview.viewAll')}
+                                <ArrowRight className='h-3.5 w-3.5' />
+                            </Link>
+                        </div>
+
+                        <div className='divide-y divide-lucky-border/50'>
+                            {loading ? (
+                                Array.from({ length: 5 }).map((_, index) => (
+                                    <div
+                                        key={index}
+                                        className='grid grid-cols-[auto_1fr_auto] gap-3 px-4 py-3'
+                                    >
+                                        <Skeleton className='h-4 w-8' />
+                                        <div className='space-y-1.5'>
+                                            <Skeleton className='h-4 w-28' />
+                                            <Skeleton className='h-3 w-44' />
+                                        </div>
+                                        <Skeleton className='h-5 w-16 rounded-full' />
+                                    </div>
+                                ))
+                            ) : recentCases.length > 0 ? (
+                                recentCases.map((item, index) => (
+                                    <CaseRow
+                                        key={item.id}
+                                        case={item}
+                                        index={index}
+                                    />
+                                ))
+                            ) : (
+                                <div className='px-4 py-10 text-center'>
+                                    <Shield className='mx-auto mb-3 h-10 w-10 text-lucky-text-tertiary' />
+                                    <p className='type-body text-lucky-text-secondary'>
+                                        {t(
+                                            'dashboardOverview.noModerationCases',
+                                        )}
                                     </p>
-                                    <p className='truncate text-xs text-lucky-text-tertiary'>
-                                        {action.description}
+                                    <p className='type-body-sm text-lucky-text-tertiary'>
+                                        {t(
+                                            'dashboardOverview.casesCasesWillAppear',
+                                        )}
                                     </p>
                                 </div>
-                                <ArrowRight
-                                    className='h-3.5 w-3.5 shrink-0 text-lucky-text-tertiary opacity-0 transition-all group-hover:opacity-100 group-hover:text-lucky-brand-text group-hover:translate-x-1'
-                                    aria-hidden='true'
-                                />
-                            </Link>
-                        ))}
-                    </nav>
-                </motion.section>
-            </div>
+                            )}
+                        </div>
+                    </motion.section>
+                )}
+            </section>
 
-            {hasModuleAccess(effectiveAccess, 'settings', 'view') && (
+            {canSettings && (
                 <motion.section
                     className='space-y-4'
                     initial={
@@ -710,28 +787,29 @@ export default function DashboardOverview() {
                 </motion.section>
             )}
 
-            {Object.keys(stats?.casesByType ?? {}).length > 0 && (
-                <section className='space-y-4'>
-                    <h2 className='type-h2 text-lucky-text-primary'>
-                        {t('dashboardOverview.casesByType')}
-                    </h2>
-                    <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6'>
-                        {Object.entries(stats?.casesByType ?? {}).map(
-                            ([type, value]) => (
-                                <StatTile
-                                    key={type}
-                                    label={
-                                        type.charAt(0).toUpperCase() +
-                                        type.slice(1)
-                                    }
-                                    value={value as number}
-                                    tone='neutral'
-                                />
-                            ),
-                        )}
-                    </div>
-                </section>
-            )}
+            {canModeration &&
+                Object.keys(stats?.casesByType ?? {}).length > 0 && (
+                    <section className='space-y-4'>
+                        <h2 className='type-h2 text-lucky-text-primary'>
+                            {t('dashboardOverview.casesByType')}
+                        </h2>
+                        <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6'>
+                            {Object.entries(stats?.casesByType ?? {}).map(
+                                ([type, value]) => (
+                                    <StatTile
+                                        key={type}
+                                        label={
+                                            type.charAt(0).toUpperCase() +
+                                            type.slice(1)
+                                        }
+                                        value={value as number}
+                                        tone='neutral'
+                                    />
+                                ),
+                            )}
+                        </div>
+                    </section>
+                )}
         </div>
     )
 }
