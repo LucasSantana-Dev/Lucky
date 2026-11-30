@@ -1,14 +1,6 @@
-/** Why autoplay picked a track, as data (same shape the bot sends). */
-export type WhyPlayed =
-    | { kind: 'preferredArtist'; artist: string }
-    | { kind: 'likedTrack' }
-    | { kind: 'likedArtist'; artist: string }
-    | { kind: 'taste' }
-    | { kind: 'similar'; song: string }
-    | { kind: 'lastfm'; name: string }
-    | { kind: 'spotify'; name: string }
-    | { kind: 'genre'; genre: string }
-    | { kind: 'autoplay' }
+import type { WhyPlayed } from '@lucky/shared/types'
+
+export type { WhyPlayed }
 
 export interface TrackInfo {
     id: string

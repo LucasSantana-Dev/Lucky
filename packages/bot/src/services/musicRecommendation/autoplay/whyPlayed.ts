@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { WhyPlayed } from '@lucky/shared/services'
+import type { WhyPlayed } from '@lucky/shared/types'
 import { cleanAuthor } from '../../../utils/music/searchQueryCleaner'
 import { primaryArtistName } from '../../../utils/music/trackNormalization'
 import type {
