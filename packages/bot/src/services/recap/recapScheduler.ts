@@ -44,6 +44,16 @@ const HOUR_MS = 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * HOUR_MS
 /** Below this many plays in the week the recap is skipped, not posted empty. */
 export const RECAP_MIN_PLAYS = 5
+/**
+ * A silent week is enough for the comeback card when the four weeks before
+ * had at least this many plays. A guild that tried Lucky once (three songs on
+ * its first night) never reached RECAP_MIN_PLAYS in any week, so it got no
+ * recap and no comeback, and never heard from Lucky again: 3 of the 8 guilds
+ * that joined and played from 2026-11-25 to 2026-11-30 played 1 to 3 songs. A week with
+ * a few plays still needs RECAP_MIN_PLAYS over the month, since that guild
+ * did come back and the card's "quiet week" title would not fit it.
+ */
+export const COMEBACK_MIN_PLAYS_AFTER_SILENT_WEEK = 1
 
 type FallbackReason = RenderFailureReason | 'disabled' | 'no_attach_permission'
 
@@ -262,7 +272,9 @@ export class RecapScheduler extends IntervalScheduler {
     /**
      * A quiet week after an active month: one short card naming what the
      * guild played, with the mix button. A guild that stopped gets no recap,
-     * so without this it never hears from Lucky again. At most one per
+     * so without this it never hears from Lucky again. A week with no play
+     * at all only needs one play in the month, so a guild that tried a few
+     * songs and stopped is reminded too. At most one per
      * `COMEBACK_WEEKS`, and track history keeps 30 days, so a guild that stays
      * silent is reminded once. Never throws: the week is already claimed.
      */
@@ -271,12 +283,17 @@ export class RecapScheduler extends IntervalScheduler {
         channel: TextChannel | VoiceChannel,
         channelId: string,
         boundary: Date,
+        weekPlays: number,
     ): Promise<RecapOutcome> {
         const guildId = guild.id
         try {
             const { from, to } = comebackWindow(boundary)
             const month = await getWeeklyRecap(guildId, from, to, recapIdentity)
-            if (month.plays < RECAP_MIN_PLAYS) return 'quiet'
+            const minMonthPlays =
+                weekPlays === 0
+                    ? COMEBACK_MIN_PLAYS_AFTER_SILENT_WEEK
+                    : RECAP_MIN_PLAYS
+            if (month.plays < minMonthPlays) return 'quiet'
             const now = this.clock()
             const since = new Date(now.getTime() - COMEBACK_WEEKS * WEEK_MS)
             if (!(await claimRecapComeback(guildId, channelId, since, now))) {
@@ -444,6 +461,7 @@ export class RecapScheduler extends IntervalScheduler {
                     target.channel,
                     channelId,
                     boundary,
+                    recap.plays,
                 )
             }
 
