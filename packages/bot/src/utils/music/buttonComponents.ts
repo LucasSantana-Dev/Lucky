@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js'
 import type { GuildQueue } from 'discord-player'
 import { QueueRepeatMode } from 'discord-player'
+import type { TFunction } from 'i18next'
 import {
     MUSIC_BUTTON_IDS,
     QUEUE_BUTTON_PREFIX,
@@ -9,6 +10,7 @@ import {
 
 export function createMusicControlButtons(
     queue: GuildQueue,
+    t: TFunction,
 ): ActionRowBuilder<ButtonBuilder> {
     const isPaused = queue.node.isPaused()
     const hasHistory = queue.history.tracks.data.length > 0
@@ -22,7 +24,7 @@ export function createMusicControlButtons(
 
     const pauseResumeButton = new ButtonBuilder()
         .setCustomId(MUSIC_BUTTON_IDS.PAUSE_RESUME)
-        .setLabel(isPaused ? 'Resume' : 'Pause')
+        .setLabel(isPaused ? t('music.panel.resume') : t('music.panel.pause'))
         .setEmoji('⏯️')
         .setStyle(ButtonStyle.Primary)
 
@@ -53,25 +55,26 @@ export function createMusicControlButtons(
 
 export function createMusicActionButtons(
     queue: GuildQueue,
+    t: TFunction,
 ): ActionRowBuilder<ButtonBuilder> {
     const isAutoplay = queue.repeatMode === QueueRepeatMode.AUTOPLAY
 
     const stopButton = new ButtonBuilder()
         .setCustomId(MUSIC_BUTTON_IDS.STOP)
         .setEmoji('⏹️')
-        .setLabel('Stop')
+        .setLabel(t('music.panel.stop'))
         .setStyle(ButtonStyle.Danger)
 
     const clearQueueButton = new ButtonBuilder()
         .setCustomId(MUSIC_BUTTON_IDS.CLEAR_QUEUE)
         .setEmoji('🗑️')
-        .setLabel('Clear')
+        .setLabel(t('music.buttons.clearQueue'))
         .setStyle(ButtonStyle.Secondary)
 
     const clearAutoplayButton = new ButtonBuilder()
         .setCustomId(MUSIC_BUTTON_IDS.CLEAR_AUTOPLAY)
         .setEmoji('🤖')
-        .setLabel('Clear Autoplay')
+        .setLabel(t('music.buttons.clearAutoplay'))
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(!isAutoplay)
 
@@ -236,6 +239,7 @@ type MessageRowLike = {
 export function refreshMusicComponents(
     rows: readonly MessageRowLike[] | undefined,
     queue: GuildQueue,
+    t: TFunction,
     panelLabels?: NowPlayingButtonLabels,
 ): ActionRowBuilder<ButtonBuilder>[] {
     const isNowPlayingPanel = rows?.some((row) =>
@@ -250,8 +254,8 @@ export function refreshMusicComponents(
     }
     if (!rows?.length) {
         return [
-            createMusicControlButtons(queue),
-            createMusicActionButtons(queue),
+            createMusicControlButtons(queue, t),
+            createMusicActionButtons(queue, t),
         ]
     }
     return rows.map((row) => {
@@ -261,10 +265,10 @@ export function refreshMusicComponents(
         if (more) return createLegacyNowPlayingRow(queue, more.label ?? '')
         const ids = new Set(row.components.map((c) => c.customId))
         if (ids.has(MUSIC_BUTTON_IDS.PAUSE_RESUME)) {
-            return createMusicControlButtons(queue)
+            return createMusicControlButtons(queue, t)
         }
         if (ids.has(MUSIC_BUTTON_IDS.STOP)) {
-            return createMusicActionButtons(queue)
+            return createMusicActionButtons(queue, t)
         }
         return ActionRowBuilder.from<ButtonBuilder>(row as never)
     })
@@ -273,6 +277,7 @@ export function refreshMusicComponents(
 export function createQueuePaginationButtons(
     currentPage: number,
     totalPages: number,
+    t: TFunction,
 ): ActionRowBuilder<ButtonBuilder> | null {
     if (totalPages <= 1) {
         return null
@@ -284,20 +289,25 @@ export function createQueuePaginationButtons(
     const previousButton = new ButtonBuilder()
         .setCustomId(`${QUEUE_BUTTON_PREFIX}_${currentPage - 1}`)
         .setEmoji('◀️')
-        .setLabel('Previous Page')
+        .setLabel(t('general.pagination.previous'))
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(isFirstPage)
 
     const pageIndicatorButton = new ButtonBuilder()
         .setCustomId('page_indicator')
-        .setLabel(`Page ${currentPage + 1}/${totalPages}`)
+        .setLabel(
+            t('general.pagination.page', {
+                page: currentPage + 1,
+                total: totalPages,
+            }),
+        )
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(true)
 
     const nextButton = new ButtonBuilder()
         .setCustomId(`${QUEUE_BUTTON_PREFIX}_${currentPage + 1}`)
         .setEmoji('▶️')
-        .setLabel('Next Page')
+        .setLabel(t('general.pagination.next'))
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(isLastPage)
 
@@ -311,6 +321,7 @@ export function createQueuePaginationButtons(
 export function createLeaderboardPaginationButtons(
     currentPage: number,
     totalPages: number,
+    t: TFunction,
 ): ActionRowBuilder<ButtonBuilder> | null {
     if (totalPages <= 1) {
         return null
@@ -322,20 +333,25 @@ export function createLeaderboardPaginationButtons(
     const previousButton = new ButtonBuilder()
         .setCustomId(`${LEADERBOARD_BUTTON_PREFIX}_${currentPage - 1}`)
         .setEmoji('◀️')
-        .setLabel('Previous Page')
+        .setLabel(t('general.pagination.previous'))
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(isFirstPage)
 
     const pageIndicatorButton = new ButtonBuilder()
         .setCustomId('leaderboard_page_indicator')
-        .setLabel(`Page ${currentPage + 1}/${totalPages}`)
+        .setLabel(
+            t('general.pagination.page', {
+                page: currentPage + 1,
+                total: totalPages,
+            }),
+        )
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(true)
 
     const nextButton = new ButtonBuilder()
         .setCustomId(`${LEADERBOARD_BUTTON_PREFIX}_${currentPage + 1}`)
         .setEmoji('▶️')
-        .setLabel('Next Page')
+        .setLabel(t('general.pagination.next'))
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(isLastPage)
 

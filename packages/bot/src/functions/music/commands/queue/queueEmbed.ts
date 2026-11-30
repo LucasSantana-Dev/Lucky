@@ -117,9 +117,9 @@ export async function createQueueEmbed(
 
     const totalPages = Math.ceil(queue.tracks.size / options.maxTracksToShow)
     const components: ActionRowBuilder<ButtonBuilder>[] = [
-        createMusicControlButtons(queue),
+        createMusicControlButtons(queue, t),
     ]
-    const paginationRow = createQueuePaginationButtons(page, totalPages)
+    const paginationRow = createQueuePaginationButtons(page, totalPages, t)
     if (paginationRow) components.push(paginationRow)
 
     return { embed, components }

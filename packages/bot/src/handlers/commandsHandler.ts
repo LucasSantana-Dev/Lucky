@@ -84,18 +84,19 @@ const enforceBotPermissions = async (
         missingPerms.reduce((acc, perm) => acc | perm, 0n),
     ).toArray()
     const readablePerm = permissionNames.join(', ')
-    const isPlural = permissionNames.length > 1
-    const permNoun = isPlural ? 'permissions' : 'permission'
-    const grantPronoun = isPlural ? 'them' : 'it'
 
     debugLog({
         message: `Command ${interaction.commandName} missing permissions: ${readablePerm}`,
     })
 
+    const t = await translatorForInteraction(interaction)
     await interactionReply({
         interaction,
         content: {
-            content: `I'm missing the **${readablePerm}** ${permNoun} — ask an admin to grant ${grantPronoun} or re-invite me.`,
+            content: t('general.errors.missingBotPermission', {
+                count: permissionNames.length,
+                permissions: readablePerm,
+            }),
             ephemeral: true,
         },
     })
@@ -120,10 +121,11 @@ const isFeatureEnabledOrReply = async (
         userId: interaction.user.id,
     })
     if (!isEnabled) {
+        const t = await translatorForInteraction(interaction)
         await interactionReply({
             interaction,
             content: {
-                content: 'This feature is currently disabled.',
+                content: t('general.errors.featureDisabled'),
                 ephemeral: true,
             },
         })
@@ -140,13 +142,14 @@ const isFeatureEnabledOrReply = async (
 const buildReportThisRow = (
     commandName: string,
     sentryEventId: string | undefined,
+    label: string,
 ): ActionRowBuilder<ButtonBuilder> =>
     new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
             .setCustomId(
                 buildFeedbackReportCustomId(commandName, sentryEventId),
             )
-            .setLabel('Report this')
+            .setLabel(label)
             .setStyle(ButtonStyle.Secondary),
     )
 
@@ -177,10 +180,18 @@ const replyExecutionError = async (
     // Guild-only: the button's modal replies with a "guild only" error for a
     // DM interaction (submitFeedback checks guildId), so a DM error reply
     // would advertise a dead-end action. Only attach it where it works.
-    const components = interaction.guild
-        ? [buildReportThisRow(interaction.commandName, sentryEventId)]
-        : []
     try {
+        const components = interaction.guild
+            ? [
+                  buildReportThisRow(
+                      interaction.commandName,
+                      sentryEventId,
+                      (await translatorForInteraction(interaction))(
+                          'general.errors.reportButton',
+                      ),
+                  ),
+              ]
+            : []
         await interactionReply({
             interaction,
             content: {

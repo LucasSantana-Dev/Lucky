@@ -148,7 +148,7 @@ describe('handleMusicButtonInteraction — previous button (#1191)', () => {
 
         expect(interaction.followUp).toHaveBeenCalledWith(
             expect.objectContaining({
-                content: expect.stringContaining('No previous track'),
+                content: 'music.buttons.noPrevious',
                 ephemeral: true,
             }),
         )
@@ -179,7 +179,9 @@ describe('handleMusicButtonInteraction — previous button (#1191)', () => {
 
         expect(interaction.editReply).toHaveBeenCalledWith(
             expect.objectContaining({
-                embeds: [expect.objectContaining({ title: 'Error' })],
+                embeds: [
+                    expect.objectContaining({ title: 'general.errors.title' }),
+                ],
             }),
         )
     })
@@ -537,6 +539,7 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
         expect(refreshMusicComponentsMock).toHaveBeenCalledWith(
             rows,
             queue,
+            expect.any(Function),
             panelLabels,
         )
         expect(interaction.editReply).toHaveBeenCalledWith({
@@ -623,6 +626,7 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
         expect(refreshMusicComponentsMock).toHaveBeenCalledWith(
             rows,
             queue,
+            expect.any(Function),
             panelLabels,
         )
         expect(interaction.editReply).toHaveBeenCalledWith({

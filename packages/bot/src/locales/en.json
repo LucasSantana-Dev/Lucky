@@ -7,6 +7,13 @@
         },
         "errors": {
             "menuNotYours": "This menu isn't yours to use. Run the command yourself to browse categories.",
+            "title": "Error",
+            "generic": "Something went wrong. Try again in a moment.",
+            "buttonUnavailable": "This button is no longer available.",
+            "featureDisabled": "This feature is turned off right now.",
+            "missingBotPermission_one": "I'm missing the **{{permissions}}** permission. Ask an admin to grant it or add me again.",
+            "missingBotPermission_other": "I'm missing the **{{permissions}}** permissions. Ask an admin to grant them or add me again.",
+            "reportButton": "Report this",
             "friendly": {
                 "trackUnplayable": "Couldn't play this song. The video may be unavailable or restricted. Try searching by name instead.",
                 "youtubeUnavailable": "Couldn't load this YouTube video. It may be unavailable, age-restricted or blocked in this region.",
@@ -25,6 +32,29 @@
             "inviteLink": "🎵 Invite Lucky",
             "support": "Already have Lucky in your server? Consider supporting us:",
             "voteLink": "💛 Vote for Lucky on top.gg"
+        },
+        "pagination": {
+            "previous": "Previous",
+            "next": "Next",
+            "page": "Page {{page}}/{{total}}"
+        },
+        "help": {
+            "title": "📚 Lucky commands",
+            "titlePaged": "📚 Lucky commands ({{page}}/{{total}})",
+            "descriptionFiltered": "Type `/` to start any command. Pick another category in the menu below.",
+            "descriptionAll": "Every slash command, grouped by category. Type `/` to start any command.",
+            "footer_one": "{{count}} command · Requested by {{user}}",
+            "footer_other": "{{count}} commands · Requested by {{user}}",
+            "continued": "{{category}} (cont.)",
+            "placeholder": "Browse another command category",
+            "error": "❌ Something went wrong showing the commands.",
+            "categoryError": "❌ Something went wrong showing that category.",
+            "categories": {
+                "music": "🎵 Music",
+                "general": "⚙️ General",
+                "moderation": "🛡️ Moderation",
+                "management": "⚙️ Management"
+            }
         }
     },
     "feedback": {
@@ -86,6 +116,7 @@
             "youtubeVideoUnavailable": "Couldn't play this YouTube link right now. Try typing the song and artist name instead.",
             "asmrBlocked": "ASMR isn't allowed on this bot. Pick a song instead.",
             "unsupportedLink": "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name.",
+            "nothingPlayingTitle": "No music",
             "sourcesUnreachable": "Music sources can't be reached right now. Try again in a few minutes."
         },
         "nowPlaying": "Now playing {{title}}, don't stop",
@@ -532,6 +563,37 @@
                 "unknownSubcommand": "Please use skip, clear, status, analytics, or mode.",
                 "failed": "An error occurred while processing your request."
             }
+        },
+        "buttons": {
+            "clearQueue": "Clear",
+            "clearAutoplay": "Clear autoplay",
+            "noPrevious": "⏮️ There is no previous song in the history.",
+            "loopMode": "🔁 Repeat: **{{mode}}**",
+            "loopModes": {
+                "off": "Off",
+                "track": "Song",
+                "queue": "Queue",
+                "autoplay": "Autoplay"
+            },
+            "queueCleared": "🗑️ Queue cleared",
+            "autoplayOff": "🤖 Autoplay turned off"
         }
+    },
+    "helpDesk": {
+        "panel": {
+            "title": "Need help with Lucky?",
+            "howItWorks": "Press **Ask for help** and tell us what happened.",
+            "thread": "We open a thread here for your request and answer you in it.",
+            "tips": "Include the server, the command you used and what you expected. Screenshots can go in the thread.",
+            "button": "Ask for help"
+        },
+        "modal": {
+            "title": "Ask for help",
+            "subjectLabel": "In a few words, what is wrong?",
+            "detailsLabel": "Details: server, command, what you expected"
+        },
+        "threadOpened": "Got it! We opened a thread for your request: {{url}}. We'll answer you there.",
+        "received": "Got it! The team received your request and will get back to you here.",
+        "failed": "Something went wrong sending your request. Please try again in a moment."
     }
 }

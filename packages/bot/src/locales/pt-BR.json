@@ -7,6 +7,13 @@
         },
         "errors": {
             "menuNotYours": "Esse menu não é seu. Rode o comando você mesmo para navegar pelas categorias.",
+            "title": "Erro",
+            "generic": "Algo deu errado. Tente de novo daqui a pouco.",
+            "buttonUnavailable": "Este botão não está mais disponível.",
+            "featureDisabled": "Este recurso está desligado no momento.",
+            "missingBotPermission_one": "Estou sem a permissão **{{permissions}}**. Peça a um admin para liberar ou me adicionar de novo.",
+            "missingBotPermission_other": "Estou sem as permissões **{{permissions}}**. Peça a um admin para liberar ou me adicionar de novo.",
+            "reportButton": "Reportar erro",
             "friendly": {
                 "trackUnplayable": "Não deu pra tocar essa música. O vídeo pode estar indisponível ou com restrição. Tente buscar pelo nome.",
                 "youtubeUnavailable": "Não deu pra carregar esse vídeo do YouTube. Ele pode estar indisponível, ter restrição de idade ou estar bloqueado nesta região.",
@@ -25,6 +32,29 @@
             "inviteLink": "🎵 Convidar o Lucky",
             "support": "Já tem o Lucky no seu servidor? Dá uma força pra gente:",
             "voteLink": "💛 Vote no Lucky no top.gg"
+        },
+        "pagination": {
+            "previous": "Anterior",
+            "next": "Próxima",
+            "page": "Página {{page}}/{{total}}"
+        },
+        "help": {
+            "title": "📚 Comandos do Lucky",
+            "titlePaged": "📚 Comandos do Lucky ({{page}}/{{total}})",
+            "descriptionFiltered": "Digite `/` para usar qualquer comando. Escolha outra categoria no menu abaixo.",
+            "descriptionAll": "Todos os comandos, separados por categoria. Digite `/` para usar qualquer comando.",
+            "footer_one": "{{count}} comando · Pedido por {{user}}",
+            "footer_other": "{{count}} comandos · Pedido por {{user}}",
+            "continued": "{{category}} (cont.)",
+            "placeholder": "Ver outra categoria de comandos",
+            "error": "❌ Algo deu errado ao mostrar os comandos.",
+            "categoryError": "❌ Algo deu errado ao mostrar essa categoria.",
+            "categories": {
+                "music": "🎵 Música",
+                "general": "⚙️ Geral",
+                "moderation": "🛡️ Moderação",
+                "management": "⚙️ Administração"
+            }
         }
     },
     "feedback": {
@@ -86,6 +116,7 @@
             "youtubeVideoUnavailable": "Não deu para tocar este link do YouTube agora. Tente digitar o nome da música e do artista.",
             "asmrBlocked": "ASMR não é permitido neste bot. Escolha uma música.",
             "unsupportedLink": "Esse link não é suportado. O Lucky toca músicas, álbuns e playlists do Spotify, links do SoundCloud, Apple Music e Vimeo, ou arquivos de áudio diretos. Você também pode digitar o nome da música.",
+            "nothingPlayingTitle": "Nada tocando",
             "sourcesUnreachable": "As fontes de música estão fora do ar agora. Tente de novo em alguns minutos."
         },
         "nowPlaying": "Tocando agora {{title}}, não pare",
@@ -531,6 +562,37 @@
                 "unknownSubcommand": "Use skip, clear, status, analytics ou mode.",
                 "failed": "Deu um erro ao processar o seu pedido."
             }
+        },
+        "buttons": {
+            "clearQueue": "Limpar",
+            "clearAutoplay": "Limpar autoplay",
+            "noPrevious": "⏮️ Não tem música anterior no histórico.",
+            "loopMode": "🔁 Repetir: **{{mode}}**",
+            "loopModes": {
+                "off": "Desligado",
+                "track": "Música",
+                "queue": "Fila",
+                "autoplay": "Autoplay"
+            },
+            "queueCleared": "🗑️ Fila limpa",
+            "autoplayOff": "🤖 Autoplay desligado"
         }
+    },
+    "helpDesk": {
+        "panel": {
+            "title": "Precisa de ajuda com o Lucky?",
+            "howItWorks": "Clique em **Pedir ajuda** e conte o que aconteceu.",
+            "thread": "A gente abre um tópico aqui para o seu pedido e te responde nele.",
+            "tips": "Diga o servidor, o comando que você usou e o que esperava. Prints podem ir no tópico.",
+            "button": "Pedir ajuda"
+        },
+        "modal": {
+            "title": "Pedir ajuda",
+            "subjectLabel": "Em poucas palavras, o que está errado?",
+            "detailsLabel": "Detalhes: servidor, comando, o que você esperava"
+        },
+        "threadOpened": "Recebido! Abrimos um tópico para o seu pedido: {{url}}. Vamos te responder lá.",
+        "received": "Recebido! A equipe recebeu seu pedido e vai te responder por aqui.",
+        "failed": "Algo deu errado ao enviar seu pedido. Tente de novo daqui a pouco."
     }
 }

@@ -23,6 +23,7 @@ import { isCommandAvailableInGuild } from '../../../config/hostedCommands'
 import { TOP_GG_VOTE_URL, UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import type { TFunction } from 'i18next'
 import { buildTrackedInviteUrl } from '../../../utils/general/trackedInviteUrl'
+import { commandDescriptionFor } from '../../../config/commandLocalizations'
 
 // The hosted bot leads with music (decisions/2026-09-27-music-first-
 // positioning.md point 2) and registers only the music set (#2736), so help
@@ -32,10 +33,22 @@ import { buildTrackedInviteUrl } from '../../../utils/general/trackedInviteUrl'
 const DEFAULT_HELP_CATEGORY = 'music'
 export const HELP_CATEGORY_SELECT_ID = 'help_category_select'
 
+/** The language a translator is bound to (i18next sets it on getFixedT). */
+function languageOf(t: TFunction): string | undefined {
+    return (t as unknown as { lng?: string }).lng
+}
+
+/** A category's label in the reader's language, English when unknown. */
+function categoryLabel(t: TFunction, key: string, fallback: string): string {
+    return t(`general.help.categories.${key}`, { defaultValue: fallback })
+}
+
 function buildCategoryCommands(
     commands: Map<string, Command>,
     guildId: string | null | undefined,
+    t: TFunction,
 ): Record<string, string[]> {
+    const language = languageOf(t)
     const categories = getAllCategories()
     const categoryCommands: Record<string, string[]> = {}
 
@@ -47,8 +60,13 @@ function buildCategoryCommands(
         if (!isCommandAvailableInGuild(command.data.name, guildId)) return
         const category = getCommandCategory(command)
         const commandData = command.data
+        const description = commandDescriptionFor(
+            commandData.name,
+            commandData.description,
+            language,
+        )
         categoryCommands[category].push(
-            `**/${commandData.name}** — ${commandData.description}`,
+            `**/${commandData.name}** — ${description}`,
         )
     })
 
@@ -77,6 +95,7 @@ function createHelpEmbeds(
     categoryCommands: Record<string, string[]>,
     client: Client,
     interaction: HelpInteractionLike,
+    t: TFunction,
     categoryKeys?: string[],
 ): EmbedBuilder[] {
     const allCategories = getAllCategories()
@@ -92,7 +111,8 @@ function createHelpEmbeds(
     )
 
     const fields: HelpField[] = []
-    for (const { key, label } of categories) {
+    for (const { key, label: englishLabel } of categories) {
+        const label = categoryLabel(t, key, englishLabel)
         const commands = categoryCommands[key]
         if (commands.length === 0) {
             continue
@@ -102,7 +122,7 @@ function createHelpEmbeds(
             const name =
                 index === 0
                     ? `${label} (${commands.length})`
-                    : `${label} (cont.)`
+                    : t('general.help.continued', { category: label })
             fields.push({ name, value: `\u200B\n${chunk}` })
         })
     }
@@ -141,21 +161,32 @@ function createHelpEmbeds(
             embed
                 .setTitle(
                     pageCount > 1
-                        ? `📚 Lucky — Command Reference (1/${pageCount})`
-                        : '📚 Lucky — Command Reference',
+                        ? t('general.help.titlePaged', {
+                              page: 1,
+                              total: pageCount,
+                          })
+                        : t('general.help.title'),
                 )
                 .setDescription(
                     categoryKeys
-                        ? 'Use `/` to start any command. Browse other categories with the menu below.'
-                        : 'All available slash commands grouped by category. Use `/` to start any command.',
+                        ? t('general.help.descriptionFiltered')
+                        : t('general.help.descriptionAll'),
                 )
                 .setThumbnail(client.user?.displayAvatarURL() ?? '')
                 .setFooter({
-                    text: `${totalCommands} commands · Requested by ${interaction.user.tag}`,
+                    text: t('general.help.footer', {
+                        count: totalCommands,
+                        user: interaction.user.tag,
+                    }),
                     iconURL: interaction.user.displayAvatarURL(),
                 })
         } else {
-            embed.setTitle(`📚 Command Reference (${index + 1}/${pageCount})`)
+            embed.setTitle(
+                t('general.help.titlePaged', {
+                    page: index + 1,
+                    total: pageCount,
+                }),
+            )
         }
 
         return embed
@@ -199,12 +230,10 @@ async function handleHelpError(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
     try {
+        const t = await translatorForInteraction(interaction)
         await interactionReply({
             interaction,
-            content: {
-                content:
-                    '❌ An error occurred while displaying the help commands.',
-            },
+            content: { content: t('general.help.error') },
         })
     } catch (editError) {
         errorLog({
@@ -219,12 +248,13 @@ async function handleHelpError(
 function buildCategorySelectRow(
     activeKey: string,
     categoryCommands: Record<string, string[]>,
+    t: TFunction,
 ): ActionRowBuilder<StringSelectMenuBuilder> {
     // Categories with at least one command this guild can run, plus the
     // active one, so the menu never ends up with zero options.
     const select = new StringSelectMenuBuilder()
         .setCustomId(HELP_CATEGORY_SELECT_ID)
-        .setPlaceholder('Browse another command category')
+        .setPlaceholder(t('general.help.placeholder'))
         .addOptions(
             getAllCategories()
                 .filter(
@@ -233,7 +263,7 @@ function buildCategorySelectRow(
                         (categoryCommands[key]?.length ?? 0) > 0,
                 )
                 .map(({ key, label }) => ({
-                    label,
+                    label: categoryLabel(t, key, label),
                     value: key,
                     default: key === activeKey,
                 })),
@@ -284,22 +314,25 @@ export default new Command({
     category: 'general',
     execute: async ({ client, interaction }) => {
         try {
+            const t = await translatorForInteraction(interaction)
             const categoryCommands = buildCategoryCommands(
                 client.commands,
                 interaction.guildId,
+                t,
             )
             const embeds = createHelpEmbeds(
                 categoryCommands,
                 client,
                 interaction,
+                t,
                 [DEFAULT_HELP_CATEGORY],
             )
             const row = buildCategorySelectRow(
                 DEFAULT_HELP_CATEGORY,
                 categoryCommands,
+                t,
             )
 
-            const t = await translatorForInteraction(interaction)
             debugLog({ message: 'Help command: Sending embed response' })
             // interactionReply edits the deferred reply on the first call and
             // routes subsequent calls to followUp (interaction.replied), so
@@ -355,16 +388,21 @@ export async function handleHelpCategorySelect(
         }
 
         const selected = interaction.values[0]
+        const t = await translatorForInteraction(interaction)
         const categoryCommands = buildCategoryCommands(
             client.commands,
             interaction.guildId,
+            t,
         )
-        const embeds = createHelpEmbeds(categoryCommands, client, interaction, [
-            selected,
-        ])
-        const row = buildCategorySelectRow(selected, categoryCommands)
+        const embeds = createHelpEmbeds(
+            categoryCommands,
+            client,
+            interaction,
+            t,
+            [selected],
+        )
+        const row = buildCategorySelectRow(selected, categoryCommands, t)
 
-        const t = await translatorForInteraction(interaction)
         await interaction.update({
             embeds: [embeds[0]],
             components: [row, buildHelpLinkRow(t)],
@@ -379,11 +417,11 @@ export async function handleHelpCategorySelect(
     } catch (error) {
         errorLog({ message: 'Help category select error:', error })
         try {
+            const t = await translatorForInteraction(interaction)
             await interactionReply({
                 interaction,
                 content: {
-                    content:
-                        '❌ An error occurred while displaying that category.',
+                    content: t('general.help.categoryError'),
                     ephemeral: true,
                 },
             })

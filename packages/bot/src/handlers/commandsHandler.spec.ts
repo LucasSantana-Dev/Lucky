@@ -36,6 +36,12 @@ jest.mock('../services/onboarding/adminFeedbackPrompt', () => ({
     maybeAskAdminForFeedback: (...a: unknown[]) =>
         maybeAskAdminForFeedbackMock(...a),
 }))
+jest.mock('../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: async () =>
+        (
+            jest.requireActual('../i18n') as typeof import('../i18n')
+        ).translatorFor('en'),
+}))
 jest.mock('../utils/general/interactionReply', () => ({
     interactionReply: jest.fn().mockResolvedValue(undefined),
 }))
@@ -61,13 +67,6 @@ jest.mock('@lucky/shared/utils/general/errorSanitizer', () => {
         }),
     }
 })
-
-jest.mock('../i18n/translatorForInteraction', () => ({
-    translatorForInteraction: async () =>
-        (
-            jest.requireActual('../i18n') as typeof import('../i18n')
-        ).translatorFor('en'),
-}))
 
 import { errorLog, captureException } from '@lucky/shared/utils'
 import { recordWithCooldown, emitAlert } from '@lucky/shared/utils/alerts'
@@ -148,7 +147,7 @@ describe('commandsHandler', () => {
             expect(interactionReply).toHaveBeenCalledWith({
                 interaction,
                 content: {
-                    content: 'This feature is currently disabled.',
+                    content: 'This feature is turned off right now.',
                     ephemeral: true,
                 },
             })

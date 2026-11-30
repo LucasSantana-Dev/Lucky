@@ -454,3 +454,19 @@ export function localizeCommandPayload<T extends { name: string }>(
         }),
     }
 }
+
+/**
+ * A command's description in a bot language, for text the bot writes itself
+ * (the /help list). Falls back to the English text the builder sets.
+ */
+export function commandDescriptionFor(
+    name: string,
+    englishDescription: string,
+    language: string | undefined,
+): string {
+    const translation = COMMAND_DESCRIPTIONS[name]
+    if (!translation) return englishDescription
+    if (language === 'pt-BR') return translation.pt
+    if (language === 'es') return translation.es
+    return englishDescription
+}
