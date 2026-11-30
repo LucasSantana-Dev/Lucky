@@ -3,8 +3,12 @@
  * Prevents system paths and sensitive information from being exposed
  */
 
+const UNKNOWN_ERROR = 'An unknown error occurred'
+const SYSTEM_CONFIG_ERROR =
+    'A system configuration error occurred. Please contact support if this persists.'
+
 export function sanitizeErrorMessage(error: unknown): string {
-    if (!error) return 'An unknown error occurred'
+    if (!error) return UNKNOWN_ERROR
 
     let errorMessage = ''
 
@@ -22,7 +26,7 @@ export function sanitizeErrorMessage(error: unknown): string {
 }
 
 export function sanitizeMessage(message: string): string {
-    if (!message) return 'An unknown error occurred'
+    if (!message) return UNKNOWN_ERROR
 
     // Strip URLs first so the path regex below doesn't treat URL slashes as system paths
     let sanitized = message.replace(/https?:\/\/[^\s"]*/g, '[URL]')
@@ -57,10 +61,10 @@ export function sanitizeMessage(message: string): string {
         sanitized.includes('spawn') ||
         sanitized.includes('require')
     ) {
-        return 'A system configuration error occurred. Please contact support if this persists.'
+        return SYSTEM_CONFIG_ERROR
     }
 
-    return sanitized || 'An unknown error occurred'
+    return sanitized || UNKNOWN_ERROR
 }
 
 /**
@@ -108,38 +112,66 @@ function containsErrorKeywords(message: string, keywords: string[]): boolean {
 /**
  * Map technical errors to user-friendly messages
  */
-function mapTechnicalErrors(sanitized: string): string | null {
-    const errorMappings = [
+/**
+ * Stable ids for the friendly error texts, so a caller that speaks the
+ * reader's language can swap the English text for its own translation.
+ */
+export type UserFriendlyErrorKey =
+    | 'trackUnplayable'
+    | 'youtubeUnavailable'
+    | 'audioProcessing'
+    | 'downloadFailed'
+    | 'connection'
+    | 'timeout'
+    | 'permissionDenied'
+    | 'unknown'
+    | 'systemConfig'
+
+type ErrorMapping = {
+    key: UserFriendlyErrorKey
+    keywords: string[]
+    message: string
+}
+
+function mapTechnicalErrors(sanitized: string): ErrorMapping | null {
+    const errorMappings: ErrorMapping[] = [
         {
+            key: 'trackUnplayable',
             keywords: ['could not extract stream', 'bridge exhausted'],
             message:
                 "Couldn't play this track. The video may be unavailable or restricted. Try searching by name instead.",
         },
         {
+            key: 'youtubeUnavailable',
             keywords: ['youtube: track metadata unavailable'],
             message:
                 "Couldn't retrieve this YouTube video. It may be unavailable, age-restricted, or geo-blocked.",
         },
         {
+            key: 'audioProcessing',
             keywords: ['ffmpeg'],
             message:
                 'Audio processing is currently unavailable. Please try again later.',
         },
         {
+            key: 'downloadFailed',
             keywords: ['download'],
             message:
                 'Download failed. The content may be unavailable or restricted.',
         },
         {
+            key: 'connection',
             keywords: ['connection'],
             message:
                 'Connection error. Please check your internet connection and try again.',
         },
         {
+            key: 'timeout',
             keywords: ['timeout'],
             message: 'Request timed out. Please try again.',
         },
         {
+            key: 'permissionDenied',
             keywords: ['permission'],
             message:
                 'Permission denied. Please check your settings and try again.',
@@ -148,16 +180,33 @@ function mapTechnicalErrors(sanitized: string): string | null {
 
     for (const mapping of errorMappings) {
         if (containsErrorKeywords(sanitized, mapping.keywords)) {
-            return mapping.message
+            return mapping
         }
     }
 
     return null
 }
 
-export function createUserFriendlyError(error: unknown): string {
+/**
+ * The friendly text for an error plus, when it is one of the known texts, its
+ * key. `key` is null for an error's own (sanitized) message, which has no
+ * translation.
+ */
+export function classifyUserFriendlyError(error: unknown): {
+    key: UserFriendlyErrorKey | null
+    message: string
+} {
     const sanitized = sanitizeErrorMessage(error)
-    const userFriendlyMessage = mapTechnicalErrors(sanitized)
+    const mapping = mapTechnicalErrors(sanitized)
+    if (mapping) return { key: mapping.key, message: mapping.message }
+    if (sanitized === UNKNOWN_ERROR)
+        return { key: 'unknown', message: sanitized }
+    if (sanitized === SYSTEM_CONFIG_ERROR) {
+        return { key: 'systemConfig', message: sanitized }
+    }
+    return { key: null, message: sanitized }
+}
 
-    return userFriendlyMessage ?? sanitized
+export function createUserFriendlyError(error: unknown): string {
+    return classifyUserFriendlyError(error).message
 }

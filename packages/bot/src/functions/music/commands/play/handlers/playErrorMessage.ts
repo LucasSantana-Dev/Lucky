@@ -1,5 +1,6 @@
 import { errorLog, warnLog } from '@lucky/shared/utils'
 import { createUserFriendlyError } from '@lucky/shared/utils/general/errorSanitizer'
+import { translatedUserFriendlyError } from '../../../../../utils/general/friendlyError'
 import { isExtractorDegraded } from '../../../../../handlers/player/extractorHealth'
 import {
     classifyOutcome,
@@ -82,7 +83,9 @@ export function resolvePlayErrorMessage(
         error instanceof Error && /no results found/i.test(error.message)
 
     if (isDegradedYoutubeOutage(isNoResultsError, query)) {
-        return 'Music sources are currently unreachable. Please try again in a few minutes.'
+        return t
+            ? t('music.errors.sourcesUnreachable')
+            : 'Music sources are currently unreachable. Please try again in a few minutes.'
     }
     if (isUnsupportedLinkFailure(isNoResultsError, error, query)) {
         return t
@@ -90,7 +93,9 @@ export function resolvePlayErrorMessage(
             : "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name."
     }
 
-    return createUserFriendlyError(error)
+    return t
+        ? translatedUserFriendlyError(error, t)
+        : createUserFriendlyError(error)
 }
 
 /**

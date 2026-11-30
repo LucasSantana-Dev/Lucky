@@ -6,7 +6,18 @@
             "followUpdates": "Follow updates"
         },
         "errors": {
-            "menuNotYours": "This menu isn't yours to use. Run the command yourself to browse categories."
+            "menuNotYours": "This menu isn't yours to use. Run the command yourself to browse categories.",
+            "friendly": {
+                "trackUnplayable": "Couldn't play this song. The video may be unavailable or restricted. Try searching by name instead.",
+                "youtubeUnavailable": "Couldn't load this YouTube video. It may be unavailable, age-restricted or blocked in this region.",
+                "audioProcessing": "Audio processing isn't available right now. Try again later.",
+                "downloadFailed": "The download failed. The content may be unavailable or restricted.",
+                "connection": "Connection error. Try again in a moment.",
+                "timeout": "That took too long. Try again.",
+                "permissionDenied": "Permission denied. Check the server settings and try again.",
+                "unknown": "Something went wrong. Try again in a moment.",
+                "systemConfig": "Something is wrong with the bot setup. If it keeps happening, tell us with /feedback."
+            }
         },
         "invite": {
             "title": "🔗 Add Lucky to Your Server",
@@ -74,7 +85,8 @@
             "youtubePlaylistUnavailable": "YouTube playlists aren't available right now. Paste the link of a single song, or just type its name.",
             "youtubeVideoUnavailable": "Couldn't play this YouTube link right now. Try typing the song and artist name instead.",
             "asmrBlocked": "ASMR isn't allowed on this bot. Pick a song instead.",
-            "unsupportedLink": "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name."
+            "unsupportedLink": "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name.",
+            "sourcesUnreachable": "Music sources can't be reached right now. Try again in a few minutes."
         },
         "nowPlaying": "Now playing {{title}}, don't stop",
         "onboarding": {

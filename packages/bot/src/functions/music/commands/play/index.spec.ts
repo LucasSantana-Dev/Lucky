@@ -193,6 +193,10 @@ jest.mock('../../../../utils/music/buttonComponents', () => ({
 
 jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
     createUserFriendlyError: (error: unknown) => 'User friendly error',
+    classifyUserFriendlyError: () => ({
+        key: null,
+        message: 'User friendly error',
+    }),
 }))
 
 import playCommand from './index'

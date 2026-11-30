@@ -6,7 +6,18 @@
             "followUpdates": "Seguir novedades"
         },
         "errors": {
-            "menuNotYours": "Este menú no es tuyo. Ejecuta el comando tú mismo para explorar las categorías."
+            "menuNotYours": "Este menú no es tuyo. Ejecuta el comando tú mismo para explorar las categorías.",
+            "friendly": {
+                "trackUnplayable": "No se pudo reproducir esta canción. El video puede no estar disponible o tener restricciones. Prueba a buscarla por el nombre.",
+                "youtubeUnavailable": "No se pudo cargar este video de YouTube. Puede no estar disponible, tener restricción de edad o estar bloqueado en esta región.",
+                "audioProcessing": "El procesamiento de audio no está disponible ahora. Inténtalo de nuevo más tarde.",
+                "downloadFailed": "La descarga falló. El contenido puede no estar disponible o tener restricciones.",
+                "connection": "Error de conexión. Inténtalo de nuevo en un momento.",
+                "timeout": "Tardó demasiado. Inténtalo de nuevo.",
+                "permissionDenied": "Permiso denegado. Revisa la configuración del servidor e inténtalo de nuevo.",
+                "unknown": "Algo salió mal. Inténtalo de nuevo en un momento.",
+                "systemConfig": "Hay un problema en la configuración del bot. Si sigue pasando, avísanos con /feedback."
+            }
         },
         "invite": {
             "title": "🔗 Añade a Lucky a tu servidor",
@@ -74,7 +85,8 @@
             "youtubePlaylistUnavailable": "Las playlists de YouTube no están disponibles por ahora. Pega el enlace de una sola canción o escribe su nombre.",
             "youtubeVideoUnavailable": "No se pudo reproducir este enlace de YouTube ahora. Prueba escribiendo el nombre de la canción y el artista.",
             "asmrBlocked": "ASMR no está permitido en este bot. Elige una canción.",
-            "unsupportedLink": "Ese enlace no es compatible. Lucky reproduce canciones, álbumes y playlists de Spotify, enlaces de SoundCloud, Apple Music y Vimeo, o archivos de audio directos. También puedes escribir el nombre de la canción."
+            "unsupportedLink": "Ese enlace no es compatible. Lucky reproduce canciones, álbumes y playlists de Spotify, enlaces de SoundCloud, Apple Music y Vimeo, o archivos de audio directos. También puedes escribir el nombre de la canción.",
+            "sourcesUnreachable": "Las fuentes de música no responden ahora. Inténtalo de nuevo en unos minutos."
         },
         "nowPlaying": "Reproduciendo {{title}}, no pares",
         "onboarding": {

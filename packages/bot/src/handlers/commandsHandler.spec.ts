@@ -48,8 +48,25 @@ jest.mock('../utils/monitoring/recordCommandEvent', () => ({
     recordCommandEvent: jest.fn(),
 }))
 
-jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
-    createUserFriendlyError: jest.fn().mockReturnValue('An error occurred'),
+jest.mock('@lucky/shared/utils/general/errorSanitizer', () => {
+    const createUserFriendlyError = jest
+        .fn()
+        .mockReturnValue('An error occurred')
+    return {
+        createUserFriendlyError,
+        // Unknown errors keep their own text, so the reply is that mock's text.
+        classifyUserFriendlyError: (error: unknown) => ({
+            key: null,
+            message: createUserFriendlyError(error),
+        }),
+    }
+})
+
+jest.mock('../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: async () =>
+        (
+            jest.requireActual('../i18n') as typeof import('../i18n')
+        ).translatorFor('en'),
 }))
 
 import { errorLog, captureException } from '@lucky/shared/utils'
@@ -643,7 +660,9 @@ describe('commandsHandler', () => {
             ] as any
             const client = createMockClient()
 
-            await expect(setCommands({ client, commands })).rejects.toThrow('Name getter error')
+            await expect(setCommands({ client, commands })).rejects.toThrow(
+                'Name getter error',
+            )
 
             expect(errorLog).toHaveBeenCalledWith({
                 message: 'Error setting commands:',
