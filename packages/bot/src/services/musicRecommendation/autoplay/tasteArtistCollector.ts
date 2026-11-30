@@ -8,7 +8,7 @@ import {
     upsertScoredCandidate,
 } from './candidateContracts'
 import type { ScoredTrack } from './candidateCollector'
-import { calculateRecommendationScore } from './candidateScorer'
+import { scoreInContext } from './contextScore'
 import { searchLastFmQuery, spotifySearchBudgetFor } from './lastFmSeeder'
 import type { TasteArtist } from './tasteArtists'
 import { cleanAuthor } from '../../../utils/music/searchQueryCleaner'
@@ -76,31 +76,10 @@ async function collectForArtist(
                   .getArtistTags(track.author)
                   .catch(() => [] as string[])
             : []
-        const rec = calculateRecommendationScore({
-            candidate: track,
-            currentTrack: ctx.currentTrack,
-            recentArtists: ctx.recentArtists,
-            likedWeights: ctx.likedWeights,
-            likedArtistWeights: ctx.likedArtistWeights,
-            dislikedArtistWeights: ctx.dislikedArtistWeights,
-            preferredArtistKeys: ctx.preferredArtistKeys,
-            blockedArtistKeys: ctx.blockedArtistKeys,
-            autoplayMode: ctx.autoplayMode,
-            artistFrequency: ctx.artistFrequency,
-            recentArtistIndices: ctx.recentArtistIndices,
-            seedArtistStreak: ctx.seedArtistStreak,
-            autoplayOnlyArtistPicks: ctx.autoplayOnlyArtistPicks,
-            implicitDislikeKeys: ctx.implicitDislikeKeys,
-            implicitLikeKeys: ctx.implicitLikeKeys,
-            dislikedWeights: ctx.dislikedWeights,
-            sessionMood: ctx.sessionMood,
-            genreContext: {
-                candidateTags: tags,
-                currentTrackTags: ctx.genreContext.currentTrackTags,
-                sessionGenreFamilies: ctx.genreContext.sessionGenreFamilies,
-            },
-            replayFrequentTrackIds: ctx.replayFrequentTrackIds,
-            replayFrequentArtists: ctx.replayFrequentArtists,
+        const rec = scoreInContext(ctx, track, {
+            candidateTags: tags,
+            currentTrackTags: ctx.genreContext.currentTrackTags,
+            sessionGenreFamilies: ctx.genreContext.sessionGenreFamilies,
         })
         const added = upsertScoredCandidate(
             candidates,

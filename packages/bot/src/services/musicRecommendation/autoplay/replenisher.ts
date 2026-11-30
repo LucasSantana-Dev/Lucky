@@ -932,22 +932,38 @@ async function collectBroadFallbackWithTimeout(
     autoplayContext: AutoplayContext,
 ): Promise<Map<string, ScoredTrack>> {
     const scratch = new Map<string, ScoredTrack>()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const finished = await Promise.race([
+    const finished = await settlesWithin(
         collectBroadFallbackCandidates(
             autoplayContext,
             scratch,
             autoplayContext.auditCollector,
-        ).then(
+        ),
+        BROAD_FALLBACK_TIMEOUT_MS,
+    )
+    return finished ? scratch : new Map()
+}
+
+/**
+ * True when the work resolves within `ms`; false when it rejects or runs
+ * late. Late work keeps running, so callers give it a scratch map and only
+ * merge on true.
+ */
+async function settlesWithin(
+    work: Promise<unknown>,
+    ms: number,
+): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const finished = await Promise.race([
+        work.then(
             () => true,
             () => false,
         ),
         new Promise<boolean>((resolve) => {
-            timer = setTimeout(() => resolve(false), BROAD_FALLBACK_TIMEOUT_MS)
+            timer = setTimeout(() => resolve(false), ms)
         }),
     ])
     if (timer) clearTimeout(timer)
-    return finished ? scratch : new Map()
+    return finished
 }
 
 /**
@@ -1008,22 +1024,15 @@ async function collectTasteStep(
         TASTE_ARTISTS_PER_PASS,
     )
     const scratch = new Map(candidates)
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const finished = await Promise.race([
+    const finished = await settlesWithin(
         collectTasteArtistCandidates(
             autoplayContext,
             artists,
             scratch,
             autoplayContext.auditCollector,
-        ).then(
-            () => true,
-            () => false,
         ),
-        new Promise<boolean>((resolve) => {
-            timer = setTimeout(() => resolve(false), TASTE_TIMEOUT_MS)
-        }),
-    ])
-    if (timer) clearTimeout(timer)
+        TASTE_TIMEOUT_MS,
+    )
     const before = candidates.size
     // A late search keeps writing to its scratch map, never to the pool.
     if (finished) for (const [k, v] of scratch) candidates.set(k, v)
