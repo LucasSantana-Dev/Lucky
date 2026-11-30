@@ -510,6 +510,17 @@ async function buildNowPlayingEmbed(
     return embed
 }
 
+/** Panel button labels in the guild's language, for redraws outside this file. */
+export async function panelLabelsForGuild(
+    queue: GuildQueue,
+): Promise<NowPlayingButtonLabels> {
+    const t = await translatorForInteraction({
+        guildId: queue.guild.id,
+        guild: queue.guild,
+    })
+    return panelButtonLabels(t)
+}
+
 function panelButtonLabels(t: TFunction): NowPlayingButtonLabels {
     return {
         previous: t('music.panel.previous'),

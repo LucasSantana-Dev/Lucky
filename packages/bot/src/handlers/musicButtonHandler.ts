@@ -29,6 +29,7 @@ import { setReplenishSuppressed } from '../services/musicManagement/replenishSup
 import { resumeAutoplay } from './player/autoplayFailureStreak'
 import {
     getSongInfoMessage,
+    panelLabelsForGuild,
     refreshNowPlayingPanel,
     scheduleNowPlayingRefresh,
 } from './player/nowPlayingDisplay'
@@ -244,6 +245,7 @@ async function redrawAfterChange(
         components: refreshMusicComponents(
             interaction.message?.components as never,
             queue,
+            await panelLabelsForGuild(queue),
         ),
     })
 }
