@@ -577,6 +577,13 @@
             "queueCleared": "🗑️ Cola vaciada",
             "autoplayOff": "🤖 Autoplay desactivado"
         },
+        "sessionResume": {
+            "button": "Continuar donde lo dejaste",
+            "resumed": "▶️ Retomando tu cola.",
+            "alreadyPlaying": "Ya hay algo sonando aquí.",
+            "gone": "La cola anterior ya no está disponible. Usa `/play` para empezar otra.",
+            "failed": "No pude recuperar la cola. Inténtalo de nuevo en un momento o usa `/play`."
+        },
         "restartNotice": {
             "updating": "🔄 Se está instalando una nueva versión de Lucky. La música puede pausarse unos segundos y volverá sola.",
             "back": "✅ Lucky está actualizado y la música volvió."

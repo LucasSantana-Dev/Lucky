@@ -47,6 +47,11 @@ jest.mock('../../services/musicManagement/watchdog', () => ({
     },
 }))
 
+const offerSessionResumeMock = jest.fn()
+jest.mock('./sessionResume', () => ({
+    offerSessionResume: (...args: unknown[]) => offerSessionResumeMock(...args),
+}))
+
 const clearCollabStateMock = jest.fn()
 jest.mock('../../services/musicRecommendation/collaborativePlaylist', () => ({
     collaborativePlaylistService: {
@@ -554,7 +559,48 @@ describe('setupLifecycleHandlers', () => {
         await handlers.emptyChannel(queue)
 
         expect(saveSnapshotMock).not.toHaveBeenCalled()
+        expect(offerSessionResumeMock).not.toHaveBeenCalled()
         expect(watchdogClearMock).toHaveBeenCalledWith('guild-empty')
+    })
+
+    describe('emptyChannel resume offer', () => {
+        const setup = () => {
+            const handlers: Record<string, PlayerEventHandler> = {}
+            const player = {
+                events: {
+                    on: jest.fn(
+                        (event: string, handler: PlayerEventHandler) => {
+                            handlers[event] = handler
+                        },
+                    ),
+                },
+            }
+            setupLifecycleHandlers(asParam<LifecyclePlayer>(player))
+            const queue = {
+                guild: { id: 'guild-offer', name: 'Guild Offer' },
+            } as unknown as GuildQueue
+            return { handlers, queue }
+        }
+
+        it('offers the resume button after saving a non-empty snapshot', async () => {
+            watchdogIsIntentionalStopMock.mockReturnValue(false)
+            saveSnapshotMock.mockResolvedValueOnce({ guildId: 'guild-offer' })
+            const { handlers, queue } = setup()
+
+            await handlers.emptyChannel(queue)
+
+            expect(offerSessionResumeMock).toHaveBeenCalledWith(queue)
+        })
+
+        it('does not offer it when there was nothing to save', async () => {
+            watchdogIsIntentionalStopMock.mockReturnValue(false)
+            saveSnapshotMock.mockResolvedValueOnce(null)
+            const { handlers, queue } = setup()
+
+            await handlers.emptyChannel(queue)
+
+            expect(offerSessionResumeMock).not.toHaveBeenCalled()
+        })
     })
 
     it('replenishes queue on emptyQueue when autoplay is enabled', async () => {

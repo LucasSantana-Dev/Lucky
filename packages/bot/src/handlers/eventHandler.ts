@@ -31,6 +31,10 @@ import { handleReactionEvents } from './reactionHandler'
 import { scheduledEventNotificationService } from '../services/ScheduledEventNotificationService'
 import { handleMusicButtonInteraction } from './musicButtonHandler'
 import {
+    handleSessionResumeButton,
+    SESSION_RESUME_BUTTON_ID,
+} from './player/sessionResume'
+import {
     AUTOPLAY_FEEDBACK_BUTTON_PREFIX,
     handleAutoplayFeedbackButton,
 } from '../services/musicRecommendation/autoplayFeedbackPrompt'
@@ -524,6 +528,7 @@ function buttonFamily(id: string): string | null {
         return 'reminder_stop_button'
     }
     if (id === HELP_REQUEST_BUTTON_ID) return 'help_request_button'
+    if (id === SESSION_RESUME_BUTTON_ID) return 'session_resume_button'
     if (id === RECAP_OFF_BUTTON_ID) return 'recap_off_button'
     if (id === RECAP_MIX_BUTTON_ID) return 'recap_mix_button'
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
@@ -640,6 +645,11 @@ async function routeButtonInteraction(
     // "Ask for help" on the panel pinned in the support server's help channel.
     if (id === HELP_REQUEST_BUTTON_ID) {
         await handleHelpRequestButton(interaction)
+        return
+    }
+    // "Continue where you left off" after the channel emptied.
+    if (id === SESSION_RESUME_BUTTON_ID) {
+        await handleSessionResumeButton(interaction)
         return
     }
     // "Turn off weekly recap" button on every recap (#2738).

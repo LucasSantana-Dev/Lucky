@@ -577,6 +577,13 @@
             "queueCleared": "🗑️ Fila limpa",
             "autoplayOff": "🤖 Autoplay desligado"
         },
+        "sessionResume": {
+            "button": "Continuar de onde parou",
+            "resumed": "▶️ Retomando a sua fila.",
+            "alreadyPlaying": "Já tem música tocando por aqui.",
+            "gone": "A fila anterior não está mais disponível. Use `/play` para começar outra.",
+            "failed": "Não consegui trazer a fila de volta. Tente de novo em instantes ou use `/play`."
+        },
         "restartNotice": {
             "updating": "🔄 Uma nova versão do Lucky está subindo. A música pode pausar por alguns segundos e volta sozinha.",
             "back": "✅ Lucky atualizado, a música voltou."
