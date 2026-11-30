@@ -8,10 +8,20 @@ import {
     type WhyPlayedContext,
 } from './whyPlayed'
 
+/** The given fields that are set, so an undefined one never overwrites. */
+function definedFields(
+    fields: Record<string, unknown>,
+): Record<string, unknown> {
+    return Object.fromEntries(
+        Object.entries(fields).filter(([, value]) => value !== undefined),
+    )
+}
+
 /**
  * Mark a track as autoplay-generated with optional metadata.
  * Handles both mutable and sealed discord-player metadata objects.
- * Also attaches the recommendation source for per-source acceptance rate lookups.
+ * Also attaches the recommendation source for per-source acceptance rate
+ * lookups and the readable reason it played.
  */
 export function markAsAutoplayTrack(
     track: Track,
@@ -21,27 +31,6 @@ export function markAsAutoplayTrack(
     recommendationWhy?: WhyPlayed,
 ): void {
     const descriptor = Object.getOwnPropertyDescriptor(track, 'metadata')
-
-    if (descriptor?.configurable === false) {
-        // discord-player seals metadata as a non-configurable property on some
-        // track objects — Object.defineProperty would throw `Cannot redefine`.
-        // Mutate the object the getter/value returns directly (stable reference).
-        const meta = (
-            track as unknown as { metadata?: Record<string, unknown> }
-        ).metadata
-        if (meta && typeof meta === 'object' && !Object.isFrozen(meta)) {
-            meta['isAutoplay'] = true
-            meta['recommendationReason'] = recommendationReason
-            if (requestedById !== undefined)
-                meta['requestedById'] = requestedById
-            if (recommendationSource !== undefined)
-                meta['recommendationSource'] = recommendationSource
-            if (recommendationWhy !== undefined)
-                meta['recommendationWhy'] = recommendationWhy
-        }
-        return
-    }
-
     const existingMetadata =
         (track as unknown as { metadata?: Record<string, unknown> }).metadata ??
         {}
@@ -49,17 +38,34 @@ export function markAsAutoplayTrack(
         typeof existingMetadata.requestedById === 'string'
             ? existingMetadata.requestedById
             : undefined
+    const marks = {
+        isAutoplay: true,
+        recommendationReason,
+        ...definedFields({ recommendationSource, recommendationWhy }),
+    }
+
+    if (descriptor?.configurable === false) {
+        // discord-player seals metadata as a non-configurable property on some
+        // track objects — Object.defineProperty would throw `Cannot redefine`.
+        // Mutate the object the getter/value returns directly (stable reference).
+        if (
+            typeof existingMetadata === 'object' &&
+            !Object.isFrozen(existingMetadata)
+        ) {
+            Object.assign(
+                existingMetadata,
+                marks,
+                definedFields({ requestedById }),
+            )
+        }
+        return
+    }
 
     Object.defineProperty(track, 'metadata', {
         value: {
             ...existingMetadata,
-            isAutoplay: true,
-            recommendationReason,
+            ...marks,
             requestedById: requestedById ?? existingRequestedById,
-            ...(recommendationSource !== undefined && {
-                recommendationSource,
-            }),
-            ...(recommendationWhy !== undefined && { recommendationWhy }),
         },
         writable: true,
         configurable: true,
