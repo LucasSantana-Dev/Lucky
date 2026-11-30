@@ -7,6 +7,7 @@ import {
 import { buildQueueState } from './mappers'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
+import { dashboardVoiceChannel, startInVoiceChannel } from './voiceJoin'
 
 type Result = MusicCommandResult
 
@@ -90,13 +91,8 @@ export async function handleImportPlaylist(
     const url = cmd.data?.url as string
     if (!url) return fail(cmd.id, cmd.guildId, 'No URL provided')
 
-    const queue = resolveGuildQueue(client, cmd.guildId).queue
-    if (!queue)
-        return fail(
-            cmd.id,
-            cmd.guildId,
-            'No active queue. Start playing from Discord first.',
-        )
+    const guild = client.guilds.cache.get(cmd.guildId)
+    if (!guild) return fail(cmd.id, cmd.guildId, 'Guild not found')
 
     const result = await client.player.search(url, { requestedBy: undefined })
     if (!result?.tracks.length)
@@ -107,9 +103,27 @@ export async function handleImportPlaylist(
     if (!tracks.length)
         return fail(cmd.id, cmd.guildId, new AsmrBlockedError().message)
 
-    for (const track of tracks) queue.addTrack(track)
-    if (!queue.node.isPlaying() && !queue.node.isPaused())
-        await queue.node.play()
+    const queue = resolveGuildQueue(client, cmd.guildId).queue
+    if (queue?.channel) {
+        for (const track of tracks) queue.addTrack(track)
+        if (!queue.node.isPlaying() && !queue.node.isPaused())
+            await queue.node.play()
+    } else {
+        // Nothing playing: join the person's voice channel, like dashboard
+        // play does. This used to fail with "Start playing from Discord first".
+        const channel = dashboardVoiceChannel(
+            guild,
+            cmd.data?.voiceChannelId as string | undefined,
+            cmd.userId,
+        )
+        if (!channel)
+            return fail(
+                cmd.id,
+                cmd.guildId,
+                'Join a voice channel first, then import the playlist.',
+            )
+        await startInVoiceChannel(client, guild, channel, cmd, tracks)
+    }
 
     const state = await buildQueueState(client, cmd.guildId)
     await musicControlService.publishState(state)

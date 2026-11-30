@@ -195,7 +195,9 @@ export default function MusicPage() {
                         if (!controlsEnabled) {
                             throw new Error(t('music.playerNotConnected'))
                         }
-                        await player.play(q, undefined, now)
+                        // The reason shows in the error banner; this only picks the toast.
+                        if (!(await player.play(q, undefined, now)))
+                            throw new Error('command failed')
                     }}
                 />
                 <ImportPlaylist
@@ -204,7 +206,9 @@ export default function MusicPage() {
                         if (!controlsEnabled) {
                             throw new Error(t('music.playerNotConnected'))
                         }
-                        await player.importPlaylist(url)
+                        // The reason shows in the error banner; this only picks the toast.
+                        if (!(await player.importPlaylist(url)))
+                            throw new Error('command failed')
                     }}
                 />
             </div>
