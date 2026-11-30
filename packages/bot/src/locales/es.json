@@ -2,7 +2,8 @@
     "general": {
         "links": {
             "addLucky": "Añadir Lucky a tu servidor",
-            "vote": "Votar en top.gg"
+            "vote": "Votar en top.gg",
+            "followUpdates": "Seguir novedades"
         },
         "errors": {
             "menuNotYours": "Este menú no es tuyo. Ejecuta el comando tú mismo para explorar las categorías."

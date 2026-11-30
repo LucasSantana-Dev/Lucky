@@ -2,6 +2,7 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import { ADMIN_PATHS } from './navConfig'
 import Sidebar from './Sidebar'
 import { useAuthStore } from '@/stores/authStore'
@@ -118,6 +119,14 @@ describe('Sidebar', () => {
             'href',
             '/spotify',
         )
+    })
+
+    test('links to the updates channel servers can follow', () => {
+        renderSidebar()
+
+        const link = screen.getByRole('link', { name: 'Follow updates' })
+        expect(link).toHaveAttribute('href', UPDATES_FOLLOW_URL)
+        expect(link).toHaveAttribute('target', '_blank')
     })
 
     test('keeps the older tools collapsed under More tools', async () => {

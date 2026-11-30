@@ -15,7 +15,11 @@ export {
     type LandingSource,
     type ActivationEventKind,
 } from './invite'
-export { SUPPORT_SERVER_INVITE_URL } from './support'
+export {
+    SUPPORT_SERVER_INVITE_URL,
+    SUPPORT_GUILD_ID,
+    UPDATES_FOLLOW_URL,
+} from './support'
 export {
     SUPPORTED_BOT_LANGUAGES,
     DEFAULT_BOT_LANGUAGE,

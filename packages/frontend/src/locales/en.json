@@ -1388,6 +1388,8 @@
         "nav": {
             "main": "Main navigation",
             "openMenu": "Open navigation menu",
+            "followUpdates": "Follow updates",
+            "followUpdatesHint": "Get Lucky news in your own server",
             "sidebar": "Navigation sidebar",
             "adminPanel": "Admin Panel",
             "admin": "Admin",
