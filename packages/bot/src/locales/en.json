@@ -6,7 +6,14 @@
             "followUpdates": "Follow updates"
         },
         "errors": {
-            "menuNotYours": "This menu isn't yours to use. Run the command yourself to browse categories."
+            "menuNotYours": "This menu isn't yours to use. Run the command yourself to browse categories.",
+            "title": "Error",
+            "generic": "Something went wrong. Try again in a moment.",
+            "buttonUnavailable": "This button is no longer available.",
+            "featureDisabled": "This feature is turned off right now.",
+            "missingBotPermission_one": "I'm missing the **{{permissions}}** permission. Ask an admin to grant it or add me again.",
+            "missingBotPermission_other": "I'm missing the **{{permissions}}** permissions. Ask an admin to grant them or add me again.",
+            "reportButton": "Report this"
         },
         "invite": {
             "title": "🔗 Add Lucky to Your Server",
@@ -14,6 +21,29 @@
             "inviteLink": "🎵 Invite Lucky",
             "support": "Already have Lucky in your server? Consider supporting us:",
             "voteLink": "💛 Vote for Lucky on top.gg"
+        },
+        "pagination": {
+            "previous": "Previous",
+            "next": "Next",
+            "page": "Page {{page}}/{{total}}"
+        },
+        "help": {
+            "title": "📚 Lucky commands",
+            "titlePaged": "📚 Lucky commands ({{page}}/{{total}})",
+            "descriptionFiltered": "Type `/` to start any command. Pick another category in the menu below.",
+            "descriptionAll": "Every slash command, grouped by category. Type `/` to start any command.",
+            "footer_one": "{{count}} command · Requested by {{user}}",
+            "footer_other": "{{count}} commands · Requested by {{user}}",
+            "continued": "{{category}} (cont.)",
+            "placeholder": "Browse another command category",
+            "error": "❌ Something went wrong showing the commands.",
+            "categoryError": "❌ Something went wrong showing that category.",
+            "categories": {
+                "music": "🎵 Music",
+                "general": "⚙️ General",
+                "moderation": "🛡️ Moderation",
+                "management": "⚙️ Management"
+            }
         }
     },
     "feedback": {
@@ -74,7 +104,8 @@
             "youtubePlaylistUnavailable": "YouTube playlists aren't available right now. Paste the link of a single song, or just type its name.",
             "youtubeVideoUnavailable": "Couldn't play this YouTube link right now. Try typing the song and artist name instead.",
             "asmrBlocked": "ASMR isn't allowed on this bot. Pick a song instead.",
-            "unsupportedLink": "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name."
+            "unsupportedLink": "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name.",
+            "nothingPlayingTitle": "No music"
         },
         "nowPlaying": "Now playing {{title}}, don't stop",
         "onboarding": {
@@ -520,6 +551,20 @@
                 "unknownSubcommand": "Please use skip, clear, status, analytics, or mode.",
                 "failed": "An error occurred while processing your request."
             }
+        },
+        "buttons": {
+            "clearQueue": "Clear",
+            "clearAutoplay": "Clear autoplay",
+            "noPrevious": "⏮️ There is no previous song in the history.",
+            "loopMode": "🔁 Repeat: **{{mode}}**",
+            "loopModes": {
+                "off": "Off",
+                "track": "Song",
+                "queue": "Queue",
+                "autoplay": "Autoplay"
+            },
+            "queueCleared": "🗑️ Queue cleared",
+            "autoplayOff": "🤖 Autoplay turned off"
         }
     }
 }

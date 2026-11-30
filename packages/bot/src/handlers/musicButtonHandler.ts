@@ -15,6 +15,7 @@ import {
 } from '../utils/music/buttonComponents'
 import { createQueueEmbed } from '../functions/music/commands/queue/queueEmbed'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
+import { translatorFor } from '../i18n'
 import {
     voiceChannelRefusal,
     voiceChannelRefusalEmbed,
@@ -87,11 +88,12 @@ export async function handleMusicButtonInteraction(
                     diagnostics,
                 },
             })
+            const t = await translatorForInteraction(interaction)
             await interaction.followUp({
                 embeds: [
                     createErrorEmbed(
-                        'No Music',
-                        'Nothing is playing right now',
+                        t('music.errors.nothingPlayingTitle'),
+                        t('music.errors.nothingPlaying'),
                     ),
                 ],
                 ephemeral: true,
@@ -109,21 +111,28 @@ export async function handleMusicButtonInteraction(
             message: 'Music button interaction error',
             error,
         })
+        const errorEmbed = await genericErrorEmbed(interaction)
         if (interaction.deferred) {
             await interaction
-                .editReply({
-                    embeds: [createErrorEmbed('Error', 'Something went wrong')],
-                })
+                .editReply({ embeds: [errorEmbed] })
                 .catch(() => {})
         } else if (!interaction.replied) {
             await interaction
-                .followUp({
-                    embeds: [createErrorEmbed('Error', 'Something went wrong')],
-                    ephemeral: true,
-                })
+                .followUp({ embeds: [errorEmbed], ephemeral: true })
                 .catch(() => {})
         }
     }
+}
+
+/** The "something went wrong" embed, in the server's language when it can be read. */
+async function genericErrorEmbed(interaction: ButtonInteraction) {
+    const t = await translatorForInteraction(interaction).catch(() =>
+        translatorFor('en'),
+    )
+    return createErrorEmbed(
+        t('general.errors.title'),
+        t('general.errors.generic'),
+    )
 }
 
 async function routeButtonAction(
@@ -245,6 +254,7 @@ async function redrawAfterChange(
         components: refreshMusicComponents(
             interaction.message?.components as never,
             queue,
+            await translatorForInteraction(interaction),
             await panelLabelsForGuild(queue),
         ),
     })
@@ -273,8 +283,8 @@ async function handleMoreControls(
     await interaction.followUp({
         content: t('music.messages.controlsTitle'),
         components: [
-            createMusicControlButtons(queue),
-            createMusicActionButtons(queue),
+            createMusicControlButtons(queue, t),
+            createMusicActionButtons(queue, t),
         ],
         ephemeral: true,
     })
@@ -287,8 +297,9 @@ async function handlePrevious(
     // history.back() throws on an empty history — tell the user what
     // happened instead of falling through to the generic error (#1191)
     if (!queue.history.previousTrack) {
+        const t = await translatorForInteraction(interaction)
         await interaction.followUp({
-            content: '⏮️ No previous track in history',
+            content: t('music.buttons.noPrevious'),
             ephemeral: true,
         })
         return
@@ -336,11 +347,11 @@ async function handleShuffle(
     debugLog({ message: 'Queue shuffled via button' })
 }
 
-const LOOP_MODE_NAMES: Record<number, string> = {
-    [QueueRepeatMode.OFF]: 'Off',
-    [QueueRepeatMode.TRACK]: 'Track',
-    [QueueRepeatMode.QUEUE]: 'Queue',
-    [QueueRepeatMode.AUTOPLAY]: 'Autoplay',
+const LOOP_MODE_KEYS: Record<number, string> = {
+    [QueueRepeatMode.OFF]: 'music.buttons.loopModes.off',
+    [QueueRepeatMode.TRACK]: 'music.buttons.loopModes.track',
+    [QueueRepeatMode.QUEUE]: 'music.buttons.loopModes.queue',
+    [QueueRepeatMode.AUTOPLAY]: 'music.buttons.loopModes.autoplay',
 }
 
 const LOOP_MODE_ORDER = [
@@ -365,9 +376,10 @@ async function handleLoop(
     await redrawAfterChange(interaction, queue)
     // The panel's button names the mode now; elsewhere, say it.
     if (onPanel) return
-    const modeName = LOOP_MODE_NAMES[newMode] ?? 'Off'
+    const t = await translatorForInteraction(interaction)
+    const mode = t(LOOP_MODE_KEYS[newMode] ?? 'music.buttons.loopModes.off')
     await interaction.followUp({
-        content: `\u{1F501} Loop mode: **${modeName}**`,
+        content: t('music.buttons.loopMode', { mode }),
         ephemeral: true,
     })
 }
@@ -380,9 +392,13 @@ async function handleStop(
     const stoppedAutoplay = captureAutoplayTrack(queue.currentTrack)
     queue.delete()
     setReplenishSuppressed(queue.guild.id, 30_000)
+    const t = await translatorForInteraction(interaction)
     await interaction.editReply({
         embeds: [
-            createErrorEmbed('Stopped', 'Playback stopped and queue cleared'),
+            createErrorEmbed(
+                t('music.commands.stop.title'),
+                t('music.commands.stop.description'),
+            ),
         ],
         components: [],
     })
@@ -427,8 +443,9 @@ async function handleClearQueue(
     queue.tracks.clear()
     setReplenishSuppressed(queue.guild.id, 30_000)
     scheduleNowPlayingRefresh(queue)
+    const t = await translatorForInteraction(interaction)
     await interaction.followUp({
-        content: '🗑️ Queue cleared',
+        content: t('music.buttons.queueCleared'),
         ephemeral: true,
     })
     debugLog({ message: 'Queue cleared via button' })
@@ -440,8 +457,9 @@ async function handleClearAutoplay(
 ): Promise<void> {
     queue.setRepeatMode(QueueRepeatMode.OFF)
     await redrawAfterChange(interaction, queue)
+    const t = await translatorForInteraction(interaction)
     await interaction.followUp({
-        content: '🤖 Autoplay disabled',
+        content: t('music.buttons.autoplayOff'),
         ephemeral: true,
     })
     debugLog({ message: 'Autoplay cleared via button' })
@@ -509,9 +527,11 @@ async function handleLeaderboardPage(
         })
 
         const components = []
+        // The leaderboard is English-only for now: its page buttons too.
         const paginationRow = createLeaderboardPaginationButtons(
             page,
             totalPages,
+            translatorFor('en'),
         )
         if (paginationRow) {
             components.push(paginationRow)
@@ -529,7 +549,7 @@ async function handleLeaderboardPage(
         })
         await interaction
             .followUp({
-                embeds: [createErrorEmbed('Error', 'Something went wrong')],
+                embeds: [await genericErrorEmbed(interaction)],
                 ephemeral: true,
             })
             .catch(() => {})

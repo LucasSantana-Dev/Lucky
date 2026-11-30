@@ -26,7 +26,12 @@ jest.mock('../../../utils/general/embeds.js', () => ({
 
 // translatorForInteraction transitively loads @lucky/shared/services (Prisma-
 // backed, ESM), irrelevant to this suite, so stub it directly.
-const translatorForInteraction = jest.fn(async () => (key: string) => key)
+// The real English catalogue, so titles and labels read as users see them.
+const translatorForInteraction = jest.fn(async () =>
+    (
+        jest.requireActual('../../../i18n') as typeof import('../../../i18n')
+    ).translatorFor('en'),
+)
 jest.mock('../../../i18n/translatorForInteraction.js', () => ({
     translatorForInteraction,
 }))
@@ -196,6 +201,45 @@ describe('/help', () => {
         )
     })
 
+    test('writes the reply in the server language, descriptions included', async () => {
+        const { translatorFor } = jest.requireActual(
+            '../../../i18n',
+        ) as typeof import('../../../i18n')
+        translatorForInteraction.mockResolvedValueOnce(translatorFor('pt-BR'))
+        const client = makeClient([
+            makeCommand('play', 'Play music', 'music'),
+            makeCommand('somethingnew', 'Untranslated text', 'music'),
+        ])
+        const interaction = createMockInteraction(makeInteraction())
+
+        await helpCommand.execute({
+            client: createMockClient(client),
+            interaction,
+        })
+
+        const call = interactionReply.mock.calls[0][0] as {
+            content: {
+                embeds: Array<{
+                    data: {
+                        title?: string
+                        fields?: Array<{ name: string; value: string }>
+                    }
+                }>
+                components: Array<{
+                    components: Array<{ data: { placeholder?: string } }>
+                }>
+            }
+        }
+        const embed = call.content.embeds[0].data
+        expect(embed.title).toBe('📚 Comandos do Lucky')
+        const fields = embed.fields ?? []
+        expect(fields[0].name).toBe('🎵 Música (2)')
+        expect(fields[0].value).not.toContain('Play music')
+        expect(fields[0].value).toContain('Untranslated text')
+        const select = call.content.components[0].components[0]
+        expect(select.data.placeholder).toBe('Ver outra categoria de comandos')
+    })
+
     // #2475: hosted bot leads with music, default /help view shows only the
     // music category, with everything else reachable via the select menu.
     test('default view lists only music commands, hiding other categories', async () => {
@@ -337,7 +381,9 @@ describe('/help', () => {
             content: { content?: string; ephemeral?: boolean }
         }
         expect(call.content.ephemeral).toBe(true)
-        expect(call.content.content).toBe('general.errors.menuNotYours')
+        expect(call.content.content).toBe(
+            "This menu isn't yours to use. Run the command yourself to browse categories.",
+        )
     })
 
     test('category select allows a click with no interactionMetadata to be rejected, not crash', async () => {
@@ -378,7 +424,7 @@ describe('/help', () => {
         const call = interactionReply.mock.calls[0][0] as {
             content: { content?: string }
         }
-        expect(call.content.content).toContain('error')
+        expect(call.content.content).toContain('Something went wrong')
         expect(errorLog).toHaveBeenCalled()
     })
 

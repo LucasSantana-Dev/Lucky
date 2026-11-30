@@ -6,7 +6,14 @@
             "followUpdates": "Seguir novidades"
         },
         "errors": {
-            "menuNotYours": "Esse menu não é seu. Rode o comando você mesmo para navegar pelas categorias."
+            "menuNotYours": "Esse menu não é seu. Rode o comando você mesmo para navegar pelas categorias.",
+            "title": "Erro",
+            "generic": "Algo deu errado. Tente de novo daqui a pouco.",
+            "buttonUnavailable": "Este botão não está mais disponível.",
+            "featureDisabled": "Este recurso está desligado no momento.",
+            "missingBotPermission_one": "Estou sem a permissão **{{permissions}}**. Peça a um admin para liberar ou me adicionar de novo.",
+            "missingBotPermission_other": "Estou sem as permissões **{{permissions}}**. Peça a um admin para liberar ou me adicionar de novo.",
+            "reportButton": "Reportar erro"
         },
         "invite": {
             "title": "🔗 Adicione o Lucky ao seu servidor",
@@ -14,6 +21,29 @@
             "inviteLink": "🎵 Convidar o Lucky",
             "support": "Já tem o Lucky no seu servidor? Dá uma força pra gente:",
             "voteLink": "💛 Vote no Lucky no top.gg"
+        },
+        "pagination": {
+            "previous": "Anterior",
+            "next": "Próxima",
+            "page": "Página {{page}}/{{total}}"
+        },
+        "help": {
+            "title": "📚 Comandos do Lucky",
+            "titlePaged": "📚 Comandos do Lucky ({{page}}/{{total}})",
+            "descriptionFiltered": "Digite `/` para usar qualquer comando. Escolha outra categoria no menu abaixo.",
+            "descriptionAll": "Todos os comandos, separados por categoria. Digite `/` para usar qualquer comando.",
+            "footer_one": "{{count}} comando · Pedido por {{user}}",
+            "footer_other": "{{count}} comandos · Pedido por {{user}}",
+            "continued": "{{category}} (cont.)",
+            "placeholder": "Ver outra categoria de comandos",
+            "error": "❌ Algo deu errado ao mostrar os comandos.",
+            "categoryError": "❌ Algo deu errado ao mostrar essa categoria.",
+            "categories": {
+                "music": "🎵 Música",
+                "general": "⚙️ Geral",
+                "moderation": "🛡️ Moderação",
+                "management": "⚙️ Administração"
+            }
         }
     },
     "feedback": {
@@ -74,7 +104,8 @@
             "youtubePlaylistUnavailable": "Playlists do YouTube não estão disponíveis no momento. Cole o link de uma música só, ou digite o nome dela.",
             "youtubeVideoUnavailable": "Não deu para tocar este link do YouTube agora. Tente digitar o nome da música e do artista.",
             "asmrBlocked": "ASMR não é permitido neste bot. Escolha uma música.",
-            "unsupportedLink": "Esse link não é suportado. O Lucky toca músicas, álbuns e playlists do Spotify, links do SoundCloud, Apple Music e Vimeo, ou arquivos de áudio diretos. Você também pode digitar o nome da música."
+            "unsupportedLink": "Esse link não é suportado. O Lucky toca músicas, álbuns e playlists do Spotify, links do SoundCloud, Apple Music e Vimeo, ou arquivos de áudio diretos. Você também pode digitar o nome da música.",
+            "nothingPlayingTitle": "Nada tocando"
         },
         "nowPlaying": "Tocando agora {{title}}, não pare",
         "onboarding": {
@@ -519,6 +550,20 @@
                 "unknownSubcommand": "Use skip, clear, status, analytics ou mode.",
                 "failed": "Deu um erro ao processar o seu pedido."
             }
+        },
+        "buttons": {
+            "clearQueue": "Limpar",
+            "clearAutoplay": "Limpar autoplay",
+            "noPrevious": "⏮️ Não tem música anterior no histórico.",
+            "loopMode": "🔁 Repetir: **{{mode}}**",
+            "loopModes": {
+                "off": "Desligado",
+                "track": "Música",
+                "queue": "Fila",
+                "autoplay": "Autoplay"
+            },
+            "queueCleared": "🗑️ Fila limpa",
+            "autoplayOff": "🤖 Autoplay desligado"
         }
     }
 }

@@ -308,7 +308,7 @@ describe('queueEmbed', () => {
                 t,
             )
 
-            expect(paginationRowMock).toHaveBeenCalledWith(1, 3)
+            expect(paginationRowMock).toHaveBeenCalledWith(1, 3, t)
             expect(components).toEqual([controlRow, pageRow])
         })
 

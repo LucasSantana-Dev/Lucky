@@ -11,6 +11,10 @@ import {
     QUEUE_BUTTON_PREFIX,
     LEADERBOARD_BUTTON_PREFIX,
 } from '../../types/musicButtons'
+import { translatorFor } from '../../i18n'
+
+const t = translatorFor('en')
+const tPt = translatorFor('pt-BR')
 
 jest.mock('discord.js', () => {
     class MockButtonBuilder {
@@ -76,7 +80,7 @@ beforeEach(() => {
 describe('createMusicControlButtons', () => {
     it('calls addComponents with 5 buttons', () => {
         const queue = createMockQueue(false, 0, 0)
-        createMusicControlButtons(queue as never)
+        createMusicControlButtons(queue as never, t)
         const row = getRow()
         const [call] = row.addComponents.mock.calls
         expect((call as unknown[]).length).toBe(5)
@@ -86,10 +90,12 @@ describe('createMusicControlButtons', () => {
         freshRowPerCall()
         const paused = createMusicControlButtons(
             createMockQueue(true, 0, 0) as never,
+            t,
         )
         expect(buttonsOf(paused)[1].setLabel).toHaveBeenCalledWith('Resume')
         const playing = createMusicControlButtons(
             createMockQueue(false, 0, 0) as never,
+            t,
         )
         expect(buttonsOf(playing)[1].setLabel).toHaveBeenCalledWith('Pause')
     })
@@ -98,6 +104,7 @@ describe('createMusicControlButtons', () => {
         freshRowPerCall()
         const row = createMusicControlButtons(
             createMockQueue(false, 0, 1) as never,
+            t,
         )
         expect(disabledOf(row)).toEqual([
             true,
@@ -112,6 +119,7 @@ describe('createMusicControlButtons', () => {
         freshRowPerCall()
         const row = createMusicControlButtons(
             createMockQueue(false, 1, 2) as never,
+            t,
         )
         expect(disabledOf(row)).toEqual([
             false,
@@ -129,6 +137,7 @@ describe('createMusicActionButtons', () => {
     it('calls addComponents with 5 buttons', () => {
         const row = createMusicActionButtons(
             createMockQueue(false, 0, 0) as never,
+            t,
         )
         expect(buttonsOf(row)).toHaveLength(5)
     })
@@ -136,10 +145,12 @@ describe('createMusicActionButtons', () => {
     it('enables Clear Autoplay only while autoplay is on', () => {
         const autoplay = createMusicActionButtons(
             createMockQueue(false, 0, 0, 3) as never,
+            t,
         )
         expect(disabledOf(autoplay)[2]).toBe(false)
         const off = createMusicActionButtons(
             createMockQueue(false, 0, 0, 0) as never,
+            t,
         )
         expect(disabledOf(off)[2]).toBe(true)
     })
@@ -160,27 +171,27 @@ describe.each([
     beforeEach(freshRowPerCall)
 
     it('returns null when totalPages <= 1', () => {
-        expect(build(0, 1)).toBeNull()
-        expect(build(0, 0)).toBeNull()
+        expect(build(0, 1, t)).toBeNull()
+        expect(build(0, 0, t)).toBeNull()
     })
 
     it('shows previous, page indicator and next for a multi-page list', () => {
-        const row = build(1, 3)
+        const row = build(1, 3, t)
         expect(buttonsOf(row)).toHaveLength(3)
         expect(buttonsOf(row)[1].setLabel).toHaveBeenCalledWith('Page 2/3')
         expect(disabledOf(row)).toEqual([false, true, false])
     })
 
     it('disables Previous on the first page', () => {
-        expect(disabledOf(build(0, 5))).toEqual([true, true, false])
+        expect(disabledOf(build(0, 5, t))).toEqual([true, true, false])
     })
 
     it('disables Next on the last page', () => {
-        expect(disabledOf(build(4, 5))).toEqual([false, true, true])
+        expect(disabledOf(build(4, 5, t))).toEqual([false, true, true])
     })
 
     it('points Previous and Next at the neighbouring pages', () => {
-        const [prev, , next] = idsOf(build(2, 5))
+        const [prev, , next] = idsOf(build(2, 5, t))
         expect(prev).toBe(`${prefix}_1`)
         expect(next).toBe(`${prefix}_3`)
     })
@@ -340,6 +351,7 @@ describe('refreshMusicComponents', () => {
                 ),
             ],
             createMockQueue(true, 0, 0) as never,
+            t,
         )
 
         expect(idsOf(refreshed)).toContain(MUSIC_BUTTON_IDS.MORE_CONTROLS)
@@ -353,6 +365,7 @@ describe('refreshMusicComponents', () => {
                 row(MUSIC_BUTTON_IDS.STOP, MUSIC_BUTTON_IDS.CLEAR_QUEUE),
             ],
             createMockQueue(false, 0, 0) as never,
+            t,
         )
 
         expect(rows).toHaveLength(2)
@@ -368,6 +381,7 @@ describe('refreshMusicComponents', () => {
                 pages,
             ],
             createMockQueue(false, 0, 0) as never,
+            t,
         )
 
         expect(rows).toHaveLength(2)
@@ -378,6 +392,7 @@ describe('refreshMusicComponents', () => {
         const rows = refreshMusicComponents(
             undefined,
             createMockQueue(false, 0, 0) as never,
+            t,
         )
 
         expect(rows).toHaveLength(2)
@@ -420,6 +435,7 @@ describe('refreshMusicComponents', () => {
         const rows = refreshMusicComponents(
             panelRows(),
             createMockQueue(false, 0, 0) as never,
+            t,
             labels,
         )
 
@@ -435,8 +451,35 @@ describe('refreshMusicComponents', () => {
         const refreshed = refreshMusicComponents(
             rows,
             createMockQueue(false, 0, 0) as never,
+            t,
         )
 
         expect(refreshed).toEqual([{ keptRow: rows[0] }, { keptRow: rows[1] }])
+    })
+})
+
+describe('button labels follow the server language', () => {
+    it('labels the controls and the page buttons in Portuguese', () => {
+        freshRowPerCall()
+        const controls = createMusicControlButtons(
+            createMockQueue(true, 0, 0) as never,
+            tPt,
+        )
+        expect(buttonsOf(controls)[1].setLabel).toHaveBeenCalledWith('Continuar')
+
+        const actions = createMusicActionButtons(
+            createMockQueue(false, 0, 0) as never,
+            tPt,
+        )
+        const [stop, clear, clearAutoplay] = buttonsOf(actions)
+        expect(stop.setLabel).toHaveBeenCalledWith('Parar')
+        expect(clear.setLabel).toHaveBeenCalledWith('Limpar')
+        expect(clearAutoplay.setLabel).toHaveBeenCalledWith('Limpar autoplay')
+
+        const pages = createQueuePaginationButtons(1, 3, tPt)
+        const [prev, indicator, next] = buttonsOf(pages)
+        expect(prev.setLabel).toHaveBeenCalledWith('Anterior')
+        expect(indicator.setLabel).toHaveBeenCalledWith('Página 2/3')
+        expect(next.setLabel).toHaveBeenCalledWith('Próxima')
     })
 })

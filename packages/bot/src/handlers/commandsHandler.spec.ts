@@ -36,6 +36,12 @@ jest.mock('../services/onboarding/adminFeedbackPrompt', () => ({
     maybeAskAdminForFeedback: (...a: unknown[]) =>
         maybeAskAdminForFeedbackMock(...a),
 }))
+jest.mock('../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: async () =>
+        (
+            jest.requireActual('../i18n') as typeof import('../i18n')
+        ).translatorFor('en'),
+}))
 jest.mock('../utils/general/interactionReply', () => ({
     interactionReply: jest.fn().mockResolvedValue(undefined),
 }))
@@ -131,7 +137,7 @@ describe('commandsHandler', () => {
             expect(interactionReply).toHaveBeenCalledWith({
                 interaction,
                 content: {
-                    content: 'This feature is currently disabled.',
+                    content: 'This feature is turned off right now.',
                     ephemeral: true,
                 },
             })
@@ -643,7 +649,9 @@ describe('commandsHandler', () => {
             ] as any
             const client = createMockClient()
 
-            await expect(setCommands({ client, commands })).rejects.toThrow('Name getter error')
+            await expect(setCommands({ client, commands })).rejects.toThrow(
+                'Name getter error',
+            )
 
             expect(errorLog).toHaveBeenCalledWith({
                 message: 'Error setting commands:',
