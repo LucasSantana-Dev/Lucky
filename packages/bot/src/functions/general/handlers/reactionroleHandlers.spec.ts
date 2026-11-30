@@ -148,7 +148,7 @@ describe('reactionroleHandlers', () => {
 
             await expect(async () => {
                 await handleCreate(interaction, guild as never)
-            }).rejects.toThrow()
+            }).rejects.toThrow('Invalid role format: invalid-format-no-colon')
         })
 
         test('sends success embed when message created', async () => {

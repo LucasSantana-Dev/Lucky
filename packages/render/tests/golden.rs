@@ -54,3 +54,13 @@ fn grid_5x5() {
 fn rtl_cjk_emoji_and_escaping() {
     golden("rtl_cjk");
 }
+
+#[test]
+fn hero_story_card() {
+    golden("hero");
+}
+
+#[test]
+fn sound_card() {
+    golden("sound");
+}

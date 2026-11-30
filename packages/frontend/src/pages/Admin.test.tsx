@@ -21,15 +21,15 @@ vi.mock('@/services/api', () => ({
 }))
 
 function mockAuthStore(overrides: Record<string, unknown> = {}) {
-    vi.mocked(useAuthStore).mockImplementation((selector?: unknown) => {
-        const state = {
-            isDeveloper: false,
-            isAuthenticated: false,
-            login: vi.fn(),
-            ...overrides,
-        }
-        return typeof selector === 'function' ? selector(state) : state
-    })
+    const state = {
+        isDeveloper: false,
+        isAuthenticated: false,
+        login: vi.fn(),
+        ...overrides,
+    }
+    vi.mocked(useAuthStore).mockImplementation((selector?: unknown) =>
+        typeof selector === 'function' ? selector(state) : state,
+    )
 }
 
 function mockFeatures(overrides: Record<string, unknown> = {}) {
@@ -77,7 +77,9 @@ describe('AdminPage', () => {
                 <AdminPage />
             </MemoryRouter>,
         )
-        await user.click(screen.getByRole('button', { name: 'Sign in with Discord' }))
+        await user.click(
+            screen.getByRole('button', { name: 'Sign in with Discord' }),
+        )
         expect(login).toHaveBeenCalledTimes(1)
     })
 
@@ -103,7 +105,9 @@ describe('AdminPage', () => {
                 <AdminPage />
             </MemoryRouter>,
         )
-        expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0)
+        expect(
+            container.querySelectorAll('.animate-pulse').length,
+        ).toBeGreaterThan(0)
     })
 
     test('renders admin panel with child sections for authenticated developer', () => {
@@ -136,9 +140,13 @@ describe('AdminPage', () => {
                 <AdminPage />
             </MemoryRouter>,
         )
-        expect(screen.getByText('Unable to load feature data')).toBeInTheDocument()
+        expect(
+            screen.getByText('Unable to load feature data'),
+        ).toBeInTheDocument()
         expect(screen.getByText('Discord API error')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Retry' }),
+        ).toBeInTheDocument()
     })
 
     test('shows re-authenticate link on auth error', () => {

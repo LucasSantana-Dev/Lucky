@@ -121,7 +121,7 @@ function Levels() {
                 component: 'Levels',
                 action: 'saveSettings',
             })
-            toast.error('Failed to save settings')
+            toast.error(t('levels.failedToSaveSettings'))
         } finally {
             setSaving(false)
         }
@@ -369,7 +369,9 @@ function Levels() {
                                 >
                                     <div className='flex-1'>
                                         <p className='text-lucky-brand-text'>
-                                            Lv.{reward.level}
+                                            {t('ui.levels.short', {
+                                                level: reward.level,
+                                            })}
                                         </p>
                                         <p className='text-sm text-lucky-text-secondary'>
                                             {getRoleName(reward.roleId)}

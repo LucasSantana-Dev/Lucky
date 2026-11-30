@@ -1,4 +1,7 @@
 import type { Track, GuildQueue } from 'discord-player'
+import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
+import { holdAtTrackStart } from '../../services/musicManagement/restartDrain'
+import { startTransitionFade, stopTransitionFade } from './transitionFade'
 import { QueueRepeatMode } from 'discord-player'
 import {
     infoLog,
@@ -14,7 +17,10 @@ import { clearAutoplayGuildState } from '../../services/musicRecommendation/auto
 import { resetAutoplayCount } from '../../utils/music/autoplayManager'
 import { featureToggleService } from '@lucky/shared/services'
 import { constants } from '@lucky/shared/config'
-import { sendNowPlayingEmbed } from './nowPlayingDisplay'
+import {
+    scheduleNowPlayingRefresh,
+    sendNowPlayingEmbed,
+} from './nowPlayingDisplay'
 import {
     updateLastFmNowPlaying,
     scrobbleCurrentTrackIfLastFm,
@@ -88,6 +94,16 @@ export const setupTrackHandlers = ({
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
         await handlePlayerStart(queue, track, client)
+        // A deploy asked for a restart between songs: hold this session at
+        // the start of its new track and save it, so the next bot plays the
+        // song from the top (restartDrain.ts).
+        if (holdAtTrackStart(queue.guild.id, queue)) {
+            void musicSessionSnapshotService.saveSnapshot(queue)
+        } else {
+            // Start the next track's yt-dlp shortly before this one ends, so
+            // the song change has no 2 to 3 s gap (nextTrackPrewarm.ts).
+            scheduleNextTrackPrewarm(queue, track)
+        }
         // After handlePlayerStart: it can replenish an empty autoplay queue,
         // and the prefetch peeks at the next track. The prefetch never throws,
         // so firing it without awaiting cannot affect playback.
@@ -107,6 +123,7 @@ export const setupTrackHandlers = ({
     )
     player.events.on('audioTrackAdd', (queue: GuildQueue, track: Track) => {
         removeAsmr(queue, [track])
+        scheduleNowPlayingRefresh(queue)
     })
     player.events.on('audioTracksAdd', (queue: GuildQueue, tracks: Track[]) => {
         if (!Array.isArray(tracks)) return
@@ -117,17 +134,28 @@ export const setupTrackHandlers = ({
                 message: `Added "${first.title}" to queue in ${queue.guild.name}`,
             })
         }
+        scheduleNowPlayingRefresh(queue)
+    })
+    // The panel shows the pause state and what comes next: keep it current.
+    player.events.on('audioTrackRemove', (queue: GuildQueue) => {
+        scheduleNowPlayingRefresh(queue)
+    })
+    player.events.on('audioTracksRemove', (queue: GuildQueue) => {
+        scheduleNowPlayingRefresh(queue)
     })
     player.events.on('emptyQueue', (queue: GuildQueue) => {
         scheduleIdleDisconnect(queue)
     })
     player.events.on('playerPause', (queue: GuildQueue) => {
         markPaused(queue.guild.id, Date.now())
+        scheduleNowPlayingRefresh(queue)
     })
     player.events.on('playerResume', (queue: GuildQueue) => {
         markResumed(queue.guild.id, Date.now())
+        scheduleNowPlayingRefresh(queue)
     })
     player.events.on('queueDelete', async (queue: GuildQueue) => {
+        stopTransitionFade(queue.guild.id)
         await handleQueueDelete(queue)
     })
 }
@@ -253,6 +281,13 @@ const handlePlayerStart = async (
         )
         if (queue.node.volume !== constants.VOLUME)
             queue.node.setVolume(constants.VOLUME)
+        // After the reset above, which would otherwise overwrite the fade's
+        // silent start. A fade failure must not skip the bookkeeping below.
+        try {
+            startTransitionFade(queue)
+        } catch (error) {
+            errorLog({ message: 'Error starting transition fade:', error })
+        }
 
         const isAutoplay = isAutoplayTrack(track, client.user?.id)
         if (!isAutoplay) {

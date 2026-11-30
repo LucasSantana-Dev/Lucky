@@ -6,6 +6,13 @@
         },
         "errors": {
             "menuNotYours": "This menu isn't yours to use. Run the command yourself to browse categories."
+        },
+        "invite": {
+            "title": "🔗 Add Lucky to Your Server",
+            "intro": "Click the link below to add Lucky to your Discord server. Lucky will bring music, autoplay, and moderation tools to your community.",
+            "inviteLink": "🎵 Invite Lucky",
+            "support": "Already have Lucky in your server? Consider supporting us:",
+            "voteLink": "💛 Vote for Lucky on top.gg"
         }
     },
     "feedback": {
@@ -13,7 +20,10 @@
             "title": "Send feedback",
             "whatHappenedLabel": "What happened?",
             "expectedLabel": "What did you expect? (optional)",
-            "categoryLabel": "Category"
+            "categoryLabel": "Category",
+            "notifyLabel": "Tell me when it is fixed? (optional)",
+            "notifyYes": "Yes, let me know",
+            "notifyNo": "No need"
         },
         "categories": {
             "bug": "🐛 Bug",
@@ -25,7 +35,10 @@
             "rateLimited": "You've sent a few reports already. Try again in a bit.",
             "invalidCategory": "Something went wrong with that submission. Please try again."
         },
-        "thankYou": "Thanks for the feedback! Need to talk to us directly? Join the support server: {{url}}"
+        "thankYou": "Thanks for the feedback! Need to talk to us directly? Join the support server: {{url}}",
+        "fixNoticePromise": "We'll let you know once a new version with the fix is out.",
+        "fixNotice": "Hi! A new version of Lucky (v{{version}}) is out with the fix for what you reported: \"{{excerpt}}\". Thanks for telling us!",
+        "fixNoticeChannel": "A new version of Lucky (v{{version}}) is out with the fix for the issue you reported. Thanks for telling us!"
     },
     "music": {
         "common": {
@@ -47,6 +60,11 @@
             "notInGuild": "This command only works inside a server.",
             "notInVoice": "Join a voice channel first.",
             "notInVoiceTitle": "Not in voice",
+            "notInVoiceJoinChannel": "Join {{channel}} (or any voice channel), then send `{{command}}` again.",
+            "notInVoiceRetry": "Join a voice channel, then send `{{command}}` again.",
+            "notInVoiceAutoStart": "Join {{channel}} (or any voice channel) in the next 3 minutes and your song starts by itself.",
+            "notInVoiceAutoStartAny": "Join a voice channel in the next 3 minutes and your song starts by itself.",
+            "notInVoiceStarting": "🎧 You joined {{channel}}, starting your song.",
             "notSameVoiceTitle": "Wrong voice channel",
             "notSameVoice": "Join {{channel}} to control the music.",
             "nothingPlaying": "Nothing is playing right now.",
@@ -103,6 +121,9 @@
         },
         "recap": {
             "title": "Your server's week in music",
+            "comebackTitle": "Quiet week around here",
+            "comebackBody": "Lately this server has been playing {{artists}}. The mix with your most played songs is one click away, or use `/play` with whatever you feel like today.",
+            "comebackBodyNoArtists": "The mix with your most played songs is one click away, or use `/play` with whatever you feel like today.",
             "period": "{{from}} to {{to}} (UTC)",
             "playsName": "Plays",
             "playsValue": "{{plays}} tracks · {{skips}} skipped",
@@ -128,10 +149,81 @@
             "mixNoTracks": "No tracks found for this week's recap.",
             "mixQueued_one": "▶️ Queued {{count}} track from this week's recap.",
             "mixQueued_other": "▶️ Queued {{count}} tracks from this week's recap.",
-            "mixFailed": "❌ Couldn't start the mix. Try again in a moment."
+            "mixFailed": "❌ Couldn't start the mix. Try again in a moment.",
+            "yearTitle": "Lucky in {{year}}: this server's year in music",
+            "yearIntro": "Wrapping up the year: here is what this server played the most in {{year}}.",
+            "yearPeriod": "From {{from}} to {{to}}.",
+            "yearPartial": "Counts from {{from}} to {{to}}, since Lucky started keeping this server's history. The {{year}} retrospective will cover the whole year.",
+            "yearPlaysName": "Tracks played",
+            "yearPlaysValue_one": "{{plays}} in {{count}} week",
+            "yearPlaysValue_other": "{{plays}} in {{count}} weeks",
+            "yearBusiestName": "Busiest week",
+            "yearBusiestValue": "{{plays}} tracks in the week ending {{date}}",
+            "yearTopTracksName": "Tracks of the year",
+            "yearTopArtistsName": "Artists of the year",
+            "yearMixButton": "Play the year's mix",
+            "yearNotEnough": "Not enough music yet for the {{year}} retrospective. Play more with `/play` and try again later.",
+            "yearCardHeading": "{{year}} RETROSPECTIVE",
+            "yearGridHeading": "SERVER TOP {{year}}",
+            "yearCardAlt": "{{year}} retrospective: hours listened, the most played song and the artists of the year",
+            "yearGridAlt": "{{year}} retrospective: collage of the year's most requested songs",
+            "yearSoundHeading": "THE SOUND OF {{year}}",
+            "yearSoundGenresLabel": "SERVER GENRES",
+            "yearSoundAlbumLabel": "ALBUM OF THE YEAR",
+            "yearSoundAlt": "{{year}} retrospective: server genres, album of the year and most requested artists",
+            "yearHeroHoursLabel": "OF MUSIC TOGETHER",
+            "yearHeroPlaysLabel": "TRACKS PLAYED",
+            "yearHeroRequestedLabel": "REQUESTED BY YOU",
+            "yearHeroTopLabel": "THE SERVER'S MOST REQUESTED",
+            "yearHeroTimesLabel": "times",
+            "yearHeroArtistsLabel": "ARTISTS OF THE YEAR",
+            "yearHowButton": "How we count",
+            "yearHow": "🔎 **How the retrospective is counted**\n• It covers what played in this server since Lucky started keeping weekly history (November 2026), not the whole year.\n• Rankings count only songs people asked for. Autoplay counts toward hours and totals, not the top lists.\n• Each week keeps its top 50, so numbers outside the top can be a little higher.\n• Genres come from the tags of the most requested artists (Last.fm and Spotify), and the album of the year adds up the top songs from the same record.\n• Nothing here says who asked for what: it is the server's retrospective, not anyone's own.",
+            "yearPersona": {
+                "loyal": {
+                    "title": "Loyal server",
+                    "line": "{{artist}} was {{percent}}% of what people asked for."
+                },
+                "autoplay": {
+                    "title": "Lucky picks",
+                    "line": "{{percent}}% of the tracks came from autoplay."
+                },
+                "picky": {
+                    "title": "Picky server",
+                    "line": "One in {{every}} tracks was skipped to find the right one."
+                },
+                "dj": {
+                    "title": "DJ server",
+                    "line": "{{percent}}% of the tracks were picked by hand."
+                },
+                "eclectic": {
+                    "title": "Eclectic server",
+                    "line": "At least {{count}} different artists played here."
+                }
+            },
+            "compareName": "Compared with last week",
+            "compareUp": "📈 **+{{percent}}%** tracks played ({{previous}} → {{plays}})",
+            "compareDown": "📉 **-{{percent}}%** tracks played ({{previous}} → {{plays}})",
+            "compareSame": "➡️ Same number of tracks as last week ({{plays}})",
+            "compareBack": "🎉 Music is back after a quiet week",
+            "compareArtistStays": "👑 {{artist}} stays at the top",
+            "compareArtistNew": "🆕 {{artist}} took the top spot from {{previous}}",
+            "compareNewTracks_one": "🔥 {{count}} song in the top wasn't there last week",
+            "compareNewTracks_other": "🔥 {{count}} songs in the top weren't there last week",
+            "previewIntro": "👀 Only you can see this preview of the week so far. The recap closes {{date}} ({{relative}}); the comparison uses the same days of last week.",
+            "previewNotEnough": "So far this week: {{plays}} tracks. The recap posts once the week has at least {{min}}, so play more with `/play` and check again.",
+            "statusOff": "🔕 The weekly recap is off. Turn it on with `/recap channel`.",
+            "statusOn": "📅 The weekly recap is on in <#{{channel}}>.",
+            "statusNext": "Next post: {{date}} ({{relative}}).",
+            "statusDueNow": "This week's recap is due and goes out within the hour.",
+            "statusYearNext": "🎁 If the year has enough music, that post will be the {{year}} retrospective instead of the weekly recap.",
+            "statusChannelBroken": "⚠️ I can't post in that channel right now. I need View Channel, Send Messages and Embed Links there, or pick another channel with `/recap channel`. Without access the recap turns off at the next post.",
+            "statusNoAttach": "ℹ️ Without Attach Files in that channel the recap goes out as text, without the cover collage.",
+            "statusSoFar": "So far this week: {{plays}} tracks (it needs {{min}} to post). See it with `/recap preview`."
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",
+            "enabledIdle": "Nothing is playing yet: join a voice channel and use `/play` with a song or Spotify link to start.",
             "disabled": "24/7 mode is off. I'll leave the voice channel again when the queue ends or the channel empties.",
             "needManageGuild": "You need the **Manage Server** permission to change 24/7 mode.",
             "failed": "❌ Couldn't update 24/7 mode. Try again in a moment."
@@ -210,6 +302,221 @@
             "description": "You manage this server, so this one is for you: what is Lucky missing to be the music bot here?\n\nAnswers go straight to the developer. Lucky asks this at most once a month.",
             "feedbackButton": "What's missing?",
             "supportButton": "Support server"
+        },
+        "control": {
+            "posted": "🎛️ The controls are below. Next songs will update them here.",
+            "noAccess": "I can't post in this channel. Give me permission to send messages and embeds here, or use /control in another channel.",
+            "nothingPlaying": "Nothing is playing right now. Use `/play` to start.",
+            "wrongChannel": "Use /control in a text channel of this server.",
+            "failed": "❌ I couldn't move the controls. Try again in a moment."
+        },
+        "panel": {
+            "previous": "Back",
+            "pause": "Pause",
+            "resume": "Resume",
+            "skip": "Skip",
+            "stop": "Stop",
+            "shuffle": "Shuffle",
+            "queue": "Queue",
+            "loopOff": "Repeat",
+            "loopTrack": "Repeating track",
+            "loopQueue": "Repeating queue",
+            "loopAutoplay": "Autoplay",
+            "paused": "Paused",
+            "nextUp": "Up next: {{track}}",
+            "nextUpMore": "Up next: {{track}} (+{{count}} in queue)",
+            "nothingNext": "Nothing queued. Use /play to add songs.",
+            "autoplayNext": "Up next: autoplay picks something similar"
+        },
+        "commands": {
+            "stop": {
+                "title": "Playback stopped",
+                "description": "⏹️ Playback has been stopped and the queue has been cleared."
+            },
+            "leave": {
+                "title": "Goodbye!",
+                "description": "🚪 Disconnected from the voice channel and cleared the queue.",
+                "failed": "An error occurred while trying to leave the voice channel."
+            },
+            "remove": {
+                "emptyQueue": "The queue is empty!",
+                "invalidPosition": "Invalid position!",
+                "noQueue": "No queue found!",
+                "notFound": "Song not found!",
+                "title": "Song removed",
+                "description": "Removed: **{{title}}** by {{author}}"
+            },
+            "clear": {
+                "title": "Queue cleared",
+                "description": "🗑️ Removed {{count}} songs from the queue!",
+                "failed": "🔄 An error occurred while clearing the queue!"
+            },
+            "shuffle": {
+                "tooShort": "The queue needs at least 2 songs to be shuffled!",
+                "smartTitle": "Queue smart-shuffled",
+                "smartDescription": "The queue has been smart-shuffled: high-energy tracks first, requester streaks limited.",
+                "title": "Queue shuffled",
+                "description": "The music queue has been shuffled successfully!"
+            },
+            "repeat": {
+                "title": "🔁 Repeat mode",
+                "track": "Repeating current song **until turned off**",
+                "queue": "Repeating queue **until turned off**",
+                "infinite": "**Infinite** repeat activated (continuous autoplay)",
+                "off": "Repeat **turned off**"
+            },
+            "volume": {
+                "currentTitle": "Current volume",
+                "current": "🔊 Volume is at {{value}}%",
+                "changedTitle": "Volume changed",
+                "changed": "🔊 Volume set to {{value}}%",
+                "outOfRange": "🔊 Volume must be between 1 and 200!"
+            },
+            "effects": {
+                "bassBoostOutOfRange": "🔊 Bass boost level must be between 0 and 5!",
+                "bassBoostTitle": "Bass boost",
+                "bassBoostOff": "Bass boost disabled",
+                "bassBoostSet": "Bass boost level set to {{level}}",
+                "bassBoostFailed": "Failed to apply bass boost effect.",
+                "nightcoreOn": "Nightcore enabled",
+                "nightcoreOff": "Nightcore disabled",
+                "nightcoreFailed": "Failed to toggle nightcore effect.",
+                "resetTitle": "Effects reset",
+                "resetDescription": "✨ All effects have been cleared.",
+                "resetFailed": "Failed to reset effects."
+            },
+            "lyrics": {
+                "disabled": "The lyrics feature is currently disabled.",
+                "notFound": "Lyrics not found",
+                "title": "Lyrics — {{title}}",
+                "footer": "Source: {{source}} • Page {{page}}/{{total}}",
+                "errorTitle": "Lyrics error",
+                "errorDescription": "An unexpected error occurred while fetching lyrics. Please try again later."
+            },
+            "link": {
+                "title": "Connect your {{service}} account",
+                "description": "Click the link below to authorize Lucky with your {{service}} account. After you connect, {{benefit}}\n\n**[Click here to connect]({{url}})**\n\nThis link is valid for a short time and is only for you. Do not share it."
+            },
+            "spotify": {
+                "benefit": "Lucky can provide personalized music recommendations based on your library and listening history.",
+                "notLinked": "Your Spotify account is not linked.",
+                "notLinkedHint": "Your Spotify account is not linked. Use `/spotify link` to get a connection link.",
+                "unlinkFailed": "Failed to disconnect your Spotify account. Try again later.",
+                "unlinkedTitle": "Disconnected",
+                "unlinked": "Your Spotify account has been disconnected.",
+                "linkedTitle": "Spotify linked",
+                "linkedAs": "Your Spotify account **{{username}}** is connected. Lucky can access your library and listening history for personalized recommendations.",
+                "linked": "Your Spotify account is connected. Lucky can access your library and listening history for personalized recommendations."
+            },
+            "lastfm": {
+                "benefit": "tracks you request will be scrobbled to your profile.",
+                "notLinkedHint": "Your Last.fm account is not linked. Use `/lastfm link` to get a connection link.",
+                "linkedTitle": "Last.fm linked",
+                "linkedAs": "Your account **{{username}}** is connected. Tracks you request will be scrobbled.",
+                "linked": "Your Last.fm account is connected. Tracks you request will be scrobbled."
+            },
+            "trackEmbed": {
+                "kind": {
+                    "playing": "Now Playing",
+                    "queued": "Queued",
+                    "recommended": "Recommended",
+                    "history": "From History"
+                },
+                "requestedBy": "Requested by {{user}}",
+                "unknownTrack": "Unknown Track",
+                "by": "by **{{author}}**",
+                "unknownArtist": "Unknown artist",
+                "duration": "Duration",
+                "source": "Source",
+                "why": "Why this track",
+                "progress": "Progress"
+            },
+            "autoplay": {
+                "modeSimilar": "🎵 Music like what's playing",
+                "modeDiscover": "🔭 Prioritize new artists",
+                "modePopular": "🔥 Favour your liked tracks",
+                "modeTitle": "🎚️ Autoplay Mode",
+                "currentMode": "**Current mode:** {{mode}}",
+                "unknownMode": "Unknown mode",
+                "modeFailed": "Failed to update autoplay mode.",
+                "modeUpdatedTitle": "✅ Autoplay mode updated",
+                "modeUpdated": "Mode set to **{{mode}}**",
+                "missingTagTitle": "Missing Tag",
+                "missingTag": "Please provide a genre tag.",
+                "genreLimitTitle": "Limit Reached",
+                "genreLimit": "Maximum 5 genres allowed per guild.",
+                "genreExistsTitle": "Already Added",
+                "genreExists": "Genre **{{genre}}** is already in your list.",
+                "genreAddFailed": "Failed to add genre.",
+                "genreAddedTitle": "✅ Genre added",
+                "genreAdded": "Added **{{genre}}** to autoplay genres.",
+                "genreMissingTitle": "Not Found",
+                "genreMissing": "Genre **{{genre}}** is not in your list.",
+                "genreRemoveFailed": "Failed to remove genre.",
+                "genreRemovedTitle": "✅ Genre removed",
+                "genreRemoved": "Removed **{{genre}}** from autoplay genres.",
+                "genreNone": "No genres configured yet.",
+                "genreListTitle": "🎵 Autoplay Genres",
+                "genreNoneTitle": "No Genres",
+                "genreNothingToClear": "No genres to clear.",
+                "genreClearFailed": "Failed to clear genres.",
+                "genreClearedTitle": "✅ Genres cleared",
+                "genreCleared": "All autoplay genres have been removed.",
+                "genreUnknownSubcommand": "That genre subcommand is not recognized.",
+                "analyticsTitle": "📈 Autoplay Analytics",
+                "analyticsEmpty": "No play history yet.",
+                "analyticsPlays_one": "{{count}} play",
+                "analyticsPlays_other": "{{count}} plays",
+                "analyticsNoAutoplay": "No autoplay data yet.",
+                "analytics": "**Recent plays:** {{total}} tracks in the last 200\n**Autoplay:** {{autoplay}} ({{percent}}%)\n\n**Top autoplay artists:**\n{{artists}}",
+                "analyticsFailed": "Failed to retrieve autoplay analytics.",
+                "sertanejoBlockedInfo": "🚫 Sertanejo candidates are blocked unless the seed track is sertanejo",
+                "sertanejoAllowedInfo": "✅ Sertanejo candidates are allowed",
+                "sertanejoTitle": "🎸 Sertanejo Veto",
+                "sertanejoCurrent": "**Current setting:** {{setting}}",
+                "sertanejoBlocked": "Blocked",
+                "sertanejoAllowed": "Allowed",
+                "sertanejoFailed": "Failed to update sertanejo veto setting.",
+                "sertanejoNowBlocked": "🚫 Sertanejo candidates are now blocked",
+                "sertanejoNowAllowed": "✅ Sertanejo candidates are now allowed",
+                "sertanejoUpdatedTitle": "✅ Sertanejo veto updated",
+                "artistMissing": "Please provide an artist name.",
+                "artistPreferredTitle": "⭐ Artist Preferred",
+                "artistPreferred": "**{{artist}}** will be prioritized in autoplay recommendations.",
+                "artistBlockedTitle": "🚫 Artist Blocked",
+                "artistBlocked": "**{{artist}}** will not appear in autoplay recommendations.",
+                "artistRemovedTitle": "✓ Preference Removed",
+                "artistRemoved": "**{{artist}}** preference has been removed.",
+                "artistNonePreferred": "No preferred artists.",
+                "artistNoneBlocked": "No blocked artists.",
+                "artistListTitle": "🎯 Your Artist Preferences",
+                "artistList": "**Preferred:** ({{preferredCount}})\n{{preferred}}\n\n**Blocked:** ({{blockedCount}})\n{{blocked}}",
+                "artistUnknownSubcommand": "This subcommand is not recognized.",
+                "artistFailed": "Failed to update artist preferences.",
+                "queueEmptyTitle": "Queue Empty",
+                "nothingToSkip": "No autoplay tracks to skip.",
+                "noTracksTitle": "No Autoplay Tracks",
+                "noTracks": "No autoplay tracks found in queue.",
+                "replenishFailedTitle": "Replenish Failed",
+                "skipReplenishFailed": "Track skipped but the queue could not be replenished. Try `/autoplay skip` again or use `/play` to add tracks manually.",
+                "skippedTitle": "⏭️ Autoplay track skipped",
+                "skipped": "First autoplay track removed and queue replenished.",
+                "clearReplenishFailed": "Autoplay tracks cleared but the queue could not be replenished. Use `/play` to add tracks manually.",
+                "clearedTitle": "🗑️ Autoplay tracks cleared",
+                "cleared": "Removed {{count}} autoplay tracks and replenished the queue.",
+                "statusField": "🎵 Status",
+                "enabled": "Enabled",
+                "disabled": "Disabled",
+                "queueField": "📊 Queue",
+                "queueCount": "{{count}} / {{total}} tracks",
+                "blendField": "🎭 Blend",
+                "blend": "Mixing taste for {{count}} users",
+                "statusTitle": "📻 Autoplay Status",
+                "noQueueTitle": "No Active Queue",
+                "noQueue": "No music is currently playing.",
+                "unknownSubcommand": "Please use skip, clear, status, analytics, or mode.",
+                "failed": "An error occurred while processing your request."
+            }
         }
     }
 }

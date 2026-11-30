@@ -95,6 +95,7 @@ vi.mock('react-i18next', () => ({
                 chooseArtistsDescription:
                     "Choose artists to guide autoplay recommendations. When multiple people are in voice, Lucky blends everyone's preferences.",
                 discoverTab: 'Discover',
+                tryAgain: 'Try again',
                 preferredTab: 'Preferred',
                 blockedTab: 'Blocked',
                 searchForArtist: 'Search for an artist...',

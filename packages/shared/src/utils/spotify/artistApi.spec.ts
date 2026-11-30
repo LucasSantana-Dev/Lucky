@@ -12,6 +12,7 @@ import {
     getSpotifyArtistAlbums,
     searchSpotifyArtists,
     searchSpotifyTracks,
+    pickArtistMatch,
 } from './artistApi'
 
 // #2346: the artist search was the one Spotify call in this file with no
@@ -110,6 +111,62 @@ describe('searchSpotifyTracks', () => {
                 url: 'https://open.spotify.com/track/1',
             },
         ])
+    })
+
+    it('keeps the album a track is on', async () => {
+        global.fetch = jest.fn(async () =>
+            trackSearchResponse([
+                {
+                    name: 'Bohemian Rhapsody',
+                    artists: [{ name: 'Queen' }],
+                    external_urls: {
+                        spotify: 'https://open.spotify.com/track/1',
+                    },
+                    album: {
+                        name: 'A Night at the Opera',
+                        album_type: 'album',
+                        artists: [{ name: 'Queen' }],
+                        images: [{ url: 'https://i.scdn.co/image/a' }],
+                    },
+                },
+            ]),
+        ) as unknown as typeof fetch
+
+        const [track] = await searchSpotifyTracks('token', 'Queen', 1)
+
+        expect(track.album).toEqual({
+            name: 'A Night at the Opera',
+            type: 'album',
+            artist: 'Queen',
+            imageUrl: 'https://i.scdn.co/image/a',
+        })
+    })
+
+    it('keeps the track length and leaves it out when Spotify omits it', async () => {
+        global.fetch = jest.fn(async () =>
+            trackSearchResponse([
+                {
+                    name: 'Bohemian Rhapsody',
+                    artists: [{ name: 'Queen' }],
+                    external_urls: {
+                        spotify: 'https://open.spotify.com/track/1',
+                    },
+                    duration_ms: 354320,
+                },
+                {
+                    name: 'Love of My Life',
+                    artists: [{ name: 'Queen' }],
+                    external_urls: {
+                        spotify: 'https://open.spotify.com/track/2',
+                    },
+                },
+            ]),
+        ) as unknown as typeof fetch
+
+        const [timed, untimed] = await searchSpotifyTracks('token', 'Queen', 2)
+
+        expect(timed.durationMs).toBe(354320)
+        expect(untimed).not.toHaveProperty('durationMs')
     })
 
     it('returns an empty array instead of throwing when fetch rejects', async () => {
@@ -359,5 +416,57 @@ describe('getSpotifyArtist (#3274)', () => {
         }) as unknown as typeof fetch
 
         await expect(getSpotifyArtist('token', 'abc')).resolves.toBeNull()
+    })
+})
+
+describe('pickArtistMatch', () => {
+    const artist = (name: string, popularity = 50, id = name) => ({
+        id,
+        name,
+        imageUrl: null,
+        popularity,
+        genres: [],
+    })
+
+    it('prefers the exact name over a tribute act listed first', () => {
+        const picked = pickArtistMatch('Taylor Swift', [
+            artist('Taylor Swift Tribute', 10),
+            artist('Taylor', 40),
+            artist('Taylor Swift', 95),
+        ])
+        expect(picked?.name).toBe('Taylor Swift')
+    })
+
+    it('takes the most popular of several exact matches (impostor profiles)', () => {
+        const picked = pickArtistMatch('Olivia Rodrigo', [
+            artist('Olivia Rodrigo', 2, 'fake'),
+            artist('Olivia Rodrigo', 90, 'real'),
+        ])
+        expect(picked?.id).toBe('real')
+    })
+
+    it('accepts a truncated or extended spelling', () => {
+        expect(
+            pickArtistMatch('Frank Ocea', [artist('Frank Ocean', 80)])?.name,
+        ).toBe('Frank Ocean')
+        expect(
+            pickArtistMatch('Daft Punk (Guy-Manuel)', [artist('Daft Punk', 80)])
+                ?.name,
+        ).toBe('Daft Punk')
+    })
+
+    it('ignores accents', () => {
+        expect(
+            pickArtistMatch('marilia mendonca', [
+                artist('Marília Mendonça', 80),
+            ])?.name,
+        ).toBe('Marília Mendonça')
+    })
+
+    it('rejects an unrelated hit', () => {
+        expect(pickArtistMatch('The Weeknd', [artist('Weekend', 30)])).toBe(
+            null,
+        )
+        expect(pickArtistMatch('Abc', [artist('Abcdef', 30)])).toBe(null)
     })
 })

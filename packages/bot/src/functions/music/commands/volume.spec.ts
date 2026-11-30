@@ -18,6 +18,13 @@ const createErrorEmbedMock = jest.fn((title: string, desc?: string) => ({
 
 const requireSameVoiceChannelMock = jest.fn(async (..._args: unknown[]) => true)
 
+jest.mock('../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(async () =>
+        jest
+            .requireActual<typeof import('../../../i18n')>('../../../i18n')
+            .translatorFor('en'),
+    ),
+}))
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),
@@ -40,6 +47,10 @@ jest.mock('../../../utils/general/embeds', () => ({
         createErrorEmbedMock(...args),
 }))
 
+const reapplyTransitionFadeMock = jest.fn()
+jest.mock('../../../handlers/player/transitionFade', () => ({
+    reapplyTransitionFade: (...a: unknown[]) => reapplyTransitionFadeMock(...a),
+}))
 jest.mock('../../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
 }))
@@ -155,6 +166,8 @@ describe('volume command', () => {
         } as any)
 
         expect(queue.node.setVolume).toHaveBeenCalledWith(80)
+        // A running fade picks the new level up at once.
+        expect(reapplyTransitionFadeMock).toHaveBeenCalledWith(queue)
         expect(createSuccessEmbedMock).toHaveBeenCalledWith(
             'Volume changed',
             expect.stringContaining('80%'),

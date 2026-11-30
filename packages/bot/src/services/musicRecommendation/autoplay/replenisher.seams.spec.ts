@@ -119,6 +119,7 @@ import {
     extractSeedAndSessionMood,
     fetchFeedbackAndHistoryData,
     buildExclusionAndDerivedSignals,
+    buildAutoplayOnlyArtistPicks,
     buildGenreTagContext,
     collectAllCandidates,
     selectAndRerankCandidates,
@@ -168,6 +169,28 @@ function createUser(overrides: Partial<User> = {}): User {
         ...overrides,
     } as User
 }
+
+describe('buildAutoplayOnlyArtistPicks', () => {
+    const auto = (author: string) =>
+        createTrack({ author, metadata: { isAutoplay: true } })
+
+    it('counts the artists only autoplay picked, current track included', () => {
+        const picks = buildAutoplayOnlyArtistPicks(auto('Unasked'), [
+            auto('Unasked'),
+            createTrack({ author: 'Asked' }),
+            auto('Unasked'),
+        ])
+        expect([...picks]).toEqual([['unasked', 3]])
+    })
+
+    it('leaves out an artist someone asked for in the session', () => {
+        const picks = buildAutoplayOnlyArtistPicks(auto('Shared'), [
+            auto('Shared'),
+            createTrack({ author: 'Shared' }),
+        ])
+        expect(picks.size).toBe(0)
+    })
+})
 
 describe('replenisher seam functions', () => {
     beforeEach(() => {
@@ -672,7 +695,7 @@ describe('replenisher seam functions', () => {
             )
 
             expect(fetcher).toHaveBeenCalledWith(currentTrack.author)
-            expect(result.currentTrackTags.length).toBeGreaterThanOrEqual(0)
+            expect(result.currentTrackTags).toEqual(['tag1', 'tag2'])
         })
 
         it('detects sertanejo seed with hasGenreTag true', async () => {

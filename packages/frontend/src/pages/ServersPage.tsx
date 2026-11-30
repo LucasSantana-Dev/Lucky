@@ -45,8 +45,8 @@ export default function ServersPage() {
     }
 
     usePageMetadata({
-        title: 'Servers - Lucky',
-        description: 'Manage your Discord servers with Lucky',
+        title: t('ui:meta.serversTitle'),
+        description: t('ui:meta.serversDescription'),
     })
 
     const withBotCount = guilds.filter((g) => g.botAdded).length

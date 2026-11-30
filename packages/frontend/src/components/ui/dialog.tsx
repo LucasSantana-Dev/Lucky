@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import i18n from '@/lib/i18n'
 import { X } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -46,7 +47,7 @@ const DialogContent = React.forwardRef<
             {children}
             <DialogPrimitive.Close className='absolute right-3 top-3 flex h-[44px] w-[44px] items-center justify-center rounded-md opacity-70 text-lucky-text-secondary hover:opacity-100 hover:text-white transition-opacity focus:outline-hidden focus:ring-2 focus:ring-lucky-focus focus:ring-offset-2 disabled:pointer-events-none'>
                 <X className='h-4 w-4' />
-                <span className='sr-only'>Close</span>
+                <span className='sr-only'>{i18n.t('common.close')}</span>
             </DialogPrimitive.Close>
         </DialogPrimitive.Content>
     </DialogPortal>

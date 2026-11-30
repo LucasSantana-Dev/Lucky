@@ -67,26 +67,26 @@ function mockStores({
     guildLoadError = null,
     fetchGuilds = vi.fn(),
 }: any = {}) {
-    vi.mocked(useGuildStore).mockImplementation((selector?: any) => {
-        const state = {
-            guilds,
-            selectedGuild: null,
-            selectGuild,
-            isLoading,
-            guildLoadError,
-            fetchGuilds,
-        }
-        return typeof selector === 'function' ? selector(state) : state
-    })
-    vi.mocked(useAuthStore).mockImplementation((selector?: any) => {
-        const state = {
-            user,
-            isAuthenticated: true,
-            login: vi.fn(),
-            logout: vi.fn(),
-        }
-        return typeof selector === 'function' ? selector(state) : state
-    })
+    const guildState = {
+        guilds,
+        selectedGuild: null,
+        selectGuild,
+        isLoading,
+        guildLoadError,
+        fetchGuilds,
+    }
+    vi.mocked(useGuildStore).mockImplementation((selector?: any) =>
+        typeof selector === 'function' ? selector(guildState) : guildState,
+    )
+    const authState = {
+        user,
+        isAuthenticated: true,
+        login: vi.fn(),
+        logout: vi.fn(),
+    }
+    vi.mocked(useAuthStore).mockImplementation((selector?: any) =>
+        typeof selector === 'function' ? selector(authState) : authState,
+    )
 }
 
 describe('ServersPage', () => {

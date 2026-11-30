@@ -1,13 +1,17 @@
-import type { Track, GuildQueue } from 'discord-player'
+import { QueueRepeatMode, type Track, type GuildQueue } from 'discord-player'
 import { EmbedBuilder, type Message } from 'discord.js'
 import type { TFunction } from 'i18next'
 import { LRUCache } from 'lru-cache'
 import { debugLog, warnLog } from '@lucky/shared/utils'
 import { getAutoplayCount } from '../../utils/music/autoplayManager'
 import { constants } from '@lucky/shared/config'
-import { createNowPlayingButtons } from '../../utils/music/buttonComponents'
+import {
+    createNowPlayingButtons,
+    type NowPlayingButtonLabels,
+} from '../../utils/music/buttonComponents'
 import {
     capitalizeFirst,
+    escapeTitleBrackets,
     formatTrackLine,
 } from '../../utils/music/nowPlayingEmbed'
 import { MUSIC_ACTION_STYLE } from '../../utils/music/musicActionStyle'
@@ -27,17 +31,25 @@ const prefillFailureLoggedGuilds = new Set<string>()
 
 const DISCORD_API_ERROR_CODE_RE = /\b(\d{5})\b/
 
+type SongInfoMessage = {
+    messageId: string
+    channelId: string
+    /** Set once the panel shows this track; unset on a bare /play reply. */
+    trackUrl?: string
+    isAutoplay?: boolean
+}
+
 /**
  * Manages per-guild now-playing message state with automatic TTL + explicit cleanup
  * on guild lifecycle events (guildDelete, channelDelete).
  */
 class TrackNowPlayingState {
-    private readonly songInfoMessages = new LRUCache<
-        string,
-        { messageId: string; channelId: string; trackUrl?: string }
-    >({
+    // Six hours, not thirty minutes: a long mix or a long pause used to
+    // outlive the entry, and the next track then posted a second panel
+    // while the first kept its buttons.
+    private readonly songInfoMessages = new LRUCache<string, SongInfoMessage>({
         max: 5000,
-        ttl: 30 * 60 * 1000,
+        ttl: 6 * 60 * 60 * 1000,
     })
 
     registerNowPlayingMessage(
@@ -45,13 +57,17 @@ class TrackNowPlayingState {
         messageId: string,
         channelId: string,
         trackUrl?: string,
+        isAutoplay?: boolean,
     ): void {
-        this.songInfoMessages.set(guildId, { messageId, channelId, trackUrl })
+        this.songInfoMessages.set(guildId, {
+            messageId,
+            channelId,
+            trackUrl,
+            isAutoplay,
+        })
     }
 
-    getSongInfoMessage(
-        guildId: string,
-    ): { messageId: string; channelId: string; trackUrl?: string } | undefined {
+    getSongInfoMessage(guildId: string): SongInfoMessage | undefined {
         return this.songInfoMessages.get(guildId)
     }
 
@@ -61,6 +77,7 @@ class TrackNowPlayingState {
 
     cleanupGuild(guildId: string): void {
         this.songInfoMessages.delete(guildId)
+        clearPanelTimers(guildId)
         clearLastFmTrackTiming(guildId)
         debugLog({
             message: 'Cleaned up now-playing state for guild',
@@ -115,19 +132,33 @@ export function registerNowPlayingMessage(
     messageId: string,
     channelId: string,
     trackUrl?: string,
+    isAutoplay?: boolean,
 ): void {
     trackNowPlayingState.registerNowPlayingMessage(
         guildId,
         messageId,
         channelId,
         trackUrl,
+        isAutoplay,
     )
 }
 
 export function getSongInfoMessage(
     guildId: string,
-): { messageId: string; channelId: string; trackUrl?: string } | undefined {
+): SongInfoMessage | undefined {
     return trackNowPlayingState.getSongInfoMessage(guildId)
+}
+
+/**
+ * True when `messageId` already shows the panel for a track. /play uses it
+ * so its late "added to queue" edit does not paint over the live panel.
+ */
+export function isNowPlayingPanelRendered(
+    guildId: string,
+    messageId: string,
+): boolean {
+    const panel = getSongInfoMessage(guildId)
+    return panel?.messageId === messageId && Boolean(panel.trackUrl)
 }
 
 export function deleteSongInfoMessage(guildId: string): void {
@@ -249,16 +280,16 @@ async function tryUpdateExistingNowPlayingMessage(
         track: Track
         isAutoplay: boolean
         skipReasonEmojis: string[]
-        moreLabel: string
+        labels: NowPlayingButtonLabels
     },
 ): Promise<boolean> {
-    const { embed, track, isAutoplay, skipReasonEmojis, moreLabel } = opts
+    const { embed, track, isAutoplay, skipReasonEmojis, labels } = opts
     try {
         const message = await channel.messages.fetch(previousMessage.messageId)
         await message.edit({
             content: null,
             embeds: [embed],
-            components: [createNowPlayingButtons(queue, moreLabel)],
+            components: createNowPlayingButtons(queue, labels),
         })
         if (!isAutoplay) await clearOwnReactions(message, queue.guild.id)
         const { successCount, attemptedCount } =
@@ -276,6 +307,7 @@ async function tryUpdateExistingNowPlayingMessage(
             previousMessage.messageId,
             channel.id,
             track.url,
+            isAutoplay,
         )
         debugLog({
             message: 'Updated now playing message in channel',
@@ -339,6 +371,31 @@ async function removeButtonsQuietly(
     }
 }
 
+/**
+ * Takes an old panel out of the chat once a fresh one is posted below it:
+ * deleted, so the channel is not left with a trail of dead "now playing"
+ * cards (the bot can always delete its own messages). If the delete fails,
+ * its buttons go instead. False when neither worked, so the caller must not
+ * post a second copy of the controls.
+ */
+async function retireOldPanel(
+    channel: NonNullable<QueueMetadata['channel']>,
+    messageId: string,
+): Promise<boolean> {
+    try {
+        const message = await channel.messages.fetch(messageId)
+        await message.delete()
+        return true
+    } catch (error) {
+        debugLog({
+            message: 'Failed to delete old now playing message',
+            error,
+            data: { messageId },
+        })
+        return removeButtonsQuietly(channel, messageId)
+    }
+}
+
 async function buildNowPlayingFooter(
     queue: GuildQueue,
     track: Track,
@@ -395,7 +452,40 @@ async function buildNowPlayingFooter(
     return parts.join(' · ')
 }
 
-/** One line, colored like every other now-playing reply (#2998). */
+/** Longest next-up title kept on the panel. */
+const NEXT_TITLE_LIMIT = 80
+
+function nextUpLine(queue: GuildQueue, t: TFunction): string {
+    const upcoming = queue.tracks.toArray?.() ?? []
+    const next = upcoming[0]
+    if (next) {
+        const raw = next.title || t('music.messages.unknownTrack')
+        const title = escapeTitleBrackets(
+            raw.length > NEXT_TITLE_LIMIT
+                ? `${raw.slice(0, NEXT_TITLE_LIMIT - 1)}…`
+                : raw,
+        )
+        const rest = upcoming.length - 1
+        return rest > 0
+            ? t('music.panel.nextUpMore', { track: title, count: rest })
+            : t('music.panel.nextUp', { track: title })
+    }
+    if (queue.repeatMode === QueueRepeatMode.AUTOPLAY) {
+        return t('music.panel.autoplayNext')
+    }
+    return t('music.panel.nothingNext')
+}
+
+function thumbnailOf(track: Track): string | null {
+    const url = track.thumbnail
+    return typeof url === 'string' && /^https?:\/\//.test(url) ? url : null
+}
+
+/**
+ * The panel: what is playing (with its cover), whether it is paused, and
+ * what comes next, so the card answers "what is this and what's after it"
+ * without a /queue. Colored like every other now-playing reply (#2998).
+ */
 async function buildNowPlayingEmbed(
     queue: GuildQueue,
     track: Track,
@@ -403,14 +493,39 @@ async function buildNowPlayingEmbed(
     t: TFunction,
 ): Promise<EmbedBuilder> {
     const style = MUSIC_ACTION_STYLE.nowPlaying
+    const isPaused = queue.node.isPaused()
+    const heading = isPaused
+        ? `⏸️ ${t('music.panel.paused')}`
+        : `${style.emoji} ${t('music.messages.nowPlaying')}`
     const embed = new EmbedBuilder()
         .setColor(style.color)
+        .setAuthor({ name: heading })
         .setDescription(
-            `${style.emoji} ${t('music.messages.nowPlaying')} ${formatTrackLine(track, t)}`,
+            `${formatTrackLine(track, t)}\n\n⏭️ ${nextUpLine(queue, t)}`,
         )
+    const thumbnail = thumbnailOf(track)
+    if (thumbnail) embed.setThumbnail(thumbnail)
     const footer = await buildNowPlayingFooter(queue, track, isAutoplay, t)
     if (footer) embed.setFooter({ text: footer })
     return embed
+}
+
+function panelButtonLabels(t: TFunction): NowPlayingButtonLabels {
+    return {
+        previous: t('music.panel.previous'),
+        pause: t('music.panel.pause'),
+        resume: t('music.panel.resume'),
+        skip: t('music.panel.skip'),
+        stop: t('music.panel.stop'),
+        shuffle: t('music.panel.shuffle'),
+        queue: t('music.panel.queue'),
+        loop: {
+            off: t('music.panel.loopOff'),
+            track: t('music.panel.loopTrack'),
+            queue: t('music.panel.loopQueue'),
+            autoplay: t('music.panel.loopAutoplay'),
+        },
+    }
 }
 
 // Channels the bot cannot post in, keyed `guildId:channelId`: tried once, then
@@ -424,7 +539,9 @@ async function notifyRequesterOfMissingAccess(
     metadata: QueueMetadata,
     track: Track,
     t: TFunction,
+    enabled: boolean,
 ): Promise<void> {
+    if (!enabled) return
     try {
         const requester = track.requestedBy ?? metadata.requestedBy
         await requester?.send(t('music.messages.nowPlayingNoAccess'))
@@ -437,16 +554,15 @@ async function notifyRequesterOfMissingAccess(
 // same cached message as buried and each post a copy of the controls.
 const sendChains = new Map<string, Promise<void>>()
 
-export function sendNowPlayingEmbed(
-    queue: GuildQueue,
-    track: Track,
-    isAutoplay: boolean,
-): Promise<void> {
-    const guildId = queue.guild.id
-    const run = (sendChains.get(guildId) ?? Promise.resolve()).then(() =>
-        sendNowPlayingEmbedNow(queue, track, isAutoplay),
+function enqueueForGuild<T>(
+    guildId: string,
+    work: () => Promise<T>,
+): Promise<T> {
+    const run = (sendChains.get(guildId) ?? Promise.resolve()).then(work)
+    const tail = run.then(
+        () => undefined,
+        () => undefined,
     )
-    const tail = run.catch(() => undefined)
     sendChains.set(guildId, tail)
     void tail.then(() => {
         if (sendChains.get(guildId) === tail) sendChains.delete(guildId)
@@ -454,10 +570,100 @@ export function sendNowPlayingEmbed(
     return run
 }
 
+export function sendNowPlayingEmbed(
+    queue: GuildQueue,
+    track: Track,
+    isAutoplay: boolean,
+): Promise<void> {
+    return enqueueForGuild(queue.guild.id, () =>
+        sendNowPlayingEmbedNow(queue, track, isAutoplay),
+    )
+}
+
+export type MovePanelResult = 'posted' | 'no_track' | 'no_access'
+
+function panelChannel(
+    queue: GuildQueue,
+    known: QueueMetadata['channel'],
+    channelId: string,
+): NonNullable<QueueMetadata['channel']> | undefined {
+    if (known?.id === channelId) return known
+    return queue.guild.channels.cache.get(channelId) as
+        NonNullable<QueueMetadata['channel']> | undefined
+}
+
+/**
+ * `/control`: brings the live now-playing panel to the bottom of `channel`.
+ * The new panel is posted first; only then does the old one lose its
+ * buttons (it keeps its embed) and the queue's music channel become
+ * `channel`, so later tracks update the panel here. When the post fails,
+ * the old panel and channel stay as they were. Runs in the same per-guild
+ * chain as track updates, so a track change cannot post a second panel
+ * meanwhile, and the autoplay flag is read from the track it renders.
+ */
+export function moveNowPlayingPanel(
+    queue: GuildQueue,
+    channel: NonNullable<QueueMetadata['channel']>,
+    isAutoplay: (track: Track) => boolean,
+): Promise<MovePanelResult> {
+    const guildId = queue.guild.id
+    return enqueueForGuild(guildId, async () => {
+        const track = queue.currentTrack
+        if (!track) return 'no_track'
+        const metadata = (queue.metadata ?? {}) as QueueMetadata
+        if (!queue.metadata) queue.setMetadata(metadata)
+        const previous = getSongInfoMessage(guildId)
+        const previousChannel = metadata.channel
+        const restore = () => {
+            metadata.channel = previousChannel
+            if (previous) {
+                registerNowPlayingMessage(
+                    guildId,
+                    previous.messageId,
+                    previous.channelId,
+                    previous.trackUrl,
+                    previous.isAutoplay,
+                )
+            }
+        }
+
+        metadata.channel = channel
+        deleteSongInfoMessage(guildId)
+        // Asked for here on purpose: try again even if an earlier post failed.
+        unwritableChannels.delete(unwritableKey(guildId, channel.id))
+        try {
+            // /control answers the caller itself, so no DM to the requester.
+            await sendNowPlayingEmbedNow(queue, track, isAutoplay(track), false)
+        } catch (error) {
+            restore()
+            throw error
+        }
+        if (getSongInfoMessage(guildId)?.channelId !== channel.id) {
+            restore()
+            return 'no_access'
+        }
+
+        if (previous) {
+            const oldChannel = panelChannel(
+                queue,
+                previousChannel,
+                previous.channelId,
+            )
+            // If this fails the old buttons stay; they act on the same queue,
+            // so they still work, they are just a second copy.
+            if (oldChannel) {
+                await retireOldPanel(oldChannel, previous.messageId)
+            }
+        }
+        return 'posted'
+    })
+}
+
 async function sendNowPlayingEmbedNow(
     queue: GuildQueue,
     track: Track,
     isAutoplay: boolean,
+    notifyOnMissingAccess = true,
 ): Promise<void> {
     const metadata = queue.metadata as QueueMetadata | undefined
     if (!metadata?.channel) return
@@ -476,7 +682,7 @@ async function sendNowPlayingEmbedNow(
     const embed = await buildNowPlayingEmbed(queue, track, isAutoplay, t)
     // Skip reasons tune autoplay, so only an autoplay pick asks for one.
     const skipReasonEmojis = isAutoplay ? getSkipReasonEmojis() : []
-    const moreLabel = t('music.messages.moreControls')
+    const labels = panelButtonLabels(t)
 
     const previousMessage = getSongInfoMessage(queue.guild.id)
     const sameChannel =
@@ -484,13 +690,10 @@ async function sendNowPlayingEmbedNow(
     if (
         sameChannel &&
         (await isBuried(metadata.channel, previousMessage.messageId)) &&
-        // Chat moved on: post the controls again at the bottom once the old
-        // copy lost its buttons, so only one message has controls. If that
-        // edit fails, update the old message in place instead.
-        (await removeButtonsQuietly(
-            metadata.channel,
-            previousMessage.messageId,
-        ))
+        // Chat moved on: post the panel again at the bottom once the old
+        // copy is gone, so only one message has controls. If neither the
+        // delete nor the edit works, update the old message in place.
+        (await retireOldPanel(metadata.channel, previousMessage.messageId))
     ) {
         deleteSongInfoMessage(queue.guild.id)
     } else if (sameChannel) {
@@ -498,7 +701,7 @@ async function sendNowPlayingEmbedNow(
             queue,
             metadata.channel,
             previousMessage,
-            { embed, track, isAutoplay, skipReasonEmojis, moreLabel },
+            { embed, track, isAutoplay, skipReasonEmojis, labels },
         )
         if (updated) return
     }
@@ -507,7 +710,7 @@ async function sendNowPlayingEmbedNow(
     try {
         message = await metadata.channel.send({
             embeds: [embed],
-            components: [createNowPlayingButtons(queue, moreLabel)],
+            components: createNowPlayingButtons(queue, labels),
         })
     } catch (error) {
         const code = extractErrorCode(error)
@@ -526,7 +729,12 @@ async function sendNowPlayingEmbedNow(
                 errorCode: code,
             },
         })
-        await notifyRequesterOfMissingAccess(metadata, track, t)
+        await notifyRequesterOfMissingAccess(
+            metadata,
+            track,
+            t,
+            notifyOnMissingAccess,
+        )
         return
     }
 
@@ -541,7 +749,9 @@ async function sendNowPlayingEmbedNow(
         message.id,
         metadata.channel.id,
         track.url,
+        isAutoplay,
     )
+    markPanelPosted(queue.guild.id, metadata.channel.id)
 
     // Log first-message diagnostic: track successful vs attempted emoji prefills
     debugLog({
@@ -556,5 +766,211 @@ async function sendNowPlayingEmbedNow(
                 allSuccessful: successCount === attemptedCount,
             },
         },
+    })
+}
+
+// Redraws of the panel within this window collapse into one edit: a playlist
+// add fires one event per track, and a pause fires its event right before
+// the button handler redraws the panel itself.
+const REFRESH_DEBOUNCE_MS = 1_000
+const refreshTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+function cancelScheduledRefresh(guildId: string): void {
+    const timer = refreshTimers.get(guildId)
+    if (timer) clearTimeout(timer)
+    refreshTimers.delete(guildId)
+}
+
+/**
+ * Redraws the panel in place for the track playing now: pause state, the
+ * repeat mode and what comes next. Never moves or reposts it. False when
+ * there is no panel for the current track or the edit failed.
+ */
+export function refreshNowPlayingPanel(queue: GuildQueue): Promise<boolean> {
+    const guildId = queue.guild.id
+    cancelScheduledRefresh(guildId)
+    return enqueueForGuild(guildId, async () => {
+        const panel = getSongInfoMessage(guildId)
+        const track = queue.currentTrack
+        // A bare /play reply (no trackUrl yet) is left to playerStart.
+        if (!panel?.trackUrl || !track || panel.trackUrl !== track.url) {
+            return false
+        }
+        const metadata = queue.metadata as QueueMetadata | undefined
+        const channel = panelChannel(queue, metadata?.channel, panel.channelId)
+        if (!channel) return false
+        try {
+            const t = await translatorForInteraction({
+                guildId,
+                guild: queue.guild,
+            })
+            const embed = await buildNowPlayingEmbed(
+                queue,
+                track,
+                panel.isAutoplay ?? false,
+                t,
+            )
+            const message = await channel.messages.fetch(panel.messageId)
+            await message.edit({
+                embeds: [embed],
+                components: createNowPlayingButtons(
+                    queue,
+                    panelButtonLabels(t),
+                ),
+            })
+            return true
+        } catch (error) {
+            debugLog({
+                message: 'Failed to refresh now playing panel',
+                error,
+                data: { guildId, messageId: panel.messageId },
+            })
+            return false
+        }
+    })
+}
+
+/** Debounced {@link refreshNowPlayingPanel}, for player and queue events. */
+export function scheduleNowPlayingRefresh(queue: GuildQueue): void {
+    const guildId = queue.guild.id
+    cancelScheduledRefresh(guildId)
+    const timer = setTimeout(() => {
+        refreshTimers.delete(guildId)
+        void refreshNowPlayingPanel(queue)
+    }, REFRESH_DEBOUNCE_MS)
+    timer.unref?.()
+    refreshTimers.set(guildId, timer)
+}
+
+// Messages posted under the panel before it is brought back to the bottom.
+const REPOST_AFTER = BURIED_AFTER
+// Waits for a burst of chat to settle, so one conversation moves it once.
+const REPOST_DEBOUNCE_MS = 3_000
+// A busy channel must not turn the panel into its own spam.
+const REPOST_MIN_GAP_MS = 20_000
+
+type PanelActivity = {
+    channelId: string
+    count: number
+    lastPostAt: number
+    timer?: ReturnType<typeof setTimeout>
+}
+const panelActivity = new Map<string, PanelActivity>()
+
+function markPanelPosted(guildId: string, channelId: string): void {
+    const previous = panelActivity.get(guildId)
+    if (previous?.timer) clearTimeout(previous.timer)
+    panelActivity.set(guildId, { channelId, count: 0, lastPostAt: Date.now() })
+}
+
+function clearPanelTimers(guildId: string): void {
+    cancelScheduledRefresh(guildId)
+    const activity = panelActivity.get(guildId)
+    if (activity?.timer) clearTimeout(activity.timer)
+    panelActivity.delete(guildId)
+}
+
+/**
+ * Called for every message in the guild. Once enough chat piles up under the
+ * panel during a song, it is posted again at the bottom and the old copy is
+ * removed, so the controls stay in reach instead of scrolling away until
+ * the next track.
+ */
+export function notePanelChannelMessage(
+    message: { id: string; guildId: string | null; channelId: string },
+    resolveQueue: (guildId: string) => GuildQueue | null | undefined,
+): void {
+    const { guildId } = message
+    if (!guildId) return
+    const panel = getSongInfoMessage(guildId)
+    if (
+        !panel?.trackUrl ||
+        panel.channelId !== message.channelId ||
+        panel.messageId === message.id
+    ) {
+        return
+    }
+    let activity = panelActivity.get(guildId)
+    if (activity?.channelId !== panel.channelId) {
+        if (activity?.timer) clearTimeout(activity.timer)
+        activity = { channelId: panel.channelId, count: 0, lastPostAt: 0 }
+        panelActivity.set(guildId, activity)
+    }
+    activity.count++
+    if (activity.count < REPOST_AFTER || activity.timer) return
+    const wait = Math.max(
+        REPOST_DEBOUNCE_MS,
+        activity.lastPostAt + REPOST_MIN_GAP_MS - Date.now(),
+    )
+    const scheduled = activity
+    scheduled.timer = setTimeout(() => {
+        scheduled.timer = undefined
+        const queue = resolveQueue(guildId)
+        if (!queue) return
+        repostNowPlayingPanel(queue).catch((error: unknown) => {
+            warnLog({
+                message: 'Failed to bring the now playing panel back down',
+                error,
+                data: { guildId },
+            })
+        })
+    }, wait)
+    scheduled.timer.unref?.()
+}
+
+/**
+ * Posts the panel for the current track again at the bottom of its channel
+ * and removes the old one. Runs in the per-guild chain, so a track change
+ * meanwhile cannot leave two panels. Does nothing when the track changed
+ * (playerStart already handles that) or the panel moved elsewhere.
+ */
+export function repostNowPlayingPanel(queue: GuildQueue): Promise<boolean> {
+    const guildId = queue.guild.id
+    return enqueueForGuild(guildId, async () => {
+        const previous = getSongInfoMessage(guildId)
+        const track = queue.currentTrack
+        const metadata = queue.metadata as QueueMetadata | undefined
+        const channel = metadata?.channel
+        if (
+            !previous?.trackUrl ||
+            !track ||
+            previous.trackUrl !== track.url ||
+            !channel ||
+            channel.id !== previous.channelId
+        ) {
+            return false
+        }
+        if (!(await isBuried(channel, previous.messageId))) {
+            markPanelPosted(guildId, channel.id)
+            return false
+        }
+
+        deleteSongInfoMessage(guildId)
+        const restore = () =>
+            registerNowPlayingMessage(
+                guildId,
+                previous.messageId,
+                previous.channelId,
+                previous.trackUrl,
+                previous.isAutoplay,
+            )
+        try {
+            await sendNowPlayingEmbedNow(
+                queue,
+                track,
+                previous.isAutoplay ?? false,
+                false,
+            )
+        } catch (error) {
+            restore()
+            throw error
+        }
+        const current = getSongInfoMessage(guildId)
+        if (!current || current.messageId === previous.messageId) {
+            restore()
+            return false
+        }
+        await retireOldPanel(channel, previous.messageId)
+        return true
     })
 }

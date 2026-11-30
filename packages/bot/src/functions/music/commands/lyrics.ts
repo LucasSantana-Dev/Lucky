@@ -11,6 +11,7 @@ import { requireCurrentTrack } from '../../../utils/command/commandValidations'
 import { featureToggleService, lyricsService } from '@lucky/shared/services'
 import { errorLog } from '@lucky/shared/utils'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -36,14 +37,15 @@ export default new Command({
             context,
         )
 
+        const t = await translatorForInteraction(interaction)
         if (!isEnabled) {
             await interactionReply({
                 interaction,
                 content: {
                     embeds: [
                         createWarningEmbed(
-                            'Feature unavailable',
-                            'The lyrics feature is currently disabled.',
+                            t('music.common.featureUnavailable'),
+                            t('music.commands.lyrics.disabled'),
                         ),
                     ],
                     ephemeral: true,
@@ -94,7 +96,7 @@ export default new Command({
                     content: {
                         embeds: [
                             createErrorEmbed(
-                                'Lyrics not found',
+                                t('music.commands.lyrics.notFound'),
                                 result.message,
                             ),
                         ],
@@ -104,11 +106,17 @@ export default new Command({
             }
 
             const pages = lyricsService.splitLyrics(result.lyrics)
-            const firstEmbed = musicEmbed(
-                `Lyrics — ${result.title}`,
-                pages[0],
-            ).setFooter({
-                text: `Source: ${result.source} • Page 1/${pages.length}`,
+            const pageTitle = t('music.commands.lyrics.title', {
+                title: result.title,
+            })
+            const footer = (page: number): string =>
+                t('music.commands.lyrics.footer', {
+                    source: result.source,
+                    page,
+                    total: pages.length,
+                })
+            const firstEmbed = musicEmbed(pageTitle, pages[0]).setFooter({
+                text: footer(1),
             })
 
             await interactionReply({
@@ -117,11 +125,8 @@ export default new Command({
             })
 
             for (let i = 1; i < pages.length; i++) {
-                const pageEmbed = musicEmbed(
-                    `Lyrics — ${result.title}`,
-                    pages[i],
-                ).setFooter({
-                    text: `Source: ${result.source} • Page ${i + 1}/${pages.length}`,
+                const pageEmbed = musicEmbed(pageTitle, pages[i]).setFooter({
+                    text: footer(i + 1),
                 })
 
                 await interaction.followUp({
@@ -143,8 +148,8 @@ export default new Command({
                 content: {
                     embeds: [
                         createErrorEmbed(
-                            'Lyrics error',
-                            'An unexpected error occurred while fetching lyrics. Please try again later.',
+                            t('music.commands.lyrics.errorTitle'),
+                            t('music.commands.lyrics.errorDescription'),
                         ),
                     ],
                 },

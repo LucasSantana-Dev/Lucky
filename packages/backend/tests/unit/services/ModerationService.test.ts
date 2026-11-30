@@ -324,7 +324,7 @@ describe('ModerationService', () => {
                     moderatorId: MOD_A,
                     moderatorName: 'moduser',
                 }),
-            ).rejects.toThrow()
+            ).rejects.toThrow('Unique constraint failed')
 
             // Should be called MAX_RETRIES (5) times
             expect(mockPrisma.$transaction).toHaveBeenCalledTimes(5)

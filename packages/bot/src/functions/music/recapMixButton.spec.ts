@@ -5,6 +5,7 @@ import type { ButtonInteraction } from 'discord.js'
 type AnyFn = (...args: any[]) => any
 
 const getWeeklyRecapMock = jest.fn()
+const getYearRecapMock = jest.fn()
 const searchMock = jest.fn()
 const playMock = jest.fn()
 const addTrackMock = jest.fn()
@@ -15,6 +16,7 @@ const getGuildSettingsMock = jest.fn()
 
 jest.mock('@lucky/shared/services', () => ({
     getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
+    getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
     guildSettingsService: {
         getGuildSettings: (...a: unknown[]) => getGuildSettingsMock(...a),
     },
@@ -36,6 +38,10 @@ jest.mock('../../services/recap/recapWindow', () => ({
         from: new Date(b.getTime() - 7 * 24 * 60 * 60 * 1000),
         to: b,
     }),
+    comebackWindow: (b: Date) => ({
+        from: new Date(b.getTime() - 28 * 24 * 60 * 60 * 1000),
+        to: b,
+    }),
 }))
 jest.mock('../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...a: unknown[]) => resolveGuildQueueMock(...a),
@@ -47,8 +53,10 @@ jest.mock('../../utils/monitoring/prometheus', () => ({
 import {
     buildRecapMixButton,
     handleRecapMixButton,
+    mixYear,
     RECAP_MIX_BUTTON_ID,
 } from './recapMixButton'
+import { recapIdentity } from '../../services/recap/recapIdentity'
 
 const TOP_TRACKS = [
     { title: 'Track A', author: 'Artist 1', plays: 10 },
@@ -163,6 +171,29 @@ describe('handleRecapMixButton (#2739)', () => {
         expect(interaction.followUp).toHaveBeenCalledWith(
             ephemeral('music.recap.mixNoTracks'),
         )
+        // The week was empty, so the last four weeks were tried too.
+        expect(getWeeklyRecapMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('falls back to the last four weeks when the week is empty', async () => {
+        const month = await getWeeklyRecapMock()
+        getWeeklyRecapMock.mockClear()
+        getWeeklyRecapMock
+            .mockResolvedValueOnce({ topTracks: [] })
+            .mockResolvedValueOnce(month)
+        const interaction = makeInteraction()
+        await handleRecapMixButton(interaction as unknown as ButtonInteraction)
+        expect(getWeeklyRecapMock).toHaveBeenCalledTimes(2)
+        expect(playMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads the recap with the bot identity so uploads add up', async () => {
+        getWeeklyRecapMock.mockResolvedValue({ topTracks: [] })
+        const interaction = makeInteraction()
+        await handleRecapMixButton(interaction as unknown as ButtonInteraction)
+        for (const call of getWeeklyRecapMock.mock.calls) {
+            expect(call[3]).toBe(recapIdentity)
+        }
     })
 
     it('plays the first found track and queues the rest', async () => {
@@ -245,5 +276,44 @@ describe('handleRecapMixButton (#2739)', () => {
         // Only the second track resolved: play called once, nothing queued
         expect(playMock).toHaveBeenCalledTimes(1)
         expect(addTrackMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('year mix', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getWeeklyRecapMock.mockResolvedValue({ topTracks: [], to: 'now' })
+        getYearRecapMock.mockResolvedValue({ topTracks: TOP_TRACKS })
+        searchMock.mockImplementation(async (query: string) =>
+            hit(query.startsWith('Track A') ? TRACK_A : TRACK_B),
+        )
+        playMock.mockResolvedValue(undefined)
+        resolveGuildQueueMock.mockReturnValue({
+            queue: { addTrack: addTrackMock },
+        })
+        getGuildSettingsMock.mockResolvedValue(null)
+    })
+
+    it('counts January clicks toward the year before', () => {
+        expect(mixYear(new Date('2027-01-10T00:00:00Z'))).toBe(2026)
+        expect(mixYear(new Date('2026-12-10T00:00:00Z'))).toBe(2026)
+    })
+
+    it("queues the year's top tracks, with the week in progress", async () => {
+        const interaction = makeInteraction()
+
+        await handleRecapMixButton(
+            interaction as unknown as ButtonInteraction,
+            'year',
+        )
+
+        const [guildId, year, until, identity, extra] =
+            getYearRecapMock.mock.calls[0]
+        expect([guildId, identity]).toEqual(['g-1', recapIdentity])
+        expect(year).toBe(mixYear(new Date()))
+        expect(until).toEqual(new Date(Date.UTC(year + 1, 0, 1)))
+        expect(extra).toEqual([{ topTracks: [], to: 'now' }])
+        expect(playMock).toHaveBeenCalledTimes(1)
+        expect(addTrackMock).toHaveBeenCalledWith(TRACK_B)
     })
 })

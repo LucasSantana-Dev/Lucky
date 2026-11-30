@@ -65,6 +65,7 @@ model Guild {
   settings                     GuildSettings?
   sessions                     GuildSession[]
   trackHistory                 TrackHistory[]
+  recapWeeks                   RecapWeek[]
   twitchNotifications          TwitchNotification[]
   scheduledEventNotification   ScheduledEventNotification?
   rssFeedSubscriptions         RssFeedSubscription[]
@@ -303,6 +304,12 @@ model GuildSettings {
   // /play (which turns it on) or by /recap channel. Never cleared, so a guild
   // that turned the recap off is not turned back on by its next /play.
   recapDecidedAt    DateTime?
+  // When the last comeback card (quiet week after an active month) was
+  // posted. At most one per 28 days.
+  recapComebackAt   DateTime?
+  // The last year whose retrospective ("Lucky em 2026") was posted. Claimed
+  // before sending, so each guild gets it at most once a year.
+  recapYearPostedFor Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -575,6 +582,25 @@ model UserTrackFeedback {
   @@index([discordUserId, guildId])
   @@index([expiresAt]) // for lazy-prune query
   @@map("user_track_feedbacks")
+}
+
+// One week of a guild's listening, kept after the 30-day track history sweep so
+// a yearly retrospective has data. Written by the recap scheduler for every
+// guild with plays that week, opted in or not. No user ids in the payload.
+model RecapWeek {
+  id        String   @id @default(cuid())
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
+  /// End of the week (exclusive): the Sunday 18:00 UTC recap boundary.
+  weekEnd   DateTime
+  plays     Int
+  /// RecapPayload (schemaVersion 1) with up to 50 top tracks and artists.
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, weekEnd])
+  @@index([weekEnd])
+  @@map("recap_weeks")
 }
 
 // Liked songs (/like, /liked): a member's own list, kept until they remove a
@@ -1496,8 +1522,10 @@ model GiveawayEntry {
 
 // User feedback pipeline (#2477): /feedback command + "Report this" button on
 // command errors, both funneling into this one table. No user id is stored by
-// design (the issue is explicit: nothing beyond what the user typed plus the
-// context below), so a row can never be used to identify who sent it.
+// default (the issue is explicit: nothing beyond what the user typed plus the
+// context below). The one exception is the fix-notice opt-in on the modal:
+// only then `notifyUserId`/`notifyChannelId` hold the author and the channel,
+// used once to tell them the fix shipped, and pruned with the row.
 // `context` carries whatever accompanies the submission: command name, Sentry
 // event id, guild member count, locale. Pruned after 180 days by the existing
 // DataRetentionScheduler (DatabaseService.cleanupOldData).
@@ -1507,15 +1535,34 @@ enum FeedbackCategory {
   other
 }
 
+enum FeedbackStatus {
+  open
+  fixed
+  notified
+}
+
 model UserFeedback {
-  id        String           @id @default(cuid())
-  guildId   String
-  category  FeedbackCategory
-  text      String
-  context   Json?
-  createdAt DateTime         @default(now())
+  id              String           @id @default(cuid())
+  guildId         String
+  category        FeedbackCategory
+  text            String
+  context         Json?
+  createdAt       DateTime         @default(now())
+  /// Set only when the author ticked "tell me when it is fixed" in the modal.
+  /// Without that opt-in no user id is ever stored (#2477).
+  notifyUserId    String?
+  /// Channel the feedback was sent from: fallback when the author's DMs are closed.
+  notifyChannelId String?
+  status          FeedbackStatus   @default(open)
+  fixedAt         DateTime?
+  /// Bot version running when it was marked fixed. The notice goes out on the
+  /// first boot of a different version, i.e. the batch deploy that ships the fix.
+  fixedOnVersion  String?
+  notifiedAt      DateTime?
+  notifiedVersion String?
 
   @@index([guildId])
   @@index([createdAt])
+  @@index([status])
   @@map("user_feedback")
 }

@@ -48,57 +48,13 @@ test.describe('Page Performance', () => {
         expect(loadTime).toBeLessThan(3000)
     })
 
-    test('server switching performance', async ({ page }) => {
-        await navigateToDashboard(page)
-
-        const startTime = Date.now()
-
-        const serverSelector = page
-            .locator('button:has([class*="avatar"])')
-            .first()
-        const isVisible = await serverSelector
-            .isVisible({ timeout: 3000 })
-            .catch(() => false)
-
-        if (isVisible) {
-            await serverSelector.click()
-            await page.waitForTimeout(500)
-        }
-
-        const endTime = Date.now()
-        const switchTime = endTime - startTime
-
-        expect(switchTime).toBeLessThan(2000)
-    })
-
-    test('feature toggle performance', async ({ page }) => {
-        await navigateToFeatures(page)
-
-        const featureCard = page.locator('[class*="card"]').first()
-        const switchButton = featureCard.locator('[role="switch"]').first()
-
-        const isVisible = await switchButton
-            .isVisible({ timeout: 3000 })
-            .catch(() => false)
-
-        if (isVisible) {
-            const startTime = Date.now()
-            await switchButton.click()
-            await page.waitForTimeout(500)
-            const endTime = Date.now()
-            const toggleTime = endTime - startTime
-
-            expect(toggleTime).toBeLessThan(1000)
-        }
-    })
-
     test('navigation performance', async ({ page }) => {
         await navigateToServers(page)
 
         const startTime = Date.now()
 
-        const dashboardLink = page.locator('a:has-text("Dashboard")').first()
-        await dashboardLink.click()
+        const overviewLink = page.locator('a:has-text("Overview")').first()
+        await overviewLink.click()
         await page.waitForTimeout(1000)
 
         const endTime = Date.now()

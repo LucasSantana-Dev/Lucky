@@ -17,7 +17,11 @@ jest.mock('../utils/database/prismaClient', () => ({
     }),
 }))
 
-import { getRecapCardTracks, getWeeklyRecap } from './weeklyRecap'
+import {
+    getRecapCardTracks,
+    getWeeklyRecap,
+    type RecapIdentity,
+} from './weeklyRecap'
 
 const GUILD = 'guild-1'
 const FROM = new Date('2026-10-04T18:00:00Z')
@@ -90,6 +94,30 @@ describe('getWeeklyRecap (#2678)', () => {
                 }),
             )
         }
+    })
+
+    it('leaves autoplay picks out of the top lists when asked', async () => {
+        mockAggregate.mockResolvedValue({
+            _count: { _all: 0 },
+            _sum: { playDuration: null },
+        })
+        mockCount.mockResolvedValue(0)
+        mockGroupBy.mockResolvedValue([])
+
+        await getWeeklyRecap(GUILD, FROM, TO, undefined, 5, {
+            requestedOnly: true,
+        })
+
+        for (const call of mockGroupBy.mock.calls) {
+            expect(call[0].where).toMatchObject({
+                skipped: false,
+                isAutoplay: false,
+            })
+        }
+        // Totals still count every play.
+        expect(mockAggregate.mock.calls[0][0].where).not.toHaveProperty(
+            'isAutoplay',
+        )
     })
 
     it('ranks the top lists by plays that were not skipped (#2690)', async () => {
@@ -243,5 +271,225 @@ describe('getRecapCardTracks (#2693)', () => {
 
         expect(tracks[0].thumbnail).toBeNull()
         expect(tracks[1].thumbnail).toBe('https://i.ytimg.com/vi/z/1.jpg')
+    })
+})
+
+/**
+ * A stand-in for the bot's normalizer: lowercases, drops " - Topic" and a
+ * "(Official Video)" tag, and keeps only the first credited artist.
+ */
+const identity: RecapIdentity = {
+    track: (title, author) => {
+        const cleanTitle = title.replace(/\s*\(Official Video\)/i, '')
+        const cleanAuthor = author.replace(/\s*-\s*Topic$/i, '')
+        return {
+            key: `${cleanTitle.toLowerCase()}::${cleanAuthor.toLowerCase()}`,
+            title: cleanTitle,
+            author: cleanAuthor,
+        }
+    },
+    artist: (author) => {
+        const name = author
+            .replace(/\s*-\s*Topic$/i, '')
+            .split(',')[0]
+            .trim()
+        return { key: name.toLowerCase(), name }
+    },
+}
+
+function emptyTotals() {
+    mockAggregate.mockResolvedValue({
+        _count: { _all: 20 },
+        _sum: { playDuration: 0 },
+    })
+    mockCount.mockResolvedValue(0)
+}
+
+describe('getWeeklyRecap with an identity', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('adds up the uploads of one song before ranking', async () => {
+        emptyTotals()
+        mockGroupBy
+            .mockResolvedValueOnce([
+                { title: 'Other', author: 'B', _count: { _all: 4 } },
+                {
+                    title: 'Song (Official Video)',
+                    author: 'A',
+                    _count: { _all: 3 },
+                },
+                { title: 'Song', author: 'A - Topic', _count: { _all: 2 } },
+            ])
+            .mockResolvedValueOnce([])
+
+        const recap = await getWeeklyRecap(GUILD, FROM, TO, identity)
+
+        expect(recap.topTracks).toEqual([
+            { title: 'Song', author: 'A', plays: 5 },
+            { title: 'Other', author: 'B', plays: 4 },
+        ])
+    })
+
+    it('counts every credit of an artist under one name', async () => {
+        emptyTotals()
+        mockGroupBy.mockResolvedValueOnce([]).mockResolvedValueOnce([
+            { author: 'B', _count: { _all: 4 } },
+            { author: 'A - Topic', _count: { _all: 3 } },
+            { author: 'A, C', _count: { _all: 2 } },
+        ])
+
+        const recap = await getWeeklyRecap(GUILD, FROM, TO, identity)
+
+        expect(recap.topArtists).toEqual([
+            { name: 'A', plays: 5 },
+            { name: 'B', plays: 4 },
+        ])
+    })
+
+    it('reads every raw group, so a split song can climb into the top 5', async () => {
+        emptyTotals()
+        mockGroupBy
+            .mockResolvedValueOnce([
+                ...['A', 'B', 'C', 'D', 'E'].map((title) => ({
+                    title,
+                    author: 'X',
+                    _count: { _all: 3 },
+                })),
+                { title: 'Split', author: 'Y', _count: { _all: 2 } },
+                { title: 'Other', author: 'Z', _count: { _all: 2 } },
+                { title: 'Split', author: 'Y - Topic', _count: { _all: 2 } },
+            ])
+            .mockResolvedValueOnce([])
+
+        const recap = await getWeeklyRecap(GUILD, FROM, TO, identity)
+
+        expect(recap.topTracks[0]).toEqual({
+            title: 'Split',
+            author: 'Y',
+            plays: 4,
+        })
+        for (const call of mockGroupBy.mock.calls) {
+            expect(call[0].take).toBeUndefined()
+        }
+    })
+
+    it('keeps 5 entries, ties broken alphabetically', async () => {
+        emptyTotals()
+        mockGroupBy
+            .mockResolvedValueOnce(
+                ['F', 'E', 'D', 'C', 'B', 'A'].map((title) => ({
+                    title,
+                    author: 'X',
+                    _count: { _all: 1 },
+                })),
+            )
+            .mockResolvedValueOnce([])
+
+        const recap = await getWeeklyRecap(GUILD, FROM, TO, identity)
+
+        expect(recap.topTracks.map((t) => t.title)).toEqual([
+            'A',
+            'B',
+            'C',
+            'D',
+            'E',
+        ])
+    })
+})
+
+describe('getWeeklyRecap with a longer top list', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('keeps as many entries as asked for, for the weekly archive', async () => {
+        emptyTotals()
+        const rows = Array.from({ length: 12 }, (_, i) => ({
+            title: `T${String(i).padStart(2, '0')}`,
+            author: 'X',
+            _count: { _all: 1 },
+        }))
+        mockGroupBy.mockResolvedValueOnce(rows).mockResolvedValueOnce([])
+
+        const recap = await getWeeklyRecap(GUILD, FROM, TO, identity, 10)
+
+        expect(recap.topTracks).toHaveLength(10)
+    })
+
+    it('asks SQL for that many rows when nothing is merged', async () => {
+        emptyTotals()
+        mockGroupBy.mockResolvedValue([])
+
+        await getWeeklyRecap(GUILD, FROM, TO, undefined, 10)
+
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
+        for (const call of mockGroupBy.mock.calls) {
+            expect(call[0].take).toBe(10)
+        }
+    })
+
+    it.each([
+        [-3, 1],
+        [0, 1],
+        [2.7, 2],
+    ])('clamps a top list size of %p to %p', async (asked, used) => {
+        emptyTotals()
+        mockGroupBy.mockResolvedValue([])
+
+        await getWeeklyRecap(GUILD, FROM, TO, undefined, asked)
+
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
+        for (const call of mockGroupBy.mock.calls) {
+            expect(call[0].take).toBe(used)
+        }
+    })
+})
+
+describe('getRecapCardTracks with an identity', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('merges uploads and takes the newest cover of any of them', async () => {
+        mockGroupBy.mockResolvedValue([
+            {
+                title: 'Song (Official Video)',
+                author: 'A',
+                _count: { _all: 3 },
+            },
+            { title: 'Other', author: 'B', _count: { _all: 4 } },
+            { title: 'Song', author: 'A - Topic', _count: { _all: 2 } },
+        ])
+        mockFindMany.mockResolvedValue([
+            {
+                title: 'Song',
+                author: 'A - Topic',
+                thumbnail: 'https://t/new.jpg',
+            },
+            {
+                title: 'Song (Official Video)',
+                author: 'A',
+                thumbnail: 'https://t/old.jpg',
+            },
+        ])
+
+        const tracks = await getRecapCardTracks(GUILD, FROM, TO, identity)
+
+        expect(tracks).toEqual([
+            {
+                title: 'Song',
+                author: 'A',
+                plays: 5,
+                thumbnail: 'https://t/new.jpg',
+            },
+            { title: 'Other', author: 'B', plays: 4, thumbnail: null },
+        ])
+        expect(mockFindMany.mock.calls[0][0].where.OR).toEqual([
+            { title: 'Song (Official Video)', author: 'A' },
+            { title: 'Song', author: 'A - Topic' },
+            { title: 'Other', author: 'B' },
+        ])
     })
 })

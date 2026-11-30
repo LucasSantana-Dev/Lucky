@@ -13,7 +13,7 @@ test.describe('User Journey', () => {
         await setupMockApiResponses(page)
     })
 
-    test('complete flow: Servers → Dashboard → Features', async ({ page }) => {
+    test('complete flow: Servers → Overview → Lyrics', async ({ page }) => {
         await navigateToServers(page)
         await expect(page).toHaveURL(/\/servers/)
 
@@ -21,9 +21,9 @@ test.describe('User Journey', () => {
         const sidebar = page.locator('aside').first()
         await expect(sidebar).toBeVisible({ timeout: 5000 })
 
-        const featuresLink = page.locator('a:has-text("Features")').first()
-        await featuresLink.click()
-        await page.waitForURL(/\/features/, { timeout: 5000 })
+        const lyricsLink = page.locator('a:has-text("Lyrics")').first()
+        await lyricsLink.click()
+        await page.waitForURL(/\/lyrics/, { timeout: 5000 })
     })
 
     test('selects server and configures features', async ({ page }) => {
@@ -41,14 +41,14 @@ test.describe('User Journey', () => {
         await expect(page).toHaveURL(/\/servers/)
 
         await navigateToDashboard(page)
-        expect(page.url()).toMatch(/\/$/)
+        expect(page.url()).toMatch(/\/overview$/)
 
         await navigateToFeatures(page)
         await expect(page).toHaveURL(/\/features/)
 
-        const dashboardLink = page.locator('a:has-text("Dashboard")').first()
-        await dashboardLink.click()
-        await page.waitForTimeout(1000)
+        const overviewLink = page.locator('a:has-text("Overview")').first()
+        await overviewLink.click()
+        await page.waitForURL(/\/overview/, { timeout: 5000 })
         expect(page.url()).not.toContain('/features')
     })
 
@@ -118,7 +118,9 @@ test.describe('User Journey', () => {
         })
 
         await navigateToServers(page)
-        await page.waitForTimeout(2000)
+        await expect(page.getByRole('alert')).toContainText(
+            'Unable to load your servers',
+        )
 
         await page.route('**/api/guilds', async (route) => {
             await route.fulfill({
@@ -130,5 +132,8 @@ test.describe('User Journey', () => {
 
         await page.reload()
         await page.waitForLoadState('domcontentloaded')
+
+        await expect(page.getByText(MOCK_GUILDS[0].name).first()).toBeVisible()
+        await expect(page.getByRole('alert')).toHaveCount(0)
     })
 })

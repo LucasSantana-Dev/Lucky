@@ -6,6 +6,7 @@ const prisma = {
         createMany: jest.fn(),
         findMany: jest.fn(),
         update: jest.fn(),
+        findUnique: jest.fn(),
     },
 }
 
@@ -15,11 +16,15 @@ jest.mock('@lucky/shared/utils', () => ({
 
 import {
     autoEnableRecap,
+    claimRecapComeback,
     claimRecapWeek,
+    claimRecapYear,
     disableRecap,
     enableRecap,
+    getRecapSettings,
     listDueRecaps,
     releaseRecapWeek,
+    releaseRecapYear,
 } from './recapStore'
 
 const NOW = new Date('2026-10-07T12:00:00.000Z')
@@ -132,6 +137,32 @@ describe('recapStore (#2678)', () => {
         },
     )
 
+    it.each([
+        [1, true],
+        [0, false],
+    ])(
+        'claims the comeback card only once per window (count %i)',
+        async (count, expected) => {
+            const since = new Date('2026-09-09T12:00:00.000Z')
+            prisma.guildSettings.updateMany.mockResolvedValue({ count })
+
+            await expect(
+                claimRecapComeback('g-1', 'c-1', since, NOW),
+            ).resolves.toBe(expected)
+            expect(prisma.guildSettings.updateMany).toHaveBeenCalledWith({
+                where: {
+                    guildId: 'g-1',
+                    recapChannelId: 'c-1',
+                    OR: [
+                        { recapComebackAt: null },
+                        { recapComebackAt: { lt: since } },
+                    ],
+                },
+                data: { recapComebackAt: NOW },
+            })
+        },
+    )
+
     it('releasing only undoes this claim', async () => {
         await releaseRecapWeek('g-1', NOW)
 
@@ -231,6 +262,62 @@ describe('recapStore (#2678)', () => {
 
             expect(prisma.guildSettings.updateMany).toHaveBeenCalledTimes(1)
             expect(prisma.guildSettings.createMany).not.toHaveBeenCalled()
+        })
+    })
+})
+
+describe('recapStore yearly retrospective', () => {
+    beforeEach(() => jest.clearAllMocks())
+
+    it('claims a year once, only in the opted-in channel', async () => {
+        prisma.guildSettings.updateMany.mockResolvedValue({ count: 1 })
+
+        await expect(claimRecapYear('g-1', 'c-1', 2026)).resolves.toBe(true)
+
+        expect(prisma.guildSettings.updateMany).toHaveBeenCalledWith({
+            where: {
+                guildId: 'g-1',
+                recapChannelId: 'c-1',
+                OR: [
+                    { recapYearPostedFor: null },
+                    { recapYearPostedFor: { lt: 2026 } },
+                ],
+            },
+            data: { recapYearPostedFor: 2026 },
+        })
+    })
+
+    it('a lost claim returns false', async () => {
+        prisma.guildSettings.updateMany.mockResolvedValue({ count: 0 })
+        await expect(claimRecapYear('g-1', 'c-1', 2026)).resolves.toBe(false)
+    })
+
+    it('releases only its own year', async () => {
+        prisma.guildSettings.updateMany.mockResolvedValue({ count: 1 })
+        await releaseRecapYear('g-1', 2026)
+        expect(prisma.guildSettings.updateMany).toHaveBeenCalledWith({
+            where: { guildId: 'g-1', recapYearPostedFor: 2026 },
+            data: { recapYearPostedFor: null },
+        })
+    })
+
+    it('reads the settings /recap status shows, all null for an unknown guild', async () => {
+        prisma.guildSettings.findUnique.mockResolvedValueOnce({
+            recapChannelId: 'c-1',
+            recapLastPostedAt: NOW,
+            recapYearPostedFor: 2025,
+        })
+        await expect(getRecapSettings('g-1')).resolves.toEqual({
+            channelId: 'c-1',
+            lastPostedAt: NOW,
+            yearPostedFor: 2025,
+        })
+
+        prisma.guildSettings.findUnique.mockResolvedValueOnce(null)
+        await expect(getRecapSettings('g-2')).resolves.toEqual({
+            channelId: null,
+            lastPostedAt: null,
+            yearPostedFor: null,
         })
     })
 })

@@ -21,13 +21,13 @@ vi.mock('@/services/api', () => ({
 vi.mock('@/hooks/usePageMetadata', () => ({ usePageMetadata: vi.fn() }))
 
 function mockGuildStore(overrides: any = {}) {
-    vi.mocked(useGuildStore).mockImplementation((selector?: any) => {
-        const state = {
-            selectedGuild: { id: '123', name: 'Test Guild' },
-            ...overrides,
-        }
-        return typeof selector === 'function' ? selector(state) : state
-    })
+    const state = {
+        selectedGuild: { id: '123', name: 'Test Guild' },
+        ...overrides,
+    }
+    vi.mocked(useGuildStore).mockImplementation((selector?: any) =>
+        typeof selector === 'function' ? selector(state) : state,
+    )
 }
 
 const mockTemplate: EmbedTemplate = {

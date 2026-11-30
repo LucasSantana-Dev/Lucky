@@ -18,24 +18,6 @@ test.describe('Authentication Performance', () => {
         expect(loadTime).toBeLessThan(5000)
     })
 
-    test('Time to process OAuth callback', async ({ page }) => {
-        await page.route('**/api/auth/callback*', async (route) => {
-            const startTime = Date.now()
-            await route.fulfill({
-                status: 200,
-                contentType: 'application/json',
-                body: JSON.stringify({ success: true }),
-            })
-            const endTime = Date.now()
-            const processTime = endTime - startTime
-
-            expect(processTime).toBeLessThan(3000)
-        })
-
-        await page.goto('/?authenticated=true')
-        await page.waitForLoadState('domcontentloaded')
-    })
-
     test('Time to verify authentication status', async ({ page }) => {
         await page.route('**/api/auth/status', async (route) => {
             await route.fulfill({

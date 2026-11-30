@@ -692,7 +692,7 @@ describe('RoleGroupService', () => {
                     { name: 'NewRole' },
                     BOT_TOKEN,
                 ),
-            ).rejects.toThrow()
+            ).rejects.toThrow('DB transaction failed')
 
             // deleteGuildRole should still be called (404 is tolerated internally)
             expect(guildService.deleteGuildRole).toHaveBeenCalledWith(

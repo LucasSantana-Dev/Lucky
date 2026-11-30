@@ -1,8 +1,16 @@
-import { type MouseEvent, type ReactNode, useRef } from 'react'
+import {
+    type MouseEvent,
+    type ReactNode,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+} from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Sidebar from './Sidebar'
 import VoteBadge from './VoteBadge'
+import HeaderSearch from './HeaderSearch'
+import MiniPlayer from './MiniPlayer'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { useAuthStore } from '@/stores/authStore'
 import { useGuildStore } from '@/stores/guildStore'
@@ -17,11 +25,13 @@ interface LayoutProps {
 
 interface RouteCopy {
     title: string
-    subtitle: string
+    /** Browser tab title for the route. */
+    documentTitle: string
 }
 
 const ROUTE_KEYS: Record<string, string> = {
     '/': 'dashboard',
+    '/overview': 'dashboard',
     '/servers': 'servers',
     '/settings': 'serverSettings',
     '/moderation': 'moderation',
@@ -46,6 +56,8 @@ function useRouteCopy(pathname: string): RouteCopy {
     let key: string
     if (pathname.startsWith('/music/history')) {
         key = 'trackHistory'
+    } else if (pathname.startsWith('/music/week')) {
+        key = 'serverWeek'
     } else if (pathname.startsWith('/music/artists')) {
         key = 'preferredArtists'
     } else if (pathname.startsWith('/music')) {
@@ -54,9 +66,10 @@ function useRouteCopy(pathname: string): RouteCopy {
         key = ROUTE_KEYS[pathname] ?? 'fallback'
     }
 
+    const title = t(`layout.routes.${key}.title`)
     return {
-        title: t(`layout.routes.${key}.title`),
-        subtitle: t(`layout.routes.${key}.subtitle`),
+        title,
+        documentTitle: key === 'fallback' ? 'Lucky' : `${title} - Lucky`,
     }
 }
 
@@ -146,9 +159,24 @@ function UserMenu() {
 }
 
 function Layout({ children }: LayoutProps) {
+    const { t } = useTranslation()
     const location = useLocation()
     const routeCopy = useRouteCopy(location.pathname)
     const mainRef = useRef<HTMLElement>(null)
+
+    // The tab follows the current route. A layout effect runs before the
+    // pages' own effects, so a page that sets a more specific title
+    // (usePageMetadata) still wins, and leaving it never keeps its title.
+    useLayoutEffect(() => {
+        document.title = routeCopy.documentTitle
+    }, [routeCopy.documentTitle])
+
+    // A new page opens at its top. The shell scrolls in <main> on desktop and
+    // the window on small screens, so both are reset on every route change.
+    useEffect(() => {
+        mainRef.current?.scrollTo?.({ top: 0 })
+        window.scrollTo?.({ top: 0 })
+    }, [location.pathname])
 
     const handleSkipLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
         event.preventDefault()
@@ -162,7 +190,7 @@ function Layout({ children }: LayoutProps) {
                 href='#lucky-main-content'
                 onClick={handleSkipLinkClick}
             >
-                Skip to content
+                {t('ui.nav.skipToContent')}
             </a>
             <Sidebar />
             <div className='flex min-w-0 flex-1 flex-col'>
@@ -172,14 +200,12 @@ function Layout({ children }: LayoutProps) {
                     {/* pl-16 (64px) clears the fixed mobile menu button in
                         Sidebar.tsx (left-3 + 44px = 56px right edge) below lg. */}
                     <div className='mx-auto flex w-full max-w-[1400px] items-center justify-between gap-2 pl-16 sm:gap-4 pr-4 py-3.5 md:pr-6 md:py-4 lg:pl-6'>
-                        <div className='min-w-0'>
+                        <div className='min-w-0 md:w-56 md:shrink-0'>
                             <p className='type-body font-semibold text-lucky-text-primary leading-tight truncate'>
                                 {routeCopy.title}
                             </p>
-                            <p className='type-body-sm text-lucky-text-tertiary hidden sm:block'>
-                                {routeCopy.subtitle}
-                            </p>
                         </div>
+                        <HeaderSearch />
                         <div className='flex min-w-0 items-center gap-2'>
                             <VoteBadge />
                             <LanguageSwitcher />
@@ -203,6 +229,7 @@ function Layout({ children }: LayoutProps) {
                         {children}
                     </div>
                 </main>
+                {location.pathname !== '/music' && <MiniPlayer />}
             </div>
         </div>
     )

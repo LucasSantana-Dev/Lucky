@@ -9,6 +9,13 @@ const playerTrackToDataMock = jest.fn((track: unknown) => ({
 }))
 const buildTrackEmbedMock = jest.fn(() => ({ embed: 'nowplaying' }))
 
+jest.mock('../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(async () =>
+        jest
+            .requireActual<typeof import('../../../i18n')>('../../../i18n')
+            .translatorFor('en'),
+    ),
+}))
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireQueue: (...args: unknown[]) => requireQueueMock(...args),
     requireCurrentTrack: (...args: unknown[]) =>
@@ -104,7 +111,7 @@ describe('nowplaying command', () => {
         ]
         expect(status).toBe('playing')
         expect(user).toMatchObject({ tag: 'TestUser' })
-        expect(options).toEqual({ progressBar: '00:30 ┃🔘▬▬ 05:55' })
+        expect(options).toMatchObject({ progressBar: '00:30 ┃🔘▬▬ 05:55' })
         expect(interactionReplyMock).toHaveBeenCalled()
     })
 
@@ -128,6 +135,6 @@ describe('nowplaying command', () => {
             unknown,
             { progressBar: string | null },
         ]
-        expect(options).toEqual({ progressBar: null })
+        expect(options).toMatchObject({ progressBar: null })
     })
 })

@@ -1,4 +1,5 @@
 import {
+    CalendarDays,
     GitBranch,
     Heart,
     History,
@@ -7,20 +8,19 @@ import {
     Link2,
     MessageSquare,
     MicVocal,
-    Music,
     ScrollText,
     Settings,
     Shield,
     ShieldAlert,
     ToggleLeft,
     Trophy,
-    Tv,
     Users,
-    Disc3,
     Boxes,
     Cog,
     ListChecks,
+    Radio,
 } from 'lucide-react'
+import { brandIconComponent } from '@/components/ui/BrandIcon'
 import type { AccessMode, ModuleKey } from '@/types'
 
 export interface NavItem {
@@ -35,41 +35,26 @@ export interface NavItem {
 export interface NavSection {
     titleKey: string
     items: NavItem[]
+    /** Collapsed by default; opens on its own when one of its pages is active. */
+    collapsible?: boolean
 }
 
 export const ADMIN_PATHS = ['/admin', '/admin/support']
 
 export const navSections: NavSection[] = [
     {
-        titleKey: 'sidebar.sections.overview',
-        items: [
-            {
-                path: '/',
-                labelKey: 'sidebar.nav.dashboard',
-                icon: LayoutDashboard,
-                module: 'overview',
-            },
-            {
-                path: '/settings',
-                labelKey: 'sidebar.nav.serverSettings',
-                icon: Settings,
-                module: 'settings',
-            },
-            {
-                path: '/config',
-                labelKey: 'sidebar.nav.config',
-                icon: Cog,
-                module: 'settings',
-            },
-        ],
-    },
-    {
-        titleKey: 'sidebar.sections.media',
+        titleKey: 'sidebar.sections.listen',
         items: [
             {
                 path: '/music',
-                labelKey: 'sidebar.nav.musicPlayer',
-                icon: Music,
+                labelKey: 'sidebar.nav.nowPlaying',
+                icon: Radio,
+                module: 'music',
+            },
+            {
+                path: '/music/week',
+                labelKey: 'sidebar.nav.thisWeek',
+                icon: CalendarDays,
                 module: 'music',
             },
             {
@@ -93,8 +78,44 @@ export const navSections: NavSection[] = [
         ],
     },
     {
-        titleKey: 'sidebar.sections.moderation',
+        titleKey: 'sidebar.sections.server',
         items: [
+            {
+                path: '/overview',
+                labelKey: 'sidebar.nav.dashboard',
+                icon: LayoutDashboard,
+                module: 'overview',
+            },
+            {
+                path: '/settings',
+                labelKey: 'sidebar.nav.serverSettings',
+                icon: Settings,
+                module: 'settings',
+            },
+            {
+                path: '/lastfm',
+                labelKey: 'sidebar.nav.lastFm',
+                icon: brandIconComponent('lastfm'),
+                module: 'integrations',
+            },
+            {
+                path: '/spotify',
+                labelKey: 'sidebar.nav.spotify',
+                icon: brandIconComponent('spotify'),
+                module: 'integrations',
+            },
+        ],
+    },
+    {
+        titleKey: 'sidebar.sections.moreTools',
+        collapsible: true,
+        items: [
+            {
+                path: '/config',
+                labelKey: 'sidebar.nav.config',
+                icon: Cog,
+                module: 'settings',
+            },
             {
                 path: '/moderation',
                 labelKey: 'sidebar.nav.modCases',
@@ -119,11 +140,6 @@ export const navSections: NavSection[] = [
                 icon: ListChecks,
                 module: 'moderation',
             },
-        ],
-    },
-    {
-        titleKey: 'sidebar.sections.automation',
-        items: [
             {
                 path: '/automessages',
                 labelKey: 'sidebar.nav.autoMessages',
@@ -161,32 +177,16 @@ export const navSections: NavSection[] = [
                 icon: Users,
                 module: 'settings',
             },
-        ],
-    },
-    {
-        titleKey: 'sidebar.sections.community',
-        items: [
             {
                 path: '/levels',
                 labelKey: 'sidebar.nav.levelSystem',
                 icon: Trophy,
                 module: 'settings',
             },
-        ],
-    },
-    {
-        titleKey: 'sidebar.sections.integrations',
-        items: [
-            {
-                path: '/lastfm',
-                labelKey: 'sidebar.nav.lastFm',
-                icon: Disc3,
-                module: 'integrations',
-            },
             {
                 path: '/twitch',
                 labelKey: 'sidebar.nav.twitch',
-                icon: Tv,
+                icon: brandIconComponent('twitch'),
                 module: 'integrations',
             },
             {

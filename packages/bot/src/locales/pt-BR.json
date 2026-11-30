@@ -6,6 +6,13 @@
         },
         "errors": {
             "menuNotYours": "Esse menu não é seu. Rode o comando você mesmo para navegar pelas categorias."
+        },
+        "invite": {
+            "title": "🔗 Adicione o Lucky ao seu servidor",
+            "intro": "Clique no link abaixo para adicionar o Lucky ao seu servidor do Discord. O Lucky traz música, autoplay e ferramentas de moderação para a sua comunidade.",
+            "inviteLink": "🎵 Convidar o Lucky",
+            "support": "Já tem o Lucky no seu servidor? Dá uma força pra gente:",
+            "voteLink": "💛 Vote no Lucky no top.gg"
         }
     },
     "feedback": {
@@ -13,7 +20,10 @@
             "title": "Enviar feedback",
             "whatHappenedLabel": "O que aconteceu?",
             "expectedLabel": "O que você esperava? (opcional)",
-            "categoryLabel": "Categoria"
+            "categoryLabel": "Categoria",
+            "notifyLabel": "Avisar quando for corrigido? (opcional)",
+            "notifyYes": "Sim, me avise",
+            "notifyNo": "Não precisa"
         },
         "categories": {
             "bug": "🐛 Bug",
@@ -25,7 +35,10 @@
             "rateLimited": "Você já enviou alguns relatos. Tente de novo daqui a pouco.",
             "invalidCategory": "Algo deu errado com esse envio. Tente de novo."
         },
-        "thankYou": "Obrigado pelo feedback! Precisa falar com a gente direto? Entre no servidor de suporte: {{url}}"
+        "thankYou": "Obrigado pelo feedback! Precisa falar com a gente direto? Entre no servidor de suporte: {{url}}",
+        "fixNoticePromise": "Vamos te avisar quando sair uma nova versão com a correção.",
+        "fixNotice": "Oi! Saiu uma nova versão do Lucky (v{{version}}) com a correção do que você relatou: \"{{excerpt}}\". Obrigado por avisar!",
+        "fixNoticeChannel": "Saiu uma nova versão do Lucky (v{{version}}) com a correção do que você relatou. Obrigado por avisar!"
     },
     "music": {
         "common": {
@@ -47,6 +60,11 @@
             "notInGuild": "Este comando só funciona dentro de um servidor.",
             "notInVoice": "Entre em um canal de voz primeiro.",
             "notInVoiceTitle": "Fora do canal de voz",
+            "notInVoiceJoinChannel": "Entre em {{channel}} (ou em qualquer canal de voz) e mande `{{command}}` de novo.",
+            "notInVoiceRetry": "Entre em um canal de voz e mande `{{command}}` de novo.",
+            "notInVoiceAutoStart": "Entre em {{channel}} (ou em qualquer canal de voz) nos próximos 3 minutos e a sua música começa sozinha.",
+            "notInVoiceAutoStartAny": "Entre em um canal de voz nos próximos 3 minutos e a sua música começa sozinha.",
+            "notInVoiceStarting": "🎧 Você entrou em {{channel}}, começando a sua música.",
             "notSameVoiceTitle": "Canal de voz errado",
             "notSameVoice": "Entre em {{channel}} para controlar a música.",
             "nothingPlaying": "Nada está tocando no momento.",
@@ -102,6 +120,9 @@
         },
         "recap": {
             "title": "A semana musical do seu servidor",
+            "comebackTitle": "Semana sem música por aqui",
+            "comebackBody": "Nas últimas semanas este servidor ouviu {{artists}}. O mix com as mais tocadas está a um clique, ou use `/play` com o que der vontade hoje.",
+            "comebackBodyNoArtists": "O mix com as mais tocadas do servidor está a um clique, ou use `/play` com o que der vontade hoje.",
             "period": "{{from}} a {{to}} (UTC)",
             "playsName": "Músicas",
             "playsValue": "{{plays}} tocadas · {{skips}} puladas",
@@ -127,10 +148,81 @@
             "mixNoTracks": "Nenhuma música encontrada para o resumo desta semana.",
             "mixQueued_one": "▶️ {{count}} música do resumo da semana foi adicionada à fila.",
             "mixQueued_other": "▶️ {{count}} músicas do resumo da semana foram adicionadas à fila.",
-            "mixFailed": "❌ Não consegui iniciar o mix. Tente de novo daqui a pouco."
+            "mixFailed": "❌ Não consegui iniciar o mix. Tente de novo daqui a pouco.",
+            "yearTitle": "Lucky em {{year}}: a retrospectiva do servidor",
+            "yearIntro": "Fechando o ano: isto é o que mais tocou por aqui em {{year}}.",
+            "yearPeriod": "De {{from}} a {{to}}.",
+            "yearPartial": "Conta de {{from}} a {{to}}, desde que o Lucky começou a guardar o histórico do servidor. A retrospectiva de {{year}} vai cobrir o ano inteiro.",
+            "yearPlaysName": "Músicas tocadas",
+            "yearPlaysValue_one": "{{plays}} em {{count}} semana",
+            "yearPlaysValue_other": "{{plays}} em {{count}} semanas",
+            "yearBusiestName": "Semana mais animada",
+            "yearBusiestValue": "{{plays}} músicas na semana até {{date}}",
+            "yearTopTracksName": "Músicas do ano",
+            "yearTopArtistsName": "Artistas do ano",
+            "yearMixButton": "Tocar o mix do ano",
+            "yearNotEnough": "Ainda não tem música suficiente para a retrospectiva de {{year}}. Toque mais com `/play` e tente de novo depois.",
+            "yearCardHeading": "RETROSPECTIVA {{year}}",
+            "yearGridHeading": "TOP {{year}} DO SERVIDOR",
+            "yearCardAlt": "Retrospectiva {{year}}: horas ouvidas, a música mais tocada e os artistas do ano",
+            "yearGridAlt": "Retrospectiva {{year}}: colagem das músicas mais pedidas do ano",
+            "yearSoundHeading": "O SOM DE {{year}}",
+            "yearSoundGenresLabel": "GÊNEROS DO SERVIDOR",
+            "yearSoundAlbumLabel": "ÁLBUM DO ANO",
+            "yearSoundAlt": "Retrospectiva {{year}}: gêneros do servidor, álbum do ano e artistas mais pedidos",
+            "yearHeroHoursLabel": "DE MÚSICA JUNTOS",
+            "yearHeroPlaysLabel": "MÚSICAS TOCADAS",
+            "yearHeroRequestedLabel": "PEDIDAS PELA GALERA",
+            "yearHeroTopLabel": "A MAIS PEDIDA DO SERVIDOR",
+            "yearHeroTimesLabel": "vezes",
+            "yearHeroArtistsLabel": "ARTISTAS DO ANO",
+            "yearHowButton": "Como contamos",
+            "yearHow": "🔎 **Como a retrospectiva é contada**\n• Vale o que tocou no servidor desde que o Lucky começou a guardar o histórico semanal (novembro de 2026), não o ano inteiro.\n• Os rankings contam só as músicas pedidas pela galera. O autoplay entra nas horas e no total, mas não no top.\n• Cada semana guarda as 50 mais tocadas, então números fora do topo podem ser um pouco maiores.\n• Os gêneros vêm das tags dos artistas mais pedidos (Last.fm e Spotify), e o álbum do ano soma as músicas do top que estão no mesmo disco.\n• Nada aqui diz quem pediu o quê: é a retrospectiva do servidor, não de cada pessoa.",
+            "yearPersona": {
+                "loyal": {
+                    "title": "Servidor fiel",
+                    "line": "{{artist}} foi {{percent}}% do que a galera pediu."
+                },
+                "autoplay": {
+                    "title": "Deixa o Lucky escolher",
+                    "line": "{{percent}}% das músicas vieram do autoplay."
+                },
+                "picky": {
+                    "title": "Servidor exigente",
+                    "line": "Uma em cada {{every}} músicas foi pulada até achar a certa."
+                },
+                "dj": {
+                    "title": "Servidor DJ",
+                    "line": "{{percent}}% das músicas foram pedidas na mão."
+                },
+                "eclectic": {
+                    "title": "Servidor eclético",
+                    "line": "Pelo menos {{count}} artistas diferentes tocaram por aqui."
+                }
+            },
+            "compareName": "Comparado à semana passada",
+            "compareUp": "📈 **+{{percent}}%** de músicas tocadas ({{previous}} → {{plays}})",
+            "compareDown": "📉 **-{{percent}}%** de músicas tocadas ({{previous}} → {{plays}})",
+            "compareSame": "➡️ Mesmo número de músicas da semana passada ({{plays}})",
+            "compareBack": "🎉 A música voltou depois de uma semana parada",
+            "compareArtistStays": "👑 {{artist}} continua no topo",
+            "compareArtistNew": "🆕 {{artist}} tomou o topo de {{previous}}",
+            "compareNewTracks_one": "🔥 {{count}} música do top não estava lá na semana passada",
+            "compareNewTracks_other": "🔥 {{count}} músicas do top não estavam lá na semana passada",
+            "previewIntro": "👀 Só você vê esta prévia da semana até agora. O resumo fecha {{date}} ({{relative}}); a comparação usa os mesmos dias da semana passada.",
+            "previewNotEnough": "Até agora nesta semana: {{plays}} músicas. O resumo sai quando a semana tem pelo menos {{min}}, então toque mais com `/play` e confira de novo.",
+            "statusOff": "🔕 O resumo semanal está desligado. Ligue com `/recap channel`.",
+            "statusOn": "📅 O resumo semanal está ligado em <#{{channel}}>.",
+            "statusNext": "Próximo envio: {{date}} ({{relative}}).",
+            "statusDueNow": "O resumo desta semana já fechou e sai dentro de uma hora.",
+            "statusYearNext": "🎁 Se o ano tiver música suficiente, esse envio vai ser a retrospectiva de {{year}} no lugar do resumo semanal.",
+            "statusChannelBroken": "⚠️ Não consigo postar nesse canal agora. Preciso de Ver canal, Enviar mensagens e Inserir links lá, ou escolha outro canal com `/recap channel`. Sem acesso, o resumo desliga no próximo envio.",
+            "statusNoAttach": "ℹ️ Sem Anexar arquivos nesse canal, o resumo sai só em texto, sem a colagem de capas.",
+            "statusSoFar": "Até agora nesta semana: {{plays}} músicas (precisa de {{min}} para sair). Veja com `/recap preview`."
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 ativado. Vou ficar no canal de voz quando a fila acabar ou todos saírem, e pauso enquanto o canal estiver vazio.",
+            "enabledIdle": "Ainda não tem nada tocando: entre num canal de voz e use `/play` com uma música ou um link do Spotify para começar.",
             "disabled": "Modo 24/7 desativado. Volto a sair do canal de voz quando a fila acabar ou o canal esvaziar.",
             "needManageGuild": "Você precisa da permissão **Gerenciar servidor** para mudar o modo 24/7.",
             "failed": "❌ Não consegui atualizar o modo 24/7. Tente de novo em instantes."
@@ -209,6 +301,221 @@
             "description": "Você administra este servidor, então a pergunta é pra você: o que falta pro Lucky ser o bot de música daqui?\n\nA resposta vai direto pro desenvolvedor. O Lucky pergunta isso no máximo uma vez por mês.",
             "feedbackButton": "O que falta?",
             "supportButton": "Servidor de suporte"
+        },
+        "control": {
+            "posted": "🎛️ Os controles estão aqui embaixo. As próximas músicas vão atualizar o painel neste canal.",
+            "noAccess": "Não consigo postar neste canal. Me dê permissão para enviar mensagens e embeds aqui, ou use /control em outro canal.",
+            "nothingPlaying": "Nada está tocando agora. Use `/play` para começar.",
+            "wrongChannel": "Use /control num canal de texto deste servidor.",
+            "failed": "❌ Não consegui trazer os controles. Tente de novo em instantes."
+        },
+        "panel": {
+            "previous": "Voltar",
+            "pause": "Pausar",
+            "resume": "Continuar",
+            "skip": "Pular",
+            "stop": "Parar",
+            "shuffle": "Embaralhar",
+            "queue": "Fila",
+            "loopOff": "Repetir",
+            "loopTrack": "Repetindo a faixa",
+            "loopQueue": "Repetindo a fila",
+            "loopAutoplay": "Autoplay",
+            "paused": "Pausado",
+            "nextUp": "A seguir: {{track}}",
+            "nextUpMore": "A seguir: {{track}} (+{{count}} na fila)",
+            "nothingNext": "Nada na fila. Use /play pra adicionar.",
+            "autoplayNext": "A seguir: o autoplay escolhe uma parecida"
+        },
+        "commands": {
+            "stop": {
+                "title": "Reprodução parada",
+                "description": "⏹️ A reprodução foi parada e a fila foi limpa."
+            },
+            "leave": {
+                "title": "Até mais!",
+                "description": "🚪 Saí do canal de voz e limpei a fila.",
+                "failed": "Deu um erro ao tentar sair do canal de voz."
+            },
+            "remove": {
+                "emptyQueue": "A fila está vazia!",
+                "invalidPosition": "Posição inválida!",
+                "noQueue": "Nenhuma fila encontrada!",
+                "notFound": "Música não encontrada!",
+                "title": "Música removida",
+                "description": "Removida: **{{title}}** de {{author}}"
+            },
+            "clear": {
+                "title": "Fila limpa",
+                "description": "🗑️ {{count}} músicas removidas da fila!",
+                "failed": "🔄 Deu um erro ao limpar a fila!"
+            },
+            "shuffle": {
+                "tooShort": "A fila precisa de pelo menos 2 músicas para embaralhar!",
+                "smartTitle": "Fila embaralhada com inteligência",
+                "smartDescription": "A fila foi embaralhada com inteligência: faixas mais agitadas primeiro, sem muitas seguidas da mesma pessoa.",
+                "title": "Fila embaralhada",
+                "description": "A fila de músicas foi embaralhada!"
+            },
+            "repeat": {
+                "title": "🔁 Modo de repetição",
+                "track": "Repetindo a música atual **até desligar**",
+                "queue": "Repetindo a fila **até desligar**",
+                "infinite": "Repetição **infinita** ligada (autoplay contínuo)",
+                "off": "Repetição **desligada**"
+            },
+            "volume": {
+                "currentTitle": "Volume atual",
+                "current": "🔊 O volume está em {{value}}%",
+                "changedTitle": "Volume alterado",
+                "changed": "🔊 Volume ajustado para {{value}}%",
+                "outOfRange": "🔊 O volume precisa estar entre 1 e 200!"
+            },
+            "effects": {
+                "bassBoostOutOfRange": "🔊 O reforço de graves precisa estar entre 0 e 5!",
+                "bassBoostTitle": "Reforço de graves",
+                "bassBoostOff": "Reforço de graves desligado",
+                "bassBoostSet": "Reforço de graves no nível {{level}}",
+                "bassBoostFailed": "Não deu pra aplicar o reforço de graves.",
+                "nightcoreOn": "Nightcore ligado",
+                "nightcoreOff": "Nightcore desligado",
+                "nightcoreFailed": "Não deu pra alternar o nightcore.",
+                "resetTitle": "Efeitos removidos",
+                "resetDescription": "✨ Todos os efeitos foram removidos.",
+                "resetFailed": "Não deu pra remover os efeitos."
+            },
+            "lyrics": {
+                "disabled": "A função de letras está desligada no momento.",
+                "notFound": "Letra não encontrada",
+                "title": "Letra: {{title}}",
+                "footer": "Fonte: {{source}} • Página {{page}}/{{total}}",
+                "errorTitle": "Erro na letra",
+                "errorDescription": "Deu um erro inesperado ao buscar a letra. Tente de novo mais tarde."
+            },
+            "link": {
+                "title": "Conecte sua conta do {{service}}",
+                "description": "Clique no link abaixo para autorizar o Lucky na sua conta do {{service}}. Depois de conectar, {{benefit}}\n\n**[Clique aqui para conectar]({{url}})**\n\nO link vale por pouco tempo e é só seu. Não compartilhe."
+            },
+            "spotify": {
+                "benefit": "o Lucky pode recomendar músicas com base na sua biblioteca e no que você ouve.",
+                "notLinked": "Sua conta do Spotify não está conectada.",
+                "notLinkedHint": "Sua conta do Spotify não está conectada. Use `/spotify link` para pegar um link de conexão.",
+                "unlinkFailed": "Não deu pra desconectar sua conta do Spotify. Tente de novo mais tarde.",
+                "unlinkedTitle": "Desconectado",
+                "unlinked": "Sua conta do Spotify foi desconectada.",
+                "linkedTitle": "Spotify conectado",
+                "linkedAs": "Sua conta do Spotify **{{username}}** está conectada. O Lucky pode usar sua biblioteca e o que você ouve para recomendar músicas.",
+                "linked": "Sua conta do Spotify está conectada. O Lucky pode usar sua biblioteca e o que você ouve para recomendar músicas."
+            },
+            "lastfm": {
+                "benefit": "as faixas que você pedir serão registradas (scrobble) no seu perfil.",
+                "notLinkedHint": "Sua conta do Last.fm não está conectada. Use `/lastfm link` para pegar um link de conexão.",
+                "linkedTitle": "Last.fm conectado",
+                "linkedAs": "Sua conta **{{username}}** está conectada. As faixas que você pedir serão registradas.",
+                "linked": "Sua conta do Last.fm está conectada. As faixas que você pedir serão registradas."
+            },
+            "trackEmbed": {
+                "kind": {
+                    "playing": "Tocando agora",
+                    "queued": "Na fila",
+                    "recommended": "Recomendada",
+                    "history": "Do histórico"
+                },
+                "requestedBy": "Pedida por {{user}}",
+                "unknownTrack": "Faixa desconhecida",
+                "by": "de **{{author}}**",
+                "unknownArtist": "Artista desconhecido",
+                "duration": "Duração",
+                "source": "Fonte",
+                "why": "Por que esta faixa",
+                "progress": "Progresso"
+            },
+            "autoplay": {
+                "modeSimilar": "🎵 Músicas parecidas com a que está tocando",
+                "modeDiscover": "🔭 Prioriza artistas novos",
+                "modePopular": "🔥 Favorece suas faixas curtidas",
+                "modeTitle": "🎚️ Modo do autoplay",
+                "currentMode": "**Modo atual:** {{mode}}",
+                "unknownMode": "Modo desconhecido",
+                "modeFailed": "Não deu pra mudar o modo do autoplay.",
+                "modeUpdatedTitle": "✅ Modo do autoplay alterado",
+                "modeUpdated": "Modo definido como **{{mode}}**",
+                "missingTagTitle": "Falta o gênero",
+                "missingTag": "Informe um gênero.",
+                "genreLimitTitle": "Limite atingido",
+                "genreLimit": "No máximo 5 gêneros por servidor.",
+                "genreExistsTitle": "Já adicionado",
+                "genreExists": "O gênero **{{genre}}** já está na sua lista.",
+                "genreAddFailed": "Não deu pra adicionar o gênero.",
+                "genreAddedTitle": "✅ Gênero adicionado",
+                "genreAdded": "**{{genre}}** adicionado aos gêneros do autoplay.",
+                "genreMissingTitle": "Não encontrado",
+                "genreMissing": "O gênero **{{genre}}** não está na sua lista.",
+                "genreRemoveFailed": "Não deu pra remover o gênero.",
+                "genreRemovedTitle": "✅ Gênero removido",
+                "genreRemoved": "**{{genre}}** removido dos gêneros do autoplay.",
+                "genreNone": "Nenhum gênero configurado ainda.",
+                "genreListTitle": "🎵 Gêneros do autoplay",
+                "genreNoneTitle": "Sem gêneros",
+                "genreNothingToClear": "Não há gêneros para remover.",
+                "genreClearFailed": "Não deu pra remover os gêneros.",
+                "genreClearedTitle": "✅ Gêneros removidos",
+                "genreCleared": "Todos os gêneros do autoplay foram removidos.",
+                "genreUnknownSubcommand": "Esse subcomando de gênero não existe.",
+                "analyticsTitle": "📈 Estatísticas do autoplay",
+                "analyticsEmpty": "Ainda não há histórico de músicas.",
+                "analyticsPlays_one": "{{count}} vez",
+                "analyticsPlays_other": "{{count}} vezes",
+                "analyticsNoAutoplay": "Ainda não há dados do autoplay.",
+                "analytics": "**Tocadas recentes:** {{total}} faixas das últimas 200\n**Autoplay:** {{autoplay}} ({{percent}}%)\n\n**Artistas mais tocados pelo autoplay:**\n{{artists}}",
+                "analyticsFailed": "Não deu pra buscar as estatísticas do autoplay.",
+                "sertanejoBlockedInfo": "🚫 Sertanejo fica bloqueado, a não ser que a música de partida seja sertanejo",
+                "sertanejoAllowedInfo": "✅ Sertanejo está liberado",
+                "sertanejoTitle": "🎸 Bloqueio de sertanejo",
+                "sertanejoCurrent": "**Configuração atual:** {{setting}}",
+                "sertanejoBlocked": "Bloqueado",
+                "sertanejoAllowed": "Liberado",
+                "sertanejoFailed": "Não deu pra mudar o bloqueio de sertanejo.",
+                "sertanejoNowBlocked": "🚫 Sertanejo agora está bloqueado",
+                "sertanejoNowAllowed": "✅ Sertanejo agora está liberado",
+                "sertanejoUpdatedTitle": "✅ Bloqueio de sertanejo alterado",
+                "artistMissing": "Informe o nome de um artista.",
+                "artistPreferredTitle": "⭐ Artista preferido",
+                "artistPreferred": "**{{artist}}** vai ter prioridade nas recomendações do autoplay.",
+                "artistBlockedTitle": "🚫 Artista bloqueado",
+                "artistBlocked": "**{{artist}}** não vai aparecer nas recomendações do autoplay.",
+                "artistRemovedTitle": "✓ Preferência removida",
+                "artistRemoved": "A preferência por **{{artist}}** foi removida.",
+                "artistNonePreferred": "Nenhum artista preferido.",
+                "artistNoneBlocked": "Nenhum artista bloqueado.",
+                "artistListTitle": "🎯 Suas preferências de artistas",
+                "artistList": "**Preferidos:** ({{preferredCount}})\n{{preferred}}\n\n**Bloqueados:** ({{blockedCount}})\n{{blocked}}",
+                "artistUnknownSubcommand": "Esse subcomando não existe.",
+                "artistFailed": "Não deu pra atualizar suas preferências de artistas.",
+                "queueEmptyTitle": "Fila vazia",
+                "nothingToSkip": "Não há faixas do autoplay para pular.",
+                "noTracksTitle": "Sem faixas do autoplay",
+                "noTracks": "Nenhuma faixa do autoplay na fila.",
+                "replenishFailedTitle": "Não deu pra completar a fila",
+                "skipReplenishFailed": "A faixa foi pulada, mas não deu pra completar a fila. Tente `/autoplay skip` de novo ou use `/play` para adicionar faixas.",
+                "skippedTitle": "⏭️ Faixa do autoplay pulada",
+                "skipped": "A primeira faixa do autoplay foi removida e a fila foi completada.",
+                "clearReplenishFailed": "As faixas do autoplay foram removidas, mas não deu pra completar a fila. Use `/play` para adicionar faixas.",
+                "clearedTitle": "🗑️ Faixas do autoplay removidas",
+                "cleared": "{{count}} faixas do autoplay removidas e fila completada.",
+                "statusField": "🎵 Estado",
+                "enabled": "Ligado",
+                "disabled": "Desligado",
+                "queueField": "📊 Fila",
+                "queueCount": "{{count}} / {{total}} faixas",
+                "blendField": "🎭 Mistura",
+                "blend": "Misturando o gosto de {{count}} pessoas",
+                "statusTitle": "📻 Estado do autoplay",
+                "noQueueTitle": "Nenhuma fila ativa",
+                "noQueue": "Nada está tocando agora.",
+                "unknownSubcommand": "Use skip, clear, status, analytics ou mode.",
+                "failed": "Deu um erro ao processar o seu pedido."
+            }
         }
     }
 }

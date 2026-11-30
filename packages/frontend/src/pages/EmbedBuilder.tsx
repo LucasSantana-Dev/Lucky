@@ -95,7 +95,7 @@ function EmbedPreview({ form }: { form: FormState }) {
                 {form.image && (
                     <img
                         src={form.image}
-                        alt='embed'
+                        alt={t('embedBuilder.thumbnailAlt')}
                         className='rounded mt-2 max-w-full'
                         onError={(e) => {
                             ;(e.target as HTMLImageElement).style.display =

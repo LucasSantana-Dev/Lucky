@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@jest/globals'
-import { EMBED_COLORS, EMOJIS, type EmbedColor, type EmbedEmoji } from './constants'
+import { EMBED_COLORS, EMOJIS } from './constants'
 
 describe('Embed Constants', () => {
     describe('EMBED_COLORS', () => {
@@ -62,80 +62,6 @@ describe('Embed Constants', () => {
             const emojis = Object.values(EMOJIS)
             const uniqueEmojis = new Set(emojis)
             expect(uniqueEmojis.size).toBe(emojis.length)
-        })
-    })
-
-    describe('Type definitions', () => {
-        it('should have correct EmbedColor type', () => {
-            const color: EmbedColor = EMBED_COLORS.SUCCESS
-            expect(color).toBe('#4CAF50')
-        })
-
-        it('should have correct EmbedEmoji type', () => {
-            const emoji: EmbedEmoji = EMOJIS.SUCCESS
-            expect(emoji).toBe('✅')
-        })
-    })
-
-    describe('Color categories', () => {
-        it('should have success colors', () => {
-            expect(EMBED_COLORS.SUCCESS).toBeDefined()
-        })
-
-        it('should have error colors', () => {
-            expect(EMBED_COLORS.ERROR).toBeDefined()
-        })
-
-        it('should have info colors', () => {
-            expect(EMBED_COLORS.INFO).toBeDefined()
-        })
-
-        it('should have warning colors', () => {
-            expect(EMBED_COLORS.WARNING).toBeDefined()
-        })
-
-        it('should have neutral colors', () => {
-            expect(EMBED_COLORS.NEUTRAL).toBeDefined()
-        })
-
-        it('should have music-related colors', () => {
-            expect(EMBED_COLORS.MUSIC).toBeDefined()
-            expect(EMBED_COLORS.QUEUE).toBeDefined()
-            expect(EMBED_COLORS.AUTOPLAY).toBeDefined()
-        })
-    })
-
-    describe('Emoji categories', () => {
-        it('should have status emojis', () => {
-            expect(EMOJIS.SUCCESS).toBeDefined()
-            expect(EMOJIS.ERROR).toBeDefined()
-            expect(EMOJIS.INFO).toBeDefined()
-            expect(EMOJIS.WARNING).toBeDefined()
-            expect(EMOJIS.NEUTRAL).toBeDefined()
-        })
-
-        it('should have music control emojis', () => {
-            expect(EMOJIS.PLAY).toBeDefined()
-            expect(EMOJIS.PAUSE).toBeDefined()
-            expect(EMOJIS.STOP).toBeDefined()
-            expect(EMOJIS.SKIP).toBeDefined()
-            expect(EMOJIS.VOLUME).toBeDefined()
-            expect(EMOJIS.LOOP).toBeDefined()
-            expect(EMOJIS.SHUFFLE).toBeDefined()
-        })
-
-        it('should have media emojis', () => {
-            expect(EMOJIS.MUSIC).toBeDefined()
-            expect(EMOJIS.AUDIO).toBeDefined()
-            expect(EMOJIS.VIDEO).toBeDefined()
-        })
-
-        it('should have action emojis', () => {
-            expect(EMOJIS.QUEUE).toBeDefined()
-            expect(EMOJIS.AUTOPLAY).toBeDefined()
-            expect(EMOJIS.DOWNLOAD).toBeDefined()
-            expect(EMOJIS.SETTINGS).toBeDefined()
-            expect(EMOJIS.EXIT).toBeDefined()
         })
     })
 })

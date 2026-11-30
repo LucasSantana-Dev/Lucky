@@ -95,11 +95,100 @@ export function createMusicActionButtons(
     )
 }
 
+/** Button labels for the now-playing panel, already translated. */
+export type NowPlayingButtonLabels = {
+    previous: string
+    pause: string
+    resume: string
+    skip: string
+    stop: string
+    shuffle: string
+    queue: string
+    loop: Record<'off' | 'track' | 'queue' | 'autoplay', string>
+}
+
+const LOOP_LABEL_KEY: Record<number, keyof NowPlayingButtonLabels['loop']> = {
+    [QueueRepeatMode.OFF]: 'off',
+    [QueueRepeatMode.TRACK]: 'track',
+    [QueueRepeatMode.QUEUE]: 'queue',
+    [QueueRepeatMode.AUTOPLAY]: 'autoplay',
+}
+
 /**
- * The single row on the now-playing message: pause/resume, skip, thumbs and
- * a "More" button that opens the full controls for the clicker only.
+ * The now-playing panel: every control in sight, each one labelled with what
+ * it does now (Pause turns into Resume, the repeat button names its mode), so
+ * nobody has to guess what an emoji means or open a second menu.
  */
 export function createNowPlayingButtons(
+    queue: GuildQueue,
+    labels: NowPlayingButtonLabels,
+): ActionRowBuilder<ButtonBuilder>[] {
+    const isPaused = queue.node.isPaused()
+    const hasHistory = queue.history.tracks.data.length > 0
+    const canShuffle = queue.tracks.size >= 2
+    const loopKey = LOOP_LABEL_KEY[queue.repeatMode] ?? 'off'
+
+    const playback = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.PREVIOUS)
+            .setEmoji('⏮️')
+            .setLabel(labels.previous)
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(!hasHistory),
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.PAUSE_RESUME)
+            .setEmoji(isPaused ? '▶️' : '⏸️')
+            .setLabel(isPaused ? labels.resume : labels.pause)
+            .setStyle(isPaused ? ButtonStyle.Success : ButtonStyle.Primary),
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.SKIP)
+            .setEmoji('⏭️')
+            .setLabel(labels.skip)
+            .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.STOP)
+            .setEmoji('⏹️')
+            .setLabel(labels.stop)
+            .setStyle(ButtonStyle.Danger),
+    )
+
+    const queueRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.LOOP)
+            .setEmoji('🔁')
+            .setLabel(labels.loop[loopKey])
+            .setStyle(
+                loopKey === 'off' ? ButtonStyle.Secondary : ButtonStyle.Success,
+            ),
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.SHUFFLE)
+            .setEmoji('🔀')
+            .setLabel(labels.shuffle)
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(!canShuffle),
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.QUEUE)
+            .setEmoji('📜')
+            .setLabel(labels.queue)
+            .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.LIKE)
+            .setEmoji('👍')
+            .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.DISLIKE)
+            .setEmoji('👎')
+            .setStyle(ButtonStyle.Secondary),
+    )
+
+    return [playback, queueRow]
+}
+
+/**
+ * The compact row older now-playing messages carry (pause, skip, thumbs,
+ * "More"). Kept so a button press on one of those still redraws it.
+ */
+export function createLegacyNowPlayingRow(
     queue: GuildQueue,
     moreLabel: string,
 ): ActionRowBuilder<ButtonBuilder> {
@@ -154,7 +243,7 @@ export function refreshMusicComponents(
         const more = row.components.find(
             (c) => c.customId === MUSIC_BUTTON_IDS.MORE_CONTROLS,
         )
-        if (more) return createNowPlayingButtons(queue, more.label ?? '')
+        if (more) return createLegacyNowPlayingRow(queue, more.label ?? '')
         const ids = new Set(row.components.map((c) => c.customId))
         if (ids.has(MUSIC_BUTTON_IDS.PAUSE_RESUME)) {
             return createMusicControlButtons(queue)

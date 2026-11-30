@@ -1,6 +1,18 @@
 import type { GuildQueue } from 'discord-player'
 import { getPrismaClient } from '@lucky/shared/utils'
-import { MusicSessionSnapshotService } from './sessionSnapshots'
+import {
+    MusicSessionSnapshotService,
+    backfillTrackText,
+} from './sessionSnapshots'
+import {
+    holdAtTrackStart,
+    requestRestartAtBoundary,
+    resetRestartDrainForTests,
+} from '../musicManagement/restartDrain'
+
+jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
+    getSongInfoMessage: jest.fn(() => undefined),
+}))
 
 jest.mock('@lucky/shared/utils', () => ({
     getPrismaClient: jest.fn(),
@@ -370,6 +382,25 @@ describe('MusicSessionSnapshotService', () => {
             expect(mockDeleteMany).toHaveBeenCalledWith({
                 where: { guildId: 'guild-2' },
             })
+        })
+
+        it('fills in the title and author when the lookup comes back without them', async () => {
+            mockFindUnique.mockResolvedValueOnce(snapshotRow())
+            const service = new MusicSessionSnapshotService()
+            const blank = {
+                title: '',
+                author: '',
+                url: 'https://example.com/recovered',
+                metadata: null,
+                setMetadata: jest.fn(),
+            }
+            const queue = restoringQueue('guild-blank', { tracks: [blank] })
+
+            await service.restoreSnapshot(queue)
+
+            expect(queue.addTrack).toHaveBeenCalledWith(blank)
+            expect(blank.title).toBe('Recovered Song')
+            expect(blank.author).toBe('Recovered Artist')
         })
 
         it('keeps a text-only entry away from SpotifyExtractor but lets a Spotify URL through', async () => {
@@ -1131,6 +1162,40 @@ describe('MusicSessionSnapshotService', () => {
             })
         })
 
+        it('saves a session held for a restart between songs as playing', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-held' },
+                currentTrack: {
+                    title: 'Next Song',
+                    author: 'Artist',
+                    url: 'https://example.com/next',
+                    duration: '3:00',
+                    durationMS: 180_000,
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: {
+                    playbackTime: 200,
+                    isPaused: () => true,
+                    pause: () => true,
+                    resume: () => true,
+                },
+            } as unknown as GuildQueue
+            requestRestartAtBoundary()
+            holdAtTrackStart('guild-held', queue as never)
+
+            try {
+                const result = await service.saveSnapshot(queue)
+                expect(result?.currentTrack).toMatchObject({
+                    positionMs: 200,
+                    paused: false,
+                })
+            } finally {
+                resetRestartDrainForTests()
+            }
+        })
+
         it('does not put a position on upcoming tracks', async () => {
             const service = new MusicSessionSnapshotService()
             const queue = {
@@ -1494,5 +1559,19 @@ describe('MusicSessionSnapshotService', () => {
                 jest.useRealTimers()
             }
         })
+    })
+})
+
+describe('backfillTrackText', () => {
+    it('keeps a title and author the lookup already has', () => {
+        const track = { title: 'Live Title', author: 'Live Artist' }
+        backfillTrackText(track, { title: 'Old', author: 'Old Artist' })
+        expect(track).toEqual({ title: 'Live Title', author: 'Live Artist' })
+    })
+
+    it('treats a whitespace-only title as missing', () => {
+        const track = { title: '  ', author: 'Live Artist' }
+        backfillTrackText(track, { title: 'Old', author: 'Old Artist' })
+        expect(track.title).toBe('Old')
     })
 })

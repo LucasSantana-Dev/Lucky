@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
 import { Server, Users, Hash, Mic, Tag } from 'lucide-react'
 import Skeleton from '@/components/ui/Skeleton'
@@ -64,6 +65,7 @@ function GuildRow({ guild }: { guild: BotGuild }) {
 }
 
 export default function BotGuildsSection() {
+    const { t } = useTranslation()
     const [guilds, setGuilds] = useState<BotGuild[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -89,7 +91,7 @@ export default function BotGuildsSection() {
                     aria-hidden='true'
                 />
                 <h2 className='text-lg font-semibold text-white'>
-                    Bot Servers
+                    {t('ui.admin.botServers')}
                 </h2>
                 {!loading && (
                     <span className='ml-1 rounded-full bg-lucky-bg-tertiary px-2 py-0.5 text-xs text-lucky-text-secondary'>
@@ -106,13 +108,11 @@ export default function BotGuildsSection() {
                 </div>
             )}
 
-            {error && (
-                <p className='text-sm text-lucky-brand-text'>{error}</p>
-            )}
+            {error && <p className='text-sm text-lucky-brand-text'>{error}</p>}
 
             {!loading && !error && guilds.length === 0 && (
                 <p className='text-sm text-lucky-text-secondary'>
-                    No servers found. The bot may not be connected.
+                    {t('ui.admin.noBotServers')}
                 </p>
             )}
 

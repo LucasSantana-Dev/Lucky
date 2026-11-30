@@ -5,7 +5,7 @@ const flushPromises = () =>
 
 const requireVoiceChannelMock = jest.fn<
     Promise<boolean>,
-    [interaction: unknown]
+    [interaction: unknown, options?: { onJoin?: () => Promise<void> }]
 >()
 const requireDJRoleMock = jest.fn()
 const errorLogMock = jest.fn<void, [payload: unknown]>()
@@ -65,12 +65,17 @@ const registerNowPlayingMessageMock = jest.fn<
     [guildId: string, messageId: string, channelId: string]
 >()
 
+const isNowPlayingPanelRenderedMock = jest.fn(
+    (_guildId: string, _messageId: string) => false,
+)
 jest.mock('../../../../handlers/player/nowPlayingDisplay', () => ({
     registerNowPlayingMessage: (
         guildId: string,
         messageId: string,
         channelId: string,
     ) => registerNowPlayingMessageMock(guildId, messageId, channelId),
+    isNowPlayingPanelRendered: (guildId: string, messageId: string) =>
+        isNowPlayingPanelRenderedMock(guildId, messageId),
 }))
 
 jest.mock('discord-player', () => ({
@@ -95,6 +100,12 @@ jest.mock('../../../../services/musicManagement/queueResolver', () => ({
         resolveGuildQueueMock(client, guildId),
 }))
 
+const executePlayAtTopMock = jest.fn<Promise<void>, [options: unknown]>()
+jest.mock('./queryUtils', () => ({
+    ...jest.requireActual('./queryUtils'),
+    executePlayAtTop: (options: unknown) => executePlayAtTopMock(options),
+}))
+
 const playSpotifyArtistLinkMock = jest.fn()
 jest.mock('./handlers/spotifyArtistLink', () => ({
     ...jest.requireActual('./handlers/spotifyArtistLink'),
@@ -103,8 +114,10 @@ jest.mock('./handlers/spotifyArtistLink', () => ({
 }))
 
 jest.mock('../../../../utils/command/commandValidations', () => ({
-    requireVoiceChannel: (interaction: unknown) =>
-        requireVoiceChannelMock(interaction),
+    requireVoiceChannel: (
+        interaction: unknown,
+        options?: { onJoin?: () => Promise<void> },
+    ) => requireVoiceChannelMock(interaction, options),
     requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
     requireDJRoleInGuild: (...args: unknown[]) => requireDJRoleMock(...args),
 }))
@@ -198,7 +211,10 @@ function createInteraction(guildId: string | null) {
         member: { voice: { channel: { id: 'voice-1' } } },
         channelId: 'channel-1',
         options: {
-            getString: jest.fn(() => 'test query'),
+            getString: jest.fn((name: string) =>
+                name === 'query' ? 'test query' : null,
+            ),
+            getBoolean: jest.fn((_name: string): boolean | null => null),
         },
         reply: jest.fn(),
         deferReply: jest.fn(),
@@ -592,6 +608,51 @@ describe('play command', () => {
         )
     })
 
+    it('jumps the queue and skips the current song with now: true', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.options.getBoolean = jest.fn(
+            (name: string) => name === 'now',
+        )
+        const client = createClient(async () => ({}))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect(executePlayAtTopMock).toHaveBeenCalledWith({
+            client,
+            interaction,
+            skipCurrent: true,
+            commandName: 'play',
+        })
+        expect(client.player.play).not.toHaveBeenCalled()
+    })
+
+    it('queues as usual when now is false', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.options.getBoolean = jest.fn(() => false)
+        const client = createClient(async () => ({
+            track: { title: 'Song A', author: 'Artist A' },
+            searchResult: { playlist: null, tracks: [] },
+        }))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect(executePlayAtTopMock).not.toHaveBeenCalled()
+        expect(client.player.play).toHaveBeenCalled()
+    })
+
+    it('keeps the voice guard before playing now', async () => {
+        requireVoiceChannelMock.mockResolvedValue(false)
+        const interaction = createInteraction('guild-1')
+        interaction.options.getBoolean = jest.fn(() => true)
+
+        await playCommand.execute({
+            client: createClient(async () => ({})),
+            interaction,
+        } as any)
+
+        expect(executePlayAtTopMock).not.toHaveBeenCalled()
+    })
+
     it('stops when voice channel validation fails', async () => {
         requireVoiceChannelMock.mockResolvedValue(false)
         const interaction = createInteraction('guild-1')
@@ -603,6 +664,40 @@ describe('play command', () => {
 
         expect(interaction.deferReply).not.toHaveBeenCalled()
         expect(interaction.editReply).not.toHaveBeenCalled()
+    })
+
+    it('plays the refused request once the member joins voice', async () => {
+        requireVoiceChannelMock.mockResolvedValue(false)
+        const interaction = createInteraction('guild-1')
+        interaction.member = { voice: { channel: null, channelId: null } }
+        interaction.followUp = jest
+            .fn()
+            .mockResolvedValue({ id: 'follow-1', channelId: 'channel-1' })
+        const client = createClient(async () => ({
+            track: { title: 'Song A', author: 'Artist A' },
+            searchResult: { playlist: null, tracks: [] },
+        }))
+
+        await playCommand.execute({ client, interaction } as any)
+        expect(client.player.play).not.toHaveBeenCalled()
+        const onJoin = requireVoiceChannelMock.mock.calls[0][1]?.onJoin
+        expect(onJoin).toBeDefined()
+
+        interaction.member.voice = {
+            channel: { id: 'voice-1' },
+            channelId: 'voice-1',
+        }
+        await onJoin?.()
+
+        expect(interaction.deferReply).not.toHaveBeenCalled()
+        expect(interaction.followUp).toHaveBeenCalledWith({
+            content: expect.stringContaining('<#voice-1>'),
+        })
+        expect(client.player.play).toHaveBeenCalledWith(
+            expect.anything(),
+            'test query',
+            expect.anything(),
+        )
     })
 
     it('handles play failures', async () => {
@@ -1030,6 +1125,28 @@ describe('play command: early reply and start failure (#2741)', () => {
         resolveGuildQueueMock.mockReturnValue({ queue: null })
         interactionReplyMock.mockResolvedValue(undefined)
         buildPlayResponseEmbedMock.mockReturnValue({ title: 'embed' })
+    })
+
+    // The reply doubles as the panel: once playerStart drew it there, the
+    // "now playing" reply must not paint over the live panel.
+    it('leaves the reply alone once the panel took it over', async () => {
+        const interaction = createInteraction('guild-1')
+        isNowPlayingPanelRenderedMock.mockReturnValue(true)
+        const client = createClient(
+            async (_channel: unknown, _query: unknown, opts: unknown) => {
+                await afterSearchOf(opts)(searchResult)
+                return { track, searchResult }
+            },
+        )
+
+        try {
+            await playCommand.execute({ client, interaction } as any)
+        } finally {
+            isNowPlayingPanelRenderedMock.mockReturnValue(false)
+        }
+
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+        expect(interaction.editReply).not.toHaveBeenCalled()
     })
 
     it('replies right after the search, before play() resolves', async () => {

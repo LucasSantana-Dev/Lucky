@@ -17,6 +17,8 @@ packages/*/pnpm-lock.yaml
 # dep-sweep policy (sensitive/always_hold lists) is repo-level config — committed.
 # release cadence docs live in docs/RELEASE_CADENCE.md. All other .claude/ state is local.
 !.claude/dep-sweep-config.json
+# Shared settings for cloud sessions: no AI attribution on commits or PRs.
+!.claude/settings.json
 # Project skills, so cloud sessions get them too (see .claude/skills/README.md).
 !.claude/skills/
 .serena/
@@ -131,6 +133,7 @@ graphify-out/
 # Deploy auto-rollback state (must survive `git clean -fd` between deploys)
 .deploy-last-good-sha
 .deploy-bot-deferred-since
+.deploy-bot-boundary-signaled
 
 # Feature specs are local AI/planning artifacts — kept untracked (mirrored under .claude/specs/).
 docs/specs/

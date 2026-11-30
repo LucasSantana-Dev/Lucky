@@ -37,8 +37,8 @@ piece. No rounded-rectangle cards with soft shadows.
 
 ## Surfaces
 
-| Surface                                             | Status                                                            |
-| --------------------------------------------------- | ----------------------------------------------------------------- |
-| Banners, social preview, og-image, avatar, app icon | built by `cat_cutout.py` and `banners.py`                         |
-| Weekly recap card (`packages/render`)               | to redraw in this language before 2026-10-11 18:00 UTC            |
-| Dashboard UI                                        | keeps its own palette until the owner decides (accent still pink) |
+| Surface                                             | Status                                                                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Banners, social preview, og-image, avatar, app icon | built by `cat_cutout.py` and `banners.py`                                                                                                        |
+| Weekly recap card (`packages/render`)               | to redraw in this language before 2026-10-11 18:00 UTC                                                                                           |
+| Site and dashboard UI                               | owner chose "player escuro" on 2026-11-29: dark violet-grey surfaces, Edo purple brand, no gradients or glow (`packages/frontend/src/index.css`) |

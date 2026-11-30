@@ -26,6 +26,11 @@ const YOUTUBE_THUMB_PATH = /^\/vi(?:_webp)?\/([\w-]{6,20})\/[^/]+$/
 const SPOTIFY_ALBUM_PATH =
     /^\/image\/ab67616d0000(?:b273|1e02|4851)([0-9a-f]{24})$/
 const SPOTIFY_FALLBACK_SIZES = ['1e02', '4851']
+// Spotify artist photos: ab676161 + size code (e5eb = 640px, 5174 = 320px,
+// f178 = 160px) + image id.
+const SPOTIFY_ARTIST_PATH =
+    /^\/image\/ab6761610000(?:e5eb|5174|f178)([0-9a-f]{24})$/
+const SPOTIFY_ARTIST_SIZES = ['5174', 'f178']
 
 // Stripped from card text: zero-width and bidi marks (200B-200F), bidi
 // embeddings/overrides (202A-202E), word joiner and invisible operators
@@ -90,14 +95,26 @@ export function resolveCoverUrl(raw: string | null | undefined): URL | null {
 
 /** URLs to try in order: smaller Spotify album sizes when the first is too big. */
 function coverCandidates(url: URL): URL[] {
-    const match =
-        url.hostname.replace(/\.$/, '') === 'i.scdn.co' &&
-        SPOTIFY_ALBUM_PATH.exec(url.pathname)
-    if (!match) return [url]
-    return SPOTIFY_FALLBACK_SIZES.map(
-        (size) =>
-            new URL(`https://i.scdn.co/image/ab67616d0000${size}${match[1]}`),
-    )
+    if (url.hostname.replace(/\.$/, '') !== 'i.scdn.co') return [url]
+    const album = SPOTIFY_ALBUM_PATH.exec(url.pathname)
+    if (album) {
+        return SPOTIFY_FALLBACK_SIZES.map(
+            (size) =>
+                new URL(
+                    `https://i.scdn.co/image/ab67616d0000${size}${album[1]}`,
+                ),
+        )
+    }
+    const artist = SPOTIFY_ARTIST_PATH.exec(url.pathname)
+    if (artist) {
+        return SPOTIFY_ARTIST_SIZES.map(
+            (size) =>
+                new URL(
+                    `https://i.scdn.co/image/ab6761610000${size}${artist[1]}`,
+                ),
+        )
+    }
+    return [url]
 }
 
 const JPEG_MAGIC = [0xff, 0xd8, 0xff]

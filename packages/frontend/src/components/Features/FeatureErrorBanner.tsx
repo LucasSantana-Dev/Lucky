@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { AlertTriangle } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import { api } from '@/services/api'
@@ -8,7 +9,11 @@ interface FeatureErrorBannerProps {
     retryLoad: () => void
 }
 
-export default function FeatureErrorBanner({ loadError, retryLoad }: FeatureErrorBannerProps) {
+export default function FeatureErrorBanner({
+    loadError,
+    retryLoad,
+}: FeatureErrorBannerProps) {
+    const { t } = useTranslation()
     return (
         <section className='rounded-xl border border-lucky-border bg-lucky-bg-secondary/80 p-4'>
             <div className='flex items-start gap-3'>
@@ -16,7 +21,7 @@ export default function FeatureErrorBanner({ loadError, retryLoad }: FeatureErro
                 <div className='space-y-3'>
                     <div>
                         <h2 className='type-body-sm font-semibold text-lucky-text-primary'>
-                            Unable to load feature data
+                            {t('ui.features.loadFailed')}
                         </h2>
                         <p className='text-sm text-lucky-text-secondary'>
                             {loadError.message}
@@ -24,14 +29,15 @@ export default function FeatureErrorBanner({ loadError, retryLoad }: FeatureErro
                     </div>
                     <div className='flex items-center gap-3'>
                         <Button size='sm' onClick={retryLoad}>
-                            Retry
+                            {t('common.retry')}
                         </Button>
-                        {(loadError.kind === 'auth' || loadError.kind === 'forbidden') && (
+                        {(loadError.kind === 'auth' ||
+                            loadError.kind === 'forbidden') && (
                             <a
                                 href={api.auth.getDiscordLoginUrl()}
                                 className='text-sm text-lucky-text-secondary hover:text-lucky-text-primary'
                             >
-                                Re-authenticate
+                                {t('ui.features.reauth')}
                             </a>
                         )}
                     </div>

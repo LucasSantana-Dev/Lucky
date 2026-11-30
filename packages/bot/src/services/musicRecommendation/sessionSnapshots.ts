@@ -1,4 +1,5 @@
 import type { GuildQueue, Track } from 'discord-player'
+import { isHeldForRestart } from '../musicManagement/restartDrain'
 import { QueryType } from 'discord-player'
 import type { User } from 'discord.js'
 import { randomUUID } from 'crypto'
@@ -11,6 +12,7 @@ import {
     warnLog,
 } from '@lucky/shared/utils'
 import type { Prisma } from '@lucky/shared/utils'
+import { getSongInfoMessage } from '../../handlers/player/nowPlayingDisplay'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { trackSource } from '../../utils/music/trackFields'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
@@ -45,6 +47,11 @@ export type SnapshotTrack = {
     positionMs?: number
     durationMs?: number
     paused?: boolean
+    // Current track only: where the now-playing panel lived, so a restart
+    // brings the panel back to the same chat and takes over the old message
+    // instead of leaving it frozen on the song from before the restart.
+    panelChannelId?: string
+    panelMessageId?: string
 }
 
 export type QueueSessionSnapshot = {
@@ -169,6 +176,22 @@ export function toSnapshotTrack(track: Track): SnapshotTrack {
     }
 }
 
+/** Where the now-playing panel is, for {@link SnapshotTrack.panelChannelId}. */
+function panelLocation(
+    queue: GuildQueue,
+): Pick<SnapshotTrack, 'panelChannelId' | 'panelMessageId'> {
+    const panel = getSongInfoMessage(queue.guild.id)
+    if (panel) {
+        return {
+            panelChannelId: panel.channelId,
+            panelMessageId: panel.messageId,
+        }
+    }
+    const channelId = (queue.metadata as { channel?: { id?: string } } | null)
+        ?.channel?.id
+    return channelId ? { panelChannelId: channelId } : {}
+}
+
 /** Position, length and paused state of the playing track, when the node knows them. */
 function playbackState(
     queue: GuildQueue,
@@ -184,9 +207,28 @@ function playbackState(
         state.durationMs = track.durationMS
     }
     if (typeof queue.node?.isPaused === 'function') {
-        state.paused = queue.node.isPaused()
+        // A session paused only to wait for a restart between songs must come
+        // back playing, not paused.
+        state.paused =
+            queue.node.isPaused() && !isHeldForRestart(queue.guild?.id ?? '')
     }
     return state
+}
+
+/**
+ * A restore looks a track up again by its URL, and the YouTube extractor can
+ * answer that lookup with an empty title and author when YouTube refuses the
+ * info request. The snapshot still has both, so fill them back in: an empty
+ * title broke /nowplaying (Discord rejects an empty embed title) and left a
+ * blank line in /queue.
+ */
+export function backfillTrackText(
+    track: Pick<Track, 'title' | 'author'>,
+    entry: Pick<SnapshotTrack, 'title' | 'author'>,
+): void {
+    if (!track.title?.trim() && entry.title?.trim()) track.title = entry.title
+    if (!track.author?.trim() && entry.author?.trim())
+        track.author = entry.author
 }
 
 function applySnapshotMetadata(
@@ -271,6 +313,7 @@ export class MusicSessionSnapshotService {
                 ? {
                       ...toSnapshotTrack(currentTrack as Track),
                       ...playbackState(queue, currentTrack as Track),
+                      ...panelLocation(queue),
                   }
                 : null
             const sessionSnapshotId = randomUUID()
@@ -687,6 +730,7 @@ export class MusicSessionSnapshotService {
                     }
                     const track = result.tracks[0]
                     if (!track) continue
+                    backfillTrackText(track as Track, entry)
 
                     applySnapshotMetadata(
                         track as Track,

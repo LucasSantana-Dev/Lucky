@@ -42,6 +42,7 @@ import {
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { buildOnboardingEmbed } from './onboardingEmbed'
 import { findOnboardingChannel } from './onboardingChannel'
+import { setupPendingPlayOnVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
 import { executeCommand, executeContextMenu } from './commandsHandler'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
 import {
@@ -75,7 +76,13 @@ import {
 import { handleForumThreadCreate } from './forumThreadHandler'
 import { startBatchJobWorker } from '../workers/batchJobWorker'
 import { handleFeedbackReportButton } from './feedbackButtonHandler'
+import { backfillHelpChannel } from '../services/supportInbox'
 import { FEEDBACK_REPORT_BUTTON_PREFIX } from '../services/feedbackService'
+import {
+    FEEDBACK_FIXED_BUTTON_PREFIX,
+    handleFeedbackFixedButton,
+    notifyFixedFeedbackAuthors,
+} from '../services/feedbackFixNotice'
 import {
     handleReminderStopButton,
     REMINDER_STOP_BUTTON_PREFIX,
@@ -88,6 +95,11 @@ import {
     handleRecapMixButton,
     RECAP_MIX_BUTTON_ID,
 } from '../functions/music/recapMixButton'
+import {
+    handleYearHowButton,
+    RECAP_YEAR_HOW_BUTTON_ID,
+    RECAP_YEAR_MIX_BUTTON_ID,
+} from '../services/recap/recapYear'
 
 function handleClientReady(client: Client): void {
     client.once('clientReady', () => {
@@ -98,6 +110,16 @@ function handleClientReady(client: Client): void {
         syncGuildsOnReady(client).catch((error) => {
             errorLog({
                 message: 'guildMembershipService: on-ready sync failed',
+                error,
+            })
+        })
+        // Help-channel messages posted while the bot was offline.
+        void backfillHelpChannel(client)
+        // Tells feedback authors who opted in that their report's fix shipped,
+        // once per report, on the first boot of the release carrying it.
+        notifyFixedFeedbackAuthors(client).catch((error) => {
+            errorLog({
+                message: 'feedback fix notice: on-ready run failed',
                 error,
             })
         })
@@ -192,6 +214,7 @@ function handleGuildCreate(client: Client): void {
                 guildId: guild.id,
                 guildName: guild.name,
                 memberCount: guild.memberCount,
+                preferredLocale: guild.preferredLocale,
                 totalGuilds,
             },
         })
@@ -478,11 +501,16 @@ function buttonFamily(id: string): string | null {
     if (id.startsWith(FEEDBACK_REPORT_BUTTON_PREFIX)) {
         return 'feedback_report_button'
     }
+    if (id.startsWith(FEEDBACK_FIXED_BUTTON_PREFIX)) {
+        return 'feedback_fixed_button'
+    }
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         return 'reminder_stop_button'
     }
     if (id === RECAP_OFF_BUTTON_ID) return 'recap_off_button'
     if (id === RECAP_MIX_BUTTON_ID) return 'recap_mix_button'
+    if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
+    if (id === RECAP_YEAR_HOW_BUTTON_ID) return 'recap_year_how_button'
     return 'reaction_role_button'
 }
 
@@ -582,6 +610,11 @@ async function routeButtonInteraction(
         await handleFeedbackReportButton(interaction)
         return
     }
+    // "Mark fixed" on a report in the private feedback channel.
+    if (id.startsWith(FEEDBACK_FIXED_BUTTON_PREFIX)) {
+        await handleFeedbackFixedButton(interaction)
+        return
+    }
     // "Stop this reminder" button on a recurring reminder (#2619).
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         await handleReminderStopButton(interaction)
@@ -595,6 +628,18 @@ async function routeButtonInteraction(
     // "Play this week's mix" button on every recap (#2739).
     if (id === RECAP_MIX_BUTTON_ID) {
         await handleRecapMixButton(interaction)
+        return
+    }
+    // "Play the year's mix" on the yearly retrospective.
+    if (id === RECAP_YEAR_MIX_BUTTON_ID) {
+        await handleRecapMixButton(interaction, 'year')
+        return
+    }
+    if (id === RECAP_YEAR_HOW_BUTTON_ID) {
+        await handleYearHowButton(
+            interaction,
+            await translatorForInteraction(interaction),
+        )
         return
     }
     return reactionRolesService.handleButtonInteraction(interaction)
@@ -669,18 +714,21 @@ function handleDebug(client: Client): void {
 function handleGuildDelete(client: Client): void {
     client.on(Events.GuildDelete, async (guild) => {
         const totalGuilds = client.guilds.cache.size
+        // available === false means a Discord outage, not a real leave:
+        // log it apart so leave counts in Sentry stay real.
+        const unavailable = guild.available === false
         infoLog({
-            message: 'Guild left',
+            message: unavailable ? 'Guild unavailable' : 'Guild left',
             data: {
                 guildId: guild.id,
                 guildName: guild.name,
                 memberCount: guild.memberCount,
+                preferredLocale: guild.preferredLocale,
                 totalGuilds,
             },
         })
-        // available === false means a Discord outage, not a real leave:
-        // keep metrics, DB state and in-memory caches untouched.
-        if (guild.available === false) return
+        // Keep metrics, DB state and in-memory caches untouched.
+        if (unavailable) return
         guildLeavesTotal.inc()
         await recordGuildLeave(guild.id, guild.name).catch((error) => {
             errorLog({
@@ -749,6 +797,7 @@ export default function handleEvents(client: Client) {
     handleWarn(client)
     handleDebug(client)
     handleGuildCreate(client)
+    setupPendingPlayOnVoiceJoin(client)
     handleGuildDelete(client)
     handleChannelDelete(client)
     handleForumThreadCreate(client)

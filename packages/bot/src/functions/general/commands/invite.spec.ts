@@ -1,5 +1,12 @@
 const infoLog = jest.fn()
 const errorLog = jest.fn()
+jest.mock('../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(async () =>
+        jest
+            .requireActual<typeof import('../../../i18n')>('../../../i18n')
+            .translatorFor('en'),
+    ),
+}))
 jest.mock('@lucky/shared/utils', () => ({
     infoLog,
     debugLog: jest.fn(),
@@ -7,6 +14,7 @@ jest.mock('@lucky/shared/utils', () => ({
 }))
 
 jest.mock('@lucky/shared/constants', () => ({
+    ...jest.requireActual<object>('@lucky/shared/constants'),
     BOT_INVITE_PERMISSIONS: '3197952',
     TOP_GG_VOTE_URL: 'https://top.gg/bot/962198089161134131/vote',
     COLOR: {

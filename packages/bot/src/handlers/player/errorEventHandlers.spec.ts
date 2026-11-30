@@ -75,6 +75,15 @@ jest.mock('../../services/musicManagement/replenishSuppressionStore', () => ({
         setReplenishSuppressedMock(...args),
 }))
 
+const recoverFromVoiceConnectTimeoutMock = jest.fn()
+
+jest.mock('./voiceConnectTimeout', () => ({
+    isVoiceConnectTimeout: (error: unknown) =>
+        error instanceof Error && error.name === 'AbortError',
+    recoverFromVoiceConnectTimeout: (...args: unknown[]) =>
+        recoverFromVoiceConnectTimeoutMock(...args),
+}))
+
 jest.mock('./streamRecovery', () => ({
     handleYouTubeParserError: jest.fn(),
     recoverFromStreamExtractionError: jest.fn(),
@@ -785,6 +794,28 @@ describe('errorEventHandlers', () => {
 
             expect(queue.emit).not.toHaveBeenCalled()
             expect(captureExceptionMock).toHaveBeenCalled()
+        })
+
+        it('reports a voice connect timeout and hands the queue to the recovery', () => {
+            const onError = setupQueueErrorHandler()
+            const queue = makeQueue()
+            const error = new Error('The operation was aborted')
+            error.name = 'AbortError'
+
+            onError(queue, error)
+
+            expect(captureExceptionMock).toHaveBeenCalled()
+            expect(recoverFromVoiceConnectTimeoutMock).toHaveBeenCalledWith(
+                queue,
+            )
+        })
+
+        it('does not run the voice connect recovery for other errors', () => {
+            const onError = setupQueueErrorHandler()
+
+            onError(makeQueue(), new Error('ECONNRESET'))
+
+            expect(recoverFromVoiceConnectTimeoutMock).not.toHaveBeenCalled()
         })
     })
 })

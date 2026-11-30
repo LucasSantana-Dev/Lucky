@@ -34,6 +34,10 @@ import {
     recoverFromStreamExtractionError,
 } from './streamRecovery'
 import { analyzeYouTubeError } from '../../services/musicManagement/youtubeErrorHandler'
+import {
+    isVoiceConnectTimeout,
+    recoverFromVoiceConnectTimeout,
+} from './voiceConnectTimeout'
 
 export type PlayerEvents = {
     events: {
@@ -66,6 +70,11 @@ export const setupErrorHandlers = (player: PlayerEvents): void => {
                     guildId: queue?.guild?.id ?? undefined,
                 },
             )
+
+            if (isVoiceConnectTimeout(error)) {
+                recoverFromVoiceConnectTimeout(queue)
+                return
+            }
 
             const isConnectionError =
                 details.errorMessage.includes('ECONNRESET') ||

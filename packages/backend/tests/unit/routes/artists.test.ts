@@ -28,6 +28,9 @@ jest.mock('@lucky/shared/utils', () => ({
     getPrismaClient: jest.fn(),
     searchSpotifyArtists: jest.fn(),
     getSpotifyRelatedArtists: jest.fn(),
+    pickArtistMatch: jest.requireActual<{ pickArtistMatch: unknown }>(
+        '@lucky/shared/utils',
+    ).pickArtistMatch,
 }))
 
 jest.mock('../../../src/services/SpotifyAuthService', () => ({
@@ -176,7 +179,11 @@ describe('Artists Routes', () => {
                 .spyOn(global, 'fetch')
                 .mockRejectedValueOnce(new Error('Network error'))
 
-            jest.mocked(searchSpotifyArtists).mockResolvedValue([mockArtist])
+            jest.mocked(searchSpotifyArtists).mockImplementation(
+                async (_t: string, query: string) => [
+                    { ...mockArtist, name: query },
+                ],
+            )
 
             setupArtistsRoutes(mockApp)
             const handler = getRouteHandler(jest.mocked(mockApp.get), 0)
@@ -269,7 +276,7 @@ describe('Artists Routes', () => {
             fetchSpy.mockRestore()
         })
 
-        test('should use updated fallback cache key (v2) for 150-artist set', async () => {
+        test('serves the popular fallback (cache key v3)', async () => {
             const req = createMockRequest({
                 user: { id: 'discord-123' },
             }) as any
@@ -282,7 +289,11 @@ describe('Artists Routes', () => {
                 .spyOn(global, 'fetch')
                 .mockRejectedValueOnce(new Error('Network error'))
 
-            jest.mocked(searchSpotifyArtists).mockResolvedValue([mockArtist])
+            jest.mocked(searchSpotifyArtists).mockImplementation(
+                async (_t: string, query: string) => [
+                    { ...mockArtist, name: query },
+                ],
+            )
 
             setupArtistsRoutes(mockApp)
             const handler = getRouteHandler(jest.mocked(mockApp.get), 0)
@@ -290,7 +301,7 @@ describe('Artists Routes', () => {
             const next = createMockNext()
             await handler(req, res, next)
 
-            // Verify fallback cache key is v2 (tests the constant change)
+            // The popular fallback answers when the user's Spotify fails
             expect(res.json).toHaveBeenCalledWith(
                 expect.objectContaining({
                     artists: expect.any(Array),
@@ -309,7 +320,11 @@ describe('Artists Routes', () => {
             }) as any
             const res = createMockResponse()
 
-            jest.mocked(searchSpotifyArtists).mockResolvedValue([mockArtist])
+            jest.mocked(searchSpotifyArtists).mockImplementation(
+                async (_t: string, query: string) => [
+                    { ...mockArtist, name: query },
+                ],
+            )
 
             setupArtistsRoutes(mockApp)
             const handler = getRouteHandler(jest.mocked(mockApp.get), 1)

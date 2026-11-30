@@ -63,6 +63,8 @@ The code is open source (ISC): a TypeScript monorepo with a React 19 dashboard.
 ### Weekly Recap
 - **Weekly post**: from the first play, Lucky posts a recap every Sunday of the week's top tracks and artists (weeks with fewer than five plays are skipped)
 - **Per-server**: each guild gets its own listening summary
+- **Week over week**: the recap compares the week with the one before (plays up or down, a new top artist, songs new to the top)
+- **Admin tools**: `/recap preview` shows the week so far privately, compared with the same days of last week; `/recap status` shows the channel, the next post and anything that would stop it
 - **On by default**: the recap starts in the text channel of the server's first play (`/play` or the onboarding **Start Listening** button), skipping channels Lucky cannot post in; `/recap channel #channel` moves it; the button on the recap or `/recap off` stops it, and a later `/play` does not turn it back on (requires Manage Guild)
 
 ### Engagement & Community
@@ -216,6 +218,7 @@ SENTRY_DSN=...
 | `/liked play` / `list` / `remove` | Play, see or edit your liked songs, in any server |
 | `/session` | Save/load playback sessions |
 | `/recap channel` / `/recap off` | Enable or disable the Sunday recap post (requires Manage Guild) |
+| `/recap preview` / `/recap status` | Privately preview this week's recap so far, or see where it posts and when it goes out next (requires Manage Guild) |
 
 ### Engagement
 | Command | Purpose |

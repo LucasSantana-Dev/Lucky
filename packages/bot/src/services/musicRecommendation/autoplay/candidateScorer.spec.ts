@@ -7,6 +7,7 @@ import {
 } from './candidateScorer'
 import { buildArtistFeedbackWeights, normalizeTrackKey } from './scoringUtils'
 import type { SessionMood } from './sessionMood'
+import { primaryArtistKey } from '../../../utils/music/trackNormalization'
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
@@ -1198,6 +1199,57 @@ describe('candidateScorer', () => {
             expect(weights.get('michaeljackson')).toBe(2)
             expect(weights.get('toto')).toBe(0.15)
             expect(weights.size).toBe(2)
+        })
+    })
+
+    describe('autoplay-only repeat penalty', () => {
+        const artist = 'Unasked Band'
+        const key = primaryArtistKey(artist)
+
+        function score(
+            picks?: Map<string, number>,
+            extra: Partial<
+                Parameters<typeof calculateRecommendationScore>[0]
+            > = {},
+        ) {
+            return calculateRecommendationScore({
+                candidate: createTrack({ author: artist }),
+                currentTrack: createTrack({ author: 'Now Playing Artist' }),
+                recentArtists: new Set(),
+                autoplayOnlyArtistPicks: picks,
+                ...extra,
+            })
+        }
+
+        it('lets autoplay return to an artist once for free', () => {
+            const once = score(new Map([[key, 1]]))
+            expect(once.score).toBe(score().score)
+            expect(once.signals).not.toContain('autoplay-only repeat')
+        })
+
+        it('costs more the more often autoplay alone picked the artist', () => {
+            const baseline = score().score
+            const twice = score(new Map([[key, 2]]))
+            const thrice = score(new Map([[key, 3]]))
+            expect(twice.score).toBeCloseTo(baseline - 0.25)
+            expect(thrice.score).toBeCloseTo(baseline - 0.5)
+            expect(thrice.signals).toContain('autoplay-only repeat')
+        })
+
+        it('caps the penalty so it never acts as a veto', () => {
+            const baseline = score().score
+            expect(score(new Map([[key, 20]])).score).toBeCloseTo(
+                baseline - 0.75,
+            )
+        })
+
+        it('spares an artist a listener marked as preferred', () => {
+            const preferred = new Set(['unaskedband'])
+            const result = score(new Map([[key, 3]]), {
+                preferredArtistKeys: preferred,
+            })
+            expect(result.signals).toContain('preferred artist')
+            expect(result.signals).not.toContain('autoplay-only repeat')
         })
     })
 

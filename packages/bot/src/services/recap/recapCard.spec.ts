@@ -16,6 +16,7 @@ jest.mock('@lucky/shared/services', () => ({
 }))
 
 import { buildRecapCardPayload, renderRecapCard } from './recapCard'
+import { recapIdentity } from './recapIdentity'
 
 const asFetch = (fn: AnyFn) => fn as unknown as typeof fetch
 
@@ -63,6 +64,21 @@ function coverFetch() {
 }
 
 describe('buildRecapCardPayload', () => {
+    it('ranks the card tracks with the bot identity so uploads add up', async () => {
+        const getCardTracks = jest.fn().mockResolvedValue(cardTracks)
+        await buildRecapCardPayload(recap, {
+            fetch: asFetch(coverFetch()),
+            getCardTracks,
+        })
+
+        expect(getCardTracks).toHaveBeenCalledWith(
+            'g-1',
+            new Date(recap.from),
+            new Date(recap.to),
+            recapIdentity,
+        )
+    })
+
     it('adds covers only where a safe thumbnail exists and sanitizes text', async () => {
         const payload = await buildRecapCardPayload(recap, {
             fetch: asFetch(coverFetch()),
@@ -320,8 +336,8 @@ describe('lucky-render contract (recap.schema.json)', () => {
             $defs: {},
         }
         expect(() => assertMatches({ plays: 4294967295 }, schema)).not.toThrow()
-        expect(() => assertMatches({ plays: 4294967296 }, schema)).toThrow()
-        expect(() => assertMatches({ plays: -1 }, schema)).toThrow()
+        expect(() => assertMatches({ plays: 4294967296 }, schema)).toThrow(/"ok": false/)
+        expect(() => assertMatches({ plays: -1 }, schema)).toThrow(/"ok": false/)
     })
 
     contract('the built payload matches the schema exactly', async () => {

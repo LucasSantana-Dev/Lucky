@@ -19,16 +19,19 @@ import { hasModuleAccess } from './lib/rbac'
 import type { AccessMode, ModuleKey } from './types'
 
 function PageLoader() {
+    const { t } = useTranslation()
     return (
         <div className='min-h-screen bg-lucky-bg-primary flex items-center justify-center'>
             <div
                 className='flex flex-col items-center gap-4'
                 role='status'
-                aria-label='Loading...'
+                aria-label={t('common.loading')}
                 aria-live='polite'
             >
                 <Loader2 className='w-10 h-10 text-primary animate-spin' />
-                <p className='text-lucky-text-secondary'>Loading...</p>
+                <p className='text-lucky-text-secondary'>
+                    {t('common.loading')}
+                </p>
             </div>
         </div>
     )
@@ -52,6 +55,7 @@ const ReactionRolesPage = lazy(() => import('./pages/ReactionRoles'))
 const GuildAutomationPage = lazy(() => import('./pages/GuildAutomation'))
 const LevelsPage = lazy(() => import('./pages/Levels'))
 const TrackHistoryPage = lazy(() => import('./pages/TrackHistory'))
+const ServerWeekPage = lazy(() => import('./pages/ServerWeek'))
 const LyricsPage = lazy(() => import('./pages/Lyrics'))
 const PreferredArtistsPage = lazy(() => import('./pages/PreferredArtists'))
 const TwitchNotificationsPage = lazy(
@@ -148,6 +152,7 @@ function guardedRoute(
 }
 
 const AUTHENTICATED_PATHS = [
+    '/overview',
     '/servers',
     '/features',
     '/admin',
@@ -166,6 +171,7 @@ const AUTHENTICATED_PATHS = [
     '/levels',
     '/music',
     '/music/history',
+    '/music/week',
     '/lyrics',
     '/music/artists',
     '/twitch',
@@ -177,8 +183,10 @@ const AUTHENTICATED_PATHS = [
 function AuthenticatedRoutes() {
     return (
         <Routes>
+            {/* The dashboard opens on the player, like a music web app. */}
+            <Route path='/' element={<Navigate to='/music' replace />} />
             <Route
-                path='/'
+                path='/overview'
                 element={guardedRoute('overview', <DashboardPage />)}
             />
             <Route path='/servers' element={<ServersPage />} />
@@ -243,6 +251,10 @@ function AuthenticatedRoutes() {
             <Route
                 path='/music'
                 element={guardedRoute('music', <MusicPage />)}
+            />
+            <Route
+                path='/music/week'
+                element={guardedRoute('music', <ServerWeekPage />)}
             />
             <Route
                 path='/music/history'

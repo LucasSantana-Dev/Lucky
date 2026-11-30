@@ -1,0 +1,137 @@
+import type { Readable } from 'node:stream'
+import { debugLog, infoLog } from '@lucky/shared/utils'
+import { isHost } from '../../utils/general/urlHost'
+import { streamViaYtDlp } from './ytdlpProcess'
+import { getSpotifySource, isNegativeEntry } from './spotifySourceCache'
+import { youtubeWatchUrl } from './youtubeSearchMatcher'
+
+/**
+ * Start the next track's yt-dlp before the current one ends (2026-11-29).
+ *
+ * yt-dlp takes 2.3 s (p50, 3.1 s p90, n=2691 plain attempts in 7 days) to
+ * start a stream, and the player only asks for the next stream once the
+ * current track has finished, so every song change was 2 to 3 s of silence.
+ * PREWARM_LEAD_MS before the end of the current track, the next track's
+ * yt-dlp is spawned and its stream kept; the bridge takes it when the player
+ * asks for that URL.
+ *
+ * A prewarmed stream nobody takes (a skip, a reorder, /stop) is dropped by
+ * ytdlpProcess itself: an unread stream is destroyed and its yt-dlp killed
+ * after YTDLP_UNREAD_STREAM_GRACE_MS (30 s). The entry here also expires
+ * sooner than that, so a stale stream is never handed out.
+ */
+export const PREWARM_LEAD_MS = 10_000
+/** Below the 30 s unread grace, so a taken stream is never already dead. */
+export const PREWARM_MAX_AGE_MS = 25_000
+
+type Entry = { url: string; at: number; stream: Promise<Readable> }
+
+const prewarmed = new Map<string, Entry>()
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+
+type PrewarmTrack = { url?: string; source?: string; durationMS?: number }
+type PrewarmQueue = {
+    guild: { id: string }
+    tracks: { at(index: number): PrewarmTrack | undefined }
+    deleted?: boolean
+}
+
+async function streamUrlFor(track: PrewarmTrack): Promise<string | null> {
+    const url = track.url
+    if (!url) return null
+    if (isHost(url, 'youtube.com', 'youtu.be')) return url
+    if (track.source === 'spotify' && isHost(url, 'open.spotify.com')) {
+        const cached = await getSpotifySource(url).catch(() => null)
+        if (cached && !isNegativeEntry(cached) && cached.source === 'youtube')
+            return youtubeWatchUrl(cached.id)
+    }
+    return null
+}
+
+async function prewarmNext(queue: PrewarmQueue): Promise<void> {
+    if (queue.deleted) return
+    const next = queue.tracks.at(0)
+    if (!next) return
+    const url = await streamUrlFor(next)
+    if (!url) return
+    const stream = streamViaYtDlp(url)
+    // A failed prewarm is not an error: the bridge resolves the track as
+    // usual. Handle the rejection so it never goes unhandled.
+    stream.catch(() => undefined)
+    prewarmed.set(queue.guild.id, { url, at: Date.now(), stream })
+    debugLog({
+        message: 'Prewarm: started the next track',
+        data: { guildId: queue.guild.id },
+    })
+}
+
+/**
+ * Called when a track starts: schedules the next track's prewarm for
+ * PREWARM_LEAD_MS before this one ends. A new start replaces the schedule.
+ */
+export function scheduleNextTrackPrewarm(
+    queue: PrewarmQueue,
+    current: PrewarmTrack,
+): void {
+    const guildId = queue.guild.id
+    cancelNextTrackPrewarm(guildId)
+    const duration = current.durationMS ?? 0
+    if (!(duration > PREWARM_LEAD_MS)) return
+    const timer = setTimeout(() => {
+        timers.delete(guildId)
+        void prewarmNext(queue).catch(() => undefined)
+    }, duration - PREWARM_LEAD_MS)
+    timer.unref?.()
+    timers.set(guildId, timer)
+}
+
+export function cancelNextTrackPrewarm(guildId: string): void {
+    const timer = timers.get(guildId)
+    if (timer) clearTimeout(timer)
+    timers.delete(guildId)
+}
+
+/**
+ * The prewarmed stream promise for `url`, taken once, or null. Synchronous on
+ * purpose: with nothing prewarmed, the caller gets streamViaYtDlp's own
+ * promise, so the race against SoundCloud runs exactly as before.
+ */
+export function takePrewarmedStream(
+    url: string,
+    now = Date.now(),
+): Promise<Readable> | null {
+    for (const [guildId, entry] of prewarmed) {
+        if (now - entry.at > PREWARM_MAX_AGE_MS) {
+            prewarmed.delete(guildId)
+            continue
+        }
+        if (entry.url !== url) continue
+        prewarmed.delete(guildId)
+        return entry.stream.then((stream) => {
+            if (stream.destroyed) throw new Error('prewarmed stream closed')
+            infoLog({
+                message: 'Prewarm: next track stream was ready',
+                data: { guildId, waitedMs: Date.now() - now },
+            })
+            return stream
+        })
+    }
+    return null
+}
+
+/**
+ * yt-dlp for `url`, using the prewarmed stream when there is one. A prewarm
+ * that failed or closed falls back to a fresh yt-dlp.
+ */
+export function streamViaYtDlpPrewarmed(url: string): Promise<Readable> {
+    const taken = takePrewarmedStream(url)
+    if (!taken) return streamViaYtDlp(url)
+    return taken.catch(() => streamViaYtDlp(url))
+}
+
+/** Test seam. */
+export function resetPrewarmForTests(): void {
+    for (const timer of timers.values()) clearTimeout(timer)
+    timers.clear()
+    prewarmed.clear()
+}

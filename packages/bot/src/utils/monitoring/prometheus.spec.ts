@@ -22,6 +22,12 @@ import {
     commandEventsDroppedTotal,
     playStageSeconds,
 } from './prometheus'
+import {
+    HOLD_GRACE_MS,
+    holdAtTrackStart,
+    requestRestartAtBoundary,
+    resetRestartDrainForTests,
+} from '../../services/musicManagement/restartDrain'
 
 describe('prometheus registry', () => {
     beforeEach(() => {
@@ -158,6 +164,7 @@ describe('prometheus registry', () => {
 
     describe('lucky_bot_active_listener_sessions (#2872)', () => {
         type FakeQueue = {
+            guild?: { id: string }
             currentTrack: unknown
             node: { isPlaying: () => boolean; isPaused: () => boolean }
             channel: {
@@ -218,6 +225,39 @@ describe('prometheus registry', () => {
                 queue({ members: null }),
             ])
             expect(value(await renderMetrics())).toBe('0')
+        })
+
+        describe('restart between songs', () => {
+            const pausable = () => ({
+                node: { pause: () => true, resume: () => true },
+            })
+            afterEach(() => resetRestartDrainForTests())
+
+            it('does not count a session held at a track boundary', async () => {
+                withQueues([
+                    { ...queue({ members: [false] }), guild: { id: 'held' } },
+                    { ...queue({ members: [false] }), guild: { id: 'live' } },
+                ])
+                requestRestartAtBoundary()
+                holdAtTrackStart('held', pausable())
+
+                expect(value(await renderMetrics())).toBe('1')
+            })
+
+            it('reports 0 once the hold grace is over, even mid-song', async () => {
+                withQueues([
+                    { ...queue({ members: [false] }), guild: { id: 'live' } },
+                ])
+                requestRestartAtBoundary(Date.now() - HOLD_GRACE_MS)
+
+                expect(value(await renderMetrics())).toBe('0')
+            })
+
+            it('exposes the support gauge the deploy checks before signaling', async () => {
+                expect(await renderMetrics()).toMatch(
+                    /^lucky_bot_restart_drain_supported(?:\{[^}]*\})?\s+1$/m,
+                )
+            })
         })
 
         it('reports 0 before the client is stored', async () => {

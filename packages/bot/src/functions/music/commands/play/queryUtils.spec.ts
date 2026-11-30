@@ -469,7 +469,11 @@ describe('executePlayAtTop — fallback chain', () => {
             guildId: 'guild-1',
             user: { id: 'user-1' },
             member: { voice: { channel: { id: 'vc-1' } } },
-            options: { getString: jest.fn(() => query) },
+            options: {
+                getString: jest.fn((name: string) =>
+                    name === 'query' ? query : null,
+                ),
+            },
             deferReply: jest.fn(),
             reply: jest.fn(),
         } as unknown as Parameters<typeof executePlayAtTop>[0]['interaction']
@@ -494,6 +498,33 @@ describe('executePlayAtTop — fallback chain', () => {
         interactionReplyMock.mockResolvedValue(undefined)
         createUserFriendlyErrorMock.mockReturnValue('friendly error')
         createErrorEmbedMock.mockReturnValue({ title: 'error' })
+    })
+
+    it('searches the provider picked on /play now:true', async () => {
+        const play = jest.fn(() => Promise.resolve({ track: fakeTrack }))
+        const interaction = makeInteraction()
+        ;(interaction.options.getString as jest.Mock).mockImplementation(
+            (name: string) =>
+                name === 'query'
+                    ? 'test song'
+                    : name === 'provider'
+                      ? 'soundcloud'
+                      : null,
+        )
+
+        await executePlayAtTop({
+            client: makeClient(play),
+            interaction,
+            skipCurrent: true,
+            commandName: 'play',
+        })
+
+        expect(play).toHaveBeenCalledWith(
+            expect.anything(),
+            'test song',
+            expect.objectContaining({ searchEngine: 'soundcloudSearch' }),
+        )
+        expect(fakeQueue.node.skip).toHaveBeenCalled()
     })
 
     it('falls back to YouTube when Spotify search throws', async () => {
@@ -905,8 +936,10 @@ describe('executePlayAtTop: playlist analytics flag (#2811)', () => {
                 user: { id: 'user-1' },
                 member: { voice: { channel: { id: 'vc-1' } } },
                 options: {
-                    getString: jest.fn(
-                        () => 'https://open.spotify.com/playlist/abc',
+                    getString: jest.fn((name: string) =>
+                        name === 'query'
+                            ? 'https://open.spotify.com/playlist/abc'
+                            : null,
                     ),
                 },
                 deferReply: jest.fn(),

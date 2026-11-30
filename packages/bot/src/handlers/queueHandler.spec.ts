@@ -120,14 +120,12 @@ describe('queueHandler', () => {
             const interaction = createMockInteraction({ guild: null } as never)
             const client = createMockClient()
 
-            try {
-                await createQueue({ client, interaction })
-            } catch (error: any) {
-                expect(error.name).toBe('ValidationError')
-                expect(error.details).toBeDefined()
-                expect(error.details.userId).toBe('user-1')
-                expect(error.details.channelId).toBe('channel-1')
-            }
+            await expect(
+                createQueue({ client, interaction }),
+            ).rejects.toMatchObject({
+                name: 'ValidationError',
+                details: { userId: 'user-1', channelId: 'channel-1' },
+            })
         })
 
         it('should handle interaction without user', async () => {
@@ -137,11 +135,13 @@ describe('queueHandler', () => {
             } as never)
             const client = createMockClient()
 
-            try {
-                await createQueue({ client, interaction })
-            } catch (error: any) {
-                expect(error.details.userId).toBeUndefined()
-            }
+            const error = await createQueue({ client, interaction }).catch(
+                (e: unknown) => e,
+            )
+            expect(error).toMatchObject({ name: 'ValidationError' })
+            expect(
+                (error as { details: { userId?: string } }).details.userId,
+            ).toBeUndefined()
         })
 
         it('should handle interaction without channel', async () => {
@@ -151,11 +151,14 @@ describe('queueHandler', () => {
             } as never)
             const client = createMockClient()
 
-            try {
-                await createQueue({ client, interaction })
-            } catch (error: any) {
-                expect(error.details.channelId).toBeUndefined()
-            }
+            const error = await createQueue({ client, interaction }).catch(
+                (e: unknown) => e,
+            )
+            expect(error).toMatchObject({ name: 'ValidationError' })
+            expect(
+                (error as { details: { channelId?: string } }).details
+                    .channelId,
+            ).toBeUndefined()
         })
     })
 
@@ -227,30 +230,27 @@ describe('queueHandler', () => {
             const interaction = createMockInteraction({ guild: null } as never)
             const client = createMockClient()
 
-            try {
-                await createQueue({ client, interaction })
-                expect(true).toBe(false)
-            } catch (error: any) {
-                expect(error).toBeInstanceOf(Error)
-                expect(error.name).toBe('ValidationError')
-                expect(error.message).toBe('Guild not found in interaction')
-                expect(error.details).toEqual({
-                    userId: 'user-1',
-                    channelId: 'channel-1',
-                })
-            }
+            const error = await createQueue({ client, interaction }).catch(
+                (e: unknown) => e,
+            )
+            expect(error).toBeInstanceOf(Error)
+            expect(error).toMatchObject({
+                name: 'ValidationError',
+                message: 'Guild not found in interaction',
+                details: { userId: 'user-1', channelId: 'channel-1' },
+            })
         })
 
         it('should work without details', async () => {
             const interaction = createMockInteraction({ guild: null } as never)
             const client = createMockClient()
 
-            try {
-                await createQueue({ client, interaction })
-            } catch (error: any) {
-                expect(error.name).toBe('ValidationError')
-                expect(error.details).toBeDefined()
-            }
+            await expect(
+                createQueue({ client, interaction }),
+            ).rejects.toMatchObject({
+                name: 'ValidationError',
+                details: expect.any(Object),
+            })
         })
     })
 })

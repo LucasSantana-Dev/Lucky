@@ -154,6 +154,7 @@ export async function collectRecommendationCandidates(
                 artistFrequency: ctx.artistFrequency,
                 recentArtistIndices: ctx.recentArtistIndices,
                 seedArtistStreak: ctx.seedArtistStreak,
+                autoplayOnlyArtistPicks: ctx.autoplayOnlyArtistPicks,
                 implicitDislikeKeys: ctx.implicitDislikeKeys,
                 implicitLikeKeys: ctx.implicitLikeKeys,
                 dislikedWeights: ctx.dislikedWeights,

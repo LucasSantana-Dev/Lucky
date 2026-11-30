@@ -7,6 +7,8 @@ describe('runWithLogContext', () => {
     })
 
     it('provides context within the run callback', () => {
+        // the assertions live in the callback: prove it ran
+        expect.assertions(2)
         runWithLogContext({ correlationId: 'abc', guildId: 'g1' }, () => {
             const ctx = getLogContext()
             expect(ctx?.correlationId).toBe('abc')

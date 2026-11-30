@@ -6,6 +6,8 @@ import type { RecapPayload } from '@lucky/shared/services'
 
 const FIELD_LIMIT = 1024
 const LINE_LIMIT = 90
+/** Mirrors RECAP_MIN_PLAYS, kept here so the embed does not import the scheduler. */
+const QUIET_WEEK_PLAYS = 5
 
 function clip(text: string, max: number): string {
     return text.length > max ? `${text.slice(0, max - 1)}…` : text
@@ -36,6 +38,74 @@ function rankedLines(items: Array<{ label: string; plays: number }>): string {
     return clip(text, FIELD_LIMIT)
 }
 
+function sameName(a: string, b: string): boolean {
+    return a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+
+function shortName(text: string): string {
+    return clip(escapeMarkdown(oneLine(text)), LINE_LIMIT)
+}
+
+/**
+ * How this week did against the one before: plays up or down, whether the
+ * top artist changed, and how many top songs are new. Empty when there is
+ * nothing to compare with. Names come through the same identity as the top
+ * lists, so a re-upload of last week's song does not count as new.
+ */
+export function compareLines(
+    recap: RecapPayload,
+    previous: RecapPayload,
+    t: TFunction,
+): string[] {
+    // A percentage over a near-silent week reads as noise ("+900%"): below
+    // the recap's own minimum (RECAP_MIN_PLAYS) it is a return, not growth.
+    if (previous.plays < QUIET_WEEK_PLAYS) return [t('music.recap.compareBack')]
+    const lines: string[] = []
+    const change = Math.round(
+        ((recap.plays - previous.plays) / previous.plays) * 100,
+    )
+    const counts = { previous: previous.plays, plays: recap.plays }
+    if (change > 0) {
+        lines.push(t('music.recap.compareUp', { percent: change, ...counts }))
+    } else if (change < 0) {
+        lines.push(
+            t('music.recap.compareDown', { percent: -change, ...counts }),
+        )
+    } else {
+        lines.push(t('music.recap.compareSame', counts))
+    }
+
+    const top = recap.topArtists[0]
+    const before = previous.topArtists[0]
+    if (top && before) {
+        lines.push(
+            sameName(top.name, before.name)
+                ? t('music.recap.compareArtistStays', {
+                      artist: shortName(top.name),
+                  })
+                : t('music.recap.compareArtistNew', {
+                      artist: shortName(top.name),
+                      previous: shortName(before.name),
+                  }),
+        )
+    }
+
+    if (previous.topTracks.length > 0) {
+        const fresh = recap.topTracks.filter(
+            (track) =>
+                !previous.topTracks.some(
+                    (old) =>
+                        sameName(old.title, track.title) &&
+                        sameName(old.author, track.author),
+                ),
+        ).length
+        if (fresh > 0) {
+            lines.push(t('music.recap.compareNewTracks', { count: fresh }))
+        }
+    }
+    return lines
+}
+
 /**
  * The text recap (#2678). It is also the permanent fallback for the
  * `lucky-render` card, so it shows everything the card will. Names tracks and
@@ -44,6 +114,8 @@ function rankedLines(items: Array<{ label: string; plays: number }>): string {
 export function buildRecapEmbed(
     recap: RecapPayload,
     t: TFunction,
+    /** The week before, for the comparison field; left out, no comparison. */
+    previous?: RecapPayload,
 ): EmbedBuilder {
     const autoplayPercent =
         recap.plays > 0
@@ -70,6 +142,14 @@ export function buildRecapEmbed(
             inline: true,
         },
     ]
+    const comparison = previous ? compareLines(recap, previous, t) : []
+    if (comparison.length > 0) {
+        fields.push({
+            name: t('music.recap.compareName'),
+            value: clip(comparison.join('\n'), FIELD_LIMIT),
+            inline: false,
+        })
+    }
     if (recap.topTracks.length > 0) {
         fields.push({
             name: t('music.recap.topTracksName'),

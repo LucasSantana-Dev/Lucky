@@ -61,7 +61,16 @@ jest.mock('./lastfmScrobbler', () => ({
 
 import type { Track, GuildQueue } from 'discord-player'
 import type { TextChannel, Guild, Message, EmbedBuilder } from 'discord.js'
-import { sendNowPlayingEmbed, cleanupGuildState } from './nowPlayingDisplay'
+import {
+    sendNowPlayingEmbed,
+    cleanupGuildState,
+    moveNowPlayingPanel,
+    getSongInfoMessage,
+    notePanelChannelMessage,
+    refreshNowPlayingPanel,
+    registerNowPlayingMessage,
+    repostNowPlayingPanel,
+} from './nowPlayingDisplay'
 import { translatorFor } from '../../i18n'
 import { MUSIC_ACTION_STYLE } from '../../utils/music/musicActionStyle'
 
@@ -80,7 +89,7 @@ describe('nowPlayingDisplay', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         mockTranslatorForInteraction.mockResolvedValue(translatorFor('en'))
-        mockCreateNowPlayingButtons.mockReturnValue('compact-row')
+        mockCreateNowPlayingButtons.mockReturnValue(['panel-row'])
         mockGetAutoplayCount.mockResolvedValue(3)
         mockGetAcceptanceRates.mockResolvedValue([])
 
@@ -115,13 +124,16 @@ describe('nowPlayingDisplay', () => {
                 channel: mockChannel as TextChannel,
             },
             currentTrack: mockTrack as Track,
+            node: { isPaused: () => false } as never,
+            tracks: { toArray: () => [], size: 0 } as never,
+            repeatMode: 0,
         }
 
         ;(mockChannel.send as jest.Mock).mockResolvedValue(mockMessage)
     })
 
     describe('compact layout', () => {
-        it('renders the track on one line, colored as now playing', async () => {
+        it('shows the track with its cover and what comes next', async () => {
             await sendNowPlayingEmbed(
                 mockQueue as GuildQueue,
                 mockTrack as Track,
@@ -129,13 +141,60 @@ describe('nowPlayingDisplay', () => {
             )
 
             const embed = sentPayload().embeds[0].data
+            expect(embed.author?.name).toBe('▶️ Now playing')
             expect(embed.description).toBe(
-                '▶️ Now playing [**Test Track**](https://example.com/track) · Test Artist (3:30)',
+                '[**Test Track**](https://example.com/track) · Test Artist (3:30)\n\n⏭️ Nothing queued. Use /play to add songs.',
             )
             expect(embed.color).toBe(MUSIC_ACTION_STYLE.nowPlaying.color)
-            expect(embed.thumbnail).toBeUndefined()
+            expect(embed.thumbnail?.url).toBe('https://example.com/thumb.png')
             expect(embed.fields).toBeUndefined()
-            expect(embed.timestamp).toBeUndefined()
+        })
+
+        it('names the next track and how many follow it', async () => {
+            ;(mockQueue as { tracks: unknown }).tracks = {
+                toArray: () => [
+                    { title: 'Next [Song]' },
+                    { title: 'Later' },
+                    { title: 'Last' },
+                ],
+                size: 3,
+            }
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            expect(sentPayload().embeds[0].data.description).toContain(
+                '⏭️ Up next: Next \\[Song\\] (+2 in queue)',
+            )
+        })
+
+        it('says autoplay picks the next one when the queue is empty', async () => {
+            ;(mockQueue as { repeatMode: number }).repeatMode = 3
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            expect(sentPayload().embeds[0].data.description).toContain(
+                'Up next: autoplay picks something similar',
+            )
+        })
+
+        it('heads the card with Paused while paused', async () => {
+            ;(mockQueue as { node: unknown }).node = { isPaused: () => true }
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            expect(sentPayload().embeds[0].data.author?.name).toBe('⏸️ Paused')
         })
 
         it('resolves the guild language from the queue guild', async () => {
@@ -151,7 +210,7 @@ describe('nowPlayingDisplay', () => {
             })
         })
 
-        it('sends a single compact button row with the localized More label', async () => {
+        it('sends the panel rows with localized labels', async () => {
             await sendNowPlayingEmbed(
                 mockQueue as GuildQueue,
                 mockTrack as Track,
@@ -160,9 +219,13 @@ describe('nowPlayingDisplay', () => {
 
             expect(mockCreateNowPlayingButtons).toHaveBeenCalledWith(
                 mockQueue,
-                'More',
+                expect.objectContaining({
+                    pause: 'Pause',
+                    skip: 'Skip',
+                    loop: expect.objectContaining({ off: 'Repeat' }),
+                }),
             )
-            expect(sentPayload().components).toEqual(['compact-row'])
+            expect(sentPayload().components).toEqual(['panel-row'])
         })
 
         it('puts the requester in the footer of a requested track', async () => {
@@ -259,8 +322,8 @@ describe('nowPlayingDisplay', () => {
                 false,
             )
 
-            expect(sentPayload().embeds[0].data.description).toBe(
-                '▶️ Now playing [**Unknown track**](https://example.com/track) · Unknown artist',
+            expect(sentPayload().embeds[0].data.description).toContain(
+                '[**Unknown track**](https://example.com/track) · Unknown artist',
             )
         })
     })
@@ -334,7 +397,7 @@ describe('nowPlayingDisplay', () => {
             )
 
             expect(reused.edit).toHaveBeenCalledWith(
-                expect.objectContaining({ components: ['compact-row'] }),
+                expect.objectContaining({ components: ['panel-row'] }),
             )
             // Listeners' votes go too, not only the bot's.
             expect(wholeRemove).toHaveBeenCalledTimes(1)
@@ -651,10 +714,9 @@ describe('nowPlayingDisplay', () => {
 
             await playTwice(previous, fresh)
 
-            // Buttons come off the old copy; it is never deleted.
-            expect(previous.edit).toHaveBeenCalledTimes(1)
-            expect(previous.edit).toHaveBeenCalledWith({ components: [] })
-            expect(previous.delete).not.toHaveBeenCalled()
+            // The old copy goes, so the chat keeps a single panel.
+            expect(previous.delete).toHaveBeenCalledTimes(1)
+            expect(previous.edit).not.toHaveBeenCalled()
             expect(mockChannel.send).toHaveBeenCalledTimes(2)
             expect(mockChannel.messages?.fetch).toHaveBeenCalledWith({
                 after: 'previous-message',
@@ -673,15 +735,27 @@ describe('nowPlayingDisplay', () => {
                 expect.objectContaining({ components: [] }),
             )
             expect(previous.edit).toHaveBeenCalledWith(
-                expect.objectContaining({ components: ['compact-row'] }),
+                expect.objectContaining({ components: ['panel-row'] }),
             )
             expect(previous.delete).not.toHaveBeenCalled()
             expect(mockChannel.send).toHaveBeenCalledTimes(1)
         })
 
+        it('takes the buttons off the old copy when it cannot be deleted', async () => {
+            mockGuild.id = 'guild-delete-fails'
+            const { previous, fresh } = setup(5)
+            previous.delete.mockRejectedValue(new Error('Unknown Message'))
+
+            await playTwice(previous, fresh)
+
+            expect(previous.edit).toHaveBeenCalledWith({ components: [] })
+            expect(mockChannel.send).toHaveBeenCalledTimes(2)
+        })
+
         it('updates in place, without a second copy, when the buttons cannot be removed', async () => {
             mockGuild.id = 'guild-strip-fails'
             const { previous, fresh } = setup(5)
+            previous.delete.mockRejectedValue(new Error('Missing Access'))
             previous.edit.mockImplementation(async (payload: unknown) => {
                 if ((payload as { embeds?: unknown }).embeds) return undefined
                 throw new Error('Missing Access')
@@ -691,7 +765,7 @@ describe('nowPlayingDisplay', () => {
 
             expect(previous.edit).toHaveBeenCalledWith({ components: [] })
             expect(previous.edit).toHaveBeenCalledWith(
-                expect.objectContaining({ components: ['compact-row'] }),
+                expect.objectContaining({ components: ['panel-row'] }),
             )
             expect(mockChannel.send).toHaveBeenCalledTimes(1)
         })
@@ -721,7 +795,148 @@ describe('nowPlayingDisplay', () => {
             ])
 
             // The second send sees the replacement, not the old message.
-            expect(previous.edit).toHaveBeenCalledTimes(1)
+            expect(previous.delete).toHaveBeenCalledTimes(1)
+        })
+    })
+
+    describe('keeping the panel current during a song', () => {
+        const panelSetup = (guildId: string, newerCount = 0) => {
+            mockGuild.id = guildId
+            const panel = {
+                id: `${guildId}-panel`,
+                edit: jest.fn().mockResolvedValue(undefined),
+                react: jest.fn().mockResolvedValue(undefined),
+                delete: jest.fn().mockResolvedValue(undefined),
+            }
+            const fresh = {
+                id: `${guildId}-fresh`,
+                edit: jest.fn().mockResolvedValue(undefined),
+                react: jest.fn().mockResolvedValue(undefined),
+            }
+            const newer = new Map(
+                Array.from({ length: newerCount }, (_, i) => [`m${i}`, {}]),
+            )
+            ;(mockChannel.messages as unknown) = {
+                fetch: jest.fn(async (arg: unknown) => {
+                    if (typeof arg !== 'string') return newer
+                    return arg === fresh.id ? fresh : panel
+                }),
+            }
+            ;(mockChannel.send as jest.Mock)
+                .mockResolvedValueOnce(panel)
+                .mockResolvedValueOnce(fresh)
+            return { panel, fresh }
+        }
+
+        afterEach(() => jest.useRealTimers())
+
+        it('redraws the panel in place, e.g. after a pause', async () => {
+            const { panel } = panelSetup('guild-refresh')
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+            ;(mockQueue as { node: unknown }).node = { isPaused: () => true }
+
+            await expect(
+                refreshNowPlayingPanel(mockQueue as GuildQueue),
+            ).resolves.toBe(true)
+
+            const payload = panel.edit.mock.calls[0][0] as SentPayload
+            expect(payload.embeds[0].data.author?.name).toBe('⏸️ Paused')
+            expect(payload.components).toEqual(['panel-row'])
+            expect(mockChannel.send).toHaveBeenCalledTimes(1)
+        })
+
+        it('leaves a bare /play reply to the track start', async () => {
+            mockGuild.id = 'guild-bare'
+            registerNowPlayingMessage('guild-bare', 'reply', 'channel-456')
+
+            await expect(
+                refreshNowPlayingPanel(mockQueue as GuildQueue),
+            ).resolves.toBe(false)
+            expect(mockChannel.send).not.toHaveBeenCalled()
+        })
+
+        it('brings the panel back down once chat buries it mid-song', async () => {
+            jest.useFakeTimers()
+            const { panel, fresh } = panelSetup('guild-chatty', 5)
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            for (let i = 0; i < 5; i++) {
+                notePanelChannelMessage(
+                    {
+                        id: `chat-${i}`,
+                        guildId: 'guild-chatty',
+                        channelId: 'channel-456',
+                    },
+                    () => mockQueue as GuildQueue,
+                )
+            }
+            expect(mockChannel.send).toHaveBeenCalledTimes(1)
+
+            await jest.advanceTimersByTimeAsync(20_000)
+
+            expect(mockChannel.send).toHaveBeenCalledTimes(2)
+            expect(panel.delete).toHaveBeenCalledTimes(1)
+            expect(getSongInfoMessage('guild-chatty')?.messageId).toBe(fresh.id)
+        })
+
+        it('ignores chat in other channels and a few stray messages', async () => {
+            jest.useFakeTimers()
+            panelSetup('guild-quiet', 5)
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            for (let i = 0; i < 10; i++) {
+                notePanelChannelMessage(
+                    {
+                        id: `other-${i}`,
+                        guildId: 'guild-quiet',
+                        channelId: 'another-channel',
+                    },
+                    () => mockQueue as GuildQueue,
+                )
+            }
+            for (let i = 0; i < 4; i++) {
+                notePanelChannelMessage(
+                    {
+                        id: `chat-${i}`,
+                        guildId: 'guild-quiet',
+                        channelId: 'channel-456',
+                    },
+                    () => mockQueue as GuildQueue,
+                )
+            }
+            await jest.advanceTimersByTimeAsync(60_000)
+
+            expect(mockChannel.send).toHaveBeenCalledTimes(1)
+        })
+
+        it('does not repost when the track changed meanwhile', async () => {
+            panelSetup('guild-moved-on', 5)
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+            ;(mockQueue as { currentTrack: unknown }).currentTrack = {
+                ...mockTrack,
+                url: 'https://example.com/next',
+            }
+
+            await expect(
+                repostNowPlayingPanel(mockQueue as GuildQueue),
+            ).resolves.toBe(false)
+            expect(mockChannel.send).toHaveBeenCalledTimes(1)
         })
     })
 
@@ -845,6 +1060,184 @@ describe('nowPlayingDisplay', () => {
                     false,
                 ),
             ).rejects.toThrow('boom')
+        })
+    })
+
+    describe('moveNowPlayingPanel (/control)', () => {
+        const otherChannel = (send: jest.Mock) =>
+            ({ id: 'channel-other', send }) as unknown as TextChannel
+
+        it('strips the old panel and posts a new one in the asked channel', async () => {
+            mockGuild.id = 'guild-move'
+            const old = {
+                id: 'old-panel',
+                edit: jest.fn().mockResolvedValue(undefined),
+                react: jest.fn().mockResolvedValue(undefined),
+            }
+            ;(mockChannel.messages as unknown) = {
+                fetch: jest.fn().mockResolvedValue(old),
+            }
+            ;(mockChannel.send as jest.Mock).mockResolvedValueOnce(old)
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+            const fresh = {
+                id: 'fresh-panel',
+                react: jest.fn().mockResolvedValue(undefined),
+            }
+            const target = otherChannel(jest.fn().mockResolvedValue(fresh))
+
+            await expect(
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
+            ).resolves.toBe('posted')
+
+            expect(old.edit).toHaveBeenCalledWith({ components: [] })
+            expect(target.send).toHaveBeenCalledWith(
+                expect.objectContaining({ components: ['panel-row'] }),
+            )
+            expect(getSongInfoMessage('guild-move')).toEqual(
+                expect.objectContaining({
+                    messageId: 'fresh-panel',
+                    channelId: 'channel-other',
+                }),
+            )
+            // Later tracks update the panel in the new channel.
+            expect(
+                (mockQueue.metadata as { channel: TextChannel }).channel,
+            ).toBe(target)
+        })
+
+        it('reports no access without a DM when it cannot post there', async () => {
+            mockGuild.id = 'guild-move-denied'
+            const dm = jest.fn().mockResolvedValue(undefined)
+            ;(mockQueue.metadata as { requestedBy?: unknown }).requestedBy = {
+                send: dm,
+            }
+            const target = otherChannel(
+                jest.fn().mockRejectedValue(
+                    Object.assign(new Error('Missing Access'), {
+                        code: 50001,
+                    }),
+                ),
+            )
+
+            await expect(
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
+            ).resolves.toBe('no_access')
+            expect(dm).not.toHaveBeenCalled()
+        })
+
+        it('keeps the old panel and channel when the new post fails', async () => {
+            mockGuild.id = 'guild-move-keep'
+            const old = {
+                id: 'kept-panel',
+                edit: jest.fn().mockResolvedValue(undefined),
+                react: jest.fn().mockResolvedValue(undefined),
+            }
+            ;(mockChannel.send as jest.Mock).mockResolvedValueOnce(old)
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+            const target = otherChannel(
+                jest.fn().mockRejectedValue(
+                    Object.assign(new Error('Missing Access'), {
+                        code: 50001,
+                    }),
+                ),
+            )
+
+            await expect(
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
+            ).resolves.toBe('no_access')
+
+            expect(old.edit).not.toHaveBeenCalled()
+            expect(getSongInfoMessage('guild-move-keep')).toEqual(
+                expect.objectContaining({
+                    messageId: 'kept-panel',
+                    channelId: 'channel-456',
+                }),
+            )
+            expect(
+                (mockQueue.metadata as { channel: TextChannel }).channel,
+            ).toBe(mockChannel)
+        })
+
+        it('reads the autoplay flag from the track it renders', async () => {
+            mockGuild.id = 'guild-move-flag'
+            const isAutoplay = jest.fn(() => true)
+            const target = otherChannel(
+                jest.fn().mockResolvedValue({
+                    id: 'flag-panel',
+                    react: jest.fn().mockResolvedValue(undefined),
+                }),
+            )
+
+            await moveNowPlayingPanel(
+                mockQueue as GuildQueue,
+                target,
+                isAutoplay,
+            )
+
+            expect(isAutoplay).toHaveBeenCalledWith(mockTrack)
+        })
+
+        it('tries again in a channel that failed before, because it was asked for', async () => {
+            mockGuild.id = 'guild-move-retry'
+            const send = jest
+                .fn()
+                .mockRejectedValueOnce(
+                    Object.assign(new Error('Missing Access'), { code: 50013 }),
+                )
+                .mockResolvedValueOnce({
+                    id: 'after-fix',
+                    react: jest.fn().mockResolvedValue(undefined),
+                })
+            const target = otherChannel(send)
+
+            await moveNowPlayingPanel(
+                mockQueue as GuildQueue,
+                target,
+                () => false,
+            )
+            await expect(
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
+            ).resolves.toBe('posted')
+            expect(send).toHaveBeenCalledTimes(2)
+        })
+
+        it('does nothing when no track is playing', async () => {
+            mockGuild.id = 'guild-move-idle'
+            ;(mockQueue as { currentTrack: unknown }).currentTrack = null
+            const target = otherChannel(jest.fn())
+
+            await expect(
+                moveNowPlayingPanel(
+                    mockQueue as GuildQueue,
+                    target,
+                    () => false,
+                ),
+            ).resolves.toBe('no_track')
+            expect(target.send).not.toHaveBeenCalled()
         })
     })
 })

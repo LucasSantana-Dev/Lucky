@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "guildId": "golden",
+  "from": "2026-11-01T18:00:00.000Z",
+  "to": "2026-12-13T18:00:00.000Z",
+  "plays": 842,
+  "skips": 61,
+  "autoplayPlays": 301,
+  "listenedSeconds": 189000,
+  "topTracks": [],
+  "topArtists": [
+    {
+      "name": "blink-182",
+      "plays": 120,
+      "photo": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPY4fsBK2IYWhIA4ph9QRrlge0AAAAASUVORK5CYII="
+    },
+    {
+      "name": "My Chemical Romance",
+      "plays": 88,
+      "photo": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPY4fsBK2IYWhIA4ph9QRrlge0AAAAASUVORK5CYII="
+    },
+    {
+      "name": "Sum 41",
+      "plays": 61,
+      "photo": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPY4fsBK2IYWhIA4ph9QRrlge0AAAAASUVORK5CYII="
+    },
+    {
+      "name": "The Offspring",
+      "plays": 40
+    },
+    {
+      "name": "Galinha Pintadinha",
+      "plays": 22
+    }
+  ],
+  "heading": "O SOM DE 2026",
+  "sound": {
+    "genresLabel": "GÊNEROS DO SERVIDOR",
+    "genres": [
+      {
+        "name": "pop punk",
+        "percent": 41
+      },
+      {
+        "name": "emo",
+        "percent": 23
+      },
+      {
+        "name": "infantil",
+        "percent": 6
+      }
+    ],
+    "albumLabel": "ÁLBUM DO ANO",
+    "album": {
+      "title": "Enema of the State",
+      "artist": "blink-182",
+      "plays": 64,
+      "cover": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPY4fsBK2IYWhIA4ph9QRrlge0AAAAASUVORK5CYII="
+    },
+    "artistsLabel": "ARTISTAS DO ANO",
+    "playsLabel": "vezes"
+  }
+}

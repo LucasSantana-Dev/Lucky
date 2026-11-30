@@ -1,3 +1,4 @@
+import i18n from '@/lib/i18n'
 import { Component, ErrorInfo, ReactNode } from 'react'
 import Button from './ui/Button'
 import { reportError } from '@/lib/sentry'
@@ -54,15 +55,15 @@ class ErrorBoundary extends Component<Props, State> {
                 <div className='flex items-center justify-center min-h-screen bg-lucky-bg-primary'>
                     <div className='text-center space-y-4 p-6'>
                         <h1 className='text-2xl font-bold text-white'>
-                            Something went wrong
+                            {i18n.t('ui.error.title')}
                         </h1>
                         <p className='text-lucky-text-secondary'>
                             {this.state.error?.message ||
-                                'An unexpected error occurred'}
+                                i18n.t('ui.error.unexpected')}
                         </p>
                         {cid && (
                             <p className='text-sm text-lucky-text-tertiary'>
-                                Error ID: <code>{cid}</code>
+                                {i18n.t('ui.error.id')} <code>{cid}</code>
                             </p>
                         )}
                         <div className='flex items-center justify-center gap-3'>
@@ -77,13 +78,13 @@ class ErrorBoundary extends Component<Props, State> {
                                 }}
                                 className='bg-lucky-red hover:bg-lucky-red/90'
                             >
-                                Reload Page
+                                {i18n.t('ui.error.reload')}
                             </Button>
                             <a
                                 href={reportHref}
                                 className='inline-flex items-center justify-center rounded-lg border border-lucky-border px-4 py-2 text-sm text-lucky-text-secondary hover:text-lucky-text-primary hover:border-lucky-text-tertiary transition-colors'
                             >
-                                Report this problem
+                                {i18n.t('ui.error.report')}
                             </a>
                         </div>
                     </div>

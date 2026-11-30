@@ -9,6 +9,7 @@ const listDueRecapsMock = jest.fn()
 const claimRecapWeekMock = jest.fn()
 const releaseRecapWeekMock = jest.fn()
 const disableRecapMock = jest.fn()
+const claimRecapComebackMock = jest.fn()
 const getWeeklyRecapMock = jest.fn()
 const renderRecapCardMock = jest.fn()
 const fallbackIncMock = jest.fn()
@@ -16,6 +17,11 @@ const fallbackLabelsMock = jest.fn(() => ({ inc: fallbackIncMock }))
 const cardPostedIncMock = jest.fn()
 const warnLogMock = jest.fn()
 const infoLogMock = jest.fn()
+const errorLogMock = jest.fn()
+const archiveRecapWeeksMock = jest.fn()
+const getYearRecapMock = jest.fn()
+const claimRecapYearMock = jest.fn()
+const releaseRecapYearMock = jest.fn()
 
 jest.mock('../feedbackService', () => ({
     buildFeedbackReportCustomId: (name: string) => `feedback_report:${name}:`,
@@ -25,17 +31,25 @@ jest.mock('./recapStore', () => ({
     claimRecapWeek: (...a: unknown[]) => claimRecapWeekMock(...a),
     releaseRecapWeek: (...a: unknown[]) => releaseRecapWeekMock(...a),
     disableRecap: (...a: unknown[]) => disableRecapMock(...a),
+    claimRecapComeback: (...a: unknown[]) => claimRecapComebackMock(...a),
+    claimRecapYear: (...a: unknown[]) => claimRecapYearMock(...a),
+    releaseRecapYear: (...a: unknown[]) => releaseRecapYearMock(...a),
 }))
 
 jest.mock('@lucky/shared/services', () => ({
     getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
+    getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
-    errorLog: jest.fn(),
+    errorLog: (...a: unknown[]) => errorLogMock(...a),
     infoLog: (...a: unknown[]) => infoLogMock(...a),
     warnLog: (...a: unknown[]) => warnLogMock(...a),
+}))
+
+jest.mock('./recapArchive', () => ({
+    archiveRecapWeeks: (...a: unknown[]) => archiveRecapWeeksMock(...a),
 }))
 
 jest.mock('./recapCard', () => ({
@@ -55,6 +69,7 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 }))
 
 import { RecapScheduler, resolveRecapChannel } from './recapScheduler'
+import { recapIdentity } from './recapIdentity'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1])
 const ATTACH_PERMS = ALL_RECAP_PERMS_FOR_CARD()
@@ -147,6 +162,72 @@ describe('RecapScheduler (#2678)', () => {
             { guildId: 'g-1', channelId: 'c-1' },
         ])
         claimRecapWeekMock.mockResolvedValue(true)
+        claimRecapComebackMock.mockResolvedValue(true)
+        disableRecapMock.mockResolvedValue(true)
+        archiveRecapWeeksMock.mockResolvedValue({ written: 0, failed: 0 })
+    })
+
+    describe('weekly archive', () => {
+        it('tries again on the next tick when some guilds failed', async () => {
+            listDueRecapsMock.mockResolvedValue([])
+            const scheduler = new RecapScheduler({ clock: () => NOW })
+            ;(scheduler as unknown as { client: unknown }).client =
+                makeClient('text').client
+            archiveRecapWeeksMock
+                .mockResolvedValueOnce({ written: 1, failed: 1 })
+                .mockResolvedValueOnce({ written: 1, failed: 0 })
+
+            await scheduler.tick()
+            await scheduler.tick()
+            await scheduler.tick()
+
+            expect(archiveRecapWeeksMock).toHaveBeenCalledTimes(2)
+        })
+
+        it('stores the weeks after posting, once per boundary', async () => {
+            const scheduler = new RecapScheduler({ clock: () => NOW })
+            const { client, send } = makeClient('text')
+            ;(scheduler as unknown as { client: unknown }).client = client
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            archiveRecapWeeksMock.mockResolvedValue({ written: 3, failed: 0 })
+
+            await scheduler.tick()
+            await scheduler.tick()
+
+            expect(archiveRecapWeeksMock).toHaveBeenCalledTimes(1)
+            expect(archiveRecapWeeksMock).toHaveBeenCalledWith(BOUNDARY, NOW)
+            expect(
+                archiveRecapWeeksMock.mock.invocationCallOrder[0],
+            ).toBeGreaterThan(send.mock.invocationCallOrder[0])
+            expect(infoLogMock).toHaveBeenCalledWith({
+                message: 'recap: weeks archived',
+                data: {
+                    boundary: BOUNDARY.toISOString(),
+                    written: 3,
+                    failed: 0,
+                },
+            })
+        })
+
+        it('retries on the next tick after a failure, without stopping posts', async () => {
+            const scheduler = new RecapScheduler({ clock: () => NOW })
+            const { client, send } = makeClient('text')
+            ;(scheduler as unknown as { client: unknown }).client = client
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            archiveRecapWeeksMock
+                .mockRejectedValueOnce(new Error('db'))
+                .mockResolvedValueOnce({ written: 0, failed: 0 })
+
+            await scheduler.tick()
+            // The failing tick still posted the recap.
+            expect(send).toHaveBeenCalledTimes(1)
+            await scheduler.tick()
+
+            expect(archiveRecapWeeksMock).toHaveBeenCalledTimes(2)
+            expect(errorLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({ message: 'recap: archive failed' }),
+            )
+        })
     })
 
     it('asks for guilds due since the latest Sunday 18:00 UTC', async () => {
@@ -166,6 +247,7 @@ describe('RecapScheduler (#2678)', () => {
             'g-1',
             new Date('2026-10-04T18:00:00.000Z'),
             BOUNDARY,
+            recapIdentity,
         )
         expect(claimRecapWeekMock).toHaveBeenCalledWith(
             'g-1',
@@ -177,6 +259,47 @@ describe('RecapScheduler (#2678)', () => {
         expect(send.mock.calls[0][0]).toEqual(
             expect.objectContaining({ allowedMentions: { parse: [] } }),
         )
+    })
+
+    it('compares the week with the one before it', async () => {
+        getWeeklyRecapMock
+            .mockResolvedValueOnce(recap(12))
+            .mockResolvedValueOnce(recap(10))
+        const { client, send } = makeClient('text')
+
+        await runTick(client)
+
+        expect(getWeeklyRecapMock).toHaveBeenNthCalledWith(
+            2,
+            'g-1',
+            new Date('2026-09-27T18:00:00.000Z'),
+            new Date('2026-10-04T18:00:00.000Z'),
+            recapIdentity,
+        )
+        const fields = send.mock.calls[0][0].embeds[0].toJSON().fields
+        expect(fields).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    name: 'music.recap.compareName',
+                    value: 'music.recap.compareUp',
+                }),
+            ]),
+        )
+    })
+
+    it('still posts, without the comparison, when last week cannot be read', async () => {
+        getWeeklyRecapMock
+            .mockResolvedValueOnce(recap(12))
+            .mockRejectedValueOnce(new Error('db'))
+        const { client, send } = makeClient('text')
+
+        await runTick(client)
+
+        expect(send).toHaveBeenCalledTimes(1)
+        const names = send.mock.calls[0][0].embeds[0]
+            .toJSON()
+            .fields.map((f: { name: string }) => f.name)
+        expect(names).not.toContain('music.recap.compareName')
     })
 
     // #2738: the recap is on by default, so every post can turn it off.
@@ -215,6 +338,103 @@ describe('RecapScheduler (#2678)', () => {
 
         expect(claimRecapWeekMock).toHaveBeenCalledTimes(1)
         expect(send).not.toHaveBeenCalled()
+    })
+
+    describe('comeback card', () => {
+        const month = {
+            ...recap(40),
+            topArtists: [{ name: 'Daft Punk', plays: 9 }],
+        }
+        // First call is the week, second the four weeks before the boundary.
+        const quietWeekAfter = (monthRecap: unknown) =>
+            getWeeklyRecapMock
+                .mockResolvedValueOnce(recap(0))
+                .mockResolvedValueOnce(monthRecap)
+
+        it('posts one card for a quiet week after an active month', async () => {
+            quietWeekAfter(month)
+            const { client, send } = makeClient('text')
+
+            await runTick(client)
+
+            expect(getWeeklyRecapMock).toHaveBeenLastCalledWith(
+                'g-1',
+                new Date('2026-09-13T18:00:00.000Z'),
+                BOUNDARY,
+                recapIdentity,
+            )
+            expect(claimRecapComebackMock).toHaveBeenCalledWith(
+                'g-1',
+                'c-1',
+                new Date('2026-09-13T18:20:00.000Z'),
+                NOW,
+            )
+            expect(send).toHaveBeenCalledTimes(1)
+            const message = send.mock.calls[0][0]
+            expect(message.allowedMentions).toEqual({ parse: [] })
+            expect(message.embeds[0].toJSON().title).toBe(
+                'music.recap.comebackTitle',
+            )
+            expect(
+                message.components[0]
+                    .toJSON()
+                    .components.map((c: { custom_id: string }) => c.custom_id),
+            ).toEqual(['recap_mix', 'recap_off'])
+            expect(infoLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({
+                        outcomes: { comeback: 1 },
+                    }),
+                }),
+            )
+        })
+
+        it('stays silent when the month was quiet too', async () => {
+            quietWeekAfter(recap(4))
+            const { client, send } = makeClient('text')
+
+            await runTick(client)
+
+            expect(claimRecapComebackMock).not.toHaveBeenCalled()
+            expect(send).not.toHaveBeenCalled()
+        })
+
+        it('stays silent when a card already went out in the window', async () => {
+            quietWeekAfter(month)
+            claimRecapComebackMock.mockResolvedValue(false)
+            const { client, send } = makeClient('text')
+
+            await runTick(client)
+
+            expect(send).not.toHaveBeenCalled()
+        })
+
+        it('clears the opt-in when the channel refuses the card', async () => {
+            quietWeekAfter(month)
+            const { client, send } = makeClient('text')
+            send.mockRejectedValue(
+                Object.assign(new Error('no'), { code: 50013 }),
+            )
+
+            await runTick(client)
+
+            expect(disableRecapMock).toHaveBeenCalledWith('g-1', 'c-1')
+        })
+
+        it('counts the week as quiet when the card fails for another reason', async () => {
+            quietWeekAfter(month)
+            const { client, send } = makeClient('text')
+            send.mockRejectedValue(new Error('network'))
+
+            await runTick(client)
+
+            expect(disableRecapMock).not.toHaveBeenCalled()
+            expect(infoLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ outcomes: { quiet: 1 } }),
+                }),
+            )
+        })
     })
 
     it('does not post when the claim fails (/recap changed since listing)', async () => {
@@ -377,6 +597,10 @@ describe('RecapScheduler (#2678)', () => {
             ])
             getWeeklyRecapMock
                 .mockResolvedValueOnce(recap(12))
+                // Last week, for the posted guild's comparison.
+                .mockResolvedValueOnce(recap(10))
+                .mockResolvedValueOnce(recap(4))
+                // The quiet guild's four weeks: quiet too, so no comeback.
                 .mockResolvedValueOnce(recap(4))
 
             await runTick(makeClient('text').client)
@@ -641,5 +865,143 @@ describe('RecapScheduler (#2678)', () => {
                 },
             )
         })
+    })
+})
+
+describe('RecapScheduler yearly retrospective', () => {
+    const DEC_NOW = new Date('2026-12-13T18:20:00.000Z')
+    const DEC_BOUNDARY = new Date('2026-12-13T18:00:00.000Z')
+
+    function year(plays: number) {
+        return {
+            year: 2026,
+            guildId: 'g-1',
+            from: '2026-11-01T18:00:00.000Z',
+            to: '2026-12-13T18:00:00.000Z',
+            weeks: 5,
+            plays,
+            skips: 0,
+            autoplayPlays: 0,
+            listenedSeconds: 3600,
+            topTracks: [{ title: 'Song', author: 'A', plays: 9 }],
+            topArtists: [{ name: 'A', plays: 9 }],
+            busiestWeek: { to: '2026-11-22T18:00:00.000Z', plays: 40 },
+        }
+    }
+
+    async function tickAt(now: Date, client: unknown) {
+        const scheduler = new RecapScheduler({ clock: () => now })
+        ;(scheduler as unknown as { client: unknown }).client = client
+        await scheduler.tick()
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        listDueRecapsMock.mockResolvedValue([
+            { guildId: 'g-1', channelId: 'c-1' },
+        ])
+        claimRecapWeekMock.mockResolvedValue(true)
+        claimRecapYearMock.mockResolvedValue(true)
+        disableRecapMock.mockResolvedValue(true)
+        archiveRecapWeeksMock.mockResolvedValue({ written: 0, failed: 0 })
+        renderRecapCardMock.mockResolvedValue({ ok: true, jpeg: JPEG })
+        getWeeklyRecapMock.mockResolvedValue(recap(12))
+        getYearRecapMock.mockResolvedValue(year(120))
+    })
+
+    it('posts the year instead of the week on a December Sunday', async () => {
+        const { client, send } = makeClient('text')
+
+        await tickAt(DEC_NOW, client)
+
+        const week = getWeeklyRecapMock.mock.results[0].value
+        expect(getYearRecapMock).toHaveBeenCalledWith(
+            'g-1',
+            2026,
+            DEC_BOUNDARY,
+            recapIdentity,
+            [await week],
+        )
+        expect(claimRecapYearMock).toHaveBeenCalledWith('g-1', 'c-1', 2026)
+        expect(send).toHaveBeenCalledTimes(1)
+        const message = send.mock.calls[0][0]
+        expect(message.allowedMentions).toEqual({ parse: [] })
+        expect(message.embeds[0].toJSON().title).toContain(
+            'music.recap.yearTitle',
+        )
+        expect(message.files).toEqual([])
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({ message: 'recap: year posted' }),
+        )
+    })
+
+    it('outside December only the weekly recap goes out', async () => {
+        const { client, send } = makeClient('text')
+
+        await tickAt(NOW, client)
+
+        expect(getYearRecapMock).not.toHaveBeenCalled()
+        expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    it('falls back to the weekly recap when the year is too quiet', async () => {
+        getYearRecapMock.mockResolvedValue(year(10))
+        const { client, send } = makeClient('text')
+
+        await tickAt(DEC_NOW, client)
+
+        expect(claimRecapYearMock).not.toHaveBeenCalled()
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(send.mock.calls[0][0].embeds[0].toJSON().title).toContain(
+            'music.recap.title',
+        )
+    })
+
+    it('falls back to the weekly recap once the year was posted', async () => {
+        claimRecapYearMock.mockResolvedValue(false)
+        const { client, send } = makeClient('text')
+
+        await tickAt(DEC_NOW, client)
+
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(send.mock.calls[0][0].embeds[0].toJSON().title).toContain(
+            'music.recap.title',
+        )
+    })
+
+    it('posts the year even on a quiet week', async () => {
+        getWeeklyRecapMock.mockResolvedValue(recap(1))
+        const { client, send } = makeClient('text')
+
+        await tickAt(DEC_NOW, client)
+
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(send.mock.calls[0][0].embeds[0].toJSON().title).toContain(
+            'music.recap.yearTitle',
+        )
+        expect(claimRecapComebackMock).not.toHaveBeenCalled()
+    })
+
+    it('hands the year and the week back after a transient failure', async () => {
+        const { client, send } = makeClient('text')
+        send.mockRejectedValue(Object.assign(new Error('5xx'), { code: 500 }))
+
+        await tickAt(DEC_NOW, client)
+
+        expect(releaseRecapYearMock).toHaveBeenCalledWith('g-1', 2026)
+        expect(releaseRecapWeekMock).toHaveBeenCalledWith('g-1', DEC_NOW)
+        expect(disableRecapMock).not.toHaveBeenCalled()
+    })
+
+    it('clears the opt-in when Discord refuses the channel', async () => {
+        const { client, send } = makeClient('text')
+        send.mockRejectedValue(
+            Object.assign(new Error('gone'), { code: 50001 }),
+        )
+
+        await tickAt(DEC_NOW, client)
+
+        expect(disableRecapMock).toHaveBeenCalledWith('g-1', 'c-1')
+        expect(releaseRecapYearMock).not.toHaveBeenCalled()
     })
 })

@@ -152,8 +152,14 @@ describe('WeeklyDigestService', () => {
             const client = {
                 channels: { fetch: jest.fn() },
             } as unknown as Client
-            svc.start(client)
-            svc.stop() // no-op, timer not set
+            jest.useFakeTimers()
+            try {
+                svc.start(client)
+                expect(jest.getTimerCount()).toBe(0)
+                svc.stop()
+            } finally {
+                jest.useRealTimers()
+            }
         })
 
         test('does not start when FORUM_CHANNEL_ID is missing', () => {
@@ -162,8 +168,14 @@ describe('WeeklyDigestService', () => {
             const client = {
                 channels: { fetch: jest.fn() },
             } as unknown as Client
-            svc.start(client)
-            svc.stop()
+            jest.useFakeTimers()
+            try {
+                svc.start(client)
+                expect(jest.getTimerCount()).toBe(0)
+                svc.stop()
+            } finally {
+                jest.useRealTimers()
+            }
         })
 
         test('is idempotent — second start call is ignored', () => {
@@ -174,9 +186,16 @@ describe('WeeklyDigestService', () => {
             const client = {
                 channels: { fetch: jest.fn() },
             } as unknown as Client
-            svc.start(client)
-            svc.start(client) // no-op
-            svc.stop()
+            jest.useFakeTimers()
+            try {
+                svc.start(client)
+                svc.start(client) // no-op
+                expect(jest.getTimerCount()).toBe(1)
+                svc.stop()
+                expect(jest.getTimerCount()).toBe(0)
+            } finally {
+                jest.useRealTimers()
+            }
         })
 
         test('stop is safe to call multiple times', () => {
@@ -187,9 +206,19 @@ describe('WeeklyDigestService', () => {
             const client = {
                 channels: { fetch: jest.fn() },
             } as unknown as Client
-            svc.start(client)
-            svc.stop()
-            svc.stop() // second stop is safe
+            jest.useFakeTimers()
+            try {
+                svc.start(client)
+                svc.stop()
+                expect(() => svc.stop()).not.toThrow() // second stop is safe
+                expect(jest.getTimerCount()).toBe(0)
+                // stop() must also clear the handle, or start() would no-op forever
+                svc.start(client)
+                expect(jest.getTimerCount()).toBe(1)
+                svc.stop()
+            } finally {
+                jest.useRealTimers()
+            }
         })
     })
 

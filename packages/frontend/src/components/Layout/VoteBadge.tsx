@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Heart, ThumbsUp } from 'lucide-react'
 import { useVoteStatus } from '@/hooks/useVoteStatus'
 
@@ -13,6 +14,7 @@ const TIER_STYLES: Record<string, string> = {
 }
 
 export function VoteBadge() {
+    const { t } = useTranslation()
     const { status } = useVoteStatus()
 
     if (!status) return null
@@ -24,10 +26,10 @@ export function VoteBadge() {
                 target='_blank'
                 rel='noreferrer'
                 className='lucky-focus-visible hidden sm:inline-flex items-center gap-1.5 rounded-md border border-lucky-border bg-lucky-bg-secondary px-2.5 py-1.5 type-body-sm text-lucky-text-secondary hover:border-lucky-border-strong hover:bg-lucky-bg-tertiary hover:text-lucky-text-primary transition-colors'
-                title='Vote for Lucky on top.gg to unlock perks'
+                title={t('ui.vote.title')}
             >
                 <ThumbsUp aria-hidden='true' className='h-3.5 w-3.5' />
-                <span>Vote</span>
+                <span>{t('ui.vote.label')}</span>
             </a>
         )
     }

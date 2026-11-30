@@ -538,6 +538,14 @@ function spawnYtDlp(
                 clearTimeout(timeout)
                 const through = new PassThrough()
                 stopWhenAbandoned(through, kill)
+                stopWhenStalled(
+                    assertDefined(
+                        proc.stdout,
+                        'stdout guaranteed by stdio config',
+                    ),
+                    through,
+                    kill,
+                )
                 through.write(firstChunk)
                 assertDefined(
                     proc.stdout,
@@ -646,11 +654,75 @@ function stopWhenAbandoned(stream: PassThrough, onAbandon: () => void): void {
         if (!stream.readableDidRead) stopIfUnread()
     }, YTDLP_UNREAD_STREAM_GRACE_MS)
     unread.unref()
+    watchPipeDestinations(stream, () => {
+        stop()
+        stream.destroy()
+    })
     stream.on('pause', () => setImmediate(stopIfUnread))
     stream.on('removeListener', (event) => {
         if (event === 'data') setImmediate(stopIfUnread)
     })
     stream.once('close', stop)
+}
+
+// discord-player pipes this stream into its FFmpeg transcoder, a Duplex that
+// forwards 'unpipe' and 'drain' to the ffmpeg child's stdio and never emits
+// 'close' itself. On a skip it SIGKILLs ffmpeg, so the pipe is never undone
+// and the removeListener check above never fires: prod 2026-11-28 had 6
+// yt-dlp children, all from tracks skipped 2 to 120s in, blocked on a full
+// stdout for hours. Watching the destination itself catches that: once the
+// reader's process exits (or the reader closes), nothing will read again.
+function watchPipeDestinations(
+    stream: PassThrough,
+    onReaderGone: () => void,
+): void {
+    const pipe = stream.pipe.bind(stream)
+    stream.pipe = (<T extends NodeJS.WritableStream>(
+        destination: T,
+        options?: { end?: boolean },
+    ): T => {
+        const reader = destination as unknown as {
+            once?: (event: string, listener: () => void) => unknown
+            process?: Pick<ChildProcess, 'once'> | null
+        }
+        reader.process?.once('exit', onReaderGone)
+        reader.once?.('close', onReaderGone)
+        return pipe(destination, options)
+    }) as PassThrough['pipe']
+}
+
+// Backstop for every abandon path stopWhenAbandoned cannot see: once the
+// reader stops pulling, yt-dlp blocks on its full stdout and keeps ~58MB for
+// good. Prod 2026-11-28: 6 such children (0.5 to 29MB written, none read for
+// hours, 0 listeners) pushed the 1GiB container into two OOM kills, at
+// 07:44Z and 08:30Z. A playing track pulls data every few seconds; only a
+// pause this long goes quiet, and ending that track is cheaper than the OOM.
+export const YTDLP_STALLED_STREAM_KILL_MS = 15 * 60_000
+
+function stopWhenStalled(
+    source: Readable,
+    stream: PassThrough,
+    onStall: () => void,
+): void {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const arm = () => {
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+            warnLog({
+                message: 'yt-dlp: stream stalled, stopping the process',
+                data: { stalledMs: YTDLP_STALLED_STREAM_KILL_MS },
+            })
+            onStall()
+            // Ends the track instead of leaving the player waiting forever.
+            stream.end()
+        }, YTDLP_STALLED_STREAM_KILL_MS)
+        timer.unref()
+    }
+    arm()
+    source.on('data', arm)
+    const disarm = () => clearTimeout(timer)
+    source.once('close', disarm)
+    stream.once('close', disarm)
 }
 
 export function streamViaYtDlpSearch(query: string): Promise<Readable> {

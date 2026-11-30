@@ -24,6 +24,7 @@ export const HOSTED_COMMAND_NAMES: ReadonlySet<string> = new Set([
     'remove',
     'clear',
     'nowplaying',
+    'control',
     'shuffle',
     'repeat',
     'volume',

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { RecapPayload } from '@lucky/shared/services'
-import { buildRecapEmbed } from './recapEmbed'
+import { buildRecapEmbed, compareLines } from './recapEmbed'
 
 // Echoes the key and its options so assertions see exactly what was asked for.
 const t = ((key: string, options?: Record<string, unknown>) =>
@@ -92,5 +92,80 @@ describe('buildRecapEmbed (#2678)', () => {
 
         expect(value.length).toBeLessThanOrEqual(1024)
         expect(value).toContain('…')
+    })
+})
+
+describe('week over week comparison', () => {
+    const lastWeek: RecapPayload = {
+        ...recap,
+        plays: 16,
+        topTracks: [{ title: 'Song *A*', author: 'Artist A', plays: 3 }],
+        topArtists: [{ name: 'Artist B', plays: 5 }],
+    }
+
+    it('says how plays moved, who took the top and which songs are new', () => {
+        const thisWeek: RecapPayload = {
+            ...recap,
+            topTracks: [
+                { title: 'song *a*', author: 'artist a', plays: 4 },
+                { title: 'Song C', author: 'Artist C', plays: 2 },
+            ],
+        }
+
+        expect(compareLines(thisWeek, lastWeek, t)).toEqual([
+            'music.recap.compareUp {"percent":25,"previous":16,"plays":20}',
+            'music.recap.compareArtistNew {"artist":"Artist A","previous":"Artist B"}',
+            'music.recap.compareNewTracks {"count":1}',
+        ])
+    })
+
+    it('says when the top artist stays and plays dropped', () => {
+        const busier = {
+            ...lastWeek,
+            plays: 40,
+            topArtists: [{ name: 'artist a', plays: 9 }],
+        }
+
+        expect(compareLines(recap, busier, t)).toEqual([
+            'music.recap.compareDown {"percent":50,"previous":40,"plays":20}',
+            'music.recap.compareArtistStays {"artist":"Artist A"}',
+        ])
+    })
+
+    it.each([0, 4])(
+        'welcomes the server back after a quiet week of %i plays',
+        (plays) => {
+            expect(compareLines(recap, { ...lastWeek, plays }, t)).toEqual([
+                'music.recap.compareBack',
+            ])
+        },
+    )
+
+    it('escapes artist names, which are untrusted', () => {
+        const lines = compareLines(
+            { ...recap, topArtists: [{ name: '*Bold*\nX', plays: 2 }] },
+            lastWeek,
+            t,
+        )
+
+        expect(lines[1]).toContain('\\\\*Bold\\\\* X')
+    })
+
+    it('puts the comparison before the top lists, and only when asked', () => {
+        const names = (
+            json: ReturnType<ReturnType<typeof buildRecapEmbed>['toJSON']>,
+        ) => json.fields?.map((f) => f.name)
+
+        expect(names(buildRecapEmbed(recap, t, lastWeek).toJSON())).toEqual([
+            'music.recap.playsName',
+            'music.recap.listenedName',
+            'music.recap.autoplayName',
+            'music.recap.compareName',
+            'music.recap.topTracksName',
+            'music.recap.topArtistsName',
+        ])
+        expect(names(buildRecapEmbed(recap, t).toJSON())).not.toContain(
+            'music.recap.compareName',
+        )
     })
 })

@@ -83,7 +83,10 @@ const mockTracks = [
         trackId: 't1',
         title: 'Test Track',
         author: 'Test Artist',
-        playedBy: 'u1',
+        playedBy: '282294772570521600',
+        playedByName: 'Ana',
+        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
         timestamp: new Date().toISOString(),
     },
     {
@@ -488,7 +491,22 @@ describe('DashboardOverview', () => {
             expect(screen.getByText('Another Track')).toBeInTheDocument()
         })
 
-        test('renders fallback label when playedBy is missing', () => {
+        test('shows the requester name, never a raw user id', () => {
+            mockGuildStoreFn(mockGuild)
+            setupQueryHookMocks(
+                mockStats,
+                { cases: mockCases },
+                [mockTracks[1], mockTracks[0]],
+                mockLeaderboard,
+            )
+            renderPage()
+            expect(screen.getByText(/Ana/)).toBeInTheDocument()
+            expect(
+                screen.queryByText(/282294772570521600/),
+            ).not.toBeInTheDocument()
+        })
+
+        test('shows a cover for each track, a note tile when it has none', () => {
             mockGuildStoreFn(mockGuild)
             setupQueryHookMocks(
                 mockStats,
@@ -496,8 +514,15 @@ describe('DashboardOverview', () => {
                 mockTracks,
                 mockLeaderboard,
             )
-            renderPage()
-            expect(screen.getByText('Unknown')).toBeInTheDocument()
+            const { container } = renderPage()
+            expect(
+                container.querySelector(
+                    'img[src="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"]',
+                ),
+            ).toBeInTheDocument()
+            expect(
+                screen.getByTestId('track-cover-fallback'),
+            ).toBeInTheDocument()
         })
 
         test('renders empty music state when no tracks are returned', () => {

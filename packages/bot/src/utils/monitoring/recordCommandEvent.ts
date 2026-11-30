@@ -3,10 +3,11 @@ import type {
     MessageComponentInteraction,
     MessageContextMenuCommandInteraction,
 } from 'discord.js'
-import { warnLog } from '@lucky/shared/utils'
+import { infoLog, warnLog } from '@lucky/shared/utils'
 import { commandDurationSeconds, commandsTotal } from './prometheus'
 import { getCommandEventBuffer } from './commandEventBuffer'
 import type { CommandKind, CommandOutcome } from './commandOutcome'
+import { takeCommandTiming } from './commandTiming'
 
 const UNKNOWN_COMMAND = 'unknown'
 const WARN_INTERVAL_MS = 60_000
@@ -35,6 +36,33 @@ const readSubcommand = (
 ): string | null => {
     const options = (interaction as ChatInputCommandInteraction).options
     return options?.getSubcommand?.(false) ?? null
+}
+
+// One log line per command, so Sentry can split a slow command into Discord's
+// hand-over, the first answer and the rest (see commandTiming.ts). Kept apart
+// from the row and metrics: a logging failure must not touch either.
+function logCommandTiming(
+    command: string,
+    kind: CommandKind,
+    outcome: CommandOutcome,
+    latencyMs: number,
+    interaction: RecordCommandEventParams['interaction'],
+    startedAt: number,
+): void {
+    try {
+        infoLog({
+            message: 'Command timing',
+            data: {
+                command,
+                kind,
+                outcome,
+                totalMs: Math.round(latencyMs),
+                ...takeCommandTiming(interaction, startedAt),
+            },
+        })
+    } catch {
+        // Timing is best effort.
+    }
 }
 
 /**
@@ -79,6 +107,15 @@ export function recordCommandEvent(params: RecordCommandEventParams): void {
         // Metrics last: a prom-client throw must never skip the DB row.
         commandsTotal.inc({ command, kind, outcome })
         commandDurationSeconds.observe({ command }, latencyMs / 1000)
+
+        logCommandTiming(
+            command,
+            kind,
+            outcome,
+            latencyMs,
+            interaction,
+            startedAt,
+        )
     } catch (error) {
         const now = Date.now()
         if (now - lastWarnAt < WARN_INTERVAL_MS) return

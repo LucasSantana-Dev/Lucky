@@ -508,8 +508,11 @@ export default function ServerLogsPage() {
                 {total > limit && (
                     <div className='flex items-center justify-between px-4 py-3 border-t border-lucky-border'>
                         <span className='text-xs text-lucky-text-tertiary'>
-                            {(page - 1) * limit + 1}-
-                            {Math.min(page * limit, total)} of {total}
+                            {t('ui:pagination.range', {
+                                from: (page - 1) * limit + 1,
+                                to: Math.min(page * limit, total),
+                                total,
+                            })}
                         </span>
                         <div className='flex items-center gap-1'>
                             <Button

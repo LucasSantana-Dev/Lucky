@@ -15,7 +15,9 @@ import type { CommandExecuteParams } from '../../../types/CommandData'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { smartShuffle } from '../../../utils/music/queue/smartShuffle'
 import { parseIntEnv } from '@lucky/shared/utils/env'
+import { scheduleNowPlayingRefresh } from '../../../handlers/player/nowPlayingDisplay'
 import { assertDefined } from '@lucky/shared/utils/guards'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 const STREAK_LIMIT = parseIntEnv('SMART_SHUFFLE_STREAK_LIMIT', 2)
 
@@ -42,14 +44,15 @@ export default new Command({
         if (!(await requireQueue(queue, interaction))) return
         if (!(await requireCurrentTrack(queue, interaction))) return
 
+        const t = await translatorForInteraction(interaction)
         if ((queue?.tracks.size ?? 0) < 2) {
             await interactionReply({
                 interaction,
                 content: {
                     embeds: [
                         createErrorEmbed(
-                            'Error',
-                            'The queue needs at least 2 songs to be shuffled!',
+                            t('music.common.error'),
+                            t('music.commands.shuffle.tooShort'),
                         ),
                     ],
                 },
@@ -80,8 +83,8 @@ export default new Command({
                 content: {
                     embeds: [
                         createSuccessEmbed(
-                            'Queue smart-shuffled',
-                            'The queue has been smart-shuffled: high-energy tracks first, requester streaks limited.',
+                            t('music.commands.shuffle.smartTitle'),
+                            t('music.commands.shuffle.smartDescription'),
                         ),
                     ],
                 },
@@ -93,12 +96,13 @@ export default new Command({
                 content: {
                     embeds: [
                         createSuccessEmbed(
-                            'Queue shuffled',
-                            'The music queue has been shuffled successfully!',
+                            t('music.commands.shuffle.title'),
+                            t('music.commands.shuffle.description'),
                         ),
                     ],
                 },
             })
         }
+        if (queue) scheduleNowPlayingRefresh(queue)
     },
 })

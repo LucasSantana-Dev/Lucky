@@ -5,6 +5,14 @@ const interactionReplyMock = jest.fn()
 const enableRecapMock = jest.fn()
 const disableRecapMock = jest.fn()
 const resolveRecapChannelMock = jest.fn()
+const getWeeklyRecapMock = jest.fn()
+const getYearRecapMock = jest.fn()
+const buildYearRecapMessageMock = jest.fn(() => ({ embeds: ['YEAR_EMBED'] }))
+const renderYearCardsMock = jest.fn(async () => ({ hero: null, grid: null }))
+const getRecapSettingsMock = jest.fn()
+const getPreviousRecapMock = jest.fn()
+const buildRecapEmbedMock = jest.fn(() => 'RECAP_EMBED')
+const renderEnabledMock = jest.fn(() => true)
 
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireGuild: (...a: unknown[]) => requireGuildMock(...a),
@@ -18,10 +26,35 @@ jest.mock('../../../i18n/translatorForInteraction', () => ({
 jest.mock('../../../services/recap/recapStore', () => ({
     enableRecap: (...a: unknown[]) => enableRecapMock(...a),
     disableRecap: (...a: unknown[]) => disableRecapMock(...a),
+    getRecapSettings: (...a: unknown[]) => getRecapSettingsMock(...a),
 }))
 jest.mock('../../../services/recap/recapScheduler', () => ({
+    RECAP_MIN_PLAYS: 5,
     resolveRecapChannel: (...a: unknown[]) => resolveRecapChannelMock(...a),
+    getPreviousRecap: (...a: unknown[]) => getPreviousRecapMock(...a),
 }))
+jest.mock('../../../services/recap/recapEmbed', () => ({
+    buildRecapEmbed: (...a: unknown[]) => (buildRecapEmbedMock as AnyFn)(...a),
+}))
+jest.mock('../../../config/featureFlags', () => ({
+    isRecapRenderEnabled: () => renderEnabledMock(),
+}))
+jest.mock('@lucky/shared/services', () => ({
+    getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
+    getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
+}))
+jest.mock('../../../services/recap/recapIdentity', () => ({
+    recapIdentity: 'IDENTITY',
+}))
+jest.mock('../../../services/recap/recapYear', () => ({
+    YEAR_RECAP_MIN_PLAYS: 20,
+    buildYearRecapMessage: (...a: unknown[]) =>
+        (buildYearRecapMessageMock as AnyFn)(...a),
+}))
+jest.mock('../../../services/recap/recapYearCards', () => ({
+    renderYearCards: (...a: unknown[]) => (renderYearCardsMock as AnyFn)(...a),
+}))
+jest.mock('../recapMixButton', () => ({ mixYear: () => 2026 }))
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: jest.fn(),
     infoLog: jest.fn(),
@@ -29,12 +62,16 @@ jest.mock('@lucky/shared/utils', () => ({
 
 import recapCommand from './recap'
 
-function interaction(sub: 'channel' | 'off', canManage = true) {
+function interaction(
+    sub: 'channel' | 'off' | 'year' | 'preview' | 'status',
+    canManage = true,
+) {
     return {
         guildId: 'g-1',
         guild: { id: 'g-1' },
         memberPermissions: { has: () => canManage },
         deferReply: jest.fn().mockResolvedValue(undefined),
+        editReply: jest.fn().mockResolvedValue(undefined),
         options: {
             getSubcommand: () => sub,
             getChannel: () => ({ id: 'c-1' }),
@@ -150,5 +187,202 @@ describe('recap command (#2678)', () => {
 
         expect(disableRecapMock).not.toHaveBeenCalled()
         expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('recap year preview', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        requireGuildMock.mockResolvedValue(true)
+        getWeeklyRecapMock.mockResolvedValue({ to: 'now' })
+    })
+
+    it('shows the year privately to the admin, with the cards', async () => {
+        getYearRecapMock.mockResolvedValue({ plays: 50 })
+        const i = interaction('year')
+
+        await recapCommand.execute({ interaction: i } as any)
+
+        expect(getYearRecapMock).toHaveBeenCalledWith(
+            'g-1',
+            2026,
+            new Date('2027-01-01T00:00:00.000Z'),
+            'IDENTITY',
+            [{ to: 'now' }],
+        )
+        expect(renderYearCardsMock).toHaveBeenCalledWith(
+            { plays: 50 },
+            expect.any(Function),
+            expect.any(Date),
+        )
+        // Deferred as ephemeral, so the edited reply stays private.
+        expect(i.deferReply).toHaveBeenCalledWith({ flags: 64 })
+        expect(i.editReply).toHaveBeenCalledWith({
+            embeds: ['YEAR_EMBED'],
+            allowedMentions: { parse: [] },
+        })
+    })
+
+    it('says when there is not enough music yet', async () => {
+        getYearRecapMock.mockResolvedValue({ plays: 3 })
+
+        await recapCommand.execute({ interaction: interaction('year') } as any)
+
+        expect(buildYearRecapMessageMock).not.toHaveBeenCalled()
+        expect(replied()).toBe('music.recap.yearNotEnough')
+    })
+})
+
+describe('recap preview', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        jest.useFakeTimers({ now: new Date('2026-10-14T09:00:00.000Z') })
+        requireGuildMock.mockResolvedValue(true)
+    })
+    afterEach(() => jest.useRealTimers())
+
+    it('privately shows the week so far, compared with the same days last week', async () => {
+        getWeeklyRecapMock.mockResolvedValue({ plays: 12 })
+        getPreviousRecapMock.mockResolvedValue({ plays: 8 })
+        const i = interaction('preview')
+
+        await recapCommand.execute({ interaction: i } as any)
+
+        const window = {
+            from: new Date('2026-10-11T18:00:00.000Z'),
+            to: new Date('2026-10-14T09:00:00.000Z'),
+        }
+        expect(getWeeklyRecapMock).toHaveBeenCalledWith(
+            'g-1',
+            window.from,
+            window.to,
+            'IDENTITY',
+        )
+        expect(getPreviousRecapMock).toHaveBeenCalledWith('g-1', window)
+        expect(buildRecapEmbedMock).toHaveBeenCalledWith(
+            { plays: 12 },
+            expect.any(Function),
+            { plays: 8 },
+        )
+        expect(i.deferReply).toHaveBeenCalledWith({ flags: 64 })
+        expect(i.editReply).toHaveBeenCalledWith({
+            content: 'music.recap.previewIntro',
+            embeds: ['RECAP_EMBED'],
+            allowedMentions: { parse: [] },
+        })
+    })
+
+    it('says how many tracks are missing on a quiet week', async () => {
+        getWeeklyRecapMock.mockResolvedValue({ plays: 2 })
+
+        await recapCommand.execute({
+            interaction: interaction('preview'),
+        } as any)
+
+        expect(buildRecapEmbedMock).not.toHaveBeenCalled()
+        expect(replied()).toBe('music.recap.previewNotEnough')
+    })
+})
+
+describe('recap status', () => {
+    const lines = () => replied().split('\n')
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        jest.useFakeTimers({ now: new Date('2026-10-14T09:00:00.000Z') })
+        requireGuildMock.mockResolvedValue(true)
+        getWeeklyRecapMock.mockResolvedValue({ plays: 3 })
+        resolveRecapChannelMock.mockResolvedValue({
+            channel: { id: 'c-1' },
+            canAttach: true,
+        })
+    })
+    afterEach(() => jest.useRealTimers())
+
+    it('says the recap is off', async () => {
+        getRecapSettingsMock.mockResolvedValue({
+            channelId: null,
+            lastPostedAt: null,
+            yearPostedFor: null,
+        })
+
+        await recapCommand.execute({
+            interaction: interaction('status'),
+        } as any)
+
+        expect(replied()).toBe('music.recap.statusOff')
+        expect(resolveRecapChannelMock).not.toHaveBeenCalled()
+    })
+
+    it('names the channel, the next Sunday and the plays so far', async () => {
+        getRecapSettingsMock.mockResolvedValue({
+            channelId: 'c-1',
+            lastPostedAt: new Date('2026-10-11T18:05:00.000Z'),
+            yearPostedFor: null,
+        })
+
+        await recapCommand.execute({
+            interaction: interaction('status'),
+        } as any)
+
+        expect(lines()).toEqual([
+            'music.recap.statusOn',
+            'music.recap.statusNext',
+            'music.recap.statusSoFar',
+        ])
+    })
+
+    it('says a closed week is about to go out', async () => {
+        getRecapSettingsMock.mockResolvedValue({
+            channelId: 'c-1',
+            lastPostedAt: new Date('2026-10-04T18:05:00.000Z'),
+            yearPostedFor: null,
+        })
+
+        await recapCommand.execute({
+            interaction: interaction('status'),
+        } as any)
+
+        expect(lines()[1]).toBe('music.recap.statusDueNow')
+    })
+
+    it('warns when the channel no longer works or drops the card', async () => {
+        getRecapSettingsMock.mockResolvedValue({
+            channelId: 'c-1',
+            lastPostedAt: new Date('2026-10-11T18:05:00.000Z'),
+            yearPostedFor: null,
+        })
+        resolveRecapChannelMock.mockResolvedValueOnce({
+            reason: 'missing_permissions',
+        })
+        await recapCommand.execute({
+            interaction: interaction('status'),
+        } as any)
+        expect(lines()).toContain('music.recap.statusChannelBroken')
+
+        interactionReplyMock.mockClear()
+        resolveRecapChannelMock.mockResolvedValueOnce({
+            channel: { id: 'c-1' },
+            canAttach: false,
+        })
+        await recapCommand.execute({
+            interaction: interaction('status'),
+        } as any)
+        expect(lines()).toContain('music.recap.statusNoAttach')
+    })
+
+    it('says when the next post is the yearly retrospective', async () => {
+        jest.setSystemTime(new Date('2026-12-16T09:00:00.000Z'))
+        getRecapSettingsMock.mockResolvedValue({
+            channelId: 'c-1',
+            lastPostedAt: new Date('2026-12-13T18:05:00.000Z'),
+            yearPostedFor: null,
+        })
+
+        await recapCommand.execute({
+            interaction: interaction('status'),
+        } as any)
+
+        expect(lines()).toContain('music.recap.statusYearNext')
     })
 })

@@ -5,6 +5,166 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.90.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.89.0...v2.90.0) (2026-11-29)
+
+
+### Features
+
+* **frontend:** brand buttons for discord, twitch and linked states ([#3448](https://github.com/LucasSantana-Dev/Lucky/issues/3448)) ([ca3920e](https://github.com/LucasSantana-Dev/Lucky/commit/ca3920ee30f8ae7a7567217528362599727dcef1))
+* **frontend:** suggest songs while typing in Search & Play and the header search ([#3456](https://github.com/LucasSantana-Dev/Lucky/issues/3456)) ([25cadd9](https://github.com/LucasSantana-Dev/Lucky/commit/25cadd95370161ff18eaef333e8cee5cfd784cc4))
+* **frontend:** track covers and lighter music pages ([#3455](https://github.com/LucasSantana-Dev/Lucky/issues/3455)) ([1f265fa](https://github.com/LucasSantana-Dev/Lucky/commit/1f265fac59fc0e2bfebdf510a42423fda915a17a))
+* **frontend:** use spotify, last.fm and twitch brand marks and colors ([#3446](https://github.com/LucasSantana-Dev/Lucky/issues/3446)) ([a0b1246](https://github.com/LucasSantana-Dev/Lucky/commit/a0b12466f66623124d7e79dd67560998c7f295ce))
+* readable autoplay labels, capitalized names and real artist photos ([#3457](https://github.com/LucasSantana-Dev/Lucky/issues/3457)) ([2972172](https://github.com/LucasSantana-Dev/Lucky/commit/2972172f9f92eb39a89da80c84d7ac0985acfd6e))
+* **support:** show feedback and help channel messages in the support inbox ([#3451](https://github.com/LucasSantana-Dev/Lucky/issues/3451)) ([7aed375](https://github.com/LucasSantana-Dev/Lucky/commit/7aed3759998d9b96e8af8c7a3764e477b6658817))
+
+
+### Bug Fixes
+
+* **artists:** merge duplicates, real photos and history-based Discover ([#3458](https://github.com/LucasSantana-Dev/Lucky/issues/3458)) ([ff3a6c7](https://github.com/LucasSantana-Dev/Lucky/commit/ff3a6c7444b666c52dd34bf8e644443c2d51ab03))
+* **backend:** open the music stream right away for idle guilds ([#3454](https://github.com/LucasSantana-Dev/Lucky/issues/3454)) ([d812047](https://github.com/LucasSantana-Dev/Lucky/commit/d81204730c80a49ae22f84add7a8278eb4b703ef))
+* **bot:** dashboard play joins the requester's voice channel ([#3453](https://github.com/LucasSantana-Dev/Lucky/issues/3453)) ([7defcae](https://github.com/LucasSantana-Dev/Lucky/commit/7defcaeeafca7e159afeb2fa3a17856c9fc6c917))
+* **forums:** answer a missing forum thread with null instead of 404 ([#3463](https://github.com/LucasSantana-Dev/Lucky/issues/3463)) ([8c9eaa1](https://github.com/LucasSantana-Dev/Lucky/commit/8c9eaa1584fe39aea38d6c4814dd10f93915038b))
+* **frontend:** each dashboard page opens at its top ([#3450](https://github.com/LucasSantana-Dev/Lucky/issues/3450)) ([bab41b7](https://github.com/LucasSantana-Dev/Lucky/commit/bab41b7bbd21ea15917741f254b9af6f75c1ee8e))
+* **frontend:** keep the tab title in sync with the current page ([#3459](https://github.com/LucasSantana-Dev/Lucky/issues/3459)) ([b356ec6](https://github.com/LucasSantana-Dev/Lucky/commit/b356ec633cbdee955b79d95c27f25113ba1a50c6))
+* **frontend:** translate the dashboard text that was fixed in English ([#3462](https://github.com/LucasSantana-Dev/Lucky/issues/3462)) ([883ea3f](https://github.com/LucasSantana-Dev/Lucky/commit/883ea3ffb2d8ec88fe8e9fa53d77c3fae697ad67))
+* **history:** show member nicknames instead of user ids ([#3445](https://github.com/LucasSantana-Dev/Lucky/issues/3445)) ([bde9abb](https://github.com/LucasSantana-Dev/Lucky/commit/bde9abb316f41eed05e1367d54899442372fbb84))
+* **lyrics:** find lyrics by title alone and show a miss as not found ([#3452](https://github.com/LucasSantana-Dev/Lucky/issues/3452)) ([20384c9](https://github.com/LucasSantana-Dev/Lucky/commit/20384c932ec18d5844839e0a5a50a4acbdbe48c8))
+
+## [2.89.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.88.0...v2.89.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** log where each command's time goes ([#3444](https://github.com/LucasSantana-Dev/Lucky/issues/3444)) ([333c19e](https://github.com/LucasSantana-Dev/Lucky/commit/333c19e81df31d0a9e7aa7ea9caeac8bbfa26eb3))
+* **deploy:** restart the bot between songs instead of waiting for empty rooms ([#3440](https://github.com/LucasSantana-Dev/Lucky/issues/3440)) ([7640c26](https://github.com/LucasSantana-Dev/Lucky/commit/7640c261f7592272c8b9b407777f7f431a937290))
+* **frontend:** dashboard in Spanish ([#3443](https://github.com/LucasSantana-Dev/Lucky/issues/3443)) ([0251e1c](https://github.com/LucasSantana-Dev/Lucky/commit/0251e1c95ec1171920e0fe71ad35f739796255c9))
+* **frontend:** dashboard opens as a web player ([#3437](https://github.com/LucasSantana-Dev/Lucky/issues/3437)) ([6138455](https://github.com/LucasSantana-Dev/Lucky/commit/6138455d59362bff7bba2ffd480e8faaf00c8116))
+* **frontend:** player escuro palette and music-first landing ([#3436](https://github.com/LucasSantana-Dev/Lucky/issues/3436)) ([8ad6b5d](https://github.com/LucasSantana-Dev/Lucky/commit/8ad6b5d27263ac134d32baeb6802566b0a18c0a8))
+* **frontend:** this week page gets a cover mosaic, comparisons and a listening clock ([#3441](https://github.com/LucasSantana-Dev/Lucky/issues/3441)) ([f37d775](https://github.com/LucasSantana-Dev/Lucky/commit/f37d775b097e9de73f72e4bb5c433d5dbe1c8062))
+* **frontend:** this week page with the weekly recap and 24/7 ([#3439](https://github.com/LucasSantana-Dev/Lucky/issues/3439)) ([9698ce4](https://github.com/LucasSantana-Dev/Lucky/commit/9698ce4245fa3436bb3c2aa8cac9ea4ec466dfc4))
+
+
+### Bug Fixes
+
+* **deploy:** give the webhook enough memory to run docker compose ([#3434](https://github.com/LucasSantana-Dev/Lucky/issues/3434)) ([4b89606](https://github.com/LucasSantana-Dev/Lucky/commit/4b89606c873ce1c2150629698dad85ecf391e202))
+* **player:** start the next song's yt-dlp before the current one ends ([#3442](https://github.com/LucasSantana-Dev/Lucky/issues/3442)) ([2e54eff](https://github.com/LucasSantana-Dev/Lucky/commit/2e54effd8beb8e8aeebd0632d3fdb83b61ecf7a0))
+
+## [2.88.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.87.0...v2.88.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** add a now option to /play that skips the current song ([#3426](https://github.com/LucasSantana-Dev/Lucky/issues/3426)) ([05bf559](https://github.com/LucasSantana-Dev/Lucky/commit/05bf5598eee84982d317ee7800a1b4bb7767f751))
+
+
+### Bug Fixes
+
+* **autoplay:** stop autoplay from feeding on its own picks ([#3433](https://github.com/LucasSantana-Dev/Lucky/issues/3433)) ([31cdfef](https://github.com/LucasSantana-Dev/Lucky/commit/31cdfef442583e7580ff0916eb450bf86abae808))
+
+## [2.87.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.86.0...v2.87.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** point members outside voice at a channel they can join ([#3421](https://github.com/LucasSantana-Dev/Lucky/issues/3421)) ([5dac247](https://github.com/LucasSantana-Dev/Lucky/commit/5dac247d91c06617d6c0a0f967186a1e35d3ad03))
+* **bot:** start a refused /play once the member joins voice ([#3422](https://github.com/LucasSantana-Dev/Lucky/issues/3422)) ([725dad4](https://github.com/LucasSantana-Dev/Lucky/commit/725dad4f8f61a5a6eac3912a5215775e1c2bf4d3))
+
+
+### Bug Fixes
+
+* **bot:** recover a queue stuck when the voice channel never connects ([#3425](https://github.com/LucasSantana-Dev/Lucky/issues/3425)) ([74953f4](https://github.com/LucasSantana-Dev/Lucky/commit/74953f4c928138adbbe770177594e4356be12bca))
+
+## [2.86.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.85.0...v2.86.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** compare the weekly recap with last week and add /recap preview and status ([#3418](https://github.com/LucasSantana-Dev/Lucky/issues/3418)) ([fb5391c](https://github.com/LucasSantana-Dev/Lucky/commit/fb5391c29bf88fd05bc5f5352349a05bcf9f7845))
+* **bot:** log server and user locales on commands and joins ([#3414](https://github.com/LucasSantana-Dev/Lucky/issues/3414)) ([3660450](https://github.com/LucasSantana-Dev/Lucky/commit/3660450b99a46c4576139ad548012146ce01c659))
+* **bot:** reply in Portuguese and Spanish on 13 more public commands ([#3417](https://github.com/LucasSantana-Dev/Lucky/issues/3417)) ([00a06d0](https://github.com/LucasSantana-Dev/Lucky/commit/00a06d0f6c487ac788dc9f1da11b41791500b1aa))
+* **bot:** reply in Portuguese and Spanish on every /autoplay subcommand ([#3420](https://github.com/LucasSantana-Dev/Lucky/issues/3420)) ([e40b365](https://github.com/LucasSantana-Dev/Lucky/commit/e40b365ece1ef63d31767ee37cb00ec12690dac5))
+* **bot:** show the command picker in Portuguese and Spanish ([#3415](https://github.com/LucasSantana-Dev/Lucky/issues/3415)) ([6f135df](https://github.com/LucasSantana-Dev/Lucky/commit/6f135dfdad5edfff8d40fbdfa0c41d738e17465b))
+* **bot:** translate /recap preview and status in the command picker ([#3419](https://github.com/LucasSantana-Dev/Lucky/issues/3419)) ([76d67ca](https://github.com/LucasSantana-Dev/Lucky/commit/76d67ca8f0a1ca2de5327bc635f61dcaf8e52ca0))
+
+## [2.85.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.84.0...v2.85.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** show the yearly retrospective as Wrapped-style cards from December 13 ([#3412](https://github.com/LucasSantana-Dev/Lucky/issues/3412)) ([3fd6af3](https://github.com/LucasSantana-Dev/Lucky/commit/3fd6af31480fa3aa3b17d53ea17a01a2d514a848))
+
+
+### Bug Fixes
+
+* **bot:** rank the yearly retrospective by songs members asked for, not autoplay picks ([#3411](https://github.com/LucasSantana-Dev/Lucky/issues/3411)) ([707ea88](https://github.com/LucasSantana-Dev/Lucky/commit/707ea88aecd6f1022d966bdd814829fa29024610))
+
+## [2.84.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.83.0...v2.84.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** post a yearly retrospective, Lucky em 2026, to every recap channel in December ([#3409](https://github.com/LucasSantana-Dev/Lucky/issues/3409)) ([61d6d0b](https://github.com/LucasSantana-Dev/Lucky/commit/61d6d0be550c8039765816f2113923a7befa0402))
+
+## [2.83.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.82.0...v2.83.0) (2026-11-29)
+
+
+### Features
+
+* **bot:** keep the now-playing panel current, in reach and easy to use ([#3408](https://github.com/LucasSantana-Dev/Lucky/issues/3408)) ([3d5a8db](https://github.com/LucasSantana-Dev/Lucky/commit/3d5a8db3efdb530f33ea5e9c984cd52ecfa70de6))
+
+
+### Bug Fixes
+
+* **bot:** keep the transition fade from muting the track ([#3406](https://github.com/LucasSantana-Dev/Lucky/issues/3406)) ([f364cd8](https://github.com/LucasSantana-Dev/Lucky/commit/f364cd802bf113e9406c7ae5e9e05b0dade89dcd))
+
+## [2.82.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.81.0...v2.82.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** prototype fade-in and fade-out between tracks for listed guilds ([#3404](https://github.com/LucasSantana-Dev/Lucky/issues/3404)) ([676162c](https://github.com/LucasSantana-Dev/Lucky/commit/676162cbb88dadd9d8affde41e310d3086be2b99))
+* **recap:** keep each finished week for a yearly retrospective ([#3403](https://github.com/LucasSantana-Dev/Lucky/issues/3403)) ([1df3a62](https://github.com/LucasSantana-Dev/Lucky/commit/1df3a62ed77b4026ec0463f9c0de4a3a9eab30fa))
+
+## [2.81.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.80.0...v2.81.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** add /control to bring the player panel to the current channel ([#3401](https://github.com/LucasSantana-Dev/Lucky/issues/3401)) ([eb96437](https://github.com/LucasSantana-Dev/Lucky/commit/eb96437bdba155ab32719dbff6d77f560e838671))
+
+
+### Bug Fixes
+
+* **bot:** count /search as music use for the admin feedback prompt ([#3399](https://github.com/LucasSantana-Dev/Lucky/issues/3399)) ([02f4f15](https://github.com/LucasSantana-Dev/Lucky/commit/02f4f15f133485575388ab5978580d78a29a96ee))
+* **recap:** add up the uploads of one song before ranking ([#3402](https://github.com/LucasSantana-Dev/Lucky/issues/3402)) ([06da5ba](https://github.com/LucasSantana-Dev/Lucky/commit/06da5ba9b9ee9c25c01d47a70c5047a326fc270d))
+
+## [2.80.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.79.0...v2.80.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** tell /247 users how to start when nothing plays ([#3397](https://github.com/LucasSantana-Dev/Lucky/issues/3397)) ([1083fae](https://github.com/LucasSantana-Dev/Lucky/commit/1083fae69819a401639a137f6785b8916f20ef9f))
+* **recap:** post one comeback card after a quiet week ([#3372](https://github.com/LucasSantana-Dev/Lucky/issues/3372)) ([03f3be4](https://github.com/LucasSantana-Dev/Lucky/commit/03f3be4272d9bc5f65515c131e5e0d0f286300fc))
+
+
+### Bug Fixes
+
+* **bot:** tag player event logs with their own guild ([#3396](https://github.com/LucasSantana-Dev/Lucky/issues/3396)) ([d19b568](https://github.com/LucasSantana-Dev/Lucky/commit/d19b5685b38c3ad3e45bdf4fa7f2d69c20995ca0))
+
+## [2.79.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.78.1...v2.79.0) (2026-11-28)
+
+
+### Features
+
+* **bot:** tell feedback authors when the fix for their report ships ([#3392](https://github.com/LucasSantana-Dev/Lucky/issues/3392)) ([84204f9](https://github.com/LucasSantana-Dev/Lucky/commit/84204f946c3d67ea24b9357abdd9d7a24ea85161))
+
+
+### Bug Fixes
+
+* **bot:** stop /nowplaying and /queue breaking on a track with no title ([#3391](https://github.com/LucasSantana-Dev/Lucky/issues/3391)) ([57beb4f](https://github.com/LucasSantana-Dev/Lucky/commit/57beb4f6e6f5bec2222fd12a898f7788b19a3963))
+* **bot:** stop a yt-dlp child whose stream stalls before it fills the container ([#3394](https://github.com/LucasSantana-Dev/Lucky/issues/3394)) ([aa1e613](https://github.com/LucasSantana-Dev/Lucky/commit/aa1e6135a4362e91ca0c727c845457a84209db4e))
+* **bot:** stop yt-dlp when a skip kills the transcoder it feeds ([#3395](https://github.com/LucasSantana-Dev/Lucky/issues/3395)) ([3315884](https://github.com/LucasSantana-Dev/Lucky/commit/331588419ad38998fa42fa3cbcf118186393ab01))
+
 ## [2.78.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.78.0...v2.78.1) (2026-11-27)
 
 
@@ -1996,6 +2156,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- feat(frontend): connect and sign-in buttons use each service's own color and logo: "Sign in with Discord" is Discord blurple, the landing CTA shows the Discord mark, Twitch add/save buttons use Twitch purple, linked Spotify/Last.fm states show the service logo, and Spotify green follows the current #1ED760
+- feat(recap): the recap scheduler stores each finished week of every guild that played (plays, skips, time listened and the top 50 tracks and artists, no user ids) in a new `recap_weeks` table that the 30-day history sweep leaves alone, so a yearly retrospective has data; its first run back-fills the weeks still in the history
 - feat(bot): when a new song starts and 5 or more messages have buried the music controls, the bot posts them again at the bottom and takes the buttons off the old message (it is never deleted); in a quiet channel it still updates the same message (#3057)
 - feat(bot): `/play` queues a whole album when asked for one ("album esquinas anavitória completo"): it finds the Spotify album whose name is in the request and plays all its tracks, and falls back to the normal song search when none matches (#3053)
 - feat(bot): the bot posts its public slash commands to discordbotlist.com once per start (with `DISCORDBOTLIST_TOKEN`), so its listing page shows the command list, retrying each 30-minute tick until the site accepts it (#3015)
@@ -2005,6 +2167,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat(bot): `/play` expands Spotify share links (`spotify.link`, `spotify.app.link`) to the open.spotify.com link, and a Spotify artist link queues that artist's top tracks like `/artist` instead of replying that the link is not supported
 
 ### Fixed
+- fix(recap): the weekly recap, its card and the mix button add up the uploads of one song ("Song (Official Video)" by "ArtistVEVO" and "Song" by "Artist - Topic") and the credits of one artist ("Artist, Guest", "Artist feat. Guest") before ranking the top tracks and artists, using the same song key as dedupe and votes, and show the cleaned title and artist name
 - fix(infra): a deploy no longer restarts a healthy bot while people are listening; it waits until no session has listeners (up to 4 hours), except when the database schema changed or on a rollback, and `force_bot_restart` on a manual deploy skips the wait (#2872)
 - fix(bot): the weekly recap logs how long the card's track query and cover fetch took, how many covers timed out or were skipped, and the event-loop lag during each, to tell a blocked bot from a slow CDN; the bot memory alert now fires at 85% of the limit for 10 min instead of 90% for 15 min (#3309, #2875)
 - fix(bot): bot messages sent to Sentry are titled "<category>: <message>" ("music.youtube-extraction: YouTube extraction exhausted all fallback stages") instead of "captureMessage", reading `category` from tags or extras; an uncategorized message uses "message" as its category, and a categorized message without its own fingerprint is grouped by category and call site (#3344)

@@ -4,6 +4,8 @@ import { BarChart3 } from 'lucide-react'
 import { reportError } from '@/lib/sentry'
 import Card from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
+import { BrandIcon, type BrandKey } from '@/components/ui/BrandIcon'
+import { titleCaseWords } from '@/lib/utils'
 import { api } from '@/services/api'
 import type {
     RecommendationHistory,
@@ -15,6 +17,13 @@ interface AutoplayTelemetryProps {
 }
 
 const DAY_WINDOWS = [7, 30] as const
+
+/** Sources fed by an integration show that service's mark. */
+function sourceBrand(source: string | null): BrandKey | undefined {
+    if (source?.startsWith('SPOTIFY_')) return 'spotify'
+    if (source?.startsWith('LASTFM_')) return 'lastfm'
+    return undefined
+}
 
 function formatRate(rate: number | null): string {
     return rate === null ? '—' : `${Math.round(rate * 100)}%`
@@ -57,7 +66,11 @@ export default function AutoplayTelemetry({ guildId }: AutoplayTelemetryProps) {
     const perSource: RecommendationSourceAcceptance[] = history?.perSource ?? []
 
     const sourceLabel = (source: string | null): string =>
-        source ?? t('music.unknown')
+        source
+            ? t(`music.autoplaySources.${source}`, {
+                  defaultValue: titleCaseWords(source),
+              })
+            : t('music.unknown')
 
     return (
         <Card className='overflow-hidden border border-lucky-border p-0'>
@@ -134,7 +147,13 @@ export default function AutoplayTelemetry({ guildId }: AutoplayTelemetryProps) {
                                 key={sourceLabel(row.source)}
                                 className='grid grid-cols-2 md:grid-cols-[1fr_100px_100px_80px] gap-2 md:gap-4 px-6 py-3 items-center'
                             >
-                                <span className='type-body-sm text-lucky-text-primary capitalize'>
+                                <span className='flex items-center gap-2 type-body-sm text-lucky-text-primary'>
+                                    {sourceBrand(row.source) && (
+                                        <BrandIcon
+                                            brand={sourceBrand(row.source)!}
+                                            className='h-4 w-4 shrink-0'
+                                        />
+                                    )}
                                     {sourceLabel(row.source)}
                                 </span>
                                 <span className='type-body-sm text-lucky-text-secondary'>

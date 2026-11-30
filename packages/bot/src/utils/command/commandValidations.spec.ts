@@ -28,10 +28,18 @@ jest.mock('../general/embeds', () => {
 jest.mock('../general/interactionReply', () => ({
     interactionReply: (...args: unknown[]) => interactionReplyMock(...args),
 }))
+const registerPendingPlayMock = jest.fn()
+jest.mock('../../services/onboarding/playOnVoiceJoin', () => ({
+    registerPendingPlay: (...args: unknown[]) =>
+        registerPendingPlayMock(...args),
+}))
 jest.mock('../../i18n/translatorForInteraction', () => ({
     translatorForInteraction:
-        async () => (key: string, options?: { channel?: string }) =>
-            options?.channel === undefined ? key : `${key}|${options.channel}`,
+        async () =>
+        (key: string, options?: { channel?: string; command?: string }) =>
+            [key, options?.channel, options?.command]
+                .filter((part) => part !== undefined)
+                .join('|'),
 }))
 
 import type { GuildQueue } from 'discord-player'
@@ -39,8 +47,11 @@ import {
     requireDJRoleInGuild,
     requireMusicManager,
     requireSameVoiceChannel,
+    requireVoiceChannel,
+    suggestVoiceChannelId,
     voiceChannelRefusal,
 } from './commandValidations'
+import { ChannelType } from 'discord.js'
 
 function makeInteraction(
     overrides: Record<string, unknown> = {},
@@ -216,6 +227,12 @@ function makeQueue(channelId: string | null): GuildQueue {
     return {
         channel: channelId ? { id: channelId } : null,
     } as unknown as GuildQueue
+}
+
+function asSuggestion(
+    interaction: unknown,
+): Parameters<typeof suggestVoiceChannelId>[0] {
+    return interaction as Parameters<typeof suggestVoiceChannelId>[0]
 }
 
 function asCommand(interaction: unknown): ChatInputCommandInteraction {
@@ -407,6 +424,172 @@ describe('requireSameVoiceChannel', () => {
         ).resolves.toBe(true)
 
         expect(interaction.deferReply).not.toHaveBeenCalled()
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('requireVoiceChannel onboarding hint', () => {
+    const JOIN = new PermissionsBitField([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.Connect,
+        PermissionFlagsBits.Speak,
+    ])
+    const NONE = new PermissionsBitField()
+
+    function voiceChannel(
+        id: string,
+        listeners: number,
+        options: {
+            type?: ChannelType
+            memberPerms?: PermissionsBitField
+            botPerms?: PermissionsBitField
+            bots?: number
+        } = {},
+    ) {
+        const members = [
+            ...Array.from({ length: listeners }, () => ({
+                user: { bot: false },
+            })),
+            ...Array.from({ length: options.bots ?? 0 }, () => ({
+                user: { bot: true },
+            })),
+        ]
+        return {
+            id,
+            type: options.type ?? ChannelType.GuildVoice,
+            members: {
+                filter: (fn: (m: unknown) => boolean) => ({
+                    size: members.filter(fn).length,
+                }),
+            },
+            permissionsFor: (target: { id: string }) =>
+                target.id === 'bot'
+                    ? (options.botPerms ?? JOIN)
+                    : (options.memberPerms ?? JOIN),
+        }
+    }
+
+    function makeGuildInteraction(
+        channels: unknown[],
+        overrides: Record<string, unknown> = {},
+    ) {
+        return {
+            guildId: 'guild-1',
+            commandName: 'play',
+            user: { id: 'user-1' },
+            member: { id: 'user-1', voice: { channel: null } },
+            deferred: false,
+            replied: false,
+            deferReply: jest.fn().mockResolvedValue(undefined),
+            guild: {
+                afkChannelId: 'afk',
+                members: { me: { id: 'bot' } },
+                channels: {
+                    cache: new Map(
+                        channels.map((c) => [(c as { id: string }).id, c]),
+                    ),
+                },
+            },
+            ...overrides,
+        }
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('points at the busiest voice channel both can use, skipping AFK, text and locked ones', () => {
+        const interaction = makeGuildInteraction([
+            voiceChannel('quiet', 0),
+            voiceChannel('busy', 3, { bots: 4 }),
+            voiceChannel('afk', 9),
+            voiceChannel('text', 9, { type: ChannelType.GuildText }),
+            voiceChannel('locked', 8, { memberPerms: NONE }),
+            voiceChannel('mute-bot', 7, { botPerms: NONE }),
+        ])
+
+        expect(suggestVoiceChannelId(asSuggestion(interaction))).toBe('busy')
+    })
+
+    it('returns null when no voice channel fits', () => {
+        const interaction = makeGuildInteraction([
+            voiceChannel('locked', 1, { memberPerms: NONE }),
+        ])
+
+        expect(suggestVoiceChannelId(asSuggestion(interaction))).toBeNull()
+        expect(
+            suggestVoiceChannelId(asSuggestion({ member: null, guild: null })),
+        ).toBeNull()
+    })
+
+    it('refuses with a translated, clickable channel and the command to resend', async () => {
+        const interaction = makeGuildInteraction([voiceChannel('vc-1', 0)])
+
+        await expect(requireVoiceChannel(asCommand(interaction))).resolves.toBe(
+            false,
+        )
+
+        expect(interaction.deferReply).toHaveBeenCalledWith({ flags: 64 })
+        const { content } = interactionReplyMock.mock.calls[0][0]
+        expect(content.ephemeral).toBe(true)
+        expect(content.embeds[0].data.title).toBe(
+            'music.errors.notInVoiceTitle',
+        )
+        expect(content.embeds[0].data.description).toBe(
+            'music.errors.notInVoiceJoinChannel|<#vc-1>|/play',
+        )
+    })
+
+    it('falls back to a plain translated retry hint without a channel', async () => {
+        const interaction = makeGuildInteraction([], { deferred: true })
+
+        await requireVoiceChannel(asCommand(interaction))
+
+        expect(interaction.deferReply).not.toHaveBeenCalled()
+        const { content } = interactionReplyMock.mock.calls[0][0]
+        expect(content.embeds[0].data.description).toBe(
+            'music.errors.notInVoiceRetry|/play',
+        )
+    })
+
+    it('waits for the member to join and says the song starts by itself', async () => {
+        const interaction = makeGuildInteraction([voiceChannel('vc-1', 0)])
+        const onJoin = jest.fn()
+
+        await requireVoiceChannel(asCommand(interaction), { onJoin })
+
+        expect(registerPendingPlayMock).toHaveBeenCalledWith(
+            'guild-1',
+            'user-1',
+            onJoin,
+        )
+        const { content } = interactionReplyMock.mock.calls[0][0]
+        expect(content.embeds[0].data.description).toBe(
+            'music.errors.notInVoiceAutoStart|<#vc-1>',
+        )
+    })
+
+    it('says the song starts by itself without a channel to suggest', async () => {
+        const interaction = makeGuildInteraction([])
+
+        await requireVoiceChannel(asCommand(interaction), {
+            onJoin: jest.fn(),
+        })
+
+        const { content } = interactionReplyMock.mock.calls[0][0]
+        expect(content.embeds[0].data.description).toBe(
+            'music.errors.notInVoiceAutoStartAny',
+        )
+    })
+
+    it('passes without replying when the member is in voice', async () => {
+        const interaction = makeGuildInteraction([], {
+            member: { id: 'user-1', voice: { channel: { id: 'vc-1' } } },
+        })
+
+        await expect(requireVoiceChannel(asCommand(interaction))).resolves.toBe(
+            true,
+        )
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })
 })

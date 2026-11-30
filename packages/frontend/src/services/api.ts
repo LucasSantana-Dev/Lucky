@@ -134,6 +134,45 @@ apiClient.interceptors.response.use(
     },
 )
 
+/** GET /guilds/:id/music/recap: the weekly recap and the week so far. */
+export interface GuildRecap {
+    channelId: string | null
+    lastPostedAt: string | null
+    nextPostAt: string | null
+    yearPostedFor: number | null
+    stayConnected: boolean
+    week: {
+        from: string
+        to: string
+        /** When the week in progress closes (Sunday 18:00 UTC). */
+        closesAt: string
+        plays: number
+        listenedSeconds: number
+        topTracks: Array<{ title: string; author: string; plays: number }>
+        topArtists: Array<{ name: string; plays: number }>
+        /** Up to 9 top songs with their cover, for the mosaic. */
+        covers: Array<{
+            title: string
+            author: string
+            plays: number
+            thumbnail: string | null
+        }>
+        /** Plays per hour since `from` (168 slots). */
+        hourly: number[]
+        /** Artists heard for the first time this week. */
+        newArtists: Array<{ name: string; plays: number }>
+        /** Members who queued the most songs (autoplay excluded). */
+        requesters: Array<{
+            userId: string
+            name: string | null
+            avatarUrl: string | null
+            plays: number
+        }>
+    }
+    /** The same days of last week. */
+    previous: { plays: number; listenedSeconds: number }
+}
+
 export const api = {
     stats: {
         getPublic: () =>
@@ -331,6 +370,8 @@ export const api = {
                     url: string
                     timestamp: number
                     playedBy?: string
+                    playedByName?: string | null
+                    thumbnail?: string
                 }>
                 total: number
             }>(
@@ -345,6 +386,9 @@ export const api = {
                     topTracks: Array<{
                         trackId: string
                         title: string
+                        author?: string
+                        url?: string
+                        thumbnail?: string
                         plays: number
                     }>
                     lastUpdated: string
@@ -355,6 +399,9 @@ export const api = {
                 tracks: Array<{
                     trackId: string
                     title: string
+                    author?: string
+                    url?: string
+                    thumbnail?: string
                     plays: number
                 }>
             }>(`/guilds/${guildId}/music/history/top-tracks?limit=${limit}`),
@@ -425,6 +472,11 @@ export const api = {
             }>('/spotify/status'),
         unlink: () => apiClient.delete<{ success: boolean }>('/spotify/unlink'),
         getConnectUrl: () => `${NORMALIZED_API_BASE}/spotify/connect`,
+    },
+
+    recap: {
+        get: (guildId: string) =>
+            apiClient.get<GuildRecap>(`/guilds/${guildId}/music/recap`),
     },
 
     lyrics: {

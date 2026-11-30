@@ -18,6 +18,13 @@ const setReplenishSuppressedMock = jest.fn()
 
 const requireSameVoiceChannelMock = jest.fn(async (..._args: unknown[]) => true)
 
+jest.mock('../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(async () =>
+        jest
+            .requireActual<typeof import('../../../i18n')>('../../../i18n')
+            .translatorFor('en'),
+    ),
+}))
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),

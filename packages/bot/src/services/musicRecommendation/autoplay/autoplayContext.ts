@@ -42,6 +42,11 @@ export interface AutoplayContext {
     replayFrequentArtists?: Set<string>
     recentArtistIndices?: Map<string, number>
     seedArtistStreak?: number
+    /**
+     * Session artists only autoplay has picked so far, with how many times.
+     * An artist anyone asked for is left out (see buildAutoplayOnlyArtistPicks).
+     */
+    autoplayOnlyArtistPicks?: Map<string, number>
     /** One per replenish pass; emitted once in enqueueAndFinalize. */
     auditCollector?: AutoplayAuditCollector
     /** Created lazily, shared by every Spotify search in this replenish pass. */

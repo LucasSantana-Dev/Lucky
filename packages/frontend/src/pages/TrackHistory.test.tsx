@@ -456,7 +456,13 @@ describe('TrackHistoryPage', () => {
         mockGuildSelection(mockGuild)
         vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
             data: {
-                history: [{ ...mockHistory[0], playedBy: 'Alice' }],
+                history: [
+                    {
+                        ...mockHistory[0],
+                        playedBy: '111111111111111111',
+                        playedByName: 'Alice',
+                    },
+                ],
             },
         } as any)
         vi.mocked(api.trackHistory.getStats).mockResolvedValue({
@@ -469,6 +475,31 @@ describe('TrackHistoryPage', () => {
         expect(playedByName.closest('p')?.textContent).toBe(
             'Requested by Alice',
         )
+    })
+
+    test('hides the requester when no display name resolved', async () => {
+        mockGuildSelection(mockGuild)
+        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
+            data: {
+                history: [
+                    {
+                        ...mockHistory[0],
+                        playedBy: '111111111111111111',
+                        playedByName: null,
+                    },
+                ],
+            },
+        } as any)
+        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
+            data: { stats: null },
+        } as any)
+
+        renderPage()
+
+        await screen.findByText(mockHistory[0].title)
+        expect(
+            screen.queryByText('111111111111111111', { exact: false }),
+        ).not.toBeInTheDocument()
     })
 
     test('formats relative times for every range', async () => {

@@ -47,12 +47,12 @@ const row = {
 }
 
 function mockAuth(isDeveloper: boolean, isAuthenticated = true) {
-    vi.mocked(useAuthStore).mockImplementation((selector?: unknown) => {
-        const state = { isDeveloper, isAuthenticated }
-        return typeof selector === 'function'
+    const state = { isDeveloper, isAuthenticated }
+    vi.mocked(useAuthStore).mockImplementation((selector?: unknown) =>
+        typeof selector === 'function'
             ? (selector as (s: typeof state) => unknown)(state)
-            : state
-    })
+            : state,
+    )
 }
 
 beforeEach(() => {
@@ -75,6 +75,31 @@ describe('AdminSupportPage', () => {
         renderPage()
         expect(await screen.findByText('play crashed')).toBeInTheDocument()
         expect(screen.getByText('Support reports')).toBeInTheDocument()
+    })
+
+    test('labels where each entry came from', async () => {
+        listMock.mockResolvedValue([
+            row,
+            {
+                ...row,
+                id: 'rep_2',
+                context: 'idea',
+                surface: 'bot',
+                errorCategory: 'feedback:idea',
+            },
+            {
+                ...row,
+                id: 'rep_3',
+                context: 'help msg',
+                surface: 'discord',
+                errorCategory: 'help-channel',
+            },
+        ])
+        renderPage()
+        expect(await screen.findByText('help msg')).toBeInTheDocument()
+        expect(screen.getByText('Web')).toBeInTheDocument()
+        expect(screen.getByText('Feedback')).toBeInTheDocument()
+        expect(screen.getByText('Help channel')).toBeInTheDocument()
     })
 
     test('shows the empty state when there are no reports', async () => {

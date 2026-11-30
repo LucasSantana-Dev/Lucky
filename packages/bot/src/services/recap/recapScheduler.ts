@@ -1,6 +1,10 @@
 import type { Client, Guild, TextChannel, VoiceChannel } from 'discord.js'
 import { AttachmentBuilder, ChannelType, PermissionFlagsBits } from 'discord.js'
-import { getWeeklyRecap, type RecapPayload } from '@lucky/shared/services'
+import {
+    getWeeklyRecap,
+    getYearRecap,
+    type RecapPayload,
+} from '@lucky/shared/services'
 import { debugLog, errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import { IntervalScheduler } from '../../utils/general/IntervalScheduler'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
@@ -10,18 +14,34 @@ import {
     renderFallbackTotal,
 } from '../../utils/monitoring/prometheus'
 import { renderRecapCard } from './recapCard'
+import { recapIdentity } from './recapIdentity'
+import { archiveRecapWeeks } from './recapArchive'
 import { buildRecapEmbed } from './recapEmbed'
 import { buildRecapOffRow } from '../../functions/music/recapOffButton'
 import type { RenderFailureReason } from './recapRenderClient'
-import { latestRecapBoundary, recapWindow } from './recapWindow'
 import {
+    COMEBACK_WEEKS,
+    comebackWindow,
+    latestRecapBoundary,
+    previousWindow,
+    recapWindow,
+    yearRecapDue,
+} from './recapWindow'
+import { buildYearRecapMessage, YEAR_RECAP_MIN_PLAYS } from './recapYear'
+import { renderYearCards } from './recapYearCards'
+import { buildComebackEmbed, buildComebackRow } from './recapComeback'
+import {
+    claimRecapComeback,
     claimRecapWeek,
+    claimRecapYear,
     disableRecap,
     listDueRecaps,
     releaseRecapWeek,
+    releaseRecapYear,
 } from './recapStore'
 
 const HOUR_MS = 60 * 60 * 1000
+const WEEK_MS = 7 * 24 * HOUR_MS
 /** Below this many plays in the week the recap is skipped, not posted empty. */
 export const RECAP_MIN_PLAYS = 5
 
@@ -31,6 +51,8 @@ type FallbackReason = RenderFailureReason | 'disabled' | 'no_attach_permission'
 type RecapOutcome =
     | 'posted'
     | 'quiet'
+    | 'comeback'
+    | 'year'
     | 'not_in_cache'
     | 'channel_unusable'
     | 'claim_lost'
@@ -107,6 +129,27 @@ export async function resolveRecapChannel(
     }
 }
 
+/**
+ * The same days one week earlier, for the recap's comparison field. A failed
+ * read only drops the comparison: the recap itself still posts.
+ */
+export async function getPreviousRecap(
+    guildId: string,
+    window: { from: Date; to: Date },
+): Promise<RecapPayload | undefined> {
+    const { from, to } = previousWindow(window)
+    try {
+        return await getWeeklyRecap(guildId, from, to, recapIdentity)
+    } catch (error) {
+        warnLog({
+            message:
+                'recap: previous week unavailable, posting without comparison',
+            data: { guildId, error: String(error) },
+        })
+        return undefined
+    }
+}
+
 type RecapSchedulerOptions = {
     tickIntervalMs?: number
     clock?: () => Date
@@ -122,6 +165,7 @@ type RecapSchedulerOptions = {
 export class RecapScheduler extends IntervalScheduler {
     private readonly clock: () => Date
     private summarizedBoundary: number | undefined
+    private archivedBoundary: number | undefined
 
     constructor(options: RecapSchedulerOptions = {}) {
         super(options.tickIntervalMs ?? HOUR_MS)
@@ -162,6 +206,30 @@ export class RecapScheduler extends IntervalScheduler {
                 },
             })
         }
+        await this.archiveWeeks(boundary)
+    }
+
+    /**
+     * Stores the finished weeks for the yearly retrospective, after the posts
+     * so it never delays them. Once per boundary per process; a failure is
+     * retried on the next tick, and the store skips weeks already kept.
+     */
+    private async archiveWeeks(boundary: Date): Promise<void> {
+        if (this.archivedBoundary === boundary.getTime()) return
+        try {
+            const { written, failed } = await archiveRecapWeeks(
+                boundary,
+                this.clock(),
+            )
+            // Some guilds failed: the next tick tries them again.
+            if (failed === 0) this.archivedBoundary = boundary.getTime()
+            infoLog({
+                message: 'recap: weeks archived',
+                data: { boundary: boundary.toISOString(), written, failed },
+            })
+        } catch (error) {
+            errorLog({ message: 'recap: archive failed', error })
+        }
     }
 
     /** The card JPEG, or null after counting and logging why it fell back. */
@@ -191,6 +259,121 @@ export class RecapScheduler extends IntervalScheduler {
         return null
     }
 
+    /**
+     * A quiet week after an active month: one short card naming what the
+     * guild played, with the mix button. A guild that stopped gets no recap,
+     * so without this it never hears from Lucky again. At most one per
+     * `COMEBACK_WEEKS`, and track history keeps 30 days, so a guild that stays
+     * silent is reminded once. Never throws: the week is already claimed.
+     */
+    private async postComeback(
+        guild: Guild,
+        channel: TextChannel | VoiceChannel,
+        channelId: string,
+        boundary: Date,
+    ): Promise<RecapOutcome> {
+        const guildId = guild.id
+        try {
+            const { from, to } = comebackWindow(boundary)
+            const month = await getWeeklyRecap(guildId, from, to, recapIdentity)
+            if (month.plays < RECAP_MIN_PLAYS) return 'quiet'
+            const now = this.clock()
+            const since = new Date(now.getTime() - COMEBACK_WEEKS * WEEK_MS)
+            if (!(await claimRecapComeback(guildId, channelId, since, now))) {
+                return 'quiet'
+            }
+            const t = await translatorForInteraction({ guildId, guild })
+            await channel.send({
+                embeds: [buildComebackEmbed(month, t)],
+                components: [buildComebackRow(t)],
+                allowedMentions: { parse: [] },
+            })
+            infoLog({
+                message: 'recap: comeback posted',
+                data: { guildId, monthPlays: month.plays },
+            })
+            return 'comeback'
+        } catch (error) {
+            if (isChannelGone(error)) {
+                await disableRecap(guildId, channelId).catch(() => undefined)
+                warnLog({
+                    message: 'recap: comeback refused, opt-in cleared',
+                    data: { guildId, channelId },
+                })
+                return 'quiet'
+            }
+            errorLog({
+                message: 'recap: comeback failed',
+                error,
+                data: { guildId },
+            })
+            return 'quiet'
+        }
+    }
+
+    /**
+     * The yearly retrospective, in place of the weekly recap on a December
+     * Sunday, so the guild still gets one message. Returns null when it is
+     * not due, too quiet or already posted, and the weekly flow goes on.
+     * Throws on a transient send failure after handing the year and the
+     * week back.
+     */
+    private async postYear(
+        guild: Guild,
+        channel: TextChannel | VoiceChannel,
+        channelId: string,
+        boundary: Date,
+        week: RecapPayload,
+        claimedAt: Date,
+        canAttach: boolean,
+    ): Promise<RecapOutcome | null> {
+        const year = yearRecapDue(boundary)
+        if (year === null) return null
+        const guildId = guild.id
+        let claimed = false
+        try {
+            // The archive stores this week after the posts: pass it along.
+            const recap = await getYearRecap(
+                guildId,
+                year,
+                boundary,
+                recapIdentity,
+                [week],
+            )
+            if (recap.plays < YEAR_RECAP_MIN_PLAYS) return null
+            claimed = await claimRecapYear(guildId, channelId, year)
+            if (!claimed) return null
+            const t = await translatorForInteraction({ guildId, guild })
+            // Cards need Attach Files; without it the post is text only.
+            const cards = canAttach
+                ? await renderYearCards(recap, t, this.clock())
+                : { hero: null, sound: null, grid: null }
+            await channel.send({
+                ...buildYearRecapMessage(recap, t, cards),
+                allowedMentions: { parse: [] },
+            })
+            infoLog({
+                message: 'recap: year posted',
+                data: { guildId, year, plays: recap.plays, weeks: recap.weeks },
+            })
+            return 'year'
+        } catch (error) {
+            if (isChannelGone(error)) {
+                // Lost access since the check: like a refused weekly send.
+                await disableRecap(guildId, channelId)
+                warnLog({
+                    message: 'recap: year refused, opt-in cleared',
+                    data: { guildId, channelId },
+                })
+                return 'send_refused'
+            }
+            // Transient: hand back the year and the week to retry next tick.
+            if (claimed) await releaseRecapYear(guildId, year)
+            await releaseRecapWeek(guildId, claimedAt)
+            throw error
+        }
+    }
+
     private async postForGuild(
         guildId: string,
         channelId: string,
@@ -217,7 +400,7 @@ export class RecapScheduler extends IntervalScheduler {
             }
 
             const { from, to } = recapWindow(boundary)
-            const recap = await getWeeklyRecap(guildId, from, to)
+            const recap = await getWeeklyRecap(guildId, from, to, recapIdentity)
             // The card is built before the claim: a crash in the slow render
             // window then leaves the week unclaimed to retry, and a lost claim
             // only wastes the render. A render failure is never a send failure.
@@ -241,14 +424,30 @@ export class RecapScheduler extends IntervalScheduler {
                 })
                 return 'claim_lost'
             }
+            const yearOutcome = await this.postYear(
+                guild,
+                target.channel,
+                channelId,
+                boundary,
+                recap,
+                claimedAt,
+                target.canAttach,
+            )
+            if (yearOutcome) return yearOutcome
             if (recap.plays < RECAP_MIN_PLAYS) {
                 debugLog({
                     message: 'recap: too few plays, skipped',
                     data: { guildId, plays: recap.plays },
                 })
-                return 'quiet'
+                return this.postComeback(
+                    guild,
+                    target.channel,
+                    channelId,
+                    boundary,
+                )
             }
 
+            const previous = await getPreviousRecap(guildId, { from, to })
             const t = await translatorForInteraction({ guildId, guild })
             // Built per message: setImage mutates, and the text retry must
             // not carry the attachment reference.
@@ -256,7 +455,7 @@ export class RecapScheduler extends IntervalScheduler {
             // default, so turning it off must be one click away.
             const components = [buildRecapOffRow(t)]
             const textOnly = () => ({
-                embeds: [buildRecapEmbed(recap, t)],
+                embeds: [buildRecapEmbed(recap, t, previous)],
                 components,
                 allowedMentions: { parse: [] },
             })
@@ -266,9 +465,11 @@ export class RecapScheduler extends IntervalScheduler {
                         card
                             ? {
                                   embeds: [
-                                      buildRecapEmbed(recap, t).setImage(
-                                          `attachment://${CARD_FILE}`,
-                                      ),
+                                      buildRecapEmbed(
+                                          recap,
+                                          t,
+                                          previous,
+                                      ).setImage(`attachment://${CARD_FILE}`),
                                   ],
                                   files: [
                                       new AttachmentBuilder(card, {

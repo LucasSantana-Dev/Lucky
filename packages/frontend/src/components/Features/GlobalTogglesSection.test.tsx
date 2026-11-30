@@ -30,10 +30,10 @@ vi.mock('@/components/Features/FeatureCard', () => ({
 }))
 
 function mockStore(features: unknown[] = []) {
-    vi.mocked(useFeaturesStore).mockImplementation((selector?: unknown) => {
-        const state = { features }
-        return typeof selector === 'function' ? selector(state) : state
-    })
+    const state = { features }
+    vi.mocked(useFeaturesStore).mockImplementation((selector?: unknown) =>
+        typeof selector === 'function' ? selector(state) : state,
+    )
 }
 
 const baseProps = {

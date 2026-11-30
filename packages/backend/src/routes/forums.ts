@@ -18,7 +18,9 @@ export type ForumThreadResponse = z.infer<typeof threadResponseSchema>
 
 export function setupForumsRoutes(app: Express): void {
     // Public: resolve a forum-content slug to its Discord thread for a guild.
-    // Returns 404 when no thread is mapped (guia has no Discord thread yet).
+    // Returns 200 with null when no thread is mapped (guia has no Discord
+    // thread yet): a miss is the normal case, and a 404 showed up as a red
+    // error in the browser console on every page with the CTA.
     // Used by the web app to render per-guia "Ver discussão no Discord" CTAs.
     app.get(
         '/api/guilds/:guildId/threads/:slug',
@@ -42,10 +44,7 @@ export function setupForumsRoutes(app: Express): void {
             })
 
             if (!thread) {
-                // Expected for guias without a Discord thread: keep the
-                // request logger from warning on every such lookup (#2978).
-                res.locals.expectedNotFound = true
-                res.status(404).json({ error: 'Thread not found' })
+                res.json(null)
                 return
             }
 

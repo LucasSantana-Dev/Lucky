@@ -36,13 +36,16 @@ vi.mock('sonner', () => ({
 }))
 
 function mockGuildStore(overrides: any = {}) {
-    vi.mocked(useGuildStore).mockImplementation((selector?: any) => {
-        const state = {
-            selectedGuild: { id: '456', name: 'Test Automation Guild' },
-            ...overrides,
-        }
-        return typeof selector === 'function' ? selector(state) : state
-    })
+    // One state object for the whole render, as the real zustand store gives:
+    // a fresh selectedGuild per render changes fetchData's identity and the
+    // page refetches on every render, which hid a dead refresh button.
+    const state = {
+        selectedGuild: { id: '456', name: 'Test Automation Guild' },
+        ...overrides,
+    }
+    vi.mocked(useGuildStore).mockImplementation((selector?: any) =>
+        typeof selector === 'function' ? selector(state) : state,
+    )
 }
 
 const mockRun: AutomationRun = {
@@ -596,19 +599,15 @@ describe('GuildAutomation', () => {
 
         vi.clearAllMocks()
 
-        const refreshButtons = document.querySelectorAll('button')
-        const refreshButton = Array.from(refreshButtons).find((btn) =>
-            btn.querySelector('svg'),
-        )
+        const refreshButton = screen.getByTitle('Refresh status')
+        expect(api.automation.getStatus).not.toHaveBeenCalled()
 
-        if (refreshButton) {
-            await user.click(refreshButton)
+        await user.click(refreshButton)
 
-            await waitFor(() => {
-                expect(api.automation.getStatus).toHaveBeenCalled()
-                expect(api.automation.getManifest).toHaveBeenCalled()
-            })
-        }
+        await waitFor(() => {
+            expect(api.automation.getStatus).toHaveBeenCalled()
+            expect(api.automation.getManifest).toHaveBeenCalled()
+        })
     })
 
     test('handles API errors gracefully', async () => {

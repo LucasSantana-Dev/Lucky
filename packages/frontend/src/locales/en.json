@@ -45,7 +45,8 @@
     },
     "languages": {
         "en": "English",
-        "pt-BR": "Português (Brasil)"
+        "pt-BR": "Português (Brasil)",
+        "es": "Español"
     },
     "modules": {
         "overview": "overview",
@@ -80,10 +81,13 @@
             "automation": "Automation",
             "community": "Community",
             "media": "Media",
-            "integrations": "Integrations"
+            "integrations": "Integrations",
+            "listen": "Listen",
+            "server": "Server",
+            "moreTools": "More tools"
         },
         "nav": {
-            "dashboard": "Dashboard",
+            "dashboard": "Overview",
             "serverSettings": "Server Settings",
             "modCases": "Mod Cases",
             "autoModeration": "Auto-Moderation",
@@ -104,14 +108,17 @@
             "config": "Configuration",
             "batchJobs": "Batch Jobs",
             "supportReports": "Support Reports",
-            "roleGroups": "Role Groups"
+            "roleGroups": "Role Groups",
+            "nowPlaying": "Now playing",
+            "spotify": "Spotify",
+            "thisWeek": "This week"
         }
     },
     "layout": {
         "routes": {
             "dashboard": {
-                "title": "Dashboard",
-                "subtitle": "Operational overview and key status signals for your server."
+                "title": "Overview",
+                "subtitle": "Listening activity and status for your server."
             },
             "servers": {
                 "title": "Servers",
@@ -178,8 +185,8 @@
                 "subtitle": "Inspect recent playback and requester activity."
             },
             "music": {
-                "title": "Music Player",
-                "subtitle": "Manage queue, autoplay, and real-time playback controls."
+                "title": "Now playing",
+                "subtitle": "What is playing in your server, the queue and autoplay."
             },
             "preferredArtists": {
                 "title": "Musical Taste",
@@ -196,30 +203,24 @@
             "roleGroups": {
                 "title": "Role Groups",
                 "subtitle": "Create and manage styled role collections."
+            },
+            "serverWeek": {
+                "title": "This week",
+                "subtitle": "What your server played this week, the weekly recap and 24/7."
             }
         }
     },
     "landing": {
         "meta": {
-            "title": "Lucky — Free Discord music bot with autoplay & dashboard",
+            "title": "Lucky: free Discord music bot with autoplay and weekly recap",
             "description": "Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free, no paywall."
         },
         "hero": {
-            "eyebrow": "Open source · ISC",
+            "eyebrow": "Free music bot · no paywall",
             "headlineLine1": "Learns your server's taste.",
             "headlineLine2": "Keeps the call playing.",
             "subtitle": "No DJ needed. Search by name or paste a Spotify link and autoplay picks up from there. Free, no paywall.",
             "ctaPrimary": "Add to Discord"
-        },
-        "repoCard": {
-            "name": "LucasSantana-Dev / Lucky",
-            "description": "Discord music bot with taste-learning autoplay and a React dashboard.",
-            "license": "ISC",
-            "lang": "TypeScript",
-            "serversLabel": "servers",
-            "usersLabel": "users",
-            "viewOnGithub": "View on GitHub",
-            "copyClone": "Copy clone URL"
         },
         "commands": {
             "heading": "Music commands, right where you need them",
@@ -253,60 +254,31 @@
                     "name": "/recap",
                     "description": "Weekly digest of what this server listened to",
                     "kbd": "music"
+                },
+                "247": {
+                    "name": "/247",
+                    "description": "Keep Lucky in the voice channel around the clock",
+                    "kbd": "music"
                 }
             },
             "more": "+ more commands with /help"
         },
-        "stack": {
-            "heading": "For developers — what you're running",
-            "subheading": "Standard Node + Postgres stack. Nothing exotic. `docker compose up` and you're online. Skip this if you're using the hosted version.",
-            "items": {
-                "bot": {
-                    "name": "lucky-bot",
-                    "description": "discord.js client, Lavalink-free audio via yt-dlp + Opus"
-                },
-                "backend": {
-                    "name": "lucky-backend",
-                    "description": "Express API, OAuth, Prisma to Postgres"
-                },
-                "frontend": {
-                    "name": "lucky-frontend",
-                    "description": "React 19 + Vite + Tailwind, Discord OAuth dashboard"
-                },
-                "postgres": {
-                    "name": "postgres",
-                    "description": "Guild config, music history, autoplay state"
-                },
-                "redis": {
-                    "name": "redis",
-                    "description": "Session cache, rate-limit buckets, autoplay state"
-                },
-                "nginx": {
-                    "name": "nginx",
-                    "description": "Reverse proxy, /webhook → /hooks rewrite for deploy"
-                }
-            }
-        },
-        "footerRepo": {
-            "heading": "Open source under ISC",
-            "subheading": "Fork it, contribute, run it, deploy your own. The code is the spec."
-        },
         "footer": {
-            "tagline": "Open-source Discord bot. Run it yourself or use the hosted version.",
+            "tagline": "Free Discord music bot with smart autoplay and a weekly recap.",
             "links": "Product",
             "support": "Community",
-            "supportCopy": "Issues and PRs welcome on GitHub. Or hop in the Discord support server.",
+            "supportCopy": "Questions or ideas? Hop in the Discord support server.",
             "terms": "Terms",
             "privacy": "Privacy",
             "github": "Source code",
             "docs": "Docs",
             "changelog": "Changelog",
             "discord": "Support server",
-            "copyright": "© 2026 Lucky. ISC."
+            "copyright": "© 2026 Lucky."
         },
         "features": {
-            "heading": "What Lucky does",
-            "subheading": "Everything most servers need, in one bot. No premium tier paywalling the good parts.",
+            "heading": "Everything a music bot should do, free",
+            "subheading": "What other bots put behind a subscription is free here. No premium tier hiding the good parts.",
             "items": {
                 "music": {
                     "title": "Music with smart autoplay",
@@ -316,11 +288,28 @@
                     "title": "Weekly recap, automatically",
                     "description": "Every Sunday, Lucky posts a digest of what the server listened to: top tracks, total plays, and listening time."
                 },
-                "dashboard": {
-                    "title": "A real web dashboard",
-                    "description": "Configure everything from your browser. Discord OAuth login, no JSON files, no SSH."
+                "free": {
+                    "title": "Effects, lyrics and 24/7, no subscription",
+                    "description": "Bass boost, nightcore and other effects, lyrics for the current song, unlimited autoplay and a 24/7 mode that stays in the call."
+                },
+                "languages": {
+                    "title": "Speaks your server's language",
+                    "description": "Commands and replies in English, Portuguese and Spanish, following each server's language."
                 }
             }
+        },
+        "stats": {
+            "servers": "servers",
+            "users": "people reached"
+        },
+        "nowPlaying": {
+            "label": "Now playing",
+            "alt": "Lucky playing a song in Discord, queueing another and filling the queue with autoplay",
+            "caption": "/play a song, and autoplay keeps the queue going in the same vibe."
+        },
+        "closing": {
+            "heading": "Put Lucky in your call",
+            "subheading": "Two clicks to add. The first song plays in under ten seconds."
         }
     },
     "login": {
@@ -380,7 +369,7 @@
         },
         "admin": {
             "title": "Support reports",
-            "subtitle": "User-submitted bug reports.",
+            "subtitle": "Web reports, /feedback submissions and help channel messages.",
             "loadError": "Could not load reports.",
             "emptyTitle": "No reports",
             "emptyDescription": "No support reports match this filter.",
@@ -393,6 +382,12 @@
                 "triaged": "Triaged",
                 "promoted": "Promoted",
                 "dismissed": "Dismissed"
+            },
+            "source": {
+                "web": "Web",
+                "feedback": "Feedback",
+                "help": "Help channel",
+                "bot": "Bot"
             }
         }
     },
@@ -555,7 +550,6 @@
         "recentMusic": "Recent Music",
         "latestTracksPlayed": "Latest tracks played",
         "lastPlayed": "Last played",
-        "unknownListener": "Unknown",
         "noTracksPlayedYet": "No tracks played yet",
         "trackHistoryWillAppearWhenMusicPlayed": "Track history will appear here when music is played",
         "community": "Community",
@@ -787,6 +781,8 @@
         "daysAgo": "{{days}}d ago"
     },
     "music": {
+        "autoplaySettings": "Autoplay settings",
+        "autoplaySettingsHint": "Genres and how picks are doing",
         "noServerSelected": "No Server Selected",
         "selectServerToControlMusic": "Select a server to control music playback",
         "musicPlayer": "Music Player",
@@ -825,7 +821,18 @@
         "autoplayLoadFailed": "Failed to load autoplay acceptance data.",
         "noAutoplayHistoryTitle": "No autoplay history yet",
         "noAutoplayHistoryDescription": "No recommendations were recorded for this server in the last {{days}} days.",
-        "autoplayOverallSummary": "{{accepted}} of {{total}} picks accepted overall ({{rate}}) in the last {{days}} days."
+        "autoplayOverallSummary": "{{accepted}} of {{total}} picks accepted overall ({{rate}}) in the last {{days}} days.",
+        "autoplaySources": {
+            "SPOTIFY_REC": "Spotify recommendations",
+            "SPOTIFY_TASTE": "Spotify taste",
+            "SEED_SIMILAR": "Similar to the current track",
+            "LASTFM_LOVED": "Last.fm loved tracks",
+            "LASTFM_PROFILE": "Last.fm profile",
+            "LASTFM_SIMILAR": "Last.fm similar tracks",
+            "LASTFM_GENRE_FALLBACK": "Last.fm genre",
+            "ARTIST_FALLBACK": "Same artist",
+            "GENRE_TAG": "Genre tags"
+        }
     },
     "preferredArtists": {
         "noServerSelected": "No Server Selected",
@@ -850,7 +857,8 @@
         "savePreferences": "Save Preferences ({{count}})",
         "saving": "Saving...",
         "prefer": "Prefer",
-        "block": "Block"
+        "block": "Block",
+        "tryAgain": "Try again"
     },
     "reactionRoles": {
         "title": "Title",
@@ -1032,6 +1040,8 @@
         "confirmDisconnect": "Disconnect your Spotify account?"
     },
     "trackHistory": {
+        "playsCount_one": "Played {{count}} time",
+        "playsCount_other": "Played {{count}} times",
         "noServerSelected": "No Server Selected",
         "selectServerToViewHistory": "Select a server to view track history",
         "trackHistory": "Track History",
@@ -1039,9 +1049,7 @@
         "failedToLoadHistory": "Failed to load track history",
         "tracksPlayed": "Tracks Played",
         "playTime": "Play Time",
-        "topArtist": "Top Artist",
         "mostPlayed": "Most Played",
-        "none": "None",
         "topTracks": "Top Tracks",
         "topArtists": "Top Artists",
         "recentTracks": "Recent Tracks",
@@ -1165,5 +1173,303 @@
         "saveError": "Failed to save role group",
         "addRole": "Add styled role",
         "cancelAddRole": "Cancel"
+    },
+    "miniPlayer": {
+        "label": "Player",
+        "open": "Open the player",
+        "play": "Play",
+        "pause": "Pause",
+        "skip": "Skip"
+    },
+    "headerSearch": {
+        "label": "Search for a song",
+        "placeholder": "Search a song, artist or paste a link"
+    },
+    "trackSuggestions": {
+        "label": "Suggested songs",
+        "loading": "Searching…",
+        "queued": "Added to queue: {{title}}"
+    },
+    "serverWeek": {
+        "noServerSelected": "No server selected",
+        "selectServer": "Pick a server to see its week in music.",
+        "failedToLoad": "Could not load this week. Try again in a moment.",
+        "retry": "Try again",
+        "weekTitle": "This week so far",
+        "weekRange": "Since {{from}}. The week closes {{to}}.",
+        "plays": "Songs played",
+        "listened": "Time listened",
+        "topArtists": "Top artists",
+        "topTracks": "Top songs",
+        "playsCount_one": "{{count}} play",
+        "playsCount_other": "{{count}} plays",
+        "emptyWeek": "Nothing played yet this week. Start something with /play and it shows up here.",
+        "recapTitle": "Weekly recap",
+        "recapOn": "On",
+        "recapOff": "Off",
+        "recapPostsIn": "Posts in {{channel}}",
+        "recapChannelFallback": "the chosen channel",
+        "recapNext": "Next recap: {{date}}",
+        "recapLast": "Last one: {{date}}",
+        "recapOffHint": "The recap posts a summary of the week every Sunday. Turn it on with /recap channel in Discord.",
+        "recapOnHint": "Change the channel with /recap channel, see a preview with /recap preview, or turn it off with /recap off.",
+        "yearTitle": "Your year in music",
+        "yearHint": "The yearly retrospective arrives with a Sunday recap from December 13. You can see it any time with /recap year.",
+        "yearPosted": "Your {{year}} retrospective has been posted.",
+        "stayTitle": "24/7 mode",
+        "stayOnHint": "Lucky stays in the voice channel when the queue ends or everyone leaves. Turn it off with /247 enabled:false.",
+        "stayOffHint": "Lucky leaves the voice channel when the queue ends or the channel empties. Keep it in the call with /247 enabled:true.",
+        "comparedWithLastWeek": "Compared with the same days last week.",
+        "noLastWeek": "Nothing played in the same days last week.",
+        "mosaicLabel": "Covers of this week's most played songs",
+        "byDay": "Plays per day",
+        "dayPlays_one": "{{day}}: {{count}} play",
+        "dayPlays_other": "{{day}}: {{count}} plays",
+        "clockTitle": "Listening clock",
+        "clockHint": "When the server listens, in your time zone.",
+        "clockPeak": "Busiest hour: {{hour}}",
+        "hourPlays_one": "{{hour}}: {{count}} play",
+        "hourPlays_other": "{{hour}}: {{count}} plays",
+        "newTitle": "New this week",
+        "newHint": "Artists the server played for the first time.",
+        "newEmpty": "No new artists yet. Everything this week has played here before.",
+        "djTitle": "Who queued the most",
+        "djHint": "Songs members asked for. Autoplay picks don't count.",
+        "djEmpty": "Nobody queued a song yet this week.",
+        "unknownMember": "A member"
+    },
+    "ui": {
+        "music": {
+            "trackAdded": "Track added to queue",
+            "playFailed": "Failed to play track",
+            "searchTitle": "Search & Play",
+            "searchFormLabel": "Search for music",
+            "searchPlaceholder": "Song name, artist, or URL...",
+            "searchQueryLabel": "Search query",
+            "importSuccess": "Playlist imported successfully",
+            "importFailed": "Failed to import playlist",
+            "importTitle": "Import Playlist",
+            "importPlaceholder": "Paste playlist URL...",
+            "importUrlLabel": "Playlist URL",
+            "importButton": "Import",
+            "trackMoved": "Track moved",
+            "trackCount_one": "{{count}} track",
+            "trackCount_other": "{{count}} tracks",
+            "queueCleared": "Queue cleared",
+            "clearQueue": "Clear queue",
+            "clear": "Clear",
+            "queueEmptyTitle": "Queue is empty",
+            "queueEmptyDescription": "Search for a song or import a playlist to get started",
+            "queueLabel": "Music queue",
+            "showMoreLabel_one": "Show more tracks ({{count}} remaining)",
+            "showMoreLabel_other": "Show more tracks ({{count}} remaining)",
+            "showMore_one": "Show {{count}} more",
+            "showMore_other": "Show {{count}} more",
+            "trackRemoved": "Track removed",
+            "removeTrack": "Remove {{title}} from queue",
+            "playbackControls": "Playback controls",
+            "stop": "Stop",
+            "repeatModes": {
+                "off": "off",
+                "track": "track",
+                "queue": "queue",
+                "autoplay": "autoplay"
+            },
+            "volumeControl": "Volume control",
+            "unmute": "Unmute",
+            "mute": "Mute",
+            "previous": "Previous",
+            "skip": "Skip",
+            "repeatModeLabel": "Repeat mode: {{mode}}"
+        },
+        "genres": {
+            "loadFailed": "Failed to load autoplay genres",
+            "enterName": "Please enter a genre name",
+            "alreadyAdded": "Genre already added",
+            "maxAllowed": "Maximum {{max}} genres allowed",
+            "updated": "Autoplay genres updated",
+            "updateFailed": "Failed to update autoplay genres",
+            "title": "Autoplay Genre Preferences",
+            "description": "Select genres to focus your autoplay recommendations on specific music styles. Leave empty for no genre filtering.",
+            "selected": "Selected Genres ({{count}}/{{max}})",
+            "add": "Add Genre",
+            "placeholder": "e.g., rock, pop, jazz...",
+            "addButton": "Add",
+            "suggested": "Suggested Genres"
+        },
+        "musicConfig": {
+            "saved": "Music configuration saved successfully!",
+            "saveFailed": "Failed to save music configuration",
+            "title": "Music Configuration",
+            "description": "Configure music playback settings for your Discord bot",
+            "volumeLevel": "Volume level",
+            "volumeHint": "Set the default volume level (1-200)",
+            "autoplay": "Autoplay",
+            "autoplayHint": "Automatically play next song in queue",
+            "autoplayToggle": "Toggle autoplay",
+            "repeatMode": "Repeat Mode",
+            "repeatSelect": "Select repeat mode",
+            "repeatOff": "Off",
+            "repeatTrack": "Repeat Track",
+            "repeatQueue": "Repeat Queue",
+            "repeatHint": "Choose how music should repeat",
+            "shuffleHint": "Randomize playback order",
+            "shuffleToggle": "Toggle shuffle",
+            "save": "Save Configuration"
+        },
+        "admin": {
+            "botServers": "Bot Servers",
+            "noBotServers": "No servers found. The bot may not be connected."
+        },
+        "servers": {
+            "botIsInstalled": "Bot is installed",
+            "botInstalled": "Bot installed",
+            "botNotInstalled": "Bot not installed",
+            "botActive": "Bot Active",
+            "noBot": "No Bot",
+            "loading": "Loading servers",
+            "filter": "Server filter",
+            "filterAll": "All Servers",
+            "filterWithBot": "With Bot",
+            "filterWithoutBot": "Without Bot",
+            "noMatch": "No servers found matching the filter.",
+            "members_one": "{{formatted}} member",
+            "members_other": "{{formatted}} members",
+            "manage": "Manage"
+        },
+        "features": {
+            "loadFailed": "Unable to load feature data",
+            "globalToggles": "Global Feature Toggles",
+            "adminOnly": "Admin Only",
+            "retryLoad": "Retry loading features",
+            "available": "Available Features",
+            "title": "Features",
+            "availableDescription": "Features currently available on this bot. Contact an admin if a feature you need is disabled.",
+            "toggleFailed": "Failed to update global toggle",
+            "reauth": "Re-authenticate"
+        },
+        "vote": {
+            "title": "Vote for Lucky on top.gg to unlock perks",
+            "label": "Vote"
+        },
+        "error": {
+            "title": "Something went wrong",
+            "unexpected": "An unexpected error occurred",
+            "id": "Error ID:",
+            "reload": "Reload Page",
+            "report": "Report this problem"
+        },
+        "nav": {
+            "main": "Main navigation",
+            "openMenu": "Open navigation menu",
+            "sidebar": "Navigation sidebar",
+            "adminPanel": "Admin Panel",
+            "admin": "Admin",
+            "skipToContent": "Skip to content",
+            "moduleStatus": "Module status"
+        },
+        "emoji": {
+            "noCustom": "No custom emojis found",
+            "pick": "Pick emoji",
+            "categories": {
+                "Popular": "Popular",
+                "Smileys": "Smileys",
+                "Hands": "Hands",
+                "Objects": "Objects",
+                "Nature": "Nature"
+            },
+            "serverTab": "Server"
+        },
+        "styledRole": {
+            "previewFailed": "Failed to generate preview",
+            "addFailed": "Failed to add role",
+            "title": "Add Styled Role",
+            "namePlaceholder": "e.g. Moderator",
+            "labelPlaceholder": "Defaults to role name",
+            "colorPlaceholder": "e.g. 0xFF0000",
+            "preview": "Preview",
+            "closePreview": "Close preview",
+            "roleName": "Role Name",
+            "buttonLabel": "Button Label",
+            "back": "Back",
+            "added": "Role Added",
+            "role": "Role",
+            "button": "Button",
+            "addAnother": "Add Another",
+            "buttonLabelOptional": "Button Label (optional)",
+            "emojiOptional": "Emoji (optional)",
+            "colorOptional": "Color Override (optional)",
+            "confirming": "Confirming…",
+            "confirm": "Confirm",
+            "partialSuccess": "Role added successfully. The Discord message will re-sync shortly."
+        },
+        "rrImport": {
+            "unknownError": "Unknown error",
+            "placeholder": "Paste JSON exported from the dashboard...",
+            "validationErrors": "Validation errors",
+            "importErrors": "Import errors",
+            "title": "Import Reaction Roles",
+            "paste": "Paste JSON",
+            "upload": "Or upload a file",
+            "itemError": "Item {{index}}: {{error}}"
+        },
+        "meta": {
+            "adminTitle": "Admin - Lucky",
+            "adminDescription": "Admin panel for Lucky bot: global feature management",
+            "featuresTitle": "Features - Lucky",
+            "featuresDescription": "View available bot features and their current status",
+            "serversTitle": "Servers - Lucky",
+            "serversDescription": "Manage your Discord servers with Lucky",
+            "notFoundTitle": "Page not found - Lucky",
+            "notFoundDescription": "The page you are looking for does not exist."
+        },
+        "login": {
+            "signIn": "Sign in with Discord",
+            "legalLinks": "Legal links",
+            "dashboardTitle": "Discord Bot Dashboard",
+            "statModules": "Modules",
+            "statCommands": "Commands",
+            "statUptime": "Uptime"
+        },
+        "landing": {
+            "addNotConfigured": "Add to Discord (not configured)",
+            "add": "Add to Discord",
+            "navDocs": "docs",
+            "navDashboard": "dashboard",
+            "navAddLong": "add to discord",
+            "navAdd": "add"
+        },
+        "roles": {
+            "namePlaceholder": "Role name",
+            "position": "Position: {{position}}"
+        },
+        "reactionRoles": {
+            "uploadImage": "Upload image file",
+            "clearFile": "Clear file",
+            "filePreview": "File preview",
+            "remove": "Remove",
+            "title": "Reaction Roles",
+            "description": "Create Discord messages with button-based role assignment directly from the dashboard.",
+            "roleN": "Role {{n}}"
+        },
+        "buttonStyles": {
+            "Primary": "Primary",
+            "Secondary": "Secondary",
+            "Success": "Success",
+            "Danger": "Danger",
+            "Link": "Link"
+        },
+        "levels": {
+            "short": "Lv.{{level}}",
+            "compact": "Lv{{level}}"
+        },
+        "pagination": {
+            "range": "{{from}}-{{to}} of {{total}}"
+        },
+        "support": {
+            "guild": "Server",
+            "category": "Category",
+            "surface": "Where"
+        }
     }
 }

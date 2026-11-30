@@ -2,6 +2,7 @@ import type { GuildQueue, Track } from 'discord-player'
 import type { TrackHistoryEntry } from '@lucky/shared/services'
 import {
     dedupeReplayPool,
+    preferRequested,
     resolvePersistentHistoryReplay,
 } from './persistentHistoryReplay'
 
@@ -59,7 +60,77 @@ describe('dedupeReplayPool', () => {
     })
 })
 
+describe('preferRequested', () => {
+    const isAuto = (item: { auto: boolean }) => item.auto
+
+    it('keeps only the items a person asked for when there are some', () => {
+        const items = [
+            { id: 'a', auto: true },
+            { id: 'b', auto: false },
+            { id: 'c', auto: true },
+        ]
+        expect(preferRequested(items, isAuto).map((i) => i.id)).toEqual(['b'])
+    })
+
+    it('falls back to every item when autoplay picked them all', () => {
+        const items = [
+            { id: 'a', auto: true },
+            { id: 'c', auto: true },
+        ]
+        expect(preferRequested(items, isAuto).map((i) => i.id)).toEqual([
+            'a',
+            'c',
+        ])
+    })
+})
+
 describe('resolvePersistentHistoryReplay', () => {
+    it('replays songs someone asked for over autoplay picks', async () => {
+        const search = jest.fn(async (query: string) => ({
+            tracks: [trackFor(query)],
+        }))
+
+        const tracks = await resolvePersistentHistoryReplay(
+            queueWith(search),
+            current,
+            [
+                entry({
+                    url: 'https://x/picked',
+                    title: 'Picked',
+                    isAutoplay: true,
+                }),
+                entry({ url: 'https://x/asked', title: 'Asked' }),
+            ],
+            2,
+            null,
+        )
+
+        expect(tracks.map((t) => t.url)).toEqual(['https://x/asked'])
+        expect(search).toHaveBeenCalledTimes(1)
+    })
+
+    it('still replays autoplay picks when nothing else is left', async () => {
+        const search = jest.fn(async (query: string) => ({
+            tracks: [trackFor(query)],
+        }))
+
+        const tracks = await resolvePersistentHistoryReplay(
+            queueWith(search),
+            current,
+            [
+                entry({
+                    url: 'https://x/picked',
+                    title: 'Picked',
+                    isAutoplay: true,
+                }),
+            ],
+            2,
+            null,
+        )
+
+        expect(tracks.map((t) => t.url)).toEqual(['https://x/picked'])
+    })
+
     it('resolves non-skipped persisted entries through player search', async () => {
         const search = jest.fn(async (query: string) => ({
             tracks: [trackFor(query)],

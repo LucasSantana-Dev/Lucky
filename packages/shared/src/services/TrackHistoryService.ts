@@ -13,6 +13,8 @@ export interface TrackHistoryEntry {
     playedBy?: string
     isAutoplay?: boolean
     skipped?: boolean
+    /** Cover art URL saved when the track played; absent on old rows. */
+    thumbnail?: string
 }
 
 /** Input data for adding a track to history. */
@@ -42,7 +44,14 @@ export interface TrackHistoryStats {
     totalTracks: number
     totalPlayTime: number
     topArtists: Array<{ artist: string; plays: number }>
-    topTracks: Array<{ trackId: string; title: string; plays: number }>
+    topTracks: Array<{
+        trackId: string
+        title: string
+        author: string
+        url: string
+        thumbnail?: string
+        plays: number
+    }>
     lastUpdated: Date
 }
 
@@ -58,6 +67,7 @@ interface TrackHistoryRow {
     playedBy: string | null
     isAutoplay: boolean
     skipped: boolean
+    thumbnail?: string | null
 }
 
 /** Infers a coarse source label from a track URL. */
@@ -108,6 +118,7 @@ export class TrackHistoryService {
             playedBy: row.playedBy ?? undefined,
             isAutoplay: row.isAutoplay,
             skipped: row.skipped,
+            thumbnail: row.thumbnail ?? undefined,
         }
     }
 
@@ -203,7 +214,10 @@ export class TrackHistoryService {
     async clearHistory(guildId: string): Promise<boolean> {
         try {
             const prisma = getPrismaClient()
+            // The archived recap weeks are stats built from this history, so
+            // clearing it removes them too.
             await prisma.trackHistory.deleteMany({ where: { guildId } })
+            await prisma.recapWeek.deleteMany({ where: { guildId } })
             this.clearRecentlyPlayed(guildId)
             infoLog({ message: `Cleared track history for guild ${guildId}` })
             return true
@@ -237,21 +251,32 @@ export class TrackHistoryService {
     async getTopTracks(
         guildId: string,
         limit = 10,
-    ): Promise<Array<{ trackId: string; title: string; plays: number }>> {
+    ): Promise<
+        Array<{
+            trackId: string
+            title: string
+            author: string
+            url: string
+            thumbnail?: string
+            plays: number
+        }>
+    > {
         try {
             const history = await this.getTrackHistory(guildId, 100)
             const trackCounts = new Map<
                 string,
-                { title: string; count: number }
+                { entry: TrackHistoryEntry; thumbnail?: string; count: number }
             >()
 
             history.forEach((entry) => {
                 const current = trackCounts.get(entry.trackId) || {
-                    title: entry.title,
+                    entry,
                     count: 0,
                 }
                 trackCounts.set(entry.trackId, {
                     ...current,
+                    // Newest first: keep the newest cover, else any older one.
+                    thumbnail: current.thumbnail ?? entry.thumbnail,
                     count: current.count + 1,
                 })
             })
@@ -259,7 +284,10 @@ export class TrackHistoryService {
             return Array.from(trackCounts.entries())
                 .map(([trackId, data]) => ({
                     trackId,
-                    title: data.title,
+                    title: data.entry.title,
+                    author: data.entry.author,
+                    url: data.entry.url,
+                    thumbnail: data.thumbnail,
                     plays: data.count,
                 }))
                 .sort((a, b) => b.plays - a.plays)
@@ -381,10 +409,14 @@ export class TrackHistoryService {
             )
 
             // Skipped plays are not replays: they must not earn a boost.
+            // Neither are autoplay's own picks: counting them let an artist
+            // nobody asked for earn the boost by being picked, then get
+            // picked again for having it.
             const where = {
                 guildId,
                 playedAt: { gte: thirtyDaysAgo },
                 skipped: false,
+                isAutoplay: false,
             }
 
             // Counted in SQL: history is no longer trimmed per guild (#2678),

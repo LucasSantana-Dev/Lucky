@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import Skeleton from '@/components/ui/Skeleton'
 import SectionHeader from '@/components/ui/SectionHeader'
 import EmptyState from '@/components/ui/EmptyState'
+import TrackCover from '@/components/Music/TrackCover'
 import StatTile from '@/components/ui/StatTile'
 import { useGuildStore } from '@/stores/guildStore'
 import { hasModuleAccess } from '@/lib/rbac'
@@ -329,12 +330,12 @@ export default function DashboardOverview() {
                     ) : recentTracksData && recentTracksData.length > 0 ? (
                         <div className='p-4 sm:p-6'>
                             <div className='flex items-center gap-4 rounded-lg bg-lucky-bg-active/40 p-4'>
-                                <span
-                                    className='flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-lucky-brand/15 text-lucky-brand-text'
-                                    aria-hidden='true'
-                                >
-                                    <Music className='h-6 w-6' />
-                                </span>
+                                <TrackCover
+                                    thumbnail={recentTracksData[0].thumbnail}
+                                    url={recentTracksData[0].url}
+                                    size='lg'
+                                    className='shadow-lg shadow-black/30'
+                                />
                                 <div className='min-w-0 flex-1'>
                                     <p className='type-meta mb-1 font-semibold uppercase tracking-wide text-lucky-text-tertiary'>
                                         {t('dashboardOverview.lastPlayed')}
@@ -377,23 +378,30 @@ export default function DashboardOverview() {
                                                         ? 0
                                                         : index * 0.05,
                                                 }}
-                                                className='grid grid-cols-1 gap-2 px-1 py-3 transition-colors hover:bg-lucky-bg-tertiary/50 sm:grid-cols-3'
+                                                className='flex items-center gap-3 px-1 py-2.5 transition-colors hover:bg-lucky-bg-tertiary/50'
                                             >
-                                                <div className='min-w-0'>
+                                                <TrackCover
+                                                    thumbnail={track.thumbnail}
+                                                    url={track.url}
+                                                    size='sm'
+                                                />
+                                                <div className='min-w-0 flex-1'>
                                                     <p className='type-body-sm truncate text-lucky-text-primary'>
                                                         {track.title}
                                                     </p>
                                                     <p className='type-body-sm truncate text-lucky-text-tertiary'>
                                                         {track.author}
+                                                        {track.playedByName && (
+                                                            <span className='hidden sm:inline'>
+                                                                {' · '}
+                                                                {
+                                                                    track.playedByName
+                                                                }
+                                                            </span>
+                                                        )}
                                                     </p>
                                                 </div>
-                                                <p className='type-body-sm text-lucky-text-secondary'>
-                                                    {track.playedBy ||
-                                                        t(
-                                                            'dashboardOverview.unknownListener',
-                                                        )}
-                                                </p>
-                                                <p className='text-right text-xs text-lucky-text-tertiary'>
+                                                <p className='shrink-0 text-right text-xs text-lucky-text-tertiary'>
                                                     {timeAgo(
                                                         new Date(
                                                             track.timestamp,
@@ -673,7 +681,9 @@ export default function DashboardOverview() {
                                             className='grid grid-cols-3 items-center gap-2 px-4 py-3 transition-colors hover:bg-lucky-bg-tertiary/50'
                                         >
                                             <p className='type-body-sm text-lucky-text-primary'>
-                                                Lv{member.level}
+                                                {t('ui.levels.compact', {
+                                                    level: member.level,
+                                                })}
                                             </p>
                                             <p className='type-body-sm truncate text-lucky-text-secondary'>
                                                 {member.userId}

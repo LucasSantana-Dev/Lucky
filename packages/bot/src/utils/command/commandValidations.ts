@@ -5,6 +5,7 @@ import type {
 } from 'discord.js'
 import type { TFunction } from 'i18next'
 import {
+    ChannelType,
     GuildMemberRoleManager,
     PermissionsBitField,
     PermissionFlagsBits,
@@ -20,6 +21,7 @@ import {
 import { guildSettingsService } from '@lucky/shared/services'
 import { assertDefined } from '@lucky/shared/utils/guards'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
+import { registerPendingPlay } from '../../services/onboarding/playOnVoiceJoin'
 
 export async function requireGuild(
     interaction: ChatInputCommandInteraction,
@@ -44,32 +46,175 @@ export async function requireGuild(
     return true
 }
 
+type VoiceChannelCandidate = {
+    id: string
+    type: ChannelType
+    members: {
+        filter: (fn: (member: GuildMember) => boolean) => { size: number }
+    }
+    permissionsFor: (
+        target: GuildMember,
+    ) => Readonly<PermissionsBitField> | null
+}
+
+const MEMBER_JOIN_PERMISSIONS = [
+    PermissionFlagsBits.ViewChannel,
+    PermissionFlagsBits.Connect,
+]
+const BOT_PLAY_PERMISSIONS = [
+    ...MEMBER_JOIN_PERMISSIONS,
+    PermissionFlagsBits.Speak,
+]
+
+/** Voice channel the member can join and Lucky can play in. */
+function isJoinableVoiceChannel(
+    channel: VoiceChannelCandidate,
+    member: GuildMember,
+    me: GuildMember,
+): boolean {
+    return (
+        channel.type === ChannelType.GuildVoice &&
+        Boolean(channel.permissionsFor(member)?.has(MEMBER_JOIN_PERMISSIONS)) &&
+        Boolean(channel.permissionsFor(me)?.has(BOT_PLAY_PERMISSIONS))
+    )
+}
+
+function humanListeners(channel: VoiceChannelCandidate): number {
+    return channel.members.filter((m) => !m.user?.bot).size
+}
+
+type SuggestionInteraction = {
+    member: unknown
+    guild?: {
+        afkChannelId?: string | null
+        members?: { me?: GuildMember | null }
+        channels?: { cache?: { values: () => Iterable<unknown> } }
+    } | null
+}
+
+function suggestionContext(interaction: SuggestionInteraction): {
+    member: GuildMember
+    me: GuildMember
+    channels: Iterable<unknown>
+    afkChannelId: string | null
+} | null {
+    const guild = interaction.guild
+    const member = interaction.member as GuildMember | null
+    const me = guild?.members?.me
+    const cache = guild?.channels?.cache
+    if (!member || !me || !cache) return null
+    return {
+        member,
+        me,
+        channels: cache.values(),
+        afkChannelId: guild?.afkChannelId ?? null,
+    }
+}
+
+/**
+ * A voice channel to point a member at when they ran a music command from
+ * outside voice: one they can join and Lucky can play in, the busiest first,
+ * skipping the AFK channel. Prod 2026-11-29: a new guild got the bare "join a
+ * voice channel" error three times in a minute, in English, and removed the
+ * bot. A clickable channel turns the dead end into one tap.
+ */
+export function suggestVoiceChannelId(
+    interaction: SuggestionInteraction,
+): string | null {
+    const context = suggestionContext(interaction)
+    if (!context) return null
+
+    let best: { id: string; listeners: number } | null = null
+    for (const raw of context.channels) {
+        const channel = raw as VoiceChannelCandidate
+        if (channel.id === context.afkChannelId) continue
+        if (!isJoinableVoiceChannel(channel, context.member, context.me)) {
+            continue
+        }
+        const listeners = humanListeners(channel)
+        if (!best || listeners > best.listeners) {
+            best = { id: channel.id, listeners }
+        }
+    }
+    return best?.id ?? null
+}
+
+/**
+ * Refuses a command from outside voice. With `onJoin`, the refusal also
+ * waits a few minutes for the member to join a channel and then runs it, so
+ * a /play sent too early still plays.
+ */
 export async function requireVoiceChannel(
     interaction: ChatInputCommandInteraction,
+    options: { onJoin?: () => Promise<void> } = {},
 ): Promise<boolean> {
     const member = interaction.member as GuildMember
-    if (!member?.voice?.channel) {
-        warnLog({
-            message: 'requireVoiceChannel: user not in voice channel',
-            data: {
-                commandName: interaction.commandName,
-                userId: interaction.user.id,
-                guildId: interaction.guildId ?? undefined,
-            },
-        })
+    if (member?.voice?.channel) return true
 
-        await interactionReply({
-            interaction,
-            content: {
-                embeds: [
-                    errorEmbed('Not in Voice', 'Join a voice channel first.'),
-                ],
-                ephemeral: true,
-            },
-        })
-        return false
+    const suggestedChannelId = suggestVoiceChannelId(interaction)
+    warnLog({
+        message: 'requireVoiceChannel: user not in voice channel',
+        data: {
+            commandName: interaction.commandName,
+            userId: interaction.user.id,
+            guildId: interaction.guildId ?? undefined,
+            suggestedChannel: suggestedChannelId !== null,
+        },
+    })
+
+    // Acknowledge before the translator lookup, which can miss the language
+    // cache and outlast Discord's 3 s window.
+    if (!interaction.deferred && !interaction.replied) {
+        try {
+            await interaction.deferReply({ flags: 64 })
+        } catch {
+            // interactionReply below records an expired interaction.
+        }
     }
-    return true
+    const waitsForJoin = Boolean(options.onJoin && interaction.guildId)
+    if (options.onJoin && interaction.guildId) {
+        registerPendingPlay(
+            interaction.guildId,
+            interaction.user.id,
+            options.onJoin,
+        )
+    }
+    const t = await translatorForInteraction(interaction)
+    await interactionReply({
+        interaction,
+        content: {
+            embeds: [
+                createErrorEmbed(
+                    t('music.errors.notInVoiceTitle'),
+                    notInVoiceDescription(t, {
+                        channelId: suggestedChannelId,
+                        command: `/${interaction.commandName}`,
+                        waitsForJoin,
+                    }),
+                ),
+            ],
+            ephemeral: true,
+        },
+    })
+    return false
+}
+
+function notInVoiceDescription(
+    t: TFunction,
+    hint: { channelId: string | null; command: string; waitsForJoin: boolean },
+): string {
+    const channel = hint.channelId ? `<#${hint.channelId}>` : null
+    if (hint.waitsForJoin) {
+        return channel
+            ? t('music.errors.notInVoiceAutoStart', { channel })
+            : t('music.errors.notInVoiceAutoStartAny')
+    }
+    return channel
+        ? t('music.errors.notInVoiceJoinChannel', {
+              channel,
+              command: hint.command,
+          })
+        : t('music.errors.notInVoiceRetry', { command: hint.command })
 }
 
 type VoiceGuardInteraction = {

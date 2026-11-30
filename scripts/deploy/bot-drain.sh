@@ -15,6 +15,17 @@
 #   BOT_DRAIN_POLL_SECONDS         watcher poll interval (60s)
 #   BOT_DRAIN_HEALTH_SECONDS       how long a recreated bot gets to be healthy (180s)
 #   BOT_LISTENERS_CMD              test seam: prints the listener count
+#   BOT_DRAIN_BOUNDARY_RESTART     false: never signal, only wait (default on)
+#   BOT_DRAIN_BOUNDARY_POLL_SECONDS watcher poll once the bot was signaled (5s)
+#   BOT_DRAIN_SUPPORTED_CMD        test seam: exits 0 when the bot handles SIGUSR2
+#
+# Restart between songs (2026-11-29): when it defers, the drain also sends the
+# bot SIGUSR2, once. The bot then pauses each session as its next track starts
+# and stops counting it as listening (bot restartDrain.ts), so the count drops
+# to 0 at song boundaries, within minutes instead of hours, and the new bot
+# plays the held song from its start. Only a bot that exposes
+# lucky_bot_restart_drain_supported is signaled: Node's default for SIGUSR2 is
+# to exit.
 
 BOT_DRAIN_TIMEOUT_SECONDS="${BOT_DRAIN_TIMEOUT_SECONDS:-14400}"
 BOT_DRAIN_POLL_SECONDS="${BOT_DRAIN_POLL_SECONDS:-60}"
@@ -24,6 +35,11 @@ BOT_DRAIN_HEALTH_SECONDS="${BOT_DRAIN_HEALTH_SECONDS:-180}"
 BOT_DEFERRED_SINCE_FILE="${BOT_DEFERRED_SINCE_FILE:-${DEPLOY_DIR:-/repo}/.deploy-bot-deferred-since}"
 BOT_DRAIN_PID_FILE="${BOT_DRAIN_PID_FILE:-/tmp/lucky-bot-drain.pid}"
 BOT_DRAIN_CONTAINER="${BOT_DRAIN_CONTAINER:-lucky-bot}"
+BOT_DRAIN_BOUNDARY_POLL_SECONDS="${BOT_DRAIN_BOUNDARY_POLL_SECONDS:-5}"
+BOT_BOUNDARY_SIGNALED_FILE="${BOT_BOUNDARY_SIGNALED_FILE:-${DEPLOY_DIR:-/repo}/.deploy-bot-boundary-signaled}"
+# The bot gives up holding 10 min after a request (RELEASE_MS); past that, a
+# signal of our own is stale and may be sent again.
+BOT_BOUNDARY_RESIGNAL_SECONDS="${BOT_BOUNDARY_RESIGNAL_SECONDS:-660}"
 
 # Prints the bot's lucky_bot_active_listener_sessions gauge. Fails when the
 # bot is down, predates the gauge, or reports -1 (queues unreadable).
@@ -49,6 +65,45 @@ bot_active_listeners() {
     printf '%s\n' "$out"
 }
 
+# True when the running bot handles SIGUSR2 (exposes the support gauge).
+bot_restart_drain_supported() {
+    if [[ -n "${BOT_DRAIN_SUPPORTED_CMD:-}" ]]; then
+        $BOT_DRAIN_SUPPORTED_CMD >/dev/null 2>&1
+        return
+    fi
+    docker exec "$BOT_DRAIN_CONTAINER" node -e '
+        const port = process.env.METRICS_PORT || 9091
+        fetch(`http://127.0.0.1:${port}/metrics`, { signal: AbortSignal.timeout(5000) })
+            .then((r) => r.text())
+            .then((t) => process.exit(/^lucky_bot_restart_drain_supported(?:\{[^}]*\})?\s+1\b/m.test(t) ? 0 : 3))
+            .catch(() => process.exit(2))
+    ' >/dev/null 2>&1
+}
+
+# True while a signal we sent is recent enough that the bot still holds.
+bot_boundary_signaled() {
+    local at
+    at=$(cat "$BOT_BOUNDARY_SIGNALED_FILE" 2>/dev/null || true)
+    [[ "$at" =~ ^[0-9]+$ ]] && (( $(date +%s) - at < BOT_BOUNDARY_RESIGNAL_SECONDS ))
+}
+
+# Asks the bot, once, to hold each session at its next track. Best effort: any
+# failure leaves the plain wait for empty rooms in place.
+bot_request_boundary_restart() {
+    [[ "${BOT_DRAIN_BOUNDARY_RESTART:-true}" =~ ^(0|false|no)$ ]] && return 0
+    bot_boundary_signaled && return 0
+    if ! bot_restart_drain_supported; then
+        log "Bot drain: running bot predates restart between songs; waiting for empty rooms"
+        return 0
+    fi
+    if docker kill -s USR2 "$BOT_DRAIN_CONTAINER" >/dev/null 2>&1; then
+        date +%s >"$BOT_BOUNDARY_SIGNALED_FILE" 2>/dev/null || true
+        log "Bot drain: asked the bot to restart between songs (SIGUSR2)"
+    else
+        log "WARN: could not signal the bot; waiting for empty rooms"
+    fi
+}
+
 # False only when docker says the bot is stopped; an inspect error is unknown
 # and counts as running, so a docker hiccup never cuts a session short.
 bot_drain_running() {
@@ -69,7 +124,7 @@ bot_force_restart_requested() {
 }
 
 bot_drain_clear() {
-    rm -f "$BOT_DEFERRED_SINCE_FILE" 2>/dev/null || true
+    rm -f "$BOT_DEFERRED_SINCE_FILE" "$BOT_BOUNDARY_SIGNALED_FILE" 2>/dev/null || true
 }
 
 # Sets BOT_DRAIN_DECISION to "recreate" or "defer" and logs why.
@@ -129,6 +184,7 @@ bot_drain_decide() {
     fi
     log "Bot drain: ${BOT_DRAIN_LISTENERS} session(s) listening; deferring the bot recreate"
     BOT_DRAIN_DECISION=defer
+    bot_request_boundary_restart
 }
 
 # Stops a watcher left by an earlier deploy: the current deploy decides again.
@@ -193,7 +249,13 @@ bot_drain_watch() {
     printf '%s\n' "$me" >"$BOT_DRAIN_PID_FILE"
     log "Bot drain watcher started (pid $me, poll ${BOT_DRAIN_POLL_SECONDS}s)"
     while :; do
-        sleep "$BOT_DRAIN_POLL_SECONDS"
+        # Once the bot holds sessions at song boundaries, the count can reach
+        # 0 any second: poll fast so a held room is not left silent.
+        if bot_boundary_signaled; then
+            sleep "$BOT_DRAIN_BOUNDARY_POLL_SECONDS"
+        else
+            sleep "$BOT_DRAIN_POLL_SECONDS"
+        fi
         [[ "$(cat "$BOT_DRAIN_PID_FILE" 2>/dev/null)" == "$me" ]] || return 0
         if [[ ! -f "$BOT_DEFERRED_SINCE_FILE" ]]; then
             log "Bot drain watcher: deferral cleared elsewhere; exiting"

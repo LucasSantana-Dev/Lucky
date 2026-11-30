@@ -6,8 +6,84 @@ import type { CommandExecuteParams } from '../../../types/CommandData'
 import { interactionReply } from '../../../utils/general/interactionReply'
 import { requireGuild } from '../../../utils/command/commandValidations'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
-import { disableRecap, enableRecap } from '../../../services/recap/recapStore'
-import { resolveRecapChannel } from '../../../services/recap/recapScheduler'
+import type { Guild } from 'discord.js'
+import type { TFunction } from 'i18next'
+import {
+    disableRecap,
+    enableRecap,
+    getRecapSettings,
+} from '../../../services/recap/recapStore'
+import {
+    getPreviousRecap,
+    RECAP_MIN_PLAYS,
+    resolveRecapChannel,
+} from '../../../services/recap/recapScheduler'
+import { getWeeklyRecap, getYearRecap } from '@lucky/shared/services'
+import { recapIdentity } from '../../../services/recap/recapIdentity'
+import {
+    latestRecapBoundary,
+    nextRecapBoundary,
+    yearRecapDue,
+} from '../../../services/recap/recapWindow'
+import { buildRecapEmbed } from '../../../services/recap/recapEmbed'
+import { isRecapRenderEnabled } from '../../../config/featureFlags'
+import {
+    buildYearRecapMessage,
+    YEAR_RECAP_MIN_PLAYS,
+} from '../../../services/recap/recapYear'
+import { renderYearCards } from '../../../services/recap/recapYearCards'
+import { mixYear } from '../recapMixButton'
+
+/** A Discord timestamp: each reader sees it in their own time zone. */
+function stamp(date: Date, style: 'F' | 'R'): string {
+    return `<t:${Math.floor(date.getTime() / 1000)}:${style}>`
+}
+
+/**
+ * /recap status: where the recap posts, when it goes out next, and anything
+ * that would stop it. A broken channel is said here because the scheduler
+ * clears the opt-in the next time it finds one.
+ */
+async function recapStatus(guild: Guild, t: TFunction, now: Date) {
+    const settings = await getRecapSettings(guild.id)
+    if (!settings.channelId) return t('music.recap.statusOff')
+
+    const latest = latestRecapBoundary(now)
+    const due = !settings.lastPostedAt || settings.lastPostedAt < latest
+    const next = due ? latest : nextRecapBoundary(now)
+    const lines = [
+        t('music.recap.statusOn', { channel: settings.channelId }),
+        due
+            ? t('music.recap.statusDueNow')
+            : t('music.recap.statusNext', {
+                  date: stamp(next, 'F'),
+                  relative: stamp(next, 'R'),
+              }),
+    ]
+    const year = yearRecapDue(next)
+    if (
+        year !== null &&
+        (settings.yearPostedFor === null || settings.yearPostedFor < year)
+    ) {
+        lines.push(t('music.recap.statusYearNext', { year }))
+    }
+
+    const target = await resolveRecapChannel(guild, settings.channelId)
+    if ('reason' in target) {
+        lines.push(t('music.recap.statusChannelBroken'))
+    } else if (!target.canAttach && isRecapRenderEnabled()) {
+        lines.push(t('music.recap.statusNoAttach'))
+    }
+
+    const soFar = await getWeeklyRecap(guild.id, latest, now, recapIdentity)
+    lines.push(
+        t('music.recap.statusSoFar', {
+            plays: soFar.plays,
+            min: RECAP_MIN_PLAYS,
+        }),
+    )
+    return lines.join('\n')
+}
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -33,6 +109,25 @@ export default new Command({
         )
         .addSubcommand((sub) =>
             sub.setName('off').setDescription('Stop the weekly recap'),
+        )
+        .addSubcommand((sub) =>
+            sub
+                .setName('preview')
+                .setDescription("Privately preview this week's recap so far"),
+        )
+        .addSubcommand((sub) =>
+            sub
+                .setName('status')
+                .setDescription(
+                    'Show where the recap posts and when it goes out next',
+                ),
+        )
+        .addSubcommand((sub) =>
+            sub
+                .setName('year')
+                .setDescription(
+                    "Preview this server's year in music, posted in December",
+                ),
         ),
     category: 'music',
     execute: async ({ interaction }: CommandExecuteParams) => {
@@ -61,7 +156,73 @@ export default new Command({
         }
 
         try {
-            if (interaction.options.getSubcommand() === 'off') {
+            const sub = interaction.options.getSubcommand()
+            if (sub === 'status') {
+                await reply(await recapStatus(guild, t, new Date()))
+                return
+            }
+            if (sub === 'preview') {
+                // The week in progress, compared with the same days of the
+                // week before, so a Wednesday preview is not set against a
+                // whole week.
+                const now = new Date()
+                const window = { from: latestRecapBoundary(now), to: now }
+                const recap = await getWeeklyRecap(
+                    guild.id,
+                    window.from,
+                    window.to,
+                    recapIdentity,
+                )
+                if (recap.plays < RECAP_MIN_PLAYS) {
+                    await reply(
+                        t('music.recap.previewNotEnough', {
+                            plays: recap.plays,
+                            min: RECAP_MIN_PLAYS,
+                        }),
+                    )
+                    return
+                }
+                const previous = await getPreviousRecap(guild.id, window)
+                const closes = nextRecapBoundary(now)
+                await interaction.editReply({
+                    content: t('music.recap.previewIntro', {
+                        date: stamp(closes, 'F'),
+                        relative: stamp(closes, 'R'),
+                    }),
+                    embeds: [buildRecapEmbed(recap, t, previous)],
+                    allowedMentions: { parse: [] },
+                })
+                return
+            }
+            if (sub === 'year') {
+                // A private preview: the public post goes out in December.
+                const now = new Date()
+                const year = mixYear(now)
+                const current = await getWeeklyRecap(
+                    guild.id,
+                    latestRecapBoundary(now),
+                    now,
+                    recapIdentity,
+                )
+                const recap = await getYearRecap(
+                    guild.id,
+                    year,
+                    new Date(Date.UTC(year + 1, 0, 1)),
+                    recapIdentity,
+                    [current],
+                )
+                if (recap.plays < YEAR_RECAP_MIN_PLAYS) {
+                    await reply(t('music.recap.yearNotEnough', { year }))
+                    return
+                }
+                const cards = await renderYearCards(recap, t, now)
+                await interaction.editReply({
+                    ...buildYearRecapMessage(recap, t, cards),
+                    allowedMentions: { parse: [] },
+                })
+                return
+            }
+            if (sub === 'off') {
                 const wasOn = await disableRecap(guild.id)
                 await reply(
                     t(

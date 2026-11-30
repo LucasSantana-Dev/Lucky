@@ -57,8 +57,8 @@ describe('AutoplayGenres', () => {
         })
 
         await waitFor(() => {
-            expect(screen.getByText('rock')).toBeInTheDocument()
-            expect(screen.getByText('pop')).toBeInTheDocument()
+            expect(screen.getByText('Rock')).toBeInTheDocument()
+            expect(screen.getByText('Pop')).toBeInTheDocument()
         })
     })
 
@@ -88,7 +88,7 @@ describe('AutoplayGenres', () => {
 
         const rockButton = screen
             .getAllByRole('button')
-            .find((btn) => btn.textContent === 'rock')
+            .find((btn) => btn.textContent === 'Rock')
         await user.click(rockButton!)
 
         const input = screen.getByPlaceholderText(/e.g., rock, pop, jazz/)
@@ -176,7 +176,7 @@ describe('AutoplayGenres', () => {
         render(<AutoplayGenres guildId={mockGuildId} />)
 
         await waitFor(() => {
-            expect(screen.getByText('rock')).toBeInTheDocument()
+            expect(screen.getByText('Rock')).toBeInTheDocument()
         })
 
         const input = screen.getByPlaceholderText(/e.g., rock, pop, jazz/)
@@ -200,7 +200,7 @@ describe('AutoplayGenres', () => {
         render(<AutoplayGenres guildId={mockGuildId} />)
 
         await waitFor(() => {
-            expect(screen.getByText('rock')).toBeInTheDocument()
+            expect(screen.getByText('Rock')).toBeInTheDocument()
         })
 
         const input = screen.getByPlaceholderText(/e.g., rock, pop, jazz/)
@@ -219,7 +219,7 @@ describe('AutoplayGenres', () => {
         render(<AutoplayGenres guildId={mockGuildId} />)
 
         await waitFor(() => {
-            expect(screen.getByText('rock')).toBeInTheDocument()
+            expect(screen.getByText('Rock')).toBeInTheDocument()
         })
 
         const removeButtons = screen.getAllByLabelText(/Remove/)
@@ -342,7 +342,7 @@ describe('AutoplayGenres', () => {
         render(<AutoplayGenres guildId={mockGuildId} />)
 
         await waitFor(() => {
-            expect(screen.getByText('rock')).toBeInTheDocument()
+            expect(screen.getByText('Rock')).toBeInTheDocument()
         })
 
         expect(screen.queryByText('Suggested Genres')).not.toBeInTheDocument()
@@ -456,12 +456,12 @@ describe('AutoplayGenres', () => {
         render(<AutoplayGenres guildId={mockGuildId} />)
 
         await waitFor(() => {
-            expect(screen.getByText('rock')).toBeInTheDocument()
+            expect(screen.getByText('Rock')).toBeInTheDocument()
         })
 
         const rockButtons = screen
             .getAllByRole('button')
-            .filter((btn) => btn.textContent === 'rock')
+            .filter((btn) => btn.textContent === 'Rock')
         expect(rockButtons.length).toBe(1)
     })
 })

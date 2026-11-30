@@ -6,6 +6,10 @@ import {
 import type { CommandExecuteParams } from '../../../../types/CommandData'
 import Command from '../../../../models/Command'
 import { executePlayHandler } from './handlers/playHandler'
+import { executePlayAtTop } from './queryUtils'
+import type { GuildMember } from 'discord.js'
+import { translatorForInteraction } from '../../../../i18n/translatorForInteraction'
+import { asReplayInteraction } from '../../../../services/onboarding/playOnVoiceJoin'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -31,6 +35,12 @@ export default new Command({
                     { name: 'SoundCloud', value: 'soundcloud' },
                 )
                 .setRequired(false),
+        )
+        .addBooleanOption((option) =>
+            option
+                .setName('now')
+                .setDescription('Play it right away, skipping the current song')
+                .setRequired(false),
         ),
     category: 'music',
     execute: async (params: CommandExecuteParams): Promise<void> => {
@@ -54,10 +64,47 @@ export default new Command({
             return
         }
 
-        if (!(await requireVoiceChannel(params.interaction))) return
+        const onJoin = (): Promise<void> => replayOnVoiceJoin(params)
+        if (!(await requireVoiceChannel(params.interaction, { onJoin }))) return
         if (!(await requireDJRoleInGuild(params.interaction, 'preceding')))
             return
 
-        await executePlayHandler(params)
+        await runPlay(params)
     },
 })
+
+/**
+ * `now: true` jumps the queue and skips what is playing, the same path as
+ * `/playskip`, which the hosted picker does not list. Members asked for it
+ * with `/play` then `/skip` a few seconds later (29/11 server follow-up).
+ */
+async function runPlay(params: CommandExecuteParams): Promise<void> {
+    if (params.interaction.options.getBoolean('now') === true) {
+        await executePlayAtTop({
+            client: params.client,
+            interaction: params.interaction,
+            skipCurrent: true,
+            commandName: 'play',
+        })
+        return
+    }
+    await executePlayHandler(params)
+}
+
+/**
+ * The /play a member sent from outside voice, run once they join a channel.
+ * Same guards and handler as a fresh /play, through a view of the
+ * interaction that posts a public follow-up instead of its spent reply.
+ */
+async function replayOnVoiceJoin(params: CommandExecuteParams): Promise<void> {
+    const member = params.interaction.member as GuildMember | null
+    const channelId = member?.voice?.channelId
+    if (!channelId) return
+    const t = await translatorForInteraction(params.interaction)
+    const interaction = asReplayInteraction(
+        params.interaction,
+        t('music.errors.notInVoiceStarting', { channel: `<#${channelId}>` }),
+    )
+    if (!(await requireDJRoleInGuild(interaction, 'preceding'))) return
+    await runPlay({ ...params, interaction })
+}

@@ -6,10 +6,12 @@ import { config } from '@lucky/shared/config'
 import type Command from '../../models/Command'
 import type ContextMenuCommand from '../../models/ContextMenuCommand'
 import { startPresenceRotation } from './presence'
+import { installCommandTiming } from '../../utils/monitoring/commandTiming'
 import {
     getFullCommandsGuildIds,
     splitCommandsForRegistration,
 } from '../../config/hostedCommands'
+import { localizeCommandPayload } from '../../config/commandLocalizations'
 import { modDigestSchedulerService } from '../../utils/moderation/modDigestScheduler'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
@@ -55,15 +57,22 @@ export async function createClient(): Promise<CustomClient> {
                 GatewayIntentBits.GuildMembers,
                 GatewayIntentBits.GuildMessages,
                 GatewayIntentBits.GuildVoiceStates,
-                // MessageContent (privileged) is intentionally NOT requested:
-                // no feature reads message text from other authors (#2714).
                 GatewayIntentBits.GuildMessageReactions,
+                // MessageContent (privileged) is only requested when the
+                // support help-channel inbox is on: it is the one feature that
+                // reads other authors' text, and only in that channel. Turn the
+                // portal toggle on BEFORE setting SUPPORT_HELP_CHANNEL_ID, or
+                // the gateway rejects the login with "Disallowed intents".
+                ...(process.env.SUPPORT_HELP_CHANNEL_ID?.trim()
+                    ? [GatewayIntentBits.MessageContent]
+                    : []),
             ],
         }) as CustomClient
 
         client.commands = new Collection<string, Command>()
         client.contextMenus = new Collection<string, ContextMenuCommand>()
         client.player = null as unknown as Player
+        installCommandTiming(client.rest)
 
         debugLog({ message: 'Discord client created successfully' })
         return client
@@ -97,7 +106,9 @@ export async function startClient({
 
                 const rest = new REST({ version: '10' }).setToken(TOKEN)
                 const commandsData = [
-                    ...client.commands.map((cmd) => cmd.data.toJSON()),
+                    ...client.commands.map((cmd) =>
+                        localizeCommandPayload(cmd.data.toJSON()),
+                    ),
                     ...client.contextMenus.map((cmd) => cmd.data.toJSON()),
                 ]
 
