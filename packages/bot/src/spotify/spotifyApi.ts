@@ -2,6 +2,7 @@ import { LRUCache } from 'lru-cache'
 import { logAndSwallow } from '@lucky/shared/utils/error'
 import { debugLog, warnLog } from '@lucky/shared/utils/general/log'
 import { assertDefined } from '@lucky/shared/utils/guards'
+import { isGateResponse } from '@lucky/shared/utils/spotify/spotifyGate'
 
 export interface SpotifyRecommendationTrack {
     id: string
@@ -83,11 +84,18 @@ async function withSpotifyRetry<T>(
             const isResponse = error instanceof Response
             const status = isResponse ? error.status : null
 
-            if (status === 429 && attempt < maxRetries) {
-                const retryAfterHeader = isResponse
-                    ? error.headers.get('Retry-After')
-                    : null
-                const parsedDelayMs = parseRetryAfterMs(retryAfterHeader)
+            const retryAfterHeader = isResponse
+                ? error.headers.get('Retry-After')
+                : null
+            const parsedDelayMs = parseRetryAfterMs(retryAfterHeader)
+            // A 429 from the shared gate, or one with a Retry-After past
+            // MAX_RETRY_AFTER_MS, is a block, not a burst: retrying only
+            // spends quota (or sleeps a minute) for another 429.
+            const retryable =
+                status === 429 &&
+                !(isResponse && isGateResponse(error)) &&
+                (parsedDelayMs ?? 0) <= MAX_RETRY_AFTER_MS
+            if (retryable && attempt < maxRetries) {
                 const delayMs = Math.min(
                     parsedDelayMs ?? DEFAULT_RETRY_AFTER_MS,
                     MAX_RETRY_AFTER_MS,

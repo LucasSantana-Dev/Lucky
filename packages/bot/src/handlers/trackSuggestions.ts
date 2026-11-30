@@ -1,4 +1,5 @@
 import { getSpotifyClientToken, searchSpotifyTracks } from '@lucky/shared/utils'
+import { withLowSpotifyPriority } from '@lucky/shared/utils/spotify/spotifyGate'
 
 type TrackMatches = Awaited<ReturnType<typeof searchSpotifyTracks>>
 export type TrackChoice = { name: string; value: string }
@@ -34,8 +35,9 @@ async function lookup(search: string): Promise<TrackMatches> {
             deadline.signal,
         )
     }
+    // Typing suggestions give way first when Spotify is busy (spotifyGate).
     return Promise.race([
-        matches(),
+        withLowSpotifyPriority(matches),
         new Promise<[]>((resolve) => {
             deadline.signal.addEventListener('abort', () => resolve([]), {
                 once: true,

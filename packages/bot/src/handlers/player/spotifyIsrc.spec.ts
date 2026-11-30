@@ -31,6 +31,10 @@ import {
     logSpotifyApiFailures,
     resetSpotifyApiFailureLogForTests,
 } from './spotifyApiFailureLog'
+import {
+    installSpotifyGate,
+    resetSpotifyGateForTests,
+} from '@lucky/shared/utils/spotify/spotifyGate'
 
 const TRACK_ID = '4uLU6hMCjMI75M1A2tKUQC'
 const TRACK_URL = `https://open.spotify.com/track/${TRACK_ID}`
@@ -187,6 +191,12 @@ describe('lookupSpotifyIsrc', () => {
     })
 
     it('returns null on a 429, caches nothing and skips Spotify until Retry-After', async () => {
+        // The block lives in the shared gate, which wraps the global fetch.
+        resetSpotifyGateForTests(async () => ({
+            get: async () => null,
+            set: async () => true,
+        }))
+        installSpotifyGate('bot')
         wire()
         fetchMock.mockResolvedValueOnce(json({}, 429, { 'Retry-After': '600' }))
 
@@ -194,7 +204,8 @@ describe('lookupSpotifyIsrc', () => {
         await expect(lookupSpotifyIsrc(TRACK_ID)).resolves.toBeNull()
 
         expect(fetchMock).toHaveBeenCalledTimes(1)
-        // The 429 block itself is persisted (#2971), no ISRC entry is.
+        resetSpotifyGateForTests()
+        // No ISRC entry is cached for a 429.
         expect(mockRedisSet).not.toHaveBeenCalledWith(
             expect.stringContaining('spotify_isrc'),
             expect.anything(),
