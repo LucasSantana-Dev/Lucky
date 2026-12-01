@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.96.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.95.0...v2.96.0) (2026-12-01)
+
+
+### Features
+
+* **autoplay:** show a readable reason why each autoplay pick played ([#3499](https://github.com/LucasSantana-Dev/Lucky/issues/3499)) ([697af8a](https://github.com/LucasSantana-Dev/Lucky/commit/697af8a976d74bbfa2d3ebb7e9bed97820be1f84))
+* **site:** make the dashboard easy to find ([#3504](https://github.com/LucasSantana-Dev/Lucky/issues/3504)) ([f8fecea](https://github.com/LucasSantana-Dev/Lucky/commit/f8feceaed94134672f661ea033676ebd5c637571))
+* **taste:** follow the Spotify top artists and playlists of the call ([#3502](https://github.com/LucasSantana-Dev/Lucky/issues/3502)) ([def336a](https://github.com/LucasSantana-Dev/Lucky/commit/def336ad57235546c272632e9151678c3b18613b))
+
+
+### Bug Fixes
+
+* **lastfm:** scrobble for every linked listener and stop hammering a refused key ([#3505](https://github.com/LucasSantana-Dev/Lucky/issues/3505)) ([5274e36](https://github.com/LucasSantana-Dev/Lucky/commit/5274e36df9f2ccdca5841ae66ea6a894c4b97917))
+* **spotify:** hide the Spotify integration while its flag is off ([#3506](https://github.com/LucasSantana-Dev/Lucky/issues/3506)) ([393f8c8](https://github.com/LucasSantana-Dev/Lucky/commit/393f8c86e082ae79598b4fabd0c08ebae6de807a))
+
 ## [2.95.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.94.0...v2.95.0) (2026-11-30)
 
 
