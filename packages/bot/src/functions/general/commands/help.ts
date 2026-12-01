@@ -23,7 +23,7 @@ import { isCommandAvailableInGuild } from '../../../config/hostedCommands'
 import { TOP_GG_VOTE_URL, UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import type { TFunction } from 'i18next'
 import { buildTrackedInviteUrl } from '../../../utils/general/trackedInviteUrl'
-import { getFrontendOrigin } from '../../../services/recap/recapNews'
+import { getFrontendOrigin } from '../../../utils/general/frontendOrigin'
 import { commandDescriptionFor } from '../../../config/commandLocalizations'
 
 // The hosted bot leads with music (decisions/2026-09-27-music-first-

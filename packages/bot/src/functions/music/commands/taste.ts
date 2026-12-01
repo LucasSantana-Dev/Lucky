@@ -23,7 +23,7 @@ import {
     SERVER_HISTORY_DAYS,
     type ArtistCount,
 } from '../../../services/musicTaste/tasteProfile'
-import { getFrontendOrigin } from '../../../services/recap/recapNews'
+import { getFrontendOrigin } from '../../../utils/general/frontendOrigin'
 import {
     spotifyTasteOfMembers,
     type SpotifyListeningTaste,
