@@ -1056,6 +1056,7 @@ describe('replenisher seam functions', () => {
                     3,
                     expect.any(String),
                     true,
+                    undefined,
                 )
             })
 
@@ -1320,7 +1321,62 @@ describe('replenisher seam functions', () => {
                 expect.any(Number),
                 expect.any(String),
                 false,
+                undefined,
             )
+        })
+
+        it('keeps the artist share limit, and drops it only when nothing else is left', async () => {
+            const { selectDiverseCandidates } = require('./diversitySelector')
+            const { interleaveByArtist } = require('../candidateFallback')
+            interleaveByArtist.mockImplementation((tracks: any[]) => tracks)
+            const kanye = {
+                track: createTrack({ author: 'Kanye West', title: 'Mercy' }),
+                score: 0.8,
+                basis: { source: 'seed-similar' as const, signals: [] },
+            }
+            selectDiverseCandidates
+                .mockReturnValueOnce([])
+                .mockReturnValueOnce([kanye])
+            const room = new Map([['kanye west', 0]])
+            const mood = {
+                deepDiveArtist: null,
+                preferLong: false,
+                preferShort: false,
+                restless: false,
+                dominantLocale: null,
+            }
+
+            const ranked = await selectAndRerankCandidates(
+                new Map([['k', kanye]]),
+                2,
+                mood,
+                createTrack(),
+                'similar',
+                null,
+                { artistRoom: room },
+            )
+
+            expect(selectDiverseCandidates).toHaveBeenNthCalledWith(
+                1,
+                expect.any(Map),
+                2,
+                expect.any(Number),
+                expect.any(Number),
+                expect.any(String),
+                false,
+                room,
+            )
+            expect(selectDiverseCandidates).toHaveBeenNthCalledWith(
+                2,
+                expect.any(Map),
+                2,
+                expect.any(Number),
+                expect.any(Number),
+                expect.any(String),
+                false,
+                undefined,
+            )
+            expect(ranked).toEqual([kanye])
         })
 
         it('relaxes max-per-artist when deep-diving', async () => {
@@ -1416,7 +1472,7 @@ describe('replenisher seam functions', () => {
                 createTrack(),
                 'similar',
                 { id: 'user-1' } as never,
-                true,
+                { reserveAnchor: true },
             )
 
             expect(ranked.map((t) => t.track.title)).toEqual([

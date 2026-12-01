@@ -54,6 +54,11 @@ export interface AutoplayContext {
     persistentHistory?: TrackHistoryEntry[]
     /** One per replenish pass; emitted once in enqueueAndFinalize. */
     auditCollector?: AutoplayAuditCollector
+    /**
+     * Picks each recent artist may still get in this pass, so one artist
+     * fills about 70% of the recent window at most (artistShare.ts).
+     */
+    artistRoom?: ReadonlyMap<string, number>
     /** Created lazily, shared by every Spotify search in this replenish pass. */
     spotifySearchBudget?: SpotifySearchBudget
 }

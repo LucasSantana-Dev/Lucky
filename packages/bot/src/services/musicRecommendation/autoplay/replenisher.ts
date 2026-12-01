@@ -78,6 +78,7 @@ import {
     resolvePersistentHistoryReplay,
 } from './persistentHistoryReplay'
 import { spotifyTasteOfMembers } from '../../../spotify/spotifyListeningTaste'
+import { artistRoomInWindow } from './artistShare'
 
 // Autoplay backfill target. Reduced from 8→2 to prevent over-queueing: when
 // too many songs are queued ahead, most get evicted before playerStart without
@@ -367,6 +368,14 @@ async function _replenishQueue(
             tasteMemberIds: allMemberIds,
             persistentHistory,
             auditCollector: new AutoplayAuditCollector(),
+            artistRoom: artistRoomInWindow(
+                [
+                    ...queue.tracks.toArray().reverse(),
+                    currentTrack,
+                    ...allHistoryTracks.filter((t) => t !== currentTrack),
+                ],
+                missingTracks,
+            ),
         }
 
         const { candidates, sourcesCounts: finalSourcesCounts } =
@@ -400,7 +409,10 @@ async function _replenishQueue(
             currentTrack,
             autoplayMode,
             requestedBy,
-            !hasQueuedSeedSimilarPick(queue),
+            {
+                reserveAnchor: !hasQueuedSeedSimilarPick(queue),
+                artistRoom: autoplayContext.artistRoom,
+            },
         )
 
         if (run.cancelled) {
@@ -992,6 +1004,7 @@ async function collectTasteStep(
             missingTracks,
             autoplayContext.currentTrack,
             !hasQueuedSeedSimilarPick(autoplayContext.queue),
+            autoplayContext.artistRoom,
         )
     ) {
         return { skipped: true, reason: 'seed-covered' }
@@ -1075,6 +1088,7 @@ function seedCoversBuffer(
     missingTracks: number,
     currentTrack: Track,
     reserveAnchor: boolean,
+    artistRoom?: ReadonlyMap<string, number>,
 ): boolean {
     const needed = missingTracks + 1
     const picks = selectDiverseCandidates(
@@ -1084,6 +1098,7 @@ function seedCoversBuffer(
         MAX_TRACKS_PER_SOURCE,
         primaryArtistKey(currentTrack.author),
         reserveAnchor,
+        artistRoom,
     )
     return picks.filter((c) => seedFirstTier(c) === 0).length >= needed
 }
@@ -1175,6 +1190,7 @@ export async function collectAllCandidates(
             missingTracks,
             autoplayContext.currentTrack,
             !hasQueuedSeedSimilarPick(autoplayContext.queue),
+            autoplayContext.artistRoom,
         )
     ) {
         sourcesCounts.lastfm = { skipped: true, reason: 'seed-covered' }
@@ -1283,7 +1299,14 @@ export async function selectAndRerankCandidates(
     currentTrack: Track,
     autoplayMode: 'similar' | 'discover' | 'popular',
     requestedBy: User | null,
-    reserveAnchor = false,
+    {
+        reserveAnchor = false,
+        artistRoom,
+    }: {
+        reserveAnchor?: boolean
+        /** Picks left per artist under the recent share limit (artistShare.ts). */
+        artistRoom?: ReadonlyMap<string, number>
+    } = {},
 ): Promise<
     {
         track: Track
@@ -1301,7 +1324,7 @@ export async function selectAndRerankCandidates(
     const effectiveMaxPerArtist = isDeepDiveSeed ? 5 : MAX_TRACKS_PER_ARTIST
     // The interleave must not move a Last.fm profile pick ahead of a
     // seed-grounded one (#3335); the stable sort keeps it within each tier.
-    const selected = interleaveByArtist(
+    const select = (room?: ReadonlyMap<string, number>) =>
         selectDiverseCandidates(
             candidates,
             missingTracks,
@@ -1309,7 +1332,13 @@ export async function selectAndRerankCandidates(
             MAX_TRACKS_PER_SOURCE,
             seedArtistKey,
             reserveAnchor,
-        ),
+            room,
+        )
+    // Over the share limit with nothing else to offer: one more song by the
+    // same artist beats a history replay or silence.
+    const shared = select(artistRoom)
+    const selected = interleaveByArtist(
+        shared.length > 0 || !artistRoom ? shared : select(),
     ).sort((a, b) => seedFirstTier(a) - seedFirstTier(b))
 
     const enriched = selected
