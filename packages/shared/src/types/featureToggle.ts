@@ -19,6 +19,7 @@ export type FeatureToggleName =
     | 'EMBED_BUILDER'
     | 'COLLABORATIVE_PLAYLIST'
     | 'RSS_BRIDGE'
+    | 'SONG_DNA'
 
 export type FeatureToggleConfig = {
     name: FeatureToggleName

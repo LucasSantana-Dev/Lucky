@@ -110,6 +110,12 @@ const defaultToggles: Record<FeatureToggleName, FeatureToggleConfig> = {
         enabled: true,
         description: 'Enable RSS feed polling for Criativaria guides',
     },
+    SONG_DNA: {
+        name: 'SONG_DNA',
+        enabled: false,
+        description:
+            'Show what the playing song samples, interpolates, covers or remixes (Genius, needs GENIUS_ACCESS_TOKEN and a Genius license)',
+    },
 }
 
 function parseEnvironmentToggle(
