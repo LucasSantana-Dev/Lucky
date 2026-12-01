@@ -38,6 +38,11 @@ const VERSION_MARKERS = [
     'ao vivo',
     'en vivo',
     'live',
+    'unplugged',
+    'session',
+    'sessions',
+    'concert',
+    'tiny desk',
     'cover',
     'karaoke',
     'remix',
@@ -56,8 +61,20 @@ const VERSION_MARKERS = [
     'nightcore',
     '8d',
 ]
-// Channels that rebroadcast music: radio stations, DJ and karaoke channels.
-const CHANNEL_MARKERS = ['radio', 'fm', 'dj', 'karaoke']
+// Channels that rebroadcast music: radio stations, DJ and karaoke channels,
+// and live session channels ("World Cafe and Julia Jacklin", 1/12).
+const CHANNEL_MARKERS = [
+    'radio',
+    'fm',
+    'dj',
+    'karaoke',
+    'kexp',
+    'world cafe',
+    'npr music',
+    'tiny desk',
+    'audiotree',
+    'sofar sounds',
+]
 
 // Folds accents and case but keeps every script's letters and digits, so
 // Japanese, Korean or Cyrillic titles can still pass the title gate.

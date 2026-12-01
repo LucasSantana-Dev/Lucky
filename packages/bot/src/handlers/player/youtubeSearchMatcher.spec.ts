@@ -58,6 +58,42 @@ describe('pickYouTubeCandidate', () => {
         ])
     })
 
+    it('rejects live sessions the Spotify track does not ask for', () => {
+        const { pick, rejected } = pickYouTubeCandidate(
+            target({
+                title: 'The Hardest Thing',
+                author: 'Julia Jacklin',
+                sourceTitle: 'The Hardest Thing',
+                duration: '3:40',
+            }),
+            [
+                candidate(
+                    'wc',
+                    'The Hardest Thing',
+                    'World Cafe and julia jacklin',
+                    221,
+                ),
+                candidate(
+                    'kx',
+                    'Julia Jacklin - The Hardest Thing (Live Session)',
+                    'Some Channel',
+                    220,
+                ),
+                candidate(
+                    'ok',
+                    'The Hardest Thing',
+                    'Julia Jacklin - Topic',
+                    220,
+                ),
+            ],
+        )
+        expect(rejected.map((r) => [r.id, r.reason])).toEqual([
+            ['wc', 'channel'],
+            ['kx', 'marker'],
+        ])
+        expect(pick?.id).toBe('ok')
+    })
+
     it('picks the label upload of the broad query', () => {
         const { pick } = pickYouTubeCandidate(target(), [
             candidate(
