@@ -1180,6 +1180,8 @@ describe('lastFmApi', () => {
 
             expect(await getSimilarTracks('A', 'B')).toEqual([])
             expect(isLastFmReadPaused()).toBe(true)
+            expect(isLastFmReadPaused(Date.now() + 14 * 60 * 1000)).toBe(true)
+            expect(isLastFmReadPaused(Date.now() + 16 * 60 * 1000)).toBe(false)
             expect(warnLogMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     data: expect.objectContaining({
