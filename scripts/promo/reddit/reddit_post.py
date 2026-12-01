@@ -29,6 +29,7 @@ import http.server
 import json
 import os
 import secrets
+import ssl
 import sys
 import threading
 import time
@@ -76,7 +77,8 @@ def https(host: str, method: str, path: str, body: bytes | None, headers: dict) 
     """HTTPS only, to a fixed Reddit host: no scheme or host comes from data."""
     if host not in ("www.reddit.com", "oauth.reddit.com") or not path.startswith("/"):
         raise ValueError(f"host ou caminho inesperado: {host}{path}")
-    conn = http.client.HTTPSConnection(host, timeout=20)
+    # Explicit context: certificate and hostname checks on, whatever the Python default.
+    conn = http.client.HTTPSConnection(host, timeout=20, context=ssl.create_default_context())
     try:
         if body is not None:
             headers = {**headers, "Content-Type": "application/x-www-form-urlencoded"}
