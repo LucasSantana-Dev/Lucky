@@ -24,6 +24,7 @@ link to several subs on the same day is what Reddit's spam filter catches.
 from __future__ import annotations
 
 import base64
+import fcntl
 import http.client
 import http.server
 import json
@@ -68,7 +69,7 @@ def save(path: Path, data) -> None:
 def config() -> dict:
     cfg = load(CONFIG, None)
     if not cfg or not cfg.get("client_id") or not cfg.get("username"):
-        sys.exit(f"Crie {CONFIG} com client_id e username (veja LEIAME.md).")
+        sys.exit(f"Crie {CONFIG} com client_id e username (veja o README/LEIAME desta pasta).")
     return cfg
 
 
@@ -132,14 +133,19 @@ def login() -> None:
         "redirect_uri": REDIRECT, "duration": "permanent", "scope": SCOPES,
     })
     print("Abrindo o Reddit no navegador. Entre na sua conta e clique em Allow.")
+    print(f"Se o navegador não abrir, cole este link nele:\n{url}")
     webbrowser.open(url)
     thread.join(timeout=300)
     server.server_close()
     if got.get("state") != state or "code" not in got:
         sys.exit(f"Login não concluído: {got.get('error', 'sem resposta em 5 min')}")
     data = token_request(cfg, {"grant_type": "authorization_code", "code": got["code"], "redirect_uri": REDIRECT})
-    save(TOKEN, {"refresh_token": data["refresh_token"]})
+    # Checked before saving: a token for the wrong account is never stored.
+    _access.update(token=data["access_token"], exp=time.time() + data.get("expires_in", 3600))
     me = api(cfg, "GET", "/api/v1/me")
+    if str(me.get("name", "")).casefold() != cfg["username"].casefold():
+        sys.exit(f"Conta errada: entrou como u/{me.get('name')}, o config espera u/{cfg['username']}.")
+    save(TOKEN, {"refresh_token": data["refresh_token"]})
     print(f"Login feito como u/{me.get('name')}.")
 
 
@@ -188,6 +194,21 @@ def problems(post: dict, req: dict) -> list[str]:
         out.append(f"título passa de {req['title_text_max_length']} caracteres")
     if req.get("title_text_min_length") and len(title) < req["title_text_min_length"]:
         out.append(f"título abaixo de {req['title_text_min_length']} caracteres")
+    if req.get("body_text_min_length") and len(text) < req["body_text_min_length"]:
+        out.append(f"texto abaixo de {req['body_text_min_length']} caracteres")
+    if req.get("body_restriction_policy") == "required" and not text:
+        out.append("o sub exige texto no corpo")
+    for word in req.get("title_required_strings") or []:
+        if word.lower() not in title.lower():
+            out.append(f"título precisa conter: {word}")
+    for word in req.get("body_required_strings") or []:
+        if word.lower() not in text.lower():
+            out.append(f"texto precisa conter: {word}")
+    # Regexes use the sub's own syntax; rather than guess a match, stop and
+    # ask for a manual check.
+    for key in ("title_regexes", "body_regexes"):
+        if req.get(key):
+            out.append(f"o sub tem padrões em {key}: confira à mão e poste pelo navegador")
     if req.get("body_text_max_length") and len(text) > req["body_text_max_length"]:
         out.append(f"texto passa de {req['body_text_max_length']} caracteres")
     for word in req.get("title_blacklisted_strings") or []:
@@ -232,9 +253,23 @@ def status() -> None:
 
 
 def next_post(assume_yes: bool) -> None:
+    # One run at a time: a second run waits for none, it just stops.
+    CONF_DIR.mkdir(parents=True, exist_ok=True)
+    lock = open(CONF_DIR / "run.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("Outra execução já está rodando.")
+        return
     cfg = config()
     data = posts_file()
     done = load(STATE, {})
+    stuck = [k for k, e in done.items() if not e.get("url")]
+    if stuck:
+        sys.exit(
+            f"O post {stuck[0]} foi enviado mas a resposta não chegou. Confira no seu perfil do Reddit "
+            f"e, se ele saiu, cole o link em {STATE}; se não saiu, apague a entrada dele."
+        )
     gap = float(data.get("min_hours_between_posts", 24)) * 3600
     last = max((e["at"] for e in done.values()), default=0)
     if time.time() - last < gap:
@@ -257,8 +292,13 @@ def next_post(assume_yes: bool) -> None:
               "text": post["text"], "api_type": "json", "sendreplies": "true"}
     if post.get("flair_id"):
         fields["flair_id"] = post["flair_id"]
+    # Claimed before sending: a crash after Reddit accepts never reposts it.
+    done[post["id"]] = {"at": time.time(), "url": ""}
+    save(STATE, done)
     resp = api(cfg, "POST", "/api/submit", fields).get("json", {})
     if resp.get("errors"):
+        del done[post["id"]]
+        save(STATE, done)
         sys.exit(f"Reddit recusou: {resp['errors']}")
     url = resp.get("data", {}).get("url", "")
     done[post["id"]] = {"at": time.time(), "url": url}
