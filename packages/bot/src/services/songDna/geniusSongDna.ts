@@ -118,13 +118,21 @@ function dropNoiseGroups(text: string): string {
     return out.replace(/\s+/g, ' ').trim()
 }
 
+// Lowercases ASCII only, so indexes still line up with the original string.
+function asciiLower(text: string): string {
+    return text.replace(/[A-Z]/g, (c) => c.toLowerCase())
+}
+
+const FEAT_GROUPS = [' (feat.', ' (feat ', ' (ft.', ' (ft ', ' (featuring ']
+const FEAT_TRAILING = [' feat.', ' feat ', ' ft.', ' ft ', ' featuring ']
+
 /** Drops "(feat. X)" groups and a trailing "feat. X", keeping "(Remix)" and the like. */
 function cutFeaturing(title: string): string {
     let out = title
     for (;;) {
-        const lower = out.toLowerCase()
+        const lower = asciiLower(out)
         const open = Math.min(
-            ...[' (feat', ' (ft'].map((m) => {
+            ...FEAT_GROUPS.map((m) => {
                 const at = lower.indexOf(m)
                 return at < 0 ? Infinity : at
             }),
@@ -136,9 +144,9 @@ function cutFeaturing(title: string): string {
                 ? out.slice(0, open)
                 : out.slice(0, open) + out.slice(close + 1)
     }
-    const lower = out.toLowerCase()
+    const lower = asciiLower(out)
     const trailing = Math.min(
-        ...[' feat.', ' ft.'].map((m) => {
+        ...FEAT_TRAILING.map((m) => {
             const at = lower.indexOf(m)
             return at < 0 ? out.length : at
         }),

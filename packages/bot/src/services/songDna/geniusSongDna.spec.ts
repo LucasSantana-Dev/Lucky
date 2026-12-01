@@ -48,6 +48,19 @@ describe('cleanTrackQuery', () => {
         ).toEqual({ title: 'Song (Remix)', artist: 'Artist' })
     })
 
+    it('keeps "(Feature)" and cuts a trailing "feat X" without a dot', () => {
+        expect(cleanTrackQuery('Song (Feature)', 'A').title).toBe(
+            'Song (Feature)',
+        )
+        expect(cleanTrackQuery('Song feat X', 'A').title).toBe('Song')
+    })
+
+    it('cuts at the right place after characters that grow when lowercased', () => {
+        expect(cleanTrackQuery('İİİ Song (feat. X)', 'A').title).toBe(
+            'İİİ Song',
+        )
+    })
+
     it('keeps a dash that is part of the title when the author differs', () => {
         expect(cleanTrackQuery('Lose Yourself - Single', 'Eminem')).toEqual({
             title: 'Lose Yourself - Single',
