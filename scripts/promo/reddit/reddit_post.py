@@ -57,8 +57,11 @@ def load(path: Path, default):
 def save(path: Path, data) -> None:
     CONF_DIR.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2))
-    os.chmod(tmp, 0o600)
+    # Created 0600 from the start: the refresh token is never world-readable.
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "w") as file:
+        file.write(json.dumps(data, ensure_ascii=False, indent=2))
     tmp.replace(path)
 
 

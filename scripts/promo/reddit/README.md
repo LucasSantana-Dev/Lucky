@@ -8,7 +8,7 @@ Você faz três coisas uma vez só. Depois, cada post sai com um comando (ou soz
 2. Nome: `lucky-promo`. Tipo: **installed app**. Redirect uri: `http://localhost:8765/callback`.
 3. Copie o código curto que aparece embaixo do nome do app (é o client_id).
 
-Se o Reddit pedir para solicitar acesso à API (regra nova deles), escolha uso pessoal e descreva: "Post my own open source project to a few subreddits, a few posts per month, by hand". A aprovação pode levar alguns dias.
+Se o Reddit pedir para solicitar acesso à API (regra nova deles), escolha uso pessoal e descreva o uso como ele é: posts escritos e aprovados por você em `posts.json`, no máximo um por dia, com confirmação ou pelo agendamento diário opcional abaixo. A aprovação pode levar alguns dias.
 
 ## 2. Configurar (uma vez)
 
@@ -47,5 +47,5 @@ python3 reddit_post.py status   # o que já saiu e o link
 Depois do primeiro `next` dar certo, isto tenta postar todo dia às 11h, sem perguntar:
 
 ```zsh
-(crontab -l 2>/dev/null; echo "0 11 * * * cd $PWD && /usr/bin/python3 reddit_post.py next --yes >> ~/.config/lucky-reddit/log.txt 2>&1") | crontab -
+(crontab -l 2>/dev/null | grep -v 'reddit_post.py next'; echo "0 11 * * * cd '$PWD' && /usr/bin/python3 reddit_post.py next --yes >> ~/.config/lucky-reddit/log.txt 2>&1") | crontab -
 ```
