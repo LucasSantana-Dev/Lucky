@@ -11,19 +11,20 @@ export const MAX_ARTIST_SHARE = 0.7
 /**
  * Picks each recent artist may still get in this pass, keyed by primary
  * artist. `recent` is newest first: queued tracks, the current track, then
- * history. Artists outside the window are not listed (no limit here; the
- * per-pass cap still applies). The window counts the picks about to be
- * added, so a session's first refill already keeps the share.
+ * history. The window is what stays after the picks about to be added, so
+ * a session's first refill already keeps the share. Artists outside it are
+ * not listed (no limit here; the per-pass cap still applies).
  */
 export function artistRoomInWindow(
     recent: ReadonlyArray<{ author?: string | null }>,
     incoming: number,
 ): Map<string, number> {
-    const window = recent.slice(0, ARTIST_SHARE_WINDOW)
-    const size = Math.min(ARTIST_SHARE_WINDOW, window.length + incoming)
+    const size = Math.min(ARTIST_SHARE_WINDOW, recent.length + incoming)
     const allowed = Math.floor(MAX_ARTIST_SHARE * size + 1e-9)
+    // The incoming picks push the oldest tracks out of the window.
+    const kept = recent.slice(0, Math.max(0, ARTIST_SHARE_WINDOW - incoming))
     const counts = new Map<string, number>()
-    for (const track of window) {
+    for (const track of kept) {
         const artist = primaryArtistKey(track.author ?? '')
         if (artist) counts.set(artist, (counts.get(artist) ?? 0) + 1)
     }

@@ -9,8 +9,9 @@ describe('artistRoomInWindow', () => {
             [...by('Kanye West', 7), ...by('JAY-Z', 3)],
             2,
         )
+        // Two picks push the two oldest (JAY-Z) out: 7 Kanye, 1 JAY-Z stay.
         expect(room.get('kanye west')).toBe(0)
-        expect(room.get('jay-z')).toBe(4)
+        expect(room.get('jay-z')).toBe(6)
     })
 
     test('a whole discography in the window leaves no room for that artist', () => {
@@ -43,6 +44,7 @@ describe('artistRoomInWindow', () => {
         )
         expect(room.has('c')).toBe(false)
         expect(room.get('a')).toBe(2)
+        expect(room.get('b')).toBe(3)
     })
 
     test('ignores tracks with no author', () => {

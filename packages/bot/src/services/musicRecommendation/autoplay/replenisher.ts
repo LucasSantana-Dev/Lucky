@@ -372,7 +372,7 @@ async function _replenishQueue(
                 [
                     ...queue.tracks.toArray().reverse(),
                     currentTrack,
-                    ...allHistoryTracks,
+                    ...allHistoryTracks.filter((t) => t !== currentTrack),
                 ],
                 missingTracks,
             ),
