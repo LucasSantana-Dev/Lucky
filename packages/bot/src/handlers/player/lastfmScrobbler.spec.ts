@@ -547,7 +547,7 @@ describe('lastfmScrobbler', () => {
         const member = (
             id: string,
             opts: { bot?: boolean; deaf?: boolean } = {},
-        ) => [
+        ): [string, unknown] => [
             id,
             {
                 id,

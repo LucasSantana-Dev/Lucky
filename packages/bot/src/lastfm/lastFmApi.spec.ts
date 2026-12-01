@@ -25,6 +25,8 @@ const getSessionKeyMock = jest.fn<Promise<string | null>, [discordId: string]>()
 
 type MockFetchResponse = {
     ok: boolean
+    status?: number
+    statusText?: string
     json?: () => Promise<unknown>
     text?: () => Promise<string>
 }
