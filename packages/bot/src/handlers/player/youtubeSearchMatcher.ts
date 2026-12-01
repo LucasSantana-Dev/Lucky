@@ -74,7 +74,7 @@ const LIVE_CHANNEL_MARKERS = [
     'sofar sounds',
     'colors',
 ]
-const LIVE_REQUEST_MARKERS = [
+const LIVE_REQUEST_MARKERS = new Set([
     'ao vivo',
     'en vivo',
     'live',
@@ -83,7 +83,7 @@ const LIVE_REQUEST_MARKERS = [
     'sessions',
     'concert',
     'tiny desk',
-]
+])
 
 // Folds accents and case but keeps every script's letters and digits, so
 // Japanese, Korean or Cyrillic titles can still pass the title gate.
@@ -245,7 +245,7 @@ function rejectionReason(
         return 'channel'
     }
     const liveRequested = ctx.requestedMarkers.some((m) =>
-        LIVE_REQUEST_MARKERS.includes(m),
+        LIVE_REQUEST_MARKERS.has(m),
     )
     if (
         !liveRequested &&
