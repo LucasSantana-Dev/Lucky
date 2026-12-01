@@ -1332,7 +1332,7 @@ describe('replenisher seam functions', () => {
             const kanye = {
                 track: createTrack({ author: 'Kanye West', title: 'Mercy' }),
                 score: 0.8,
-                basis: { source: 'seed-similar', signals: [] },
+                basis: { source: 'seed-similar' as const, signals: [] },
             }
             selectDiverseCandidates
                 .mockReturnValueOnce([])
