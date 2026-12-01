@@ -46,5 +46,6 @@ export async function songDnaLine(
     if (read.state !== 'ready' || !read.link) return ''
     const { kind, title, artist, url } = read.link
     const song = escapeMarkdown(artist ? `${title} (${artist})` : title)
-    return `\n-# 🧬 ${t(`music.songDna.${kind}`, { song })} · [Genius](<${url}>)`
+    const text = t(`music.songDna.${kind}`, { song })
+    return `\n-# 🧬 ${text} · [Genius](<${url}>)`
 }

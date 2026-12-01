@@ -57,9 +57,33 @@ type GeniusRelationship = {
     songs?: GeniusSong[]
 }
 
-const NOISE =
-    /\s*[([][^)\]]*(official|video|audio|lyric|visualizer|clipe|hd|4k|remaster|explicit|ao vivo|live)[^)\]]*[)\]]/gi
-const FEAT = /\s*\((?:feat|ft)\.?[^)]*\)|\s+(?:feat|ft)\..*$/i
+const NOISE_WORDS = [
+    'official',
+    'video',
+    'audio',
+    'lyric',
+    'visualizer',
+    'clipe',
+    'hd',
+    '4k',
+    'remaster',
+    'explicit',
+    'ao vivo',
+    'live',
+]
+const FEAT_MARKERS = [' (feat', ' (ft', ' feat.', ' ft.']
+// Words that separate one credit from the next in "A, B & C feat. D".
+const CREDIT_SEPARATORS = new Set([
+    'x',
+    'feat',
+    'feat.',
+    'ft',
+    'ft.',
+    'with',
+    'and',
+    '&',
+    '+',
+])
 
 function squash(text: string): string {
     return text
@@ -68,15 +92,66 @@ function squash(text: string): string {
         .replace(/[^\p{L}\p{N}\p{M}]/gu, '')
 }
 
-// "A, B & C feat. D" to its single credits, so "Artist" never matches "Artist B".
-const CREDIT_SPLIT =
-    /\s*(?:,|&|\+|\bx\b|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*/i
+/**
+ * Drops "(Official Video)", "[Lyrics]" and the like in one pass; other
+ * bracketed parts ("(Remix)", "(Single)") stay. No regex: titles are user
+ * input and a backtracking pattern here would be a slow path.
+ */
+function dropNoiseGroups(text: string): string {
+    let out = ''
+    let i = 0
+    while (i < text.length) {
+        const ch = text[i]
+        if (ch === '(' || ch === '[') {
+            const close = text.indexOf(ch === '(' ? ')' : ']', i + 1)
+            if (close > i) {
+                const inner = text.slice(i + 1, close).toLowerCase()
+                if (!NOISE_WORDS.some((w) => inner.includes(w))) {
+                    out += text.slice(i, close + 1)
+                }
+                i = close + 1
+                continue
+            }
+        }
+        out += ch
+        i++
+    }
+    return out.replace(/\s+/g, ' ').trim()
+}
 
+function cutFeaturing(title: string): string {
+    const lower = title.toLowerCase()
+    let cut = title.length
+    for (const marker of FEAT_MARKERS) {
+        const at = lower.indexOf(marker)
+        if (at >= 0 && at < cut) cut = at
+    }
+    return title.slice(0, cut).trim()
+}
+
+function stripSuffix(text: string, suffix: string): string {
+    return text.toLowerCase().endsWith(suffix.toLowerCase())
+        ? text.slice(0, text.length - suffix.length).trim()
+        : text
+}
+
+/** "A, B & C feat. D" to its single credits, so "Artist" never matches "Artist B". */
 function credits(artist: string): string[] {
-    return artist
-        .split(CREDIT_SPLIT)
-        .map(squash)
-        .filter((c) => c.length > 0)
+    const out: string[] = []
+    let current: string[] = []
+    const flush = () => {
+        const credit = squash(current.join(''))
+        if (credit) out.push(credit)
+        current = []
+    }
+    for (const part of artist.split(',')) {
+        for (const word of part.split(' ')) {
+            if (CREDIT_SEPARATORS.has(word.toLowerCase())) flush()
+            else current.push(word)
+        }
+        flush()
+    }
+    return out
 }
 
 /** discord-player escapes Markdown in titles; Genius needs the plain text. */
@@ -89,12 +164,11 @@ export function cleanTrackQuery(
     rawTitle: string,
     rawAuthor: string,
 ): { title: string; artist: string } {
-    let title = rawTitle.replace(NOISE, '').trim()
-    let artist = rawAuthor
-        .replace(/\s*-\s*Topic$/i, '')
-        .replace(/VEVO$/i, '')
-        .replace(/\s*Official$/i, '')
-        .trim()
+    let title = dropNoiseGroups(rawTitle)
+    let artist = rawAuthor.trim()
+    for (const suffix of ['- Topic', 'VEVO', 'Official']) {
+        artist = stripSuffix(artist, suffix)
+    }
     const dash = title.indexOf(' - ')
     if (dash > 0) {
         const left = title.slice(0, dash)
@@ -106,8 +180,7 @@ export function cleanTrackQuery(
             title = right.trim()
         }
     }
-    title = title.replace(FEAT, '').trim()
-    return { title, artist }
+    return { title: cutFeaturing(title), artist }
 }
 
 function sameSong(hit: GeniusSong, title: string, artist: string): boolean {
