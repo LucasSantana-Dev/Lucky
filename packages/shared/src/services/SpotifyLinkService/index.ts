@@ -41,9 +41,9 @@ export class SpotifyLinkService {
 
     /**
      * Gets a valid Spotify access token, refreshing if necessary. Null while
-     * the Spotify integration is off: every read of a linked account goes
-     * through here, so the flag also stops autoplay, /taste and the artist
-     * suggestions from using it.
+     * the Spotify integration is off, so no call to Spotify on a person's
+     * behalf (autoplay, /taste, artist suggestions) happens. `getByDiscordId`
+     * still reads the stored link row; callers that show it check the flag.
      */
     async getValidAccessToken(discordId: string): Promise<string | null> {
         if (!(await isSpotifyIntegrationEnabled())) return null

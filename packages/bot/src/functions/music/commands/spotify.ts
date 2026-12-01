@@ -10,7 +10,7 @@ import {
 import { buildPlatformAttribEmbed } from '../../../utils/general/responseEmbeds'
 import { isSpotifyConfigured } from '../../../spotify'
 import {
-    featureToggleService,
+    isSpotifyIntegrationEnabled,
     spotifyLinkService,
 } from '@lucky/shared/services'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
@@ -208,11 +208,8 @@ export default new Command({
         const discordId = interaction.user.id
 
         // Registration already drops /spotify while the flag is off; this
-        // covers a flag switched off after boot and guild overrides.
-        const enabled = await featureToggleService.isEnabled(
-            'SPOTIFY_INTEGRATION',
-            { userId: discordId, guildId: interaction.guildId ?? undefined },
-        )
+        // covers a flag switched off after boot (same global check).
+        const enabled = await isSpotifyIntegrationEnabled()
         if (!enabled) {
             const t = await translatorForInteraction(interaction)
             await interactionReply({

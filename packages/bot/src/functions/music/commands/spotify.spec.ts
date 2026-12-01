@@ -54,9 +54,7 @@ jest.mock('../../../spotify', () => ({
 }))
 
 jest.mock('@lucky/shared/services', () => ({
-    featureToggleService: {
-        isEnabled: (...args: unknown[]) => isEnabledMock(...args),
-    },
+    isSpotifyIntegrationEnabled: () => isEnabledMock(),
     spotifyLinkService: {
         getByDiscordId: (...args: unknown[]) => getByDiscordIdMock(...args),
         unlink: (...args: unknown[]) => unlinkMock(...args),
@@ -106,10 +104,7 @@ describe('spotify command', () => {
             interaction: createInteraction('link'),
         } as any)
 
-        expect(isEnabledMock).toHaveBeenCalledWith('SPOTIFY_INTEGRATION', {
-            userId: '123',
-            guildId: undefined,
-        })
+        expect(isEnabledMock).toHaveBeenCalled()
         expect(interactionReplyMock).toHaveBeenCalledWith(
             expect.objectContaining({
                 content: {

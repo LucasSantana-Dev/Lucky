@@ -12,6 +12,9 @@ const mockGuildFindUnique = jest.fn() as jest.MockedFunction<
 const mockGuildUpsert = jest.fn() as jest.MockedFunction<
     (...args: any[]) => Promise<any>
 >
+const mockFindMany = jest.fn() as jest.MockedFunction<
+    (...args: unknown[]) => Promise<unknown>
+>
 const mockPrismaClient = {
     guildFeatureToggle: {
         findUnique: (...args: unknown[]) => mockGuildFindUnique(...args),
@@ -20,6 +23,7 @@ const mockPrismaClient = {
     globalFeatureToggle: {
         findUnique: (...args: unknown[]) => mockFindUnique(...args),
         upsert: (...args: unknown[]) => mockUpsert(...args),
+        findMany: (...args: unknown[]) => mockFindMany(...args),
     },
 }
 
@@ -272,6 +276,25 @@ describe('FeatureToggleService', () => {
             mockFindUnique.mockRejectedValue(new Error('DB error'))
             const result = await service.isEnabledGlobal('AUTOPLAY')
             expect(result).toBe(true)
+        })
+    })
+
+    describe('getGlobalStatesStrict', () => {
+        it('reads every flag at once, overrides first', async () => {
+            mockFindMany.mockResolvedValue([
+                { name: 'AUTOPLAY', enabled: false },
+            ])
+            await expect(
+                service.getGlobalStatesStrict(['AUTOPLAY', 'WEBAPP']),
+            ).resolves.toEqual({ AUTOPLAY: false, WEBAPP: true })
+            expect(mockFindMany).toHaveBeenCalledTimes(1)
+        })
+
+        it('throws when the db cannot be read', async () => {
+            mockFindMany.mockRejectedValue(new Error('DB error'))
+            await expect(
+                service.getGlobalStatesStrict(['AUTOPLAY']),
+            ).rejects.toThrow('DB error')
         })
     })
 

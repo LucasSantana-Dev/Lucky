@@ -37,7 +37,7 @@ jest.mock('@lucky/shared/services', () => ({
         getGlobalToggleProvider: jest.fn(),
         getGlobalToggleStatus: jest.fn(),
         isEnabledGlobal: jest.fn(),
-        isEnabledGlobalStrict: jest.fn(),
+        getGlobalStatesStrict: jest.fn(),
         isEnabledForGuild: jest.fn(),
         setGuildFeatureToggle: (...args: any[]) =>
             mockSetGuildFeatureToggle(...args),
@@ -90,7 +90,7 @@ describe('Toggles Routes Integration', () => {
         const sharedServices = await import('@lucky/shared/services')
         featureToggleService = sharedServices.featureToggleService
         featureToggleService.getGlobalToggleProvider.mockReturnValue('database')
-        featureToggleService.isEnabledGlobalStrict.mockResolvedValue(true)
+        featureToggleService.getGlobalStatesStrict.mockResolvedValue({})
         featureToggleService.getGlobalToggleStatus.mockResolvedValue({
             enabled: true,
             provider: 'database',
@@ -154,6 +154,26 @@ describe('Toggles Routes Integration', () => {
             expect(response.body).toEqual({
                 error: 'Admin access required',
             })
+        })
+
+        test('sends no state when the flags cannot be read', async () => {
+            const mockSessionService = sessionService as jest.Mocked<
+                typeof sessionService
+            >
+            mockSessionService.getSession.mockResolvedValue(MOCK_SESSION_DATA)
+            featureToggleService.getGlobalStatesStrict.mockRejectedValue(
+                new Error('db down'),
+            )
+
+            const response = await request(app)
+                .get('/api/features')
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .expect(200)
+
+            expect(response.body.features).toEqual([
+                { name: 'AUTOPLAY', description: 'Autoplay feature' },
+                { name: 'LYRICS', description: 'Lyrics feature' },
+            ])
         })
 
         test('should return 401 when not authenticated', async () => {
@@ -341,12 +361,10 @@ describe('Toggles Routes Integration', () => {
                 typeof sessionService
             >
             mockSessionService.getSession.mockResolvedValue(MOCK_SESSION_DATA)
-            featureToggleService.isEnabledGlobalStrict.mockImplementation(
-                async (name: string) => {
-                    if (name === 'LYRICS') throw new Error('db down')
-                    return true
-                },
-            )
+            featureToggleService.getGlobalStatesStrict.mockResolvedValue({
+                AUTOPLAY: true,
+                LYRICS: false,
+            })
 
             const response = await request(app)
                 .get('/api/features')
@@ -359,8 +377,11 @@ describe('Toggles Routes Integration', () => {
                     description: 'Autoplay feature',
                     enabled: true,
                 },
-                // Unreadable: no `enabled`, the panel keeps its default.
-                { name: 'LYRICS', description: 'Lyrics feature' },
+                {
+                    name: 'LYRICS',
+                    description: 'Lyrics feature',
+                    enabled: false,
+                },
             ])
         })
 
