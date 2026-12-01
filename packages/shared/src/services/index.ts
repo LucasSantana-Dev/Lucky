@@ -36,6 +36,7 @@ export { twitchFollowerRoleService } from './TwitchFollowerRoleService'
 export { twitchSubscriberRoleService } from './TwitchSubscriberRoleService'
 export { lastFmLinkService, type LastFmLinkRow } from './LastFmLinkService'
 export { spotifyLinkService, type SpotifyLinkRow } from './SpotifyLinkService'
+export { isSpotifyIntegrationEnabled } from './SpotifyLinkService/spotifyIntegration'
 export {
     trackHistoryService,
     type TrackHistoryEntry,
@@ -49,11 +50,7 @@ export {
     type RecapCardTrack,
     type RecapIdentity,
 } from './weeklyRecap'
-export {
-    getYearRecap,
-    sumRecapWeeks,
-    type YearRecapPayload,
-} from './yearRecap'
+export { getYearRecap, sumRecapWeeks, type YearRecapPayload } from './yearRecap'
 export {
     guildSettingsService,
     GUILD_SETTINGS_EDITABLE_FIELDS,

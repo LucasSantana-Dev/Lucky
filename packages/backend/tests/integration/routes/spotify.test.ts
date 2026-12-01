@@ -10,6 +10,8 @@ const mockSpotifyLinkService = {
     set: jest.fn() as any,
 }
 
+const mockIsSpotifyIntegrationEnabled = jest.fn() as any
+
 const mockSpotifyAuthService = {
     exchangeCodeForToken: jest.fn() as any,
     isSpotifyAuthConfigured: jest.fn() as any,
@@ -17,6 +19,7 @@ const mockSpotifyAuthService = {
 
 jest.mock('@lucky/shared/services', () => ({
     spotifyLinkService: mockSpotifyLinkService,
+    isSpotifyIntegrationEnabled: () => mockIsSpotifyIntegrationEnabled(),
 }))
 
 jest.mock(
@@ -81,6 +84,7 @@ describe('Spotify Routes', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
+        mockIsSpotifyIntegrationEnabled.mockResolvedValue(true)
         app = express()
         app.use(express.json())
         app.use(cookieParser())
@@ -109,10 +113,27 @@ describe('Spotify Routes', () => {
 
             expect(res.status).toBe(200)
             expect(res.body).toEqual({
+                enabled: true,
                 configured: true,
                 linked: true,
                 username: 'test-user',
             })
+        })
+
+        it('reports the integration as off and hides the link while the flag is off', async () => {
+            mockIsSpotifyIntegrationEnabled.mockResolvedValue(false)
+            mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
+
+            const res = await request(app).get('/api/spotify/status')
+
+            expect(res.status).toBe(200)
+            expect(res.body).toEqual({
+                enabled: false,
+                configured: false,
+                linked: false,
+                username: null,
+            })
+            expect(mockSpotifyLinkService.getByDiscordId).not.toHaveBeenCalled()
         })
 
         it('returns not linked when no link found', async () => {
@@ -145,6 +166,37 @@ describe('Spotify Routes', () => {
             const res = await request(app).delete('/api/spotify/unlink')
 
             expect(res.status).toBe(404)
+        })
+    })
+
+    describe('with the Spotify integration off', () => {
+        it('does not start a link from /connect', async () => {
+            mockIsSpotifyIntegrationEnabled.mockResolvedValue(false)
+            mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
+
+            const res = await request(app).get('/api/spotify/connect')
+
+            expect(res.status).toBe(302)
+            expect(res.headers.location).toBe(
+                'https://lucky.lucassantana.tech/?error=spotify_not_configured',
+            )
+        })
+
+        it('does not save a link from /callback', async () => {
+            mockIsSpotifyIntegrationEnabled.mockResolvedValue(false)
+
+            const res = await request(app).get(
+                '/api/spotify/callback?code=abc&state=xyz',
+            )
+
+            expect(res.status).toBe(302)
+            expect(res.headers.location).toBe(
+                'https://lucky.lucassantana.tech/?error=spotify_not_configured',
+            )
+            expect(
+                mockSpotifyAuthService.exchangeCodeForToken,
+            ).not.toHaveBeenCalled()
+            expect(mockSpotifyLinkService.set).not.toHaveBeenCalled()
         })
     })
 

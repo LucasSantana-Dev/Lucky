@@ -334,6 +334,34 @@ describe('Toggles Routes Integration', () => {
             expect(Array.isArray(response.body.features)).toBe(true)
         })
 
+        test('reports the global state of each flag', async () => {
+            const mockSessionService = sessionService as jest.Mocked<
+                typeof sessionService
+            >
+            mockSessionService.getSession.mockResolvedValue(MOCK_SESSION_DATA)
+            featureToggleService.isEnabledGlobal.mockImplementation(
+                async (name: string) => name !== 'LYRICS',
+            )
+
+            const response = await request(app)
+                .get('/api/features')
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .expect(200)
+
+            expect(response.body.features).toEqual([
+                {
+                    name: 'AUTOPLAY',
+                    description: 'Autoplay feature',
+                    enabled: true,
+                },
+                {
+                    name: 'LYRICS',
+                    description: 'Lyrics feature',
+                    enabled: false,
+                },
+            ])
+        })
+
         test('should return 401 when not authenticated', async () => {
             const mockSessionService = sessionService as jest.Mocked<
                 typeof sessionService

@@ -2,6 +2,8 @@ export interface Feature {
     name: FeatureToggleName
     description: string
     isGlobal?: boolean
+    /** Global state of the flag, as `/api/features` reports it. */
+    enabled?: boolean
 }
 
 export type FeatureToggleName =

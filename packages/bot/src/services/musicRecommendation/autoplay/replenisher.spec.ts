@@ -29,6 +29,7 @@ jest.mock('../../../utils/monitoring/prometheus', () => ({
 }))
 
 jest.mock('@lucky/shared/services', () => ({
+    isSpotifyIntegrationEnabled: async () => true,
     trackHistoryService: {
         getTrackHistory: jest.fn(),
         getReplayFrequentTracks: jest.fn(),

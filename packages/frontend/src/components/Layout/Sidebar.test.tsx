@@ -7,6 +7,7 @@ import { ADMIN_PATHS } from './navConfig'
 import Sidebar from './Sidebar'
 import { useAuthStore } from '@/stores/authStore'
 import { useGuildStore } from '@/stores/guildStore'
+import { useFeatureFlagsStore } from '@/stores/featureFlagsStore'
 import type { User, Guild } from '@/types'
 import type { EffectiveAccessMap } from '@/types/rbac'
 
@@ -91,6 +92,10 @@ describe('Sidebar', () => {
             checkDeveloperStatus: vi.fn(),
         })
         mockGuildStoreState({})
+        useFeatureFlagsStore.setState({
+            flags: { SPOTIFY_INTEGRATION: true },
+            status: 'ready',
+        })
     })
 
     const renderSidebar = (initialRoute = '/') => {
@@ -119,6 +124,30 @@ describe('Sidebar', () => {
             'href',
             '/spotify',
         )
+    })
+
+    test('hides Spotify while SPOTIFY_INTEGRATION is off', () => {
+        useFeatureFlagsStore.setState({
+            flags: { SPOTIFY_INTEGRATION: false },
+            status: 'ready',
+        })
+        renderSidebar()
+
+        expect(
+            screen.queryByRole('link', { name: 'Spotify' }),
+        ).not.toBeInTheDocument()
+        expect(
+            screen.getByRole('link', { name: 'Last.fm' }),
+        ).toBeInTheDocument()
+    })
+
+    test('keeps Spotify hidden until the flags arrive', () => {
+        useFeatureFlagsStore.setState({ flags: {}, status: 'loading' })
+        renderSidebar()
+
+        expect(
+            screen.queryByRole('link', { name: 'Spotify' }),
+        ).not.toBeInTheDocument()
     })
 
     test('links to the updates channel servers can follow', () => {

@@ -38,6 +38,7 @@ const getReplayFrequentTracksMock = jest.fn()
 const getGuildSettingsMock = jest.fn()
 
 jest.mock('@lucky/shared/services', () => ({
+    isSpotifyIntegrationEnabled: async () => true,
     trackHistoryService: {
         getTrackHistory: (...args: unknown[]) => getTrackHistoryMock(...args),
         addTrackToHistory: (...args: unknown[]) =>

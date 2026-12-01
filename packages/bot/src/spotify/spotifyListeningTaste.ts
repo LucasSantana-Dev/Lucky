@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
 import { LRUCache } from 'lru-cache'
-import { spotifyLinkService } from '@lucky/shared/services'
+import {
+    isSpotifyIntegrationEnabled,
+    spotifyLinkService,
+} from '@lucky/shared/services'
 import { logAndSwallow } from '@lucky/shared/utils/error'
 import { debugLog } from '@lucky/shared/utils/general/log'
 import {
@@ -215,12 +218,16 @@ async function readAndCache(
 /**
  * The Spotify taste of everyone in the call who linked an account, waiting
  * at most `waitMs`: a slow first read keeps going and fills the cache for
- * the next refill instead of holding this one.
+ * the next refill instead of holding this one. Empty while the
+ * SPOTIFY_INTEGRATION flag is off.
  */
 export async function spotifyTasteOfMembers(
     memberIds: readonly string[],
     waitMs: number,
 ): Promise<SpotifyListeningTaste[]> {
+    // With the Spotify integration off, linked accounts are not read: no
+    // autoplay source, no "From your Spotify" in /taste, no relink nudge.
+    if (!(await isSpotifyIntegrationEnabled())) return []
     const found: SpotifyListeningTaste[] = []
     const reads = [...new Set(memberIds.filter(Boolean))].map((id) =>
         getSpotifyListeningTaste(id).then((taste) => {

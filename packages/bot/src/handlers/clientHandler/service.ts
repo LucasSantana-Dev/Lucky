@@ -3,6 +3,7 @@ import type { Player } from 'discord-player'
 import { errorLog, infoLog, debugLog } from '@lucky/shared/utils'
 import type { CustomClient } from '../../types'
 import { config } from '@lucky/shared/config'
+import { featureToggleService } from '@lucky/shared/services'
 import type Command from '../../models/Command'
 import type ContextMenuCommand from '../../models/ContextMenuCommand'
 import { startPresenceRotation } from './presence'
@@ -11,6 +12,7 @@ import {
     getFullCommandsGuildIds,
     splitCommandsForRegistration,
 } from '../../config/hostedCommands'
+import { refreshFeatureHiddenCommands } from '../../config/commandFeatureFlags'
 import { localizeCommandPayload } from '../../config/commandLocalizations'
 import { modDigestSchedulerService } from '../../utils/moderation/modDigestScheduler'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
@@ -97,6 +99,11 @@ export async function startClient({
                 }
 
                 const rest = new REST({ version: '10' }).setToken(TOKEN)
+                // A command behind a feature flag that is off (the Spotify
+                // link while SPOTIFY_INTEGRATION is off) is not registered.
+                await refreshFeatureHiddenCommands((flag) =>
+                    featureToggleService.isEnabledGlobal(flag),
+                )
                 const commandsData = [
                     ...client.commands.map((cmd) =>
                         localizeCommandPayload(cmd.data.toJSON()),
