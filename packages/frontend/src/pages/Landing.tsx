@@ -10,6 +10,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { api } from '@/services/api'
 import {
     ArrowUpRight,
+    LayoutDashboard,
     Music2,
     CalendarClock,
     Gift,
@@ -74,6 +75,7 @@ export default function Landing() {
             <Hero
                 stats={stats}
                 prefersReducedMotion={prefersReducedMotion ?? false}
+                onOpenDashboard={login}
             />
             <FeatureGrid />
             <CommandList />
@@ -122,12 +124,36 @@ function AddToDiscordButton({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
     )
 }
 
+/**
+ * Secondary hero action for people who already have Lucky in a server: the
+ * dashboard was only a small text link in the header (hidden on phones), so
+ * visitors told to "open the panel" could not find it (2026-12-01).
+ */
+function OpenDashboardButton({ onClick }: { onClick: () => void }) {
+    const { t } = useTranslation()
+    return (
+        <button
+            type='button'
+            onClick={onClick}
+            className='inline-flex h-11 items-center justify-center gap-2 rounded-md border border-lucky-border-strong bg-lucky-surface-panel px-5 text-base font-semibold text-lucky-text-strong hover:border-lucky-brand hover:bg-lucky-surface-elevated transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas active:scale-[0.98]'
+        >
+            <LayoutDashboard
+                size={18}
+                className='text-lucky-brand-text'
+                aria-hidden
+            />
+            {t('landing.hero.ctaDashboard')}
+        </button>
+    )
+}
+
 type HeroProps = {
     stats: PublicStats
     prefersReducedMotion: boolean
+    onOpenDashboard: () => void
 }
 
-function Hero({ stats, prefersReducedMotion }: HeroProps) {
+function Hero({ stats, prefersReducedMotion, onOpenDashboard }: HeroProps) {
     const { t, i18n } = useTranslation()
     const locale = i18n.resolvedLanguage ?? i18n.language
 
@@ -169,8 +195,14 @@ function Hero({ stats, prefersReducedMotion }: HeroProps) {
                     <p className='mb-8 max-w-[52ch] text-base text-lucky-text-body leading-relaxed md:text-lg'>
                         {t('landing.hero.subtitle')}
                     </p>
-                    <div className='flex flex-col gap-4 sm:flex-row sm:items-center'>
+                    <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
                         <AddToDiscordButton />
+                        <OpenDashboardButton onClick={onOpenDashboard} />
+                    </div>
+                    <p className='mt-3 max-w-[52ch] text-sm text-lucky-text-muted'>
+                        {t('landing.hero.dashboardHint')}
+                    </p>
+                    <div className='mt-6'>
                         <HeroStats stats={stats} locale={locale} />
                     </div>
                 </motion.div>
@@ -371,10 +403,21 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                         {t('ui.landing.navDocs')}
                     </a>
                     <button
+                        type='button'
                         onClick={onOpenDashboard}
-                        className='hidden sm:inline-flex items-center rounded-md px-2.5 py-1.5 hover:bg-lucky-surface-panel hover:text-lucky-text-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus'
+                        className='inline-flex items-center gap-1.5 rounded-md border border-lucky-border-strong px-2.5 py-1.5 font-semibold text-lucky-text-strong hover:border-lucky-brand hover:bg-lucky-surface-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus whitespace-nowrap'
                     >
-                        {t('ui.landing.navDashboard')}
+                        <LayoutDashboard
+                            size={13}
+                            className='text-lucky-brand-text'
+                            aria-hidden
+                        />
+                        <span className='xs:hidden'>
+                            {t('ui.landing.navDashboard')}
+                        </span>
+                        <span className='hidden xs:inline'>
+                            {t('ui.landing.navDashboardLong')}
+                        </span>
                     </button>
                     {botInviteUrl ? (
                         <a
@@ -502,6 +545,10 @@ function FooterSection() {
                                 href: REPO_URL,
                                 label: t('landing.footer.github'),
                                 external: true,
+                            },
+                            {
+                                href: '/music',
+                                label: t('landing.footer.dashboard'),
                             },
                             { href: '/docs', label: t('landing.footer.docs') },
                             {

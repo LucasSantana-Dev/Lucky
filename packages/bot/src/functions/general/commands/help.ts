@@ -23,6 +23,7 @@ import { isCommandAvailableInGuild } from '../../../config/hostedCommands'
 import { TOP_GG_VOTE_URL, UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import type { TFunction } from 'i18next'
 import { buildTrackedInviteUrl } from '../../../utils/general/trackedInviteUrl'
+import { getFrontendOrigin } from '../../../services/recap/recapNews'
 import { commandDescriptionFor } from '../../../config/commandLocalizations'
 
 // The hosted bot leads with music (decisions/2026-09-27-music-first-
@@ -273,15 +274,27 @@ function buildCategorySelectRow(
 }
 
 /**
- * Link row under the help reply: add Lucky to another server (recorded as
- * source `bot`, medium `help`), vote on top.gg, and follow the updates
- * channel (opt-in product news, in the server's own channel). Help is often read by
- * people deciding whether the bot is worth keeping or bringing elsewhere.
+ * Link row under the help reply: open the web dashboard (first, since people
+ * reading help already have Lucky and could not find the panel on the site,
+ * 2026-12-01), add Lucky to another server (recorded as source `bot`, medium
+ * `help`), vote on top.gg, and follow the updates channel (opt-in product
+ * news, in the server's own channel). Help is often read by people deciding
+ * whether the bot is worth keeping or bringing elsewhere.
  */
 export function buildHelpLinkRow(
     t: TFunction,
+    frontendOrigin: string | null = getFrontendOrigin(),
 ): ActionRowBuilder<ButtonBuilder> {
     const row = new ActionRowBuilder<ButtonBuilder>()
+    if (frontendOrigin) {
+        row.addComponents(
+            new ButtonBuilder()
+                .setURL(`${frontendOrigin}/music`)
+                .setLabel(t('general.links.openDashboard'))
+                .setEmoji('🎛️')
+                .setStyle(ButtonStyle.Link),
+        )
+    }
     const inviteUrl = buildTrackedInviteUrl('bot', 'help')
     if (inviteUrl) {
         row.addComponents(

@@ -16,6 +16,11 @@ import Layout from './components/Layout/Layout'
 import LinkResultToast from './components/LinkResultToast/LinkResultToast'
 import EmptyState from './components/ui/EmptyState'
 import { hasModuleAccess } from './lib/rbac'
+import {
+    clearPostLoginPath,
+    peekPostLoginPath,
+    rememberPostLoginPath,
+} from './lib/postLoginPath'
 import type { AccessMode, ModuleKey } from './types'
 
 function PageLoader() {
@@ -151,6 +156,30 @@ function guardedRoute(
     )
 }
 
+/**
+ * The dashboard root: back to the page the visitor asked for before the
+ * Discord login (see postLoginPath), or the player.
+ */
+function DashboardHome() {
+    const target = peekPostLoginPath() ?? '/music'
+    useEffect(() => {
+        clearPostLoginPath()
+    }, [])
+    return <Navigate to={target === '/' ? '/music' : target} replace />
+}
+
+/**
+ * A signed-out visitor on a dashboard link goes to the login page, not the
+ * marketing page, and comes back to this same page after signing in.
+ */
+function LoginFirst() {
+    const location = useLocation()
+    useEffect(() => {
+        rememberPostLoginPath(`${location.pathname}${location.search}`)
+    }, [location.pathname, location.search])
+    return <Navigate to='/login' replace />
+}
+
 const AUTHENTICATED_PATHS = [
     '/overview',
     '/servers',
@@ -184,7 +213,7 @@ function AuthenticatedRoutes() {
     return (
         <Routes>
             {/* The dashboard opens on the player, like a music web app. */}
-            <Route path='/' element={<Navigate to='/music' replace />} />
+            <Route path='/' element={<DashboardHome />} />
             <Route
                 path='/overview'
                 element={guardedRoute('overview', <DashboardPage />)}
@@ -357,7 +386,7 @@ function AppContent() {
                                 <Route
                                     key={p}
                                     path={p}
-                                    element={<Navigate to='/' replace />}
+                                    element={<LoginFirst />}
                                 />
                             ))}
                             <Route path='*' element={<NotFoundPage />} />
