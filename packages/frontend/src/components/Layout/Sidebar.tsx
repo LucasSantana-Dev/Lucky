@@ -15,6 +15,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/lib/utils'
 import type { AccessMode, ModuleKey } from '@/types'
 import { ADMIN_PATHS, navSections, type NavSection } from './navConfig'
+import { useFeatureFlags } from '@/hooks/useFeatureFlag'
 import { useNavigation } from './useNavigation'
 
 interface NavSectionsProps {
@@ -106,8 +107,11 @@ function NavSectionBlock({
     bordered: boolean
 }) {
     const { t } = useTranslation()
-    const items = section.items.filter((item) =>
-        canViewModule(item.module, item.requiredMode),
+    const { isOn } = useFeatureFlags()
+    const items = section.items.filter(
+        (item) =>
+            canViewModule(item.module, item.requiredMode) &&
+            (!item.featureFlag || isOn(item.featureFlag)),
     )
     const hasActive = items.some((item) => isActive(item.path))
     const [open, setOpen] = useState(!section.collapsible || hasActive)

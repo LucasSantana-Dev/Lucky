@@ -1,4 +1,5 @@
 import { warnLog } from '@lucky/shared/utils'
+import { isCommandHiddenByFeature } from './commandFeatureFlags'
 
 /**
  * The commands a new server sees in the picker of the hosted bot
@@ -104,15 +105,19 @@ type NamedCommand = { name: string }
 /**
  * Split command payloads into the global set and the set registered only in
  * `getFullCommandsGuildIds()`. With music-only off, everything is global.
+ * Commands whose feature flag is off go nowhere (commandFeatureFlags.ts).
  */
 export function splitCommandsForRegistration<T extends NamedCommand>(
     commands: T[],
 ): { global: T[]; guildOnly: T[] } {
-    if (!isHostedMusicOnlyCommands()) return { global: commands, guildOnly: [] }
+    const visible = commands.filter(
+        (command) => !isCommandHiddenByFeature(command.name),
+    )
+    if (!isHostedMusicOnlyCommands()) return { global: visible, guildOnly: [] }
 
     const global: T[] = []
     const guildOnly: T[] = []
-    for (const command of commands) {
+    for (const command of visible) {
         if (HOSTED_COMMAND_NAMES.has(command.name)) global.push(command)
         else guildOnly.push(command)
     }
@@ -124,6 +129,7 @@ export function isCommandAvailableInGuild(
     commandName: string,
     guildId: string | null | undefined,
 ): boolean {
+    if (isCommandHiddenByFeature(commandName)) return false
     if (!isHostedMusicOnlyCommands()) return true
     if (HOSTED_COMMAND_NAMES.has(commandName)) return true
     return guildId != null && getFullCommandsGuildIds().includes(guildId)

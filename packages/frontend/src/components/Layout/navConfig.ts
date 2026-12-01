@@ -21,7 +21,7 @@ import {
     Radio,
 } from 'lucide-react'
 import { brandIconComponent } from '@/components/ui/BrandIcon'
-import type { AccessMode, ModuleKey } from '@/types'
+import type { AccessMode, FeatureToggleName, ModuleKey } from '@/types'
 
 export interface NavItem {
     path: string
@@ -30,6 +30,8 @@ export interface NavItem {
     module: ModuleKey
     requiredMode?: AccessMode
     badge?: number
+    /** Shown only while this feature flag is on. */
+    featureFlag?: FeatureToggleName
 }
 
 export interface NavSection {
@@ -103,6 +105,7 @@ export const navSections: NavSection[] = [
                 labelKey: 'sidebar.nav.spotify',
                 icon: brandIconComponent('spotify'),
                 module: 'integrations',
+                featureFlag: 'SPOTIFY_INTEGRATION',
             },
         ],
     },

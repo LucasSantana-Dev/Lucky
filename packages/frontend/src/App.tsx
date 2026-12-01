@@ -16,6 +16,7 @@ import Layout from './components/Layout/Layout'
 import LinkResultToast from './components/LinkResultToast/LinkResultToast'
 import EmptyState from './components/ui/EmptyState'
 import { hasModuleAccess } from './lib/rbac'
+import FeatureFlagGuard from './components/FeatureFlagGuard'
 import {
     clearPostLoginPath,
     peekPostLoginPath,
@@ -310,7 +311,11 @@ function AuthenticatedRoutes() {
             />
             <Route
                 path='/spotify'
-                element={guardedRoute('integrations', <SpotifyPage />)}
+                element={
+                    <FeatureFlagGuard flag='SPOTIFY_INTEGRATION'>
+                        {guardedRoute('integrations', <SpotifyPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/batch-jobs'

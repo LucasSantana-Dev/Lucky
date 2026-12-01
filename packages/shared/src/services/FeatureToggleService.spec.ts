@@ -12,6 +12,9 @@ const mockGuildFindUnique = jest.fn() as jest.MockedFunction<
 const mockGuildUpsert = jest.fn() as jest.MockedFunction<
     (...args: any[]) => Promise<any>
 >
+const mockFindMany = jest.fn() as jest.MockedFunction<
+    (...args: unknown[]) => Promise<unknown>
+>
 const mockPrismaClient = {
     guildFeatureToggle: {
         findUnique: (...args: unknown[]) => mockGuildFindUnique(...args),
@@ -20,6 +23,7 @@ const mockPrismaClient = {
     globalFeatureToggle: {
         findUnique: (...args: unknown[]) => mockFindUnique(...args),
         upsert: (...args: unknown[]) => mockUpsert(...args),
+        findMany: (...args: unknown[]) => mockFindMany(...args),
     },
 }
 
@@ -189,9 +193,9 @@ describe('FeatureToggleService', () => {
 
         it('lets a guild opt out of a feature that is on by default', async () => {
             mockGuildFindUnique.mockResolvedValue({ enabled: false })
-            expect(
-                await service.isEnabled('AUTOPLAY', { guildId: 'g1' }),
-            ).toBe(false)
+            expect(await service.isEnabled('AUTOPLAY', { guildId: 'g1' })).toBe(
+                false,
+            )
         })
 
         it('treats an explicit global false as a kill switch over a guild opt-in', async () => {
@@ -272,6 +276,45 @@ describe('FeatureToggleService', () => {
             mockFindUnique.mockRejectedValue(new Error('DB error'))
             const result = await service.isEnabledGlobal('AUTOPLAY')
             expect(result).toBe(true)
+        })
+    })
+
+    describe('getGlobalStatesStrict', () => {
+        it('reads every flag at once, overrides first', async () => {
+            mockFindMany.mockResolvedValue([
+                { name: 'AUTOPLAY', enabled: false },
+            ])
+            await expect(
+                service.getGlobalStatesStrict(['AUTOPLAY', 'WEBAPP']),
+            ).resolves.toEqual({ AUTOPLAY: false, WEBAPP: true })
+            expect(mockFindMany).toHaveBeenCalledTimes(1)
+        })
+
+        it('throws when the db cannot be read', async () => {
+            mockFindMany.mockRejectedValue(new Error('DB error'))
+            await expect(
+                service.getGlobalStatesStrict(['AUTOPLAY']),
+            ).rejects.toThrow('DB error')
+        })
+    })
+
+    describe('isEnabledGlobalStrict', () => {
+        it('returns the db override, else the fallback', async () => {
+            mockFindUnique.mockResolvedValue({ enabled: false })
+            await expect(
+                service.isEnabledGlobalStrict('AUTOPLAY'),
+            ).resolves.toBe(false)
+            mockFindUnique.mockResolvedValue(null)
+            await expect(
+                service.isEnabledGlobalStrict('AUTOPLAY'),
+            ).resolves.toBe(true)
+        })
+
+        it('throws when the db cannot be read instead of using the fallback', async () => {
+            mockFindUnique.mockRejectedValue(new Error('DB error'))
+            await expect(
+                service.isEnabledGlobalStrict('AUTOPLAY'),
+            ).rejects.toThrow('DB error')
         })
     })
 

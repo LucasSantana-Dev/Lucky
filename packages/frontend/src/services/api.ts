@@ -317,7 +317,11 @@ export const api = {
     features: {
         list: async () => {
             const response = await apiClient.get<{
-                features: Array<{ name: string; description: string }>
+                features: Array<{
+                    name: string
+                    description: string
+                    enabled?: boolean
+                }>
             }>('/features')
             return {
                 ...response,

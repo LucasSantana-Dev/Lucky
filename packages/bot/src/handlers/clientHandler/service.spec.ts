@@ -12,6 +12,9 @@ jest.mock('@lucky/shared/utils', () => ({
 // the bot's CJS jest transform can't parse. Mock the barrel like sibling specs do.
 jest.mock('@lucky/shared/services', () => ({
     redisClient: { set: jest.fn(), get: jest.fn(), isHealthy: jest.fn() },
+    featureToggleService: {
+        isEnabledGlobalStrict: jest.fn().mockResolvedValue(true),
+    },
 }))
 
 jest.mock('@lucky/shared/config', () => ({

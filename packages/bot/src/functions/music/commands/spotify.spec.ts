@@ -16,6 +16,13 @@ const buildPlatformAttribEmbedMock = jest.fn(
 const isSpotifyConfiguredMock = jest.fn()
 const getByDiscordIdMock = jest.fn()
 const unlinkMock = jest.fn()
+const isEnabledMock = jest.fn()
+const createWarningEmbedMock = jest.fn(
+    (title: string, description: string) => ({
+        title,
+        description,
+    }),
+)
 
 jest.mock('../../../i18n/translatorForInteraction', () => ({
     translatorForInteraction: jest.fn(async () =>
@@ -31,6 +38,8 @@ jest.mock('../../../utils/general/interactionReply', () => ({
 jest.mock('../../../utils/general/embeds', () => ({
     createErrorEmbed: (...args: Parameters<typeof createErrorEmbedMock>) =>
         createErrorEmbedMock(...args),
+    createWarningEmbed: (...args: Parameters<typeof createWarningEmbedMock>) =>
+        createWarningEmbedMock(...args),
 }))
 
 jest.mock('../../../utils/general/responseEmbeds', () => ({
@@ -45,6 +54,7 @@ jest.mock('../../../spotify', () => ({
 }))
 
 jest.mock('@lucky/shared/services', () => ({
+    isSpotifyIntegrationEnabled: () => isEnabledMock(),
     spotifyLinkService: {
         getByDiscordId: (...args: unknown[]) => getByDiscordIdMock(...args),
         unlink: (...args: unknown[]) => unlinkMock(...args),
@@ -80,10 +90,36 @@ describe('spotify command', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         isSpotifyConfiguredMock.mockReturnValue(true)
+        isEnabledMock.mockResolvedValue(true)
         getByDiscordIdMock.mockResolvedValue(null)
         process.env.SPOTIFY_LINK_SECRET = 'test-secret'
         delete process.env.WEBAPP_BACKEND_URL
         delete process.env.WEBAPP_REDIRECT_URI
+    })
+
+    it('says the feature is off and links nothing while the flag is off', async () => {
+        isEnabledMock.mockResolvedValue(false)
+
+        await spotifyCommand.execute({
+            interaction: createInteraction('link'),
+        } as any)
+
+        expect(isEnabledMock).toHaveBeenCalled()
+        expect(interactionReplyMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: {
+                    embeds: [
+                        {
+                            title: 'Feature unavailable',
+                            description:
+                                'This feature is turned off right now.',
+                        },
+                    ],
+                    ephemeral: true,
+                },
+            }),
+        )
+        expect(buildPlatformAttribEmbedMock).not.toHaveBeenCalled()
     })
 
     describe('link subcommand', () => {

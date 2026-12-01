@@ -131,6 +131,35 @@ class FeatureToggleService {
         }
     }
 
+    /**
+     * Like `isEnabledGlobal`, but a failed database read throws instead of
+     * falling back to the config default. For flags that must fail closed
+     * (SPOTIFY_INTEGRATION): the caller decides what an unreadable flag means.
+     */
+    async isEnabledGlobalStrict(name: FeatureToggleName): Promise<boolean> {
+        const dbOverride = await this.readDbGlobalOverride(name)
+        return dbOverride ?? this.getFallbackValue(name)
+    }
+
+    /**
+     * Global state of several flags with one database read. Throws when the
+     * read fails (no silent fallback), like `isEnabledGlobalStrict`.
+     */
+    async getGlobalStatesStrict(
+        names: readonly FeatureToggleName[],
+    ): Promise<Record<string, boolean>> {
+        const rows = await this.db.globalFeatureToggle.findMany({
+            where: { name: { in: [...names] } },
+            select: { name: true, enabled: true },
+        })
+        const overrides = new Map(rows.map((row) => [row.name, row.enabled]))
+        const states: Record<string, boolean> = {}
+        for (const name of names) {
+            states[name] = overrides.get(name) ?? this.getFallbackValue(name)
+        }
+        return states
+    }
+
     /** Checks if a feature is globally enabled. */
     async isEnabledGlobal(name: FeatureToggleName): Promise<boolean> {
         const status = await this.getGlobalToggleStatus(name)

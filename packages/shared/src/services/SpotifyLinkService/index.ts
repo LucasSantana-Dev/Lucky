@@ -1,5 +1,6 @@
 import { getPrismaClient } from '../../utils/database/prismaClient'
 import { errorLog, debugLog } from '../../utils/general/log'
+import { isSpotifyIntegrationEnabled } from './spotifyIntegration'
 
 /** Spotify account link data for a Discord user. */
 export type SpotifyLinkRow = {
@@ -38,8 +39,14 @@ export class SpotifyLinkService {
         }
     }
 
-    /** Gets a valid Spotify access token, refreshing if necessary. */
+    /**
+     * Gets a valid Spotify access token, refreshing if necessary. Null while
+     * the Spotify integration is off, so no call to Spotify on a person's
+     * behalf (autoplay, /taste, artist suggestions) happens. `getByDiscordId`
+     * still reads the stored link row; callers that show it check the flag.
+     */
     async getValidAccessToken(discordId: string): Promise<string | null> {
+        if (!(await isSpotifyIntegrationEnabled())) return null
         const row = await this.getByDiscordId(discordId)
         if (!row) return null
 

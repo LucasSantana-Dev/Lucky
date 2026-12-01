@@ -14,6 +14,12 @@ jest.mock('../../utils/database/prismaClient', () => ({
     getPrismaClient: () => mockPrismaClient,
 }))
 
+const isSpotifyIntegrationEnabledMock = jest.fn(async () => true)
+
+jest.mock('./spotifyIntegration', () => ({
+    isSpotifyIntegrationEnabled: () => isSpotifyIntegrationEnabledMock(),
+}))
+
 jest.mock('../../utils/general/log', () => ({
     errorLog: jest.fn(),
     debugLog: jest.fn(),
@@ -22,6 +28,7 @@ jest.mock('../../utils/general/log', () => ({
 describe('SpotifyLinkService', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        isSpotifyIntegrationEnabledMock.mockResolvedValue(true)
     })
 
     describe('getByDiscordId', () => {
@@ -68,6 +75,18 @@ describe('SpotifyLinkService', () => {
     })
 
     describe('getValidAccessToken', () => {
+        it('returns null without reading the link while the integration is off', async () => {
+            isSpotifyIntegrationEnabledMock.mockResolvedValue(false)
+
+            const result =
+                await spotifyLinkService.getValidAccessToken('discord-123')
+
+            expect(result).toBeNull()
+            expect(
+                mockPrismaClient.spotifyLink.findUnique,
+            ).not.toHaveBeenCalled()
+        })
+
         it('returns token when valid', async () => {
             const futureDate = new Date(Date.now() + 3600000)
             mockPrismaClient.spotifyLink.findUnique.mockResolvedValue({

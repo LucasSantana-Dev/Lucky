@@ -2251,6 +2251,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat(bot): `/play` expands Spotify share links (`spotify.link`, `spotify.app.link`) to the open.spotify.com link, and a Spotify artist link queues that artist's top tracks like `/artist` instead of replying that the link is not supported
 
 ### Fixed
+- fix(spotify): with `SPOTIFY_INTEGRATION` off (the default), the Spotify account integration is hidden everywhere: no Spotify item or `/spotify` page in the panel, no `/spotify` command, no Spotify fields or relink hint in `/taste`, and autoplay no longer reads linked accounts; playing Spotify links is unaffected (#3506)
 - fix(lastfm): every linked listener in the voice call who is not deafened now gets now-playing updates and scrobbles, not only whoever requested the song; read calls log the Last.fm error code and pause for 15 minutes after a 403 (Last.fm requires Pro for API keys since 2026-12-01) and 2 minutes after a rate limit; a failed link exchange is logged (#3505)
 - fix(deps): cross-spawn 7.1.2 to pick up the GHSA-ghv9-86vm-4v8m advisory fix, which the Security check blocks on
 - fix(recap): the weekly recap, its card and the mix button add up the uploads of one song ("Song (Official Video)" by "ArtistVEVO" and "Song" by "Artist - Topic") and the credits of one artist ("Artist, Guest", "Artist feat. Guest") before ranking the top tracks and artists, using the same song key as dedupe and votes, and show the cleaned title and artist name

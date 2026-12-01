@@ -1,8 +1,10 @@
 const getByDiscordIdMock = jest.fn()
 const getValidAccessTokenMock = jest.fn()
 const isSpotifyBlockedMock = jest.fn(() => false)
+const isSpotifyIntegrationEnabledMock = jest.fn(async () => true)
 
 jest.mock('@lucky/shared/services', () => ({
+    isSpotifyIntegrationEnabled: () => isSpotifyIntegrationEnabledMock(),
     spotifyLinkService: {
         getByDiscordId: (...args: unknown[]) => getByDiscordIdMock(...args),
         getValidAccessToken: (...args: unknown[]) =>
@@ -158,6 +160,17 @@ describe('spotifyTasteOfMembers', () => {
         __resetSpotifyListeningTasteForTests()
         getValidAccessTokenMock.mockResolvedValue('token')
         isSpotifyBlockedMock.mockReturnValue(false)
+        isSpotifyIntegrationEnabledMock.mockResolvedValue(true)
+    })
+
+    it('reads nobody while the Spotify integration is off', async () => {
+        isSpotifyIntegrationEnabledMock.mockResolvedValue(false)
+        serve(fullAccount)
+        getByDiscordIdMock.mockResolvedValue({ refreshToken: 'r' })
+        await expect(spotifyTasteOfMembers(['linked'], 1000)).resolves.toEqual(
+            [],
+        )
+        expect(getByDiscordIdMock).not.toHaveBeenCalled()
     })
 
     it('keeps the linked members and skips the others', async () => {
@@ -178,7 +191,7 @@ describe('spotifyTasteOfMembers', () => {
             () => new Promise(() => undefined),
         )
         const pending = spotifyTasteOfMembers(['slow'], 1500)
-        jest.advanceTimersByTime(1500)
+        await jest.advanceTimersByTimeAsync(1500)
         await expect(pending).resolves.toEqual([])
         jest.useRealTimers()
     })

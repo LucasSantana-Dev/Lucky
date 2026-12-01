@@ -2,7 +2,10 @@ import type { Express, Request, Response } from 'express'
 import crypto from 'node:crypto'
 import { z } from 'zod'
 import { errorLog, debugLog } from '@lucky/shared/utils'
-import { spotifyLinkService } from '@lucky/shared/services'
+import {
+    isSpotifyIntegrationEnabled,
+    spotifyLinkService,
+} from '@lucky/shared/services'
 import {
     exchangeCodeForToken,
     isSpotifyAuthConfigured,
@@ -104,9 +107,21 @@ export function setupSpotifyRoutes(app: Express): void {
                 res.status(401).json({ error: 'Not authenticated' })
                 return
             }
+            // With the integration off the page has nothing to offer: say so
+            // and leave the account details out.
+            if (!(await isSpotifyIntegrationEnabled())) {
+                res.json({
+                    enabled: false,
+                    configured: false,
+                    linked: false,
+                    username: null,
+                })
+                return
+            }
             const link = await spotifyLinkService.getByDiscordId(discordId)
             const configured = isSpotifyAuthConfigured()
             res.json({
+                enabled: true,
                 configured,
                 linked: !!link,
                 username: link?.spotifyUsername ?? null,
@@ -138,10 +153,14 @@ export function setupSpotifyRoutes(app: Express): void {
 
     app.get(
         '/api/spotify/connect',
+        apiLimiter,
         optionalAuth,
-        (req: AuthenticatedRequest, res: Response) => {
+        asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             try {
-                if (!isSpotifyAuthConfigured()) {
+                if (
+                    !(await isSpotifyIntegrationEnabled()) ||
+                    !isSpotifyAuthConfigured()
+                ) {
                     const frontendUrl = getFrontendUrl()
                     return res.redirect(
                         `${frontendUrl}/?error=spotify_not_configured`,
@@ -205,7 +224,7 @@ export function setupSpotifyRoutes(app: Express): void {
                 const frontendUrl = getFrontendUrl()
                 res.redirect(`${frontendUrl}/?error=spotify_connect_error`)
             }
-        },
+        }),
     )
 
     app.get(
@@ -216,6 +235,12 @@ export function setupSpotifyRoutes(app: Express): void {
             // Validate query parameters
             const parsedQuery = spotifyCallbackQuery.safeParse(req.query)
             res.clearCookie(SPOTIFY_STATE_COOKIE, { path: '/' })
+
+            if (!(await isSpotifyIntegrationEnabled())) {
+                return res.redirect(
+                    `${frontendUrl}/?error=spotify_not_configured`,
+                )
+            }
 
             if (!parsedQuery.success) {
                 return res.redirect(
@@ -267,6 +292,12 @@ export function setupSpotifyRoutes(app: Express): void {
             if (!token) {
                 return res.redirect(
                     `${frontendUrl}/?error=spotify_exchange_failed`,
+                )
+            }
+            // The flag may have been switched off during the exchange.
+            if (!(await isSpotifyIntegrationEnabled())) {
+                return res.redirect(
+                    `${frontendUrl}/?error=spotify_not_configured`,
                 )
             }
             const tokenExpiresAt = new Date(Date.now() + token.expiresIn * 1000)

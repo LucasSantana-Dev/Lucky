@@ -3,10 +3,16 @@ import { SlashCommandBuilder } from '@discordjs/builders'
 import { ChatInputCommandInteraction } from 'discord.js'
 import Command from '../../../models/Command'
 import { interactionReply } from '../../../utils/general/interactionReply'
-import { createErrorEmbed } from '../../../utils/general/embeds'
+import {
+    createErrorEmbed,
+    createWarningEmbed,
+} from '../../../utils/general/embeds'
 import { buildPlatformAttribEmbed } from '../../../utils/general/responseEmbeds'
 import { isSpotifyConfigured } from '../../../spotify'
-import { spotifyLinkService } from '@lucky/shared/services'
+import {
+    isSpotifyIntegrationEnabled,
+    spotifyLinkService,
+} from '@lucky/shared/services'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 function encodeState(discordId: string, secret: string): string {
@@ -200,6 +206,26 @@ export default new Command({
     execute: async ({ interaction }) => {
         const subcommand = interaction.options.getSubcommand()
         const discordId = interaction.user.id
+
+        // Registration already drops /spotify while the flag is off; this
+        // covers a flag switched off after boot (same global check).
+        const enabled = await isSpotifyIntegrationEnabled()
+        if (!enabled) {
+            const t = await translatorForInteraction(interaction)
+            await interactionReply({
+                interaction,
+                content: {
+                    embeds: [
+                        createWarningEmbed(
+                            t('music.common.featureUnavailable'),
+                            t('general.errors.featureDisabled'),
+                        ),
+                    ],
+                    ephemeral: true,
+                },
+            })
+            return
+        }
 
         if (!isSpotifyConfigured()) {
             await interactionReply({

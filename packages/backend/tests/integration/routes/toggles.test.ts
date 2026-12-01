@@ -37,6 +37,7 @@ jest.mock('@lucky/shared/services', () => ({
         getGlobalToggleProvider: jest.fn(),
         getGlobalToggleStatus: jest.fn(),
         isEnabledGlobal: jest.fn(),
+        getGlobalStatesStrict: jest.fn(),
         isEnabledForGuild: jest.fn(),
         setGuildFeatureToggle: (...args: any[]) =>
             mockSetGuildFeatureToggle(...args),
@@ -89,6 +90,7 @@ describe('Toggles Routes Integration', () => {
         const sharedServices = await import('@lucky/shared/services')
         featureToggleService = sharedServices.featureToggleService
         featureToggleService.getGlobalToggleProvider.mockReturnValue('database')
+        featureToggleService.getGlobalStatesStrict.mockResolvedValue({})
         featureToggleService.getGlobalToggleStatus.mockResolvedValue({
             enabled: true,
             provider: 'database',
@@ -152,6 +154,26 @@ describe('Toggles Routes Integration', () => {
             expect(response.body).toEqual({
                 error: 'Admin access required',
             })
+        })
+
+        test('sends no state when the flags cannot be read', async () => {
+            const mockSessionService = sessionService as jest.Mocked<
+                typeof sessionService
+            >
+            mockSessionService.getSession.mockResolvedValue(MOCK_SESSION_DATA)
+            featureToggleService.getGlobalStatesStrict.mockRejectedValue(
+                new Error('db down'),
+            )
+
+            const response = await request(app)
+                .get('/api/features')
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .expect(200)
+
+            expect(response.body.features).toEqual([
+                { name: 'AUTOPLAY', description: 'Autoplay feature' },
+                { name: 'LYRICS', description: 'Lyrics feature' },
+            ])
         })
 
         test('should return 401 when not authenticated', async () => {
@@ -332,6 +354,35 @@ describe('Toggles Routes Integration', () => {
 
             expect(response.body).toHaveProperty('features')
             expect(Array.isArray(response.body.features)).toBe(true)
+        })
+
+        test('reports the global state of each flag', async () => {
+            const mockSessionService = sessionService as jest.Mocked<
+                typeof sessionService
+            >
+            mockSessionService.getSession.mockResolvedValue(MOCK_SESSION_DATA)
+            featureToggleService.getGlobalStatesStrict.mockResolvedValue({
+                AUTOPLAY: true,
+                LYRICS: false,
+            })
+
+            const response = await request(app)
+                .get('/api/features')
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .expect(200)
+
+            expect(response.body.features).toEqual([
+                {
+                    name: 'AUTOPLAY',
+                    description: 'Autoplay feature',
+                    enabled: true,
+                },
+                {
+                    name: 'LYRICS',
+                    description: 'Lyrics feature',
+                    enabled: false,
+                },
+            ])
         })
 
         test('should return 401 when not authenticated', async () => {
