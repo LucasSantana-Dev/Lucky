@@ -153,6 +153,7 @@ export function setupSpotifyRoutes(app: Express): void {
 
     app.get(
         '/api/spotify/connect',
+        apiLimiter,
         optionalAuth,
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             try {

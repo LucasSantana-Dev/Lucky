@@ -152,11 +152,43 @@ async function mockSignedOut(page: Page): Promise<void> {
     })
 }
 
+// /spotify exists only while SPOTIFY_INTEGRATION is on.
+async function mockSpotifyFlag(page: Page, enabled: boolean): Promise<void> {
+    await page.route('**/api/features', async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                features: [
+                    ...MOCK_API_RESPONSES.featuresList.features,
+                    {
+                        name: 'SPOTIFY_INTEGRATION',
+                        description: 'Spotify account linking',
+                        enabled,
+                    },
+                ],
+            }),
+        })
+    })
+}
+
 test.describe('Pages without other e2e coverage', () => {
+    test('/spotify leads back to the overview while the flag is off', async ({
+        page,
+    }) => {
+        await mockSession(page, false)
+        await mockSpotifyFlag(page, false)
+
+        await page.goto('/spotify')
+
+        await expect(page).toHaveURL(/\/overview$/, { timeout: 10000 })
+    })
+
     for (const { route, request, heading, copy } of GUILD_PAGES) {
         test(`${route} renders for a signed-in member`, async ({ page }) => {
             const errors = collectPageErrors(page)
             const unmocked = await mockSession(page, false)
+            if (route === '/spotify') await mockSpotifyFlag(page, true)
 
             await page.goto(route)
 
