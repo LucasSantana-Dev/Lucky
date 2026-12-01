@@ -24,14 +24,71 @@ export class LastFmSessionExpiredError extends Error {
 }
 
 // #2160: production runs LOG_LEVEL=2 (debugLog is suppressed), so an HTTP
-// error from Last.fm was invisible. One helper for all 5 call sites so the
-// promotion to warnLog lives in a single place.
-function warnLastFmHttpError(context: string, response: Response): void {
+// error from Last.fm was invisible. One helper for every read call site so
+// the logging and the pause below live in a single place.
+//
+// Last.fm answers a bad or suspended API key (error 10/26) with 403 and a
+// rate limit (error 29) with 429. Every read keeps failing until that
+// clears, so the bot stops calling for a while instead of hammering a key
+// Last.fm already refused (2026-12-01: 915 refusals in five hours). Signed
+// calls (now playing, scrobble) are not paused: they carry the listener's
+// own session and log their own failures.
+const RATE_LIMIT_PAUSE_MS = 2 * 60 * 1000
+const REFUSED_PAUSE_MS = 15 * 60 * 1000
+let readPausedUntil = 0
+
+export function isLastFmReadPaused(now = Date.now()): boolean {
+    return now < readPausedUntil
+}
+
+/** Test hook: clear the read pause. */
+export function __resetLastFmReadPauseForTests(): void {
+    readPausedUntil = 0
+}
+
+async function readLastFmError(
+    response: Response,
+): Promise<{ code?: number; message?: string }> {
+    try {
+        const body = (await response.json()) as {
+            error?: unknown
+            message?: unknown
+        }
+        return {
+            code: typeof body.error === 'number' ? body.error : undefined,
+            message:
+                typeof body.message === 'string' ? body.message : undefined,
+        }
+    } catch {
+        return {}
+    }
+}
+
+async function warnLastFmHttpError(
+    context: string,
+    response: Response,
+): Promise<void> {
+    const { code, message } = await readLastFmError(response)
+    const rateLimited = response.status === 429 || code === 29
+    const refused = !rateLimited && response.status === 403
+    const wasPaused = isLastFmReadPaused()
+    if (rateLimited || refused) {
+        const pauseMs = rateLimited ? RATE_LIMIT_PAUSE_MS : REFUSED_PAUSE_MS
+        readPausedUntil = Math.max(readPausedUntil, Date.now() + pauseMs)
+    }
     warnLog({
         message: `lastFmApi: ${context} HTTP error`,
         data: {
             status: response.status,
             statusText: response.statusText,
+            lastFmError: code,
+            lastFmMessage: message,
+            ...((rateLimited || refused) &&
+                !wasPaused && {
+                    readsPausedForSec: Math.round(
+                        (readPausedUntil - Date.now()) / 1000,
+                    ),
+                }),
         },
     })
 }
@@ -182,6 +239,7 @@ export async function getTrackMetadata(
     const key = `${trimmedArtist.toLowerCase()}::${trimmedTitle.toLowerCase()}`
     const cached = TRACK_METADATA_CACHE.get(key)
     if (cached) return cached
+    if (isLastFmReadPaused()) return null
 
     // Deduplicate concurrent fetches
     const inFlight = TRACK_METADATA_IN_FLIGHT.get(key)
@@ -198,7 +256,7 @@ export async function getTrackMetadata(
                 { signal: AbortSignal.timeout(15_000) },
             )
             if (!response.ok) {
-                warnLastFmHttpError('getTrackMetadata', response)
+                await warnLastFmHttpError('getTrackMetadata', response)
                 return null
             }
             const data = (await response.json()) as {
@@ -267,7 +325,7 @@ export async function getTopTracks(
     limit = 20,
 ): Promise<LastFmTopTrack[]> {
     const config = getApiConfig()
-    if (!config) return []
+    if (!config || isLastFmReadPaused()) return []
     const params = new URLSearchParams({
         method: 'user.getTopTracks',
         user: lastFmUsername,
@@ -280,7 +338,10 @@ export async function getTopTracks(
         const res = await fetch(`${API_BASE}?${params.toString()}`, {
             signal: AbortSignal.timeout(15_000),
         })
-        if (!res.ok) return []
+        if (!res.ok) {
+            await warnLastFmHttpError('getTopTracks', res)
+            return []
+        }
         const data = (await res.json()) as {
             toptracks?: {
                 track?: Array<{
@@ -371,14 +432,14 @@ export async function getRecentTracks(
     limit = 20,
 ): Promise<{ artist: string; title: string }[]> {
     const config = getApiConfig()
-    if (!config) return []
+    if (!config || isLastFmReadPaused()) return []
     try {
         const response = await fetch(
             `${API_BASE}?method=user.getrecenttracks&user=${encodeURIComponent(lastFmUsername)}&limit=${limit}&format=json&api_key=${config.apiKey}`,
             { signal: AbortSignal.timeout(15_000) },
         )
         if (!response.ok) {
-            warnLastFmHttpError('getRecentTracks', response)
+            await warnLastFmHttpError('getRecentTracks', response)
             return []
         }
         const data = (await response.json()) as {
@@ -427,6 +488,7 @@ export async function getArtistTopTags(
     if (cached) {
         return cached
     }
+    if (isLastFmReadPaused()) return []
 
     // Deduplicate concurrent fetches
     const inFlight = ARTIST_TAG_IN_FLIGHT.get(cacheKey)
@@ -439,7 +501,7 @@ export async function getArtistTopTags(
                 { signal: AbortSignal.timeout(15_000) },
             )
             if (!response.ok) {
-                warnLastFmHttpError('getArtistTopTags', response)
+                await warnLastFmHttpError('getArtistTopTags', response)
                 return []
             }
             const data = (await response.json()) as {
@@ -480,14 +542,14 @@ export async function getSimilarTracks(
     limit = 10,
 ): Promise<{ artist: string; title: string; match: number }[]> {
     const config = getApiConfig()
-    if (!config) return []
+    if (!config || isLastFmReadPaused()) return []
     try {
         const response = await fetch(
             `${API_BASE}?method=track.getSimilar&artist=${encodeURIComponent(artist)}&track=${encodeURIComponent(title)}&limit=${limit}&autocorrect=1&format=json&api_key=${config.apiKey}`,
             { signal: AbortSignal.timeout(15_000) },
         )
         if (!response.ok) {
-            warnLastFmHttpError('getSimilarTracks', response)
+            await warnLastFmHttpError('getSimilarTracks', response)
             return []
         }
         const data = (await response.json()) as {
@@ -515,14 +577,14 @@ export async function getSimilarArtists(
     limit = 5,
 ): Promise<{ name: string; match: number }[]> {
     const config = getApiConfig()
-    if (!config) return []
+    if (!config || isLastFmReadPaused()) return []
     try {
         const response = await fetch(
             `${API_BASE}?method=artist.getSimilar&artist=${encodeURIComponent(artist)}&limit=${limit}&autocorrect=1&format=json&api_key=${config.apiKey}`,
             { signal: AbortSignal.timeout(15_000) },
         )
         if (!response.ok) {
-            warnLastFmHttpError('getSimilarArtists', response)
+            await warnLastFmHttpError('getSimilarArtists', response)
             return []
         }
         const data = (await response.json()) as {
@@ -543,14 +605,14 @@ export async function getArtistTopTracks(
     limit = 5,
 ): Promise<{ artist: string; title: string }[]> {
     const config = getApiConfig()
-    if (!config) return []
+    if (!config || isLastFmReadPaused()) return []
     try {
         const response = await fetch(
             `${API_BASE}?method=artist.getTopTracks&artist=${encodeURIComponent(artist)}&limit=${limit}&autocorrect=1&format=json&api_key=${config.apiKey}`,
             { signal: AbortSignal.timeout(15_000) },
         )
         if (!response.ok) {
-            warnLastFmHttpError('getArtistTopTracks', response)
+            await warnLastFmHttpError('getArtistTopTracks', response)
             return []
         }
         const data = (await response.json()) as {
@@ -573,14 +635,14 @@ export async function getTagTopTracks(
     limit = 30,
 ): Promise<{ artist: string; title: string }[]> {
     const config = getApiConfig()
-    if (!config) return []
+    if (!config || isLastFmReadPaused()) return []
     try {
         const response = await fetch(
             `${API_BASE}?method=tag.getTopTracks&tag=${encodeURIComponent(tag)}&limit=${limit}&format=json&api_key=${config.apiKey}`,
             { signal: AbortSignal.timeout(15_000) },
         )
         if (!response.ok) {
-            warnLastFmHttpError('getTagTopTracks', response)
+            await warnLastFmHttpError('getTagTopTracks', response)
             return []
         }
         const data = (await response.json()) as {
@@ -606,14 +668,14 @@ export async function getLovedTracks(
     limit = 50,
 ): Promise<{ artist: string; title: string }[]> {
     const config = getApiConfig()
-    if (!config) return []
+    if (!config || isLastFmReadPaused()) return []
     try {
         const response = await fetch(
             `${API_BASE}?method=user.getlovedtracks&user=${encodeURIComponent(username)}&limit=${limit}&format=json&api_key=${config.apiKey}`,
             { signal: AbortSignal.timeout(15_000) },
         )
         if (!response.ok) {
-            warnLastFmHttpError('getLovedTracks', response)
+            await warnLastFmHttpError('getLovedTracks', response)
             return []
         }
         const data = (await response.json()) as {

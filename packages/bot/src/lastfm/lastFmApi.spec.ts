@@ -17,12 +17,16 @@ import {
     getTrackMetadata,
     __resetMetadataCacheForTests,
     LastFmSessionExpiredError,
+    isLastFmReadPaused,
+    __resetLastFmReadPauseForTests,
 } from './lastFmApi'
 
 const getSessionKeyMock = jest.fn<Promise<string | null>, [discordId: string]>()
 
 type MockFetchResponse = {
     ok: boolean
+    status?: number
+    statusText?: string
     json?: () => Promise<unknown>
     text?: () => Promise<string>
 }
@@ -51,6 +55,7 @@ jest.mock('@lucky/shared/services', () => ({
 describe('lastFmApi', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        __resetLastFmReadPauseForTests()
         process.env.LASTFM_API_KEY = 'api-key'
         process.env.LASTFM_API_SECRET = 'api-secret'
         process.env.LASTFM_SESSION_KEY = 'env-session'
@@ -1161,5 +1166,69 @@ describe('lastFmApi', () => {
                 await test()
             },
         )
+    })
+    describe('read pause when Last.fm refuses the key', () => {
+        const refused = (status: number, error: number) => ({
+            ok: false,
+            status,
+            statusText: 'Forbidden',
+            json: async () => ({ error, message: 'refused' }),
+        })
+
+        it('pauses reads after a 403 and logs the Last.fm error code', async () => {
+            fetchMock.mockResolvedValueOnce(refused(403, 26))
+
+            expect(await getSimilarTracks('A', 'B')).toEqual([])
+            expect(isLastFmReadPaused()).toBe(true)
+            expect(isLastFmReadPaused(Date.now() + 14 * 60 * 1000)).toBe(true)
+            expect(isLastFmReadPaused(Date.now() + 16 * 60 * 1000)).toBe(false)
+            expect(warnLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({
+                        status: 403,
+                        lastFmError: 26,
+                    }),
+                }),
+            )
+
+            fetchMock.mockClear()
+            expect(await getSimilarArtists('A')).toEqual([])
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+
+        it('pauses reads on a rate limit for a shorter time', async () => {
+            fetchMock.mockResolvedValueOnce(refused(429, 29))
+
+            await getArtistTopTracks('A')
+
+            expect(isLastFmReadPaused()).toBe(true)
+            expect(isLastFmReadPaused(Date.now() + 3 * 60 * 1000)).toBe(false)
+        })
+
+        it('does not pause on a server error', async () => {
+            fetchMock.mockResolvedValueOnce({
+                ok: false,
+                status: 500,
+                statusText: 'Internal Server Error',
+            })
+
+            await getRecentTracks('user')
+
+            expect(isLastFmReadPaused()).toBe(false)
+        })
+
+        it('keeps scrobbling while reads are paused', async () => {
+            fetchMock.mockResolvedValueOnce(refused(403, 10))
+            await getSimilarTracks('A', 'B')
+            fetchMock.mockClear()
+            fetchMock.mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({}),
+            })
+
+            await scrobble('A', 'B', 1700000000, 200, 'sk')
+
+            expect(fetchMock).toHaveBeenCalledTimes(1)
+        })
     })
 })
