@@ -227,9 +227,20 @@ export async function spotifyTasteOfMembers(
 ): Promise<SpotifyListeningTaste[]> {
     // With the Spotify integration off, linked accounts are not read: no
     // autoplay source, no "From your Spotify" in /taste, no relink nudge.
-    if (!(await isSpotifyIntegrationEnabled())) return []
+    // The flag read counts against the same deadline; a slow one means off.
+    const ids = [...new Set(memberIds.filter(Boolean))]
+    if (ids.length === 0) return []
+    let flagTimer: ReturnType<typeof setTimeout> | undefined
+    const enabled = await Promise.race([
+        isSpotifyIntegrationEnabled(),
+        new Promise<boolean>((resolve) => {
+            flagTimer = setTimeout(() => resolve(false), waitMs)
+        }),
+    ])
+    if (flagTimer) clearTimeout(flagTimer)
+    if (!enabled) return []
     const found: SpotifyListeningTaste[] = []
-    const reads = [...new Set(memberIds.filter(Boolean))].map((id) =>
+    const reads = ids.map((id) =>
         getSpotifyListeningTaste(id).then((taste) => {
             if (taste) found.push(taste)
         }),

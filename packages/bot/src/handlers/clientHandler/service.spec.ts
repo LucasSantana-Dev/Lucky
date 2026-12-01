@@ -13,7 +13,7 @@ jest.mock('@lucky/shared/utils', () => ({
 jest.mock('@lucky/shared/services', () => ({
     redisClient: { set: jest.fn(), get: jest.fn(), isHealthy: jest.fn() },
     featureToggleService: {
-        isEnabledGlobal: jest.fn().mockResolvedValue(true),
+        isEnabledGlobalStrict: jest.fn().mockResolvedValue(true),
     },
 }))
 

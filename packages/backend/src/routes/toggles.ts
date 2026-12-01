@@ -93,14 +93,25 @@ export function setupToggleRoutes(app: Express): void {
             const config = getFeatureToggleConfig()
             // `enabled` is the global state, so the panel can hide what is
             // switched off (the Spotify page while SPOTIFY_INTEGRATION is off).
+            // An unreadable flag is left without `enabled`, and the panel
+            // keeps its own default (hidden for SPOTIFY_INTEGRATION).
             const features = await Promise.all(
-                Object.values(config).map(async (toggle) => ({
-                    name: toggle.name,
-                    description: toggle.description,
-                    enabled: await featureToggleService.isEnabledGlobal(
-                        toggle.name,
-                    ),
-                })),
+                Object.values(config).map(async (toggle) => {
+                    let enabled: boolean | undefined
+                    try {
+                        enabled =
+                            await featureToggleService.isEnabledGlobalStrict(
+                                toggle.name,
+                            )
+                    } catch {
+                        enabled = undefined
+                    }
+                    return {
+                        name: toggle.name,
+                        description: toggle.description,
+                        ...(enabled === undefined ? {} : { enabled }),
+                    }
+                }),
             )
 
             res.json({ features })

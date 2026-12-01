@@ -9,7 +9,9 @@ import { warnLog } from '../../utils/general/log'
  */
 export async function isSpotifyIntegrationEnabled(): Promise<boolean> {
     try {
-        return await featureToggleService.isEnabledGlobal('SPOTIFY_INTEGRATION')
+        return await featureToggleService.isEnabledGlobalStrict(
+            'SPOTIFY_INTEGRATION',
+        )
     } catch (error: unknown) {
         warnLog({
             message: 'Failed to read SPOTIFY_INTEGRATION; treating it as off',

@@ -102,7 +102,7 @@ export async function startClient({
                 // A command behind a feature flag that is off (the Spotify
                 // link while SPOTIFY_INTEGRATION is off) is not registered.
                 await refreshFeatureHiddenCommands((flag) =>
-                    featureToggleService.isEnabledGlobal(flag),
+                    featureToggleService.isEnabledGlobalStrict(flag),
                 )
                 const commandsData = [
                     ...client.commands.map((cmd) =>

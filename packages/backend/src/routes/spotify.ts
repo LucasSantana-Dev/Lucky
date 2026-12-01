@@ -293,6 +293,12 @@ export function setupSpotifyRoutes(app: Express): void {
                     `${frontendUrl}/?error=spotify_exchange_failed`,
                 )
             }
+            // The flag may have been switched off during the exchange.
+            if (!(await isSpotifyIntegrationEnabled())) {
+                return res.redirect(
+                    `${frontendUrl}/?error=spotify_not_configured`,
+                )
+            }
             const tokenExpiresAt = new Date(Date.now() + token.expiresIn * 1000)
             const ok = await spotifyLinkService.set({
                 discordId,

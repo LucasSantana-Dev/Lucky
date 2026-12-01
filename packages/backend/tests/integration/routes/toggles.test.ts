@@ -37,6 +37,7 @@ jest.mock('@lucky/shared/services', () => ({
         getGlobalToggleProvider: jest.fn(),
         getGlobalToggleStatus: jest.fn(),
         isEnabledGlobal: jest.fn(),
+        isEnabledGlobalStrict: jest.fn(),
         isEnabledForGuild: jest.fn(),
         setGuildFeatureToggle: (...args: any[]) =>
             mockSetGuildFeatureToggle(...args),
@@ -89,6 +90,7 @@ describe('Toggles Routes Integration', () => {
         const sharedServices = await import('@lucky/shared/services')
         featureToggleService = sharedServices.featureToggleService
         featureToggleService.getGlobalToggleProvider.mockReturnValue('database')
+        featureToggleService.isEnabledGlobalStrict.mockResolvedValue(true)
         featureToggleService.getGlobalToggleStatus.mockResolvedValue({
             enabled: true,
             provider: 'database',
@@ -339,8 +341,11 @@ describe('Toggles Routes Integration', () => {
                 typeof sessionService
             >
             mockSessionService.getSession.mockResolvedValue(MOCK_SESSION_DATA)
-            featureToggleService.isEnabledGlobal.mockImplementation(
-                async (name: string) => name !== 'LYRICS',
+            featureToggleService.isEnabledGlobalStrict.mockImplementation(
+                async (name: string) => {
+                    if (name === 'LYRICS') throw new Error('db down')
+                    return true
+                },
             )
 
             const response = await request(app)
@@ -354,11 +359,8 @@ describe('Toggles Routes Integration', () => {
                     description: 'Autoplay feature',
                     enabled: true,
                 },
-                {
-                    name: 'LYRICS',
-                    description: 'Lyrics feature',
-                    enabled: false,
-                },
+                // Unreadable: no `enabled`, the panel keeps its default.
+                { name: 'LYRICS', description: 'Lyrics feature' },
             ])
         })
 

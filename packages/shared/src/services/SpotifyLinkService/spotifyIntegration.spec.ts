@@ -4,7 +4,7 @@ const isEnabledGlobalMock = jest.fn<(name: string) => Promise<boolean>>()
 
 jest.mock('../FeatureToggleService', () => ({
     featureToggleService: {
-        isEnabledGlobal: (name: string) => isEnabledGlobalMock(name),
+        isEnabledGlobalStrict: (name: string) => isEnabledGlobalMock(name),
     },
 }))
 

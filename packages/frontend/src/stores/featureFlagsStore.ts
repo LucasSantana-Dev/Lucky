@@ -17,6 +17,7 @@ interface FeatureFlagsState {
     flags: Partial<Record<FeatureToggleName, boolean>>
     status: FlagsStatus
     load: () => Promise<void>
+    setFlag: (name: FeatureToggleName, enabled: boolean) => void
 }
 
 export const useFeatureFlagsStore = create<FeatureFlagsState>((set, get) => ({
@@ -37,6 +38,9 @@ export const useFeatureFlagsStore = create<FeatureFlagsState>((set, get) => ({
         } catch {
             set({ status: 'error' })
         }
+    },
+    setFlag: (name, enabled) => {
+        set((state) => ({ flags: { ...state.flags, [name]: enabled } }))
     },
 }))
 

@@ -23,7 +23,7 @@ describe('commandFeatureFlags', () => {
         expect(isCommandHiddenByFeature('play')).toBe(false)
     })
 
-    it('keeps /spotify out of registration, help and the picker while SPOTIFY_INTEGRATION is off', async () => {
+    it('keeps /spotify out of registration and of every guild picker (help and the command count use the same check) while SPOTIFY_INTEGRATION is off', async () => {
         const isEnabled = jest.fn(async () => false)
         await refreshFeatureHiddenCommands(isEnabled)
 

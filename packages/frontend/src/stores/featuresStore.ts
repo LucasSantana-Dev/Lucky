@@ -7,6 +7,7 @@ import type {
 } from '@/types'
 import { api } from '@/services/api'
 import { ApiError } from '@/services/ApiError'
+import { useFeatureFlagsStore } from './featureFlagsStore'
 
 export type FeatureLoadErrorKind = 'auth' | 'forbidden' | 'network' | 'upstream'
 
@@ -177,6 +178,9 @@ export const useFeaturesStore = create<FeaturesState>((set) => ({
 
         try {
             await api.features.updateGlobalToggle(name, enabled)
+            // The menu and route guards read featureFlagsStore: show or hide
+            // the page right away, without a reload.
+            useFeatureFlagsStore.getState().setFlag(name, enabled)
         } catch (error) {
             set((state) => ({
                 globalToggles: {

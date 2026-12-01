@@ -110,7 +110,20 @@ describe('spotify command', () => {
             userId: '123',
             guildId: undefined,
         })
-        expect(createWarningEmbedMock).toHaveBeenCalled()
+        expect(interactionReplyMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: {
+                    embeds: [
+                        {
+                            title: 'Feature unavailable',
+                            description:
+                                'This feature is turned off right now.',
+                        },
+                    ],
+                    ephemeral: true,
+                },
+            }),
+        )
         expect(buildPlatformAttribEmbedMock).not.toHaveBeenCalled()
     })
 

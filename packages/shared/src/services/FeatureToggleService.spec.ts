@@ -189,9 +189,9 @@ describe('FeatureToggleService', () => {
 
         it('lets a guild opt out of a feature that is on by default', async () => {
             mockGuildFindUnique.mockResolvedValue({ enabled: false })
-            expect(
-                await service.isEnabled('AUTOPLAY', { guildId: 'g1' }),
-            ).toBe(false)
+            expect(await service.isEnabled('AUTOPLAY', { guildId: 'g1' })).toBe(
+                false,
+            )
         })
 
         it('treats an explicit global false as a kill switch over a guild opt-in', async () => {
@@ -272,6 +272,26 @@ describe('FeatureToggleService', () => {
             mockFindUnique.mockRejectedValue(new Error('DB error'))
             const result = await service.isEnabledGlobal('AUTOPLAY')
             expect(result).toBe(true)
+        })
+    })
+
+    describe('isEnabledGlobalStrict', () => {
+        it('returns the db override, else the fallback', async () => {
+            mockFindUnique.mockResolvedValue({ enabled: false })
+            await expect(
+                service.isEnabledGlobalStrict('AUTOPLAY'),
+            ).resolves.toBe(false)
+            mockFindUnique.mockResolvedValue(null)
+            await expect(
+                service.isEnabledGlobalStrict('AUTOPLAY'),
+            ).resolves.toBe(true)
+        })
+
+        it('throws when the db cannot be read instead of using the fallback', async () => {
+            mockFindUnique.mockRejectedValue(new Error('DB error'))
+            await expect(
+                service.isEnabledGlobalStrict('AUTOPLAY'),
+            ).rejects.toThrow('DB error')
         })
     })
 
