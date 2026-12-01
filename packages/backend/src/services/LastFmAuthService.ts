@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { warnLog } from '@lucky/shared/utils'
 
 const API_BASE = 'https://ws.audioscrobbler.com/2.0/'
 
@@ -37,12 +38,26 @@ export async function exchangeTokenForSession(token: string): Promise<LastFmSess
     body,
     signal: AbortSignal.timeout(15_000),
   })
-  if (!res.ok) return null
-  const data = (await res.json().catch(() => null)) as {
+  const data = (await Promise.resolve()
+    .then(() => res.json())
+    .catch(() => null)) as {
     session?: { key?: string; name?: string }
     error?: number
+    message?: string
+  } | null
+  if (!res.ok || data?.error || !data?.session?.key) {
+    // A failed exchange used to redirect with no trace, so a link that never
+    // saved looked fine from the logs (2026-12-01, every call refused 403).
+    warnLog({
+      message: 'Last.fm auth.getSession failed',
+      data: {
+        status: res.status,
+        lastFmError: data?.error,
+        lastFmMessage: data?.message,
+      },
+    })
+    return null
   }
-  if (data?.error || !data?.session?.key) return null
   return {
     sessionKey: data.session.key,
     username: data.session.name ?? '',
