@@ -543,6 +543,113 @@ describe('lastfmScrobbler', () => {
         })
     })
 
+    describe('listeners in the voice channel', () => {
+        const member = (
+            id: string,
+            opts: { bot?: boolean; deaf?: boolean } = {},
+        ) => [
+            id,
+            {
+                id,
+                user: { bot: opts.bot ?? false },
+                voice: { deaf: opts.deaf ?? false },
+            },
+        ]
+
+        beforeEach(() => {
+            mockQueue.channel = {
+                members: new Map([
+                    member('user-123'),
+                    member('friend-1'),
+                    member('deaf-1', { deaf: true }),
+                    member('bot-1', { bot: true }),
+                    member('unlinked-1'),
+                ]),
+            } as never
+            mockLastFm.getSessionKeyForUser.mockImplementation(async (id) => {
+                if (id === 'user-123') return 'requester-key'
+                if (id === 'friend-1') return 'friend-key'
+                if (id === 'deaf-1') return 'deaf-key'
+                if (id === 'bot-1') return 'bot-key'
+                return null
+            })
+        })
+
+        it('scrobbles to the requester and every linked listener who can hear', async () => {
+            await scrobbleCurrentTrackIfLastFm(
+                mockQueue as GuildQueue,
+                undefined,
+                120,
+            )
+
+            const keys = mockLastFm.scrobble.mock.calls.map((c) => c[4])
+            expect(keys.sort()).toEqual(['friend-key', 'requester-key'])
+            expect(mockLastFm.getSessionKeyForUser).not.toHaveBeenCalledWith(
+                'unlinked-1',
+                { allowEnvFallback: true },
+            )
+        })
+
+        it('sends now playing to a linked listener when someone else requested', async () => {
+            mockLastFm.getSessionKeyForUser.mockImplementation(async (id) =>
+                id === 'friend-1' ? 'friend-key' : null,
+            )
+
+            await updateLastFmNowPlaying(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+            )
+
+            expect(mockLastFm.updateNowPlaying).toHaveBeenCalledTimes(1)
+            expect(mockLastFm.updateNowPlaying.mock.calls[0][3]).toBe(
+                'friend-key',
+            )
+        })
+
+        it('a dead session of one listener does not stop the others', async () => {
+            mockLastFm.scrobble.mockImplementation(async (...args) => {
+                if (args[4] === 'friend-key') throw new Error('dead')
+            })
+            mockLastFm.isLastFmInvalidSessionError.mockReturnValue(true)
+
+            await scrobbleCurrentTrackIfLastFm(
+                mockQueue as GuildQueue,
+                undefined,
+                120,
+            )
+
+            expect(mockLastFm.scrobble).toHaveBeenCalledTimes(2)
+            expect(mockLastFm.handleDeadLastFmSession).toHaveBeenCalledWith(
+                'friend-1',
+                'friend-key',
+                mockClient,
+                { envFallbackUsed: false, via: 'scrobble' },
+            )
+        })
+
+        it('keeps the env account on requester-less tracks alongside linked listeners', async () => {
+            mockTrack.requestedBy = null
+            mockQueue.metadata = {}
+            mockLastFm.getSessionKeyForUser.mockImplementation(
+                async (id, opts) => {
+                    if (id === 'friend-1') return 'friend-key'
+                    if (id === undefined && opts?.allowEnvFallback)
+                        return 'env-key'
+                    return null
+                },
+            )
+
+            await scrobbleCurrentTrackIfLastFm(
+                mockQueue as GuildQueue,
+                undefined,
+                120,
+            )
+
+            const keys = mockLastFm.scrobble.mock.calls.map((c) => c[4])
+            expect(keys.sort()).toEqual(['env-key', 'friend-key'])
+        })
+    })
+
     describe('clearLastFmTrackTiming', () => {
         it('clears track timing without error', async () => {
             // This is a simple state cleanup function

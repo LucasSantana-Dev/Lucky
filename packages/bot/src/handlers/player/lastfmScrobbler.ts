@@ -56,8 +56,101 @@ function getLastFmRequesterId(
     return track.requestedBy?.id ?? fallbackRequester ?? queueRequester
 }
 
+/** Caps the session lookups per track in a crowded channel. */
+const MAX_LASTFM_LISTENERS = 25
+
+type LastFmTarget = {
+    discordId: string | undefined
+    sessionKey: string
+    envFallbackUsed: boolean
+}
+
 /**
- * Update Last.fm "now playing" status for a currently-playing track.
+ * Humans in the bot's voice channel who can hear it (not deafened).
+ */
+function getListeningMemberIds(queue: GuildQueue): string[] {
+    const members = queue.channel?.members
+    if (!members) return []
+    const ids: string[] = []
+    for (const member of members.values()) {
+        if (member.user?.bot) continue
+        if (member.voice?.deaf) continue
+        ids.push(member.id)
+        if (ids.length >= MAX_LASTFM_LISTENERS) break
+    }
+    return ids
+}
+
+/**
+ * Who gets this play on Last.fm: the requester plus every linked listener
+ * in the voice channel. Before 2026-12-01 only the requester scrobbled, so
+ * a friend who linked and listened to someone else's queue (or autoplay)
+ * got nothing. The env account keeps its old role: it only takes
+ * requester-less (autoplay/radio) tracks, and an identified-but-unlinked
+ * requester never falls back to it. See
+ * decisions/2026-08-03-lastfm-dead-session-handling.md
+ */
+async function getLastFmTargets(
+    queue: GuildQueue,
+    track: Track,
+): Promise<LastFmTarget[]> {
+    const requesterId = getLastFmRequesterId(queue, track)
+    const ids = Array.from(
+        new Set([
+            ...(requesterId ? [requesterId] : []),
+            ...getListeningMemberIds(queue),
+        ]),
+    )
+    const keys = await Promise.all(
+        ids.map((id) => getSessionKeyForUser(id, { allowEnvFallback: false })),
+    )
+    const targets: LastFmTarget[] = []
+    const seenKeys = new Set<string>()
+    ids.forEach((id, index) => {
+        const sessionKey = keys[index]
+        if (!sessionKey || seenKeys.has(sessionKey)) return
+        seenKeys.add(sessionKey)
+        targets.push({ discordId: id, sessionKey, envFallbackUsed: false })
+    })
+    if (requesterId === undefined) {
+        const envKey = await getSessionKeyForUser(undefined, {
+            allowEnvFallback: true,
+        })
+        if (envKey && !seenKeys.has(envKey)) {
+            targets.push({
+                discordId: undefined,
+                sessionKey: envKey,
+                envFallbackUsed: true,
+            })
+        }
+    }
+    return targets
+}
+
+async function handleTargetFailure(
+    queue: GuildQueue,
+    target: LastFmTarget,
+    err: unknown,
+    via: 'updateNowPlaying' | 'scrobble',
+): Promise<void> {
+    if (isLastFmInvalidSessionError(err)) {
+        await handleDeadLastFmSession(
+            target.discordId,
+            target.sessionKey,
+            queue.player.client,
+            { envFallbackUsed: target.envFallbackUsed, via },
+        )
+        return
+    }
+    errorLog({
+        message: `Last.fm ${via} failed`,
+        error: err,
+        data: { discordId: target.discordId },
+    })
+}
+
+/**
+ * Update Last.fm "now playing" for the requester and every linked listener.
  * Stores the track's start timestamp for later scrobbling.
  */
 export async function updateLastFmNowPlaying(
@@ -65,14 +158,11 @@ export async function updateLastFmNowPlaying(
     track: Track,
 ): Promise<void> {
     if (!isLastFmConfigured()) return
-    const requesterId = getLastFmRequesterId(queue, track)
-    // Env fallback only for requester-less (autoplay/radio) tracks — an
-    // identified-but-unlinked requester must not scrobble to the env
-    // account. See decisions/2026-08-03-lastfm-dead-session-handling.md
-    const sessionKey = await getSessionKeyForUser(requesterId, {
-        allowEnvFallback: requesterId === undefined,
-    })
-    if (!sessionKey) return
+    // Capture the start time before any async call so it records when THIS
+    // track started, not when the requests complete.
+    const trackStartTime = Math.floor(Date.now() / 1000)
+    const targets = await getLastFmTargets(queue, track)
+    if (targets.length === 0) return
     const durationSec =
         track.durationMS > 0 ? Math.round(track.durationMS / 1000) : undefined
     const meta = await getTrackMetadata(track.author, track.title)
@@ -83,38 +173,31 @@ export async function updateLastFmNowPlaying(
             data: { artist: track.author, title: track.title },
         })
     }
-    // Capture the start time before the async call to avoid timing races if the
-    // track changes during the request. This ensures we record when THIS track
-    // started, not when the request completes.
-    const trackStartTime = Math.floor(Date.now() / 1000)
-    try {
-        await lastFmUpdateNowPlaying(
-            track.author,
-            track.title,
-            durationSec,
-            sessionKey,
-            meta ?? undefined,
-        )
-        // Only store the timestamp if this track is still the current track.
-        // Ignore late completions if the track changed while the request was in flight.
-        if (track === queue.currentTrack) {
-            lastFmTrackStartTime.set(queue.guild.id, trackStartTime)
-        }
-    } catch (err) {
-        if (isLastFmInvalidSessionError(err)) {
-            await handleDeadLastFmSession(
-                requesterId,
-                sessionKey,
-                queue.player.client,
-                {
-                    envFallbackUsed: requesterId === undefined,
-                    via: 'updateNowPlaying',
-                },
-            )
-        } else {
-            errorLog({ message: 'Last.fm updateNowPlaying failed', error: err })
-        }
+    // Only store the timestamp if this track is still the current track.
+    // Ignore late completions if the track changed while lookups were in flight.
+    if (track === queue.currentTrack) {
+        lastFmTrackStartTime.set(queue.guild.id, trackStartTime)
     }
+    await Promise.all(
+        targets.map(async (target) => {
+            try {
+                await lastFmUpdateNowPlaying(
+                    track.author,
+                    track.title,
+                    durationSec,
+                    target.sessionKey,
+                    meta ?? undefined,
+                )
+            } catch (err) {
+                await handleTargetFailure(
+                    queue,
+                    target,
+                    err,
+                    'updateNowPlaying',
+                )
+            }
+        }),
+    )
 }
 
 const SCROBBLE_MIN_TRACK_SECONDS = 30
@@ -173,13 +256,10 @@ export async function scrobbleCurrentTrackIfLastFm(
         })
         return
     }
-    const requesterId = getLastFmRequesterId(queue, trackToScrobble)
-    const sessionKey = await getSessionKeyForUser(requesterId, {
-        allowEnvFallback: requesterId === undefined,
-    })
-    if (!sessionKey) return
+    const targets = await getLastFmTargets(queue, trackToScrobble)
     const startedAt = lastFmTrackStartTime.get(queue.guild.id)
     lastFmTrackStartTime.delete(queue.guild.id)
+    if (targets.length === 0) return
     const timestamp = startedAt ?? Math.floor(Date.now() / 1000)
     const durationSec =
         trackToScrobble.durationMS > 0
@@ -198,28 +278,20 @@ export async function scrobbleCurrentTrackIfLastFm(
             },
         })
     }
-    try {
-        await lastFmScrobble(
-            trackToScrobble.author,
-            trackToScrobble.title,
-            timestamp,
-            durationSec,
-            sessionKey,
-            meta ?? undefined,
-        )
-    } catch (err) {
-        if (isLastFmInvalidSessionError(err)) {
-            await handleDeadLastFmSession(
-                requesterId,
-                sessionKey,
-                queue.player.client,
-                {
-                    envFallbackUsed: requesterId === undefined,
-                    via: 'scrobble',
-                },
-            )
-        } else {
-            errorLog({ message: 'Last.fm scrobble failed', error: err })
-        }
-    }
+    await Promise.all(
+        targets.map(async (target) => {
+            try {
+                await lastFmScrobble(
+                    trackToScrobble.author,
+                    trackToScrobble.title,
+                    timestamp,
+                    durationSec,
+                    target.sessionKey,
+                    meta ?? undefined,
+                )
+            } catch (err) {
+                await handleTargetFailure(queue, target, err, 'scrobble')
+            }
+        }),
+    )
 }
