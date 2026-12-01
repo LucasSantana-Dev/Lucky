@@ -270,7 +270,9 @@ def next_post(assume_yes: bool) -> None:
             f"O post {stuck[0]} foi enviado mas a resposta não chegou. Confira no seu perfil do Reddit "
             f"e, se ele saiu, cole o link em {STATE}; se não saiu, apague a entrada dele."
         )
-    gap = float(data.get("min_hours_between_posts", 24)) * 3600
+    # 30 min of slack: a daily cron at the same hour is never refused for
+    # running a few seconds short of the full gap.
+    gap = float(data.get("min_hours_between_posts", 24)) * 3600 - 1800
     last = max((e["at"] for e in done.values()), default=0)
     if time.time() - last < gap:
         wait = (gap - (time.time() - last)) / 3600
