@@ -2,7 +2,7 @@ jest.mock('discord-player', () => {
     const loadMulti = jest.fn().mockResolvedValue(undefined)
     const register = jest.fn().mockResolvedValue(true)
     const MockPlayer = jest.fn().mockImplementation(function (this: any) {
-        this.extractors = { loadMulti, register }
+        this.extractors = { loadMulti, register, on: jest.fn(), off: jest.fn() }
         this.setMaxListeners = jest.fn()
         this.events = {
             on: jest.fn(),
@@ -212,7 +212,11 @@ describe('playerFactory', () => {
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
                 ) {
-                    this.extractors = { register }
+                    this.extractors = {
+                        register,
+                        on: jest.fn(),
+                        off: jest.fn(),
+                    }
                     this.setMaxListeners = jest.fn()
                     this.events = {
                         on: jest.fn(),
@@ -261,7 +265,11 @@ describe('playerFactory', () => {
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
                 ) {
-                    this.extractors = { register }
+                    this.extractors = {
+                        register,
+                        on: jest.fn(),
+                        off: jest.fn(),
+                    }
                     this.setMaxListeners = jest.fn()
                     this.events = {
                         on: jest.fn(),
@@ -305,7 +313,11 @@ describe('playerFactory', () => {
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
                 ) {
-                    this.extractors = { register }
+                    this.extractors = {
+                        register,
+                        on: jest.fn(),
+                        off: jest.fn(),
+                    }
                     this.setMaxListeners = jest.fn()
                     this.events = {
                         on: jest.fn(),
@@ -351,7 +363,11 @@ describe('playerFactory', () => {
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
                 ) {
-                    this.extractors = { register }
+                    this.extractors = {
+                        register,
+                        on: jest.fn(),
+                        off: jest.fn(),
+                    }
                     this.setMaxListeners = jest.fn()
                     this.events = {
                         on: jest.fn(),

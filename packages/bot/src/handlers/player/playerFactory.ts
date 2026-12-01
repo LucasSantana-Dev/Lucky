@@ -220,11 +220,15 @@ const loadYoutubeExtractor = async (player: Player): Promise<void> => {
                 activateError = error
             }
             player.extractors.on('error', onActivateError)
-            const registered = await player.extractors
-                .register(YoutubeExtractor, {
-                    createStream: createResilientStream,
-                })
-                .finally(() => player.extractors.off('error', onActivateError))
+            let registered
+            try {
+                registered = await player.extractors.register(
+                    YoutubeExtractor,
+                    { createStream: createResilientStream },
+                )
+            } finally {
+                player.extractors.off('error', onActivateError)
+            }
 
             if (registered) {
                 setExtractorDegraded('youtube', false)
