@@ -261,6 +261,7 @@ def next_post(assume_yes: bool) -> None:
     except BlockingIOError:
         print("Outra execução já está rodando.")
         return
+    started = time.time()
     cfg = config()
     data = posts_file()
     done = load(STATE, {})
@@ -293,7 +294,9 @@ def next_post(assume_yes: bool) -> None:
     if post.get("flair_id"):
         fields["flair_id"] = post["flair_id"]
     # Claimed before sending: a crash after Reddit accepts never reposts it.
-    done[post["id"]] = {"at": time.time(), "url": ""}
+    # Stamped at the start of the minute the run began: a daily cron at a fixed
+    # minute then always finds exactly 24 h, never a few seconds less.
+    done[post["id"]] = {"at": started - started % 60, "url": ""}
     save(STATE, done)
     resp = api(cfg, "POST", "/api/submit", fields).get("json", {})
     if resp.get("errors"):
@@ -301,7 +304,7 @@ def next_post(assume_yes: bool) -> None:
         save(STATE, done)
         sys.exit(f"Reddit recusou: {resp['errors']}")
     url = resp.get("data", {}).get("url", "")
-    done[post["id"]] = {"at": time.time(), "url": url}
+    done[post["id"]]["url"] = url
     save(STATE, done)
     print(f"Publicado: {url}")
 

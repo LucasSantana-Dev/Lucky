@@ -44,8 +44,8 @@ python3 reddit_post.py status   # o que já saiu e o link
 
 ## Totalmente automático (opcional)
 
-Depois do primeiro `next` dar certo, isto tenta postar todo dia entre 11h e 11h30 (duas tentativas, para o intervalo de 24 h fechar), sem perguntar:
+Depois do primeiro `next` dar certo, isto tenta postar todo dia às 11h, sem perguntar:
 
 ```zsh
-(crontab -l 2>/dev/null | grep -v 'reddit_post.py next'; echo "*/30 11 * * * cd '$PWD' && /usr/bin/python3 reddit_post.py next --yes >> ~/.config/lucky-reddit/log.txt 2>&1") | crontab -
+(crontab -l 2>/dev/null | grep -v 'reddit_post.py next'; echo "0 11 * * * cd '$PWD' && /usr/bin/python3 reddit_post.py next --yes >> ~/.config/lucky-reddit/log.txt 2>&1") | crontab -
 ```
