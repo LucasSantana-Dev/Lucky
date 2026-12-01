@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowUpRight, Menu, X } from 'lucide-react'
+import { ArrowUpRight, LayoutDashboard, Menu, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 type NavKey = 'docs' | 'changelog' | 'github'
 
@@ -26,6 +27,7 @@ export default function PublicHeader({
     activeNav,
 }: Props) {
     const { pathname } = useLocation()
+    const { t } = useTranslation()
     const inferred: NavKey | null = pathname.startsWith('/docs')
         ? 'docs'
         : pathname.startsWith('/changelog')
@@ -101,6 +103,24 @@ export default function PublicHeader({
                     >
                         github <ArrowUpRight size={11} aria-hidden />
                     </a>
+                    {/* /music opens the player when signed in and the login
+                        page (then back to the player) when not. */}
+                    <Link
+                        to='/music'
+                        className='ml-1 inline-flex items-center gap-1.5 rounded-md border border-lucky-border-strong px-2.5 py-1.5 font-semibold text-lucky-text-strong hover:border-lucky-brand hover:bg-lucky-surface-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas whitespace-nowrap'
+                    >
+                        <LayoutDashboard
+                            size={13}
+                            className='text-lucky-brand-text'
+                            aria-hidden
+                        />
+                        <span className='sm:hidden'>
+                            {t('ui.landing.navDashboard')}
+                        </span>
+                        <span className='hidden sm:inline'>
+                            {t('ui.landing.navDashboardLong')}
+                        </span>
+                    </Link>
                 </nav>
             </div>
         </header>

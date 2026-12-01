@@ -286,9 +286,9 @@ describe('/help', () => {
         const t = ((key: string) => key) as unknown as TFunction
         const saved = process.env.WEBAPP_BACKEND_URL
         process.env.WEBAPP_BACKEND_URL = 'https://api.example.com'
-        const withBackend = buildHelpLinkRow(t).toJSON().components
+        const withBackend = buildHelpLinkRow(t, null).toJSON().components
         delete process.env.WEBAPP_BACKEND_URL
-        const withoutBackend = buildHelpLinkRow(t).toJSON().components
+        const withoutBackend = buildHelpLinkRow(t, null).toJSON().components
         if (saved === undefined) delete process.env.WEBAPP_BACKEND_URL
         else process.env.WEBAPP_BACKEND_URL = saved
 
@@ -305,6 +305,30 @@ describe('/help', () => {
             }),
         ])
         expect(withoutBackend).toHaveLength(2)
+    })
+
+    test('link row opens the web dashboard first when the site is configured', () => {
+        const t = ((key: string) => key) as unknown as TFunction
+        const withSite = buildHelpLinkRow(
+            t,
+            'https://lucky.example.com',
+        ).toJSON().components
+        const withoutSite = buildHelpLinkRow(t, null).toJSON().components
+
+        expect(withSite[0]).toEqual(
+            expect.objectContaining({
+                url: 'https://lucky.example.com/music',
+                label: 'general.links.openDashboard',
+            }),
+        )
+        expect(withSite).toHaveLength(withoutSite.length + 1)
+        expect(
+            withoutSite.some((c) =>
+                'label' in c
+                    ? c.label === 'general.links.openDashboard'
+                    : false,
+            ),
+        ).toBe(false)
     })
 
     test('category select updates the message in place with the chosen category', async () => {

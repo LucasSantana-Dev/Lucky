@@ -1,6 +1,7 @@
 {
     "general": {
         "links": {
+            "openDashboard": "Abrir el panel",
             "addLucky": "Añadir Lucky a tu servidor",
             "vote": "Votar en top.gg",
             "followUpdates": "Seguir novedades"

@@ -41,7 +41,7 @@ jest.mock('../../../services/musicTaste/tasteProfile', () => ({
     invalidateTasteSuggestions: (...args: unknown[]) => invalidateMock(...args),
 }))
 
-jest.mock('../../../services/recap/recapNews', () => ({
+jest.mock('../../../utils/general/frontendOrigin', () => ({
     getFrontendOrigin: () => getFrontendOriginMock(),
 }))
 
