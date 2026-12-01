@@ -504,6 +504,41 @@ describe('diversitySelector', () => {
     })
 
     describe('selectDiverseCandidates', () => {
+        test('stops picking an artist with no room left under the share limit', () => {
+            const candidate = (
+                author: string,
+                title: string,
+                score: number,
+            ) => ({
+                track: { author, source: 'youtube', title } as Track,
+                score,
+                basis: { source: 'seed-similar' as const, signals: [] },
+            })
+            const candidates = new Map([
+                ['k1', candidate('Kanye West', 'Stronger', 0.9)],
+                ['k2', candidate('Kanye West', 'Mercy', 0.85)],
+                ['j1', candidate('JAY-Z', 'Run This Town', 0.4)],
+                ['c1', candidate('Kid Cudi', 'Pursuit of Happiness', 0.3)],
+            ])
+            const room = new Map([['kanye west', 1]])
+
+            const selected = selectDiverseCandidates(
+                candidates,
+                3,
+                5,
+                5,
+                '',
+                false,
+                room,
+            )
+
+            const authors = selected.map((c) => c.track.author)
+            expect(authors.filter((a) => a === 'Kanye West')).toHaveLength(1)
+            expect(authors).toEqual(
+                expect.arrayContaining(['JAY-Z', 'Kid Cudi']),
+            )
+        })
+
         test('selects diverse candidates respecting limits and preferring high scores', () => {
             const candidates = new Map([
                 [

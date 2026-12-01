@@ -534,6 +534,8 @@ export function selectDiverseCandidates(
     maxPerSource = MAX_TRACKS_PER_SOURCE,
     seedArtistKey = '',
     reserveAnchor = false,
+    /** Picks left per artist under the recent share limit (artistShare.ts). */
+    artistRoom?: ReadonlyMap<string, number>,
 ): ScoredTrack[] {
     const jitteredCandidates = Array.from(candidates.values()).map((c) => ({
         ...c,
@@ -560,6 +562,7 @@ export function selectDiverseCandidates(
     const artistCount = new Map<string, number>(
         seedArtistKey ? [[seedArtistKey, 1]] : [],
     )
+    const picksByArtist = new Map<string, number>()
     const sourceCount = new Map<string, number>()
     const selectedTitleKeys = new Set<string>()
     const selectedAlbums = new Set<string>()
@@ -581,6 +584,9 @@ export function selectDiverseCandidates(
         const coreKey = core ? normalizeText(core) : null
 
         if ((artistCount.get(artistKey) ?? 0) >= maxPerArtist) continue
+        const room = artistRoom?.get(artistKey)
+        if (room !== undefined && (picksByArtist.get(artistKey) ?? 0) >= room)
+            continue
         if ((sourceCount.get(sourceKey) ?? 0) >= maxPerSource) continue
         if (albumName && selectedAlbums.has(albumName)) {
             const jitteredScore = candidate.jitteredScore - 0.12
@@ -593,6 +599,7 @@ export function selectDiverseCandidates(
 
         selected.push(candidate)
         artistCount.set(artistKey, (artistCount.get(artistKey) ?? 0) + 1)
+        picksByArtist.set(artistKey, (picksByArtist.get(artistKey) ?? 0) + 1)
         sourceCount.set(sourceKey, (sourceCount.get(sourceKey) ?? 0) + 1)
         selectedTitleKeys.add(titleKey || artistKey)
         if (coreKey) selectedTitleKeys.add(coreKey)
