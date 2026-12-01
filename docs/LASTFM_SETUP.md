@@ -37,11 +37,11 @@ If `LASTFM_API_KEY` or `LASTFM_API_SECRET` are missing, Last.fm integration is d
 3. Users run `/lastfm link` in Discord and open the link they receive. They sign in on Last.fm and authorize; they are redirected back and their account is linked.
 4. Every play goes to the Last.fm of the requester and of each linked listener in the voice channel who is not deafened (since 2026-12-01; before that only the requester). Requester-less tracks (autoplay, radio) also go to `LASTFM_SESSION_KEY` from env if set. An identified requester who has not linked never falls back to the env account.
 
-> Since 2026-12-01 Last.fm only serves API keys owned by an account with an active Pro subscription. Without it every call answers 403, and the bot pauses Last.fm reads for 15 minutes after each refusal.
+> Since 2026-12-01 Last.fm only serves API keys owned by an account with an active Pro subscription. Without it the reads Lucky makes (track info, tags, similar tracks) answered 403 on 2026-12-01; the bot pauses Last.fm reads for 15 minutes after each 403 refusal (2 minutes after a rate limit).
 
 ## Optional: global session key (fallback)
 
-For a single shared Last.fm account (or when users have not linked), you can set `LASTFM_SESSION_KEY` in `.env`. The bot uses it when the track requester has no linked account.
+For a single shared Last.fm account, you can set `LASTFM_SESSION_KEY` in `.env`. The bot uses it only for tracks with no requester (autoplay, radio); a requester who has not linked never falls back to it.
 
 ### Getting a session key
 
@@ -61,8 +61,8 @@ Alternatively use [auth.getMobileSession](https://www.last.fm/api/show/auth.getM
 
 ## Behaviour
 
-- When a track **starts** playing, Lucky calls Last.fm `track.updateNowPlaying` for the requester and every linked listener in the channel (plus the env fallback on requester-less tracks).
-- When a track **finishes** or is **skipped**, Lucky calls `track.scrobble` for the listeners linked at that moment.
+- When a track **starts** playing, Lucky calls Last.fm `track.updateNowPlaying` for the linked requester and every linked listener in the channel who is not deafened (up to 25 lookups per track; plus the env fallback on requester-less tracks).
+- When a track **finishes** or is **skipped** after Last.fm's minimum play time, Lucky calls `track.scrobble` for the same set, taken at that moment: the linked requester, each linked listener still in the channel and not deafened, and the env fallback on requester-less tracks.
 - The Discord channel still receives the plain-text "Now playing: Artist – Title" message so .fmbot and other channel-based scrobblers continue to work.
 
 ## Discord commands

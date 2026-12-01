@@ -584,9 +584,9 @@ describe('lastfmScrobbler', () => {
 
             const keys = mockLastFm.scrobble.mock.calls.map((c) => c[4])
             expect(keys.sort()).toEqual(['friend-key', 'requester-key'])
-            expect(mockLastFm.getSessionKeyForUser).not.toHaveBeenCalledWith(
+            expect(mockLastFm.getSessionKeyForUser).toHaveBeenCalledWith(
                 'unlinked-1',
-                { allowEnvFallback: true },
+                { allowEnvFallback: false },
             )
         })
 

@@ -100,9 +100,20 @@ async function getLastFmTargets(
             ...(requesterId ? [requesterId] : []),
             ...getListeningMemberIds(queue),
         ]),
-    )
+    ).slice(0, MAX_LASTFM_LISTENERS)
     const keys = await Promise.all(
-        ids.map((id) => getSessionKeyForUser(id, { allowEnvFallback: false })),
+        ids.map((id) =>
+            getSessionKeyForUser(id, { allowEnvFallback: false }).catch(
+                (err: unknown) => {
+                    errorLog({
+                        message: 'Last.fm session lookup failed',
+                        error: err,
+                        data: { discordId: id },
+                    })
+                    return null
+                },
+            ),
+        ),
     )
     const targets: LastFmTarget[] = []
     const seenKeys = new Set<string>()
