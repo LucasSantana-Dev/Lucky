@@ -42,6 +42,12 @@ describe('cleanTrackQuery', () => {
         })
     })
 
+    it('drops a featuring group but keeps the remix tag', () => {
+        expect(
+            cleanTrackQuery('Song (feat. X) (Remix)', 'Artist-Topic'),
+        ).toEqual({ title: 'Song (Remix)', artist: 'Artist' })
+    })
+
     it('keeps a dash that is part of the title when the author differs', () => {
         expect(cleanTrackQuery('Lose Yourself - Single', 'Eminem')).toEqual({
             title: 'Lose Yourself - Single',
@@ -246,6 +252,8 @@ describe('readSongDna', () => {
         readSongDna('Love', '', onReady)
         await flush()
         await flush()
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
 
         expect(onReady).not.toHaveBeenCalled()
     })

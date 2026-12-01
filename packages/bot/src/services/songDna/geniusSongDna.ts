@@ -71,7 +71,6 @@ const NOISE_WORDS = [
     'ao vivo',
     'live',
 ]
-const FEAT_MARKERS = [' (feat', ' (ft', ' feat.', ' ft.']
 // Words that separate one credit from the next in "A, B & C feat. D".
 const CREDIT_SEPARATORS = new Set([
     'x',
@@ -119,14 +118,32 @@ function dropNoiseGroups(text: string): string {
     return out.replace(/\s+/g, ' ').trim()
 }
 
+/** Drops "(feat. X)" groups and a trailing "feat. X", keeping "(Remix)" and the like. */
 function cutFeaturing(title: string): string {
-    const lower = title.toLowerCase()
-    let cut = title.length
-    for (const marker of FEAT_MARKERS) {
-        const at = lower.indexOf(marker)
-        if (at >= 0 && at < cut) cut = at
+    let out = title
+    for (;;) {
+        const lower = out.toLowerCase()
+        const open = Math.min(
+            ...[' (feat', ' (ft'].map((m) => {
+                const at = lower.indexOf(m)
+                return at < 0 ? Infinity : at
+            }),
+        )
+        if (open === Infinity) break
+        const close = out.indexOf(')', open)
+        out =
+            close < 0
+                ? out.slice(0, open)
+                : out.slice(0, open) + out.slice(close + 1)
     }
-    return title.slice(0, cut).trim()
+    const lower = out.toLowerCase()
+    const trailing = Math.min(
+        ...[' feat.', ' ft.'].map((m) => {
+            const at = lower.indexOf(m)
+            return at < 0 ? out.length : at
+        }),
+    )
+    return out.slice(0, trailing).trim()
 }
 
 function stripSuffix(text: string, suffix: string): string {
@@ -166,7 +183,7 @@ export function cleanTrackQuery(
 ): { title: string; artist: string } {
     let title = dropNoiseGroups(rawTitle)
     let artist = rawAuthor.trim()
-    for (const suffix of ['- Topic', 'VEVO', 'Official']) {
+    for (const suffix of ['- Topic', '-Topic', 'VEVO', 'Official']) {
         artist = stripSuffix(artist, suffix)
     }
     const dash = title.indexOf(' - ')
@@ -185,11 +202,10 @@ export function cleanTrackQuery(
 
 function sameSong(hit: GeniusSong, title: string, artist: string): boolean {
     const wantTitle = squash(title)
-    const gotTitle = squash(hit.title ?? '')
-    if (!wantTitle) return false
-    // Without an artist only an exact title is trusted.
-    if (!artist) return gotTitle === wantTitle
-    if (!gotTitle.includes(wantTitle.slice(0, 12))) return false
+    const gotTitle = squash(cutFeaturing(dropNoiseGroups(hit.title ?? '')))
+    if (!wantTitle || gotTitle !== wantTitle) return false
+    // Without an artist the exact title is all there is to go on.
+    if (!artist) return true
     const got = credits(hit.primary_artist?.name ?? '')
     const want = credits(artist)
     return got.some((g) => want.includes(g))
