@@ -626,6 +626,12 @@
             "spotify": "🟢 Do Spotify de {{name}}",
             "genre": "🏷️ Do gênero {{genre}} escolhido no servidor",
             "autoplay": "🔄 Escolhida pelo autoplay"
+        },
+        "songDna": {
+            "samples": "Sampleia {{song}}",
+            "interpolates": "Interpola {{song}}",
+            "cover_of": "Cover de {{song}}",
+            "remix_of": "Remix de {{song}}"
         }
     },
     "helpDesk": {

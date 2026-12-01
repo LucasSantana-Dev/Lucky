@@ -59,6 +59,10 @@ jest.mock('./lastfmScrobbler', () => ({
     clearLastFmTrackTiming: jest.fn(),
 }))
 
+jest.mock('./songDnaLine', () => ({
+    songDnaLine: jest.fn().mockResolvedValue(''),
+}))
+
 import type { Track, GuildQueue } from 'discord-player'
 import type { TextChannel, Guild, Message, EmbedBuilder } from 'discord.js'
 import {

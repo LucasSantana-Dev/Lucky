@@ -1,0 +1,224 @@
+import { LRUCache } from 'lru-cache'
+import { warnLog } from '@lucky/shared/utils'
+
+/**
+ * "Song DNA" from Genius: what the playing song takes from another one
+ * (a sample, an interpolation, a cover or a remix). Only that direction is
+ * kept: "sampled in" and "covered by" on Genius are mostly amateur uploads.
+ *
+ * Measured 2026-12-01 on the 250 most played tracks of a week: 14% have one
+ * of these links on Genius (MusicBrainz had 1%). Genius asks for a commercial
+ * license, so the panel line stays behind the SONG_DNA toggle, off by default.
+ */
+
+export type SongDnaKind = 'samples' | 'interpolates' | 'cover_of' | 'remix_of'
+
+export type SongDnaLink = {
+    kind: SongDnaKind
+    title: string
+    artist: string
+    url: string
+}
+
+const KIND_PRIORITY: SongDnaKind[] = [
+    'samples',
+    'interpolates',
+    'cover_of',
+    'remix_of',
+]
+
+const API_BASE = 'https://api.genius.com'
+const REQUEST_TIMEOUT_MS = 5_000
+// After an auth failure or rate limit, stop calling Genius for a while.
+const AUTH_PAUSE_MS = 60 * 60_000
+const RATE_PAUSE_MS = 2 * 60_000
+
+type CacheEntry = { link: SongDnaLink | null }
+
+// The value is wrapped so "no link" (null) is cached too.
+const cache = new LRUCache<string, CacheEntry>({
+    max: 2_000,
+    ttl: 24 * 60 * 60_000,
+})
+const inFlight = new Map<string, Promise<SongDnaLink | null>>()
+let pausedUntil = 0
+
+type GeniusArtist = { name?: string }
+type GeniusSong = {
+    id?: number
+    title?: string
+    url?: string
+    primary_artist?: GeniusArtist
+}
+type GeniusRelationship = {
+    relationship_type?: string
+    type?: string
+    songs?: GeniusSong[]
+}
+
+const NOISE =
+    /\s*[([][^)\]]*(official|video|audio|lyric|visualizer|clipe|hd|4k|remaster|explicit|ao vivo|live)[^)\]]*[)\]]/gi
+const FEAT = /\s*\((?:feat|ft)\.?[^)]*\)|\s+(?:feat|ft)\..*$/i
+
+function squash(text: string): string {
+    return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+/** YouTube titles to a "title" and "artist" Genius can search for. */
+export function cleanTrackQuery(
+    rawTitle: string,
+    rawAuthor: string,
+): { title: string; artist: string } {
+    let title = rawTitle.replace(NOISE, '').trim()
+    let artist = rawAuthor
+        .replace(/\s*-\s*Topic$/i, '')
+        .replace(/VEVO$/i, '')
+        .replace(/\s*Official$/i, '')
+        .trim()
+    const dash = title.indexOf(' - ')
+    if (dash > 0) {
+        const left = title.slice(0, dash)
+        const right = title.slice(dash + 3)
+        const a = squash(artist)
+        const l = squash(left)
+        if (!a || a.includes(l) || l.includes(a)) {
+            artist = left.trim()
+            title = right.trim()
+        }
+    }
+    title = title.replace(FEAT, '').trim()
+    return { title, artist }
+}
+
+function sameSong(hit: GeniusSong, title: string, artist: string): boolean {
+    const wantTitle = squash(title).slice(0, 12)
+    if (!wantTitle || !squash(hit.title ?? '').includes(wantTitle)) {
+        return false
+    }
+    if (!artist) return true
+    const got = squash(hit.primary_artist?.name ?? '')
+    const want = squash(artist)
+    return got.includes(want.slice(0, 8)) || want.includes(got.slice(0, 8))
+}
+
+/** The first link worth showing, in {@link KIND_PRIORITY} order. */
+export function pickSongDnaLink(
+    relationships: GeniusRelationship[] | undefined,
+): SongDnaLink | null {
+    for (const kind of KIND_PRIORITY) {
+        const rel = relationships?.find(
+            (r) => (r.relationship_type ?? r.type) === kind,
+        )
+        const song = rel?.songs?.find((s) => s.title && s.url)
+        if (song?.title && song.url) {
+            return {
+                kind,
+                title: song.title,
+                artist: song.primary_artist?.name ?? '',
+                url: song.url,
+            }
+        }
+    }
+    return null
+}
+
+class GeniusUnavailable extends Error {}
+
+async function geniusGet<T>(
+    token: string,
+    path: string,
+    params: Record<string, string>,
+): Promise<T | null> {
+    const url = `${API_BASE}${path}?${new URLSearchParams(params).toString()}`
+    const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+    if (res.status === 401 || res.status === 403) {
+        pausedUntil = Date.now() + AUTH_PAUSE_MS
+        warnLog({
+            message: 'songDna: Genius refused the token, pausing for 1 h',
+            data: { status: res.status },
+        })
+        throw new GeniusUnavailable()
+    }
+    if (res.status === 429) {
+        pausedUntil = Date.now() + RATE_PAUSE_MS
+        throw new GeniusUnavailable()
+    }
+    if (!res.ok) return null
+    const body = (await res.json()) as { response?: T }
+    return body.response ?? null
+}
+
+async function lookup(
+    token: string,
+    rawTitle: string,
+    rawAuthor: string,
+): Promise<SongDnaLink | null> {
+    const { title, artist } = cleanTrackQuery(rawTitle, rawAuthor)
+    if (!title) return null
+    const search = await geniusGet<{ hits?: { result?: GeniusSong }[] }>(
+        token,
+        '/search',
+        { q: `${title} ${artist}`.trim() },
+    )
+    const hit = search?.hits
+        ?.slice(0, 5)
+        .map((h) => h.result)
+        .find((r): r is GeniusSong => !!r?.id && sameSong(r, title, artist))
+    if (!hit?.id) return null
+    const song = await geniusGet<{
+        song?: { song_relationships?: GeniusRelationship[] }
+    }>(token, `/songs/${hit.id}`, { text_format: 'plain' })
+    return pickSongDnaLink(song?.song?.song_relationships)
+}
+
+function cacheKey(title: string, author: string): string {
+    return `${title}\u0000${author}`.toLowerCase()
+}
+
+export type SongDnaCacheRead =
+    { state: 'ready'; link: SongDnaLink | null } | { state: 'pending' }
+
+/**
+ * Reads the cache without waiting on Genius. On a miss it starts the lookup
+ * and calls `onReady` once, only when a link was found, so the caller can
+ * redraw. Without GENIUS_ACCESS_TOKEN it always answers "no link".
+ */
+export function readSongDna(
+    title: string,
+    author: string,
+    onReady?: (link: SongDnaLink) => void,
+): SongDnaCacheRead {
+    const token = process.env.GENIUS_ACCESS_TOKEN?.trim()
+    if (!token) return { state: 'ready', link: null }
+    const key = cacheKey(title, author)
+    const cached = cache.get(key)
+    if (cached) return { state: 'ready', link: cached.link }
+    if (Date.now() < pausedUntil) return { state: 'ready', link: null }
+    if (!inFlight.has(key)) {
+        const job = lookup(token, title, author)
+            .then((link) => {
+                cache.set(key, { link })
+                if (link) onReady?.(link)
+                return link
+            })
+            .catch((error: unknown) => {
+                if (!(error instanceof GeniusUnavailable)) {
+                    warnLog({ message: 'songDna: Genius lookup failed', error })
+                }
+                return null
+            })
+            .finally(() => inFlight.delete(key))
+        inFlight.set(key, job)
+    }
+    return { state: 'pending' }
+}
+
+/** Test seam: forget cached lookups and any pause. */
+export function resetSongDnaCache(): void {
+    cache.clear()
+    inFlight.clear()
+    pausedUntil = 0
+}
