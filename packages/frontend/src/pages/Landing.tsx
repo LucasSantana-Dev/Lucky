@@ -405,7 +405,7 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                     <button
                         type='button'
                         onClick={onOpenDashboard}
-                        className='inline-flex items-center gap-1.5 rounded-md border border-lucky-border-strong px-2.5 py-1.5 font-semibold text-lucky-text-strong hover:border-lucky-brand hover:bg-lucky-surface-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus whitespace-nowrap'
+                        className='inline-flex items-center gap-1.5 rounded-md border border-lucky-border-strong px-2.5 py-1.5 font-semibold text-lucky-text-strong hover:border-lucky-brand hover:bg-lucky-surface-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas whitespace-nowrap'
                     >
                         <LayoutDashboard
                             size={13}

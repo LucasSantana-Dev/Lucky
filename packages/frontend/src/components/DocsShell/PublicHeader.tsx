@@ -107,14 +107,19 @@ export default function PublicHeader({
                         page (then back to the player) when not. */}
                     <Link
                         to='/music'
-                        className='ml-1 inline-flex items-center gap-1.5 rounded-md border border-lucky-border-strong px-2.5 py-1.5 font-semibold text-lucky-text-strong hover:border-lucky-brand hover:bg-lucky-surface-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus whitespace-nowrap'
+                        className='ml-1 inline-flex items-center gap-1.5 rounded-md border border-lucky-border-strong px-2.5 py-1.5 font-semibold text-lucky-text-strong hover:border-lucky-brand hover:bg-lucky-surface-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas whitespace-nowrap'
                     >
                         <LayoutDashboard
                             size={13}
                             className='text-lucky-brand-text'
                             aria-hidden
                         />
-                        {t('ui.landing.navDashboardLong')}
+                        <span className='sm:hidden'>
+                            {t('ui.landing.navDashboard')}
+                        </span>
+                        <span className='hidden sm:inline'>
+                            {t('ui.landing.navDashboardLong')}
+                        </span>
                     </Link>
                 </nav>
             </div>
