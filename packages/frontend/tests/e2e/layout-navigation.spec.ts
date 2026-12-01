@@ -132,7 +132,13 @@ test.describe('Layout and Navigation', () => {
 
         await page.goto('/features')
 
-        await expect(page).toHaveURL(/\/$/)
+        // Login first, then back to /features after Discord (postLoginPath).
+        await expect(page).toHaveURL(/\/login$/)
+        expect(
+            await page.evaluate(() =>
+                sessionStorage.getItem('lucky.postLoginPath'),
+            ),
+        ).toBe('/features')
         await expect(page.locator('aside')).toHaveCount(0)
         await expect(page.getByRole('button', { name: 'Log out' })).toHaveCount(
             0,
