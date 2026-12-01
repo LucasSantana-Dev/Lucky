@@ -61,19 +61,28 @@ const VERSION_MARKERS = [
     'nightcore',
     '8d',
 ]
-// Channels that rebroadcast music: radio stations, DJ and karaoke channels,
-// and live session channels ("World Cafe and Julia Jacklin", 1/12).
-const CHANNEL_MARKERS = [
-    'radio',
-    'fm',
-    'dj',
-    'karaoke',
+// Channels that rebroadcast music: radio stations, DJ and karaoke channels.
+const CHANNEL_MARKERS = ['radio', 'fm', 'dj', 'karaoke']
+// Channels that post live sessions ("World Cafe and Julia Jacklin", 1/12):
+// fine when the Spotify title asks for a live take.
+const LIVE_CHANNEL_MARKERS = [
     'kexp',
     'world cafe',
     'npr music',
     'tiny desk',
     'audiotree',
     'sofar sounds',
+    'colors',
+]
+const LIVE_REQUEST_MARKERS = [
+    'ao vivo',
+    'en vivo',
+    'live',
+    'unplugged',
+    'session',
+    'sessions',
+    'concert',
+    'tiny desk',
 ]
 
 // Folds accents and case but keeps every script's letters and digits, so
@@ -140,7 +149,10 @@ function versionMarkers(title: string, phraseSuffix = false): string[] {
     const matchesSuffix = (m: string) =>
         phraseSuffix
             ? hasPhrase(suffix, m)
-            : suffix.replace(/ (version|edit|mix)$/, '') === m
+            : suffix.replace(
+                  / (version|edit|mix|session|sessions|performance|concert)$/,
+                  '',
+              ) === m
     return VERSION_MARKERS.filter(
         (m) => matchesSuffix(m) || tags.some((tag) => hasPhrase(tag, m)),
     )
@@ -227,6 +239,17 @@ function rejectionReason(
     }
     if (
         CHANNEL_MARKERS.some(
+            (m) => hasPhrase(channelNorm, m) && isUnrequested(m),
+        )
+    ) {
+        return 'channel'
+    }
+    const liveRequested = ctx.requestedMarkers.some((m) =>
+        LIVE_REQUEST_MARKERS.includes(m),
+    )
+    if (
+        !liveRequested &&
+        LIVE_CHANNEL_MARKERS.some(
             (m) => hasPhrase(channelNorm, m) && isUnrequested(m),
         )
     ) {

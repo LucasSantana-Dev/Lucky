@@ -12,6 +12,8 @@ describe('isLiveVersion', () => {
         'About a Girl (MTV Unplugged)',
         'Duvet - Acoustic',
         'Garota de Ipanema (Acústico)',
+        'Garota de Ipanema (Versão Acústica)',
+        'Holocene - Tiny Desk Concert',
         'Holocene (Tiny Desk Concert)',
         'The Hardest Thing (World Cafe Session)',
     ])('%s is a live or acoustic take', (title) => {
@@ -22,6 +24,7 @@ describe('isLiveVersion', () => {
         'Live Forever',
         'Live in the Moment',
         'Oasis - Live Forever',
+        'Portugal. The Man - Live in the Moment',
         'Alive',
         'Vivo Por Ela',
         'Stronger',
@@ -39,6 +42,7 @@ describe('isLiveVersion', () => {
             }),
         ).toBe(true)
         expect(isLiveVersion({ title: 'Song', author: 'Live' })).toBe(false)
+        expect(isLiveVersion({ title: 'Song', author: 'Colors' })).toBe(false)
     })
 
     test('handles missing fields', () => {
