@@ -7,7 +7,7 @@
     "scripts": {
         "preflight": "npm --prefix ../.. run db:generate && npm --prefix ../.. run build:shared",
         "build": "npm run preflight && tsc && node add-js-extensions.js",
-        "dev": "tsx watch src/index.ts",
+        "dev": "tsx watch --max-http-header-size=65536 src/index.ts",
         "sentry:test": "tsx src/scripts/sentryTestCli.ts",
         "sentry:test:dist": "node dist/scripts/sentryTestCli.js",
         "start": "node --max-http-header-size=65536 dist/index.js",
