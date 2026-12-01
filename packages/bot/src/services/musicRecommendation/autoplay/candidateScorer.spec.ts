@@ -145,6 +145,29 @@ describe('candidateScorer', () => {
             expect(result.veto).toBeUndefined()
         })
 
+        it('vetoes a live take of a studio seed', () => {
+            const result = calculateRecommendationScore({
+                candidate: createTrack({
+                    title: 'Stronger (Live at Glastonbury 2015)',
+                }),
+                currentTrack: createTrack(),
+                recentArtists: new Set(),
+            })
+            expect(result.score).toBe(-Infinity)
+            expect(result.veto).toBe('live-version')
+        })
+
+        it('keeps a live take when the seed is live too', () => {
+            const result = calculateRecommendationScore({
+                candidate: createTrack({ title: 'Evidências - Ao Vivo' }),
+                currentTrack: createTrack({
+                    title: 'Página de Amigos (Ao Vivo)',
+                }),
+                recentArtists: new Set(),
+            })
+            expect(result.veto).toBeUndefined()
+        })
+
         it('keeps a cover when the seed is itself a cover', () => {
             const result = calculateRecommendationScore({
                 candidate: createTrack({ title: 'Creep (Cover)' }),

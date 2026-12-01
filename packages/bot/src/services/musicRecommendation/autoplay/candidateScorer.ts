@@ -1,6 +1,7 @@
 import type { Track } from 'discord-player'
 import type { SessionMood } from './sessionMood'
 import type { RecommendationSignal, VetoReason } from './recommendationBasis.js'
+import { isLiveVersion } from './liveVersion'
 import { cleanAuthor } from '../../../utils/music/searchQueryCleaner'
 import { primaryArtistKey } from '../../../utils/music/trackNormalization'
 import { detectSpanishMarkers } from '../../../utils/music/languageHeuristics'
@@ -417,6 +418,10 @@ export function calculateRecommendationScore(ctx: ScoringContext): {
     // Unless the listener is already on covers: then a cover is on-mood.
     if (isOtherVersion(candidate) && !isOtherVersion(currentTrack)) {
         return { score: -Infinity, signals: [], veto: 'other-version' }
+    }
+    // Same rule for live and acoustic takes: only when the seed is one.
+    if (isLiveVersion(candidate) && !isLiveVersion(currentTrack)) {
+        return { score: -Infinity, signals: [], veto: 'live-version' }
     }
 
     let score = 1

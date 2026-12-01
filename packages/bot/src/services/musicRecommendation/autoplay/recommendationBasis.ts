@@ -60,6 +60,7 @@ export type VetoReason =
     | 'cross-genre'
     | 'disliked'
     | 'other-version'
+    | 'live-version'
 
 export interface RecommendationBasis {
     source: RecommendationSource
