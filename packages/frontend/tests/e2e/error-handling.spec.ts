@@ -24,7 +24,7 @@ test.describe('Error Handling', () => {
         await expect(loginButton).toBeVisible({ timeout: 10000 })
     })
 
-    test('unauthenticated visit to a protected page shows the landing page', async ({
+    test('unauthenticated visit to a protected page shows the login page', async ({
         page,
     }) => {
         await page.route('**/api/auth/status', async (route) => {
@@ -37,8 +37,9 @@ test.describe('Error Handling', () => {
 
         await page.goto('/features')
 
+        await expect(page).toHaveURL(/\/login$/, { timeout: 10000 })
         await expect(
-            page.getByRole('banner').getByRole('link', { name: 'docs' }),
+            page.getByRole('button', { name: /login with discord/i }),
         ).toBeVisible({ timeout: 10000 })
         await expect(
             page.getByRole('heading', { name: 'Available Features' }),
