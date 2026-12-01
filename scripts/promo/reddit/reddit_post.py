@@ -24,6 +24,7 @@ link to several subs on the same day is what Reddit's spam filter catches.
 from __future__ import annotations
 
 import base64
+import http.client
 import http.server
 import json
 import os
@@ -31,9 +32,7 @@ import secrets
 import sys
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -73,15 +72,31 @@ def user_agent(cfg: dict) -> str:
     return f"script:lucky-promo:v1 (by /u/{cfg['username']})"
 
 
+def https(host: str, method: str, path: str, body: bytes | None, headers: dict) -> tuple[int, bytes]:
+    """HTTPS only, to a fixed Reddit host: no scheme or host comes from data."""
+    if host not in ("www.reddit.com", "oauth.reddit.com") or not path.startswith("/"):
+        raise ValueError(f"host ou caminho inesperado: {host}{path}")
+    conn = http.client.HTTPSConnection(host, timeout=20)
+    try:
+        if body is not None:
+            headers = {**headers, "Content-Type": "application/x-www-form-urlencoded"}
+        conn.request(method, path, body=body, headers=headers)
+        resp = conn.getresponse()
+        return resp.status, resp.read()
+    finally:
+        conn.close()
+
+
 def token_request(cfg: dict, fields: dict) -> dict:
     basic = base64.b64encode(f"{cfg['client_id']}:".encode()).decode()
-    req = urllib.request.Request(
-        "https://www.reddit.com/api/v1/access_token",
-        data=urllib.parse.urlencode(fields).encode(),
-        headers={"Authorization": f"Basic {basic}", "User-Agent": user_agent(cfg)},
+    status, raw = https(
+        "www.reddit.com", "POST", "/api/v1/access_token",
+        urllib.parse.urlencode(fields).encode(),
+        {"Authorization": "Basic " + basic, "User-Agent": user_agent(cfg)},
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        data = json.loads(resp.read())
+    if status >= 400:
+        sys.exit(f"Reddit respondeu {status} no token: {raw.decode(errors='replace')[:300]}")
+    data = json.loads(raw)
     if "error" in data:
         sys.exit(f"Reddit recusou o token: {data['error']}")
     return data
@@ -139,16 +154,13 @@ def access_token(cfg: dict) -> str:
 
 def api(cfg: dict, method: str, path: str, fields: dict | None = None) -> dict:
     body = urllib.parse.urlencode(fields).encode() if fields else None
-    req = urllib.request.Request(
-        "https://oauth.reddit.com" + path, data=body, method=method,
-        headers={"Authorization": f"bearer {access_token(cfg)}", "User-Agent": user_agent(cfg)},
+    status, raw = https(
+        "oauth.reddit.com", method, path, body,
+        {"Authorization": "bearer " + access_token(cfg), "User-Agent": user_agent(cfg)},
     )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            return json.loads(resp.read() or b"{}")
-    except urllib.error.HTTPError as err:
-        detail = err.read().decode(errors="replace")[:300]
-        sys.exit(f"Reddit respondeu {err.code} em {path}: {detail}")
+    if status >= 400:
+        sys.exit(f"Reddit respondeu {status} em {path}: {raw.decode(errors='replace')[:300]}")
+    return json.loads(raw or b"{}")
 
 
 def posts_file() -> dict:
