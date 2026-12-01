@@ -114,7 +114,7 @@ const defaultToggles: Record<FeatureToggleName, FeatureToggleConfig> = {
         name: 'SONG_DNA',
         enabled: false,
         description:
-            'Show what the playing song samples or covers (Genius, needs GENIUS_ACCESS_TOKEN and a Genius license)',
+            'Show what the playing song samples, interpolates, covers or remixes (Genius, needs GENIUS_ACCESS_TOKEN and a Genius license)',
     },
 }
 

@@ -3,7 +3,27 @@ import type { Track } from 'discord-player'
 import type { TFunction } from 'i18next'
 import { featureToggleService } from '@lucky/shared/services'
 import { warnLog } from '@lucky/shared/utils'
+import { LRUCache } from 'lru-cache'
 import { readSongDna } from '../../services/songDna/geniusSongDna'
+
+// The toggle reads the database; the panel redraws often, so ask once a minute.
+const toggleCache = new LRUCache<string, { on: boolean }>({
+    max: 5_000,
+    ttl: 60_000,
+})
+
+async function isOn(guildId: string): Promise<boolean> {
+    const hit = toggleCache.get(guildId)
+    if (hit) return hit.on
+    const on = await featureToggleService.isEnabled('SONG_DNA', { guildId })
+    toggleCache.set(guildId, { on })
+    return on
+}
+
+/** Test seam. */
+export function resetSongDnaToggleCache(): void {
+    toggleCache.clear()
+}
 
 /**
  * The "🧬 samples X" line under the title on the now-playing panel, or ''.
@@ -17,9 +37,7 @@ export async function songDnaLine(
     onFound: () => void,
 ): Promise<string> {
     try {
-        if (!(await featureToggleService.isEnabled('SONG_DNA', { guildId }))) {
-            return ''
-        }
+        if (!(await isOn(guildId))) return ''
     } catch (error) {
         warnLog({ message: 'songDna: toggle check failed', error })
         return ''

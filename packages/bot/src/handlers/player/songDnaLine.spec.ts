@@ -12,14 +12,17 @@ jest.mock('../../services/songDna/geniusSongDna', () => ({
 }))
 
 import type { TFunction } from 'i18next'
-import { songDnaLine } from './songDnaLine'
+import { resetSongDnaToggleCache, songDnaLine } from './songDnaLine'
 
 const t = ((key: string, vars: { song: string }) =>
     `${key}:${vars.song}`) as unknown as TFunction
 const track = { title: 'Hollaback Girl', author: 'Gwen Stefani' }
 
 describe('songDnaLine', () => {
-    beforeEach(() => jest.clearAllMocks())
+    beforeEach(() => {
+        jest.clearAllMocks()
+        resetSongDnaToggleCache()
+    })
 
     it('is empty and skips Genius while SONG_DNA is off for the guild', async () => {
         mockIsEnabled.mockResolvedValue(false)
@@ -64,5 +67,14 @@ describe('songDnaLine', () => {
 
         await expect(songDnaLine('g1', track, t, jest.fn())).resolves.toBe('')
         expect(mockReadSongDna).not.toHaveBeenCalled()
+    })
+
+    it('reads the toggle once per guild while it is cached', async () => {
+        mockIsEnabled.mockResolvedValue(false)
+
+        await songDnaLine('g1', track, t, jest.fn())
+        await songDnaLine('g1', track, t, jest.fn())
+
+        expect(mockIsEnabled).toHaveBeenCalledTimes(1)
     })
 })

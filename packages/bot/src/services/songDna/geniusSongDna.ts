@@ -40,7 +40,8 @@ const cache = new LRUCache<string, CacheEntry>({
     max: 2_000,
     ttl: 24 * 60 * 60_000,
 })
-const inFlight = new Map<string, Promise<SongDnaLink | null>>()
+// Every panel waiting on the same lookup gets its redraw.
+const inFlight = new Map<string, Set<(link: SongDnaLink) => void>>()
 let pausedUntil = 0
 
 type GeniusArtist = { name?: string }
@@ -61,7 +62,26 @@ const NOISE =
 const FEAT = /\s*\((?:feat|ft)\.?[^)]*\)|\s+(?:feat|ft)\..*$/i
 
 function squash(text: string): string {
-    return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+    return text
+        .normalize('NFKC')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\p{M}]/gu, '')
+}
+
+// "A, B & C feat. D" to its single credits, so "Artist" never matches "Artist B".
+const CREDIT_SPLIT =
+    /\s*(?:,|&|\+|\bx\b|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*/i
+
+function credits(artist: string): string[] {
+    return artist
+        .split(CREDIT_SPLIT)
+        .map(squash)
+        .filter((c) => c.length > 0)
+}
+
+/** discord-player escapes Markdown in titles; Genius needs the plain text. */
+export function unescapeMarkdown(text: string): string {
+    return text.replace(/\\([\\*_~`|>#[\]()-])/g, '$1')
 }
 
 /** YouTube titles to a "title" and "artist" Genius can search for. */
@@ -91,14 +111,15 @@ export function cleanTrackQuery(
 }
 
 function sameSong(hit: GeniusSong, title: string, artist: string): boolean {
-    const wantTitle = squash(title).slice(0, 12)
-    if (!wantTitle || !squash(hit.title ?? '').includes(wantTitle)) {
-        return false
-    }
-    if (!artist) return true
-    const got = squash(hit.primary_artist?.name ?? '')
-    const want = squash(artist)
-    return got.includes(want.slice(0, 8)) || want.includes(got.slice(0, 8))
+    const wantTitle = squash(title)
+    const gotTitle = squash(hit.title ?? '')
+    if (!wantTitle) return false
+    // Without an artist only an exact title is trusted.
+    if (!artist) return gotTitle === wantTitle
+    if (!gotTitle.includes(wantTitle.slice(0, 12))) return false
+    const got = credits(hit.primary_artist?.name ?? '')
+    const want = credits(artist)
+    return got.some((g) => want.includes(g))
 }
 
 /** The first link worth showing, in {@link KIND_PRIORITY} order. */
@@ -146,7 +167,9 @@ async function geniusGet<T>(
         pausedUntil = Date.now() + RATE_PAUSE_MS
         throw new GeniusUnavailable()
     }
-    if (!res.ok) return null
+    if (res.status === 404) return null
+    // Outages are not "no match": throw so nothing gets cached.
+    if (!res.ok) throw new Error(`Genius responded ${res.status}`)
     const body = (await res.json()) as { response?: T }
     return body.response ?? null
 }
@@ -197,22 +220,25 @@ export function readSongDna(
     const cached = cache.get(key)
     if (cached) return { state: 'ready', link: cached.link }
     if (Date.now() < pausedUntil) return { state: 'ready', link: null }
-    if (!inFlight.has(key)) {
-        const job = lookup(token, title, author)
-            .then((link) => {
-                cache.set(key, { link })
-                if (link) onReady?.(link)
-                return link
-            })
-            .catch((error: unknown) => {
-                if (!(error instanceof GeniusUnavailable)) {
-                    warnLog({ message: 'songDna: Genius lookup failed', error })
-                }
-                return null
-            })
-            .finally(() => inFlight.delete(key))
-        inFlight.set(key, job)
+    const waiting = inFlight.get(key)
+    if (waiting) {
+        if (onReady) waiting.add(onReady)
+        return { state: 'pending' }
     }
+    const callbacks = new Set<(link: SongDnaLink) => void>()
+    if (onReady) callbacks.add(onReady)
+    inFlight.set(key, callbacks)
+    void lookup(token, unescapeMarkdown(title), unescapeMarkdown(author))
+        .then((link) => {
+            cache.set(key, { link })
+            if (link) for (const cb of callbacks) cb(link)
+        })
+        .catch((error: unknown) => {
+            if (!(error instanceof GeniusUnavailable)) {
+                warnLog({ message: 'songDna: Genius lookup failed', error })
+            }
+        })
+        .finally(() => inFlight.delete(key))
     return { state: 'pending' }
 }
 

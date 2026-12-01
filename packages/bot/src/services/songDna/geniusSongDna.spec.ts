@@ -2,6 +2,7 @@ jest.mock('@lucky/shared/utils', () => ({ warnLog: jest.fn() }))
 
 import {
     cleanTrackQuery,
+    unescapeMarkdown,
     pickSongDnaLink,
     readSongDna,
     resetSongDnaCache,
@@ -46,6 +47,14 @@ describe('cleanTrackQuery', () => {
             title: 'Lose Yourself - Single',
             artist: 'Eminem',
         })
+    })
+})
+
+describe('unescapeMarkdown', () => {
+    it('undoes the escaping discord-player adds to titles', () => {
+        expect(unescapeMarkdown('Hit \\*Em\\* Up \\_v2\\_')).toBe(
+            'Hit *Em* Up _v2_',
+        )
     })
 })
 
@@ -185,5 +194,100 @@ describe('readSongDna', () => {
             link: null,
         })
         expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    const okLookup = (title: string, artist: string) => {
+        fetchMock
+            .mockResolvedValueOnce(json(200, searchHit(title, artist)))
+            .mockResolvedValueOnce(
+                json(
+                    200,
+                    songWith([
+                        {
+                            relationship_type: 'samples',
+                            songs: [
+                                { title: 'Orig', url: 'https://genius.com/o' },
+                            ],
+                        },
+                    ]),
+                ),
+            )
+    }
+
+    it('takes a hit by one of the credited artists only', async () => {
+        okLookup('Run This Town', 'JAY-Z')
+        const onReady = jest.fn()
+
+        readSongDna('Run This Town', 'JAY-Z, Rihanna & Kanye West', onReady)
+        await flush()
+        await flush()
+
+        expect(onReady).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not take "Artist" for a song by "Artist B"', async () => {
+        fetchMock.mockResolvedValueOnce(json(200, searchHit('Song', 'Artist')))
+        const onReady = jest.fn()
+
+        readSongDna('Song', 'Artist B', onReady)
+        await flush()
+        await flush()
+
+        expect(onReady).not.toHaveBeenCalled()
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('needs an exact title when there is no artist', async () => {
+        fetchMock.mockResolvedValueOnce(
+            json(200, searchHit('Love Me Do', 'The Beatles')),
+        )
+        const onReady = jest.fn()
+
+        readSongDna('Love', '', onReady)
+        await flush()
+        await flush()
+
+        expect(onReady).not.toHaveBeenCalled()
+    })
+
+    it('redraws every panel waiting on the same lookup', async () => {
+        okLookup('Creep', 'Radiohead')
+        const first = jest.fn()
+        const second = jest.fn()
+
+        readSongDna('Creep', 'Radiohead', first)
+        readSongDna('Creep', 'Radiohead', second)
+        await flush()
+        await flush()
+
+        expect(first).toHaveBeenCalledTimes(1)
+        expect(second).toHaveBeenCalledTimes(1)
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('pauses lookups after a rate limit', async () => {
+        fetchMock.mockResolvedValueOnce(json(429, {}))
+
+        readSongDna('Song A', 'Artist')
+        await flush()
+        await flush()
+
+        expect(readSongDna('Song B', 'Artist')).toEqual({
+            state: 'ready',
+            link: null,
+        })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not cache an outage as "no match"', async () => {
+        fetchMock.mockResolvedValueOnce(json(500, {}))
+
+        readSongDna('Creep', 'Radiohead')
+        await flush()
+        await flush()
+
+        okLookup('Creep', 'Radiohead')
+        expect(readSongDna('Creep', 'Radiohead')).toEqual({ state: 'pending' })
+        expect(fetchMock).toHaveBeenCalledTimes(2)
     })
 })
