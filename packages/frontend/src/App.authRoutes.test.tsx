@@ -437,12 +437,47 @@ describe('App authenticated routing', () => {
         ).toBeInTheDocument()
     })
 
-    test('unauthenticated user accessing authenticated route redirects to landing', async () => {
-        renderAt('/moderation')
+    test('unauthenticated user on a dashboard link goes to login and keeps the path', async () => {
+        sessionStorage.clear()
+        renderAt('/lastfm?from=bot')
 
         expect(
-            await screen.findByRole('heading', { name: 'Landing Page' }),
+            await screen.findByRole('heading', { name: 'Login Page' }),
         ).toBeInTheDocument()
+        expect(sessionStorage.getItem('lucky.postLoginPath')).toBe(
+            '/lastfm?from=bot',
+        )
+    })
+
+    test('after login the dashboard root returns to the kept path once', async () => {
+        sessionStorage.setItem('lucky.postLoginPath', '/servers')
+        mockAuthStore({ isAuthenticated: true })
+        renderAt('/?authenticated=true')
+
+        expect(
+            await screen.findByRole('heading', { name: 'Servers Page' }),
+        ).toBeInTheDocument()
+        await waitFor(() => {
+            expect(sessionStorage.getItem('lucky.postLoginPath')).toBeNull()
+        })
+    })
+
+    test('ignores a kept path that points off the site', async () => {
+        sessionStorage.setItem('lucky.postLoginPath', '//evil.example/x')
+        mockAuthStore({ isAuthenticated: true })
+        mockGuildStore({
+            selectedGuild: {
+                id: '123',
+                name: 'Guild',
+                effectiveAccess: MANAGE_ACCESS,
+            },
+        })
+        renderAt('/')
+
+        expect(await screen.findByTestId('layout')).toBeInTheDocument()
+        expect(
+            screen.queryByRole('heading', { name: 'Page not found' }),
+        ).not.toBeInTheDocument()
     })
 
     test('handles auth check errors gracefully during init', async () => {
@@ -459,7 +494,7 @@ describe('App authenticated routing', () => {
         })
 
         expect(
-            await screen.findByRole('heading', { name: 'Landing Page' }),
+            await screen.findByRole('heading', { name: 'Login Page' }),
         ).toBeInTheDocument()
     })
 

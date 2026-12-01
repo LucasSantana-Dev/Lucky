@@ -220,7 +220,9 @@
             "headlineLine1": "Learns your server's taste.",
             "headlineLine2": "Keeps the call playing.",
             "subtitle": "No DJ needed. Search by name or paste a Spotify link and autoplay picks up from there. Free, no paywall.",
-            "ctaPrimary": "Add to Discord"
+            "ctaPrimary": "Add to Discord",
+            "ctaDashboard": "Open the dashboard",
+            "dashboardHint": "Already have Lucky in your server? Sign in with Discord to control the music, link Last.fm and see your week from the browser."
         },
         "commands": {
             "heading": "Music commands, right where you need them",
@@ -274,7 +276,8 @@
             "docs": "Docs",
             "changelog": "Changelog",
             "discord": "Support server",
-            "copyright": "© 2026 Lucky."
+            "copyright": "© 2026 Lucky.",
+            "dashboard": "Dashboard"
         },
         "features": {
             "heading": "Everything a music bot should do, free",
@@ -1491,6 +1494,7 @@
             "add": "Add to Discord",
             "navDocs": "docs",
             "navDashboard": "dashboard",
+            "navDashboardLong": "open dashboard",
             "navAddLong": "add to discord",
             "navAdd": "add"
         },

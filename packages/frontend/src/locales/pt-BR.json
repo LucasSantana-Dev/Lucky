@@ -220,7 +220,9 @@
             "headlineLine1": "Aprende o gosto do seu servidor.",
             "headlineLine2": "Mantém a call tocando.",
             "subtitle": "Sem precisar de DJ. Busque pelo nome ou cole um link do Spotify, e o autoplay continua a partir daí. Grátis, sem paywall.",
-            "ctaPrimary": "Adicionar ao Discord"
+            "ctaPrimary": "Adicionar ao Discord",
+            "ctaDashboard": "Abrir o painel",
+            "dashboardHint": "Já tem o Lucky no servidor? Entre com o Discord para controlar a música, vincular o Last.fm e ver a sua semana pelo navegador."
         },
         "commands": {
             "heading": "Comandos de música, onde você precisa deles",
@@ -274,7 +276,8 @@
             "docs": "Docs",
             "changelog": "Changelog",
             "discord": "Servidor de suporte",
-            "copyright": "© 2026 Lucky."
+            "copyright": "© 2026 Lucky.",
+            "dashboard": "Painel"
         },
         "features": {
             "heading": "Tudo que um bot de música faz, de graça",
@@ -1491,6 +1494,7 @@
             "add": "Adicionar ao Discord",
             "navDocs": "docs",
             "navDashboard": "painel",
+            "navDashboardLong": "abrir painel",
             "navAddLong": "adicionar ao discord",
             "navAdd": "adicionar"
         },

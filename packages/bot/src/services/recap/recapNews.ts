@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { RecapPayload } from '@lucky/shared/services'
+import { getFrontendOrigin } from '../../utils/general/frontendOrigin'
 
 /**
  * One "news of the week" line on the weekly recap, the only in-guild message
@@ -19,19 +20,7 @@ export const RECAP_NEWS = {
     until: Date.parse('2026-12-07T00:00:00.000Z'),
 } as const
 
-/** Origin of the dashboard from `WEBAPP_FRONTEND_URL`, or null when unset. */
-export function getFrontendOrigin(): string | null {
-    const raw = process.env.WEBAPP_FRONTEND_URL?.trim()
-    if (!raw) return null
-    try {
-        const url = new URL(raw)
-        return url.protocol === 'https:' || url.protocol === 'http:'
-            ? url.origin
-            : null
-    } catch {
-        return null
-    }
-}
+export { getFrontendOrigin }
 
 /**
  * The news line for a recap closing at `recap.to`, or null outside the

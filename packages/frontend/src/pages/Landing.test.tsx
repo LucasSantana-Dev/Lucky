@@ -155,10 +155,29 @@ describe('Landing', () => {
         })
     })
 
-    test('dashboard nav button triggers login', () => {
+    test('every dashboard button triggers login', () => {
         render(<Landing />)
-        fireEvent.click(screen.getByRole('button', { name: /dashboard/i }))
-        expect(mockLogin).toHaveBeenCalled()
+        const buttons = screen.getAllByRole('button', { name: /dashboard/i })
+        // Header (short and long label) and hero.
+        expect(buttons).toHaveLength(2)
+        buttons.forEach((button) => fireEvent.click(button))
+        expect(mockLogin).toHaveBeenCalledTimes(2)
+    })
+
+    test('the header dashboard button is not hidden on phones', () => {
+        render(<Landing />)
+        const header = screen.getAllByRole('banner')[0]
+        const button = header.querySelector('button')
+        expect(button).not.toBeNull()
+        expect(button?.className).not.toMatch(/(^|\s)hidden(\s|$)/)
+    })
+
+    test('footer links to the dashboard', () => {
+        render(<Landing />)
+        expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+            'href',
+            '/music',
+        )
     })
 
     test('renders the now playing demo instead of a repo card', async () => {
