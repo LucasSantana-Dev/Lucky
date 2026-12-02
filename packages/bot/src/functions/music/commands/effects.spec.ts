@@ -35,6 +35,22 @@ jest.mock('../../../utils/command/commandValidations', () => ({
     requireDJRoleInGuild: jest.fn(async () => true),
 }))
 
+const updateGuildSettings = jest.fn(async (..._args: unknown[]) => true)
+jest.mock('@lucky/shared/services', () => ({
+    guildSettingsService: {
+        updateGuildSettings: (...args: unknown[]) =>
+            updateGuildSettings(...args),
+    },
+}))
+
+const setTransitionFadePreference = jest.fn()
+const stopTransitionFade = jest.fn()
+jest.mock('../../../handlers/player/transitionFade', () => ({
+    setTransitionFadePreference: (...args: unknown[]) =>
+        setTransitionFadePreference(...args),
+    stopTransitionFade: (...args: unknown[]) => stopTransitionFade(...args),
+}))
+
 jest.mock('@lucky/shared/utils/guards', () => ({
     assertDefined: jest.fn((value: unknown) => value),
 }))
@@ -69,6 +85,7 @@ const createInteraction = (
     options: {
         getSubcommand: jest.fn(() => subcommand),
         getInteger: jest.fn(() => level),
+        getBoolean: jest.fn(() => level === 1),
     },
 })
 
@@ -422,6 +439,75 @@ describe('effects command', () => {
                     ],
                 },
             })
+        })
+    })
+
+    describe('fade', () => {
+        const fadeInteraction = (enabled: boolean) =>
+            createInteraction('fade', enabled ? 1 : 0) as any
+
+        it('turns smooth transitions off for the server, even with nothing playing', async () => {
+            ;(requireIsPlaying as jest.Mock).mockResolvedValue(false)
+
+            await execute({ client: {}, interaction: fadeInteraction(false) })
+
+            expect(updateGuildSettings).toHaveBeenCalledWith('guild-1', {
+                transitionFade: false,
+            })
+            expect(setTransitionFadePreference).toHaveBeenCalledWith(
+                'guild-1',
+                false,
+            )
+            expect(stopTransitionFade).toHaveBeenCalledWith('guild-1', queue)
+            expect(requireSameVoiceChannelMock).not.toHaveBeenCalled()
+            expect(requireIsPlaying).not.toHaveBeenCalled()
+            expect(interactionReply).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    content: {
+                        embeds: [
+                            expect.objectContaining({
+                                title: 'Smooth transitions',
+                                description:
+                                    expect.stringContaining('turned off'),
+                            }),
+                        ],
+                    },
+                }),
+            )
+        })
+
+        it('turns them back on from the next track', async () => {
+            await execute({ client: {}, interaction: fadeInteraction(true) })
+
+            expect(updateGuildSettings).toHaveBeenCalledWith('guild-1', {
+                transitionFade: true,
+            })
+            expect(setTransitionFadePreference).toHaveBeenCalledWith(
+                'guild-1',
+                true,
+            )
+            expect(stopTransitionFade).not.toHaveBeenCalled()
+        })
+
+        it('keeps the old choice when saving fails', async () => {
+            updateGuildSettings.mockResolvedValueOnce(false)
+
+            await execute({ client: {}, interaction: fadeInteraction(false) })
+
+            expect(setTransitionFadePreference).not.toHaveBeenCalled()
+            expect(stopTransitionFade).not.toHaveBeenCalled()
+            expect(interactionReply).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    content: {
+                        embeds: [
+                            expect.objectContaining({
+                                description:
+                                    'Failed to save the transition setting.',
+                            }),
+                        ],
+                    },
+                }),
+            )
         })
     })
 })

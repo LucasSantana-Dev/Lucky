@@ -1,5 +1,6 @@
 import type { GuildQueue } from 'discord-player'
 import { debugLog } from '@lucky/shared/utils'
+import { guildSettingsService } from '@lucky/shared/services'
 
 /**
  * Smooth transitions between tracks: the volume ramps up at the start of a
@@ -7,8 +8,9 @@ import { debugLog } from '@lucky/shared/utils'
  * resource per queue, so two tracks cannot overlap; this is a fade, not a
  * true crossfade.
  *
- * A prototype: only the guilds listed in `TRANSITION_FADE_GUILD_IDS` (comma
- * separated) get it. The ramp writes the queue's volume transformer
+ * On for every server. A server turns it off with `/effects fade` (the
+ * `transitionFade` guild setting), and `TRANSITION_FADE_ENABLED=false`
+ * turns it off everywhere. The ramp writes the queue's volume transformer
  * directly. Every write there also lands in discord-player's filters cache
  * (the dispatcher's volume event copies it), so the cache cannot tell the
  * listener's volume from a faded one: the fade keeps the chosen volume
@@ -19,8 +21,6 @@ export const FADE_IN_MS = 1500
 export const FADE_OUT_MS = 3000
 export const FADE_TICK_MS = 200
 
-const SNOWFLAKE = /^\d{17,20}$/
-
 type Fade = {
     tick: ReturnType<typeof setInterval>
     /** The volume the listener chose, which the ramp scales. */
@@ -28,12 +28,58 @@ type Fade = {
 }
 const fades = new Map<string, Fade>()
 
+/**
+ * Each server's choice, read from the database once per process. Track
+ * start is synchronous, so a server not read yet plays that one track
+ * without the fade while its setting loads: a fade switched on mid-track
+ * would play a moment loud first.
+ */
+const preferences = new Map<string, boolean>()
+const loading = new Set<string>()
+
+function isGloballyDisabled(): boolean {
+    const raw = (process.env.TRANSITION_FADE_ENABLED ?? '').trim().toLowerCase()
+    return raw === 'false' || raw === '0'
+}
+
+async function loadPreference(guildId: string): Promise<void> {
+    if (loading.has(guildId)) return
+    loading.add(guildId)
+    try {
+        // No row yet means the default (on). A failed read returns null
+        // too; it also turns into "on", the same as a server never changed.
+        const settings = await guildSettingsService.getGuildSettings(guildId)
+        if (!preferences.has(guildId))
+            preferences.set(guildId, settings?.transitionFade ?? true)
+    } catch (error) {
+        debugLog({ message: 'transition fade setting read failed', error })
+    } finally {
+        loading.delete(guildId)
+    }
+}
+
 export function isTransitionFadeEnabled(guildId: string): boolean {
-    const raw = process.env.TRANSITION_FADE_GUILD_IDS ?? ''
-    return raw
-        .split(',')
-        .map((id) => id.trim())
-        .some((id) => SNOWFLAKE.test(id) && id === guildId)
+    if (isGloballyDisabled()) return false
+    const preference = preferences.get(guildId)
+    if (preference === undefined) {
+        void loadPreference(guildId)
+        return false
+    }
+    return preference
+}
+
+/** Records a server's choice once it is saved, so the next track follows it. */
+export function setTransitionFadePreference(
+    guildId: string,
+    enabled: boolean,
+): void {
+    preferences.set(guildId, enabled)
+}
+
+/** For tests: forgets every server's cached choice. */
+export function clearTransitionFadePreferences(): void {
+    preferences.clear()
+    loading.clear()
 }
 
 type FadeQueue = Pick<GuildQueue, 'guild' | 'currentTrack' | 'node'> & {

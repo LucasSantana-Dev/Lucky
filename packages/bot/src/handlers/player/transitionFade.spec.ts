@@ -1,12 +1,21 @@
 jest.mock('@lucky/shared/utils', () => ({ debugLog: jest.fn() }))
 
+const getGuildSettings = jest.fn()
+jest.mock('@lucky/shared/services', () => ({
+    guildSettingsService: {
+        getGuildSettings: (...args: unknown[]) => getGuildSettings(...args),
+    },
+}))
+
 import {
     FADE_IN_MS,
     FADE_OUT_MS,
     FADE_TICK_MS,
     fadeFactor,
+    clearTransitionFadePreferences,
     isTransitionFadeEnabled,
     reapplyTransitionFade,
+    setTransitionFadePreference,
     startTransitionFade,
     stopTransitionFade,
 } from './transitionFade'
@@ -53,24 +62,78 @@ function fakeQueue({
 }
 
 describe('transitionFade', () => {
-    const original = process.env.TRANSITION_FADE_GUILD_IDS
+    const original = process.env.TRANSITION_FADE_ENABLED
 
     beforeEach(() => {
         jest.useFakeTimers()
-        process.env.TRANSITION_FADE_GUILD_IDS = `${GUILD}, not-an-id`
+        getGuildSettings.mockReset()
+        delete process.env.TRANSITION_FADE_ENABLED
+        clearTransitionFadePreferences()
+        setTransitionFadePreference(GUILD, true)
     })
 
     afterEach(() => {
         stopTransitionFade(GUILD)
         jest.useRealTimers()
-        if (original === undefined) delete process.env.TRANSITION_FADE_GUILD_IDS
-        else process.env.TRANSITION_FADE_GUILD_IDS = original
+        if (original === undefined) delete process.env.TRANSITION_FADE_ENABLED
+        else process.env.TRANSITION_FADE_ENABLED = original
     })
 
-    it('is on only for the listed guilds', () => {
+    it('follows the saved choice of each server', () => {
+        setTransitionFadePreference('999999999999999999', false)
+
         expect(isTransitionFadeEnabled(GUILD)).toBe(true)
         expect(isTransitionFadeEnabled('999999999999999999')).toBe(false)
-        expect(isTransitionFadeEnabled('not-an-id')).toBe(false)
+    })
+
+    it('skips the fade while a server setting loads, then uses it', async () => {
+        const other = '222222222222222222'
+        getGuildSettings.mockResolvedValue({ transitionFade: true })
+
+        expect(isTransitionFadeEnabled(other)).toBe(false)
+        await Promise.resolve()
+        await Promise.resolve()
+
+        expect(getGuildSettings).toHaveBeenCalledWith(other)
+        expect(isTransitionFadeEnabled(other)).toBe(true)
+    })
+
+    it('treats a server with no settings row as on', async () => {
+        const other = '333333333333333333'
+        getGuildSettings.mockResolvedValue(null)
+
+        isTransitionFadeEnabled(other)
+        await Promise.resolve()
+        await Promise.resolve()
+
+        expect(isTransitionFadeEnabled(other)).toBe(true)
+    })
+
+    it('keeps a server that turned it off off', async () => {
+        const other = '444444444444444444'
+        getGuildSettings.mockResolvedValue({ transitionFade: false })
+
+        isTransitionFadeEnabled(other)
+        await Promise.resolve()
+        await Promise.resolve()
+
+        expect(isTransitionFadeEnabled(other)).toBe(false)
+    })
+
+    it('reads each server setting only once at a time', () => {
+        const other = '555555555555555555'
+        getGuildSettings.mockReturnValue(new Promise(() => undefined))
+
+        isTransitionFadeEnabled(other)
+        isTransitionFadeEnabled(other)
+
+        expect(getGuildSettings).toHaveBeenCalledTimes(1)
+    })
+
+    it('is off everywhere when TRANSITION_FADE_ENABLED is false', () => {
+        process.env.TRANSITION_FADE_ENABLED = 'false'
+
+        expect(isTransitionFadeEnabled(GUILD)).toBe(false)
     })
 
     it('ramps in at the start and out over the last seconds', () => {
@@ -209,8 +272,8 @@ describe('transitionFade', () => {
         expect(setVolume).not.toHaveBeenCalled()
     })
 
-    it('does nothing for a guild that is not listed', () => {
-        process.env.TRANSITION_FADE_GUILD_IDS = ''
+    it('does nothing for a server that turned it off', () => {
+        setTransitionFadePreference(GUILD, false)
         const { queue, setVolume } = fakeQueue()
 
         startTransitionFade(queue as never)

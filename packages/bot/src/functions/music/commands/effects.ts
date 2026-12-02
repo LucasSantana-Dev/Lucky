@@ -18,6 +18,11 @@ import {
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { assertDefined } from '@lucky/shared/utils/guards'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
+import { guildSettingsService } from '@lucky/shared/services'
+import {
+    setTransitionFadePreference,
+    stopTransitionFade,
+} from '../../../handlers/player/transitionFade'
 
 const BASS_BOOST_LEVELS: Record<number, (keyof QueueFilters)[]> = {
     0: [],
@@ -132,6 +137,43 @@ async function handleReset(
     }
 }
 
+/**
+ * Smooth transitions are a server setting, not an effect on the current
+ * track, so this works with nothing playing. Turning it off also ends a
+ * ramp in progress and puts the chosen volume back.
+ */
+async function handleFade(
+    guildId: string,
+    enabled: boolean,
+    queue: GuildQueue | null | undefined,
+    interaction: ChatInputCommandInteraction,
+): Promise<void> {
+    const saved = await guildSettingsService.updateGuildSettings(guildId, {
+        transitionFade: enabled,
+    })
+    if (!saved) {
+        await replyError(interaction, 'fadeFailed')
+        return
+    }
+    setTransitionFadePreference(guildId, enabled)
+    if (!enabled) stopTransitionFade(guildId, queue ?? undefined)
+
+    const t = await translatorForInteraction(interaction)
+    await interactionReply({
+        interaction,
+        content: {
+            embeds: [
+                createSuccessEmbed(
+                    t('music.commands.effects.fadeTitle'),
+                    enabled
+                        ? t('music.commands.effects.fadeOn')
+                        : t('music.commands.effects.fadeOff'),
+                ),
+            ],
+        },
+    })
+}
+
 export default new Command({
     data: new SlashCommandBuilder()
         .setName('effects')
@@ -156,6 +198,19 @@ export default new Command({
         )
         .addSubcommand((sub) =>
             sub.setName('reset').setDescription('Clear all audio effects'),
+        )
+        .addSubcommand((sub) =>
+            sub
+                .setName('fade')
+                .setDescription(
+                    'Turn smooth transitions between tracks on or off for this server',
+                )
+                .addBooleanOption((opt) =>
+                    opt
+                        .setName('enabled')
+                        .setDescription('Fade tracks in and out')
+                        .setRequired(true),
+                ),
         ),
     category: 'music',
     execute: async ({ client, interaction }: CommandExecuteParams) => {
@@ -163,11 +218,24 @@ export default new Command({
         if (!(await requireDJRoleInGuild(interaction, 'requireGuild'))) return
 
         const { queue } = resolveGuildQueue(client, interaction.guildId ?? '')
+        const subcommand = interaction.options.getSubcommand()
+
+        if (subcommand === 'fade') {
+            await handleFade(
+                assertDefined(
+                    interaction.guildId,
+                    'guild id after requireGuild',
+                ),
+                interaction.options.getBoolean('enabled', true),
+                queue,
+                interaction,
+            )
+            return
+        }
+
         if (!(await requireSameVoiceChannel(queue, interaction))) return
         if (!(await requireQueue(queue, interaction))) return
         if (!(await requireIsPlaying(queue, interaction))) return
-
-        const subcommand = interaction.options.getSubcommand()
 
         if (subcommand === 'bassboost') {
             const level = interaction.options.getInteger('level', true)

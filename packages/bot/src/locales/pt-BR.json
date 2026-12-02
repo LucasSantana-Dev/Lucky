@@ -432,7 +432,11 @@
                 "nightcoreFailed": "Não deu pra alternar o nightcore.",
                 "resetTitle": "Efeitos removidos",
                 "resetDescription": "✨ Todos os efeitos foram removidos.",
-                "resetFailed": "Não deu pra remover os efeitos."
+                "resetFailed": "Não deu pra remover os efeitos.",
+                "fadeTitle": "Transição suave",
+                "fadeOn": "🎚️ As faixas agora entram e saem suavemente. Vale a partir da próxima faixa.",
+                "fadeOff": "🎚️ Transição suave desligada neste servidor.",
+                "fadeFailed": "Não foi possível salvar a transição suave."
             },
             "lyrics": {
                 "disabled": "A função de letras está desligada no momento.",

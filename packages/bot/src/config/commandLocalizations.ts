@@ -148,6 +148,14 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
         pt: 'Remove todos os efeitos de áudio',
         es: 'Quita todos los efectos de audio',
     },
+    'effects.fade': {
+        pt: 'Liga ou desliga a transição suave entre faixas neste servidor',
+        es: 'Activa o desactiva la transición suave entre canciones en este servidor',
+    },
+    'effects.fade.enabled': {
+        pt: 'Faixas entram e saem suavemente',
+        es: 'Las canciones entran y salen suavemente',
+    },
     feedback: {
         pt: 'Envie um feedback, relate um bug ou sugira uma ideia para o time do Lucky',
         es: 'Envía comentarios, reporta un error o comparte una idea con el equipo de Lucky',
