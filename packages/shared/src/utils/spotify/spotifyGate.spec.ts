@@ -321,6 +321,8 @@ describe('Spotify gate cache', () => {
     it('never keeps errors, 429s or anything under /v1/me', async () => {
         network.mockResolvedValueOnce(json({ error: 'x' }, 500))
         await fetch(SEARCH)
+        network.mockResolvedValueOnce(tooMany('1'))
+        await fetch(SEARCH)
         network.mockResolvedValueOnce(json({ items: [] }))
         await fetch('https://api.spotify.com/v1/me/top/artists')
         expect(redisSet).not.toHaveBeenCalledWith(

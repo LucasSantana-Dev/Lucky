@@ -78,10 +78,10 @@ export function spotifyCacheKey(
         .sort(([a, av], [b, bv]) =>
             a === b ? av.localeCompare(bv) : a.localeCompare(b),
         )
-        .map(([k, v]) => `${k}=${v}`)
+        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
         .join('&')
     const path = url.pathname.replace(/\/$/, '')
-    const digest = createHash('sha1')
+    const digest = createHash('sha256')
         .update(`${path}?${params}`)
         .digest('base64url')
     return `${KEY_PREFIX}${digest}`

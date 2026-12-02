@@ -55,6 +55,12 @@ describe('spotifyCacheKey', () => {
         )
     })
 
+    it('keeps an encoded & inside the search text apart from a parameter', () => {
+        expect(key('/v1/search?q=a%26type%3Dalbum&type=track')).not.toBe(
+            key('/v1/search?q=a&type=album&type=track'),
+        )
+    })
+
     it('skips anything but GET', () => {
         expect(key('/v1/search?q=a', { method: 'POST' })).toBe(null)
     })

@@ -55,6 +55,9 @@ const HYDRATE_TIMEOUT_MS = 500
 const SUMMARY_INTERVAL_MS = 60 * 60_000
 // A cache read slower than this is a miss: Spotify answers in ~200 ms.
 const CACHE_READ_TIMEOUT_MS = 250
+// Requests waiting on an identical one in flight give up after this and send
+// their own, so one stalled body cannot hold every caller of the same URL.
+const SHARED_WAIT_MS = 5_000
 
 type Priority = 'normal' | 'low'
 type GateReason = 'blocked' | 'budget'
@@ -373,6 +376,8 @@ async function guardedFetch(
             settle = resolve
         }),
     )
+    const giveUp = setTimeout(() => settle(null), SHARED_WAIT_MS)
+    giveUp.unref?.()
     try {
         const response = await send()
         const entry = await cacheEntryOf(response)
@@ -384,6 +389,7 @@ async function guardedFetch(
         settle(null)
         throw error
     } finally {
+        clearTimeout(giveUp)
         inFlight.delete(key)
     }
 }
