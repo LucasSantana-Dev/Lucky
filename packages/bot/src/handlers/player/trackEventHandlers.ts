@@ -47,6 +47,11 @@ import { handleQueueExhaustion } from './queueExhaustion'
 import { recordRecommendationOutcome } from '../../services/musicRecommendation/recommendationTelemetry'
 import { scheduleNextSpotifyPrefetch } from './spotifyPrefetch'
 import { resetAutoplayFailureStreak } from './autoplayFailureStreak'
+import {
+    isCollapsedStream,
+    recoverCollapsedRequest,
+    takeDisplacedAutoplayPick,
+} from './collapsedStream'
 import { dropAsmrTracks } from '../../utils/music/asmrFilter'
 import {
     getRecentSkipCount,
@@ -421,6 +426,18 @@ function noteEndForSkipStreak(
     })
 }
 
+async function handleCollapsedFinish(
+    queue: GuildQueue,
+    track: Track,
+): Promise<void> {
+    if (!isRecommendationAutoplay(track)) {
+        void recoverCollapsedRequest(queue, track)
+    }
+    await handleQueueExhaustion(queue, (q, t) =>
+        replenishIfAutoplay(q, t ?? track),
+    )
+}
+
 const handlePlayerFinish = async (
     queue: GuildQueue,
     track?: Track,
@@ -431,6 +448,13 @@ const handlePlayerFinish = async (
         const startTime = track ? takeTrackPlayStart(track) : undefined
         const played = playedSeconds(startTime, queue.guild.id)
         const recordedOnSkip = track ? recordedBySkip.delete(track) : false
+        // A stream that died right after it started was never heard: it is
+        // not a play, not a skip and not a rejection of an autoplay pick. A
+        // requested one is found again and played before the autoplay.
+        if (!recordedOnSkip && isCollapsedStream(track, startTime)) {
+            await handleCollapsedFinish(queue, track)
+            return
+        }
         noteEndForSkipStreak(queue.guild.id, track, played, recordedOnSkip)
 
         // A finish for a track with no play-start entry is not a play: its
@@ -576,6 +600,9 @@ const handlePlayerSkip = async (
         // Claimed before the awaits below, for the same reason as in
         // handlePlayerFinish.
         const startTime = track ? takeTrackPlayStart(track) : undefined
+        // Set aside for a recovered request (collapsedStream.ts): nobody
+        // skipped it, and it plays again right after the request.
+        if (takeDisplacedAutoplayPick(track)) return
         const played = playedSeconds(startTime, queue.guild.id)
         if (reason !== 'ERR_NO_STREAM') {
             noteEndForSkipStreak(queue.guild.id, track, played)
