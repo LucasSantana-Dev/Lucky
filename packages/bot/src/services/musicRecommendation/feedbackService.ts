@@ -124,6 +124,62 @@ export class RecommendationFeedbackService {
         return true
     }
 
+    /**
+     * The voter's live vote on one track, or null (none, expired, or the read
+     * failed). Lets the dashboard show which thumb is already on.
+     */
+    async getFeedback(
+        guildId: string,
+        userId: string,
+        trackKey: string,
+        now = Date.now(),
+    ): Promise<RecommendationFeedback | null> {
+        try {
+            const row = await getPrismaClient().userTrackFeedback.findUnique({
+                where: {
+                    discordUserId_guildId_trackKey: {
+                        discordUserId: userId,
+                        guildId,
+                        trackKey,
+                    },
+                },
+                select: { feedback: true, expiresAt: true },
+            })
+            if (!row || row.expiresAt.getTime() <= now) return null
+            return row.feedback === 'like' || row.feedback === 'dislike'
+                ? row.feedback
+                : null
+        } catch (error) {
+            errorLog({
+                message: 'Failed to read recommendation feedback',
+                error,
+                data: { guildId },
+            })
+            return null
+        }
+    }
+
+    /** Takes back one vote; resolves false (logged) when the delete fails. */
+    async clearTrackFeedback(
+        guildId: string,
+        userId: string,
+        trackKey: string,
+    ): Promise<boolean> {
+        try {
+            await getPrismaClient().userTrackFeedback.deleteMany({
+                where: { discordUserId: userId, guildId, trackKey },
+            })
+            return true
+        } catch (error) {
+            errorLog({
+                message: 'Failed to clear track recommendation feedback',
+                error,
+                data: { guildId, userId, trackKey },
+            })
+            return false
+        }
+    }
+
     async clearFeedback(userId: string): Promise<void> {
         try {
             const db = getPrismaClient()
@@ -363,12 +419,12 @@ export class RecommendationFeedbackService {
         userId: string,
         artistName: string,
         feedback: ArtistFeedback,
-    ): Promise<void> {
+    ): Promise<boolean> {
         try {
             const [artistKey, ...legacyKeys] = artistKeyVariants(
                 cleanAuthor(artistName),
             )
-            if (!artistKey) return
+            if (!artistKey) return false
 
             const db = getPrismaClient()
             const stale = await this.findStaleLegacyKeys(
@@ -413,12 +469,14 @@ export class RecommendationFeedbackService {
                 },
             })
             await db.$transaction([...cleanup, upsert])
+            return true
         } catch (error) {
             errorLog({
                 message: 'Failed to store artist feedback',
                 error,
                 data: { guildId },
             })
+            return false
         }
     }
 

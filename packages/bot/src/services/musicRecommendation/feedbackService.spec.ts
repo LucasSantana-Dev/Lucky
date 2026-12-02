@@ -4,6 +4,7 @@ const mockUserTrackFeedback = {
     upsert: jest.fn().mockResolvedValue({}),
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     findMany: jest.fn().mockResolvedValue([]),
+    findUnique: jest.fn().mockResolvedValue(null),
     count: jest.fn().mockResolvedValue(0),
 }
 
@@ -44,6 +45,7 @@ describe('RecommendationFeedbackService', () => {
         mockUserTrackFeedback.deleteMany.mockClear()
         mockUserTrackFeedback.findMany.mockClear()
         mockUserTrackFeedback.count.mockClear()
+        mockUserTrackFeedback.findUnique.mockClear()
         mockUserArtistPreference.upsert.mockClear()
         mockUserArtistPreference.deleteMany.mockClear()
         mockUserArtistPreference.findMany.mockClear()
@@ -985,5 +987,84 @@ describe('implicit feedback', () => {
             service.setFeedback('guild-1', 'user-1', 'User One', 'k', 'like'),
         ).resolves.toBe(false)
         expect(telemetryLogMock).not.toHaveBeenCalled()
+    })
+
+    describe('one vote, for the dashboard thumbs', () => {
+        const where = {
+            discordUserId_guildId_trackKey: {
+                discordUserId: 'user-1',
+                guildId: 'guild-1',
+                trackKey: 'song::artist',
+            },
+        }
+
+        it('reads a live vote', async () => {
+            mockUserTrackFeedback.findUnique.mockResolvedValueOnce({
+                feedback: 'dislike',
+                expiresAt: new Date(20_000),
+            })
+            const service = new RecommendationFeedbackService(30)
+            await expect(
+                service.getFeedback(
+                    'guild-1',
+                    'user-1',
+                    'song::artist',
+                    10_000,
+                ),
+            ).resolves.toBe('dislike')
+            expect(mockUserTrackFeedback.findUnique).toHaveBeenCalledWith(
+                expect.objectContaining({ where }),
+            )
+        })
+
+        it('treats an expired vote as none', async () => {
+            mockUserTrackFeedback.findUnique.mockResolvedValueOnce({
+                feedback: 'like',
+                expiresAt: new Date(5_000),
+            })
+            const service = new RecommendationFeedbackService(30)
+            await expect(
+                service.getFeedback(
+                    'guild-1',
+                    'user-1',
+                    'song::artist',
+                    10_000,
+                ),
+            ).resolves.toBeNull()
+        })
+
+        it('answers none when the read fails', async () => {
+            mockUserTrackFeedback.findUnique.mockRejectedValueOnce(
+                new Error('db down'),
+            )
+            const service = new RecommendationFeedbackService(30)
+            await expect(
+                service.getFeedback('guild-1', 'user-1', 'song::artist'),
+            ).resolves.toBeNull()
+        })
+
+        it('takes back only that track', async () => {
+            const service = new RecommendationFeedbackService(30)
+            await expect(
+                service.clearTrackFeedback('guild-1', 'user-1', 'song::artist'),
+            ).resolves.toBe(true)
+            expect(mockUserTrackFeedback.deleteMany).toHaveBeenCalledWith({
+                where: {
+                    discordUserId: 'user-1',
+                    guildId: 'guild-1',
+                    trackKey: 'song::artist',
+                },
+            })
+        })
+
+        it('reports a failed take-back', async () => {
+            mockUserTrackFeedback.deleteMany.mockRejectedValueOnce(
+                new Error('db down'),
+            )
+            const service = new RecommendationFeedbackService(30)
+            await expect(
+                service.clearTrackFeedback('guild-1', 'user-1', 'song::artist'),
+            ).resolves.toBe(false)
+        })
     })
 })

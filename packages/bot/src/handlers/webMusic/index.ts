@@ -9,6 +9,7 @@ import { buildQueueState } from './mappers'
 import * as playback from './commandHandlers'
 import * as queue from './queueHandlers'
 import * as settings from './settingsHandlers'
+import { handleTrackVote } from './tasteHandlers'
 import { createGuildWarnThrottle } from '../../utils/misc/guildWarnThrottle'
 
 // #2160: the periodic publish tick runs every 30s, so cap its failure warn to
@@ -37,6 +38,7 @@ const commandMap: Record<
     stay_connected: settings.handleStayConnected,
     recap_channel: settings.handleRecapChannel,
     recap_off: settings.handleRecapOff,
+    track_vote: handleTrackVote,
 }
 
 async function handleCommand(
