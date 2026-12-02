@@ -68,7 +68,8 @@ export function isTransitionFadeEnabled(guildId: string): boolean {
     if (isTransitionFadeGloballyDisabled()) return false
     const preference = preferences.get(guildId)
     if (preference === undefined) {
-        void loadPreference(guildId)
+        // A throwing logger in its catch must not become an unhandled rejection.
+        loadPreference(guildId).catch(() => undefined)
         return false
     }
     return preference
