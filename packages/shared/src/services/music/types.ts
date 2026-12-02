@@ -22,6 +22,7 @@ export type MusicCommandType =
     | 'stay_connected'
     | 'recap_channel'
     | 'recap_off'
+    | 'track_vote'
 
 /** Repeat mode for playback. */
 export type RepeatMode = 'off' | 'track' | 'queue' | 'autoplay'

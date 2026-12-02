@@ -9,6 +9,22 @@ export function createMusicApi(apiClient: AxiosInstance) {
                 params: { q },
                 signal,
             }),
+        /** The viewer's 👍/👎 on a track the player shows. */
+        getTrackVote: (guildId: string, trackId: string) =>
+            apiClient.get<MusicCommandResult>(
+                `/guilds/${guildId}/music/tracks/${encodeURIComponent(trackId)}/vote`,
+            ),
+        /** Saves it (null takes it back); `artist` also votes on the artist. */
+        setTrackVote: (
+            guildId: string,
+            trackId: string,
+            vote: 'like' | 'dislike' | null,
+            artist = false,
+        ) =>
+            apiClient.put<MusicCommandResult>(
+                `/guilds/${guildId}/music/tracks/${encodeURIComponent(trackId)}/vote`,
+                artist ? { vote, artist: true } : { vote },
+            ),
         getState: (guildId: string) =>
             apiClient.get<QueueState>(`/guilds/${guildId}/music/state`),
         play: (

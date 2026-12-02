@@ -30,6 +30,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import Skeleton from '@/components/ui/Skeleton'
 import type { QueueState } from '@/types'
 import { whyPlayedText } from '@/components/Music/whyPlayed'
+import TrackVote from '@/components/Music/TrackVote'
 import type { MusicActionKey } from '@/hooks/useMusicPlayer'
 
 export default function MusicPage() {
@@ -123,6 +124,7 @@ export default function MusicPage() {
             <div className='grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6 items-start'>
                 <div className='lg:col-span-3'>
                     <NowPlayingHero
+                        guildId={guildId}
                         state={player.state}
                         lastStateUpdate={player.lastStateUpdate}
                         controlsEnabled={controlsEnabled}
@@ -253,6 +255,7 @@ export default function MusicPage() {
 const STALE_AFTER_MS = 45_000
 
 function NowPlayingHero({
+    guildId,
     state,
     lastStateUpdate,
     controlsEnabled,
@@ -264,6 +267,7 @@ function NowPlayingHero({
     onRepeatCycle,
     onVolumeChange,
 }: {
+    guildId: string | undefined
     state: QueueState
     lastStateUpdate: number | null
     controlsEnabled: boolean
@@ -351,9 +355,17 @@ function NowPlayingHero({
 
                     <div className='sm:col-span-2 flex flex-col justify-between'>
                         <div>
-                            <p className='type-meta text-lucky-text-tertiary uppercase tracking-wide font-semibold mb-2'>
-                                {t('music.nowPlaying')}
-                            </p>
+                            <div className='flex items-center justify-between gap-2 mb-2'>
+                                <p className='type-meta text-lucky-text-tertiary uppercase tracking-wide font-semibold'>
+                                    {t('music.nowPlaying')}
+                                </p>
+                                {guildId && currentTrack.id ? (
+                                    <TrackVote
+                                        guildId={guildId}
+                                        trackId={currentTrack.id}
+                                    />
+                                ) : null}
+                            </div>
                             <h2 className='type-h2 text-lucky-text-primary mb-1 line-clamp-2'>
                                 {currentTrack.title || t('music.unknown')}
                             </h2>

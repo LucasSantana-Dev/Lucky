@@ -861,6 +861,19 @@
             "spotify": "🟢 Do Spotify de {{name}}",
             "genre": "🏷️ Do gênero {{genre}} escolhido no servidor",
             "autoplay": "🔄 Escolhida pelo autoplay"
+        },
+        "vote": {
+            "group": "Avaliar esta música",
+            "like": "Curtir esta música",
+            "dislike": "Não curtir esta música",
+            "liked": "Curtida. O autoplay puxa músicas assim.",
+            "disliked": "Anotado. O autoplay evita músicas assim.",
+            "cleared": "Avaliação removida.",
+            "moreOf": "Mais de {{artist}}",
+            "lessOf": "Menos de {{artist}}",
+            "moreDone": "Anotado: o autoplay vai trazer mais {{artist}} quando você estiver na call.",
+            "lessDone": "Anotado: o autoplay não toca mais {{artist}} pra você neste servidor.",
+            "failed": "Não deu para salvar agora. Tente de novo daqui a pouco."
         }
     },
     "preferredArtists": {

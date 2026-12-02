@@ -861,6 +861,19 @@
             "spotify": "🟢 From {{name}}'s Spotify",
             "genre": "🏷️ From the {{genre}} genre this server picked",
             "autoplay": "🔄 Picked by autoplay"
+        },
+        "vote": {
+            "group": "Rate this song",
+            "like": "Like this song",
+            "dislike": "Dislike this song",
+            "liked": "Liked. Autoplay leans toward songs like this.",
+            "disliked": "Noted. Autoplay steers away from songs like this.",
+            "cleared": "Vote removed.",
+            "moreOf": "More of {{artist}}",
+            "lessOf": "Less of {{artist}}",
+            "moreDone": "Got it: autoplay will bring more {{artist}} when you are in the call.",
+            "lessDone": "Got it: autoplay won't play {{artist}} for you in this server anymore.",
+            "failed": "Could not save that right now. Try again in a moment."
         }
     },
     "preferredArtists": {

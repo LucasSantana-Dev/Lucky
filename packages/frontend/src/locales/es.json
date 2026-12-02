@@ -861,6 +861,19 @@
             "spotify": "🟢 Del Spotify de {{name}}",
             "genre": "🏷️ Del género {{genre}} elegido en el servidor",
             "autoplay": "🔄 Elegida por el autoplay"
+        },
+        "vote": {
+            "group": "Valorar esta canción",
+            "like": "Me gusta esta canción",
+            "dislike": "No me gusta esta canción",
+            "liked": "Me gusta guardado. El autoplay busca canciones así.",
+            "disliked": "Anotado. El autoplay evita canciones así.",
+            "cleared": "Valoración eliminada.",
+            "moreOf": "Más de {{artist}}",
+            "lessOf": "Menos de {{artist}}",
+            "moreDone": "Listo: el autoplay traerá más {{artist}} cuando estés en la llamada.",
+            "lessDone": "Listo: el autoplay ya no pondrá {{artist}} para ti en este servidor.",
+            "failed": "No se pudo guardar ahora. Inténtalo de nuevo en un momento."
         }
     },
     "preferredArtists": {

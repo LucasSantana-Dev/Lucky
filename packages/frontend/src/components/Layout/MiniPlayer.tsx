@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, Music2, Pause, Play, SkipForward } from 'lucide-react'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { useMusicPlayer } from '@/hooks/useMusicPlayer'
+import TrackVote from '@/components/Music/TrackVote'
 
 /**
  * Player bar pinned to the bottom of every dashboard page except /music,
@@ -60,6 +61,13 @@ function MiniPlayerBar({ guildId }: { guildId: string }) {
                     </span>
                 </Link>
                 <div className='flex shrink-0 items-center gap-1.5'>
+                    {track.id ? (
+                        <TrackVote
+                            guildId={guildId}
+                            trackId={track.id}
+                            size='sm'
+                        />
+                    ) : null}
                     <button
                         type='button'
                         onClick={() =>
