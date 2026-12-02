@@ -181,6 +181,16 @@ jest.mock('../../utils/music/searchQueryCleaner', () => ({
     cleanAuthor: (author: string) => author,
 }))
 
+const recoverCollapsedRequestMock = jest.fn()
+jest.mock('./collapsedStream', () => {
+    const actual = jest.requireActual('./collapsedStream')
+    return {
+        ...actual,
+        recoverCollapsedRequest: (...args: unknown[]) =>
+            recoverCollapsedRequestMock(...args),
+    }
+})
+
 type TrackHandlerParams = Parameters<typeof setupTrackHandlers>[0]
 
 type PlayerEventHandler = (
@@ -1234,6 +1244,81 @@ describe('track history playback fields (#2652)', () => {
         expect(addTrackToHistoryMock).not.toHaveBeenCalled()
         expect(scrobbleCurrentTrackIfLastFmMock).not.toHaveBeenCalled()
         expect(clearStatusMock).toHaveBeenCalledWith(queue)
+    })
+
+    it('a requested stream that dies right after it starts is not recorded and is recovered', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.AUTOPLAY)
+        const track = {
+            ...createTrack('collapsed-request'),
+            durationMS: 240_000,
+        }
+
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(100)
+        await handlers.playerFinish(queue, asTrack(track))
+
+        expect(addTrackToHistoryMock).not.toHaveBeenCalled()
+        expect(scrobbleCurrentTrackIfLastFmMock).not.toHaveBeenCalled()
+        expect(recoverCollapsedRequestMock).toHaveBeenCalledWith(queue, track)
+    })
+
+    it('an autoplay pick whose stream dies at once is not a rejection and is not recovered', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.AUTOPLAY)
+        const track = { ...createAutoplayTrack(), durationMS: 240_000 }
+
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(100)
+        await handlers.playerFinish(queue, asTrack(track))
+
+        expect(recordRecommendationOutcomeMock).not.toHaveBeenCalled()
+        expect(recordAutoplayRejectionMock).not.toHaveBeenCalled()
+        expect(addTrackToHistoryMock).not.toHaveBeenCalled()
+        expect(recoverCollapsedRequestMock).not.toHaveBeenCalled()
+    })
+
+    it('the autoplay pick set aside for a recovered request is not recorded as a skip', async () => {
+        const handlers = setupHandlers()
+        const pick = { ...createAutoplayTrack(), durationMS: 240_000 }
+        const queue = createQueue(QueueRepeatMode.AUTOPLAY) as unknown as {
+            currentTrack: Track
+            insertTrack: jest.Mock
+            node: { skip: jest.Mock }
+        }
+        queue.currentTrack = asTrack(pick)
+        queue.insertTrack = jest.fn()
+        queue.node.skip = jest.fn()
+        const { recoverCollapsedRequest } =
+            jest.requireActual<typeof import('./collapsedStream')>(
+                './collapsedStream',
+            )
+
+        await handlers.playerStart(asGuildQueue(queue), asTrack(pick))
+        await recoverCollapsedRequest(
+            asGuildQueue(queue),
+            createTrack('collapsed'),
+            { recover: async () => createTrack('replacement') },
+        )
+        await handlers.playerSkip(asGuildQueue(queue), asTrack(pick), 'MANUAL')
+
+        expect(queue.node.skip).toHaveBeenCalledTimes(1)
+        expect(addTrackToHistoryMock).not.toHaveBeenCalled()
+        expect(recordAutoplayRejectionMock).not.toHaveBeenCalled()
+        expect(recordRecommendationOutcomeMock).not.toHaveBeenCalled()
+    })
+
+    it('a requested track that played past the collapse window records normally', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+        const track = { ...createTrack('short-but-real'), durationMS: 240_000 }
+
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(2_000)
+        await handlers.playerFinish(queue, asTrack(track))
+
+        expect(recoverCollapsedRequestMock).not.toHaveBeenCalled()
+        expect(addTrackToHistoryMock).toHaveBeenCalledTimes(1)
     })
 
     it('a normal start then finish still records once with the play time and scrobbles once', async () => {

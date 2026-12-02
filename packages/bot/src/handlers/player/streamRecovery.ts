@@ -1,4 +1,4 @@
-import { QueryType, type GuildQueue } from 'discord-player'
+import { QueryType, type GuildQueue, type Track } from 'discord-player'
 import type { User } from 'discord.js'
 import { debugLog, warnLog } from '@lucky/shared/utils'
 import {
@@ -68,7 +68,7 @@ const replacements = new WeakSet<object>()
 export async function recoverFromStreamExtractionError(
     queue: GuildQueue,
     currentTrack: NonNullable<GuildQueue['currentTrack']>,
-): Promise<void> {
+): Promise<Track | null> {
     debugLog({
         message: `Problematic URL: ${currentTrack.url}`,
     })
@@ -96,7 +96,7 @@ export async function recoverFromStreamExtractionError(
             data: { title: currentTrack.title, guildId: queue.guild.id },
         })
         await giveUp()
-        return
+        return null
     }
 
     if (replacements.has(currentTrack)) {
@@ -106,7 +106,7 @@ export async function recoverFromStreamExtractionError(
             data: { title: currentTrack.title, guildId: queue.guild.id },
         })
         await giveUp()
-        return
+        return null
     }
 
     if (!currentTrack.title) {
@@ -115,7 +115,7 @@ export async function recoverFromStreamExtractionError(
             data: { guildId: queue.guild.id },
         })
         await giveUp()
-        return
+        return null
     }
 
     // HOSTED_YOUTUBE_ENABLED (decisions/2026-09-27-music-first-positioning.md
@@ -128,7 +128,7 @@ export async function recoverFromStreamExtractionError(
             data: { title: currentTrack.title, guildId: queue.guild.id },
         })
         await giveUp()
-        return
+        return null
     }
 
     let timeoutHandle: NodeJS.Timeout | undefined
@@ -155,7 +155,7 @@ export async function recoverFromStreamExtractionError(
                 data: { title: currentTrack.title, guildId: queue.guild.id },
             })
             await giveUp()
-            return
+            return null
         }
 
         const alternativeTrack = searchResult.tracks.find(
@@ -180,6 +180,7 @@ export async function recoverFromStreamExtractionError(
                     alternativeUrl: alternativeTrack.url,
                 },
             })
+            return alternativeTrack
         } else {
             const allSameTrack = searchResult.tracks.some((track) =>
                 isSameTrack(currentTrack, track),
@@ -191,6 +192,7 @@ export async function recoverFromStreamExtractionError(
                 data: { title: currentTrack.title, guildId: queue.guild.id },
             })
             await giveUp()
+            return null
         }
     } finally {
         if (timeoutHandle !== undefined) {
