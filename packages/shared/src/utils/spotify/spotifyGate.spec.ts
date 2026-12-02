@@ -162,13 +162,17 @@ describe('Spotify gate block', () => {
             set: (key, value, ttl) => redisSet(key, value, ttl),
         }))
         installSpotifyGate('bot')
+        const blockReads = () =>
+            redisGet.mock.calls.filter(
+                ([key]) => key === 'spotify:blockedUntil',
+            ).length
         await fetch(SEARCH)
-        const reads = redisGet.mock.calls.length
+        const reads = blockReads()
 
         redisGet.mockResolvedValue(String(200_000))
         jest.setSystemTime(31_001)
         const res = await fetch(SEARCH)
-        expect(redisGet).toHaveBeenCalledTimes(reads + 1)
+        expect(blockReads()).toBe(reads + 1)
         expect(isGateResponse(res)).toBe(true)
     })
 
@@ -243,6 +247,133 @@ describe('Spotify gate budget', () => {
     })
 })
 
+function json(body: unknown, status = 200) {
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+    })
+}
+
+describe('Spotify gate cache', () => {
+    const stored = new Map<string, string>()
+
+    beforeEach(() => {
+        stored.clear()
+        redisGet.mockImplementation(async (key) => stored.get(key) ?? null)
+        redisSet.mockImplementation(async (key, value) => {
+            stored.set(key, value)
+            return true
+        })
+    })
+
+    it('answers a repeated search from the cache without the network', async () => {
+        network.mockImplementation(async () =>
+            json({
+                tracks: { items: [{ id: 'a', available_markets: ['BR'] }] },
+            }),
+        )
+        const first = await (await fetch(SEARCH)).json()
+        await new Promise((resolve) => setImmediate(resolve))
+        const again = await fetch(
+            'https://api.spotify.com/v1/search?type=track&q=Beauty%20And%20A%20%20Beat',
+        )
+
+        expect(network).toHaveBeenCalledTimes(1)
+        expect(first).toEqual({
+            tracks: { items: [{ id: 'a', available_markets: ['BR'] }] },
+        })
+        expect(await again.json()).toEqual({ tracks: { items: [{ id: 'a' }] } })
+        expect(redisSet).toHaveBeenCalledWith(
+            expect.stringMatching(/^spotify:resp:v1:/),
+            expect.any(String),
+            12 * 60 * 60,
+        )
+    })
+
+    it('serves a cached answer while Spotify is blocked', async () => {
+        network.mockResolvedValueOnce(json({ id: 'artist' }))
+        await fetch(ARTIST)
+        await new Promise((resolve) => setImmediate(resolve))
+        network.mockResolvedValueOnce(tooMany('600'))
+        await fetch(SEARCH)
+        expect(isSpotifyBlocked()).toBe(true)
+
+        const res = await fetch(ARTIST)
+        expect(isGateResponse(res)).toBe(false)
+        expect(await res.json()).toEqual({ id: 'artist' })
+    })
+
+    it('shares one network call between identical requests in flight', async () => {
+        let answer: (r: Response) => void = () => {}
+        network.mockImplementationOnce(
+            () => new Promise<Response>((resolve) => (answer = resolve)),
+        )
+        const a = fetch(SEARCH)
+        const b = fetch(SEARCH)
+        await new Promise((resolve) => setImmediate(resolve))
+        answer(json({ ok: 1 }))
+
+        expect(await (await a).json()).toEqual({ ok: 1 })
+        expect(await (await b).json()).toEqual({ ok: 1 })
+        expect(network).toHaveBeenCalledTimes(1)
+    })
+
+    it('lets waiters go after 5 s and gives the key to the next request', async () => {
+        jest.useFakeTimers({ now: 0 })
+        const answers: ((r: Response) => void)[] = []
+        network.mockImplementation(
+            () => new Promise<Response>((resolve) => answers.push(resolve)),
+        )
+        const leader = fetch(SEARCH)
+        const waiter = fetch(SEARCH)
+        await jest.advanceTimersByTimeAsync(5_000)
+        // The waiter gave up and sent its own request.
+        expect(network).toHaveBeenCalledTimes(2)
+        const next = fetch(SEARCH)
+        const another = fetch(SEARCH)
+        await jest.advanceTimersByTimeAsync(0)
+        // The next one leads a new flight that the one after it shares.
+        expect(network).toHaveBeenCalledTimes(3)
+
+        for (const answer of answers) answer(json({ ok: 1 }))
+        await Promise.all([leader, waiter, next, another])
+        expect(network).toHaveBeenCalledTimes(3)
+    })
+
+    it('never keeps errors, 429s or anything under /v1/me', async () => {
+        network.mockResolvedValueOnce(json({ error: 'x' }, 500))
+        await fetch(SEARCH)
+        network.mockResolvedValueOnce(json({ items: [] }))
+        await fetch('https://api.spotify.com/v1/me/top/artists')
+        network.mockResolvedValueOnce(tooMany('1'))
+        await fetch(SEARCH)
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(network).toHaveBeenCalledTimes(3)
+        expect(redisSet).not.toHaveBeenCalledWith(
+            expect.stringMatching(/^spotify:resp:/),
+            expect.anything(),
+            expect.anything(),
+        )
+    })
+
+    it('counts hits in the hourly summary', async () => {
+        network.mockResolvedValue(json({ ok: 1 }))
+        await fetch(SEARCH)
+        await new Promise((resolve) => setImmediate(resolve))
+        await fetch(SEARCH)
+        logSpotifyUsage()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    total: 1,
+                    cacheHits: 1,
+                    cacheMisses: 1,
+                }),
+            }),
+        )
+    })
+})
+
 describe('logSpotifyUsage', () => {
     it('logs the hour by endpoint with refusals, then starts over', async () => {
         await fetch(SEARCH)
@@ -264,6 +395,9 @@ describe('logSpotifyUsage', () => {
                 },
                 refusedBlocked: 1,
                 refusedBudget: 0,
+                cacheHits: 0,
+                cacheShared: 0,
+                cacheMisses: 5,
             },
         })
 

@@ -1,5 +1,14 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { infoLog, warnLog } from '../general/log'
+import {
+    type CachedSpotifyResponse,
+    cacheEntryOf,
+    deserializeEntry,
+    responseOf,
+    serializeEntry,
+    spotifyCacheKey,
+    spotifyCacheTtlSeconds,
+} from './spotifyResponseCache'
 
 // One gate for every request to api.spotify.com, in the bot and the backend.
 //
@@ -23,6 +32,11 @@ import { infoLog, warnLog } from '../general/log'
 // it already does, and carries GATE_HEADER so it is never mistaken for one.
 // Requests are counted by endpoint and logged once an hour, so the next block
 // can be traced to whoever spent the quota.
+//
+// Catalog reads (search, tracks, albums, artists) are answered first from a
+// short-lived Redis cache shared by every process (spotifyResponseCache), and
+// identical requests in flight at the same time share one network call. A
+// cached answer costs no quota and still works while Spotify is blocked.
 
 export const GATE_HEADER = 'x-lucky-spotify-gate'
 const SPOTIFY_API_HOST = 'api.spotify.com'
@@ -39,6 +53,11 @@ const HYDRATE_RETRY_MS = 30_000
 // A slow Redis must not stall Spotify calls: the block is best effort.
 const HYDRATE_TIMEOUT_MS = 500
 const SUMMARY_INTERVAL_MS = 60 * 60_000
+// A cache read slower than this is a miss: Spotify answers in ~200 ms.
+const CACHE_READ_TIMEOUT_MS = 250
+// Requests waiting on an identical one in flight give up after this and send
+// their own, so one stalled body cannot hold every caller of the same URL.
+const SHARED_WAIT_MS = 5_000
 
 type Priority = 'normal' | 'low'
 type GateReason = 'blocked' | 'budget'
@@ -58,6 +77,8 @@ let hydrationRetryAt = 0
 let recent: number[] = []
 let hourCounts = new Map<string, number>()
 let hourRefused: Record<GateReason, number> = { blocked: 0, budget: 0 }
+let hourCache = { hits: 0, shared: 0, misses: 0 }
+const inFlight = new Map<string, Promise<CachedSpotifyResponse | null>>()
 let unguardedFetch: typeof fetch | undefined
 let summaryTimer: NodeJS.Timeout | undefined
 let redisOverride: (() => Promise<RedisLike>) | undefined
@@ -289,6 +310,35 @@ function spotifyUrlOf(input: Parameters<typeof fetch>[0]): URL | null {
     }
 }
 
+async function readCache(key: string): Promise<CachedSpotifyResponse | null> {
+    let timer: NodeJS.Timeout | undefined
+    try {
+        const timeout = new Promise<null>((resolve) => {
+            timer = setTimeout(() => resolve(null), CACHE_READ_TIMEOUT_MS)
+        })
+        const client = await redis()
+        return deserializeEntry(await Promise.race([client.get(key), timeout]))
+    } catch {
+        return null
+    } finally {
+        clearTimeout(timer)
+    }
+}
+
+async function writeCache(
+    key: string,
+    entry: CachedSpotifyResponse,
+    ttlSeconds: number,
+): Promise<void> {
+    const value = serializeEntry(entry)
+    if (!value) return
+    try {
+        await (await redis()).set(key, value, ttlSeconds)
+    } catch (error) {
+        warnLog({ message: 'Spotify cache: Redis write failed', error })
+    }
+}
+
 async function guardedFetch(
     original: typeof fetch,
     input: Parameters<typeof fetch>[0],
@@ -297,7 +347,70 @@ async function guardedFetch(
     const url = spotifyUrlOf(input)
     if (!url) return original(input, init)
 
-    await awaitSpotifyBlockHydration()
+    // Started now so the cache read and the block read wait side by side.
+    const hydrated = awaitSpotifyBlockHydration()
+    const send = () => gatedFetch(original, url, hydrated, input, init)
+    const key = spotifyCacheKey(url, input, init)
+    if (!key) return send()
+
+    const cached = await readCache(key)
+    if (cached) {
+        hourCache.hits += 1
+        return responseOf(cached)
+    }
+    const pending = inFlight.get(key)
+    if (pending) {
+        const entry = await pending
+        if (entry) {
+            hourCache.shared += 1
+            return responseOf(entry)
+        }
+        // The first answer was not one to keep (an error, a 429): this
+        // request tries on its own. After a 429 the block answers it locally,
+        // so a burst of waiters spends no extra quota.
+        return send()
+    }
+
+    hourCache.misses += 1
+    let settle: (entry: CachedSpotifyResponse | null) => void = () => {}
+    const shared = new Promise<CachedSpotifyResponse | null>((resolve) => {
+        settle = resolve
+    })
+    inFlight.set(key, shared)
+    // Only this flight's own entry is removed: after a give-up, a newer
+    // request for the same key may already lead its own flight.
+    const release = () => {
+        if (inFlight.get(key) === shared) inFlight.delete(key)
+    }
+    const giveUp = setTimeout(() => {
+        settle(null)
+        release()
+    }, SHARED_WAIT_MS)
+    giveUp.unref?.()
+    try {
+        const response = await send()
+        const entry = await cacheEntryOf(response)
+        settle(entry)
+        if (!entry) return response
+        void writeCache(key, entry, spotifyCacheTtlSeconds(url) ?? 0)
+        return responseOf(entry)
+    } catch (error) {
+        settle(null)
+        throw error
+    } finally {
+        clearTimeout(giveUp)
+        release()
+    }
+}
+
+async function gatedFetch(
+    original: typeof fetch,
+    url: URL,
+    hydrated: Promise<void>,
+    input: Parameters<typeof fetch>[0],
+    init?: Parameters<typeof fetch>[1],
+): Promise<Response> {
+    await hydrated
     const now = Date.now()
     if (isSpotifyBlocked(now)) {
         return gateResponse('blocked', spotifyBlockRemainingSeconds(now))
@@ -333,7 +446,8 @@ async function guardedFetch(
 export function logSpotifyUsage(): void {
     const total = [...hourCounts.values()].reduce((sum, n) => sum + n, 0)
     const refused = hourRefused.blocked + hourRefused.budget
-    if (total > 0 || refused > 0) {
+    const served = hourCache.hits + hourCache.shared
+    if (total > 0 || refused > 0 || served > 0) {
         infoLog({
             message: 'Spotify API usage in the last hour',
             data: {
@@ -342,11 +456,15 @@ export function logSpotifyUsage(): void {
                 byEndpoint: topCounts(hourCounts),
                 refusedBlocked: hourRefused.blocked,
                 refusedBudget: hourRefused.budget,
+                cacheHits: hourCache.hits,
+                cacheShared: hourCache.shared,
+                cacheMisses: hourCache.misses,
             },
         })
     }
     hourCounts = new Map()
     hourRefused = { blocked: 0, budget: 0 }
+    hourCache = { hits: 0, shared: 0, misses: 0 }
 }
 
 /**
@@ -386,5 +504,7 @@ export function resetSpotifyGateForTests(
     recent = []
     hourCounts = new Map()
     hourRefused = { blocked: 0, budget: 0 }
+    hourCache = { hits: 0, shared: 0, misses: 0 }
+    inFlight.clear()
     redisOverride = redisForTests
 }
