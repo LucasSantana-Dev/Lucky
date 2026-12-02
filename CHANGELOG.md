@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.97.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.96.0...v2.97.0) (2026-12-02)
+
+
+### Features
+
+* **autoplay:** top up similar songs from the Deezer artist radio ([#3518](https://github.com/LucasSantana-Dev/Lucky/issues/3518)) ([c8ee727](https://github.com/LucasSantana-Dev/Lucky/commit/c8ee727604824fd96156b29fc56f54afdb88c334))
+* **player:** like or dislike the playing song from the dashboard ([#3514](https://github.com/LucasSantana-Dev/Lucky/issues/3514)) ([7e6626b](https://github.com/LucasSantana-Dev/Lucky/commit/7e6626b7f4baed868eaa081979db034b16965f27))
+* **player:** song DNA line from Genius behind SONG_DNA flag ([#3512](https://github.com/LucasSantana-Dev/Lucky/issues/3512)) ([d4fe868](https://github.com/LucasSantana-Dev/Lucky/commit/d4fe86893c0d5e558911af4378828d702da850ca))
+* **spotify:** cache catalog answers in Redis and share identical requests ([#3517](https://github.com/LucasSantana-Dev/Lucky/issues/3517)) ([38ae240](https://github.com/LucasSantana-Dev/Lucky/commit/38ae2408a464cc7015344bae42033a20ba173960))
+
+
+### Bug Fixes
+
+* **autoplay:** cap one artist at 70% of the recent window ([#3510](https://github.com/LucasSantana-Dev/Lucky/issues/3510)) ([f27a2cc](https://github.com/LucasSantana-Dev/Lucky/commit/f27a2cc1e3ce353276adab46dd9263fccc25be21))
+* **autoplay:** keep only the Last.fm hit by the named artist ([#3515](https://github.com/LucasSantana-Dev/Lucky/issues/3515)) ([8605512](https://github.com/LucasSantana-Dev/Lucky/commit/86055123b0d27b394820bdd58662d3f9c749202e))
+* **autoplay:** skip live and acoustic takes unless the seed is one ([#3513](https://github.com/LucasSantana-Dev/Lucky/issues/3513)) ([b5354b5](https://github.com/LucasSantana-Dev/Lucky/commit/b5354b5f3fe9ba3c095b646c8492b327c4a7e1a3))
+* **autoplay:** spend at most 3 Spotify searches per refill ([#3516](https://github.com/LucasSantana-Dev/Lucky/issues/3516)) ([fb73318](https://github.com/LucasSantana-Dev/Lucky/commit/fb7331894188a35a2877ad1ae8da7cf2819535a2))
+
 ## [2.96.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.95.0...v2.96.0) (2026-12-01)
 
 
