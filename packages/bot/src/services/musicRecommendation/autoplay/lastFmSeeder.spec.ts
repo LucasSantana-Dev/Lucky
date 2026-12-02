@@ -64,6 +64,8 @@ jest.mock('./artistTagCache', () => ({
 jest.mock('../../../utils/music/searchQueryCleaner', () => ({
     cleanSearchQuery: (...args: unknown[]) => cleanSearchQueryMock(...args),
     cleanTitle: (...args: unknown[]) => cleanTitleMock(...args),
+    cleanAuthor: jest.requireActual('../../../utils/music/searchQueryCleaner')
+        .cleanAuthor,
 }))
 
 jest.mock('./candidateScorer', () => ({
@@ -78,6 +80,18 @@ jest.mock('./candidateCollector', () => ({
     upsertScoredCandidate: (...args: unknown[]) =>
         upsertScoredCandidateMock(...args),
 }))
+
+// Most tests here are about scoring, so their hits keep every search result;
+// the artist match has its own tests and is switched on where it matters.
+let matchHitsByArtist = false
+jest.mock('./lastFmHits', () => {
+    const actual = jest.requireActual('./lastFmHits')
+    return {
+        ...actual,
+        hitsByArtist: (tracks: unknown[], artist: string) =>
+            matchHitsByArtist ? actual.hitsByArtist(tracks, artist) : tracks,
+    }
+})
 
 jest.mock('./scoringUtils', () => ({
     normalizeTrackKey: (...args: unknown[]) => normalizeTrackKeyMock(...args),
@@ -94,6 +108,7 @@ import {
 // Every test starts with a clean rolling window and warn cooldown so a streak
 // or a warn from one test cannot bleed into another's assertions.
 beforeEach(() => {
+    matchHitsByArtist = false
     resetSpotifySearchTracking()
     isSpotifyBlockedMock.mockReturnValue(false)
 })
@@ -415,6 +430,49 @@ describe('Spotify 429 block and per-replenish cap (#2972)', () => {
             await collectLastFmCandidates(ctx, createUser(), new Map())
 
             expect(engines(queue)).not.toContain(QueryType.SPOTIFY_SEARCH)
+        })
+
+        it('keeps only the hit by the Last.fm artist, not re-uploads and edits', async () => {
+            matchHitsByArtist = true
+            consumeLastFmSeedSliceMock.mockResolvedValue([
+                { title: 'eu posso ser deus', artist: 'Link do Zap' },
+            ])
+            calculateRecommendationScoreMock.mockReturnValue({
+                score: 0.5,
+                signals: [],
+            })
+            shouldIncludeCandidateMock.mockReturnValue(true)
+            const chipmunk = createTrack(
+                'Alvin e os Esquilos cantam Link do Zap - eu posso ser deus',
+                'MrAlvineosesquilos',
+                'https://youtube.com/a',
+            )
+            const spedUp = createTrack(
+                'eu posso ser deus (speed up)',
+                'hospedeiro',
+                'https://youtube.com/b',
+            )
+            const real = createTrack(
+                'eu posso ser deus',
+                'Link do Zap - Topic',
+                'https://youtube.com/c',
+            )
+            const other = createTrack(
+                'o samba morreu',
+                'Link do Zap',
+                'https://youtube.com/d',
+            )
+            const queue = createQueue({
+                tracks: [chipmunk, spedUp, real, other],
+            })
+            const ctx = createAutoplayContext({ queue })
+
+            await collectLastFmCandidates(ctx, createUser(), new Map())
+
+            const upserted = upsertScoredCandidateMock.mock.calls.map(
+                (call) => (call[1] as Track).url,
+            )
+            expect(upserted).toEqual(['https://youtube.com/c'])
         })
 
         it('makes no Spotify search while blocked', async () => {

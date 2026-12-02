@@ -37,6 +37,7 @@ import {
 } from '../../../functions/music/commands/play/handlers/resolveProvider'
 import type { ScoredTrack } from './diversitySelector'
 import type { AutoplayAuditCollector } from './autoplayAudit'
+import { hitsByArtist, withoutAutoplayEchoes } from './lastFmHits'
 
 const LASTFM_SCORE_BOOST = 0.2
 const LOVED_SEED_EXTRA_BOOST = 0.1
@@ -147,6 +148,7 @@ export async function collectLastFmCandidates(
         )
     }
 
+    seedSlice = withoutAutoplayEchoes(seedSlice, ctx.persistentHistory)
     if (seedSlice.length === 0) return
 
     const getArtistTags =
@@ -185,7 +187,7 @@ export async function collectLastFmCandidates(
             requestedBy,
             spotifyBudget,
         )
-        for (const track of tracks) {
+        for (const track of hitsByArtist(tracks, seed.artist)) {
             if (
                 !shouldIncludeCandidate(
                     track,
@@ -257,7 +259,7 @@ export async function collectLastFmCandidates(
                 requestedBy,
                 spotifyBudget,
             )
-            for (const track of tracks) {
+            for (const track of hitsByArtist(tracks, s.artist)) {
                 if (
                     !shouldIncludeCandidate(
                         track,
@@ -341,7 +343,7 @@ export async function collectLastFmCandidates(
                     requestedBy,
                     spotifyBudget,
                 )
-                for (const track of found) {
+                for (const track of hitsByArtist(found, t.artist)) {
                     if (
                         !shouldIncludeCandidate(
                             track,
