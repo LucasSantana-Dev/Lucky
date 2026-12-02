@@ -1,4 +1,8 @@
-jest.mock('@lucky/shared/utils', () => ({ debugLog: jest.fn() }))
+const errorLog = jest.fn()
+jest.mock('@lucky/shared/utils', () => ({
+    debugLog: jest.fn(),
+    errorLog: (...args: unknown[]) => errorLog(...args),
+}))
 
 const findGuildSettings = jest.fn()
 jest.mock('@lucky/shared/services', () => ({
@@ -134,6 +138,12 @@ describe('transitionFade', () => {
 
         expect(findGuildSettings).toHaveBeenCalledTimes(2)
         expect(isTransitionFadeEnabled(other)).toBe(false)
+        expect(errorLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'transition fade setting read failed',
+                data: { guildId: other },
+            }),
+        )
     })
 
     it('reads each guild setting only once at a time', () => {

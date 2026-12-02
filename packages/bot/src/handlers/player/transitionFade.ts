@@ -1,5 +1,5 @@
 import type { GuildQueue } from 'discord-player'
-import { debugLog } from '@lucky/shared/utils'
+import { debugLog, errorLog } from '@lucky/shared/utils'
 import { guildSettingsService } from '@lucky/shared/services'
 
 /**
@@ -53,7 +53,12 @@ async function loadPreference(guildId: string): Promise<void> {
         if (!preferences.has(guildId))
             preferences.set(guildId, settings?.transitionFade ?? true)
     } catch (error) {
-        debugLog({ message: 'transition fade setting read failed', error })
+        // The next track retries, so an outage shows up once per track start.
+        errorLog({
+            message: 'transition fade setting read failed',
+            error,
+            data: { guildId },
+        })
     } finally {
         loading.delete(guildId)
     }
