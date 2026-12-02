@@ -52,9 +52,11 @@ jest.mock('discord-player-youtubei', () => ({
 
 import { registerExtractorsInOrder } from './playerFactory'
 
-function makeMockPlayer() {
+import { EventEmitter } from 'node:events'
+
+function makeMockPlayer(extractors = new EventEmitter()) {
     return {
-        extractors: { register: registerMock },
+        extractors: Object.assign(extractors, { register: registerMock }),
     } as never
 }
 
@@ -119,5 +121,26 @@ describe('registerExtractorsInOrder: HOSTED_YOUTUBE_ENABLED', () => {
 
         const registeredCtors = registerMock.mock.calls.map((call) => call[0])
         expect(registeredCtors).toContain(FakeYoutubeExtractor)
+    })
+
+    it('logs the swallowed activate() error when registration returns null', async () => {
+        delete process.env.HOSTED_YOUTUBE_ENABLED
+        const extractors = new EventEmitter()
+        const cause = new Error('fetch failed: HeadersOverflowError')
+        registerMock.mockImplementation(async (ctor: unknown) => {
+            if (ctor !== FakeYoutubeExtractor) return true
+            extractors.emit('error', extractors, {}, cause)
+            return null
+        })
+
+        await registerExtractorsInOrder(makeMockPlayer(extractors))
+
+        expect(warnLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: expect.stringContaining('returned null'),
+                error: cause,
+            }),
+        )
+        expect(extractors.listenerCount('error')).toBe(0)
     })
 })

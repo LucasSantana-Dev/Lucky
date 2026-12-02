@@ -30,7 +30,11 @@ jest.mock('@discord-player/extractor', () => ({
 jest.mock('discord-player-youtubei', () => ({ YoutubeExtractor: class {} }))
 jest.mock('discord-player', () => ({
     Player: class {
-        extractors = { register: jest.fn(async () => true) }
+        extractors = {
+            register: jest.fn(async () => true),
+            on: jest.fn(),
+            off: jest.fn(),
+        }
         constructor() {
             if (mockPlayerThrows) throw mockPlayerThrows
             order.push('Player')

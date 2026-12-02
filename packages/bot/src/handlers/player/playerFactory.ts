@@ -209,10 +209,26 @@ const loadYoutubeExtractor = async (player: Player): Promise<void> => {
                 return
             }
 
-            const registered = await player.extractors.register(
-                YoutubeExtractor,
-                { createStream: createResilientStream },
-            )
+            // register() swallows activate() errors (emits 'error', returns
+            // null), so capture the cause to log it instead of a bare null.
+            let activateError: unknown
+            const onActivateError = (
+                _ctx: unknown,
+                _extractor: unknown,
+                error: unknown,
+            ): void => {
+                activateError = error
+            }
+            player.extractors.on('error', onActivateError)
+            let registered
+            try {
+                registered = await player.extractors.register(
+                    YoutubeExtractor,
+                    { createStream: createResilientStream },
+                )
+            } finally {
+                player.extractors.off('error', onActivateError)
+            }
 
             if (registered) {
                 setExtractorDegraded('youtube', false)
@@ -225,6 +241,7 @@ const loadYoutubeExtractor = async (player: Player): Promise<void> => {
 
             warnLog({
                 message: `YoutubeExtractor registration returned null (attempt ${attempt}/${YOUTUBE_REGISTER_ATTEMPTS})`,
+                error: activateError,
             })
         } catch (error) {
             warnLog({
