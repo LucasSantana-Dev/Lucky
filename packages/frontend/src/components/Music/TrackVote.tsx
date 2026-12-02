@@ -21,7 +21,7 @@ function readArtist(data: Record<string, unknown> | undefined): string | null {
  * the thumbs on the Discord panel: autoplay reads them when this person
  * queues music or is in the call.
  */
-export function useTrackVote(guildId: string, trackId: string) {
+function useTrackVote(guildId: string, trackId: string) {
     const { t } = useTranslation()
     const [vote, setVote] = useState<Vote | null>(null)
     const [saving, setSaving] = useState(false)
