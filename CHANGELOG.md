@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.97.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.97.0...v2.97.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **bot:** raise node header limit so the youtube extractor activates ([#3508](https://github.com/LucasSantana-Dev/Lucky/issues/3508)) ([3c9ab83](https://github.com/LucasSantana-Dev/Lucky/commit/3c9ab835affd78aa8ce3a790f2f441ed76750c67))
+* **player:** recover a requested song whose stream dies at start ([#3519](https://github.com/LucasSantana-Dev/Lucky/issues/3519)) ([008f96c](https://github.com/LucasSantana-Dev/Lucky/commit/008f96c316cf7743ab9a30f0de7b5b8c73135964))
+
 ## [2.97.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.96.0...v2.97.0) (2026-12-02)
 
 
