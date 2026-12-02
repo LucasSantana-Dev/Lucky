@@ -4,32 +4,22 @@ import { primaryArtistKey } from '../../../utils/music/trackNormalization'
 import { cleanAuthor } from '../../../utils/music/searchQueryCleaner'
 import { normalizeTrackKey } from './scoringUtils'
 
+function artistKey(name: string | undefined): string {
+    return primaryArtistKey(cleanAuthor(name ?? ''))
+}
+
 /**
  * Text searches for a Last.fm song (profile, loved, similar, genre tag) return
  * lyric re-uploads, sped-up and chipmunk edits, fan remixes and other songs
  * by unrelated channels next to the real track. With Spotify blocked the
  * YouTube arm answers, and every one of those hits used to become a
- * candidate ("Alvin e os Esquilos cantam Link do Zap", 2026-12-01). Keep the
- * first hit credited to the artist Last.fm named, like the seed-similar spine
- * does since #3042.
+ * candidate ("Alvin e os Esquilos cantam Link do Zap", 2026-12-01). Only a
+ * hit credited to the artist Last.fm named counts, like the seed-similar
+ * spine does since #3042.
  */
-export const LASTFM_HITS_PER_SEARCH = 1
-
-function artistKey(name: string | undefined): string {
-    return primaryArtistKey(cleanAuthor(name ?? ''))
-}
-
 export function isByArtist(track: Track, artist: string): boolean {
     const expected = artistKey(artist)
     return expected !== '' && artistKey(track.author) === expected
-}
-
-export function hitsByArtist(
-    tracks: readonly Track[],
-    artist: string,
-    limit = LASTFM_HITS_PER_SEARCH,
-): Track[] {
-    return tracks.filter((track) => isByArtist(track, artist)).slice(0, limit)
 }
 
 /**

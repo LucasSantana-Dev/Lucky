@@ -37,7 +37,7 @@ import {
 } from '../../../functions/music/commands/play/handlers/resolveProvider'
 import type { ScoredTrack } from './diversitySelector'
 import type { AutoplayAuditCollector } from './autoplayAudit'
-import { hitsByArtist, withoutAutoplayEchoes } from './lastFmHits'
+import { isByArtist, withoutAutoplayEchoes } from './lastFmHits'
 
 const LASTFM_SCORE_BOOST = 0.2
 const LOVED_SEED_EXTRA_BOOST = 0.1
@@ -186,8 +186,9 @@ export async function collectLastFmCandidates(
             query,
             requestedBy,
             spotifyBudget,
+            (t) => isByArtist(t, seed.artist),
         )
-        for (const track of hitsByArtist(tracks, seed.artist)) {
+        for (const track of tracks) {
             if (
                 !shouldIncludeCandidate(
                     track,
@@ -245,6 +246,9 @@ export async function collectLastFmCandidates(
                 },
                 auditCollector,
             )
+            // One song per Last.fm entry: stop at the first hit that
+            // survives, a vetoed one leaves room for the next upload.
+            if (!rec.veto) break
         }
 
         const similar = await getSimilarTracks(
@@ -258,8 +262,9 @@ export async function collectLastFmCandidates(
                 query,
                 requestedBy,
                 spotifyBudget,
+                (t) => isByArtist(t, s.artist),
             )
-            for (const track of hitsByArtist(tracks, s.artist)) {
+            for (const track of tracks) {
                 if (
                     !shouldIncludeCandidate(
                         track,
@@ -321,6 +326,9 @@ export async function collectLastFmCandidates(
                     },
                     auditCollector,
                 )
+                // One song per Last.fm entry: stop at the first hit that
+                // survives, a vetoed one leaves room for the next upload.
+                if (!rec.veto) break
             }
             if (candidates.size >= AUTOPLAY_BUFFER_SIZE) break
         }
@@ -342,8 +350,9 @@ export async function collectLastFmCandidates(
                     tagQuery,
                     requestedBy,
                     spotifyBudget,
+                    (hit) => isByArtist(hit, t.artist),
                 )
-                for (const track of hitsByArtist(found, t.artist)) {
+                for (const track of found) {
                     if (
                         !shouldIncludeCandidate(
                             track,
@@ -400,6 +409,9 @@ export async function collectLastFmCandidates(
                         },
                         auditCollector,
                     )
+                    // One song per Last.fm entry: stop at the first hit that
+                    // survives, a vetoed one leaves room for the next upload.
+                    if (!rec.veto) break
                 }
                 if (candidates.size >= 3) break
             }
@@ -449,6 +461,9 @@ export async function searchLastFmQuery(
     query: string,
     requestedBy: User | null,
     spotifyBudget?: SpotifySearchBudget,
+    // Hits that fail this do not count: with none left the next engine runs,
+    // so a YouTube page of re-uploads does not end the search (#3515).
+    accept?: (track: Track) => boolean,
 ): Promise<Track[]> {
     // HOSTED_YOUTUBE_ENABLED (decisions/2026-09-27-music-first-positioning.md
     // point 3): no extractor is registered to serve YOUTUBE_SEARCH when
@@ -474,8 +489,9 @@ export async function searchLastFmQuery(
             const tracks = result.tracks
                 .filter(
                     (t) =>
-                        !t.durationMS ||
-                        t.durationMS <= MAX_AUTOPLAY_DURATION_MS,
+                        (!t.durationMS ||
+                            t.durationMS <= MAX_AUTOPLAY_DURATION_MS) &&
+                        (!accept || accept(t)),
                 )
                 .slice(0, SEARCH_RESULTS_LIMIT)
             if (tracks.length > 0) return tracks

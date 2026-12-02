@@ -1,6 +1,6 @@
 import type { Track } from 'discord-player'
 import type { TrackHistoryEntry } from '@lucky/shared/services'
-import { hitsByArtist, isByArtist, withoutAutoplayEchoes } from './lastFmHits'
+import { isByArtist, withoutAutoplayEchoes } from './lastFmHits'
 
 function track(title: string, author: string): Track {
     return { title, author, url: `u:${title}:${author}` } as unknown as Track
@@ -49,24 +49,6 @@ describe('isByArtist', () => {
 
     it('refuses everything when the expected artist is blank', () => {
         expect(isByArtist(track('x', ''), '')).toBe(false)
-    })
-})
-
-describe('hitsByArtist', () => {
-    it('keeps the first hit by the artist only', () => {
-        const hits = hitsByArtist(
-            [
-                track('Song (sped up)', 'random edits'),
-                track('Song', 'Band'),
-                track('Other', 'Band'),
-            ],
-            'Band',
-        )
-        expect(hits.map((t) => t.title)).toEqual(['Song'])
-    })
-
-    it('returns nothing when no hit is by the artist', () => {
-        expect(hitsByArtist([track('Song', 'fan')], 'Band')).toEqual([])
     })
 })
 
