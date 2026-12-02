@@ -281,6 +281,9 @@ model GuildSettings {
   voteSkipThreshold  Int?    @default(50) // percent of listeners required
   // 24/7 mode (/247): stay in the voice channel when the queue ends or empties
   stayConnected      Boolean @default(false)
+  // Smooth transitions: fade in at a track's start and out over its last
+  // seconds. On for every server; /effects fade turns it off per server.
+  transitionFade     Boolean @default(true)
 
   // Birthday announcement channel — if null, the scheduler skips the guild.
   birthdayChannelId String?

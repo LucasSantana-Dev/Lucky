@@ -37,6 +37,8 @@ export interface GuildSettings {
     voteSkipThreshold?: number
     /** 24/7 mode: stay in the voice channel when the queue ends or empties. */
     stayConnected?: boolean
+    /** Fade in at a track's start and out over its last seconds. */
+    transitionFade?: boolean
     supportCategoryId?: string
     supportAgentRoleId?: string
     createdAt: Date
@@ -90,6 +92,7 @@ export const GUILD_SETTINGS_EDITABLE_FIELDS = [
     'idleTimeoutMinutes',
     'voteSkipThreshold',
     'stayConnected',
+    'transitionFade',
 ] as const satisfies readonly (keyof GuildSettingsPatch)[]
 
 /**
@@ -125,6 +128,7 @@ export class GuildSettingsService {
             idleTimeoutMinutes: 0,
             voteSkipThreshold: 50,
             stayConnected: false,
+            transitionFade: true,
             createdAt: new Date(),
             updatedAt: new Date(),
         }
@@ -151,6 +155,7 @@ export class GuildSettingsService {
         idleTimeoutMinutes: number | null
         voteSkipThreshold: number | null
         stayConnected?: boolean | null
+        transitionFade?: boolean | null
         supportCategoryId: string | null
         supportAgentRoleId: string | null
         createdAt: Date
@@ -177,6 +182,7 @@ export class GuildSettingsService {
             idleTimeoutMinutes: row.idleTimeoutMinutes ?? 0,
             voteSkipThreshold: row.voteSkipThreshold ?? 50,
             stayConnected: row.stayConnected ?? false,
+            transitionFade: row.transitionFade ?? true,
             supportCategoryId: row.supportCategoryId ?? undefined,
             supportAgentRoleId: row.supportAgentRoleId ?? undefined,
             createdAt: row.createdAt,
@@ -200,14 +206,23 @@ export class GuildSettingsService {
         return data
     }
 
+    /**
+     * Like {@link getGuildSettings}, but a database error throws instead of
+     * returning null, so a caller that caches can tell "no row" (defaults)
+     * from "could not read".
+     */
+    async findGuildSettings(guildId: string): Promise<GuildSettings | null> {
+        const prisma = getPrismaClient()
+        const row = await prisma.guildSettings.findUnique({
+            where: { guildId },
+        })
+        return row ? this.rowToSettings(row) : null
+    }
+
     /** Retrieves guild settings from Postgres (source of truth). */
     async getGuildSettings(guildId: string): Promise<GuildSettings | null> {
         try {
-            const prisma = getPrismaClient()
-            const row = await prisma.guildSettings.findUnique({
-                where: { guildId },
-            })
-            return row ? this.rowToSettings(row) : null
+            return await this.findGuildSettings(guildId)
         } catch (error) {
             errorLog({ message: 'Failed to get guild settings', error })
             return null
