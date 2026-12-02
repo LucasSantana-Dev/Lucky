@@ -419,6 +419,11 @@ describe('collectSeedSimilarCandidates', () => {
         expect(getDeezerArtistRadioMock).toHaveBeenCalledWith('Matuê')
         const queries = searchLastFmQueryMock.mock.calls.map((c) => c[1])
         expect(queries).toEqual(['Sim SimA', 'Paypal Teto'])
+        // The Deezer pick never spends the refill's Spotify searches.
+        expect(searchLastFmQueryMock.mock.calls[1][3]).toEqual({ remaining: 0 })
+        expect(searchLastFmQueryMock.mock.calls[0][3]).toBe(
+            ctx.spotifySearchBudget,
+        )
     })
 
     it('leaves Deezer alone when Last.fm already has 5 similars', async () => {
@@ -479,7 +484,12 @@ describe('fetchDeezerSimilar', () => {
             'Charli xcx',
         )
         expect(picks).toEqual([
-            { artist: 'Kim Petras', title: 'Coconuts', match: 0.5 },
+            {
+                artist: 'Kim Petras',
+                title: 'Coconuts',
+                match: 0.5,
+                fromDeezer: true,
+            },
         ])
     })
 })

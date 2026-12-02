@@ -28,7 +28,7 @@ afterAll(() => {
 })
 
 describe('findDeezerArtistId', () => {
-    it('takes only an exact name match, folding case and accents', async () => {
+    it('takes only an exact name match, folding case, not accents', async () => {
         fetchMock.mockResolvedValueOnce(
             json({
                 data: [
@@ -38,6 +38,13 @@ describe('findDeezerArtistId', () => {
             }),
         )
         expect(await findDeezerArtistId('Teto')).toBe(2)
+    })
+
+    it('matches composed and decomposed spellings of the same name', async () => {
+        fetchMock.mockResolvedValueOnce(
+            json({ data: [{ id: 3, name: 'Matue\u0302' }] }),
+        )
+        expect(await findDeezerArtistId('Matuê')).toBe(3)
     })
 
     it('remembers the answer, including "no such artist"', async () => {
@@ -68,8 +75,18 @@ describe('getDeezerArtistRadio', () => {
             { artist: 'Matuê', title: '333', durationSec: 200 },
         ])
         expect(String(fetchMock.mock.calls[1][0])).toContain(
-            '/artist/7/radio?limit=25',
+            '/artist/7/radio?limit=50',
         )
+    })
+
+    it('keeps an empty radio and serves any limit from one answer', async () => {
+        fetchMock
+            .mockResolvedValueOnce(json({ data: [{ id: 5, name: 'Quiet' }] }))
+            .mockResolvedValueOnce(json({ data: [] }))
+        expect(await getDeezerArtistRadio('Quiet')).toEqual([])
+        expect(await getDeezerArtistRadio('Quiet', 50)).toEqual([])
+        expect(await getDeezerArtistRadio('Quiet', -3)).toEqual([])
+        expect(fetchMock).toHaveBeenCalledTimes(2)
     })
 
     it('pauses every call after a quota error', async () => {

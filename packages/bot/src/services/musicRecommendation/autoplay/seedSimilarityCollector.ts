@@ -32,7 +32,14 @@ const SEED_SIMILAR_TIMEOUT_MS = 2000
 const SIMILAR_CACHE_TTL_MS = 60 * 60 * 1000
 const SIMILAR_CACHE_MAX = 200
 
-type SimilarTrack = { artist: string; title: string; match: number }
+type SimilarTrack = {
+    artist: string
+    title: string
+    match: number
+    // Deezer picks exist because Spotify or Last.fm fell short: they are
+    // resolved without spending the refill's Spotify searches.
+    fromDeezer?: true
+}
 
 // Below this many Last.fm suggestions the spine tops up from Deezer's artist
 // radio, so a Last.fm outage, a 403 or an artist Last.fm barely knows still
@@ -43,6 +50,11 @@ const MIN_SIMILAR_BEFORE_DEEZER = 5
 const DEEZER_MATCH = 0.5
 // The radio mixes in the seed artist's own songs; a couple is enough.
 const MAX_DEEZER_SAME_ARTIST = 2
+// An empty budget: searchLastFmQuery then skips Spotify and goes to YouTube.
+// Frozen: claimSpotifySearch never decrements a budget at 0.
+const NO_SPOTIFY_SEARCHES = Object.freeze({ remaining: 0 }) as {
+    remaining: number
+}
 
 // Per-seed-track cache of Last.fm similar lookups. Keyed by artist::title so a
 // repeated seed (deep-dive, loop) reuses the result for ~1h instead of hitting
@@ -137,6 +149,7 @@ async function deezerPicks(
             artist: track.artist,
             title: track.title,
             match: DEEZER_MATCH,
+            fromDeezer: true,
         })
         if (picks.length >= MAX_SEED_SIMILAR) break
     }
@@ -237,7 +250,7 @@ export async function collectSeedSimilarCandidates(
             ctx.queue,
             query,
             requestedBy,
-            spotifySearchBudgetFor(ctx),
+            s.fromDeezer ? NO_SPOTIFY_SEARCHES : spotifySearchBudgetFor(ctx),
         )
         // Last.fm returns `match` on a 0..1 scale. Weight by it but keep
         // seed-similar competitive — the weight is clamped to [0.5, 1.0]

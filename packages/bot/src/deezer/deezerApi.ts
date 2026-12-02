@@ -16,6 +16,7 @@ const QUOTA_PAUSE_MS = 30_000
 const ARTIST_CACHE_TTL_MS = 24 * 60 * 60_000
 const RADIO_CACHE_TTL_MS = 60 * 60_000
 const CACHE_MAX = 500
+const RADIO_MAX = 50
 const QUOTA_ERROR_CODE = 4
 
 export interface DeezerTrack {
@@ -135,18 +136,21 @@ export async function getDeezerArtistRadio(
     artistName: string,
     limit = 25,
 ): Promise<DeezerTrack[]> {
+    const wanted = Math.min(Math.max(Math.trunc(limit) || 0, 0), RADIO_MAX)
+    if (wanted === 0) return []
     const id = await findDeezerArtistId(artistName)
     if (id === null) return []
     const cached = recall(radios, id)
-    if (cached) return cached.slice(0, limit)
+    if (cached) return cached.slice(0, wanted)
 
+    // Always the full radio, so one cached answer serves any limit.
     const body = await deezerGet<{
         data?: {
             title?: string
             duration?: number
             artist?: { name?: string }
         }[]
-    }>(`/artist/${id}/radio?limit=${Math.min(Math.max(limit, 1), 50)}`)
+    }>(`/artist/${id}/radio?limit=${RADIO_MAX}`)
     if (!body) return []
     const tracks = (body.data ?? []).flatMap((t) =>
         t.title && t.artist?.name
@@ -159,10 +163,10 @@ export async function getDeezerArtistRadio(
               ]
             : [],
     )
-    if (tracks.length > 0) {
-        remember(radios, id, tracks, RADIO_CACHE_TTL_MS)
-    }
-    return tracks.slice(0, limit)
+    // An empty radio is an answer too: kept, so the next refill does not ask
+    // again. Failures (null above) are not kept.
+    remember(radios, id, tracks, RADIO_CACHE_TTL_MS)
+    return tracks.slice(0, wanted)
 }
 
 /** Test seam: forget caches and any quota pause. */
