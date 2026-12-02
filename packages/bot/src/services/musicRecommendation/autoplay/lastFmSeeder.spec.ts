@@ -402,7 +402,7 @@ describe('Spotify 429 block and per-replenish cap (#2972)', () => {
             expect(spotifyCalls).toHaveLength(
                 MAX_SPOTIFY_SEARCHES_PER_REPLENISH,
             )
-            expect(MAX_SPOTIFY_SEARCHES_PER_REPLENISH).toBe(5)
+            expect(MAX_SPOTIFY_SEARCHES_PER_REPLENISH).toBe(3)
         })
 
         it('shares the budget already spent on the context', async () => {

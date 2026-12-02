@@ -5,7 +5,10 @@ import { isSpotifyBlocked } from '../../../handlers/player/spotifyApiFailureLog'
 // to ~20 searches and each one counts against a development-mode quota that
 // a single 429 can lock for hours (#2971, #2972). Kept out of lastFmSeeder so
 // candidateCollector can claim from it without an import cycle.
-export const MAX_SPOTIFY_SEARCHES_PER_REPLENISH = 5
+// 5 per pass ran the quota out on 2026-12-01 (QUOTA_EXCEEDED, ~20 h block):
+// two guilds made 111 passes in 3 h, up to ~185 searches an hour. The other
+// arms only keep hits by the named artist (#3515), so 3 is enough.
+export const MAX_SPOTIFY_SEARCHES_PER_REPLENISH = 3
 
 export function spotifySearchBudgetFor(ctx: {
     spotifySearchBudget?: SpotifySearchBudget
