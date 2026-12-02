@@ -79,7 +79,7 @@ test.describe('Music page: rating the song that plays', () => {
         await like.click()
 
         await expect(like).toHaveAttribute('aria-pressed', 'true')
-        expect(puts[0]).toEqual({ vote: 'like' })
+        await expect.poll(() => puts[0]).toEqual({ vote: 'like' })
         const moreOf = page.getByRole('button', {
             name: 'More of Julia Jacklin',
         })

@@ -10,11 +10,11 @@ jest.mock('../../services/musicManagement/queueResolver', () => ({
 }))
 jest.mock('../../services/musicRecommendation/feedbackService', () => ({
     recommendationFeedbackService: {
-        // Same shape as the real key, enough to tell tracks apart.
+        // The real key, so the test checks what the scorer looks up.
         buildTrackKey: (title: string, author: string) =>
-            `${title.toLowerCase().replaceAll(/[^a-z0-9]/g, '')}::${author
-                .toLowerCase()
-                .replaceAll(/[^a-z0-9]/g, '')}`,
+            jest
+                .requireActual('../../utils/music/trackNormalization')
+                .normalizeTrackKey(title, author),
         setFeedback: (...a: unknown[]) => setFeedbackMock(...a),
         getFeedback: (...a: unknown[]) => getFeedbackMock(...a),
         clearTrackFeedback: (...a: unknown[]) => clearTrackFeedbackMock(...a),
@@ -120,7 +120,7 @@ describe('handleTrackVote', () => {
             'g-1',
             'u-1',
             'luk',
-            'motionsickness::phoebebridgersmaggierogers',
+            'motionsickness::phoebebridgers',
             'like',
         )
         expect(setArtistFeedbackMock).not.toHaveBeenCalled()

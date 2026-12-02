@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 const mockGetVote = vi.fn()
@@ -111,9 +111,14 @@ describe('TrackVote', () => {
     })
 
     test('a refused vote goes back to what it was', async () => {
+        mockGetVote.mockImplementation(() =>
+            answer({ vote: 'dislike', artist: 'Julia Jacklin' }),
+        )
         mockSetVote.mockImplementation(() => answer({}, false))
         render(<TrackVote guildId='g-1' trackId='t-1' />)
-        await waitFor(() => expect(mockGetVote).toHaveBeenCalled())
+        await waitFor(() =>
+            expect(dislikeButton()).toHaveAttribute('aria-pressed', 'true'),
+        )
 
         await userEvent.click(likeButton())
 
@@ -123,6 +128,7 @@ describe('TrackVote', () => {
             ),
         )
         expect(likeButton()).toHaveAttribute('aria-pressed', 'false')
+        expect(dislikeButton()).toHaveAttribute('aria-pressed', 'true')
     })
 
     test('a new track starts with its own vote', async () => {
@@ -146,6 +152,8 @@ describe('TrackVote', () => {
         mockGetVote.mockImplementation(() => Promise.reject(new Error('down')))
         render(<TrackVote guildId='g-1' trackId='t-1' />)
         await waitFor(() => expect(mockGetVote).toHaveBeenCalled())
+        // Let the rejected read settle before checking what it left.
+        await act(async () => {})
 
         expect(likeButton()).not.toBeDisabled()
         expect(dislikeButton()).toHaveAttribute('aria-pressed', 'false')

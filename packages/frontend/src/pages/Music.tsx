@@ -359,10 +359,10 @@ function NowPlayingHero({
                                 <p className='type-meta text-lucky-text-tertiary uppercase tracking-wide font-semibold'>
                                     {t('music.nowPlaying')}
                                 </p>
-                                {guildId && currentTrack.id ? (
+                                {guildId && state.currentTrack?.id ? (
                                     <TrackVote
                                         guildId={guildId}
-                                        trackId={currentTrack.id}
+                                        trackId={state.currentTrack.id}
                                     />
                                 ) : null}
                             </div>
