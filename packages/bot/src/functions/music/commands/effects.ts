@@ -20,6 +20,7 @@ import { assertDefined } from '@lucky/shared/utils/guards'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 import { guildSettingsService } from '@lucky/shared/services'
 import {
+    isTransitionFadeGloballyDisabled,
     setTransitionFadePreference,
     stopTransitionFade,
 } from '../../../handlers/player/transitionFade'
@@ -148,6 +149,8 @@ async function handleFade(
     queue: GuildQueue | null | undefined,
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    // Acknowledge first: the settings write can outlast Discord's 3 s window.
+    await interaction.deferReply()
     const saved = await guildSettingsService.updateGuildSettings(guildId, {
         transitionFade: enabled,
     })
@@ -165,9 +168,11 @@ async function handleFade(
             embeds: [
                 createSuccessEmbed(
                     t('music.commands.effects.fadeTitle'),
-                    enabled
-                        ? t('music.commands.effects.fadeOn')
-                        : t('music.commands.effects.fadeOff'),
+                    !enabled
+                        ? t('music.commands.effects.fadeOff')
+                        : isTransitionFadeGloballyDisabled()
+                          ? t('music.commands.effects.fadeOnGloballyOff')
+                          : t('music.commands.effects.fadeOn'),
                 ),
             ],
         },
@@ -177,7 +182,9 @@ async function handleFade(
 export default new Command({
     data: new SlashCommandBuilder()
         .setName('effects')
-        .setDescription('🎵 Apply audio effects to the current track')
+        .setDescription(
+            '🎵 Audio effects and smooth transitions between tracks',
+        )
         .addSubcommand((sub) =>
             sub
                 .setName('bassboost')

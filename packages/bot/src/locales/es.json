@@ -436,7 +436,8 @@
                 "fadeTitle": "Transición suave",
                 "fadeOn": "🎚️ Las canciones ahora entran y salen suavemente. Empieza con la próxima canción.",
                 "fadeOff": "🎚️ Transición suave desactivada en este servidor.",
-                "fadeFailed": "No se pudo guardar la transición suave."
+                "fadeFailed": "No se pudo guardar la transición suave.",
+                "fadeOnGloballyOff": "🎚️ Guardado en este servidor, pero la transición suave está desactivada en todo el bot por ahora."
             },
             "lyrics": {
                 "disabled": "La función de letras está desactivada por ahora.",

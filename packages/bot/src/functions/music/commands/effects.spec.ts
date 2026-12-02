@@ -45,7 +45,9 @@ jest.mock('@lucky/shared/services', () => ({
 
 const setTransitionFadePreference = jest.fn()
 const stopTransitionFade = jest.fn()
+const isTransitionFadeGloballyDisabled = jest.fn(() => false)
 jest.mock('../../../handlers/player/transitionFade', () => ({
+    isTransitionFadeGloballyDisabled: () => isTransitionFadeGloballyDisabled(),
     setTransitionFadePreference: (...args: unknown[]) =>
         setTransitionFadePreference(...args),
     stopTransitionFade: (...args: unknown[]) => stopTransitionFade(...args),
@@ -82,6 +84,7 @@ const createInteraction = (
     level: number | null = null,
 ) => ({
     guildId: 'guild-1',
+    deferReply: jest.fn(async () => undefined),
     options: {
         getSubcommand: jest.fn(() => subcommand),
         getInteger: jest.fn(() => level),
@@ -487,6 +490,37 @@ describe('effects command', () => {
                 true,
             )
             expect(stopTransitionFade).not.toHaveBeenCalled()
+        })
+
+        it('acknowledges before saving, so a slow write still gets a reply', async () => {
+            const interaction = fadeInteraction(false)
+            updateGuildSettings.mockImplementationOnce(async () => {
+                expect(interaction.deferReply).toHaveBeenCalled()
+                return true
+            })
+
+            await execute({ client: {}, interaction })
+
+            expect(updateGuildSettings).toHaveBeenCalled()
+        })
+
+        it('says the fade is off for the whole bot when the global switch is off', async () => {
+            isTransitionFadeGloballyDisabled.mockReturnValueOnce(true)
+
+            await execute({ client: {}, interaction: fadeInteraction(true) })
+
+            expect(interactionReply).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    content: {
+                        embeds: [
+                            expect.objectContaining({
+                                description:
+                                    expect.stringContaining('whole bot'),
+                            }),
+                        ],
+                    },
+                }),
+            )
         })
 
         it('keeps the old choice when saving fails', async () => {

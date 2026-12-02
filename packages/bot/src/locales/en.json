@@ -437,7 +437,8 @@
                 "fadeTitle": "Smooth transitions",
                 "fadeOn": "🎚️ Tracks now fade in and out. Starts with the next track.",
                 "fadeOff": "🎚️ Smooth transitions turned off for this server.",
-                "fadeFailed": "Failed to save the transition setting."
+                "fadeFailed": "Failed to save the transition setting.",
+                "fadeOnGloballyOff": "🎚️ Saved for this server, but smooth transitions are turned off for the whole bot right now."
             },
             "lyrics": {
                 "disabled": "The lyrics feature is currently disabled.",

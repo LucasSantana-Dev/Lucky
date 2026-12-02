@@ -8,7 +8,7 @@ import { guildSettingsService } from '@lucky/shared/services'
  * resource per queue, so two tracks cannot overlap; this is a fade, not a
  * true crossfade.
  *
- * On for every server. A server turns it off with `/effects fade` (the
+ * On for every guild. A guild turns it off with `/effects fade` (the
  * `transitionFade` guild setting), and `TRANSITION_FADE_ENABLED=false`
  * turns it off everywhere. The ramp writes the queue's volume transformer
  * directly. Every write there also lands in discord-player's filters cache
@@ -29,15 +29,17 @@ type Fade = {
 const fades = new Map<string, Fade>()
 
 /**
- * Each server's choice, read from the database once per process. Track
- * start is synchronous, so a server not read yet plays that one track
+ * Each guild's choice, read from the database once per process. Track
+ * start is synchronous, so a guild not read yet plays that one track
  * without the fade while its setting loads: a fade switched on mid-track
- * would play a moment loud first.
+ * would play a moment loud first. A failed read caches nothing, so the
+ * next track tries again.
  */
 const preferences = new Map<string, boolean>()
 const loading = new Set<string>()
 
-function isGloballyDisabled(): boolean {
+/** `TRANSITION_FADE_ENABLED=false` (or `0`) turns the fade off for every guild. */
+export function isTransitionFadeGloballyDisabled(): boolean {
     const raw = (process.env.TRANSITION_FADE_ENABLED ?? '').trim().toLowerCase()
     return raw === 'false' || raw === '0'
 }
@@ -46,9 +48,8 @@ async function loadPreference(guildId: string): Promise<void> {
     if (loading.has(guildId)) return
     loading.add(guildId)
     try {
-        // No row yet means the default (on). A failed read returns null
-        // too; it also turns into "on", the same as a server never changed.
-        const settings = await guildSettingsService.getGuildSettings(guildId)
+        // No row yet means the default (on).
+        const settings = await guildSettingsService.findGuildSettings(guildId)
         if (!preferences.has(guildId))
             preferences.set(guildId, settings?.transitionFade ?? true)
     } catch (error) {
@@ -59,7 +60,7 @@ async function loadPreference(guildId: string): Promise<void> {
 }
 
 export function isTransitionFadeEnabled(guildId: string): boolean {
-    if (isGloballyDisabled()) return false
+    if (isTransitionFadeGloballyDisabled()) return false
     const preference = preferences.get(guildId)
     if (preference === undefined) {
         void loadPreference(guildId)
@@ -68,7 +69,7 @@ export function isTransitionFadeEnabled(guildId: string): boolean {
     return preference
 }
 
-/** Records a server's choice once it is saved, so the next track follows it. */
+/** Records a guild's choice once it is saved, so the next track follows it. */
 export function setTransitionFadePreference(
     guildId: string,
     enabled: boolean,
@@ -76,7 +77,7 @@ export function setTransitionFadePreference(
     preferences.set(guildId, enabled)
 }
 
-/** For tests: forgets every server's cached choice. */
+/** For tests: forgets every guild's cached choice. */
 export function clearTransitionFadePreferences(): void {
     preferences.clear()
     loading.clear()

@@ -129,8 +129,8 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
         es: '🎛️ Trae los controles de música a este canal',
     },
     effects: {
-        pt: '🎵 Aplica efeitos de áudio na faixa atual',
-        es: '🎵 Aplica efectos de audio a la canción actual',
+        pt: '🎵 Efeitos de áudio e transição suave entre faixas',
+        es: '🎵 Efectos de audio y transición suave entre canciones',
     },
     'effects.bassboost': {
         pt: 'Define o nível do reforço de graves (0 a 5)',
