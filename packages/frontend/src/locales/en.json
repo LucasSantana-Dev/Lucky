@@ -873,7 +873,8 @@
             "lessOf": "Less of {{artist}}",
             "moreDone": "Got it: autoplay will bring more {{artist}} when you are in the call.",
             "lessDone": "Got it: autoplay won't play {{artist}} for you in this server anymore.",
-            "failed": "Could not save that right now. Try again in a moment."
+            "failed": "Could not save that right now. Try again in a moment.",
+            "notListening": "Join the voice channel the bot is in to rate what plays."
         }
     },
     "preferredArtists": {

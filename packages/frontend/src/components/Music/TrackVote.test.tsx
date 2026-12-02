@@ -150,4 +150,56 @@ describe('TrackVote', () => {
         expect(likeButton()).not.toBeDisabled()
         expect(dislikeButton()).toHaveAttribute('aria-pressed', 'false')
     })
+
+    test('someone outside the call is told to join it', async () => {
+        mockSetVote.mockImplementation(() =>
+            Promise.resolve({
+                data: { success: false, error: 'not_listening' },
+            }),
+        )
+        render(<TrackVote guildId='g-1' trackId='t-1' />)
+        await waitFor(() => expect(mockGetVote).toHaveBeenCalled())
+
+        await userEvent.click(likeButton())
+
+        await waitFor(() =>
+            expect(toastMock.error).toHaveBeenCalledWith(
+                'Join the voice channel the bot is in to rate what plays.',
+            ),
+        )
+        expect(likeButton()).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    test('an old "More of" toast does nothing once the vote changed', async () => {
+        render(<TrackVote guildId='g-1' trackId='t-1' />)
+        await waitFor(() => expect(mockGetVote).toHaveBeenCalled())
+        await userEvent.click(likeButton())
+        await waitFor(() => expect(toastMock.success).toHaveBeenCalled())
+        const [, options] = toastMock.success.mock.calls[0]
+
+        // Take the like back, then click the stale toast.
+        await userEvent.click(likeButton())
+        await waitFor(() => expect(mockSetVote).toHaveBeenCalledTimes(2))
+        options.action.onClick()
+
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        expect(mockSetVote).toHaveBeenCalledTimes(2)
+    })
+
+    test('the same song in another server loads that server vote', async () => {
+        mockGetVote.mockImplementation((guildId) =>
+            answer({ vote: guildId === 'g-1' ? 'like' : null }),
+        )
+        const { rerender } = render(<TrackVote guildId='g-1' trackId='t-1' />)
+        await waitFor(() =>
+            expect(likeButton()).toHaveAttribute('aria-pressed', 'true'),
+        )
+
+        rerender(<TrackVote guildId='g-2' trackId='t-1' />)
+
+        await waitFor(() =>
+            expect(mockGetVote).toHaveBeenLastCalledWith('g-2', 't-1'),
+        )
+        expect(likeButton()).toHaveAttribute('aria-pressed', 'false')
+    })
 })

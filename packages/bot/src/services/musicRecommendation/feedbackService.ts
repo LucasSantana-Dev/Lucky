@@ -172,9 +172,9 @@ export class RecommendationFeedbackService {
             return true
         } catch (error) {
             errorLog({
-                message: 'Failed to clear recommendation feedback',
+                message: 'Failed to clear track recommendation feedback',
                 error,
-                data: { guildId },
+                data: { guildId, userId, trackKey },
             })
             return false
         }
@@ -419,12 +419,12 @@ export class RecommendationFeedbackService {
         userId: string,
         artistName: string,
         feedback: ArtistFeedback,
-    ): Promise<void> {
+    ): Promise<boolean> {
         try {
             const [artistKey, ...legacyKeys] = artistKeyVariants(
                 cleanAuthor(artistName),
             )
-            if (!artistKey) return
+            if (!artistKey) return false
 
             const db = getPrismaClient()
             const stale = await this.findStaleLegacyKeys(
@@ -469,12 +469,14 @@ export class RecommendationFeedbackService {
                 },
             })
             await db.$transaction([...cleanup, upsert])
+            return true
         } catch (error) {
             errorLog({
                 message: 'Failed to store artist feedback',
                 error,
                 data: { guildId },
             })
+            return false
         }
     }
 

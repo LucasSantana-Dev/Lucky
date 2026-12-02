@@ -44,11 +44,14 @@ const queued = {
 }
 const played = { id: 't-old', title: 'Dark Red', author: 'Steve Lacy' }
 const nameless = { id: 't-empty', title: '???', author: '' }
+const artistless = { id: 't-empty-artist', title: 'Interlude', author: '' }
+const titleless = { id: 't-titleless', title: '!!!', author: 'Julia Jacklin' }
 
 function queueWith() {
     return {
         currentTrack: playing,
-        tracks: { toArray: () => [queued, nameless] },
+        tracks: { toArray: () => [queued, nameless, titleless, artistless] },
+        channel: { id: 'vc-1' },
         history: { tracks: { toArray: () => [played] } },
     }
 }
@@ -64,11 +67,29 @@ function cmd(data?: Record<string, unknown>) {
     } as any
 }
 
-const client = {} as any
+let listenerChannel: string | null = 'vc-1'
+const client = {
+    guilds: {
+        cache: {
+            get: () => ({
+                voiceStates: {
+                    cache: {
+                        get: (userId: string) =>
+                            userId === 'u-1' && listenerChannel
+                                ? { channelId: listenerChannel }
+                                : undefined,
+                    },
+                },
+            }),
+        },
+    },
+} as any
 
 describe('handleTrackVote', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        listenerChannel = 'vc-1'
+        setArtistFeedbackMock.mockResolvedValue(true)
         resolveGuildQueueMock.mockReturnValue({ queue: queueWith() })
         setFeedbackMock.mockResolvedValue(true)
         clearTrackFeedbackMock.mockResolvedValue(true)
@@ -222,5 +243,62 @@ describe('handleTrackVote', () => {
             error: 'track_not_found',
         })
         expect(setFeedbackMock).not.toHaveBeenCalled()
+    })
+
+    it('never votes on a title that normalizes to nothing, even with an artist', async () => {
+        const result = await handleTrackVote(
+            client,
+            cmd({ trackId: 't-titleless', vote: 'like' }),
+        )
+        expect(result).toMatchObject({
+            success: false,
+            error: 'track_not_found',
+        })
+        expect(setFeedbackMock).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['outside any call', null],
+        ['in another call', 'vc-2'],
+    ])(
+        'refuses a vote from someone %s, like the Discord thumbs',
+        async (_l, channel) => {
+            listenerChannel = channel
+            const result = await handleTrackVote(
+                client,
+                cmd({ trackId: 't-now', vote: 'like' }),
+            )
+            expect(result).toMatchObject({
+                success: false,
+                error: 'not_listening',
+            })
+            expect(setFeedbackMock).not.toHaveBeenCalled()
+            expect(clearTrackFeedbackMock).not.toHaveBeenCalled()
+        },
+    )
+
+    it('still reads the vote for someone outside the call', async () => {
+        listenerChannel = null
+        const result = await handleTrackVote(client, cmd({ trackId: 't-now' }))
+        expect(result).toMatchObject({ success: true })
+    })
+
+    it('saves nothing when the artist follow-up has no artist', async () => {
+        const result = await handleTrackVote(
+            client,
+            cmd({ trackId: 't-empty-artist', vote: 'like', artist: true }),
+        )
+        expect(result).toMatchObject({ success: false })
+        expect(setFeedbackMock).not.toHaveBeenCalled()
+    })
+
+    it('reports a failed artist write instead of claiming it saved', async () => {
+        setArtistFeedbackMock.mockResolvedValue(false)
+        const result = await handleTrackVote(
+            client,
+            cmd({ trackId: 't-now', vote: 'like', artist: true }),
+        )
+        expect(result).toMatchObject({ success: false, error: 'save_failed' })
+        expect(invalidateTasteSuggestionsMock).not.toHaveBeenCalled()
     })
 })

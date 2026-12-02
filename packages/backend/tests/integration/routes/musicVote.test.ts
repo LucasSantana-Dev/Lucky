@@ -52,6 +52,10 @@ describe('Music vote routes', () => {
         >
         access.resolveGuildContext.mockResolvedValue(MOCK_GUILD_CONTEXT)
         access.hasAccess.mockReturnValue(true)
+        // Logged out unless a test calls authed().
+        ;(
+            sessionService as jest.Mocked<typeof sessionService>
+        ).getSession.mockResolvedValue(null)
     })
 
     function authed() {
@@ -147,6 +151,20 @@ describe('Music vote routes', () => {
             .set('Cookie', SESSION_COOKIE)
             .send({ vote: 'like' })
             .expect(400)
+        expect(mockSendCommand).not.toHaveBeenCalled()
+    })
+
+    test.each([
+        ['GET', () => request(app).get(URL)],
+        ['PUT', () => request(app).put(URL).send({ vote: 'like' })],
+    ])('%s refuses someone without music access', async (_m, send) => {
+        authed()
+        const access = guildAccessService as jest.Mocked<
+            typeof guildAccessService
+        >
+        access.hasAccess.mockReturnValue(false)
+
+        await send().set('Cookie', SESSION_COOKIE).expect(403)
         expect(mockSendCommand).not.toHaveBeenCalled()
     })
 })

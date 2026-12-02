@@ -1,4 +1,4 @@
-import type { Track } from 'discord-player'
+import type { GuildQueue, Track } from 'discord-player'
 import type { MusicCommand, MusicCommandResult } from '@lucky/shared/services'
 import type { CustomClient } from '../../types'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
@@ -35,17 +35,29 @@ function ok(cmd: MusicCommand, data: Record<string, unknown>): Result {
 }
 
 /** The track the panel shows: playing now, queued, or just played. */
-function findTrack(
-    client: CustomClient,
-    guildId: string,
-    trackId: string,
-): Track | null {
-    const queue = resolveGuildQueue(client, guildId).queue
-    if (!queue) return null
+function findTrack(queue: GuildQueue, trackId: string): Track | null {
     if (queue.currentTrack?.id === trackId) return queue.currentTrack
     const queued = queue.tracks.toArray().find((t) => t.id === trackId)
     if (queued) return queued
     return queue.history.tracks.toArray().find((t) => t.id === trackId) ?? null
+}
+
+/**
+ * Same rule as the Discord thumbs (voiceChannelRefusal with allowManagers
+ * false): only someone listening in the bot's call rates what plays.
+ */
+function isListening(
+    client: CustomClient,
+    queue: GuildQueue,
+    guildId: string,
+    userId: string,
+): boolean {
+    const guild = client.guilds?.cache.get(guildId)
+    const userChannelId = guild?.voiceStates?.cache.get(userId)?.channelId
+    if (!userChannelId) return false
+    const botChannelId =
+        queue.channel?.id ?? guild?.members?.me?.voice?.channelId ?? null
+    return !botChannelId || botChannelId === userChannelId
 }
 
 function readVote(value: unknown): Vote | null | undefined {
@@ -75,14 +87,16 @@ export async function handleTrackVote(
     const vote = readVote(cmd.data?.vote)
     if (hasVote && vote === undefined) return fail(cmd, 'invalid_request')
 
-    const track = findTrack(client, cmd.guildId, trackId)
-    if (!track) return fail(cmd, 'track_not_found')
+    const queue = resolveGuildQueue(client, cmd.guildId).queue
+    const track = queue ? findTrack(queue, trackId) : null
+    if (!queue || !track) return fail(cmd, 'track_not_found')
     const trackKey = recommendationFeedbackService.buildTrackKey(
         track.title,
         track.author,
     )
-    // Every title that normalizes to nothing shares "::": never vote on it.
-    if (trackKey === '::') return fail(cmd, 'track_not_found')
+    // A title that normalizes to nothing shares "::artist" with every other
+    // such title by that artist: never vote on it.
+    if (trackKey.startsWith('::')) return fail(cmd, 'track_not_found')
     const artist = tasteArtistFromAuthor(track.author)
 
     if (!hasVote) {
@@ -92,6 +106,15 @@ export async function handleTrackVote(
             trackKey,
         )
         return ok(cmd, { vote: current, artist })
+    }
+
+    if (!isListening(client, queue, cmd.guildId, cmd.userId)) {
+        return fail(cmd, 'not_listening')
+    }
+    const withArtist = cmd.data?.artist === true
+    // Refuse before writing anything, so a failed request saves nothing.
+    if (withArtist && (vote === null || !artist)) {
+        return fail(cmd, vote === null ? 'invalid_request' : 'no_artist')
     }
 
     if (vote === null) {
@@ -118,14 +141,15 @@ export async function handleTrackVote(
     )
     if (!saved) return fail(cmd, 'save_failed')
 
-    if (cmd.data?.artist === true) {
-        if (!artist) return fail(cmd, 'no_artist')
-        await recommendationFeedbackService.setArtistFeedback(
-            cmd.guildId,
-            cmd.userId,
-            artist,
-            vote === 'like' ? 'prefer' : 'block',
-        )
+    if (withArtist && artist) {
+        const artistSaved =
+            await recommendationFeedbackService.setArtistFeedback(
+                cmd.guildId,
+                cmd.userId,
+                artist,
+                vote === 'like' ? 'prefer' : 'block',
+            )
+        if (!artistSaved) return fail(cmd, 'save_failed')
         invalidateTasteSuggestions(cmd.guildId, cmd.userId)
         return ok(cmd, { vote, artist, artistSaved: true })
     }

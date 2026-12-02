@@ -873,7 +873,8 @@
             "lessOf": "Menos de {{artist}}",
             "moreDone": "Anotado: o autoplay vai trazer mais {{artist}} quando você estiver na call.",
             "lessDone": "Anotado: o autoplay não toca mais {{artist}} pra você neste servidor.",
-            "failed": "Não deu para salvar agora. Tente de novo daqui a pouco."
+            "failed": "Não deu para salvar agora. Tente de novo daqui a pouco.",
+            "notListening": "Entre na call em que o bot está tocando para avaliar a música."
         }
     },
     "preferredArtists": {

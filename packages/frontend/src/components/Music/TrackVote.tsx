@@ -26,13 +26,31 @@ function useTrackVote(guildId: string, trackId: string) {
     const [vote, setVote] = useState<Vote | null>(null)
     const [saving, setSaving] = useState(false)
     const artistRef = useRef<string | null>(null)
-    // The track the latest answer must belong to, and whether the viewer
-    // voted before the first read came back (then that read is stale).
-    const currentRef = useRef(trackId)
+    // The server and track the latest answer must belong to, and whether the
+    // viewer voted before the first read came back (then that read is stale).
+    const identity = `${guildId}:${trackId}`
+    const currentRef = useRef(identity)
     const touchedRef = useRef(false)
+    // The vote on screen, for a toast action clicked after it changed.
+    const voteRef = useRef<Vote | null>(null)
+    voteRef.current = vote
+
+    const failToast = useCallback(
+        (error: unknown) => {
+            const refused = error instanceof Error ? error.message : ''
+            toast.error(
+                t(
+                    refused === 'not_listening'
+                        ? 'music.vote.notListening'
+                        : 'music.vote.failed',
+                ),
+            )
+        },
+        [t],
+    )
 
     useEffect(() => {
-        currentRef.current = trackId
+        currentRef.current = `${guildId}:${trackId}`
         touchedRef.current = false
         artistRef.current = null
         setVote(null)
@@ -56,6 +74,13 @@ function useTrackVote(guildId: string, trackId: string) {
 
     const voteOnArtist = useCallback(
         async (forTrack: string, value: Vote, artist: string) => {
+            // The vote changed or the song moved on since the toast showed.
+            if (
+                currentRef.current !== `${guildId}:${forTrack}` ||
+                voteRef.current !== value
+            ) {
+                return
+            }
             try {
                 const res = await api.music.setTrackVote(
                     guildId,
@@ -63,7 +88,9 @@ function useTrackVote(guildId: string, trackId: string) {
                     value,
                     true,
                 )
-                if (res.data?.success === false) throw new Error('refused')
+                if (res.data?.success === false) {
+                    throw new Error(res.data.error ?? 'refused')
+                }
                 toast.success(
                     t(
                         value === 'like'
@@ -72,17 +99,18 @@ function useTrackVote(guildId: string, trackId: string) {
                         { artist },
                     ),
                 )
-            } catch {
-                toast.error(t('music.vote.failed'))
+            } catch (error) {
+                failToast(error)
             }
         },
-        [guildId, t],
+        [guildId, t, failToast],
     )
 
     const toggle = useCallback(
         async (pressed: Vote) => {
             if (saving) return
             const forTrack = trackId
+            const forIdentity = identity
             const previous = vote
             const next = vote === pressed ? null : pressed
             touchedRef.current = true
@@ -94,8 +122,10 @@ function useTrackVote(guildId: string, trackId: string) {
                     forTrack,
                     next,
                 )
-                if (res.data?.success === false) throw new Error('refused')
-                if (currentRef.current !== forTrack) return
+                if (res.data?.success === false) {
+                    throw new Error(res.data.error ?? 'refused')
+                }
+                if (currentRef.current !== forIdentity) return
                 const artist = readArtist(res.data?.data) ?? artistRef.current
                 artistRef.current = artist
                 if (next === null) {
@@ -125,15 +155,15 @@ function useTrackVote(guildId: string, trackId: string) {
                           }
                         : undefined,
                 )
-            } catch {
-                if (currentRef.current !== forTrack) return
+            } catch (error) {
+                if (currentRef.current !== forIdentity) return
                 setVote(previous)
-                toast.error(t('music.vote.failed'))
+                failToast(error)
             } finally {
-                if (currentRef.current === forTrack) setSaving(false)
+                if (currentRef.current === forIdentity) setSaving(false)
             }
         },
-        [guildId, trackId, vote, saving, t, voteOnArtist],
+        [guildId, trackId, identity, vote, saving, t, voteOnArtist, failToast],
     )
 
     return { vote, saving, toggle }

@@ -873,7 +873,8 @@
             "lessOf": "Menos de {{artist}}",
             "moreDone": "Listo: el autoplay traerá más {{artist}} cuando estés en la llamada.",
             "lessDone": "Listo: el autoplay ya no pondrá {{artist}} para ti en este servidor.",
-            "failed": "No se pudo guardar ahora. Inténtalo de nuevo en un momento."
+            "failed": "No se pudo guardar ahora. Inténtalo de nuevo en un momento.",
+            "notListening": "Entra en el canal de voz donde está el bot para valorar lo que suena."
         }
     },
     "preferredArtists": {
