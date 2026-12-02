@@ -64,6 +64,8 @@ jest.mock('./artistTagCache', () => ({
 jest.mock('../../../utils/music/searchQueryCleaner', () => ({
     cleanSearchQuery: (...args: unknown[]) => cleanSearchQueryMock(...args),
     cleanTitle: (...args: unknown[]) => cleanTitleMock(...args),
+    cleanAuthor: jest.requireActual('../../../utils/music/searchQueryCleaner')
+        .cleanAuthor,
 }))
 
 jest.mock('./candidateScorer', () => ({
@@ -78,6 +80,19 @@ jest.mock('./candidateCollector', () => ({
     upsertScoredCandidate: (...args: unknown[]) =>
         upsertScoredCandidateMock(...args),
 }))
+
+// Most tests here are about scoring and use one fixture track for every
+// search, so they let any hit count; the artist match is switched on in the
+// tests that cover it, one per loop.
+let matchHitsByArtist = false
+jest.mock('./lastFmHits', () => {
+    const actual = jest.requireActual('./lastFmHits')
+    return {
+        ...actual,
+        isByArtist: (track: unknown, artist: string) =>
+            matchHitsByArtist ? actual.isByArtist(track, artist) : true,
+    }
+})
 
 jest.mock('./scoringUtils', () => ({
     normalizeTrackKey: (...args: unknown[]) => normalizeTrackKeyMock(...args),
@@ -94,6 +109,7 @@ import {
 // Every test starts with a clean rolling window and warn cooldown so a streak
 // or a warn from one test cannot bleed into another's assertions.
 beforeEach(() => {
+    matchHitsByArtist = false
     resetSpotifySearchTracking()
     isSpotifyBlockedMock.mockReturnValue(false)
 })
@@ -415,6 +431,183 @@ describe('Spotify 429 block and per-replenish cap (#2972)', () => {
             await collectLastFmCandidates(ctx, createUser(), new Map())
 
             expect(engines(queue)).not.toContain(QueryType.SPOTIFY_SEARCH)
+        })
+
+        it('keeps only the hit by the Last.fm artist, not re-uploads and edits', async () => {
+            matchHitsByArtist = true
+            consumeLastFmSeedSliceMock.mockResolvedValue([
+                { title: 'eu posso ser deus', artist: 'Link do Zap' },
+            ])
+            calculateRecommendationScoreMock.mockReturnValue({
+                score: 0.5,
+                signals: [],
+            })
+            shouldIncludeCandidateMock.mockReturnValue(true)
+            const chipmunk = createTrack(
+                'Alvin e os Esquilos cantam Link do Zap - eu posso ser deus',
+                'MrAlvineosesquilos',
+                'https://youtube.com/a',
+            )
+            const spedUp = createTrack(
+                'eu posso ser deus (speed up)',
+                'hospedeiro',
+                'https://youtube.com/b',
+            )
+            const real = createTrack(
+                'eu posso ser deus',
+                'Link do Zap - Topic',
+                'https://youtube.com/c',
+            )
+            const other = createTrack(
+                'o samba morreu',
+                'Link do Zap',
+                'https://youtube.com/d',
+            )
+            const queue = createQueue({
+                tracks: [chipmunk, spedUp, real, other],
+            })
+            const ctx = createAutoplayContext({ queue })
+
+            await collectLastFmCandidates(ctx, createUser(), new Map())
+
+            const upserted = upsertScoredCandidateMock.mock.calls.map(
+                (call) => (call[1] as Track).url,
+            )
+            expect(upserted).toEqual(['https://youtube.com/c'])
+        })
+
+        function queueAnswering(
+            answer: (query: string, engine: string) => Track[],
+        ): GuildQueue {
+            return {
+                player: {
+                    search: jest.fn(
+                        async (
+                            query: string,
+                            opts: { searchEngine: string },
+                        ) => ({
+                            tracks: answer(query, opts.searchEngine),
+                        }),
+                    ),
+                },
+                metadata: { vcMemberIds: [] },
+                guild: { id: 'guild-1' },
+            } as unknown as GuildQueue
+        }
+
+        function upsertedUrls(): string[] {
+            return upsertScoredCandidateMock.mock.calls.map(
+                (call) => (call[1] as Track).url,
+            )
+        }
+
+        describe('artist match on every loop', () => {
+            beforeEach(() => {
+                matchHitsByArtist = true
+                calculateRecommendationScoreMock.mockReturnValue({
+                    score: 0.5,
+                    signals: [],
+                })
+                shouldIncludeCandidateMock.mockReturnValue(true)
+                consumeLastFmSeedSliceMock.mockResolvedValue([
+                    { title: 'T1', artist: 'A1' },
+                ])
+            })
+
+            it('similar loop keeps the hit by the similar artist', async () => {
+                getSimilarTracksMock.mockResolvedValue([
+                    { title: 'S1', artist: 'B1', match: 1 },
+                ])
+                const queue = queueAnswering((q) =>
+                    q === 'S1 B1'
+                        ? [
+                              createTrack('S1 (slowed)', 'edits', 'u:fake'),
+                              createTrack('S1', 'B1', 'u:real'),
+                          ]
+                        : [],
+                )
+
+                await collectLastFmCandidates(
+                    createAutoplayContext({ queue }),
+                    createUser(),
+                    new Map(),
+                )
+
+                expect(upsertedUrls()).toEqual(['u:real'])
+            })
+
+            it('genre fallback keeps the hit by the tag track artist', async () => {
+                getTagTopTracksMock.mockResolvedValue([
+                    { title: 'G1', artist: 'C1' },
+                ])
+                const queue = queueAnswering((q) =>
+                    q === 'G1 C1'
+                        ? [
+                              createTrack('G1 cover', 'fan', 'u:fake'),
+                              createTrack('G1', 'C1', 'u:real'),
+                          ]
+                        : [],
+                )
+
+                await collectLastFmCandidates(
+                    createAutoplayContext({
+                        queue,
+                        genreContext: {
+                            getArtistTags: jest
+                                .fn()
+                                .mockResolvedValue(['rock']),
+                        } as AutoplayContext['genreContext'],
+                    }),
+                    createUser(),
+                    new Map(),
+                )
+
+                expect(upsertedUrls()).toEqual(['u:real'])
+            })
+
+            it('tries the next engine when the first one has no hit by the artist', async () => {
+                const queue = queueAnswering((q, engine) => {
+                    if (q !== 'T1 A1') return []
+                    return engine === QueryType.SPOTIFY_SEARCH
+                        ? [createTrack('T1', 'someone else', 'u:fake')]
+                        : [createTrack('T1', 'A1', 'u:real')]
+                })
+
+                await collectLastFmCandidates(
+                    createAutoplayContext({ queue }),
+                    createUser(),
+                    new Map(),
+                )
+
+                expect(upsertedUrls()).toEqual(['u:real'])
+            })
+
+            it('moves past a vetoed hit and stops at the first that survives', async () => {
+                calculateRecommendationScoreMock
+                    .mockReturnValueOnce({
+                        score: 0,
+                        signals: [],
+                        veto: 'blocked',
+                    })
+                    .mockReturnValue({ score: 0.5, signals: [] })
+                const queue = queueAnswering((q) =>
+                    q === 'T1 A1'
+                        ? [
+                              createTrack('T1', 'A1', 'u:1'),
+                              createTrack('T1 (Official)', 'A1', 'u:2'),
+                              createTrack('T1 (Audio)', 'A1', 'u:3'),
+                          ]
+                        : [],
+                )
+
+                await collectLastFmCandidates(
+                    createAutoplayContext({ queue }),
+                    createUser(),
+                    new Map(),
+                )
+
+                expect(upsertedUrls()).toEqual(['u:1', 'u:2'])
+            })
         })
 
         it('makes no Spotify search while blocked', async () => {
