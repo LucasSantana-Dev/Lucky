@@ -365,6 +365,9 @@ async function guardedFetch(
             hourCache.shared += 1
             return responseOf(entry)
         }
+        // The first answer was not one to keep (an error, a 429): this
+        // request tries on its own. After a 429 the block answers it locally,
+        // so a burst of waiters spends no extra quota.
         return send()
     }
 

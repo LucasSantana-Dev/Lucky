@@ -325,6 +325,7 @@ describe('Spotify gate cache', () => {
         await fetch(SEARCH)
         network.mockResolvedValueOnce(json({ items: [] }))
         await fetch('https://api.spotify.com/v1/me/top/artists')
+        await new Promise((resolve) => setImmediate(resolve))
         expect(redisSet).not.toHaveBeenCalledWith(
             expect.stringMatching(/^spotify:resp:/),
             expect.anything(),

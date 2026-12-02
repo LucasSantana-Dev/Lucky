@@ -10,6 +10,11 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 // one's seeds, the dashboard suggestions retype the same words. One answer
 // kept for a few hours serves all of them, even while Spotify is blocked.
 //
+// A search sent with a listener's token and no market is answered for that
+// listener's country, so two countries can see slightly different results.
+// The cache shares them anyway: Lucky only takes names and ids from them and
+// plays the audio from elsewhere, so availability per market does not matter.
+//
 // Only public catalog reads are kept (search, tracks, albums, artists): never
 // anything under /v1/me or tied to a user. Spotify's terms allow temporary
 // caching of metadata and cover art for performance, hence hours, not days.
