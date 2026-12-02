@@ -318,14 +318,37 @@ describe('Spotify gate cache', () => {
         expect(network).toHaveBeenCalledTimes(1)
     })
 
+    it('lets waiters go after 5 s and gives the key to the next request', async () => {
+        jest.useFakeTimers({ now: 0 })
+        const answers: ((r: Response) => void)[] = []
+        network.mockImplementation(
+            () => new Promise<Response>((resolve) => answers.push(resolve)),
+        )
+        const leader = fetch(SEARCH)
+        const waiter = fetch(SEARCH)
+        await jest.advanceTimersByTimeAsync(5_000)
+        // The waiter gave up and sent its own request.
+        expect(network).toHaveBeenCalledTimes(2)
+        const next = fetch(SEARCH)
+        const another = fetch(SEARCH)
+        await jest.advanceTimersByTimeAsync(0)
+        // The next one leads a new flight that the one after it shares.
+        expect(network).toHaveBeenCalledTimes(3)
+
+        for (const answer of answers) answer(json({ ok: 1 }))
+        await Promise.all([leader, waiter, next, another])
+        expect(network).toHaveBeenCalledTimes(3)
+    })
+
     it('never keeps errors, 429s or anything under /v1/me', async () => {
         network.mockResolvedValueOnce(json({ error: 'x' }, 500))
         await fetch(SEARCH)
-        network.mockResolvedValueOnce(tooMany('1'))
-        await fetch(SEARCH)
         network.mockResolvedValueOnce(json({ items: [] }))
         await fetch('https://api.spotify.com/v1/me/top/artists')
+        network.mockResolvedValueOnce(tooMany('1'))
+        await fetch(SEARCH)
         await new Promise((resolve) => setImmediate(resolve))
+        expect(network).toHaveBeenCalledTimes(3)
         expect(redisSet).not.toHaveBeenCalledWith(
             expect.stringMatching(/^spotify:resp:/),
             expect.anything(),

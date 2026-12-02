@@ -373,13 +373,19 @@ async function guardedFetch(
 
     hourCache.misses += 1
     let settle: (entry: CachedSpotifyResponse | null) => void = () => {}
-    inFlight.set(
-        key,
-        new Promise((resolve) => {
-            settle = resolve
-        }),
-    )
-    const giveUp = setTimeout(() => settle(null), SHARED_WAIT_MS)
+    const shared = new Promise<CachedSpotifyResponse | null>((resolve) => {
+        settle = resolve
+    })
+    inFlight.set(key, shared)
+    // Only this flight's own entry is removed: after a give-up, a newer
+    // request for the same key may already lead its own flight.
+    const release = () => {
+        if (inFlight.get(key) === shared) inFlight.delete(key)
+    }
+    const giveUp = setTimeout(() => {
+        settle(null)
+        release()
+    }, SHARED_WAIT_MS)
     giveUp.unref?.()
     try {
         const response = await send()
@@ -393,7 +399,7 @@ async function guardedFetch(
         throw error
     } finally {
         clearTimeout(giveUp)
-        inFlight.delete(key)
+        release()
     }
 }
 
