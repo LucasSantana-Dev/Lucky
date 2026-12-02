@@ -8,6 +8,10 @@
 // it, so an empty module is safe.
 jest.mock('@snazzah/davey', () => ({}))
 
+// No spec may reach the real Deezer API through the autoplay pipeline; the
+// Deezer client's own spec turns it back on with a mocked fetch.
+process.env.DEEZER_DISABLED = 'true'
+
 // Patch setTimeout and setInterval to unref timers. LRUCache creates internal
 // setTimeout handlers for TTL expiry, and these keep Node.js event loop alive.
 // By unreferencing them, we make jest exit gracefully without waiting for

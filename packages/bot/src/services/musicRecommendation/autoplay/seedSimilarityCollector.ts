@@ -12,7 +12,12 @@ import type { ScoredTrack } from './diversitySelector'
 import type { AutoplayAuditCollector } from './autoplayAudit'
 import { searchLastFmQuery, spotifySearchBudgetFor } from './lastFmSeeder'
 import { addSeedDerivedHits } from './seedDerivedHits'
-import { primaryArtistKey } from '../../../utils/music/trackNormalization'
+import {
+    normalizeText,
+    primaryArtistKey,
+    primaryArtistName,
+} from '../../../utils/music/trackNormalization'
+import { getDeezerArtistRadio } from '../../../deezer/deezerApi'
 
 // Boost applied to every seed-similar candidate. Sits above the lastfm-similar
 // boost (0.2) so the seed-grounded spine outranks weaker collateral sources
@@ -27,7 +32,29 @@ const SEED_SIMILAR_TIMEOUT_MS = 2000
 const SIMILAR_CACHE_TTL_MS = 60 * 60 * 1000
 const SIMILAR_CACHE_MAX = 200
 
-type SimilarTrack = { artist: string; title: string; match: number }
+type SimilarTrack = {
+    artist: string
+    title: string
+    match: number
+    // Deezer picks exist because Spotify or Last.fm fell short: they are
+    // resolved without spending the refill's Spotify searches.
+    fromDeezer?: true
+}
+
+// Below this many Last.fm suggestions the spine tops up from Deezer's artist
+// radio, so a Last.fm outage, a 403 or an artist Last.fm barely knows still
+// grounds autoplay on the song playing, with no Spotify call.
+const MIN_SIMILAR_BEFORE_DEEZER = 5
+// Deezer gives an order, not a score: its picks weigh like a middling
+// Last.fm match (weight 0.75 below).
+const DEEZER_MATCH = 0.5
+// The radio mixes in the seed artist's own songs; a couple is enough.
+const MAX_DEEZER_SAME_ARTIST = 2
+// An empty budget: searchLastFmQuery then skips Spotify and goes to YouTube.
+// Frozen: claimSpotifySearch never decrements a budget at 0.
+const NO_SPOTIFY_SEARCHES = Object.freeze({ remaining: 0 }) as {
+    remaining: number
+}
 
 // Per-seed-track cache of Last.fm similar lookups. Keyed by artist::title so a
 // repeated seed (deep-dive, loop) reuses the result for ~1h instead of hitting
@@ -80,7 +107,87 @@ async function fetchSeedSimilar(
     return tracks
 }
 
+/**
+ * Songs from Deezer's radio for the seed's artist, minus the seed itself and
+ * all but MAX_DEEZER_SAME_ARTIST of the artist's own. Tries the author first,
+ * then the artist named in an "Artist - Song" upload title.
+ */
+export async function fetchDeezerSimilar(
+    author: string,
+    title: string,
+): Promise<SimilarTrack[]> {
+    const fromAuthor = await deezerPicks(primaryArtistName(author), [title])
+    if (fromAuthor.length > 0) return fromAuthor
+    const parsed = splitArtistAndSong(title, author)
+    if (!parsed?.artist?.trim()) return []
+    if (primaryArtistKey(parsed.artist) === primaryArtistKey(author)) return []
+    return deezerPicks(parsed.artist, [title, parsed.song])
+}
+
+async function deezerPicks(
+    artistName: string,
+    seedTitles: string[],
+): Promise<SimilarTrack[]> {
+    if (!artistName.trim()) return []
+    const radio = await getDeezerArtistRadio(artistName)
+    const artistKey = primaryArtistKey(artistName)
+    const seedTitleKeys = new Set(
+        seedTitles.map((t) => normalizeText(cleanTitle(t))),
+    )
+    let sameArtist = 0
+    const picks: SimilarTrack[] = []
+    for (const track of radio) {
+        const isSeedArtist = primaryArtistKey(track.artist) === artistKey
+        if (
+            isSeedArtist &&
+            seedTitleKeys.has(normalizeText(cleanTitle(track.title)))
+        ) {
+            continue
+        }
+        if (isSeedArtist && ++sameArtist > MAX_DEEZER_SAME_ARTIST) continue
+        picks.push({
+            artist: track.artist,
+            title: track.title,
+            match: DEEZER_MATCH,
+            fromDeezer: true,
+        })
+        if (picks.length >= MAX_SEED_SIMILAR) break
+    }
+    return picks
+}
+
+function withDeezerTopUp(
+    lastFm: SimilarTrack[],
+    deezer: SimilarTrack[],
+): SimilarTrack[] {
+    const seen = new Set(
+        lastFm.map(
+            (s) =>
+                `${primaryArtistKey(s.artist)}::${normalizeText(cleanTitle(s.title))}`,
+        ),
+    )
+    const merged = [...lastFm]
+    for (const s of deezer) {
+        if (merged.length >= MAX_SEED_SIMILAR) break
+        const key = `${primaryArtistKey(s.artist)}::${normalizeText(cleanTitle(s.title))}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        merged.push(s)
+    }
+    return merged
+}
+
 async function fetchSeedSimilarForTrack(
+    author: string,
+    title: string,
+): Promise<SimilarTrack[]> {
+    const lastFm = await fetchLastFmSimilarForTrack(author, title)
+    if (lastFm.length >= MIN_SIMILAR_BEFORE_DEEZER) return lastFm
+    const deezer = await fetchDeezerSimilar(author, title).catch(() => [])
+    return withDeezerTopUp(lastFm, deezer)
+}
+
+async function fetchLastFmSimilarForTrack(
     author: string,
     title: string,
 ): Promise<SimilarTrack[]> {
@@ -143,7 +250,7 @@ export async function collectSeedSimilarCandidates(
             ctx.queue,
             query,
             requestedBy,
-            spotifySearchBudgetFor(ctx),
+            s.fromDeezer ? NO_SPOTIFY_SEARCHES : spotifySearchBudgetFor(ctx),
         )
         // Last.fm returns `match` on a 0..1 scale. Weight by it but keep
         // seed-similar competitive — the weight is clamped to [0.5, 1.0]

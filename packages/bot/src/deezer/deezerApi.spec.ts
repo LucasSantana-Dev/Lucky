@@ -1,0 +1,108 @@
+jest.mock('@lucky/shared/utils/general/log', () => ({ warnLog: jest.fn() }))
+
+import {
+    findDeezerArtistId,
+    getDeezerArtistRadio,
+    resetDeezerForTests,
+} from './deezerApi'
+
+const fetchMock = jest.fn()
+const realFetch = globalThis.fetch
+
+function json(body: unknown, status = 200) {
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+    })
+}
+
+beforeEach(() => {
+    resetDeezerForTests()
+    fetchMock.mockReset()
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+    delete process.env.DEEZER_DISABLED
+})
+
+afterAll(() => {
+    globalThis.fetch = realFetch
+})
+
+describe('findDeezerArtistId', () => {
+    it('takes only an exact name match, folding case, not accents', async () => {
+        fetchMock.mockResolvedValueOnce(
+            json({
+                data: [
+                    { id: 1, name: 'Tetê' },
+                    { id: 2, name: 'TETO' },
+                ],
+            }),
+        )
+        expect(await findDeezerArtistId('Teto')).toBe(2)
+    })
+
+    it('matches composed and decomposed spellings of the same name', async () => {
+        fetchMock.mockResolvedValueOnce(
+            json({ data: [{ id: 3, name: 'Matue\u0302' }] }),
+        )
+        expect(await findDeezerArtistId('Matuê')).toBe(3)
+    })
+
+    it('remembers the answer, including "no such artist"', async () => {
+        fetchMock.mockResolvedValueOnce(json({ data: [{ id: 9, name: 'X' }] }))
+        expect(await findDeezerArtistId('Nobody')).toBeNull()
+        expect(await findDeezerArtistId('nobody')).toBeNull()
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('getDeezerArtistRadio', () => {
+    it('maps the radio to artist, title and duration', async () => {
+        fetchMock
+            .mockResolvedValueOnce(json({ data: [{ id: 7, name: 'Matuê' }] }))
+            .mockResolvedValueOnce(
+                json({
+                    data: [
+                        {
+                            title: '333',
+                            duration: 200,
+                            artist: { name: 'Matuê' },
+                        },
+                        { title: 'no artist' },
+                    ],
+                }),
+            )
+        expect(await getDeezerArtistRadio('Matuê')).toEqual([
+            { artist: 'Matuê', title: '333', durationSec: 200 },
+        ])
+        expect(String(fetchMock.mock.calls[1][0])).toContain(
+            '/artist/7/radio?limit=50',
+        )
+    })
+
+    it('keeps an empty radio and serves any limit from one answer', async () => {
+        fetchMock
+            .mockResolvedValueOnce(json({ data: [{ id: 5, name: 'Quiet' }] }))
+            .mockResolvedValueOnce(json({ data: [] }))
+        expect(await getDeezerArtistRadio('Quiet')).toEqual([])
+        expect(await getDeezerArtistRadio('Quiet', 50)).toEqual([])
+        expect(await getDeezerArtistRadio('Quiet', -3)).toEqual([])
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('pauses every call after a quota error', async () => {
+        fetchMock.mockResolvedValueOnce(
+            json({ error: { code: 4, type: 'Exception', message: 'Quota' } }),
+        )
+        expect(await getDeezerArtistRadio('A')).toEqual([])
+        expect(await getDeezerArtistRadio('B')).toEqual([])
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('answers empty on a network failure or when disabled', async () => {
+        fetchMock.mockRejectedValueOnce(new Error('down'))
+        expect(await getDeezerArtistRadio('A')).toEqual([])
+        process.env.DEEZER_DISABLED = 'true'
+        expect(await getDeezerArtistRadio('C')).toEqual([])
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+})

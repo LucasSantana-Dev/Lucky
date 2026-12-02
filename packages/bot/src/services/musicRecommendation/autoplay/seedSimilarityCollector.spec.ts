@@ -11,6 +11,7 @@ const normalizeTrackKeyMock = jest.fn()
 const shouldIncludeCandidateMock = jest.fn()
 const upsertScoredCandidateMock = jest.fn()
 const searchLastFmQueryMock = jest.fn()
+const getDeezerArtistRadioMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
@@ -18,6 +19,11 @@ jest.mock('@lucky/shared/utils', () => ({
 
 jest.mock('../../../lastfm', () => ({
     getSimilarTracks: (...args: unknown[]) => getSimilarTracksMock(...args),
+}))
+
+jest.mock('../../../deezer/deezerApi', () => ({
+    getDeezerArtistRadio: (...args: unknown[]) =>
+        getDeezerArtistRadioMock(...args),
 }))
 
 jest.mock('./artistTagCache', () => ({
@@ -54,7 +60,10 @@ jest.mock('./lastFmSeeder', () => ({
         (ctx.spotifySearchBudget ??= { remaining: 5 }),
 }))
 
-import { collectSeedSimilarCandidates } from './seedSimilarityCollector'
+import {
+    collectSeedSimilarCandidates,
+    fetchDeezerSimilar,
+} from './seedSimilarityCollector'
 
 function createTrack(
     title = 'Track',
@@ -115,6 +124,7 @@ describe('collectSeedSimilarCandidates', () => {
             jest.fn().mockResolvedValue([]),
         )
         searchLastFmQueryMock.mockResolvedValue([])
+        getDeezerArtistRadioMock.mockResolvedValue([])
     })
 
     it('returns early without similars and adds nothing', async () => {
@@ -282,6 +292,13 @@ describe('collectSeedSimilarCandidates', () => {
         const ctx = createAutoplayContext({
             currentTrack: createTrack('Run - Live', 'Snow Patrol'),
         })
+        getDeezerArtistRadioMock.mockResolvedValue([
+            {
+                artist: 'Keane',
+                title: 'Somewhere Only We Know',
+                durationSec: 1,
+            },
+        ])
         await collectSeedSimilarCandidates(ctx, createUser(), new Map())
 
         expect(splitArtistAndSongMock).not.toHaveBeenCalled()
@@ -383,5 +400,96 @@ describe('collectSeedSimilarCandidates', () => {
             collectSeedSimilarCandidates(ctx, createUser(), candidates),
         ).resolves.toBeUndefined()
         expect(upsertScoredCandidateMock).not.toHaveBeenCalled()
+    })
+
+    it('tops up from the Deezer radio when Last.fm has fewer than 5 (no Spotify)', async () => {
+        getSimilarTracksMock.mockResolvedValue([
+            { title: 'Sim', artist: 'SimA', match: 1 },
+        ])
+        getDeezerArtistRadioMock.mockResolvedValue([
+            { artist: 'Matuê', title: 'Quer Voar', durationSec: 187 },
+            { artist: 'SimA', title: 'Sim', durationSec: 200 },
+            { artist: 'Teto', title: 'Paypal', durationSec: 180 },
+        ])
+        const ctx = createAutoplayContext({
+            currentTrack: createTrack('Quer Voar', 'Matuê'),
+        })
+        await collectSeedSimilarCandidates(ctx, createUser(), new Map())
+
+        expect(getDeezerArtistRadioMock).toHaveBeenCalledWith('Matuê')
+        const queries = searchLastFmQueryMock.mock.calls.map((c) => c[1])
+        expect(queries).toEqual(['Sim SimA', 'Paypal Teto'])
+        // The Deezer pick never spends the refill's Spotify searches.
+        expect(searchLastFmQueryMock.mock.calls[1][3]).toEqual({ remaining: 0 })
+        expect(searchLastFmQueryMock.mock.calls[0][3]).toBe(
+            ctx.spotifySearchBudget,
+        )
+    })
+
+    it('leaves Deezer alone when Last.fm already has 5 similars', async () => {
+        getSimilarTracksMock.mockResolvedValue(
+            Array.from({ length: 5 }, (_, i) => ({
+                title: `Five${i}`,
+                artist: `FiveA${i}`,
+                match: 0.9,
+            })),
+        )
+        await collectSeedSimilarCandidates(
+            createAutoplayContext({
+                currentTrack: createTrack('Fresh Seed', 'Fresh Artist'),
+            }),
+            createUser(),
+            new Map(),
+        )
+        expect(getDeezerArtistRadioMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('fetchDeezerSimilar', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        cleanTitleMock.mockImplementation((s: unknown) => s)
+        splitArtistAndSongMock.mockReturnValue(null)
+    })
+
+    it('drops the seed and keeps at most 2 songs by the seed artist', async () => {
+        getDeezerArtistRadioMock.mockResolvedValue([
+            { artist: 'Matuê', title: 'Quer Voar', durationSec: 1 },
+            { artist: 'Matuê', title: '333', durationSec: 1 },
+            { artist: 'Teto', title: 'Paypal', durationSec: 1 },
+            { artist: 'Matuê', title: 'Maria', durationSec: 1 },
+            { artist: 'Matuê', title: 'Sem Dó', durationSec: 1 },
+        ])
+        const picks = await fetchDeezerSimilar('Matuê', 'Quer Voar')
+        expect(picks.map((p) => p.title)).toEqual(['333', 'Paypal', 'Maria'])
+        expect(picks.every((p) => p.match === 0.5)).toBe(true)
+    })
+
+    it('tries the artist from an "Artist - Song" upload when the channel is unknown', async () => {
+        splitArtistAndSongMock.mockReturnValue({
+            artist: 'Charli xcx',
+            song: '360',
+        })
+        getDeezerArtistRadioMock
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([
+                { artist: 'Kim Petras', title: 'Coconuts', durationSec: 1 },
+            ])
+        const picks = await fetchDeezerSimilar(
+            'SomeChannel',
+            'Charli xcx - 360',
+        )
+        expect(getDeezerArtistRadioMock).toHaveBeenNthCalledWith(
+            2,
+            'Charli xcx',
+        )
+        expect(picks).toEqual([
+            {
+                artist: 'Kim Petras',
+                title: 'Coconuts',
+                match: 0.5,
+                fromDeezer: true,
+            },
+        ])
     })
 })
