@@ -32,25 +32,41 @@ const AGE_GATED_WORDS = [
     'nsfw',
 ]
 
+const AGE_GATED_ALTERNATION = `(?:${AGE_GATED_WORDS.join('|')})`
+// A hyphen glued to the next word goes with the removed word, so
+// "Sex-Pistols" leaves "Pistols" and not "-Pistols".
 const AGE_GATED_RE = new RegExp(
-    `(^|[^\\p{L}\\p{N}])(?:${AGE_GATED_WORDS.join('|')})(?=$|[^\\p{L}\\p{N}])`,
+    `(^|[^\\p{L}\\p{N}])${AGE_GATED_ALTERNATION}(?:-(?=[\\p{L}\\p{N}]))?(?=$|[^\\p{L}\\p{N}])`,
     'giu',
+)
+const MENTIONS_AGE_GATED_RE = new RegExp(
+    `(^|[^\\p{L}\\p{N}])${AGE_GATED_ALTERNATION}(?=$|[^\\p{L}\\p{N}])`,
+    'iu',
 )
 
 /**
  * The query without the words that trigger YouTube's age check, or null when
- * it has none (or nothing would be left). The video title still carries the
- * word, so pickYouTubeCandidate validates the hit against the full title.
+ * it has none (or no letter or digit would be left).
  */
 export function withoutAgeGatedWords(query: string): string | null {
-    const stripped = query
-        .replace(AGE_GATED_RE, '$1')
-        .replace(/\s*,\s*(?=,|$)/g, '')
-        .replace(/^[\s,]+/, '')
-        .replace(/\s{2,}/g, ' ')
+    const trimmed = query.trim()
+    const removed = trimmed.replace(AGE_GATED_RE, '$1 ')
+    if (removed === trimmed) return null
+    const stripped = removed
+        .split(/\s+/)
+        // Drop what removal left behind: a lone comma, dash or "!".
+        .filter((token) => /[\p{L}\p{N}]/u.test(token))
+        .join(' ')
+        .replace(/^[^\p{L}\p{N}]+/u, '')
         .trim()
-    if (stripped === query.trim() || !stripped) return null
-    return stripped
+    return stripped || null
+}
+
+// A hit from the retry has to carry the removed word in its title or
+// channel: without it, "Violencia y Llantas" alone passes the 3-of-4 title
+// gate of pickYouTubeCandidate and could be a different song.
+function mentionsAgeGatedWord(candidate: YtSearchCandidate): boolean {
+    return MENTIONS_AGE_GATED_RE.test(`${candidate.title} ${candidate.channel}`)
 }
 
 async function searchYoutubeiFast(
@@ -90,17 +106,22 @@ export async function searchYouTubeCandidates(
     query: string,
 ): Promise<YouTubeSearchResult> {
     const ungated = withoutAgeGatedWords(query)
-    const queries = ungated ? [query, ungated] : [query]
+    const searches = ungated
+        ? [
+              { q: query, keep: () => true },
+              { q: ungated, keep: mentionsAgeGatedWord },
+          ]
+        : [{ q: query, keep: () => true }]
 
-    for (const q of queries) {
-        const candidates = await searchYoutubeiFast(q)
-        if (candidates) return { candidates, via: 'youtubei' }
+    for (const { q, keep } of searches) {
+        const candidates = (await searchYoutubeiFast(q))?.filter(keep)
+        if (candidates?.length) return { candidates, via: 'youtubei' }
     }
 
     let firstError: unknown = null
-    for (const q of queries) {
+    for (const { q, keep } of searches) {
         try {
-            const candidates = await searchYtDlpCandidates(q)
+            const candidates = (await searchYtDlpCandidates(q)).filter(keep)
             if (candidates.length > 0) return { candidates, via: 'yt-dlp' }
         } catch (error) {
             firstError ??= error

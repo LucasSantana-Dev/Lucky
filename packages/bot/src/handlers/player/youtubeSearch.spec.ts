@@ -106,9 +106,48 @@ describe('searchYouTubeCandidates', () => {
                 candidates: [official],
                 via: 'yt-dlp',
             })
-            expect(mockSearchYtDlp).toHaveBeenLastCalledWith(
+            expect(mockSearchYtDlp).toHaveBeenNthCalledWith(1, rosalia)
+            expect(mockSearchYtDlp).toHaveBeenNthCalledWith(
+                2,
                 'Violencia y Llantas ROSALÍA official audio',
             )
+        })
+
+        it('drops retry hits that lack the removed word', async () => {
+            const otherSong = {
+                id: 'other',
+                title: 'Violencia y Llantas (Cover)',
+                channel: 'Someone',
+                durationSec: 140,
+            }
+            mockSearchYoutubei.mockImplementation(async (q: string) =>
+                /sexo/i.test(q) ? [] : [otherSong, official],
+            )
+
+            await expect(searchYouTubeCandidates(rosalia)).resolves.toEqual({
+                candidates: [official],
+                via: 'youtubei',
+            })
+        })
+
+        it('finds nothing when no retry hit carries the removed word', async () => {
+            const otherSong = {
+                id: 'other',
+                title: 'Violencia y Llantas',
+                channel: 'Someone',
+                durationSec: 140,
+            }
+            mockSearchYoutubei.mockImplementation(async (q: string) =>
+                /sexo/i.test(q) ? [] : [otherSong],
+            )
+            mockSearchYtDlp.mockImplementation(async (q: string) =>
+                /sexo/i.test(q) ? [] : [otherSong],
+            )
+
+            await expect(searchYouTubeCandidates(rosalia)).resolves.toEqual({
+                candidates: [],
+                via: 'yt-dlp',
+            })
         })
 
         it('keeps the original query when it already finds the song', async () => {
@@ -153,6 +192,8 @@ describe('withoutAgeGatedWords', () => {
         ['Sexo FOTO EM GRUPO official audio', 'FOTO EM GRUPO official audio'],
         ['Sex and House Lemex, RENNAN', 'and House Lemex, RENNAN'],
         ['Xho Sex Hunxho', 'Xho Hunxho'],
+        ['Sex-Pistols Anarchy', 'Pistols Anarchy'],
+        ['Hey Sexo! ROSALÍA', 'Hey ROSALÍA'],
     ])('%s -> %s', (query, expected) => {
         expect(withoutAgeGatedWords(query)).toBe(expected)
     })
@@ -162,6 +203,8 @@ describe('withoutAgeGatedWords', () => {
         'Sexy Magic CA7RIEL & Paco Amoroso',
         'Sussex Hymn',
         'Sexo',
+        'Sexo!',
+        '- Sex -',
     ])('leaves %s alone', (query) => {
         expect(withoutAgeGatedWords(query)).toBeNull()
     })
