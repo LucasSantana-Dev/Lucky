@@ -31,10 +31,16 @@ const BASE_RECONNECT_DELAY = 1_000
 /**
  * EventSource hides the HTTP status, so a lapsed session (401) looked like a
  * network drop and was retried forever: one open tab sent 1,412 refused
- * stream requests in 21 h (2026-12-02). After this many failures in a row
- * the session is checked, and a signed-out tab stops until it is looked at.
+ * stream requests in 21 h (2026-12-02). On this many failures in a row the
+ * session is checked, and a signed-out tab waits until it is looked at.
  */
 export const SESSION_CHECK_AFTER_FAILURES = 3
+/**
+ * `/auth/status` also answers `authenticated: false` when the session store
+ * itself fails, so a "signed out" tab still retries, just rarely: a store
+ * hiccup heals on its own instead of leaving an open tab disconnected.
+ */
+export const SIGNED_OUT_RETRY_DELAY = 5 * 60_000
 
 export function useMusicPlayer(guildId: string | undefined) {
     const [state, setState] = useState<QueueState>(EMPTY_STATE)
@@ -163,7 +169,7 @@ export function useMusicPlayer(guildId: string | undefined) {
                 sseRef.current = null
                 setIsConnected(false)
 
-                if (retryRef.current < SESSION_CHECK_AFTER_FAILURES) {
+                if (retryRef.current + 1 < SESSION_CHECK_AFTER_FAILURES) {
                     scheduleRetry()
                     return
                 }
@@ -176,6 +182,10 @@ export function useMusicPlayer(guildId: string | undefined) {
                             // tab to be seen; that visit's state request
                             // sends them to login.
                             waitingForFocus = true
+                            retryTimerRef.current = setTimeout(
+                                connect,
+                                SIGNED_OUT_RETRY_DELAY,
+                            )
                             return
                         }
                         scheduleRetry()
@@ -200,6 +210,7 @@ export function useMusicPlayer(guildId: string | undefined) {
                 return
             }
             retryRef.current = 0
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
             connect()
             api.music
                 .getState(guildId!)

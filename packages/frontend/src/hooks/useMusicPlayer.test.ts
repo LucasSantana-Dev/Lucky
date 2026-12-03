@@ -1,6 +1,10 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
-import { SESSION_CHECK_AFTER_FAILURES, useMusicPlayer } from './useMusicPlayer'
+import {
+    SESSION_CHECK_AFTER_FAILURES,
+    SIGNED_OUT_RETRY_DELAY,
+    useMusicPlayer,
+} from './useMusicPlayer'
 import type { QueueState } from '@/types'
 
 type SendCommand = (
@@ -269,14 +273,14 @@ describe('useMusicPlayer', () => {
 
     async function failStreamUntilSessionCheck() {
         const streams = Array.from(
-            { length: SESSION_CHECK_AFTER_FAILURES + 2 },
+            { length: SESSION_CHECK_AFTER_FAILURES + 1 },
             () => makeMockSSE(),
         )
         for (const { sse } of streams) {
             mockCreateSSEConnection.mockReturnValueOnce(sse)
         }
         renderHook(() => useMusicPlayer('guild-1'))
-        for (let i = 0; i < SESSION_CHECK_AFTER_FAILURES; i++) {
+        for (let i = 0; i < SESSION_CHECK_AFTER_FAILURES - 1; i++) {
             act(() => {
                 streams[i].listeners.onerror?.()
             })
@@ -286,7 +290,7 @@ describe('useMusicPlayer', () => {
         }
         expect(mockCheckStatus).not.toHaveBeenCalled()
         await act(async () => {
-            streams[SESSION_CHECK_AFTER_FAILURES].listeners.onerror?.()
+            streams[SESSION_CHECK_AFTER_FAILURES - 1].listeners.onerror?.()
         })
         expect(mockCheckStatus).toHaveBeenCalledTimes(1)
     }
@@ -297,17 +301,50 @@ describe('useMusicPlayer', () => {
 
         await failStreamUntilSessionCheck()
         await act(async () => {
-            await vi.advanceTimersByTimeAsync(10 * 60_000)
+            await vi.advanceTimersByTimeAsync(SIGNED_OUT_RETRY_DELAY - 1_000)
         })
         expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
-            SESSION_CHECK_AFTER_FAILURES + 1,
+            SESSION_CHECK_AFTER_FAILURES,
         )
 
         act(() => {
             window.dispatchEvent(new Event('focus'))
         })
         expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
-            SESSION_CHECK_AFTER_FAILURES + 2,
+            SESSION_CHECK_AFTER_FAILURES + 1,
+        )
+        // The rare signed-out retry was dropped when the tab reconnected.
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(2_000)
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
+            SESSION_CHECK_AFTER_FAILURES + 1,
+        )
+    })
+
+    test('a signed-out tab nobody looks at retries only every few minutes', async () => {
+        vi.useFakeTimers()
+        mockCheckStatus.mockResolvedValue({ data: { authenticated: false } })
+
+        await failStreamUntilSessionCheck()
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(SIGNED_OUT_RETRY_DELAY)
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
+            SESSION_CHECK_AFTER_FAILURES + 1,
+        )
+    })
+
+    test('a failed session check keeps the usual backoff', async () => {
+        vi.useFakeTimers()
+        mockCheckStatus.mockRejectedValue(new Error('network down'))
+
+        await failStreamUntilSessionCheck()
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(60_000)
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
+            SESSION_CHECK_AFTER_FAILURES + 1,
         )
     })
 
@@ -320,7 +357,7 @@ describe('useMusicPlayer', () => {
             await vi.advanceTimersByTimeAsync(60_000)
         })
         expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
-            SESSION_CHECK_AFTER_FAILURES + 2,
+            SESSION_CHECK_AFTER_FAILURES + 1,
         )
     })
 
