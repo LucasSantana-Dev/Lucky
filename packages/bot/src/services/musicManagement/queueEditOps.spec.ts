@@ -343,7 +343,7 @@ describe('keepRequestsAheadOfAutoplay', () => {
     it('moves album tracks queued behind the autoplay buffer ahead of it, in order', () => {
         // Real case (3/12): "rosalia lux album" queued, its tracks 2+ sat
         // behind two autoplay picks, so a skip played an autoplay pick.
-        const { queue, store } = storeQueue([
+        const { queue, store, emit } = storeQueue([
             autoplayPick('SUPERSONICO'),
             autoplayPick('BZRP 53'),
             createTrack('Sexo, Violencia y Llantas', 'ROSALIA', 'r2'),
@@ -357,6 +357,9 @@ describe('keepRequestsAheadOfAutoplay', () => {
             'SUPERSONICO',
             'BZRP 53',
         ])
+        // Reordering the store must not emit add/remove events: the add
+        // handlers call this function, so an event here would recurse.
+        expect(emit).not.toHaveBeenCalled()
     })
 
     it('keeps relative order when requests and picks are interleaved', () => {
