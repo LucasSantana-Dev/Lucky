@@ -17,6 +17,61 @@ export type YouTubeSearchResult = {
     via: YouTubeSearchVia
 }
 
+// Words that make a logged-out YouTube search answer with an age check
+// ("Confirme sua idade") and zero videos, while the same song is found once
+// the word is left out. Seen on "Sexo, Violencia y Llantas" (ROSALÍA),
+// "Sexo" (Foto em Grupo) and "Sex and House" (2026-11-23 to 2026-12-03); all
+// three plays ended "not found" after the Spotify autocomplete suggested them.
+const AGE_GATED_WORDS = [
+    'sex',
+    'sexo',
+    'sexual',
+    'porn',
+    'porno',
+    'xxx',
+    'nsfw',
+]
+
+const AGE_GATED_RE = new RegExp(
+    `(^|[^\\p{L}\\p{N}])(?:${AGE_GATED_WORDS.join('|')})(?=$|[^\\p{L}\\p{N}])`,
+    'giu',
+)
+
+/**
+ * The query without the words that trigger YouTube's age check, or null when
+ * it has none (or nothing would be left). The video title still carries the
+ * word, so pickYouTubeCandidate validates the hit against the full title.
+ */
+export function withoutAgeGatedWords(query: string): string | null {
+    const stripped = query
+        .replace(AGE_GATED_RE, '$1')
+        .replace(/\s*,\s*(?=,|$)/g, '')
+        .replace(/^[\s,]+/, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim()
+    if (stripped === query.trim() || !stripped) return null
+    return stripped
+}
+
+async function searchYoutubeiFast(
+    query: string,
+): Promise<YtSearchCandidate[] | null> {
+    try {
+        const candidates = await searchYoutubeiCandidates(
+            query,
+            5,
+            YOUTUBEI_FAST_SEARCH_TIMEOUT_MS,
+        )
+        return candidates.length > 0 ? candidates : null
+    } catch (error) {
+        debugLog({
+            message: 'YouTube search: youtubei failed, using yt-dlp',
+            data: { error: (error as Error).message },
+        })
+        return null
+    }
+}
+
 /**
  * Top YouTube hits for a query, for the caller to validate.
  *
@@ -26,22 +81,31 @@ export type YouTubeSearchResult = {
  * Innertube instance is already up inside the bot, so its search is a
  * single request. An error or an empty answer falls back to the yt-dlp
  * search, which keeps the old behavior as the safety net.
+ *
+ * A query with an age-gated word ("Sexo") gets zero results from YouTube
+ * without login, so when the original query finds nothing it is retried
+ * without that word, first on youtubei and then on yt-dlp.
  */
 export async function searchYouTubeCandidates(
     query: string,
 ): Promise<YouTubeSearchResult> {
-    try {
-        const candidates = await searchYoutubeiCandidates(
-            query,
-            5,
-            YOUTUBEI_FAST_SEARCH_TIMEOUT_MS,
-        )
-        if (candidates.length > 0) return { candidates, via: 'youtubei' }
-    } catch (error) {
-        debugLog({
-            message: 'YouTube search: youtubei failed, using yt-dlp',
-            data: { error: (error as Error).message },
-        })
+    const ungated = withoutAgeGatedWords(query)
+    const queries = ungated ? [query, ungated] : [query]
+
+    for (const q of queries) {
+        const candidates = await searchYoutubeiFast(q)
+        if (candidates) return { candidates, via: 'youtubei' }
     }
-    return { candidates: await searchYtDlpCandidates(query), via: 'yt-dlp' }
+
+    let firstError: unknown = null
+    for (const q of queries) {
+        try {
+            const candidates = await searchYtDlpCandidates(q)
+            if (candidates.length > 0) return { candidates, via: 'yt-dlp' }
+        } catch (error) {
+            firstError ??= error
+        }
+    }
+    if (firstError) throw firstError
+    return { candidates: [], via: 'yt-dlp' }
 }
