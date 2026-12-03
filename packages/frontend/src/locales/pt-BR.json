@@ -829,6 +829,15 @@
         "dismissError": "Dispensar",
         "playerNotConnected": "O player não está conectado",
         "viewDiscussion": "Ver discussão no Discord",
+        "tasteTip": {
+            "title": "Ensine o autoplay do que você gosta",
+            "intro": "Este servidor já passou de 50 músicas com o Lucky. O autoplay aprende com você:",
+            "votes": "👍 / 👎 ao lado da música tocando, aqui no painel: mais músicas como essa, ou menos.",
+            "discord": "No Discord: 👍 / 👎 na mensagem da música tocando, /taste more, /taste less e /taste view.",
+            "artists": "Escolher artistas",
+            "gotIt": "Entendi",
+            "dismiss": "Fechar dica"
+        },
         "autoplayAcceptance": "Aceitação do autoplay",
         "timeWindow": "Janela de tempo",
         "tableHeaderSource": "Fonte",

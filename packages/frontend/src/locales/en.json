@@ -829,6 +829,15 @@
         "dismissError": "Dismiss",
         "playerNotConnected": "Player is not connected",
         "viewDiscussion": "View discussion on Discord",
+        "tasteTip": {
+            "title": "Teach autoplay what you like",
+            "intro": "This server has passed 50 songs with Lucky. Autoplay learns from you:",
+            "votes": "👍 / 👎 next to the song playing, right here in the dashboard: more songs like this one, or fewer.",
+            "discord": "On Discord: 👍 / 👎 on the now-playing message, /taste more, /taste less and /taste view.",
+            "artists": "Pick artists",
+            "gotIt": "Got it",
+            "dismiss": "Close tip"
+        },
         "autoplayAcceptance": "Autoplay acceptance",
         "timeWindow": "Time window",
         "tableHeaderSource": "Source",

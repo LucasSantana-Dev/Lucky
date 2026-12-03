@@ -31,6 +31,7 @@ import Skeleton from '@/components/ui/Skeleton'
 import type { QueueState } from '@/types'
 import { whyPlayedText } from '@/components/Music/whyPlayed'
 import TrackVote from '@/components/Music/TrackVote'
+import TasteTipCard from '@/components/Music/TasteTipCard'
 import type { MusicActionKey } from '@/hooks/useMusicPlayer'
 
 export default function MusicPage() {
@@ -120,6 +121,8 @@ export default function MusicPage() {
                     <ConnectionBadge connected={player.isConnected} />
                 </div>
             </header>
+
+            {guildId && <TasteTipCard guildId={guildId} />}
 
             <div className='grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6 items-start'>
                 <div className='lg:col-span-3'>
