@@ -30,7 +30,6 @@ const RECHECK_MS = 60 * 60 * 1000
 const MAX_CHECKED = 2000
 const checkedAt = new Map<string, number>()
 
-/** Test helper: forget the in-memory recheck window. */
 /** Puts the dashboard line after the command lines, before the closing note. */
 export function tasteTipDescription(
     base: string,
@@ -42,6 +41,7 @@ export function tasteTipDescription(
     return `${base.slice(0, cut)}\n${panelLine}${base.slice(cut)}`
 }
 
+/** Test helper: forget the in-memory recheck window. */
 export function resetTasteTipState(): void {
     checkedAt.clear()
 }

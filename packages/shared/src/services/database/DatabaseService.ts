@@ -78,7 +78,10 @@ export const GUILD_PURGE_KEPT_TABLES = [
     { table: 'guilds', reason: 'join/leave analytics; holds leftAt itself' },
     { table: 'guild_membership_events', reason: 'join/leave analytics' },
     { table: 'guild_join_sources', reason: 'acquisition analytics' },
-    { table: 'activation_events', reason: 'analytics, own 180-day sweep' },
+    {
+        table: 'activation_events',
+        reason: 'analytics, own 180-day sweep (taste_tip markers kept)',
+    },
     { table: 'command_events', reason: 'analytics, own 180-day sweep' },
     { table: 'user_feedback', reason: 'product feedback, own 180-day sweep' },
     { table: 'guild_subscriptions', reason: 'billing record (Stripe)' },
@@ -168,7 +171,7 @@ export class DatabaseService {
     }
 
     /** Deletes track history, expired rate limit records, and server logs older than 30 days,
-     * user feedback (#2477), command events (#2391) and activation events older than their own 180-day window,
+     * user feedback (#2477), command events (#2391) and activation events older than their own 180-day window (except taste_tip, the once-per-guild marker),
      * invite clicks after 180 days and top.gg vote events after 400 days (#2395). */
     async cleanupOldData(): Promise<Result<number>> {
         return this.executeWithFallback(async () => {
