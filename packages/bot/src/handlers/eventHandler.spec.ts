@@ -143,6 +143,15 @@ jest.mock('@lucky/shared/services', () => ({
 }))
 
 const translatorForInteractionMock = jest.fn(async () => (key: string) => key)
+const handlePortraitShareButtonMock = jest.fn()
+// The portrait button reads history and votes through the shared Prisma client.
+jest.mock('../functions/music/portraitShareButton', () => ({
+    handlePortraitShareButton: (...args: unknown[]) =>
+        handlePortraitShareButtonMock(...args),
+}))
+jest.mock('../functions/music/commands/portrait', () => ({
+    PORTRAIT_SHARE_BUTTON_ID: 'portrait_share',
+}))
 jest.mock('../i18n/translatorForInteraction', () => ({
     translatorForInteraction: (
         ...args: Parameters<typeof translatorForInteractionMock>
@@ -984,6 +993,14 @@ describe('eventHandler', () => {
             handleReminderStopButtonMock.mockResolvedValue(undefined)
             await dispatchButton('remind_stop:abc123')
             expect(handleReminderStopButtonMock).toHaveBeenCalledTimes(1)
+            expect(handleButtonInteractionMock).not.toHaveBeenCalled()
+            expect(handleMusicButtonInteractionMock).not.toHaveBeenCalled()
+        })
+
+        it('routes the portrait share button to handlePortraitShareButton', async () => {
+            handlePortraitShareButtonMock.mockResolvedValue(undefined)
+            await dispatchButton('portrait_share')
+            expect(handlePortraitShareButtonMock).toHaveBeenCalledTimes(1)
             expect(handleButtonInteractionMock).not.toHaveBeenCalled()
             expect(handleMusicButtonInteractionMock).not.toHaveBeenCalled()
         })

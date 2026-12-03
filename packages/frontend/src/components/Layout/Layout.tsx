@@ -60,6 +60,8 @@ function useRouteCopy(pathname: string): RouteCopy {
         key = 'serverWeek'
     } else if (pathname.startsWith('/music/artists')) {
         key = 'preferredArtists'
+    } else if (pathname.startsWith('/music/portrait')) {
+        key = 'portrait'
     } else if (pathname.startsWith('/music')) {
         key = 'music'
     } else {

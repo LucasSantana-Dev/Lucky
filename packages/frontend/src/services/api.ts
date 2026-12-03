@@ -33,6 +33,7 @@ import { createRoleGroupsApi } from './roleGroupsApi'
 import { createBatchJobsApi } from './batchJobsApi'
 import { createForumApi } from './forumApi'
 import { createRecommendationsApi } from './recommendationsApi'
+import { createPortraitApi } from './portraitApi'
 
 export interface VoteStatus {
     hasVoted: boolean
@@ -529,6 +530,7 @@ export const api = {
     batchJobs: createBatchJobsApi(apiClient),
     forum: createForumApi(apiClient),
     recommendations: createRecommendationsApi(apiClient),
+    portrait: createPortraitApi(apiClient),
 }
 
 export { ApiError } from './ApiError'

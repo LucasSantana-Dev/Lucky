@@ -1,19 +1,21 @@
-const prisma = { topggVote: { findUnique: jest.fn() } }
+import { describe, expect, it, jest, beforeEach } from '@jest/globals'
 
-jest.mock('@lucky/shared/utils', () => ({ getPrismaClient: () => prisma }))
+type AnyMock = jest.Mock<(...args: any[]) => any>
+const findUnique = jest.fn() as AnyMock
+const prisma = { topggVote: { findUnique } }
 
-import {
-    PORTRAIT_UNLOCK_MS,
-    portraitUnlockedUntil,
-    recallPortrait,
-    rememberPortrait,
-    resetPortraitCache,
-} from './portraitAccess'
+jest.mock('../../utils/database/prismaClient', () => ({
+    getPrismaClient: () => prisma,
+}))
+
+import { PORTRAIT_UNLOCK_MS, portraitUnlockedUntil } from './portraitAccess'
 
 const NOW = new Date('2026-12-03T20:00:00.000Z')
 
 describe('portraitUnlockedUntil', () => {
-    beforeEach(() => jest.clearAllMocks())
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
 
     it('unlocks for 12 hours after the last vote', async () => {
         const lastVoteAt = new Date(NOW.getTime() - 60 * 60 * 1000)
@@ -40,21 +42,5 @@ describe('portraitUnlockedUntil', () => {
         prisma.topggVote.findUnique.mockResolvedValue(null)
 
         await expect(portraitUnlockedUntil('u1', NOW)).resolves.toBeNull()
-    })
-})
-
-describe('portrait cache', () => {
-    beforeEach(() => resetPortraitCache())
-
-    it('keeps a card for 15 minutes per member', () => {
-        const jpeg = Buffer.from('a')
-        rememberPortrait('u1', 'g1', jpeg, 0)
-
-        expect(recallPortrait('u1', 'g1', 15 * 60 * 1000 - 1)).toBe(jpeg)
-        expect(recallPortrait('u1', 'g2', 0)).toBeNull()
-        expect(recallPortrait('u2', 'g1', 0)).toBeNull()
-        expect(recallPortrait('u1', 'g1', 15 * 60 * 1000)).toBeNull()
-        // The expired entry is gone, not just hidden.
-        expect(recallPortrait('u1', 'g1', 0)).toBeNull()
     })
 })

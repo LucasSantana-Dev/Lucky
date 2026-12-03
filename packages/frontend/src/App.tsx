@@ -64,6 +64,7 @@ const TrackHistoryPage = lazy(() => import('./pages/TrackHistory'))
 const ServerWeekPage = lazy(() => import('./pages/ServerWeek'))
 const LyricsPage = lazy(() => import('./pages/Lyrics'))
 const PreferredArtistsPage = lazy(() => import('./pages/PreferredArtists'))
+const PortraitPage = lazy(() => import('./pages/Portrait'))
 const TwitchNotificationsPage = lazy(
     () => import('./pages/TwitchNotifications'),
 )
@@ -204,6 +205,7 @@ const AUTHENTICATED_PATHS = [
     '/music/week',
     '/lyrics',
     '/music/artists',
+    '/music/portrait',
     '/twitch',
     '/lastfm',
     '/spotify',
@@ -297,6 +299,10 @@ function AuthenticatedRoutes() {
             <Route
                 path='/music/artists'
                 element={guardedRoute('music', <PreferredArtistsPage />)}
+            />
+            <Route
+                path='/music/portrait'
+                element={guardedRoute('music', <PortraitPage />)}
             />
             <Route
                 path='/twitch'

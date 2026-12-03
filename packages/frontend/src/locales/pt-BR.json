@@ -111,7 +111,8 @@
             "roleGroups": "Grupos de cargos",
             "nowPlaying": "Tocando agora",
             "spotify": "Spotify",
-            "thisWeek": "Esta semana"
+            "thisWeek": "Esta semana",
+            "portrait": "Retrato musical"
         }
     },
     "layout": {
@@ -207,6 +208,10 @@
             "serverWeek": {
                 "title": "Esta semana",
                 "subtitle": "O que o servidor ouviu na semana, o resumo semanal e o 24/7."
+            },
+            "portrait": {
+                "title": "Retrato musical",
+                "subtitle": "Seus artistas e músicas dos últimos 30 dias, num card pra baixar."
             }
         }
     },
@@ -1553,5 +1558,25 @@
             "category": "Categoria",
             "surface": "Onde"
         }
+    },
+    "portrait": {
+        "eyebrow": "Só seu",
+        "title": "Retrato musical",
+        "description": "Seus artistas e músicas dos últimos 30 dias, com o que você pediu em qualquer servidor. Baixe o card e compartilhe onde quiser.",
+        "loading": "Desenhando o seu retrato...",
+        "imageAlt": "Seu retrato musical dos últimos 30 dias",
+        "download": "Baixar imagem",
+        "unlockedUntil": "Liberado até {{time}}",
+        "lockedTitle": "Vote no Lucky para liberar o retrato",
+        "lockedDescription": "O retrato musical é o presente pra quem vota no Lucky no top.gg. Cada voto libera por 12 horas, aqui e no /portrait do Discord.",
+        "voteButton": "Votar no top.gg",
+        "votedButton": "Já votei",
+        "notEnoughTitle": "Ainda faltam pedidos",
+        "notEnoughDescription_zero": "Você ainda não pediu músicas nos últimos 30 dias. O retrato precisa de pelo menos {{min}}: peça com /play e volte aqui.",
+        "notEnoughDescription_one": "Você pediu {{count}} música nos últimos 30 dias. O retrato precisa de pelo menos {{min}}: peça mais com /play e volte aqui.",
+        "notEnoughDescription_other": "Você pediu {{count}} músicas nos últimos 30 dias. O retrato precisa de pelo menos {{min}}: peça mais com /play e volte aqui.",
+        "unavailableTitle": "Não deu pra gerar o retrato agora",
+        "unavailableDescription": "Tente de novo daqui a pouco.",
+        "retry": "Tentar de novo"
     }
 }

@@ -111,7 +111,8 @@
             "roleGroups": "Grupos de roles",
             "nowPlaying": "Sonando ahora",
             "spotify": "Spotify",
-            "thisWeek": "Esta semana"
+            "thisWeek": "Esta semana",
+            "portrait": "Retrato musical"
         }
     },
     "layout": {
@@ -207,6 +208,10 @@
             "serverWeek": {
                 "title": "Esta semana",
                 "subtitle": "Lo que escuchó tu servidor esta semana, el resumen semanal y el 24/7."
+            },
+            "portrait": {
+                "title": "Retrato musical",
+                "subtitle": "Tus artistas y canciones de los últimos 30 días, en una tarjeta para descargar."
             }
         }
     },
@@ -1553,5 +1558,25 @@
             "category": "Categoría",
             "surface": "Dónde"
         }
+    },
+    "portrait": {
+        "eyebrow": "Solo tuyo",
+        "title": "Retrato musical",
+        "description": "Tus artistas y canciones de los últimos 30 días, con lo que pediste en cualquier servidor. Descarga la tarjeta y compártela donde quieras.",
+        "loading": "Dibujando tu retrato...",
+        "imageAlt": "Tu retrato musical de los últimos 30 días",
+        "download": "Descargar imagen",
+        "unlockedUntil": "Desbloqueado hasta {{time}}",
+        "lockedTitle": "Vota por Lucky para desbloquear el retrato",
+        "lockedDescription": "El retrato musical es el regalo para quien vota por Lucky en top.gg. Cada voto lo desbloquea por 12 horas, aquí y con /portrait en Discord.",
+        "voteButton": "Votar en top.gg",
+        "votedButton": "Ya voté",
+        "notEnoughTitle": "Faltan pedidos",
+        "notEnoughDescription_zero": "Aún no pediste canciones en los últimos 30 días. El retrato necesita al menos {{min}}: pide con /play y vuelve.",
+        "notEnoughDescription_one": "Pediste {{count}} canción en los últimos 30 días. El retrato necesita al menos {{min}}: pide más con /play y vuelve.",
+        "notEnoughDescription_other": "Pediste {{count}} canciones en los últimos 30 días. El retrato necesita al menos {{min}}: pide más con /play y vuelve.",
+        "unavailableTitle": "No se pudo crear el retrato ahora",
+        "unavailableDescription": "Inténtalo de nuevo en un momento.",
+        "retry": "Reintentar"
     }
 }

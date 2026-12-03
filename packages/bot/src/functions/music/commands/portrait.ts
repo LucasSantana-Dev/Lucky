@@ -13,15 +13,18 @@ import { telemetryLog } from '@lucky/shared/utils'
 import Command from '../../../models/Command'
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import { requireGuild } from '../../../utils/command/commandValidations'
-import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
+import {
+    languageForInteraction,
+    translatorForInteraction,
+} from '../../../i18n/translatorForInteraction'
 import {
     MIN_PORTRAIT_PLAYS,
     renderPortrait,
-} from '../../../services/portrait/portraitCard'
-import {
-    portraitUnlockedUntil,
-    rememberPortrait,
-} from '../../../services/portrait/portraitAccess'
+} from '@lucky/shared/services/render/portraitCard'
+import { portraitLanguage } from '@lucky/shared/services/render/portraitText'
+import { isRecapRenderEnabled } from '../../../config/featureFlags'
+import { portraitUnlockedUntil } from '@lucky/shared/services/render/portraitAccess'
+import { rememberPortrait } from '../../../services/portrait/portraitCache'
 
 export const PORTRAIT_SHARE_BUTTON_ID = 'portrait_share'
 export const PORTRAIT_FILE_NAME = 'lucky-portrait.jpg'
@@ -77,7 +80,8 @@ async function sendPortrait(
         interaction.user.id,
         displayName,
         guildId,
-        t,
+        portraitLanguage(await languageForInteraction(interaction)),
+        { renderEnabled: isRecapRenderEnabled() },
     )
     if (!result.ok) {
         telemetryLog('portrait', { guildId, kind: result.reason })

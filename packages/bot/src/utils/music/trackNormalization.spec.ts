@@ -1,7 +1,7 @@
 const cleanTitleMock = jest.fn()
 const cleanAuthorMock = jest.fn()
 
-jest.mock('./searchQueryCleaner', () => ({
+jest.mock('@lucky/shared/utils/music/searchQueryCleaner', () => ({
     cleanTitle: (...args: unknown[]) => cleanTitleMock(...args),
     cleanAuthor: (...args: unknown[]) => cleanAuthorMock(...args),
 }))
