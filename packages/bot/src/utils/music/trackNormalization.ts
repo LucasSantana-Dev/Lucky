@@ -1,4 +1,5 @@
 import { cleanTitle, cleanAuthor } from './searchQueryCleaner'
+import { firstCreditedArtist } from './artistCredits'
 
 function stripFeaturing(author: string): string {
     const lower = author.toLowerCase()
@@ -29,7 +30,11 @@ export function primaryArtistKey(author: string): string {
 
 /** `primaryArtistKey` with the original casing, for artist lookups. */
 export function primaryArtistName(author: string): string {
-    const primary = primaryArtist(author)
+    // firstCreditedArtist, not primaryArtist's bare comma split: "Tyler,
+    // The Creator" is one artist in the taste profile and the rankings.
+    const primary = stripFeaturing(
+        firstCreditedArtist(cleanAuthor(author)),
+    ).trim()
     const cut = primary.search(EXTRA_CREDIT_RE)
     return (cut >= 0 ? primary.slice(0, cut) : primary).trim()
 }

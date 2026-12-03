@@ -109,6 +109,19 @@ describe('trackResolver', () => {
             })
         })
 
+        it('keeps names with their own comma or slash whole', () => {
+            for (const author of [
+                'Tyler, The Creator',
+                'AC/DC',
+                'X Ambassadors',
+            ]) {
+                expect(
+                    buildCandidates(makeTrack({ author, title: 'Song' }))[0]
+                        .artist,
+                ).toBe(author)
+            }
+        })
+
         it('does not cut real names that look like credits', () => {
             expect(
                 buildCandidates(
@@ -160,6 +173,30 @@ describe('trackResolver', () => {
                 searchHitMatches(
                     { artist: 'Cover Band', title: 'Show Me How' },
                     track,
+                ),
+            ).toBe(false)
+        })
+
+        it('accepts the lead artist of an "&" collab', () => {
+            expect(
+                searchHitMatches(
+                    { artist: 'Kendrick Lamar', title: 'luther' },
+                    makeTrack({
+                        author: 'Kendrick Lamar & SZA',
+                        title: 'luther',
+                    }),
+                ),
+            ).toBe(true)
+        })
+
+        it('rejects the second half of a duo', () => {
+            expect(
+                searchHitMatches(
+                    { artist: 'Mateus', title: 'Os Anjos Cantam' },
+                    makeTrack({
+                        author: 'Jorge & Mateus',
+                        title: 'Os Anjos Cantam',
+                    }),
                 ),
             ).toBe(false)
         })
@@ -287,14 +324,51 @@ describe('trackResolver', () => {
             expect(getTrackMetadataMock).toHaveBeenCalledTimes(1)
         })
 
-        it('keeps "&" names whole and tries the lead artist after', async () => {
+        it('looks up a duo by its whole name, never one half', async () => {
             await resolveLastFmTrack(
-                makeTrack({ author: 'Drake & Rihanna', title: 'Take Care' }),
+                makeTrack({
+                    author: 'Jorge & Mateus',
+                    title: 'Os Anjos Cantam',
+                }),
             )
             expect(getTrackMetadataMock.mock.calls.map((c) => c[0])).toEqual([
-                'Drake & Rihanna',
-                'Drake',
+                'Jorge & Mateus',
             ])
+            expect(searchTrackMock).toHaveBeenCalledWith(
+                'Jorge & Mateus Os Anjos Cantam',
+            )
+        })
+
+        it('prefers the whole duo over a lead-artist search hit', async () => {
+            searchTrackMock.mockResolvedValue([
+                { artist: 'Jorge', title: 'Os Anjos Cantam' },
+                { artist: 'Jorge & Mateus', title: 'Os Anjos Cantam' },
+            ])
+            const resolved = await resolveLastFmTrack(
+                makeTrack({
+                    author: 'Jorge & Mateus',
+                    title: 'Os Anjos Cantam',
+                }),
+            )
+            expect(resolved?.artist).toBe('Jorge & Mateus')
+        })
+
+        it('keeps a duo whole when it comes from a search hit', async () => {
+            searchTrackMock.mockResolvedValue([
+                { artist: 'Jorge & Mateus', title: 'Os Anjos Cantam' },
+            ])
+            const resolved = await resolveLastFmTrack(
+                makeTrack({
+                    author: 'Som Livre',
+                    title: 'Jorge & Mateus - Os Anjos Cantam (Ao Vivo)',
+                }),
+            )
+            expect(resolved?.artist).toBe('Jorge & Mateus')
+            expect(getTrackMetadataMock).toHaveBeenLastCalledWith(
+                'Jorge & Mateus',
+                'Os Anjos Cantam',
+                { exactArtist: true },
+            )
         })
     })
 })

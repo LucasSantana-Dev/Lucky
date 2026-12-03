@@ -9,6 +9,7 @@ import { LRUCache } from 'lru-cache'
 import { lastFmLinkService } from '@lucky/shared/services'
 import { logAndSwallow, logAndWarn } from '@lucky/shared/utils/error'
 import { warnLog } from '@lucky/shared/utils/general/log'
+import { firstCreditedArtist } from '../utils/music/artistCredits'
 
 const API_BASE = 'https://ws.audioscrobbler.com/2.0/'
 
@@ -176,13 +177,12 @@ async function signedPost(
 }
 
 const TOPIC_SUFFIX = / - topic$/i
-const ARTIST_SEPARATORS = /\s*[,/]\s*/
 const TITLE_NOISE_PARENS =
     /\s*[([](official(?:\s+music)?\s+video|official\s+audio|audio|lyric\s+video|lyrics?|live|hd|4k|ft\.?[^)\]]*|feat\.?[^)\]]*)[)\]]/gi
 const FEAT_CLAUSE = /(?:[\[(]feat\.?\s+[^\])[]+[\])]|\bfeat\.?\s+[^\s,([]+)/gi
 
 export function normalizeLastFmArtist(raw: string): string {
-    return raw.replace(TOPIC_SUFFIX, '').split(ARTIST_SEPARATORS)[0].trim()
+    return firstCreditedArtist(raw.replace(TOPIC_SUFFIX, ''))
 }
 
 export function normalizeLastFmTitle(raw: string): string {
@@ -201,8 +201,13 @@ export type LastFmTrackMetadata = {
 // Whitespace bounds use bounded repetition (S5852) so the matcher remains
 // strictly linear regardless of input. Last.fm artist strings rarely contain
 // runs of internal whitespace, so {0,4}/{1,4} comfortably covers real input.
+// No "&": it joins duos and bands that Last.fm lists as one artist
+// ("Jorge & Mateus", "Simon & Garfunkel"), so splitting it scrobbled
+// "Jorge" alone (2026-12-03).
+// Whitespace on both sides: a credit word that opens the name is part of
+// it ("X Ambassadors", "FT Island", "With Confidence").
 const FEAT_ARTIST_SEPARATORS =
-    /\s{0,4}(?:feat\.?|ft\.?|&|×|\bx\b|\bvs\.?|\bwith\b)\s{1,4}/i
+    /\s{1,4}(?:feat\.?|ft\.?|featuring|×|\bx\b|\bvs\.?|\bwith\b)\s{1,4}/i
 
 export function parseArtists(raw: string): {
     primary: string

@@ -105,6 +105,16 @@ describe('primaryArtistKey', () => {
         )
     })
 
+    it('keeps names with their own comma whole', () => {
+        expect(primaryArtistName('Tyler, The Creator')).toBe(
+            'Tyler, The Creator',
+        )
+        expect(primaryArtistName('Earth, Wind & Fire, Other')).toBe(
+            'Earth, Wind & Fire',
+        )
+        expect(primaryArtistName('Anitta, Pedro Sampaio')).toBe('Anitta')
+    })
+
     it('keeps the casing in primaryArtistName', () => {
         expect(primaryArtistName('Michael Jackson feat. Steve Aoki')).toBe(
             'Michael Jackson',

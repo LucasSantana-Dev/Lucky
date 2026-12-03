@@ -32,7 +32,6 @@ import {
 } from '../utils/music/trackFields'
 import {
     getTrackMetadata,
-    normalizeLastFmArtist,
     normalizeLastFmTitle,
     parseArtists,
     searchTrack,
@@ -54,15 +53,11 @@ type Candidate = { artist: string; title: string }
 type TrackLike = Pick<Track, 'author' | 'title' | 'url' | 'playlist'> &
     Partial<Pick<Track, 'raw' | 'source'>>
 
-// Only explicit credits split an artist: "A feat. B", "A ft. B", "A, B" and
-// "A / B". "&", "x" and "with" stay, since they are part of real names
-// ("Simon & Garfunkel"), and a leading "FT" is a name ("FT Island").
-const FEATURE_CREDIT = /\s(?:feat\.?|ft\.|featuring)\s/i
-
+// "A feat. B", "A, B", "A x B" credit A. "&" and "and" do not split:
+// duos and bands are one catalog artist ("Jorge & Mateus"), and a credit
+// word that opens the name is part of it ("FT Island", "X Ambassadors").
 function primary(artist: string): string {
-    const first = normalizeLastFmArtist(cleanAuthor(artist))
-    const credit = first.search(FEATURE_CREDIT)
-    return (credit > 0 ? first.slice(0, credit) : first).trim()
+    return parseArtists(cleanAuthor(artist)).primary.trim()
 }
 
 function bareTitle(title: string): string {
@@ -142,13 +137,47 @@ export function searchHitMatches(
     const title = words(bareTitle(hit.title))
     if (artist.trim().length < 2 || title.trim().length < 2) return false
     if (!haystack.includes(artist) || !haystack.includes(title)) return false
-    // The artist must not be the tail of a longer credited name.
+    // The artist must be the whole credited name or its lead ("Kendrick
+    // Lamar" for "Kendrick Lamar & SZA"), never another piece of it
+    // ("Ángel" inside "Luis Ángel").
+    const split = splitArtistAndSong(track.title ?? '', track.author)
+    const names = [
+        primary(track.author ?? ''),
+        split ? primary(split.artist) : '',
+    ].filter((name) => name.trim())
+    return names.every((name) => {
+        const whole = words(name)
+        return (
+            whole === artist ||
+            words(leadArtist(name)) === artist ||
+            !whole.includes(artist)
+        )
+    })
+}
+
+/** "A & B", "A e B", "A and B" → "A". Only for checking a search hit. */
+function leadArtist(name: string): string {
+    return name.split(/\s{1,4}(?:&|e|and)\s{1,4}/i)[0] ?? name
+}
+
+/**
+ * Whole-name hits first: for a duo the search returns both "Jorge &
+ * Mateus" and namesakes, and the duo is the right one.
+ */
+function pickSearchHit(
+    hits: { artist: string; title: string }[],
+    track: TrackLike,
+): { artist: string; title: string } | undefined {
+    const matching = hits.filter((h) => searchHitMatches(h, track))
     const credited = words(primary(track.author ?? ''))
     const split = splitArtistAndSong(track.title ?? '', track.author)
     const fromTitle = split ? words(primary(split.artist)) : ''
-    return [credited, fromTitle]
-        .filter((name) => name.trim())
-        .every((name) => name === artist || !name.includes(artist))
+    return (
+        matching.find((h) => {
+            const artist = words(h.artist)
+            return artist === credited || artist === fromTitle
+        }) ?? matching[0]
+    )
 }
 
 async function lookupCatalog(
@@ -160,23 +189,16 @@ async function lookupCatalog(
             exactArtist: true,
         })
         if (meta) return meta
-        // "Drake & Rihanna" is not a catalog artist, "Drake" is. Tried only
-        // after the full name, so "Simon & Garfunkel" still wins first.
-        const lead = parseArtists(candidate.artist).primary
-        if (lead && lead !== candidate.artist) {
-            const leadMeta = await getTrackMetadata(lead, candidate.title, {
-                exactArtist: true,
-            })
-            if (leadMeta) return leadMeta
-        }
     }
     const best = candidates[0]
     if (!best) return null
     const hits = await searchTrack(`${best.artist} ${best.title}`)
-    const hit = hits.find((h) => searchHitMatches(h, track))
+    const hit = pickSearchHit(hits, track)
     if (!hit) return null
     return (
-        (await getTrackMetadata(hit.artist, hit.title)) ?? {
+        (await getTrackMetadata(hit.artist, hit.title, {
+            exactArtist: true,
+        })) ?? {
             artist: hit.artist,
             title: hit.title,
             album: '',
