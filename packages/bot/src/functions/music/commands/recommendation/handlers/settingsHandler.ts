@@ -80,7 +80,9 @@ export async function handleShowSettings(
         await interactionReply({
             interaction,
             content: {
-                embeds: [createErrorEmbed('Error', 'Failed to retrieve settings.')],
+                embeds: [
+                    createErrorEmbed('Error', 'Failed to retrieve settings.'),
+                ],
             },
         })
     }

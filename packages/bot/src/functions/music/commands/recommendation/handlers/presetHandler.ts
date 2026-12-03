@@ -81,7 +81,9 @@ export async function handleApplyPreset(
             await interactionReply({
                 interaction,
                 content: {
-                    embeds: [createErrorEmbed('Error', 'Invalid preset selected.')],
+                    embeds: [
+                        createErrorEmbed('Error', 'Invalid preset selected.'),
+                    ],
                 },
             })
             return

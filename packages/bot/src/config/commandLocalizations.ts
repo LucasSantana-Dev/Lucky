@@ -248,6 +248,10 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
         pt: 'O que fazer com a fila',
         es: 'Qué hacer con la cola',
     },
+    portrait: {
+        pt: '🖼️ Seu retrato musical: seus artistas e músicas dos últimos 30 dias',
+        es: '🖼️ Tu retrato musical: tus artistas y canciones de los últimos 30 días',
+    },
     recap: {
         pt: '📅 Resumo semanal do que este servidor ouviu',
         es: '📅 Resumen semanal de lo que escuchó este servidor',

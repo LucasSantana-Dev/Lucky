@@ -48,6 +48,8 @@ import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { buildOnboardingEmbed } from './onboardingEmbed'
 import { findOnboardingChannel } from './onboardingChannel'
 import { setupPendingPlayOnVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
+import { handlePortraitShareButton } from '../functions/music/portraitShareButton'
+import { PORTRAIT_SHARE_BUTTON_ID } from '../functions/music/commands/portrait'
 import {
     SERVER_PLAYLIST_BUTTON_ID,
     setupServerPlaylistOffer,
@@ -562,6 +564,7 @@ function buttonFamily(id: string): string | null {
     if (id === SERVER_PLAYLIST_BUTTON_ID) return 'server_playlist_button'
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
     if (id === RECAP_YEAR_HOW_BUTTON_ID) return 'recap_year_how_button'
+    if (id === PORTRAIT_SHARE_BUTTON_ID) return 'portrait_share_button'
     return 'reaction_role_button'
 }
 
@@ -694,6 +697,11 @@ async function routeButtonInteraction(
     // "Play this week's mix" button on every recap (#2739).
     if (id === RECAP_MIX_BUTTON_ID) {
         await handleRecapMixButton(interaction)
+        return
+    }
+    // "Share in the channel" on the private /portrait card.
+    if (id === PORTRAIT_SHARE_BUTTON_ID) {
+        await handlePortraitShareButton(interaction)
         return
     }
     // "Play the server playlist" on the offer posted when someone joins voice.

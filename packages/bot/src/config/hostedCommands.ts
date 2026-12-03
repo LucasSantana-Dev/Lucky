@@ -37,6 +37,7 @@ export const HOSTED_COMMAND_NAMES: ReadonlySet<string> = new Set([
     'liked',
     'taste',
     'recap',
+    'portrait',
     '247',
     'spotify',
     'lastfm',

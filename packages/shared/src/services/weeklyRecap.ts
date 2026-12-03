@@ -124,10 +124,58 @@ export async function getWeeklyRecap(
     /** Rank only plays members asked for: autoplay picks are left out. */
     options: { requestedOnly?: boolean } = {},
 ): Promise<RecapPayload> {
+    const recap = await aggregateRecap(
+        { guildId },
+        from,
+        to,
+        identity,
+        topN,
+        options,
+    )
+    return { schemaVersion: 1, guildId, ...recap }
+}
+
+/**
+ * Who a scope's plays belong to: one guild, or one member's own requests in
+ * every guild (the personal portrait). A member scope never includes autoplay
+ * picks: those were not asked for by anyone.
+ */
+type HistoryScope = { guildId: string } | { playedBy: string }
+
+function scopeWhere(scope: HistoryScope, from: Date, to: Date) {
+    const playedAt = { gte: from, lt: to }
+    return 'guildId' in scope
+        ? { guildId: scope.guildId, playedAt }
+        : { playedBy: scope.playedBy, isAutoplay: false, playedAt }
+}
+
+/**
+ * One member's own requests over `[from, to)`, in every guild, ranked like a
+ * guild recap. `autoplayPlays` is always 0. No guild id: the caller adds the
+ * one it renders for.
+ */
+export async function getMemberRecap(
+    userId: string,
+    from: Date,
+    to: Date,
+    identity?: RecapIdentity,
+    topN: number = TOP_N,
+): Promise<Omit<RecapPayload, 'schemaVersion' | 'guildId'>> {
+    return aggregateRecap({ playedBy: userId }, from, to, identity, topN)
+}
+
+async function aggregateRecap(
+    scope: HistoryScope,
+    from: Date,
+    to: Date,
+    identity: RecapIdentity | undefined,
+    topN: number,
+    options: { requestedOnly?: boolean } = {},
+): Promise<Omit<RecapPayload, 'schemaVersion' | 'guildId'>> {
     // A negative take reads from the end of the ordering: keep it 1 or more.
     topN = Math.max(1, Math.floor(topN))
     const prisma = getPrismaClient()
-    const where = { guildId, playedAt: { gte: from, lt: to } }
+    const where = scopeWhere(scope, from, to)
     // Totals count every start; the top lists rank only what was not skipped,
     // so a track skipped four times cannot top the week (#2690).
     const listened = {
@@ -143,7 +191,12 @@ export async function getWeeklyRecap(
             _sum: { playDuration: true },
         }),
         prisma.trackHistory.count({ where: { ...where, skipped: true } }),
-        prisma.trackHistory.count({ where: { ...where, isAutoplay: true } }),
+        // A member scope holds requests only: no autoplay picks to count.
+        'guildId' in scope
+            ? prisma.trackHistory.count({
+                  where: { ...where, isAutoplay: true },
+              })
+            : 0,
         prisma.trackHistory.groupBy({
             by: ['title', 'author'],
             where: listened,
@@ -187,8 +240,6 @@ export async function getWeeklyRecap(
         : artists.map((a) => ({ name: a.author, plays: a._count._all }))
 
     return {
-        schemaVersion: 1,
-        guildId,
         from: from.toISOString(),
         to: to.toISOString(),
         plays: totals._count._all,
@@ -221,9 +272,30 @@ export async function getRecapCardTracks(
     /** Tracks returned: 25 for the weekly grid, more to find covers. */
     limit: number = CARD_TOP_N,
 ): Promise<RecapCardTrack[]> {
+    return cardTracks({ guildId }, from, to, identity, limit)
+}
+
+/** A member's own top requests with covers, for the personal portrait. */
+export async function getMemberCardTracks(
+    userId: string,
+    from: Date,
+    to: Date,
+    identity?: RecapIdentity,
+    limit: number = CARD_TOP_N,
+): Promise<RecapCardTrack[]> {
+    return cardTracks({ playedBy: userId }, from, to, identity, limit)
+}
+
+async function cardTracks(
+    scope: HistoryScope,
+    from: Date,
+    to: Date,
+    identity: RecapIdentity | undefined,
+    limit: number,
+): Promise<RecapCardTrack[]> {
     limit = Math.max(1, Math.floor(limit))
     const prisma = getPrismaClient()
-    const where = { guildId, playedAt: { gte: from, lt: to } }
+    const where = scopeWhere(scope, from, to)
 
     const rows = await prisma.trackHistory.groupBy({
         by: ['title', 'author'],

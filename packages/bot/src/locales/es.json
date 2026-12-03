@@ -662,6 +662,40 @@
             "queued_other": "▶️ Se añadieron {{count}} canciones de la playlist del servidor a la cola.",
             "busy": "Lucky ya está sonando en otro canal de voz. Únete a él o usa `/play`.",
             "expired": "Esta oferta caducó. Usa `/play` con lo que quieras."
+        },
+        "portrait": {
+            "locked": "🖼️ El retrato musical es el regalo para quien vota por Lucky en top.gg. Vota con el botón de abajo y usa `/portrait` otra vez: cada voto lo desbloquea por 12 horas.",
+            "voteButton": "Votar en top.gg",
+            "ready": "🖼️ Tu retrato musical de los últimos 30 días, con las canciones que pediste en cualquier servidor. Desbloqueado hasta {{until}}.",
+            "notEnough_one": "Pediste {{count}} canción en los últimos 30 días. El retrato necesita al menos {{min}}: pide más con `/play` y vuelve.",
+            "notEnough_other": "Pediste {{count}} canciones en los últimos 30 días. El retrato necesita al menos {{min}}: pide más con `/play` y vuelve.",
+            "unavailable": "❌ No pude crear el retrato ahora. Inténtalo de nuevo en un momento.",
+            "shareButton": "Compartir en el canal",
+            "shared": "🖼️ Retrato musical de {{user}} de los últimos 30 días. Quien vota por Lucky en top.gg obtiene el suyo con `/portrait`.",
+            "shareFailed": "❌ No pude publicar en este canal. Revisa que Lucky pueda enviar mensajes y archivos aquí.",
+            "card": {
+                "heading": "RETRATO MUSICAL · {{name}}",
+                "hoursLabel": "DE MÚSICA QUE PEDISTE",
+                "playsLabel": "CANCIONES PEDIDAS",
+                "finishedLabel": "ESCUCHADAS HASTA EL FINAL",
+                "topLabel": "TU MÁS PEDIDA",
+                "timesLabel": "veces",
+                "artistsLabel": "TUS ARTISTAS"
+            },
+            "persona": {
+                "loyal": {
+                    "title": "Fan incondicional",
+                    "line": "{{artist}} fue el {{percent}}% de todo lo que pediste."
+                },
+                "picky": {
+                    "title": "Oído exigente",
+                    "line": "Te saltaste una de cada {{every}} canciones hasta dar con la correcta."
+                },
+                "explorer": {
+                    "title": "Explorador",
+                    "line": "Ningún artista llegó a un cuarto de tus pedidos."
+                }
+            }
         }
     },
     "helpDesk": {

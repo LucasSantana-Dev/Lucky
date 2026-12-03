@@ -70,6 +70,7 @@ describe('hostedCommands', () => {
                     'liked',
                     'taste',
                     'recap',
+                    'portrait',
                     '247',
                     'spotify',
                     'lastfm',

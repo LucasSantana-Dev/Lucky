@@ -18,6 +18,8 @@ jest.mock('../utils/database/prismaClient', () => ({
 }))
 
 import {
+    getMemberCardTracks,
+    getMemberRecap,
     getRecapCardTracks,
     getWeeklyRecap,
     type RecapIdentity,
@@ -490,6 +492,99 @@ describe('getRecapCardTracks with an identity', () => {
             { title: 'Song (Official Video)', author: 'A' },
             { title: 'Song', author: 'A - Topic' },
             { title: 'Other', author: 'B' },
+        ])
+    })
+})
+
+describe('member scope (personal portrait)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('reads only the member requests, in every guild, with no autoplay count', async () => {
+        mockAggregate.mockResolvedValue({
+            _count: { _all: 9 },
+            _sum: { playDuration: 1800 },
+        })
+        mockCount.mockResolvedValue(2)
+        mockGroupBy
+            .mockResolvedValueOnce([
+                { title: 'Song A', author: 'Artist A', _count: { _all: 5 } },
+            ])
+            .mockResolvedValueOnce([
+                { author: 'Artist A', _count: { _all: 5 } },
+            ])
+
+        const recap = await getMemberRecap('user-1', FROM, TO)
+
+        const where = {
+            playedBy: 'user-1',
+            isAutoplay: false,
+            playedAt: { gte: FROM, lt: TO },
+        }
+        expect(mockAggregate).toHaveBeenCalledWith(
+            expect.objectContaining({ where }),
+        )
+        // Both top lists rank the member's own listened requests.
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
+        for (const [args] of mockGroupBy.mock.calls) {
+            expect(args.where).toEqual({ ...where, skipped: false })
+        }
+        // Only the skip count runs: a member scope has no autoplay picks.
+        expect(mockCount).toHaveBeenCalledTimes(1)
+        expect(mockCount).toHaveBeenCalledWith({
+            where: { ...where, skipped: true },
+        })
+        expect(recap).toEqual({
+            from: '2026-10-04T18:00:00.000Z',
+            to: '2026-10-11T18:00:00.000Z',
+            plays: 9,
+            skips: 2,
+            autoplayPlays: 0,
+            listenedSeconds: 1800,
+            topTracks: [{ title: 'Song A', author: 'Artist A', plays: 5 }],
+            topArtists: [{ name: 'Artist A', plays: 5 }],
+        })
+    })
+
+    it('ranks card tracks over the member requests only', async () => {
+        mockGroupBy.mockResolvedValue([
+            { title: 'Song A', author: 'Artist A', _count: { _all: 3 } },
+        ])
+        mockFindMany.mockResolvedValue([
+            {
+                title: 'Song A',
+                author: 'Artist A',
+                thumbnail: 'https://x/a.jpg',
+            },
+        ])
+
+        const tracks = await getMemberCardTracks('user-1', FROM, TO)
+
+        expect(mockGroupBy.mock.calls[0][0]).toMatchObject({
+            where: {
+                playedBy: 'user-1',
+                isAutoplay: false,
+                playedAt: { gte: FROM, lt: TO },
+                skipped: false,
+            },
+        })
+        // Covers come from the member's own plays too.
+        expect(mockFindMany.mock.calls[0][0].where).toEqual({
+            playedBy: 'user-1',
+            isAutoplay: false,
+            playedAt: { gte: FROM, lt: TO },
+            skipped: false,
+            thumbnail: { not: null },
+            OR: [{ title: 'Song A', author: 'Artist A' }],
+        })
+        expect(tracks).toEqual([
+            {
+                title: 'Song A',
+                author: 'Artist A',
+                plays: 3,
+                thumbnail: 'https://x/a.jpg',
+            },
         ])
     })
 })
