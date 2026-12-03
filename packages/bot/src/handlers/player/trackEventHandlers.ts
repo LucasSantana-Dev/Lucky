@@ -14,6 +14,7 @@ import {
 import { addTrackToHistory } from '../../utils/music/duplicateDetection'
 import { resolveActualStreamSource } from './streamSourceResolver'
 import { replenishQueue } from '../../services/musicManagement/queueOperations'
+import { keepRequestsAheadOfAutoplay } from '../../services/musicManagement/queueEditOps'
 import { clearAutoplayGuildState } from '../../services/musicRecommendation/autoplay/replenisher'
 import { resetAutoplayCount } from '../../utils/music/autoplayManager'
 import { featureToggleService } from '@lucky/shared/services'
@@ -134,11 +135,13 @@ export const setupTrackHandlers = ({
     )
     player.events.on('audioTrackAdd', (queue: GuildQueue, track: Track) => {
         removeAsmr(queue, [track])
+        keepRequestsAheadOfAutoplay(queue)
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('audioTracksAdd', (queue: GuildQueue, tracks: Track[]) => {
         if (!Array.isArray(tracks)) return
         const dropped = new Set(removeAsmr(queue, tracks))
+        keepRequestsAheadOfAutoplay(queue)
         const first = tracks.find((track) => !dropped.has(track))
         if (first) {
             infoLog({
