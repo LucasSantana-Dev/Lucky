@@ -1,6 +1,10 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
-import { useMusicPlayer } from './useMusicPlayer'
+import {
+    SESSION_CHECK_AFTER_FAILURES,
+    SIGNED_OUT_RETRY_DELAY,
+    useMusicPlayer,
+} from './useMusicPlayer'
 import type { QueueState } from '@/types'
 
 type SendCommand = (
@@ -11,6 +15,7 @@ type SendCommand = (
 
 const mockCreateSSEConnection = vi.fn()
 const mockGetState = vi.fn()
+const mockCheckStatus = vi.fn()
 let sendCommand: SendCommand
 
 const mockMusicCommands = {
@@ -35,6 +40,9 @@ vi.mock('@/services/api', () => ({
             createSSEConnection: (...args: unknown[]) =>
                 mockCreateSSEConnection(...args),
             getState: (...args: unknown[]) => mockGetState(...args),
+        },
+        auth: {
+            checkStatus: (...args: unknown[]) => mockCheckStatus(...args),
         },
     },
 }))
@@ -261,6 +269,96 @@ describe('useMusicPlayer', () => {
             expect(result.current.isConnected).toBe(false)
         })
         expect(sse.close).toHaveBeenCalled()
+    })
+
+    async function failStreamUntilSessionCheck() {
+        const streams = Array.from(
+            { length: SESSION_CHECK_AFTER_FAILURES + 1 },
+            () => makeMockSSE(),
+        )
+        for (const { sse } of streams) {
+            mockCreateSSEConnection.mockReturnValueOnce(sse)
+        }
+        renderHook(() => useMusicPlayer('guild-1'))
+        for (let i = 0; i < SESSION_CHECK_AFTER_FAILURES - 1; i++) {
+            act(() => {
+                streams[i].listeners.onerror?.()
+            })
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(60_000)
+            })
+        }
+        expect(mockCheckStatus).not.toHaveBeenCalled()
+        await act(async () => {
+            streams[SESSION_CHECK_AFTER_FAILURES - 1].listeners.onerror?.()
+        })
+        expect(mockCheckStatus).toHaveBeenCalledTimes(1)
+    }
+
+    test('a stream refused for a lapsed session stops retrying until the tab is seen', async () => {
+        vi.useFakeTimers()
+        mockCheckStatus.mockResolvedValue({ data: { authenticated: false } })
+
+        await failStreamUntilSessionCheck()
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(SIGNED_OUT_RETRY_DELAY - 1_000)
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
+            SESSION_CHECK_AFTER_FAILURES,
+        )
+
+        act(() => {
+            window.dispatchEvent(new Event('focus'))
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
+            SESSION_CHECK_AFTER_FAILURES + 1,
+        )
+        // The rare signed-out retry was dropped when the tab reconnected.
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(2_000)
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
+            SESSION_CHECK_AFTER_FAILURES + 1,
+        )
+    })
+
+    test('a signed-out tab nobody looks at retries only every few minutes', async () => {
+        vi.useFakeTimers()
+        mockCheckStatus.mockResolvedValue({ data: { authenticated: false } })
+
+        await failStreamUntilSessionCheck()
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(SIGNED_OUT_RETRY_DELAY)
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
+            SESSION_CHECK_AFTER_FAILURES + 1,
+        )
+    })
+
+    test('a failed session check keeps the usual backoff', async () => {
+        vi.useFakeTimers()
+        mockCheckStatus.mockRejectedValue(new Error('network down'))
+
+        await failStreamUntilSessionCheck()
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(60_000)
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
+            SESSION_CHECK_AFTER_FAILURES + 1,
+        )
+    })
+
+    test('a failing stream with a live session keeps retrying', async () => {
+        vi.useFakeTimers()
+        mockCheckStatus.mockResolvedValue({ data: { authenticated: true } })
+
+        await failStreamUntilSessionCheck()
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(60_000)
+        })
+        expect(mockCreateSSEConnection).toHaveBeenCalledTimes(
+            SESSION_CHECK_AFTER_FAILURES + 1,
+        )
     })
 
     test('a replaced stream waits for the tab to be seen before reconnecting', async () => {
