@@ -42,15 +42,18 @@ export function portraitPersona(recap: MemberRecap): {
     vars: Record<string, string | number>
 } {
     const top = recap.topArtists[0]
-    const topShare = top ? percent(top.plays, recap.plays) : 0
-    if (top && topShare >= 25) {
+    // Thresholds compare exact counts: rounding first would let 24.5% pass.
+    if (top && top.plays * 4 >= recap.plays) {
         return {
             persona: 'loyal',
-            vars: { artist: top.name, percent: topShare },
+            vars: {
+                artist: top.name,
+                percent: percent(top.plays, recap.plays),
+            },
         }
     }
     const skipShare = percent(recap.skips, recap.plays)
-    if (skipShare >= 25) {
+    if (recap.plays > 0 && recap.skips * 4 >= recap.plays) {
         return {
             persona: 'picky',
             vars: { every: Math.max(2, Math.round(100 / skipShare)) },
@@ -82,11 +85,15 @@ export function buildPortraitHero(recap: MemberRecap, t: TFunction): YearHero {
     }
 }
 
-/** The #1 request with its cover when one could be fetched. Never throws. */
+/**
+ * The #1 request with its cover when one could be fetched. Falls back to the
+ * recap's own #1 without a cover when the lookup fails. Never throws.
+ */
 async function topTrackWithCover(
     userId: string,
     from: Date,
     to: Date,
+    fallback: MemberRecap['topTracks'][number] | undefined,
 ): Promise<RecapCardTrack[]> {
     try {
         const [top] = await getMemberCardTracks(
@@ -112,7 +119,15 @@ async function topTrackWithCover(
                 error: error instanceof Error ? error.message : String(error),
             },
         })
-        return []
+        return fallback
+            ? [
+                  {
+                      title: sanitizeCardText(fallback.title),
+                      author: sanitizeCardText(fallback.author),
+                      plays: fallback.plays,
+                  },
+              ]
+            : []
     }
 }
 
@@ -165,7 +180,12 @@ export async function renderPortrait(
                     NAME_LIMIT,
                 ).toLocaleUpperCase(),
             }),
-            topTracks: await topTrackWithCover(userId, from, to),
+            topTracks: await topTrackWithCover(
+                userId,
+                from,
+                to,
+                recap.topTracks[0],
+            ),
             topArtists: recap.topArtists
                 .slice(0, PORTRAIT_ARTISTS)
                 .map((a) => ({

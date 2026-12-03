@@ -50,6 +50,19 @@ export function shareRow(t: TFunction): ActionRowBuilder<ButtonBuilder> {
     )
 }
 
+/** Why the card could not be drawn, for the member. */
+export function portraitFailureText(
+    t: TFunction,
+    result: { reason: 'not_enough' | 'unavailable'; plays: number },
+): string {
+    return result.reason === 'not_enough'
+        ? t('music.portrait.notEnough', {
+              count: result.plays,
+              min: MIN_PORTRAIT_PLAYS,
+          })
+        : t('music.portrait.unavailable')
+}
+
 async function sendPortrait(
     interaction: ChatInputCommandInteraction,
     t: TFunction,
@@ -69,18 +82,12 @@ async function sendPortrait(
     if (!result.ok) {
         telemetryLog('portrait', { guildId, kind: result.reason })
         await interaction.editReply({
-            content:
-                result.reason === 'not_enough'
-                    ? t('music.portrait.notEnough', {
-                          count: result.plays,
-                          min: MIN_PORTRAIT_PLAYS,
-                      })
-                    : t('music.portrait.unavailable'),
+            content: portraitFailureText(t, result),
             allowedMentions: { parse: [] },
         })
         return
     }
-    rememberPortrait(interaction.user.id, result.jpeg)
+    rememberPortrait(interaction.user.id, guildId, result.jpeg)
     telemetryLog('portrait', { guildId, kind: 'rendered' })
     await interaction.editReply({
         content: t('music.portrait.ready', { until: stamp(until, 't') }),

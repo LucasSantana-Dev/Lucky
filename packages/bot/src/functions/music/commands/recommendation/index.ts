@@ -151,7 +151,10 @@ export default new Command({
             default:
                 await interactionReply({
                     interaction,
-                    content: { content: 'Unknown subcommand.', ephemeral: true },
+                    content: {
+                        content: 'Unknown subcommand.',
+                        ephemeral: true,
+                    },
                 })
         }
     },

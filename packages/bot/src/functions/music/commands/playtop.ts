@@ -10,11 +10,21 @@ export default new Command({
         .addStringOption((option) =>
             option
                 .setName('query')
-                .setDescription('Song name, artist, YouTube URL, or Spotify URL')
+                .setDescription(
+                    'Song name, artist, YouTube URL, or Spotify URL',
+                )
                 .setRequired(true),
         ),
     category: 'music',
-    execute: async ({ client, interaction }: CommandExecuteParams): Promise<void> => {
-        await executePlayAtTop({ client, interaction, skipCurrent: false, commandName: 'playtop' })
+    execute: async ({
+        client,
+        interaction,
+    }: CommandExecuteParams): Promise<void> => {
+        await executePlayAtTop({
+            client,
+            interaction,
+            skipCurrent: false,
+            commandName: 'playtop',
+        })
     },
 })

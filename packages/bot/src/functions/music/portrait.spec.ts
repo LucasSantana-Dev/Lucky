@@ -57,6 +57,7 @@ function buttonInteraction(sendable = true) {
         guildId: 'g1',
         user: { id: 'u1', displayName: 'Luk' },
         member: { displayName: 'Luk Server' },
+        message: { id: 'm1' },
         channel: { isSendable: () => sendable, send },
         deferUpdate: jest.fn().mockResolvedValue(undefined),
         followUp,
@@ -116,7 +117,7 @@ describe('/portrait', () => {
         expect(reply.components[0].components[0].data.custom_id).toBe(
             PORTRAIT_SHARE_BUTTON_ID,
         )
-        expect(rememberPortraitMock).toHaveBeenCalledWith('u1', JPEG)
+        expect(rememberPortraitMock).toHaveBeenCalledWith('u1', 'g1', JPEG)
     })
 
     it('says how many requests are missing', async () => {
@@ -175,6 +176,54 @@ describe('portrait share button', () => {
 
         expect(send).not.toHaveBeenCalled()
         expect(followUp.mock.calls[0][0].content).toBe('music.portrait.locked')
+    })
+
+    it('asks for a new vote before sharing a remembered card', async () => {
+        unlockedUntilMock.mockResolvedValue(null)
+        const { interaction, send, followUp } = buttonInteraction()
+
+        await handlePortraitShareButton(interaction)
+
+        expect(send).not.toHaveBeenCalled()
+        expect(followUp.mock.calls[0][0].content).toBe('music.portrait.locked')
+    })
+
+    it('says how many requests are missing when the new render has too few', async () => {
+        recallPortraitMock.mockReturnValue(null)
+        renderPortraitMock.mockResolvedValue({
+            ok: false,
+            reason: 'not_enough',
+            plays: 3,
+        })
+        const { interaction, send, followUp } = buttonInteraction()
+
+        await handlePortraitShareButton(interaction)
+
+        expect(send).not.toHaveBeenCalled()
+        expect(followUp.mock.calls[0][0].content).toBe(
+            'music.portrait.notEnough {"count":3,"min":5}',
+        )
+        expect(telemetryLogMock).toHaveBeenCalledWith('portrait', {
+            guildId: 'g1',
+            kind: 'not_enough',
+        })
+    })
+
+    it('posts once on a double click', async () => {
+        let release: () => void = () => undefined
+        unlockedUntilMock.mockReturnValue(
+            new Promise((resolve) => {
+                release = () => resolve(UNTIL)
+            }),
+        )
+        const { interaction, send } = buttonInteraction()
+
+        const first = handlePortraitShareButton(interaction)
+        await handlePortraitShareButton(interaction)
+        release()
+        await first
+
+        expect(send).toHaveBeenCalledTimes(1)
     })
 
     it('reports a channel it cannot post in and keeps the button', async () => {

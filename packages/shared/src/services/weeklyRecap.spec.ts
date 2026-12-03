@@ -525,6 +525,11 @@ describe('member scope (personal portrait)', () => {
         expect(mockAggregate).toHaveBeenCalledWith(
             expect.objectContaining({ where }),
         )
+        // Both top lists rank the member's own listened requests.
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
+        for (const [args] of mockGroupBy.mock.calls) {
+            expect(args.where).toEqual({ ...where, skipped: false })
+        }
         // Only the skip count runs: a member scope has no autoplay picks.
         expect(mockCount).toHaveBeenCalledTimes(1)
         expect(mockCount).toHaveBeenCalledWith({
@@ -563,6 +568,15 @@ describe('member scope (personal portrait)', () => {
                 playedAt: { gte: FROM, lt: TO },
                 skipped: false,
             },
+        })
+        // Covers come from the member's own plays too.
+        expect(mockFindMany.mock.calls[0][0].where).toEqual({
+            playedBy: 'user-1',
+            isAutoplay: false,
+            playedAt: { gte: FROM, lt: TO },
+            skipped: false,
+            thumbnail: { not: null },
+            OR: [{ title: 'Song A', author: 'Artist A' }],
         })
         expect(tracks).toEqual([
             {
