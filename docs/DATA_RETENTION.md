@@ -19,6 +19,10 @@ runs once at startup and then once a day. It calls
 | `user_feedback`                       | 180 days               |
 | `command_events`, `activation_events` | 180 days               |
 
+One exception: the `taste_tip` row in `activation_events` (server id, date and
+the command that triggered it, no user data) has no deletion date,
+so the one-time autoplay tip is never sent twice.
+
 Other guild data (settings, moderation cases, XP, birthdays, reminders,
 ...) is kept while the bot is in the server.
 

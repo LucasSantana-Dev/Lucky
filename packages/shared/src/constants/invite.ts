@@ -141,6 +141,8 @@ export const ACTIVATION_EVENT_KINDS = [
     'recap_posted',
     'recap_comeback_posted',
     'recap_disabled',
+    // One-time tip on steering autoplay, once a guild passes 50 plays.
+    'taste_tip',
 ] as const
 
 export type ActivationEventKind = (typeof ACTIVATION_EVENT_KINDS)[number]

@@ -167,7 +167,7 @@ model ActivationEvent {
   guildDiscordId String
   /// Free-form String on purpose (no enum, avoids enum migrations). Values are
   /// restricted by the CHECK constraint activation_events_kind_check in
-  /// migration 20261130160000_recap_delivery_kinds; keep it in sync with
+  /// migration 20261203200000_taste_tip_kind; keep it in sync with
   /// ACTIVATION_EVENT_KINDS (packages/shared/src/constants/invite.ts).
   kind           String
   reason         String?
