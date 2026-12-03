@@ -11,6 +11,7 @@ const buildYearRecapMessageMock = jest.fn(() => ({ embeds: ['YEAR_EMBED'] }))
 const renderYearCardsMock = jest.fn(async () => ({ hero: null, grid: null }))
 const getRecapSettingsMock = jest.fn()
 const getPreviousRecapMock = jest.fn()
+const loadRecapHighlightsMock = jest.fn()
 const scheduledRecapSendMock = jest.fn(
     async (_guildId: string, boundary: Date) => boundary,
 )
@@ -35,6 +36,7 @@ jest.mock('../../../services/recap/recapScheduler', () => ({
     RECAP_MIN_PLAYS: 5,
     resolveRecapChannel: (...a: unknown[]) => resolveRecapChannelMock(...a),
     getPreviousRecap: (...a: unknown[]) => getPreviousRecapMock(...a),
+    loadRecapHighlights: (...a: unknown[]) => loadRecapHighlightsMock(...a),
 }))
 jest.mock('../../../services/recap/recapSendTime', () => ({
     scheduledRecapSend: (...a: [string, Date]) => scheduledRecapSendMock(...a),
@@ -261,6 +263,7 @@ describe('recap preview', () => {
     it('privately shows the week so far, compared with the same days last week', async () => {
         getWeeklyRecapMock.mockResolvedValue({ plays: 12 })
         getPreviousRecapMock.mockResolvedValue({ plays: 8 })
+        loadRecapHighlightsMock.mockResolvedValue({ djs: [], milestone: 100 })
         const i = interaction('preview')
 
         await recapCommand.execute({ interaction: i } as any)
@@ -276,10 +279,12 @@ describe('recap preview', () => {
             'IDENTITY',
         )
         expect(getPreviousRecapMock).toHaveBeenCalledWith('g-1', window)
+        expect(loadRecapHighlightsMock).toHaveBeenCalledWith('g-1', window, 12)
         expect(buildRecapEmbedMock).toHaveBeenCalledWith(
             { plays: 12 },
             expect.any(Function),
             { plays: 8 },
+            { djs: [], milestone: 100 },
         )
         expect(i.deferReply).toHaveBeenCalledWith({ flags: 64 })
         expect(i.editReply).toHaveBeenCalledWith({

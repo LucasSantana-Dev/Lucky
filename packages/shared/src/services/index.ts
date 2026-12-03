@@ -50,6 +50,13 @@ export {
     type RecapCardTrack,
     type RecapIdentity,
 } from './weeklyRecap'
+export {
+    getRecapHighlights,
+    crossedMilestone,
+    RECAP_MILESTONES,
+    DJ_MIN_REQUESTS,
+    type RecapHighlights,
+} from './recapHighlights'
 export { getYearRecap, sumRecapWeeks, type YearRecapPayload } from './yearRecap'
 export {
     guildSettingsService,

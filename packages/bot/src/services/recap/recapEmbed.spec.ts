@@ -169,3 +169,38 @@ describe('week over week comparison', () => {
         )
     })
 })
+
+describe('buildRecapEmbed highlights', () => {
+    const field = (
+        json: ReturnType<ReturnType<typeof buildRecapEmbed>['toJSON']>,
+        key: string,
+    ) => json.fields?.find((f) => f.name === key)?.value
+
+    it('lists the DJs of the week as mentions', () => {
+        const json = buildRecapEmbed(recap, t, undefined, {
+            djs: [
+                { userId: '111', requests: 12 },
+                { userId: '222', requests: 4 },
+            ],
+            milestone: null,
+        }).toJSON()
+
+        expect(field(json, 'music.recap.djName')).toBe(
+            'music.recap.djLine {"rank":1,"user":"<@111>","count":12}\n' +
+                'music.recap.djLine {"rank":2,"user":"<@222>","count":4}',
+        )
+        expect(field(json, 'music.recap.milestoneName')).toBeUndefined()
+    })
+
+    it('shows the milestone the server crossed', () => {
+        const json = buildRecapEmbed(recap, t, undefined, {
+            djs: [],
+            milestone: 500,
+        }).toJSON()
+
+        expect(field(json, 'music.recap.milestoneName')).toBe(
+            'music.recap.milestoneValue {"count":500}',
+        )
+        expect(field(json, 'music.recap.djName')).toBeUndefined()
+    })
+})

@@ -1,9 +1,11 @@
 import type { Client, Guild, TextChannel, VoiceChannel } from 'discord.js'
 import { AttachmentBuilder, ChannelType, PermissionFlagsBits } from 'discord.js'
 import {
+    getRecapHighlights,
     getWeeklyRecap,
     getYearRecap,
     recordActivationEvent,
+    type RecapHighlights,
     type RecapPayload,
 } from '@lucky/shared/services'
 import type { ActivationEventKind } from '@lucky/shared/constants'
@@ -174,6 +176,26 @@ export async function getPreviousRecap(
         warnLog({
             message:
                 'recap: previous week unavailable, posting without comparison',
+            data: { guildId, error: String(error) },
+        })
+        return undefined
+    }
+}
+
+/**
+ * DJs and milestone of the week. Optional like the comparison: a failed read
+ * posts the recap without them.
+ */
+export async function loadRecapHighlights(
+    guildId: string,
+    window: { from: Date; to: Date },
+    plays: number,
+): Promise<RecapHighlights | undefined> {
+    try {
+        return await getRecapHighlights(guildId, window.from, window.to, plays)
+    } catch (error) {
+        warnLog({
+            message: 'recap: highlights unavailable, posting without them',
             data: { guildId, error: String(error) },
         })
         return undefined
@@ -511,6 +533,11 @@ export class RecapScheduler extends IntervalScheduler {
             }
 
             const previous = await getPreviousRecap(guildId, { from, to })
+            const highlights = await loadRecapHighlights(
+                guildId,
+                { from, to },
+                recap.plays,
+            )
             const t = await translatorForInteraction({ guildId, guild })
             // Built per message: setImage mutates, and the text retry must
             // not carry the attachment reference.
@@ -518,7 +545,7 @@ export class RecapScheduler extends IntervalScheduler {
             // default, so turning it off must be one click away.
             const components = [buildRecapOffRow(t)]
             const textOnly = () => ({
-                embeds: [buildRecapEmbed(recap, t, previous)],
+                embeds: [buildRecapEmbed(recap, t, previous, highlights)],
                 components,
                 allowedMentions: { parse: [] },
             })
@@ -532,6 +559,7 @@ export class RecapScheduler extends IntervalScheduler {
                                           recap,
                                           t,
                                           previous,
+                                          highlights,
                                       ).setImage(`attachment://${CARD_FILE}`),
                                   ],
                                   files: [

@@ -15,6 +15,7 @@ import {
 } from '../../../services/recap/recapStore'
 import {
     getPreviousRecap,
+    loadRecapHighlights,
     RECAP_MIN_PLAYS,
     resolveRecapChannel,
 } from '../../../services/recap/recapScheduler'
@@ -194,13 +195,18 @@ export default new Command({
                     return
                 }
                 const previous = await getPreviousRecap(guild.id, window)
+                const highlights = await loadRecapHighlights(
+                    guild.id,
+                    window,
+                    recap.plays,
+                )
                 const closes = nextRecapBoundary(now)
                 await interaction.editReply({
                     content: t('music.recap.previewIntro', {
                         date: stamp(closes, 'F'),
                         relative: stamp(closes, 'R'),
                     }),
-                    embeds: [buildRecapEmbed(recap, t, previous)],
+                    embeds: [buildRecapEmbed(recap, t, previous, highlights)],
                     allowedMentions: { parse: [] },
                 })
                 return
