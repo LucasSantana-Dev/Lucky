@@ -21,6 +21,7 @@ const errorLogMock = jest.fn()
 const archiveRecapWeeksMock = jest.fn()
 const getYearRecapMock = jest.fn()
 const recordActivationEventMock = jest.fn()
+const getRecapHighlightsMock = jest.fn()
 const claimRecapYearMock = jest.fn()
 const releaseRecapYearMock = jest.fn()
 const scheduledRecapSendMock = jest.fn()
@@ -42,6 +43,7 @@ jest.mock('@lucky/shared/services', () => ({
     getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
     getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
     recordActivationEvent: (...a: unknown[]) => recordActivationEventMock(...a),
+    getRecapHighlights: (...a: unknown[]) => getRecapHighlightsMock(...a),
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -366,6 +368,55 @@ describe('RecapScheduler (#2678)', () => {
             .toJSON()
             .fields.map((f: { name: string }) => f.name)
         expect(names).not.toContain('music.recap.compareName')
+    })
+
+    it('names the DJs of the week without pinging them', async () => {
+        getWeeklyRecapMock.mockResolvedValue(recap(12))
+        getRecapHighlightsMock.mockResolvedValueOnce({
+            djs: [{ userId: '111', requests: 7 }],
+            milestone: 100,
+        })
+        const { client, send } = makeClient('text')
+
+        await runTick(client)
+
+        expect(getRecapHighlightsMock).toHaveBeenCalledWith(
+            'g-1',
+            new Date('2026-10-04T18:00:00.000Z'),
+            new Date('2026-10-11T18:00:00.000Z'),
+            12,
+        )
+        const message = send.mock.calls[0][0]
+        const names = message.embeds[0]
+            .toJSON()
+            .fields.map((f: { name: string }) => f.name)
+        expect(names).toEqual(
+            expect.arrayContaining([
+                'music.recap.djName',
+                'music.recap.milestoneName',
+            ]),
+        )
+        expect(message.allowedMentions).toEqual({ parse: [] })
+    })
+
+    it('still posts, without DJs, when they cannot be read', async () => {
+        getWeeklyRecapMock.mockResolvedValue(recap(12))
+        getRecapHighlightsMock.mockRejectedValueOnce(new Error('db'))
+        const { client, send } = makeClient('text')
+
+        await runTick(client)
+
+        expect(send).toHaveBeenCalledTimes(1)
+        const names = send.mock.calls[0][0].embeds[0]
+            .toJSON()
+            .fields.map((f: { name: string }) => f.name)
+        expect(names).not.toContain('music.recap.djName')
+        expect(names).not.toContain('music.recap.milestoneName')
+        expect(warnLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'recap: highlights unavailable, posting without them',
+            }),
+        )
     })
 
     // #2738: the recap is on by default, so every post can turn it off.

@@ -336,8 +336,12 @@ describe('lucky-render contract (recap.schema.json)', () => {
             $defs: {},
         }
         expect(() => assertMatches({ plays: 4294967295 }, schema)).not.toThrow()
-        expect(() => assertMatches({ plays: 4294967296 }, schema)).toThrow(/"ok": false/)
-        expect(() => assertMatches({ plays: -1 }, schema)).toThrow(/"ok": false/)
+        expect(() => assertMatches({ plays: 4294967296 }, schema)).toThrow(
+            /"ok": false/,
+        )
+        expect(() => assertMatches({ plays: -1 }, schema)).toThrow(
+            /"ok": false/,
+        )
     })
 
     contract('the built payload matches the schema exactly', async () => {

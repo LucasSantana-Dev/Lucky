@@ -2,7 +2,7 @@ import { EmbedBuilder } from '@discordjs/builders'
 import { escapeMarkdown } from 'discord.js'
 import type { TFunction } from 'i18next'
 import { COLOR } from '@lucky/shared/constants'
-import type { RecapPayload } from '@lucky/shared/services'
+import type { RecapHighlights, RecapPayload } from '@lucky/shared/services'
 import { recapNewsLine } from './recapNews'
 
 const FIELD_LIMIT = 1024
@@ -110,13 +110,16 @@ export function compareLines(
 /**
  * The text recap (#2678). It is also the permanent fallback for the
  * `lucky-render` card, so it shows everything the card will. Names tracks and
- * artists, never who played them.
+ * artists; the only people it names are the DJs of the week, as mentions that
+ * never ping (every send passes `allowedMentions: { parse: [] }`).
  */
 export function buildRecapEmbed(
     recap: RecapPayload,
     t: TFunction,
     /** The week before, for the comparison field; left out, no comparison. */
     previous?: RecapPayload,
+    /** DJs and milestone of the week; left out, neither is shown. */
+    highlights?: RecapHighlights,
 ): EmbedBuilder {
     const autoplayPercent =
         recap.plays > 0
@@ -172,6 +175,31 @@ export function buildRecapEmbed(
                     plays: artist.plays,
                 })),
             ),
+            inline: false,
+        })
+    }
+
+    if (highlights && highlights.djs.length > 0) {
+        fields.push({
+            name: t('music.recap.djName'),
+            value: highlights.djs
+                .map((dj, i) =>
+                    t('music.recap.djLine', {
+                        rank: i + 1,
+                        user: `<@${dj.userId}>`,
+                        count: dj.requests,
+                    }),
+                )
+                .join('\n'),
+            inline: false,
+        })
+    }
+    if (highlights?.milestone) {
+        fields.push({
+            name: t('music.recap.milestoneName'),
+            value: t('music.recap.milestoneValue', {
+                count: highlights.milestone,
+            }),
             inline: false,
         })
     }
