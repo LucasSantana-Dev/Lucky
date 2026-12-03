@@ -353,6 +353,11 @@
             "feedbackButton": "What's missing?",
             "supportButton": "Support server"
         },
+        "tasteTip": {
+            "title": "🎧 Teach autoplay what you like",
+            "description": "This server just passed 50 songs with Lucky. Autoplay learns from you:\n\n👍 / 👎 on the now-playing message: more songs like this one, or fewer.\n`/taste more` and `/taste less`: pick the artists you want more or less of.\n`/taste view`: see what autoplay knows about you.\n\nThis tip only shows up once.",
+            "panelButton": "Your taste in the dashboard"
+        },
         "control": {
             "posted": "🎛️ The controls are below. Next songs will update them here.",
             "noAccess": "I can't post in this channel. Give me permission to send messages and embeds here, or use /control in another channel.",

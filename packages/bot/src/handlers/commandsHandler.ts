@@ -30,6 +30,7 @@ import {
 } from '../utils/monitoring/commandOutcome'
 import { buildFeedbackReportCustomId } from '../services/feedbackService'
 import { maybeAskAdminForFeedback } from '../services/onboarding/adminFeedbackPrompt'
+import { maybeSendTasteTip } from '../services/onboarding/tasteTip'
 
 const CATEGORY_FLAG_MAP: Partial<Record<CommandCategory, FeatureToggleName>> = {
     moderation: 'MODERATION',
@@ -331,8 +332,11 @@ const dispatchAndRecord = async ({
     const wentWell =
         known && !hasSignal && (marked === undefined || marked.outcome === 'ok')
     if (kind === 'slash' && wentWell) {
-        void maybeAskAdminForFeedback(
-            interaction as ChatInputCommandInteraction,
+        // One follow-up per command at most: the taste tip waits its turn
+        // when the admin question went out.
+        const slash = interaction as ChatInputCommandInteraction
+        void maybeAskAdminForFeedback(slash).then((asked) =>
+            asked ? false : maybeSendTasteTip(slash),
         )
     }
 }

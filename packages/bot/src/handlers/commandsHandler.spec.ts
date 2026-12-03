@@ -34,7 +34,11 @@ jest.mock('@lucky/shared/services', () => ({
 const maybeAskAdminForFeedbackMock = jest.fn()
 jest.mock('../services/onboarding/adminFeedbackPrompt', () => ({
     maybeAskAdminForFeedback: (...a: unknown[]) =>
-        maybeAskAdminForFeedbackMock(...a),
+        Promise.resolve(maybeAskAdminForFeedbackMock(...a)),
+}))
+const maybeSendTasteTipMock = jest.fn()
+jest.mock('../services/onboarding/tasteTip', () => ({
+    maybeSendTasteTip: (...a: unknown[]) => maybeSendTasteTipMock(...a),
 }))
 jest.mock('../i18n/translatorForInteraction', () => ({
     translatorForInteraction: async () =>
@@ -420,6 +424,26 @@ describe('commandsHandler', () => {
             expect(maybeAskAdminForFeedbackMock).toHaveBeenCalledWith(
                 interaction,
             )
+        })
+
+        it('offers the taste tip only when the admin question did not go out', async () => {
+            const client = createMockClient()
+            client.commands.set('test', createMockCommand())
+
+            maybeAskAdminForFeedbackMock.mockReturnValueOnce(false)
+            const first = createMockInteraction()
+            await executeCommand({ interaction: first, client })
+            await new Promise((resolve) => setImmediate(resolve))
+            expect(maybeSendTasteTipMock).toHaveBeenCalledWith(first)
+
+            maybeSendTasteTipMock.mockClear()
+            maybeAskAdminForFeedbackMock.mockReturnValueOnce(true)
+            await executeCommand({
+                interaction: createMockInteraction(),
+                client,
+            })
+            await new Promise((resolve) => setImmediate(resolve))
+            expect(maybeSendTasteTipMock).not.toHaveBeenCalled()
         })
 
         it('records an unknown command as user_error with known=false', async () => {

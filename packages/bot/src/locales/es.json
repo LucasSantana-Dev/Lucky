@@ -352,6 +352,11 @@
             "feedbackButton": "¿Qué falta?",
             "supportButton": "Servidor de soporte"
         },
+        "tasteTip": {
+            "title": "🎧 Enséñale al autoplay lo que te gusta",
+            "description": "Este servidor acaba de pasar las 50 canciones con Lucky. El autoplay aprende de ti:\n\n👍 / 👎 en el mensaje de la canción que suena: más canciones como esa, o menos.\n`/taste more` y `/taste less`: elige los artistas que quieres más o menos.\n`/taste view`: mira lo que el autoplay sabe de tu gusto.\n\nEste consejo aparece una sola vez.",
+            "panelButton": "Tu gusto en el panel"
+        },
         "control": {
             "posted": "🎛️ Los controles están aquí abajo. Las próximas canciones actualizarán el panel en este canal.",
             "noAccess": "No puedo publicar en este canal. Dame permiso para enviar mensajes y embeds aquí, o usa /control en otro canal.",
