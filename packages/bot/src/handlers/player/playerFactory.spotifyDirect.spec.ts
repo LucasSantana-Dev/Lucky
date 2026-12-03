@@ -22,12 +22,18 @@ jest.mock('./resilientStreamBridge', () => ({
 }))
 const mockStreamGuilds: Array<[unknown, unknown]> = []
 const mockScopedGuilds: unknown[] = []
+let mockActiveGuild: unknown
 jest.mock('./queueLogContext', () => ({
     rememberStreamGuild: (track: unknown, guildId: unknown) =>
         mockStreamGuilds.push([track, guildId]),
     runInGuildLogContext: (guildId: unknown, fn: () => unknown) => {
         mockScopedGuilds.push(guildId)
-        return fn()
+        mockActiveGuild = guildId
+        try {
+            return fn()
+        } finally {
+            mockActiveGuild = undefined
+        }
     },
     runInStreamLogContext: (_t: unknown, _e: unknown, fn: () => unknown) =>
         fn(),
@@ -86,8 +92,12 @@ describe('createPlayer Spotify bridge hook', () => {
             queue: unknown,
         ) => Promise<unknown>
         const track = { source: 'spotify' }
-        ;(streamSpotifyTrackViaBridge as jest.Mock).mockResolvedValueOnce(
-            'stream',
+        let guildDuringBridge: unknown
+        ;(streamSpotifyTrackViaBridge as jest.Mock).mockImplementationOnce(
+            async () => {
+                guildDuringBridge = mockActiveGuild
+                return 'stream'
+            },
         )
 
         await expect(
@@ -97,6 +107,7 @@ describe('createPlayer Spotify bridge hook', () => {
         expect(streamSpotifyTrackViaBridge).toHaveBeenCalledWith(track)
         expect(mockStreamGuilds).toContainEqual([track, 'g1'])
         expect(mockScopedGuilds).toContain('g1')
+        expect(guildDuringBridge).toBe('g1')
     })
 })
 

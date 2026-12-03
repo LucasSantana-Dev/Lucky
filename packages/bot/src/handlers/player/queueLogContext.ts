@@ -9,22 +9,6 @@ function queueGuildId(arg: unknown): string | undefined {
 }
 
 /**
- * Wraps `events.on` so every player event handler runs in a log context of
- * its own, scoped to the guild of the queue the event is about.
- *
- * discord-player emits queue events from whatever async context happened to
- * start the work (a stream, a timer, the first `/play` after boot), so the
- * ambient AsyncLocalStorage context of one guild's interaction leaked into
- * every later "Started playing" line of other guilds: on 2026-11-27 one
- * correlationId and guildId tagged plays in four different servers for
- * eleven hours. Per-guild usage read from logs was wrong because of it.
- *
- * When the ambient context already belongs to the same guild (the `/play`
- * that started this track), it is kept, so its correlationId still ties the
- * play to the command. A handler whose first argument is not a queue runs in
- * an empty context, so it never inherits another guild's identity either.
- */
-/**
  * Runs `fn` in a log context scoped to `guildId`. The ambient context is kept
  * only when it already belongs to that guild (so a command's correlationId
  * still ties its own work together); otherwise the context is `{ guildId }`,
@@ -101,6 +85,21 @@ type ScopableEvents = EventsLike & {
 }
 
 /**
+ * Wraps `events.on` so every player event handler runs in a log context of
+ * its own, scoped to the guild of the queue the event is about.
+ *
+ * discord-player emits queue events from whatever async context happened to
+ * start the work (a stream, a timer, the first `/play` after boot), so the
+ * ambient AsyncLocalStorage context of one guild's interaction leaked into
+ * every later "Started playing" line of other guilds: on 2026-11-27 one
+ * correlationId and guildId tagged plays in four different servers for
+ * eleven hours. Per-guild usage read from logs was wrong because of it.
+ *
+ * When the ambient context already belongs to the same guild (the `/play`
+ * that started this track), it is kept, so its correlationId still ties the
+ * play to the command. A handler whose first argument is not a queue runs in
+ * an empty context, so it never inherits another guild's identity either.
+ *
  * Patches `on` in place on the player's own emitter, so listeners added
  * later anywhere (web music, dashboards) are scoped too, and the player
  * object keeps its prototype. `off`/`removeListener` are patched to remove
