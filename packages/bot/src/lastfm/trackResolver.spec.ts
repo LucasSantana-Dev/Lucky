@@ -287,14 +287,37 @@ describe('trackResolver', () => {
             expect(getTrackMetadataMock).toHaveBeenCalledTimes(1)
         })
 
-        it('keeps "&" names whole and tries the lead artist after', async () => {
+        it('looks up a duo by its whole name, never one half', async () => {
             await resolveLastFmTrack(
-                makeTrack({ author: 'Drake & Rihanna', title: 'Take Care' }),
+                makeTrack({
+                    author: 'Jorge & Mateus',
+                    title: 'Os Anjos Cantam',
+                }),
             )
             expect(getTrackMetadataMock.mock.calls.map((c) => c[0])).toEqual([
-                'Drake & Rihanna',
-                'Drake',
+                'Jorge & Mateus',
             ])
+            expect(searchTrackMock).toHaveBeenCalledWith(
+                'Jorge & Mateus Os Anjos Cantam',
+            )
+        })
+
+        it('keeps a duo whole when it comes from a search hit', async () => {
+            searchTrackMock.mockResolvedValue([
+                { artist: 'Jorge & Mateus', title: 'Os Anjos Cantam' },
+            ])
+            const resolved = await resolveLastFmTrack(
+                makeTrack({
+                    author: 'Som Livre',
+                    title: 'Jorge & Mateus - Os Anjos Cantam (Ao Vivo)',
+                }),
+            )
+            expect(resolved?.artist).toBe('Jorge & Mateus')
+            expect(getTrackMetadataMock).toHaveBeenLastCalledWith(
+                'Jorge & Mateus',
+                'Os Anjos Cantam',
+                { exactArtist: true },
+            )
         })
     })
 })

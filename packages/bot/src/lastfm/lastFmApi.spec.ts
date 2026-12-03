@@ -825,7 +825,13 @@ describe('lastFmApi', () => {
                 'Post Malone',
                 ['Swae Lee'],
             ],
-            ['& separator', 'Jay-Z & Kanye West', 'Jay-Z', ['Kanye West']],
+            ['& keeps duos whole', 'Jorge & Mateus', 'Jorge & Mateus', []],
+            [
+                '& keeps bands whole',
+                'Simon & Garfunkel',
+                'Simon & Garfunkel',
+                [],
+            ],
             [
                 '× separator',
                 'James Blake × Frank Ocean',

@@ -201,8 +201,11 @@ export type LastFmTrackMetadata = {
 // Whitespace bounds use bounded repetition (S5852) so the matcher remains
 // strictly linear regardless of input. Last.fm artist strings rarely contain
 // runs of internal whitespace, so {0,4}/{1,4} comfortably covers real input.
+// No "&": it joins duos and bands that Last.fm lists as one artist
+// ("Jorge & Mateus", "Simon & Garfunkel"), so splitting it scrobbled
+// "Jorge" alone (2026-12-03).
 const FEAT_ARTIST_SEPARATORS =
-    /\s{0,4}(?:feat\.?|ft\.?|&|×|\bx\b|\bvs\.?|\bwith\b)\s{1,4}/i
+    /\s{0,4}(?:feat\.?|ft\.?|×|\bx\b|\bvs\.?|\bwith\b)\s{1,4}/i
 
 export function parseArtists(raw: string): {
     primary: string

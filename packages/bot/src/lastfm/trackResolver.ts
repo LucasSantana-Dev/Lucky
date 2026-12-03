@@ -34,7 +34,6 @@ import {
     getTrackMetadata,
     normalizeLastFmArtist,
     normalizeLastFmTitle,
-    parseArtists,
     searchTrack,
     type LastFmTrackMetadata,
 } from './lastFmApi'
@@ -160,15 +159,6 @@ async function lookupCatalog(
             exactArtist: true,
         })
         if (meta) return meta
-        // "Drake & Rihanna" is not a catalog artist, "Drake" is. Tried only
-        // after the full name, so "Simon & Garfunkel" still wins first.
-        const lead = parseArtists(candidate.artist).primary
-        if (lead && lead !== candidate.artist) {
-            const leadMeta = await getTrackMetadata(lead, candidate.title, {
-                exactArtist: true,
-            })
-            if (leadMeta) return leadMeta
-        }
     }
     const best = candidates[0]
     if (!best) return null
@@ -176,7 +166,9 @@ async function lookupCatalog(
     const hit = hits.find((h) => searchHitMatches(h, track))
     if (!hit) return null
     return (
-        (await getTrackMetadata(hit.artist, hit.title)) ?? {
+        (await getTrackMetadata(hit.artist, hit.title, {
+            exactArtist: true,
+        })) ?? {
             artist: hit.artist,
             title: hit.title,
             album: '',
