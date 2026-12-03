@@ -255,9 +255,11 @@ export function cleanAuthor(author: string): string {
     return (
         author
             .replaceAll(/\s{0,3}-\s{0,3}topic\b/gi, '')
-            // Strip VEVO suffix whether or not it's separated by whitespace.
-            // "QueenVEVO" → "Queen", "Queen VEVO" → "Queen", "VEVO Queen" → "Queen".
-            .replaceAll(/\s{0,3}vevo\b/gi, '')
+            // Strip VEVO only as a channel prefix or suffix, glued or not:
+            // "QueenVEVO" → "Queen", "Queen VEVO" → "Queen", "VEVO Queen" →
+            // "Queen". A VEVO inside a name ("The Vevo Band") stays.
+            .replace(/vevo$/i, '')
+            .replace(/^vevo\s{1,3}/i, '')
             .replaceAll(/\s{2,}/g, ' ')
             .trim()
     )

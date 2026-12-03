@@ -22,7 +22,9 @@ describeIfEnabled(
         it('resolves discord-player-youtubei, the YouTube extractor the bot registers', () => {
             // The describe is already gated on YOUTUBE_SMOKE_TEST, so once this
             // runs a missing package must fail it: no try/catch, no CI check.
-            expect(() => require.resolve('discord-player-youtubei')).not.toThrow()
+            expect(() =>
+                require.resolve('discord-player-youtubei'),
+            ).not.toThrow()
         })
     },
     60000, // 60 second timeout for YouTube operations

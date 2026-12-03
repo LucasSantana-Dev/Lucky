@@ -8,6 +8,7 @@ import {
     splitArtistAndSong,
     songIdentityKeys,
 } from './searchQueryCleaner'
+import { firstCreditedArtist } from './artistCredits'
 
 describe('cleanTitle', () => {
     it.each([
@@ -57,8 +58,26 @@ describe('cleanAuthor', () => {
         ['strips QueenVEVO', 'QueenVEVO', 'Queen'],
         ['strips Queen VEVO', 'Queen VEVO', 'Queen'],
         ['leaves clean author alone', 'Queen', 'Queen'],
+        ['strips VEVO Queen', 'VEVO Queen', 'Queen'],
+        ['keeps a VEVO inside a name', 'The Vevo Band', 'The Vevo Band'],
     ])('%s', (_, input, expected) => {
         expect(cleanAuthor(input)).toBe(expected)
+    })
+})
+
+describe('firstCreditedArtist', () => {
+    it.each([
+        ['Anitta, Pedro Sampaio', 'Anitta'],
+        ['Milo J / Silvio Rodríguez', 'Milo J'],
+        ['Tyler, The Creator', 'Tyler, The Creator'],
+        ['Tyler, The Creator, Kali Uchis', 'Tyler, The Creator'],
+        ['Earth, Wind & Fire', 'Earth, Wind & Fire'],
+        ['Crosby, Stills, Nash & Young', 'Crosby, Stills, Nash & Young'],
+        ['AC/DC', 'AC/DC'],
+        ['Jorge & Mateus', 'Jorge & Mateus'],
+        ['Henrique e Juliano', 'Henrique e Juliano'],
+    ])('%s → %s', (input, expected) => {
+        expect(firstCreditedArtist(input)).toBe(expected)
     })
 })
 

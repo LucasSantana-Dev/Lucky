@@ -858,6 +858,22 @@ describe('lastFmApi', () => {
                 ['Featured'],
             ],
             [
+                'credit word opening a name',
+                'X Ambassadors',
+                'X Ambassadors',
+                [],
+            ],
+            ['FT opening a name', 'FT Island', 'FT Island', []],
+            ['With opening a name', 'With Confidence', 'With Confidence', []],
+            [
+                'comma inside a name',
+                'Tyler, The Creator',
+                'Tyler, The Creator',
+                [],
+            ],
+            ['slash inside a name', 'AC/DC', 'AC/DC', []],
+            ['duo with e', 'Henrique e Juliano', 'Henrique e Juliano', []],
+            [
                 'no split on x inside word',
                 'Rex Orange County',
                 'Rex Orange County',

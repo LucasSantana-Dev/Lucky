@@ -465,7 +465,9 @@ describe('button labels follow the server language', () => {
             createMockQueue(true, 0, 0) as never,
             tPt,
         )
-        expect(buttonsOf(controls)[1].setLabel).toHaveBeenCalledWith('Continuar')
+        expect(buttonsOf(controls)[1].setLabel).toHaveBeenCalledWith(
+            'Continuar',
+        )
 
         const actions = createMusicActionButtons(
             createMockQueue(false, 0, 0) as never,
