@@ -50,6 +50,11 @@ import { findOnboardingChannel } from './onboardingChannel'
 import { setupPendingPlayOnVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
 import { handlePortraitShareButton } from '../functions/music/portraitShareButton'
 import { PORTRAIT_SHARE_BUTTON_ID } from '../functions/music/commands/portrait'
+import {
+    SERVER_PLAYLIST_BUTTON_ID,
+    setupServerPlaylistOffer,
+} from '../services/serverPlaylist/serverPlaylistOffer'
+import { handleServerPlaylistButton } from '../functions/music/serverPlaylistButton'
 import { executeCommand, executeContextMenu } from './commandsHandler'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
 import {
@@ -556,6 +561,7 @@ function buttonFamily(id: string): string | null {
     if (id === SESSION_RESUME_BUTTON_ID) return 'session_resume_button'
     if (id === RECAP_OFF_BUTTON_ID) return 'recap_off_button'
     if (id === RECAP_MIX_BUTTON_ID) return 'recap_mix_button'
+    if (id === SERVER_PLAYLIST_BUTTON_ID) return 'server_playlist_button'
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
     if (id === RECAP_YEAR_HOW_BUTTON_ID) return 'recap_year_how_button'
     if (id === PORTRAIT_SHARE_BUTTON_ID) return 'portrait_share_button'
@@ -696,6 +702,11 @@ async function routeButtonInteraction(
     // "Share in the channel" on the private /portrait card.
     if (id === PORTRAIT_SHARE_BUTTON_ID) {
         await handlePortraitShareButton(interaction)
+        return
+    }
+    // "Play the server playlist" on the offer posted when someone joins voice.
+    if (id === SERVER_PLAYLIST_BUTTON_ID) {
+        await handleServerPlaylistButton(interaction)
         return
     }
     // "Play the year's mix" on the yearly retrospective.
@@ -866,6 +877,7 @@ export default function handleEvents(client: Client) {
     handleDebug(client)
     handleGuildCreate(client)
     setupPendingPlayOnVoiceJoin(client)
+    setupServerPlaylistOffer(client)
     handleGuildDelete(client)
     handleChannelDelete(client)
     handleForumThreadCreate(client)

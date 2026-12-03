@@ -1,0 +1,308 @@
+import {
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    escapeMarkdown,
+    type Message,
+    type Client,
+    type Guild,
+    type SendableChannels,
+    type VoiceState,
+} from 'discord.js'
+import { EmbedBuilder } from '@discordjs/builders'
+import type { TFunction } from 'i18next'
+import { COLOR } from '@lucky/shared/constants'
+import { redisClient } from '@lucky/shared/services'
+import { errorLog, getPrismaClient, telemetryLog } from '@lucky/shared/utils'
+import { translatorForInteraction } from '../../i18n/translatorForInteraction'
+import { resolveGuildQueue } from '../musicManagement/queueResolver'
+import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
+import { hasPendingPlayInGuild } from '../onboarding/playOnVoiceJoin'
+import { sanitizeCardText } from '../recap/recapCovers'
+import type { CustomClient } from '../../types'
+import { getServerPlaylist, type ServerPlaylistTrack } from './serverPlaylist'
+
+export const SERVER_PLAYLIST_BUTTON_ID = 'server_playlist'
+
+const MINUTE_MS = 60 * 1000
+const DAY_MS = 24 * 60 * MINUTE_MS
+/**
+ * Wait after the join before offering: whoever joins to play something types
+ * /play in this time, and the offer would only be in the way.
+ */
+export const OFFER_DELAY_MS = 20 * 1000
+/**
+ * An unclicked offer loses its button after this, so a stale offer cannot
+ * start a playlist hours later. Edited, never deleted: deleting messages is a
+ * gated destructive interaction here.
+ */
+export const OFFER_TTL_MS = 15 * MINUTE_MS
+/** Fewer favorites than this is not a playlist yet. */
+export const MIN_PLAYLIST_TRACKS = 5
+/** A guild without enough favorites is not queried again for this long. */
+const NOT_ENOUGH_RECHECK_MS = 60 * MINUTE_MS
+const REDIS_PREFIX = 'server_playlist_offer:'
+const NAME_LIMIT = 60
+const PREVIEW_TRACKS = 3
+
+export type OfferOutcome =
+    | 'sent'
+    | 'not_a_join'
+    | 'bot_busy'
+    | 'left_voice'
+    | 'pending_play'
+    | 'resume_offered'
+    | 'recap_off'
+    | 'not_enough_tracks'
+    | 'already_offered'
+    | 'no_channel'
+    | 'failed'
+
+// Memory side of the daily cap: the only one when Redis is down, and a cheap
+// first check when it is up. A restart forgets it; Redis does not.
+const offeredAt = new Map<string, number>()
+const notEnoughAt = new Map<string, number>()
+const scheduled = new Set<string>()
+
+/** Test hook: forget every guild. */
+export function resetServerPlaylistOfferState(): void {
+    offeredAt.clear()
+    notEnoughAt.clear()
+    scheduled.clear()
+}
+
+/** Claims today's single offer for the guild; false when it was used. */
+export async function claimDailyOffer(
+    guildId: string,
+    now = Date.now(),
+): Promise<boolean> {
+    const last = offeredAt.get(guildId)
+    if (last !== undefined && now - last < DAY_MS) return false
+    if (redisClient.isHealthy()) {
+        const claimed = await redisClient.setNxPx(
+            `${REDIS_PREFIX}${guildId}`,
+            String(now),
+            DAY_MS,
+        )
+        // setNxPx is false both for "already claimed" and for a failed
+        // command. Only a key that is really there means the day is used.
+        if (!claimed && (await redisClient.get(`${REDIS_PREFIX}${guildId}`))) {
+            offeredAt.set(guildId, now)
+            return false
+        }
+    }
+    offeredAt.set(guildId, now)
+    return true
+}
+
+/** Gives the day back when the offer could not be posted. */
+async function releaseDailyOffer(guildId: string): Promise<void> {
+    offeredAt.delete(guildId)
+    if (redisClient.isHealthy()) {
+        await redisClient.del(`${REDIS_PREFIX}${guildId}`)
+    }
+}
+
+/** /play stores titles with Markdown escaped; undo it before escaping again. */
+function unescapeMarkdown(text: string): string {
+    return text.replace(/\\([\\*_~`|>#[\]()-])/g, '$1')
+}
+
+/**
+ * Track and artist names are untrusted: one line, no invisible or bidi
+ * controls, no markdown, bounded. Titles are stored already escaped by the
+ * /play hydration, so they are unescaped first to avoid double backslashes.
+ */
+function safeName(name: string): string {
+    const oneLine = sanitizeCardText(unescapeMarkdown(name)).replace(
+        /[\r\n]+/g,
+        ' ',
+    )
+    const clipped =
+        oneLine.length > NAME_LIMIT
+            ? `${oneLine.slice(0, NAME_LIMIT - 1)}…`
+            : oneLine
+    return escapeMarkdown(clipped)
+}
+
+export function buildServerPlaylistEmbed(
+    tracks: ServerPlaylistTrack[],
+    t: TFunction,
+): EmbedBuilder {
+    const preview = tracks
+        .slice(0, PREVIEW_TRACKS)
+        .map(
+            (track) =>
+                `• **${safeName(track.title)}** · ${safeName(track.author)}`,
+        )
+        .join('\n')
+    const more = tracks.length - PREVIEW_TRACKS
+    const lines = [t('music.serverPlaylist.body'), '', preview]
+    if (more > 0) lines.push(t('music.serverPlaylist.more', { count: more }))
+    return new EmbedBuilder()
+        .setColor(COLOR.LUCKY_PURPLE)
+        .setTitle(t('music.serverPlaylist.title'))
+        .setDescription(lines.join('\n'))
+        .setFooter({ text: `Lucky · ${t('music.serverPlaylist.footer')}` })
+}
+
+export function buildServerPlaylistRow(
+    t: TFunction,
+): ActionRowBuilder<ButtonBuilder> {
+    return new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+            .setCustomId(SERVER_PLAYLIST_BUTTON_ID)
+            .setLabel(t('music.serverPlaylist.button'))
+            .setEmoji('▶️')
+            .setStyle(ButtonStyle.Primary),
+    )
+}
+
+function botIsIdle(client: Client, guild: Guild): boolean {
+    if (guild.members.me?.voice?.channelId) return false
+    const { queue } = resolveGuildQueue(client as CustomClient, guild.id)
+    return !queue || queue.deleted || (!queue.currentTrack && queue.isEmpty())
+}
+
+async function recapChannelOf(guildId: string): Promise<string | null> {
+    const settings = await getPrismaClient().guildSettings.findUnique({
+        where: { guildId },
+        select: { recapChannelId: true },
+    })
+    return settings?.recapChannelId ?? null
+}
+
+function recentlyIn(
+    map: Map<string, number>,
+    guildId: string,
+    now: number,
+    windowMs: number,
+): boolean {
+    const at = map.get(guildId)
+    return at !== undefined && now - at < windowMs
+}
+
+type ReadyOffer = {
+    channel: SendableChannels
+    tracks: ServerPlaylistTrack[]
+}
+
+/** Every check before the daily claim; an outcome string means "not now". */
+async function readyToOffer(
+    client: Client,
+    guild: Guild,
+    memberId: string,
+    now: number,
+): Promise<ReadyOffer | OfferOutcome> {
+    const guildId = guild.id
+    if (!guild.members.cache.get(memberId)?.voice?.channelId) {
+        return 'left_voice'
+    }
+    if (!botIsIdle(client, guild)) return 'bot_busy'
+    if (hasPendingPlayInGuild(guildId)) return 'pending_play'
+    if (recentlyIn(offeredAt, guildId, now, DAY_MS)) return 'already_offered'
+    if (recentlyIn(notEnoughAt, guildId, now, NOT_ENOUGH_RECHECK_MS)) {
+        return 'not_enough_tracks'
+    }
+
+    const channelId = await recapChannelOf(guildId)
+    if (!channelId) return 'recap_off'
+    if (await musicSessionSnapshotService.getSnapshot(guildId)) {
+        return 'resume_offered'
+    }
+
+    const tracks = await getServerPlaylist(guildId, new Date(now))
+    if (tracks.length < MIN_PLAYLIST_TRACKS) {
+        notEnoughAt.set(guildId, now)
+        return 'not_enough_tracks'
+    }
+
+    const channel = guild.channels.cache.get(channelId)
+    if (!channel?.isSendable()) return 'no_channel'
+    return { channel, tracks }
+}
+
+/**
+ * Offers the server playlist to a guild whose member is in voice with the bot
+ * idle. Posts in the recap channel: it is where the guild uses the bot, and a
+ * guild that turned the recap off gets no offer either. At most once a day per
+ * guild, never while a pending /play or a "continue where you left off" button
+ * is waiting. The button expires after 15 minutes.
+ */
+export async function offerServerPlaylist(
+    client: Client,
+    guild: Guild,
+    memberId: string,
+    now = Date.now(),
+): Promise<OfferOutcome> {
+    const guildId = guild.id
+    try {
+        const ready = await readyToOffer(client, guild, memberId, now)
+        if (typeof ready === 'string') return ready
+        const { channel, tracks } = ready
+        const t = await translatorForInteraction({ guildId, guild })
+        if (!(await claimDailyOffer(guildId, now))) return 'already_offered'
+
+        let message: Message
+        try {
+            message = await channel.send({
+                embeds: [buildServerPlaylistEmbed(tracks, t)],
+                components: [buildServerPlaylistRow(t)],
+                allowedMentions: { parse: [] },
+            })
+        } catch (error) {
+            await releaseDailyOffer(guildId)
+            throw error
+        }
+        const cleanup = setTimeout(() => {
+            void message.edit({ components: [] }).catch(() => undefined)
+        }, OFFER_TTL_MS)
+        cleanup.unref?.()
+        telemetryLog('server_playlist', {
+            guildId,
+            kind: 'offered',
+            tracks: String(tracks.length),
+        })
+        return 'sent'
+    } catch (error) {
+        errorLog({
+            message: 'server playlist: offer failed',
+            error,
+            data: { guildId },
+        })
+        return 'failed'
+    }
+}
+
+/**
+ * A member went from no voice channel to one: after a short wait, offer the
+ * playlist if the bot is still idle. One wait per guild at a time.
+ */
+export function handleServerPlaylistVoiceJoin(
+    client: Client,
+    oldState: Pick<VoiceState, 'channelId'>,
+    newState: VoiceState,
+    delayMs = OFFER_DELAY_MS,
+): OfferOutcome | 'scheduled' {
+    if (oldState.channelId || !newState.channelId) return 'not_a_join'
+    if (newState.member?.user?.bot) return 'not_a_join'
+    const guild = newState.guild
+    if (scheduled.has(guild.id)) return 'already_offered'
+    if (recentlyIn(offeredAt, guild.id, Date.now(), DAY_MS)) {
+        return 'already_offered'
+    }
+    if (!botIsIdle(client, guild)) return 'bot_busy'
+    scheduled.add(guild.id)
+    const timer = setTimeout(() => {
+        scheduled.delete(guild.id)
+        void offerServerPlaylist(client, guild, newState.id)
+    }, delayMs)
+    timer.unref?.()
+    return 'scheduled'
+}
+
+export function setupServerPlaylistOffer(client: Client): void {
+    client.on('voiceStateUpdate', (oldState, newState) => {
+        handleServerPlaylistVoiceJoin(client, oldState, newState)
+    })
+}
