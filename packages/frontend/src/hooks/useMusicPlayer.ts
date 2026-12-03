@@ -28,6 +28,13 @@ const EMPTY_STATE: QueueState = {
 
 const MAX_RECONNECT_DELAY = 30_000
 const BASE_RECONNECT_DELAY = 1_000
+/**
+ * EventSource hides the HTTP status, so a lapsed session (401) looked like a
+ * network drop and was retried forever: one open tab sent 1,412 refused
+ * stream requests in 21 h (2026-12-02). After this many failures in a row
+ * the session is checked, and a signed-out tab stops until it is looked at.
+ */
+export const SESSION_CHECK_AFTER_FAILURES = 3
 
 export function useMusicPlayer(guildId: string | undefined) {
     const [state, setState] = useState<QueueState>(EMPTY_STATE)
@@ -156,13 +163,36 @@ export function useMusicPlayer(guildId: string | undefined) {
                 sseRef.current = null
                 setIsConnected(false)
 
-                const delay = Math.min(
-                    BASE_RECONNECT_DELAY * 2 ** retryRef.current,
-                    MAX_RECONNECT_DELAY,
-                )
-                retryRef.current++
-                retryTimerRef.current = setTimeout(connect, delay)
+                if (retryRef.current < SESSION_CHECK_AFTER_FAILURES) {
+                    scheduleRetry()
+                    return
+                }
+                api.auth
+                    .checkStatus()
+                    .then((res) => {
+                        if (cancelled) return
+                        if (res.data?.authenticated === false) {
+                            // No retry signs the person back in. Wait for the
+                            // tab to be seen; that visit's state request
+                            // sends them to login.
+                            waitingForFocus = true
+                            return
+                        }
+                        scheduleRetry()
+                    })
+                    .catch(() => {
+                        if (!cancelled) scheduleRetry()
+                    })
             }
+        }
+
+        function scheduleRetry() {
+            const delay = Math.min(
+                BASE_RECONNECT_DELAY * 2 ** retryRef.current,
+                MAX_RECONNECT_DELAY,
+            )
+            retryRef.current++
+            retryTimerRef.current = setTimeout(connect, delay)
         }
 
         function reconnectWhenSeen() {
