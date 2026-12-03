@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, ImageOff, Loader2, Music, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
@@ -27,10 +27,22 @@ export default function PortraitPage() {
     const [state, setState] = useState<State>({ kind: 'loading' })
     const language = i18n.resolvedLanguage ?? i18n.language
 
+    // Only the latest request may set the state: an older answer that
+    // arrives late (or after leaving the page) is dropped.
+    const latest = useRef(0)
+    useEffect(
+        () => () => {
+            latest.current += 1
+        },
+        [],
+    )
+
     const load = useCallback(async () => {
+        const request = ++latest.current
         setState({ kind: 'loading' })
         try {
             const result = await api.portrait.get(language)
+            if (request !== latest.current) return
             if (result.kind === 'ready') {
                 setState({
                     kind: 'ready',
@@ -41,7 +53,7 @@ export default function PortraitPage() {
                 setState(result)
             }
         } catch {
-            setState({ kind: 'error' })
+            if (request === latest.current) setState({ kind: 'error' })
         }
     }, [language])
 
@@ -107,6 +119,8 @@ export default function PortraitPage() {
                             <p className='type-body-sm text-lucky-text-tertiary'>
                                 {t('unlockedUntil', {
                                     time: new Intl.DateTimeFormat(language, {
+                                        day: '2-digit',
+                                        month: '2-digit',
                                         hour: '2-digit',
                                         minute: '2-digit',
                                     }).format(state.unlockedUntil),

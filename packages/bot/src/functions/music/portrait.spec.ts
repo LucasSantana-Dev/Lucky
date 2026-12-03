@@ -19,8 +19,9 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
         opts ? `${key} ${JSON.stringify(opts)}` : key,
     languageForInteraction: async () => 'pt-BR',
 }))
+const renderEnabledMock = jest.fn(() => true)
 jest.mock('../../config/featureFlags', () => ({
-    isRecapRenderEnabled: () => true,
+    isRecapRenderEnabled: () => renderEnabledMock(),
 }))
 jest.mock('../../utils/command/commandValidations', () => ({
     requireGuild: async () => true,
@@ -127,6 +128,25 @@ describe('/portrait', () => {
         expect(rememberPortraitMock).toHaveBeenCalledWith('u1', 'g1', JPEG)
     })
 
+    it('passes the renderer kill switch and reports unavailable', async () => {
+        renderEnabledMock.mockReturnValueOnce(false)
+        renderPortraitMock.mockResolvedValue({
+            ok: false,
+            reason: 'unavailable',
+            plays: 20,
+        })
+        const { interaction, editReply } = commandInteraction()
+
+        await execute(interaction)
+
+        expect(renderPortraitMock.mock.calls[0][4]).toEqual({
+            renderEnabled: false,
+        })
+        expect(editReply.mock.calls[0][0].content).toBe(
+            'music.portrait.unavailable',
+        )
+    })
+
     it('says how many requests are missing', async () => {
         renderPortraitMock.mockResolvedValue({
             ok: false,
@@ -170,7 +190,13 @@ describe('portrait share button', () => {
 
         await handlePortraitShareButton(interaction)
 
-        expect(renderPortraitMock).toHaveBeenCalled()
+        expect(renderPortraitMock).toHaveBeenCalledWith(
+            'u1',
+            'Luk Server',
+            'g1',
+            'pt-BR',
+            { renderEnabled: true },
+        )
         expect(send).toHaveBeenCalled()
     })
 

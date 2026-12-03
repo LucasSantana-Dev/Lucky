@@ -1572,7 +1572,8 @@
         "voteButton": "Votar en top.gg",
         "votedButton": "Ya voté",
         "notEnoughTitle": "Faltan pedidos",
-        "notEnoughDescription": "Pediste {{count}} canciones en los últimos 30 días. El retrato necesita al menos {{min}}: pide más con /play y vuelve.",
+        "notEnoughDescription_one": "Pediste {{count}} canción en los últimos 30 días. El retrato necesita al menos {{min}}: pide más con /play y vuelve.",
+        "notEnoughDescription_other": "Pediste {{count}} canciones en los últimos 30 días. El retrato necesita al menos {{min}}: pide más con /play y vuelve.",
         "unavailableTitle": "No se pudo crear el retrato ahora",
         "unavailableDescription": "Inténtalo de nuevo en un momento.",
         "retry": "Reintentar"

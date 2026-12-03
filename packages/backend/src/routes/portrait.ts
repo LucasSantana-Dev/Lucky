@@ -1,6 +1,5 @@
 import type { Express, Response } from 'express'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
-import { apiLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { TOP_GG_VOTE_URL } from '@lucky/shared/constants'
 import {
@@ -51,8 +50,8 @@ function renderEnabled(): boolean {
 export function setupPortraitRoutes(app: Express): void {
     app.get(
         '/api/me/portrait',
+        // The shared /api limiter already covers this route.
         requireAuth,
-        apiLimiter,
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const user = req.user
             if (!user?.id) {

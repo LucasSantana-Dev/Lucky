@@ -93,9 +93,10 @@ describe('portrait text in other languages', () => {
         expect(buildPortraitHero(recapLoyal, 'en').personaLine).toBe(
             'A was 50% of everything you requested.',
         )
-        expect(buildPortraitHero(recapLoyal, 'es').personaTitle).toBe(
-            'Fan incondicional',
-        )
+        expect(buildPortraitHero(recapLoyal, 'es')).toMatchObject({
+            personaTitle: 'Fan incondicional',
+            personaLine: 'A fue el 50% de todo lo que pediste.',
+        })
     })
 })
 
