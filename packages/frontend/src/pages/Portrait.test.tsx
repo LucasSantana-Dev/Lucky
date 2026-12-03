@@ -65,6 +65,16 @@ describe('PortraitPage', () => {
         ).toBeInTheDocument()
     })
 
+    test('does not print a zero count', async () => {
+        mockGet.mockResolvedValue({ kind: 'not_enough', plays: 0, min: 5 })
+
+        render(<PortraitPage />)
+
+        expect(
+            await screen.findByText(/not requested any songs.*at least 5/i),
+        ).toBeInTheDocument()
+    })
+
     test('offers a retry when the renderer is down', async () => {
         mockGet.mockRejectedValueOnce(new Error('network'))
         mockGet.mockResolvedValueOnce({ kind: 'unavailable' })

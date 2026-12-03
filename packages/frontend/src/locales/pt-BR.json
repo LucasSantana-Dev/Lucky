@@ -1572,6 +1572,7 @@
         "voteButton": "Votar no top.gg",
         "votedButton": "Já votei",
         "notEnoughTitle": "Ainda faltam pedidos",
+        "notEnoughDescription_zero": "Você ainda não pediu músicas nos últimos 30 dias. O retrato precisa de pelo menos {{min}}: peça com /play e volte aqui.",
         "notEnoughDescription_one": "Você pediu {{count}} música nos últimos 30 dias. O retrato precisa de pelo menos {{min}}: peça mais com /play e volte aqui.",
         "notEnoughDescription_other": "Você pediu {{count}} músicas nos últimos 30 dias. O retrato precisa de pelo menos {{min}}: peça mais com /play e volte aqui.",
         "unavailableTitle": "Não deu pra gerar o retrato agora",

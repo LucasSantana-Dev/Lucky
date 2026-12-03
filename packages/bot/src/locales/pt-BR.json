@@ -667,6 +667,7 @@
             "locked": "🖼️ O retrato musical é o presente pra quem vota no Lucky no top.gg. Vote pelo botão abaixo e use `/portrait` de novo: fica liberado por 12 horas a cada voto.",
             "voteButton": "Votar no top.gg",
             "ready": "🖼️ Seu retrato musical dos últimos 30 dias, com as músicas que você pediu em qualquer servidor. Liberado até {{until}}.",
+            "notEnough_zero": "Você ainda não pediu músicas nos últimos 30 dias. O retrato precisa de pelo menos {{min}}: peça com `/play` e volte aqui.",
             "notEnough_one": "Você pediu {{count}} música nos últimos 30 dias. O retrato precisa de pelo menos {{min}}: peça mais com `/play` e volte aqui.",
             "notEnough_other": "Você pediu {{count}} músicas nos últimos 30 dias. O retrato precisa de pelo menos {{min}}: peça mais com `/play` e volte aqui.",
             "unavailable": "❌ Não consegui gerar o retrato agora. Tente de novo daqui a pouco.",

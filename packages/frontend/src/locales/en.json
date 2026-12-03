@@ -1572,6 +1572,7 @@
         "voteButton": "Vote on top.gg",
         "votedButton": "I voted",
         "notEnoughTitle": "A few more requests needed",
+        "notEnoughDescription_zero": "You have not requested any songs in the last 30 days. The portrait needs at least {{min}}: request some with /play and come back.",
         "notEnoughDescription_one": "You requested {{count}} song in the last 30 days. The portrait needs at least {{min}}: request more with /play and come back.",
         "notEnoughDescription_other": "You requested {{count}} songs in the last 30 days. The portrait needs at least {{min}}: request more with /play and come back.",
         "unavailableTitle": "Couldn't make the portrait right now",
