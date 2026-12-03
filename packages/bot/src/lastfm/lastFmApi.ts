@@ -228,6 +228,7 @@ const TRACK_METADATA_IN_FLIGHT = new Map<
 export async function getTrackMetadata(
     artist: string,
     title: string,
+    options?: { exactArtist?: boolean },
 ): Promise<LastFmTrackMetadata | null> {
     const config = getApiConfig()
     if (!config) return null
@@ -236,7 +237,8 @@ export async function getTrackMetadata(
     const trimmedArtist = artist?.trim()
     const trimmedTitle = title?.trim()
     if (!trimmedArtist || !trimmedTitle) return null
-    const key = `${trimmedArtist.toLowerCase()}::${trimmedTitle.toLowerCase()}`
+    const exact = options?.exactArtist === true
+    const key = `${exact ? 'exact::' : ''}${trimmedArtist.toLowerCase()}::${trimmedTitle.toLowerCase()}`
     const cached = TRACK_METADATA_CACHE.get(key)
     if (cached) return cached
     if (isLastFmReadPaused()) return null
@@ -248,7 +250,11 @@ export async function getTrackMetadata(
     // Last.fm's track.getInfo does not handle collaboration strings —
     // "Drake feat. Rihanna" returns error 6 (Track not found). Use the
     // primary artist so multi-artist inputs still resolve metadata + art.
-    const lookupArtist = parseArtists(trimmedArtist).primary
+    // `exactArtist` skips that split for callers that already cleaned the
+    // name, so "Simon & Garfunkel" is not looked up as "Simon".
+    const lookupArtist = exact
+        ? trimmedArtist
+        : parseArtists(trimmedArtist).primary
     const promise = (async () => {
         try {
             const response = await fetch(
@@ -299,6 +305,51 @@ export async function getTrackMetadata(
         return await promise
     } finally {
         TRACK_METADATA_IN_FLIGHT.delete(key)
+    }
+}
+
+export type LastFmSearchHit = { artist: string; title: string }
+
+/**
+ * track.search: Last.fm's own fuzzy match for a free-text query. Used when
+ * track.getInfo cannot place an upload title ("Artist, Feat - Song (Video)")
+ * so the scrobble can still land on the catalog track.
+ */
+export async function searchTrack(
+    query: string,
+    limit = 5,
+): Promise<LastFmSearchHit[]> {
+    const config = getApiConfig()
+    const trimmed = query?.trim()
+    if (!config || !trimmed || isLastFmReadPaused()) return []
+    const params = new URLSearchParams({
+        method: 'track.search',
+        track: trimmed,
+        limit: String(limit),
+        api_key: config.apiKey,
+        format: 'json',
+    })
+    try {
+        const res = await fetch(`${API_BASE}?${params.toString()}`, {
+            signal: AbortSignal.timeout(15_000),
+        })
+        if (!res.ok) {
+            await warnLastFmHttpError('searchTrack', res)
+            return []
+        }
+        const data = (await res.json()) as {
+            results?: {
+                trackmatches?: {
+                    track?: Array<{ name?: string; artist?: string }>
+                }
+            }
+        }
+        return (data.results?.trackmatches?.track ?? [])
+            .filter((t) => t.name && t.artist)
+            .map((t) => ({ artist: String(t.artist), title: String(t.name) }))
+    } catch (err) {
+        logAndSwallow(err, 'lastfm.searchTrack', { query: trimmed })
+        return []
     }
 }
 

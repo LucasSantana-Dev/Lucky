@@ -324,10 +324,14 @@ const handlePlayerStart = async (
 
         try {
             await sendNowPlayingEmbed(queue, track, isAutoplay)
-            await updateLastFmNowPlaying(queue, track)
         } catch (error) {
             errorLog({ message: 'Error sending now playing message:', error })
         }
+        // Not awaited: matching the track to Last.fm's catalog can take a few
+        // requests, and the snapshot and watchdog must not wait on them.
+        updateLastFmNowPlaying(queue, track).catch((error: unknown) => {
+            errorLog({ message: 'Error updating Last.fm now playing:', error })
+        })
 
         await musicSessionSnapshotService.saveSnapshot(queue)
         musicWatchdogService.arm(queue)

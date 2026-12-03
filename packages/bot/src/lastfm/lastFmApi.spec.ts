@@ -15,6 +15,7 @@ import {
     getArtistTopTags,
     parseArtists,
     getTrackMetadata,
+    searchTrack,
     __resetMetadataCacheForTests,
     LastFmSessionExpiredError,
     isLastFmReadPaused,
@@ -1228,6 +1229,41 @@ describe('lastFmApi', () => {
 
             await scrobble('A', 'B', 1700000000, 200, 'sk')
 
+            expect(fetchMock).toHaveBeenCalledTimes(1)
+        })
+    })
+    describe('searchTrack', () => {
+        it('returns artist and title of each match', async () => {
+            fetchMock.mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    results: {
+                        trackmatches: {
+                            track: [
+                                { name: 'Leonora', artist: 'SUGARCANE' },
+                                { name: '', artist: 'Nobody' },
+                            ],
+                        },
+                    },
+                }),
+            })
+            await expect(searchTrack('sugarcane leonora')).resolves.toEqual([
+                { artist: 'SUGARCANE', title: 'Leonora' },
+            ])
+            const url = String(fetchMock.mock.calls[0][0])
+            expect(url).toContain('method=track.search')
+            expect(url).toContain('track=sugarcane+leonora')
+        })
+
+        it('returns nothing on HTTP error or blank query', async () => {
+            fetchMock.mockResolvedValueOnce({
+                ok: false,
+                status: 500,
+                statusText: 'Server Error',
+                json: async () => ({}),
+            })
+            await expect(searchTrack('x y')).resolves.toEqual([])
+            await expect(searchTrack('   ')).resolves.toEqual([])
             expect(fetchMock).toHaveBeenCalledTimes(1)
         })
     })
