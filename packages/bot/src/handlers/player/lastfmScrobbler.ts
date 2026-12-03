@@ -218,11 +218,10 @@ export async function updateLastFmNowPlaying(
     const durationSec =
         track.durationMS > 0 ? Math.round(track.durationMS / 1000) : undefined
     const meta = await resolveForLastFm(track)
-    // Only store the timestamp if this track is still the current track.
-    // Ignore late completions if the track changed while lookups were in flight.
-    if (track === queue.currentTrack) {
-        lastFmTrackStartTime.set(queue.guild.id, trackStartTime)
-    }
+    // The lookups above can outlast a short track: if another one started
+    // meanwhile, neither store this start time nor send a stale now playing.
+    if (track !== queue.currentTrack) return
+    lastFmTrackStartTime.set(queue.guild.id, trackStartTime)
     await Promise.all(
         targets.map(async (target) => {
             try {

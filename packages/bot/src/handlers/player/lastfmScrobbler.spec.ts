@@ -282,6 +282,8 @@ describe('lastfmScrobbler', () => {
                 mockQueue as GuildQueue,
                 trackA as Track, // Track A's request completes now
             )
+            // Nor is a stale "now playing" for Track A sent over Track B.
+            expect(mockLastFm.updateNowPlaying).not.toHaveBeenCalled()
 
             // Verify that Track B's timing is still stored (Track A's late write should be ignored)
             jest.clearAllMocks()
