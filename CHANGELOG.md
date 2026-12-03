@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.98.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.97.1...v2.98.0) (2026-12-03)
+
+
+### Features
+
+* **bot:** fade between tracks for all servers, /effects fade opts out ([#3521](https://github.com/LucasSantana-Dev/Lucky/issues/3521)) ([916e0c9](https://github.com/LucasSantana-Dev/Lucky/commit/916e0c9648b4034852d718e42fdaf7ec450c7431))
+* **frontend:** show the 50-song taste tip in the dashboard ([#3530](https://github.com/LucasSantana-Dev/Lucky/issues/3530)) ([b3353ad](https://github.com/LucasSantana-Dev/Lucky/commit/b3353ad0d3acc4014389f5b8a0b8b51203ea4013))
+* **onboarding:** one-time tip on steering autoplay at 50 plays ([#3529](https://github.com/LucasSantana-Dev/Lucky/issues/3529)) ([75cd526](https://github.com/LucasSantana-Dev/Lucky/commit/75cd5261c8cd6806e8fb09d40691b39a29dfa49a))
+
+
+### Bug Fixes
+
+* **bot:** keep requested tracks ahead of autoplay picks ([#3523](https://github.com/LucasSantana-Dev/Lucky/issues/3523)) ([3eb3669](https://github.com/LucasSantana-Dev/Lucky/commit/3eb3669184c0fc4d9d0ee66626b32b70e20bba60))
+* **lastfm:** scrobble catalog artist, title and album instead of upload text ([#3525](https://github.com/LucasSantana-Dev/Lucky/issues/3525)) ([b8b4aa8](https://github.com/LucasSantana-Dev/Lucky/commit/b8b4aa84db04b7fa90e79d0836633eb751b0d81b))
+* **logs:** tag stream extraction logs with the guild that asked for it ([#3527](https://github.com/LucasSantana-Dev/Lucky/issues/3527)) ([868dd14](https://github.com/LucasSantana-Dev/Lucky/commit/868dd14d131cdcafc097e7e3ac79df7b1c425484))
+* **music:** keep duos, comma names and AC/DC whole in Last.fm and taste ([#3526](https://github.com/LucasSantana-Dev/Lucky/issues/3526)) ([ccc65e3](https://github.com/LucasSantana-Dev/Lucky/commit/ccc65e3af98dcde93d1ce6e4bed4036593aad632))
+* **panel:** stop reconnecting the live stream when the session has lapsed ([#3528](https://github.com/LucasSantana-Dev/Lucky/issues/3528)) ([ae8be58](https://github.com/LucasSantana-Dev/Lucky/commit/ae8be588bfa91139af9cc0535e145e11f1743f8f))
+* **player:** retry YouTube search without age-gated words ([#3524](https://github.com/LucasSantana-Dev/Lucky/issues/3524)) ([f631cbe](https://github.com/LucasSantana-Dev/Lucky/commit/f631cbe55d909d39d7b2f688371dbcbac41d23de))
+
 ## [2.97.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.97.0...v2.97.1) (2026-12-02)
 
 
