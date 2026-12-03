@@ -48,6 +48,11 @@ export function registerPendingPlay(
     pendingPlays.set(key, { run, timer })
 }
 
+/** True while a refused /play from this member waits for them to join. */
+export function hasPendingPlay(guildId: string, userId: string): boolean {
+    return pendingPlays.has(pendingKey(guildId, userId))
+}
+
 export function takePendingPlay(
     guildId: string,
     userId: string,

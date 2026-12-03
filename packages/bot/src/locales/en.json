@@ -648,6 +648,19 @@
             "interpolates": "Interpolates {{song}}",
             "cover_of": "Cover of {{song}}",
             "remix_of": "Remix of {{song}}"
+        },
+        "serverPlaylist": {
+            "title": "🎶 Server playlist",
+            "body": "The most requested and most liked (👍) songs here in the last 30 days, shuffled. A good way to start the call:",
+            "more_one": "…and {{count}} more song.",
+            "more_other": "…and {{count}} more songs.",
+            "button": "Play the server playlist",
+            "footer": "Shows up at most once a day, when someone joins voice. Admins can turn it off with /recap off",
+            "noVoice": "Join a voice channel first.",
+            "noTracks": "I couldn't find the playlist songs right now. Try `/play` with whatever you feel like.",
+            "failed": "❌ I couldn't start the playlist. Try again in a moment.",
+            "queued_one": "▶️ {{count}} song from the server playlist was added to the queue.",
+            "queued_other": "▶️ {{count}} songs from the server playlist were added to the queue."
         }
     },
     "helpDesk": {

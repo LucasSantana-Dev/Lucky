@@ -647,6 +647,19 @@
             "interpolates": "Interpola {{song}}",
             "cover_of": "Cover de {{song}}",
             "remix_of": "Remix de {{song}}"
+        },
+        "serverPlaylist": {
+            "title": "🎶 Playlist del servidor",
+            "body": "Las canciones más pedidas y con más 👍 aquí en los últimos 30 días, en orden aleatorio. Buena para empezar la llamada:",
+            "more_one": "…y {{count}} canción más.",
+            "more_other": "…y {{count}} canciones más.",
+            "button": "Reproducir la playlist del servidor",
+            "footer": "Aparece como máximo 1 vez al día, cuando alguien entra al canal de voz. Los administradores la desactivan con /recap off",
+            "noVoice": "Entra primero a un canal de voz.",
+            "noTracks": "No encontré las canciones de la playlist ahora. Prueba `/play` con lo que quieras.",
+            "failed": "❌ No pude iniciar la playlist. Inténtalo de nuevo en un momento.",
+            "queued_one": "▶️ Se añadió {{count}} canción de la playlist del servidor a la cola.",
+            "queued_other": "▶️ Se añadieron {{count}} canciones de la playlist del servidor a la cola."
         }
     },
     "helpDesk": {
