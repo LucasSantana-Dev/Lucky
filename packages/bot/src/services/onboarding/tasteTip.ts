@@ -31,6 +31,17 @@ const MAX_CHECKED = 2000
 const checkedAt = new Map<string, number>()
 
 /** Test helper: forget the in-memory recheck window. */
+/** Puts the dashboard line after the command lines, before the closing note. */
+export function tasteTipDescription(
+    base: string,
+    panelLine: string | null,
+): string {
+    if (!panelLine) return base
+    const cut = base.lastIndexOf('\n\n')
+    if (cut === -1) return `${base}\n${panelLine}`
+    return `${base.slice(0, cut)}\n${panelLine}${base.slice(cut)}`
+}
+
 export function resetTasteTipState(): void {
     checkedAt.clear()
 }
@@ -101,7 +112,12 @@ export async function maybeSendTasteTip(
                 new EmbedBuilder()
                     .setColor(0x8b5cf6)
                     .setTitle(t('music.tasteTip.title'))
-                    .setDescription(t('music.tasteTip.description')),
+                    .setDescription(
+                        tasteTipDescription(
+                            t('music.tasteTip.description'),
+                            origin ? t('music.tasteTip.panelLine') : null,
+                        ),
+                    ),
             ],
             components: origin
                 ? [

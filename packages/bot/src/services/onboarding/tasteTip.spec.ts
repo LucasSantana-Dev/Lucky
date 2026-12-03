@@ -32,6 +32,7 @@ import {
     TASTE_TIP_MIN_PLAYS,
     maybeSendTasteTip,
     resetTasteTipState,
+    tasteTipDescription,
 } from './tasteTip'
 
 const NOW = new Date('2026-12-03T20:00:00.000Z')
@@ -159,6 +160,18 @@ describe('taste tip', () => {
 
         await maybeSendTasteTip(interaction, NOW)
         expect(followUp.mock.calls[0][0].components).toEqual([])
+        expect(
+            followUp.mock.calls[0][0].embeds[0].data.description,
+        ).not.toContain('music.tasteTip.panelLine')
+    })
+
+    it('mentions the dashboard only when it can link to it', async () => {
+        const { interaction, followUp } = interactionFor()
+
+        await maybeSendTasteTip(interaction, NOW)
+        expect(followUp.mock.calls[0][0].embeds[0].data.description).toContain(
+            'music.tasteTip.panelLine',
+        )
     })
 
     it('swallows a failed send so the command is never affected', async () => {
@@ -167,5 +180,21 @@ describe('taste tip', () => {
 
         await expect(maybeSendTasteTip(interaction, NOW)).resolves.toBe(false)
         expect(errorLogMock).toHaveBeenCalled()
+    })
+})
+
+describe('tasteTipDescription', () => {
+    it('puts the dashboard line before the closing note', () => {
+        expect(tasteTipDescription('intro\n\na\nb\n\nonce', 'web')).toBe(
+            'intro\n\na\nb\nweb\n\nonce',
+        )
+    })
+
+    it('appends the line when there is no closing note', () => {
+        expect(tasteTipDescription('a', 'web')).toBe('a\nweb')
+    })
+
+    it('keeps the text as is without a dashboard', () => {
+        expect(tasteTipDescription('a\n\nonce', null)).toBe('a\n\nonce')
     })
 })

@@ -205,7 +205,11 @@ export class DatabaseService {
                     where: { occurredAt: { lt: oneHundredEightyDaysAgo } },
                 }),
                 this.prisma.activationEvent.deleteMany({
-                    where: { occurredAt: { lt: oneHundredEightyDaysAgo } },
+                    // taste_tip is the "already sent" marker of a one-time tip
+                    where: {
+                        occurredAt: { lt: oneHundredEightyDaysAgo },
+                        kind: { not: 'taste_tip' },
+                    },
                 }),
                 this.prisma.inviteClick.deleteMany({
                     where: { occurredAt: { lt: oneHundredEightyDaysAgo } },

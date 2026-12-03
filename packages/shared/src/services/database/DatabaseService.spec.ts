@@ -196,7 +196,7 @@ describe('DatabaseService', () => {
             )
         })
 
-        it('deletes activation events older than 180 days and counts them', async () => {
+        it('deletes activation events older than 180 days except taste tip markers', async () => {
             mockTrackHistoryDeleteMany.mockResolvedValue({ count: 0 })
             mockRateLimitDeleteMany.mockResolvedValue({ count: 0 })
             mockServerLogDeleteMany.mockResolvedValue({ count: 0 })
@@ -209,7 +209,10 @@ describe('DatabaseService', () => {
             expect(result.isSuccess()).toBe(true)
             expect(result.getData()).toBe(4)
             expect(mockActivationEventDeleteMany).toHaveBeenCalledWith({
-                where: { occurredAt: { lt: expect.any(Date) } },
+                where: {
+                    occurredAt: { lt: expect.any(Date) },
+                    kind: { not: 'taste_tip' },
+                },
             })
             const cutoff = mockActivationEventDeleteMany.mock.calls[0]?.[0]
                 .where.occurredAt.lt as Date
