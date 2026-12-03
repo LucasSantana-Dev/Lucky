@@ -48,9 +48,22 @@ export function registerPendingPlay(
     pendingPlays.set(key, { run, timer })
 }
 
-/** True while a refused /play from this member waits for them to join. */
-export function hasPendingPlay(guildId: string, userId: string): boolean {
-    return pendingPlays.has(pendingKey(guildId, userId))
+// Replays that started and have not finished, keyed like pendingPlays.
+const runningPlays = new Set<string>()
+
+/**
+ * True while any member's refused /play waits in this guild, or is running
+ * after its member joined: the replay can take longer than a second.
+ */
+export function hasPendingPlayInGuild(guildId: string): boolean {
+    const prefix = `${guildId}:`
+    for (const key of pendingPlays.keys()) {
+        if (key.startsWith(prefix)) return true
+    }
+    for (const key of runningPlays) {
+        if (key.startsWith(prefix)) return true
+    }
+    return false
 }
 
 export function takePendingPlay(
@@ -81,6 +94,8 @@ export async function handlePendingPlayVoiceJoin(
         message: 'pending play: member joined voice, starting',
         data: { guildId: newState.guild.id },
     })
+    const key = pendingKey(newState.guild.id, newState.id)
+    runningPlays.add(key)
     try {
         await run()
     } catch (error) {
@@ -89,6 +104,8 @@ export async function handlePendingPlayVoiceJoin(
             error,
             data: { guildId: newState.guild.id },
         })
+    } finally {
+        runningPlays.delete(key)
     }
     return true
 }

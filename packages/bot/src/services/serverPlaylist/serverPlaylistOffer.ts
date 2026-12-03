@@ -3,6 +3,7 @@ import {
     ButtonBuilder,
     ButtonStyle,
     escapeMarkdown,
+    type Message,
     type Client,
     type Guild,
     type SendableChannels,
@@ -16,7 +17,8 @@ import { errorLog, getPrismaClient, telemetryLog } from '@lucky/shared/utils'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { resolveGuildQueue } from '../musicManagement/queueResolver'
 import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
-import { hasPendingPlay } from '../onboarding/playOnVoiceJoin'
+import { hasPendingPlayInGuild } from '../onboarding/playOnVoiceJoin'
+import { sanitizeCardText } from '../recap/recapCovers'
 import type { CustomClient } from '../../types'
 import { getServerPlaylist, type ServerPlaylistTrack } from './serverPlaylist'
 
@@ -82,7 +84,9 @@ export async function claimDailyOffer(
             String(now),
             DAY_MS,
         )
-        if (!claimed) {
+        // setNxPx is false both for "already claimed" and for a failed
+        // command. Only a key that is really there means the day is used.
+        if (!claimed && (await redisClient.get(`${REDIS_PREFIX}${guildId}`))) {
             offeredAt.set(guildId, now)
             return false
         }
@@ -91,9 +95,29 @@ export async function claimDailyOffer(
     return true
 }
 
-/** Track and artist names are untrusted: one line, no markdown, bounded. */
+/** Gives the day back when the offer could not be posted. */
+async function releaseDailyOffer(guildId: string): Promise<void> {
+    offeredAt.delete(guildId)
+    if (redisClient.isHealthy()) {
+        await redisClient.del(`${REDIS_PREFIX}${guildId}`)
+    }
+}
+
+/** /play stores titles with Markdown escaped; undo it before escaping again. */
+function unescapeMarkdown(text: string): string {
+    return text.replace(/\\([\\*_~`|>#[\]()-])/g, '$1')
+}
+
+/**
+ * Track and artist names are untrusted: one line, no invisible or bidi
+ * controls, no markdown, bounded. Titles are stored already escaped by the
+ * /play hydration, so they are unescaped first to avoid double backslashes.
+ */
 function safeName(name: string): string {
-    const oneLine = name.replace(/[\r\n]+/g, ' ')
+    const oneLine = sanitizeCardText(unescapeMarkdown(name)).replace(
+        /[\r\n]+/g,
+        ' ',
+    )
     const clipped =
         oneLine.length > NAME_LIMIT
             ? `${oneLine.slice(0, NAME_LIMIT - 1)}…`
@@ -175,7 +199,7 @@ async function readyToOffer(
         return 'left_voice'
     }
     if (!botIsIdle(client, guild)) return 'bot_busy'
-    if (hasPendingPlay(guildId, memberId)) return 'pending_play'
+    if (hasPendingPlayInGuild(guildId)) return 'pending_play'
     if (recentlyIn(offeredAt, guildId, now, DAY_MS)) return 'already_offered'
     if (recentlyIn(notEnoughAt, guildId, now, NOT_ENOUGH_RECHECK_MS)) {
         return 'not_enough_tracks'
@@ -216,14 +240,20 @@ export async function offerServerPlaylist(
         const ready = await readyToOffer(client, guild, memberId, now)
         if (typeof ready === 'string') return ready
         const { channel, tracks } = ready
+        const t = await translatorForInteraction({ guildId, guild })
         if (!(await claimDailyOffer(guildId, now))) return 'already_offered'
 
-        const t = await translatorForInteraction({ guildId, guild })
-        const message = await channel.send({
-            embeds: [buildServerPlaylistEmbed(tracks, t)],
-            components: [buildServerPlaylistRow(t)],
-            allowedMentions: { parse: [] },
-        })
+        let message: Message
+        try {
+            message = await channel.send({
+                embeds: [buildServerPlaylistEmbed(tracks, t)],
+                components: [buildServerPlaylistRow(t)],
+                allowedMentions: { parse: [] },
+            })
+        } catch (error) {
+            await releaseDailyOffer(guildId)
+            throw error
+        }
         const cleanup = setTimeout(() => {
             void message.edit({ components: [] }).catch(() => undefined)
         }, OFFER_TTL_MS)

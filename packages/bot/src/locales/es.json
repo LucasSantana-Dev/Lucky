@@ -659,7 +659,9 @@
             "noTracks": "No encontré las canciones de la playlist ahora. Prueba `/play` con lo que quieras.",
             "failed": "❌ No pude iniciar la playlist. Inténtalo de nuevo en un momento.",
             "queued_one": "▶️ Se añadió {{count}} canción de la playlist del servidor a la cola.",
-            "queued_other": "▶️ Se añadieron {{count}} canciones de la playlist del servidor a la cola."
+            "queued_other": "▶️ Se añadieron {{count}} canciones de la playlist del servidor a la cola.",
+            "busy": "Lucky ya está sonando en otro canal de voz. Únete a él o usa `/play`.",
+            "expired": "Esta oferta caducó. Usa `/play` con lo que quieras."
         }
     },
     "helpDesk": {

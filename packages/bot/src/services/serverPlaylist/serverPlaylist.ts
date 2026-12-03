@@ -33,39 +33,53 @@ export async function getServerPlaylist(
 ): Promise<ServerPlaylistTrack[]> {
     const db = getPrismaClient()
     const since = new Date(now.getTime() - SERVER_PLAYLIST_WINDOW_MS)
-    const [groups, votes] = await Promise.all([
+    const where = { guildId, playedAt: { gte: since } }
+    const group = (extra: object) =>
         db.trackHistory.groupBy({
-            by: ['title', 'author', 'isAutoplay'],
-            where: { guildId, playedAt: { gte: since } },
+            by: ['title', 'author'],
+            where: { ...where, ...extra },
             _count: { _all: true },
             orderBy: { _count: { title: 'desc' } },
             take: HISTORY_GROUPS,
-        }),
-        db.userTrackFeedback.findMany({
+        })
+    // Requests and every play are read apart, so a guild that lets autoplay
+    // run for days cannot push its requests out of the bounded read. The
+    // second read only supplies names for liked autoplay picks.
+    const [requested, played, votes] = await Promise.all([
+        group({ isAutoplay: false }),
+        group({}),
+        db.userTrackFeedback.groupBy({
+            by: ['trackKey'],
             where: { guildId, feedback: 'like', expiresAt: { gt: now } },
-            select: { trackKey: true },
+            _count: { _all: true },
         }),
     ])
 
     const likes = new Map<string, number>()
-    for (const { trackKey } of votes) {
-        likes.set(trackKey, (likes.get(trackKey) ?? 0) + 1)
-    }
+    for (const vote of votes) likes.set(vote.trackKey, vote._count._all)
 
     const byKey = new Map<string, ServerPlaylistTrack>()
-    for (const group of groups) {
-        const key = normalizeTrackKey(group.title, group.author)
-        if (key.startsWith('::') || key.endsWith('::')) continue
-        const entry = byKey.get(key) ?? {
-            title: group.title,
-            author: group.author,
-            requests: 0,
-            likes: likes.get(key) ?? 0,
-            score: 0,
+    const entryFor = (title: string, author: string) => {
+        const key = normalizeTrackKey(title, author)
+        if (key.startsWith('::') || key.endsWith('::')) return null
+        let entry = byKey.get(key)
+        if (!entry) {
+            entry = {
+                title,
+                author,
+                requests: 0,
+                likes: likes.get(key) ?? 0,
+                score: 0,
+            }
+            byKey.set(key, entry)
         }
-        if (!group.isAutoplay) entry.requests += group._count._all
-        byKey.set(key, entry)
+        return entry
     }
+    for (const row of requested) {
+        const entry = entryFor(row.title, row.author)
+        if (entry) entry.requests += row._count._all
+    }
+    for (const row of played) entryFor(row.title, row.author)
 
     return [...byKey.values()]
         .map((track) => ({

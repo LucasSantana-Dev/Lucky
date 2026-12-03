@@ -6,6 +6,8 @@ const telemetryLogMock = jest.fn()
 const redis = {
     isHealthy: jest.fn(),
     setNxPx: jest.fn(),
+    get: jest.fn(),
+    del: jest.fn(),
 }
 const getServerPlaylistMock = jest.fn()
 const getSnapshotMock = jest.fn()
@@ -32,7 +34,11 @@ jest.mock('../musicRecommendation/sessionSnapshots', () => ({
     },
 }))
 jest.mock('../onboarding/playOnVoiceJoin', () => ({
-    hasPendingPlay: (...a: unknown[]) => hasPendingPlayMock(...a),
+    hasPendingPlayInGuild: (...a: unknown[]) => hasPendingPlayMock(...a),
+}))
+jest.mock('../recap/recapCovers', () => ({
+    sanitizeCardText: (text: string) =>
+        text.replace(/[\u200B-\u200F\u202A-\u202E]/g, ''),
 }))
 jest.mock('../musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...a: unknown[]) => resolveGuildQueueMock(...a),
@@ -40,6 +46,7 @@ jest.mock('../musicManagement/queueResolver', () => ({
 
 import {
     MIN_PLAYLIST_TRACKS,
+    OFFER_DELAY_MS,
     OFFER_TTL_MS,
     SERVER_PLAYLIST_BUTTON_ID,
     buildServerPlaylistEmbed,
@@ -94,6 +101,8 @@ describe('server playlist offer', () => {
         resetServerPlaylistOfferState()
         redis.isHealthy.mockReturnValue(true)
         redis.setNxPx.mockResolvedValue(true)
+        redis.get.mockResolvedValue(null)
+        redis.del.mockResolvedValue(true)
         resolveGuildQueueMock.mockReturnValue({ queue: null })
         hasPendingPlayMock.mockReturnValue(false)
         getSnapshotMock.mockResolvedValue(null)
@@ -224,6 +233,8 @@ describe('server playlist offer', () => {
             await expect(
                 offerServerPlaylist({} as never, guild, 'u1', NOW),
             ).resolves.toBe('failed')
+            expect(redis.del).toHaveBeenCalledWith('server_playlist_offer:g1')
+            await expect(claimDailyOffer('g1', NOW + 1)).resolves.toBe(true)
             expect(errorLogMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     message: 'server playlist: offer failed',
@@ -235,8 +246,16 @@ describe('server playlist offer', () => {
     describe('claimDailyOffer', () => {
         it('honors a claim another instance or a previous boot made in Redis', async () => {
             redis.setNxPx.mockResolvedValue(false)
+            redis.get.mockResolvedValue(String(NOW - 1000))
 
             await expect(claimDailyOffer('g1', NOW)).resolves.toBe(false)
+        })
+
+        it('does not lose the day to a failed Redis command', async () => {
+            redis.setNxPx.mockResolvedValue(false)
+            redis.get.mockResolvedValue(null)
+
+            await expect(claimDailyOffer('g1', NOW)).resolves.toBe(true)
         })
 
         it('falls back to memory when Redis is down', async () => {
@@ -306,7 +325,6 @@ describe('server playlist offer', () => {
                     {} as never,
                     first.oldState,
                     first.newState,
-                    1000,
                 ),
             ).toBe('scheduled')
             expect(
@@ -314,12 +332,13 @@ describe('server playlist offer', () => {
                     {} as never,
                     second.oldState,
                     second.newState,
-                    1000,
                 ),
             ).toBe('already_offered')
             expect(prisma.guildSettings.findUnique).not.toHaveBeenCalled()
 
-            await jest.advanceTimersByTimeAsync(1000)
+            await jest.advanceTimersByTimeAsync(OFFER_DELAY_MS - 1)
+            expect(prisma.guildSettings.findUnique).not.toHaveBeenCalled()
+            await jest.advanceTimersByTimeAsync(1)
             expect(prisma.guildSettings.findUnique).toHaveBeenCalledTimes(1)
         })
     })
@@ -327,7 +346,8 @@ describe('server playlist offer', () => {
     describe('buildServerPlaylistEmbed', () => {
         it('previews three songs, escapes names and counts the rest', () => {
             const list = tracks(5)
-            list[0] = { ...list[0], title: '**bold**\nline' }
+            list[0] = { ...list[0], title: '**bold**\nline\u202E' }
+            list[1] = { ...list[1], title: 'Song \\(Live\\) 1' }
             const embed = buildServerPlaylistEmbed(list, ((
                 key: string,
                 opts?: object,
@@ -335,6 +355,8 @@ describe('server playlist offer', () => {
 
             const description = embed.data.description ?? ''
             expect(description).toContain('\\*\\*bold\\*\\* line')
+            expect(description).toContain('Song (Live) 1')
+            expect(description).not.toContain('\u202E')
             expect(description).toContain('Song 2')
             expect(description).not.toContain('Song 3')
             expect(description).toContain(

@@ -17,6 +17,9 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 jest.mock('../../services/serverPlaylist/serverPlaylist', () => ({
     getServerPlaylist: (...a: unknown[]) => getServerPlaylistMock(...a),
 }))
+jest.mock('../../services/serverPlaylist/serverPlaylistOffer', () => ({
+    OFFER_TTL_MS: 15 * 60 * 1000,
+}))
 jest.mock('./recapMixButton', () => ({
     findMixTracks: (...a: unknown[]) => findMixTracksMock(...a),
     playMix: (...a: unknown[]) => playMixMock(...a),
@@ -24,16 +27,22 @@ jest.mock('./recapMixButton', () => ({
 
 import { handleServerPlaylistButton, shuffled } from './serverPlaylistButton'
 
-function interactionFor({ inVoice = true } = {}) {
+function interactionFor({
+    inVoice = true,
+    botChannel = null as string | null,
+    ageMs = 1000,
+    messageId = 'm1',
+} = {}) {
     const followUp = jest.fn().mockResolvedValue(undefined)
     const edit = jest.fn().mockResolvedValue(undefined)
     const interaction = {
         guildId: 'g1',
         client: {},
+        guild: { members: { me: { voice: { channelId: botChannel } } } },
         deferUpdate: jest.fn().mockResolvedValue(undefined),
         followUp,
         member: { voice: { channel: inVoice ? { id: 'vc1' } : null } },
-        message: { edit },
+        message: { id: messageId, createdTimestamp: Date.now() - ageMs, edit },
     }
     return { interaction: interaction as never, followUp, edit }
 }
@@ -57,8 +66,10 @@ describe('handleServerPlaylistButton', () => {
         await handleServerPlaylistButton(interaction)
 
         const [, , searched, max] = findMixTracksMock.mock.calls[0]
-        expect(searched).toHaveLength(2)
+        expect(searched).toEqual(expect.arrayContaining(PLAYLIST))
+        expect(searched).toHaveLength(PLAYLIST.length)
         expect(max).toBe(2)
+        expect(getServerPlaylistMock).toHaveBeenCalledWith('g1')
         expect(edit).toHaveBeenCalledWith({ components: [] })
         expect(followUp).toHaveBeenCalledWith({
             content: 'music.serverPlaylist.queued {"count":2}',
@@ -107,6 +118,52 @@ describe('handleServerPlaylistButton', () => {
         })
         expect(edit).not.toHaveBeenCalled()
         expect(errorLogMock).toHaveBeenCalled()
+    })
+})
+
+describe('handleServerPlaylistButton guards', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getServerPlaylistMock.mockResolvedValue(PLAYLIST)
+        findMixTracksMock.mockResolvedValue([{ id: 't1' }])
+        playMixMock.mockResolvedValue(1)
+    })
+
+    it('expires an offer older than 15 minutes, even after a restart', async () => {
+        const { interaction, followUp, edit } = interactionFor({
+            ageMs: 15 * 60 * 1000,
+        })
+
+        await handleServerPlaylistButton(interaction)
+
+        expect(edit).toHaveBeenCalledWith({ components: [] })
+        expect(followUp.mock.calls[0][0].content).toBe(
+            'music.serverPlaylist.expired',
+        )
+        expect(playMixMock).not.toHaveBeenCalled()
+    })
+
+    it('does not pull the bot out of another voice channel', async () => {
+        const { interaction, followUp } = interactionFor({ botChannel: 'vc2' })
+
+        await handleServerPlaylistButton(interaction)
+
+        expect(followUp.mock.calls[0][0].content).toBe(
+            'music.serverPlaylist.busy',
+        )
+        expect(playMixMock).not.toHaveBeenCalled()
+    })
+
+    it('queues the list once when the button is clicked twice at the same time', async () => {
+        const first = interactionFor({ messageId: 'm9' })
+        const second = interactionFor({ messageId: 'm9' })
+
+        await Promise.all([
+            handleServerPlaylistButton(first.interaction),
+            handleServerPlaylistButton(second.interaction),
+        ])
+
+        expect(playMixMock).toHaveBeenCalledTimes(1)
     })
 })
 

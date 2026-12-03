@@ -659,7 +659,9 @@
             "noTracks": "Não encontrei as músicas da playlist agora. Tente `/play` com o que der vontade.",
             "failed": "❌ Não consegui iniciar a playlist. Tente de novo daqui a pouco.",
             "queued_one": "▶️ {{count}} música da playlist do servidor foi adicionada à fila.",
-            "queued_other": "▶️ {{count}} músicas da playlist do servidor foram adicionadas à fila."
+            "queued_other": "▶️ {{count}} músicas da playlist do servidor foram adicionadas à fila.",
+            "busy": "O Lucky já está tocando em outro canal de voz. Entre nele ou use `/play`.",
+            "expired": "Esta oferta expirou. Use `/play` com o que der vontade."
         }
     },
     "helpDesk": {

@@ -660,7 +660,9 @@
             "noTracks": "I couldn't find the playlist songs right now. Try `/play` with whatever you feel like.",
             "failed": "❌ I couldn't start the playlist. Try again in a moment.",
             "queued_one": "▶️ {{count}} song from the server playlist was added to the queue.",
-            "queued_other": "▶️ {{count}} songs from the server playlist were added to the queue."
+            "queued_other": "▶️ {{count}} songs from the server playlist were added to the queue.",
+            "busy": "Lucky is already playing in another voice channel. Join it or use `/play`.",
+            "expired": "This offer expired. Use `/play` with whatever you feel like."
         }
     },
     "helpDesk": {

@@ -7,7 +7,10 @@ import { errorLog, telemetryLog } from '@lucky/shared/utils'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { getServerPlaylist } from '../../services/serverPlaylist/serverPlaylist'
 import type { CustomClient } from '../../types'
+import { OFFER_TTL_MS } from '../../services/serverPlaylist/serverPlaylistOffer'
 import { findMixTracks, playMix } from './recapMixButton'
+
+const clicked = new Set<string>()
 
 /** Fisher-Yates on a copy: the same favorites, a different order each day. */
 export function shuffled<T>(items: T[], random = Math.random): T[] {
@@ -30,6 +33,24 @@ export async function handleServerPlaylistButton(
     const guildId = interaction.guildId
     if (!guildId) return
 
+    // Claimed before the first await: a double click queues the list once.
+    const messageId = interaction.message.id
+    if (clicked.has(messageId)) {
+        await interaction.deferUpdate()
+        return
+    }
+    clicked.add(messageId)
+    try {
+        await playServerPlaylist(interaction, guildId)
+    } finally {
+        clicked.delete(messageId)
+    }
+}
+
+async function playServerPlaylist(
+    interaction: ButtonInteraction,
+    guildId: string,
+): Promise<void> {
     await interaction.deferUpdate()
 
     const t = await translatorForInteraction(interaction)
@@ -40,6 +61,20 @@ export async function handleServerPlaylistButton(
     const voiceChannel = member.voice?.channel
     if (!voiceChannel) {
         await reply(t('music.serverPlaylist.noVoice'))
+        return
+    }
+
+    // The 15-minute expiry is a timer: after a restart, the age decides.
+    if (Date.now() - interaction.message.createdTimestamp >= OFFER_TTL_MS) {
+        await interaction.message
+            .edit({ components: [] })
+            .catch(() => undefined)
+        await reply(t('music.serverPlaylist.expired'))
+        return
+    }
+    const botChannel = interaction.guild?.members.me?.voice?.channelId
+    if (botChannel && botChannel !== voiceChannel.id) {
+        await reply(t('music.serverPlaylist.busy'))
         return
     }
 
