@@ -7,6 +7,7 @@ import type { ChatInputCommandInteraction } from 'discord.js'
 import {
     asReplayInteraction,
     handlePendingPlayVoiceJoin,
+    hasPendingPlayInGuild,
     registerPendingPlay,
     takePendingPlay,
 } from './playOnVoiceJoin'
@@ -113,6 +114,33 @@ describe('pending play on voice join', () => {
                 joinState('user-1', 'vc-1'),
             ),
         ).resolves.toBe(true)
+    })
+})
+
+describe('hasPendingPlayInGuild', () => {
+    it('is true while any member waits and while the replay runs', async () => {
+        let finish: () => void = () => undefined
+        registerPendingPlay(
+            'guild-p',
+            'member-a',
+            () => new Promise<void>((resolve) => (finish = resolve)),
+        )
+        expect(hasPendingPlayInGuild('guild-p')).toBe(true)
+        expect(hasPendingPlayInGuild('guild-other')).toBe(false)
+
+        const running = handlePendingPlayVoiceJoin(
+            { channelId: null },
+            {
+                id: 'member-a',
+                channelId: 'vc',
+                guild: { id: 'guild-p' },
+                member: { user: { bot: false } },
+            },
+        )
+        expect(hasPendingPlayInGuild('guild-p')).toBe(true)
+        finish()
+        await running
+        expect(hasPendingPlayInGuild('guild-p')).toBe(false)
     })
 })
 

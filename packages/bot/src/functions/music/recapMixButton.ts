@@ -136,13 +136,14 @@ async function weekTopTracks(
 }
 
 // Search each top track concurrently, keep first search hit per track.
-async function findMixTracks(
+export async function findMixTracks(
     client: CustomClient,
     interaction: ButtonInteraction,
     topTracks: { title: string; author: string }[],
+    max = MAX_MIX_TRACKS,
 ): Promise<Track[]> {
     const results = await Promise.all(
-        topTracks.slice(0, MAX_MIX_TRACKS).map(async (track) => {
+        topTracks.slice(0, max).map(async (track) => {
             try {
                 const result = await client.player.search(
                     `${track.title} ${track.author}`,
@@ -159,7 +160,7 @@ async function findMixTracks(
 
 // Plays the first track, queues the rest, returns how many tracks were
 // actually accepted (a missing queue means only the first one is playing).
-async function playMix(
+export async function playMix(
     client: CustomClient,
     interaction: ButtonInteraction,
     voiceChannel: VoiceBasedChannel,
