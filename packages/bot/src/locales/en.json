@@ -355,7 +355,7 @@
         },
         "tasteTip": {
             "title": "🎧 Teach autoplay what you like",
-            "description": "This server just passed 50 songs with Lucky. Autoplay learns from you:\n\n👍 / 👎 on the now-playing message: more songs like this one, or fewer.\n`/taste more` and `/taste less`: pick the artists you want more or less of.\n`/taste view`: see what autoplay knows about you.\n\nThis tip only shows up once.",
+            "description": "This server just passed 50 songs with Lucky. Autoplay learns from you:\n\n👍 / 👎 on the now-playing message: more songs like this one, or fewer.\n`/taste more` and `/taste less`: pick the artists you want more or less of.\n`/taste view`: see what autoplay knows about you.\nWeb dashboard: like or dislike the song playing, right from your browser.\n\nThis tip only shows up once.",
             "panelButton": "Your taste in the dashboard"
         },
         "control": {

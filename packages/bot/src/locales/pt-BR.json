@@ -354,7 +354,7 @@
         },
         "tasteTip": {
             "title": "🎧 Ensine o autoplay do que você gosta",
-            "description": "Este servidor acabou de passar de 50 músicas com o Lucky. O autoplay aprende com você:\n\n👍 / 👎 na mensagem da música tocando: mais músicas como essa, ou menos.\n`/taste more` e `/taste less`: escolha os artistas que você quer mais ou menos.\n`/taste view`: veja o que o autoplay sabe do seu gosto.\n\nEsta dica aparece uma vez só.",
+            "description": "Este servidor acabou de passar de 50 músicas com o Lucky. O autoplay aprende com você:\n\n👍 / 👎 na mensagem da música tocando: mais músicas como essa, ou menos.\n`/taste more` e `/taste less`: escolha os artistas que você quer mais ou menos.\n`/taste view`: veja o que o autoplay sabe do seu gosto.\nPainel web: curtir ou não curtir a música tocando, sem sair do navegador.\n\nEsta dica aparece uma vez só.",
             "panelButton": "Seu gosto no painel"
         },
         "control": {
