@@ -24,6 +24,73 @@ function queueGuildId(arg: unknown): string | undefined {
  * play to the command. A handler whose first argument is not a queue runs in
  * an empty context, so it never inherits another guild's identity either.
  */
+/**
+ * Runs `fn` in a log context scoped to `guildId`. The ambient context is kept
+ * only when it already belongs to that guild (so a command's correlationId
+ * still ties its own work together); otherwise the context is `{ guildId }`,
+ * or empty when the guild is unknown, so no other guild's identity leaks in.
+ */
+export function runInGuildLogContext<T>(
+    guildId: string | undefined,
+    fn: () => T,
+): T {
+    const ambient = getLogContext()
+    const ctx =
+        guildId && ambient?.guildId === guildId
+            ? ambient
+            : guildId
+              ? { guildId }
+              : {}
+    return runWithLogContext(ctx, fn)
+}
+
+// Stream extraction runs from discord-player's play path, which inherits the
+// async context of whatever first started that guild's audio (the same leak
+// as the queue events above): on 2026-12-03 one correlationId from a server
+// that played nothing tagged ~600 Bridge lines a day from three others. The
+// stream hook gets the queue, so the guild is remembered per track there, and
+// per extraction pass (discord-player's `extractors.context` scope) so the
+// fallback search hit of the same pass, a different Track, finds it too.
+const streamTrackGuilds = new WeakMap<object, string>()
+const streamPassGuilds = new WeakMap<object, string>()
+
+function extractionPass(ext: unknown): object | null {
+    try {
+        const scope = (
+            ext as { context?: { getContext?: () => unknown } } | undefined
+        )?.context?.getContext?.()
+        return scope !== null && typeof scope === 'object' ? scope : null
+    } catch {
+        return null
+    }
+}
+
+/** Remembers which guild's queue asked for this track's stream. */
+export function rememberStreamGuild(
+    track: object,
+    guildId: string | undefined,
+): void {
+    if (guildId) streamTrackGuilds.set(track, guildId)
+}
+
+/**
+ * Runs an extractor `createStream` call in the log context of the guild that
+ * asked for it (see `rememberStreamGuild`); an unknown guild gets an empty
+ * context rather than whatever leaked in.
+ */
+export function runInStreamLogContext<T>(
+    track: object,
+    ext: unknown,
+    fn: () => T,
+): T {
+    const pass = extractionPass(ext)
+    const guildId =
+        streamTrackGuilds.get(track) ??
+        (pass ? streamPassGuilds.get(pass) : undefined)
+    if (guildId && pass) streamPassGuilds.set(pass, guildId)
+    return runInGuildLogContext(guildId, fn)
+}
+
 const SCOPED = Symbol.for('lucky.queueLogContext.scoped')
 
 type Listener = (...args: unknown[]) => unknown
@@ -48,16 +115,10 @@ export function scopeQueueEventLogs(player: { events: EventsLike }): void {
     const on = events.on.bind(events)
     events.on = (event, handler) => {
         const wrapped: Listener = (...args) => {
-            const guildId = queueGuildId(args[0])
-            const ambient = getLogContext()
-            const ctx =
-                guildId && ambient?.guildId === guildId
-                    ? ambient
-                    : guildId
-                      ? { guildId }
-                      : {}
             const run = handler as Listener
-            return runWithLogContext(ctx, () => run(...args))
+            return runInGuildLogContext(queueGuildId(args[0]), () =>
+                run(...args),
+            )
         }
         const byEvent = wrappers.get(handler) ?? new Map<string, Listener[]>()
         byEvent.set(event, [...(byEvent.get(event) ?? []), wrapped])

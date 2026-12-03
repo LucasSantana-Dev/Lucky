@@ -18,6 +18,11 @@ import { setExtractorDegraded } from './extractorHealth'
 import { logSpotifyApiFailures } from './spotifyApiFailureLog'
 import { useSpotifyApiForIsrc } from './spotifyIsrc'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
+import {
+    rememberStreamGuild,
+    runInGuildLogContext,
+    runInStreamLogContext,
+} from './queueLogContext'
 
 type CreatePlayerParams = {
     client: CustomClient
@@ -29,7 +34,15 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
 
         // Global hook, read when a queue is created: Spotify tracks go
         // straight to the bridge, once (#2740). Must run before any queue.
-        onBeforeCreateStream(streamSpotifyTrackViaBridge)
+        // Each stream is logged under the guild that asked for it, not the
+        // context that happened to start the player (queueLogContext.ts).
+        onBeforeCreateStream((track, _queryType, queue) => {
+            const guildId = queue?.guild?.id
+            rememberStreamGuild(track, guildId)
+            return runInGuildLogContext(guildId, () =>
+                streamSpotifyTrackViaBridge(track),
+            )
+        })
 
         const player = new Player(client)
         registerExtractors(player)
@@ -224,7 +237,15 @@ const loadYoutubeExtractor = async (player: Player): Promise<void> => {
             try {
                 registered = await player.extractors.register(
                     YoutubeExtractor,
-                    { createStream: createResilientStream },
+                    {
+                        createStream: (
+                            track: Parameters<typeof createResilientStream>[0],
+                            ext?: unknown,
+                        ) =>
+                            runInStreamLogContext(track, ext, () =>
+                                createResilientStream(track, ext),
+                            ),
+                    },
                 )
             } finally {
                 player.extractors.off('error', onActivateError)
