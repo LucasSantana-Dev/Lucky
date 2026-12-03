@@ -35,18 +35,20 @@ interface TasteTipCardProps {
  */
 export default function TasteTipCard({ guildId }: TasteTipCardProps) {
     const { t } = useTranslation()
-    const [visible, setVisible] = useState(false)
+    // The server the card was opened for, so a guild switch never shows the
+    // previous server's tip while the new count loads.
+    const [shownFor, setShownFor] = useState<string | null>(null)
+    const visible = shownFor === guildId
 
     useEffect(() => {
         let mounted = true
-        setVisible(false)
         if (wasDismissed(guildId)) return
 
         api.trackHistory
             .getHistory(guildId, 1, 0)
             .then((res) => {
                 if (mounted && res.data.total >= TASTE_TIP_MIN_PLAYS) {
-                    setVisible(true)
+                    setShownFor(guildId)
                 }
             })
             .catch(() => {
@@ -62,7 +64,7 @@ export default function TasteTipCard({ guildId }: TasteTipCardProps) {
 
     const dismiss = () => {
         rememberDismissed(guildId)
-        setVisible(false)
+        setShownFor(null)
     }
 
     return (
@@ -74,7 +76,7 @@ export default function TasteTipCard({ guildId }: TasteTipCardProps) {
                 type='button'
                 onClick={dismiss}
                 aria-label={t('music.tasteTip.dismiss')}
-                className='absolute right-3 top-3 rounded-md p-1 text-lucky-text-tertiary transition-colors hover:bg-lucky-border hover:text-lucky-text-primary'
+                className='lucky-focus-visible absolute right-3 top-3 rounded-md p-1 text-lucky-text-tertiary transition-colors hover:bg-lucky-border hover:text-lucky-text-primary'
             >
                 <X className='h-4 w-4' aria-hidden='true' />
             </button>
@@ -105,7 +107,7 @@ export default function TasteTipCard({ guildId }: TasteTipCardProps) {
                 <button
                     type='button'
                     onClick={dismiss}
-                    className='type-body-sm text-lucky-text-secondary underline-offset-2 hover:text-lucky-text-primary hover:underline'
+                    className='lucky-focus-visible type-body-sm text-lucky-text-secondary underline-offset-2 hover:text-lucky-text-primary hover:underline'
                 >
                     {t('music.tasteTip.gotIt')}
                 </button>

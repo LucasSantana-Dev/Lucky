@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import TasteTipCard, { TASTE_TIP_MIN_PLAYS } from './TasteTipCard'
@@ -101,8 +101,27 @@ describe('TasteTipCard', () => {
         expect(window.localStorage.getItem('lucky.tasteTip.dismissed.g1')).toBe(
             '1',
         )
+        cleanup()
+
+        renderCard('g2')
         expect(
-            window.localStorage.getItem('lucky.tasteTip.dismissed.g2'),
-        ).toBeNull()
+            await screen.findByText('music.tasteTip.title'),
+        ).toBeInTheDocument()
+    })
+
+    it('never shows the previous server while the next one loads', async () => {
+        getHistory.mockResolvedValueOnce({ data: { history: [], total: 80 } })
+        getHistory.mockReturnValueOnce(new Promise(() => {}))
+        const { rerender } = renderCard('g1')
+        await screen.findByText('music.tasteTip.title')
+
+        rerender(
+            <MemoryRouter>
+                <TasteTipCard guildId='g2' />
+            </MemoryRouter>,
+        )
+        expect(
+            screen.queryByText('music.tasteTip.title'),
+        ).not.toBeInTheDocument()
     })
 })
