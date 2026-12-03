@@ -81,7 +81,7 @@ const TEXT: Record<PortraitLanguage, PortraitText> = {
             },
             picky: {
                 title: 'Oído exigente',
-                line: 'Una de cada {{every}} canciones se saltó hasta dar con la correcta.',
+                line: 'Te saltaste una de cada {{every}} canciones hasta dar con la correcta.',
             },
             explorer: {
                 title: 'Explorador',

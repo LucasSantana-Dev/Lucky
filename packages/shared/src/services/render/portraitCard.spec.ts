@@ -67,6 +67,19 @@ describe('portraitPersona', () => {
         })
     })
 
+    it('compares the quarter before rounding', () => {
+        // 49 of 200 is 24.5%: rounds to 25 but is under a quarter.
+        expect(
+            portraitPersona(
+                recap({
+                    plays: 200,
+                    skips: 49,
+                    topArtists: [{ name: 'A', plays: 49 }],
+                }) as never,
+            ).persona,
+        ).toBe('explorer')
+    })
+
     it('is an explorer otherwise', () => {
         expect(portraitPersona(recap() as never).persona).toBe('explorer')
     })
@@ -182,11 +195,23 @@ describe('renderPortrait', () => {
     })
 
     it('renders without a cover when the cover lookup fails', async () => {
+        fetchCoversMock.mockRejectedValue(new Error('cover'))
+
+        await renderPortrait('u1', 'Luk', 'g1', 'pt-BR', { now: NOW })
+
+        const [top] = requestRecapCardMock.mock.calls[0][0].topTracks
+        expect(top.cover).toBeUndefined()
+        expect(top.title).toBeTruthy()
+    })
+
+    it('keeps the recap #1 when the card track lookup fails', async () => {
         getMemberCardTracksMock.mockRejectedValue(new Error('db'))
 
         await renderPortrait('u1', 'Luk', 'g1', 'pt-BR', { now: NOW })
 
-        expect(requestRecapCardMock.mock.calls[0][0].topTracks).toEqual([])
+        expect(requestRecapCardMock.mock.calls[0][0].topTracks).toEqual([
+            { title: 'Song', author: 'Artist A', plays: 4 },
+        ])
     })
 
     it('never throws', async () => {
