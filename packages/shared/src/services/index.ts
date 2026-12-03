@@ -173,3 +173,13 @@ export {
     type ReminderTarget,
 } from './ReminderService.js'
 export * from './activationEvents'
+export {
+    renderPortrait,
+    portraitPersona,
+    buildPortraitHero,
+    cardHours,
+    MIN_PORTRAIT_PLAYS,
+    PORTRAIT_WINDOW_DAYS,
+    type PortraitResult,
+} from './render/portraitCard'
+export { portraitLanguage, type PortraitLanguage } from './render/portraitText'

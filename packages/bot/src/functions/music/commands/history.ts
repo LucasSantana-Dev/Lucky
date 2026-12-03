@@ -1,7 +1,11 @@
 import { SlashCommandBuilder } from '@discordjs/builders'
 import Command from '../../../models/Command'
 import { interactionReply } from '../../../utils/general/interactionReply'
-import { createErrorEmbed, musicEmbed, createWarningEmbed } from '../../../utils/general/embeds'
+import {
+    createErrorEmbed,
+    musicEmbed,
+    createWarningEmbed,
+} from '../../../utils/general/embeds'
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import { requireGuild } from '../../../utils/command/commandValidations'
 import { trackHistoryService } from '@lucky/shared/services'
@@ -23,18 +27,31 @@ export default new Command({
     execute: async ({ interaction }: CommandExecuteParams) => {
         if (!(await requireGuild(interaction))) return
 
-        const guildId = assertDefined(interaction.guildId, 'Guild ID required after requireGuild check')
-        const page = (interaction.options.getInteger('page') ?? 1)
+        const guildId = assertDefined(
+            interaction.guildId,
+            'Guild ID required after requireGuild check',
+        )
+        const page = interaction.options.getInteger('page') ?? 1
 
         await interaction.deferReply()
 
         const limit = PAGE_SIZE * page
-        const allEntries = await trackHistoryService.getTrackHistory(guildId, limit)
+        const allEntries = await trackHistoryService.getTrackHistory(
+            guildId,
+            limit,
+        )
 
         if (allEntries.length === 0) {
             await interactionReply({
                 interaction,
-                content: { embeds: [createWarningEmbed('No history', 'No tracks have been played in this server yet.')] },
+                content: {
+                    embeds: [
+                        createWarningEmbed(
+                            'No history',
+                            'No tracks have been played in this server yet.',
+                        ),
+                    ],
+                },
             })
             return
         }
@@ -46,7 +63,14 @@ export default new Command({
         if (pageEntries.length === 0) {
             await interactionReply({
                 interaction,
-                content: { embeds: [createErrorEmbed('Page not found', `There are only ${Math.ceil(totalFetched / PAGE_SIZE)} page(s) of history.`)] },
+                content: {
+                    embeds: [
+                        createErrorEmbed(
+                            'Page not found',
+                            `There are only ${Math.ceil(totalFetched / PAGE_SIZE)} page(s) of history.`,
+                        ),
+                    ],
+                },
             })
             return
         }
@@ -63,9 +87,11 @@ export default new Command({
             ? `Page ${page} · use /history page:${page + 1} for more`
             : `Page ${page} · ${totalFetched} track${totalFetched !== 1 ? 's' : ''} in history`
 
-        const embed = musicEmbed('Recently Played', lines.join('\n')).setFooter({
-            text: footerText,
-        })
+        const embed = musicEmbed('Recently Played', lines.join('\n')).setFooter(
+            {
+                text: footerText,
+            },
+        )
 
         await interactionReply({ interaction, content: { embeds: [embed] } })
     },

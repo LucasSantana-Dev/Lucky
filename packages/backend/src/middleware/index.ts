@@ -131,6 +131,8 @@ export function setupMiddleware(app: Express): void {
             credentials: true,
             methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
             allowedHeaders: ['Content-Type', 'Authorization'],
+            // The panel reads when the portrait unlock ends (cross-origin).
+            exposedHeaders: ['X-Portrait-Unlocked-Until'],
         }),
     )
 

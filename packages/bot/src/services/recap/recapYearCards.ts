@@ -4,6 +4,7 @@ import {
     type YearRecapPayload,
 } from '@lucky/shared/services'
 import { warnLog } from '@lucky/shared/utils'
+import { cardHours } from '@lucky/shared/services/render/cardHours'
 import { isRecapRenderEnabled } from '../../config/featureFlags'
 import { recapIdentity } from './recapIdentity'
 import { fetchCovers, sanitizeCardText } from './recapCovers'
@@ -99,10 +100,7 @@ export function yearPersona(recap: YearRecapPayload): {
 }
 
 /** "52H", or minutes under an hour. */
-export function yearHours(seconds: number): string {
-    const hours = Math.floor(seconds / 3600)
-    return hours > 0 ? `${hours}H` : `${Math.floor(seconds / 60)}MIN`
-}
+export const yearHours = cardHours
 
 export function buildYearHero(recap: YearRecapPayload, t: TFunction): YearHero {
     const { persona, vars } = yearPersona(recap)

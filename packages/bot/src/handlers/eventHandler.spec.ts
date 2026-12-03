@@ -143,6 +143,13 @@ jest.mock('@lucky/shared/services', () => ({
 }))
 
 const translatorForInteractionMock = jest.fn(async () => (key: string) => key)
+// The portrait button reads history and votes through the shared Prisma client.
+jest.mock('../functions/music/portraitShareButton', () => ({
+    handlePortraitShareButton: jest.fn(),
+}))
+jest.mock('../functions/music/commands/portrait', () => ({
+    PORTRAIT_SHARE_BUTTON_ID: 'portrait_share',
+}))
 jest.mock('../i18n/translatorForInteraction', () => ({
     translatorForInteraction: (
         ...args: Parameters<typeof translatorForInteractionMock>

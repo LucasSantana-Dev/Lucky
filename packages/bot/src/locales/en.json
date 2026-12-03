@@ -657,30 +657,7 @@
             "unavailable": "❌ I couldn't make the portrait right now. Try again in a moment.",
             "shareButton": "Share in the channel",
             "shared": "🖼️ {{user}}'s music portrait of the last 30 days. Vote for Lucky on top.gg to get yours with `/portrait`.",
-            "shareFailed": "❌ I couldn't post in this channel. Check that Lucky can send messages and files here.",
-            "card": {
-                "heading": "MUSIC PORTRAIT · {{name}}",
-                "hoursLabel": "OF MUSIC YOU REQUESTED",
-                "playsLabel": "SONGS REQUESTED",
-                "finishedLabel": "PLAYED TO THE END",
-                "topLabel": "YOUR MOST REQUESTED",
-                "timesLabel": "times",
-                "artistsLabel": "YOUR ARTISTS"
-            },
-            "persona": {
-                "loyal": {
-                    "title": "Die-hard fan",
-                    "line": "{{artist}} was {{percent}}% of everything you requested."
-                },
-                "picky": {
-                    "title": "Picky ear",
-                    "line": "One in every {{every}} songs was skipped to find the right one."
-                },
-                "explorer": {
-                    "title": "Explorer",
-                    "line": "No artist reached a quarter of your requests."
-                }
-            }
+            "shareFailed": "❌ I couldn't post in this channel. Check that Lucky can send messages and files here."
         }
     },
     "helpDesk": {

@@ -17,16 +17,22 @@ jest.mock('@lucky/shared/constants', () => ({
 jest.mock('../../i18n/translatorForInteraction', () => ({
     translatorForInteraction: async () => (key: string, opts?: object) =>
         opts ? `${key} ${JSON.stringify(opts)}` : key,
+    languageForInteraction: async () => 'pt-BR',
+}))
+jest.mock('../../config/featureFlags', () => ({
+    isRecapRenderEnabled: () => true,
 }))
 jest.mock('../../utils/command/commandValidations', () => ({
     requireGuild: async () => true,
 }))
-jest.mock('../../services/portrait/portraitCard', () => ({
+jest.mock('@lucky/shared/services/render/portraitCard', () => ({
     MIN_PORTRAIT_PLAYS: 5,
     renderPortrait: (...a: unknown[]) => renderPortraitMock(...a),
 }))
-jest.mock('../../services/portrait/portraitAccess', () => ({
+jest.mock('@lucky/shared/services/render/portraitAccess', () => ({
     portraitUnlockedUntil: (...a: unknown[]) => unlockedUntilMock(...a),
+}))
+jest.mock('../../services/portrait/portraitCache', () => ({
     recallPortrait: (...a: unknown[]) => recallPortraitMock(...a),
     rememberPortrait: (...a: unknown[]) => rememberPortraitMock(...a),
 }))
@@ -109,7 +115,8 @@ describe('/portrait', () => {
             'u1',
             'Luk Server',
             'g1',
-            expect.any(Function),
+            'pt-BR',
+            { renderEnabled: true },
         )
         const reply = editReply.mock.calls[0][0]
         expect(reply.files).toHaveLength(1)

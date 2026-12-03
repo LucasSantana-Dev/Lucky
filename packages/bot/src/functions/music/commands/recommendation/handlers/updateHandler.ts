@@ -1,6 +1,9 @@
 import type { ChatInputCommandInteraction } from 'discord.js'
 import { interactionReply } from '../../../../../utils/general/interactionReply'
-import { createErrorEmbed, createSuccessEmbed } from '../../../../../utils/general/embeds'
+import {
+    createErrorEmbed,
+    createSuccessEmbed,
+} from '../../../../../utils/general/embeds'
 import { errorLog } from '@lucky/shared/utils'
 
 const recommendationConfigService = {
@@ -65,7 +68,10 @@ export async function handleUpdateSettings(
                 interaction,
                 content: {
                     embeds: [
-                        createErrorEmbed('Error', 'No settings provided to update.'),
+                        createErrorEmbed(
+                            'Error',
+                            'No settings provided to update.',
+                        ),
                     ],
                 },
             })
@@ -90,7 +96,9 @@ export async function handleUpdateSettings(
         await interactionReply({
             interaction,
             content: {
-                embeds: [createErrorEmbed('Error', 'Failed to update settings.')],
+                embeds: [
+                    createErrorEmbed('Error', 'Failed to update settings.'),
+                ],
             },
         })
     }

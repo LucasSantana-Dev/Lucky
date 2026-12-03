@@ -656,30 +656,7 @@
             "unavailable": "❌ No pude crear el retrato ahora. Inténtalo de nuevo en un momento.",
             "shareButton": "Compartir en el canal",
             "shared": "🖼️ Retrato musical de {{user}} de los últimos 30 días. Quien vota por Lucky en top.gg obtiene el suyo con `/portrait`.",
-            "shareFailed": "❌ No pude publicar en este canal. Revisa que Lucky pueda enviar mensajes y archivos aquí.",
-            "card": {
-                "heading": "RETRATO MUSICAL · {{name}}",
-                "hoursLabel": "DE MÚSICA QUE PEDISTE",
-                "playsLabel": "CANCIONES PEDIDAS",
-                "finishedLabel": "ESCUCHADAS HASTA EL FINAL",
-                "topLabel": "TU MÁS PEDIDA",
-                "timesLabel": "veces",
-                "artistsLabel": "TUS ARTISTAS"
-            },
-            "persona": {
-                "loyal": {
-                    "title": "Fan incondicional",
-                    "line": "{{artist}} fue el {{percent}}% de todo lo que pediste."
-                },
-                "picky": {
-                    "title": "Oído exigente",
-                    "line": "Una de cada {{every}} canciones se saltó hasta dar con la correcta."
-                },
-                "explorer": {
-                    "title": "Explorador",
-                    "line": "Ningún artista llegó a un cuarto de tus pedidos."
-                }
-            }
+            "shareFailed": "❌ No pude publicar en este canal. Revisa que Lucky pueda enviar mensajes y archivos aquí."
         }
     },
     "helpDesk": {

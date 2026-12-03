@@ -111,7 +111,8 @@
             "roleGroups": "Role Groups",
             "nowPlaying": "Now playing",
             "spotify": "Spotify",
-            "thisWeek": "This week"
+            "thisWeek": "This week",
+            "portrait": "Music portrait"
         }
     },
     "layout": {
@@ -207,6 +208,10 @@
             "serverWeek": {
                 "title": "This week",
                 "subtitle": "What your server played this week, the weekly recap and 24/7."
+            },
+            "portrait": {
+                "title": "Music portrait",
+                "subtitle": "Your artists and songs of the last 30 days, in a card to download."
             }
         }
     },
@@ -1553,5 +1558,23 @@
             "category": "Category",
             "surface": "Where"
         }
+    },
+    "portrait": {
+        "eyebrow": "Just yours",
+        "title": "Music portrait",
+        "description": "Your artists and songs of the last 30 days, from what you requested in any server. Download the card and share it anywhere.",
+        "loading": "Drawing your portrait...",
+        "imageAlt": "Your music portrait of the last 30 days",
+        "download": "Download image",
+        "unlockedUntil": "Unlocked until {{time}}",
+        "lockedTitle": "Vote for Lucky to unlock the portrait",
+        "lockedDescription": "The music portrait is the thank-you for voting for Lucky on top.gg. Each vote unlocks it for 12 hours, here and with /portrait on Discord.",
+        "voteButton": "Vote on top.gg",
+        "votedButton": "I voted",
+        "notEnoughTitle": "A few more requests needed",
+        "notEnoughDescription": "You requested {{count}} songs in the last 30 days. The portrait needs at least {{min}}: request more with /play and come back.",
+        "unavailableTitle": "Couldn't make the portrait right now",
+        "unavailableDescription": "Try again in a moment.",
+        "retry": "Try again"
     }
 }

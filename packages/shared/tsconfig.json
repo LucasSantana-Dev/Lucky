@@ -22,6 +22,6 @@
         },
         "ignoreDeprecations": "6.0"
     },
-    "include": ["src/**/*"],
+    "include": ["src/**/*", "src/**/*.json"],
     "exclude": ["node_modules", "dist", "**/*.spec.ts", "**/*.test.ts"]
 }

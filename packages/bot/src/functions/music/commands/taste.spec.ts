@@ -135,7 +135,11 @@ describe('/taste', () => {
 
     it('view asks to link Spotify again when playlists are not allowed', async () => {
         spotifyTasteMock.mockResolvedValue([
-            { topArtists: ['SZA'], playlistArtists: [], playlistsAllowed: false },
+            {
+                topArtists: ['SZA'],
+                playlistArtists: [],
+                playlistsAllowed: false,
+            },
         ])
         await run({ sub: 'view' })
 

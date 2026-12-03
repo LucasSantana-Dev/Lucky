@@ -1,43 +1,38 @@
-const getMemberRecapMock = jest.fn()
-const getMemberCardTracksMock = jest.fn()
-const requestRecapCardMock = jest.fn()
-const fetchCoversMock = jest.fn()
-const warnLogMock = jest.fn()
-const renderEnabledMock = jest.fn()
+import { describe, expect, it, jest, beforeEach } from '@jest/globals'
 
-jest.mock('@lucky/shared/services', () => ({
+type AnyMock = jest.Mock<(...args: any[]) => any>
+const getMemberRecapMock = jest.fn() as AnyMock
+const getMemberCardTracksMock = jest.fn() as AnyMock
+const requestRecapCardMock = jest.fn() as AnyMock
+const fetchCoversMock = jest.fn() as AnyMock
+const warnLogMock = jest.fn() as AnyMock
+
+jest.mock('../weeklyRecap', () => ({
     getMemberRecap: (...a: unknown[]) => getMemberRecapMock(...a),
     getMemberCardTracks: (...a: unknown[]) => getMemberCardTracksMock(...a),
 }))
-jest.mock('@lucky/shared/utils', () => ({
+jest.mock('../../utils/general/log', () => ({
     warnLog: (...a: unknown[]) => warnLogMock(...a),
 }))
-jest.mock('../../config/featureFlags', () => ({
-    isRecapRenderEnabled: () => renderEnabledMock(),
-}))
-jest.mock('../recap/recapRenderClient', () => ({
+jest.mock('./recapRenderClient', () => ({
     requestRecapCard: (...a: unknown[]) => requestRecapCardMock(...a),
 }))
-jest.mock('../recap/recapCovers', () => ({
+jest.mock('./recapCovers', () => ({
     fetchCovers: (...a: unknown[]) => fetchCoversMock(...a),
     sanitizeCardText: (text: string, max = 200) =>
         Array.from(text).slice(0, max).join(''),
 }))
-jest.mock('../recap/recapYearCards', () => ({
-    yearHours: (seconds: number) => `${Math.floor(seconds / 3600)}H`,
-}))
-jest.mock('../recap/recapIdentity', () => ({ recapIdentity: {} }))
+jest.mock('./recapIdentity', () => ({ recapIdentity: {} }))
 
 import {
     MIN_PORTRAIT_PLAYS,
     PORTRAIT_WINDOW_DAYS,
+    buildPortraitHero,
     portraitPersona,
     renderPortrait,
 } from './portraitCard'
 
 const NOW = new Date('2026-12-03T20:00:00.000Z')
-const t = ((key: string, opts?: Record<string, unknown>) =>
-    opts ? `${key} ${JSON.stringify(opts)}` : key) as never
 
 function recap(overrides: Record<string, unknown> = {}) {
     return {
@@ -77,10 +72,23 @@ describe('portraitPersona', () => {
     })
 })
 
+describe('portrait text in other languages', () => {
+    it('fills the loyal line in English and Spanish', () => {
+        const recapLoyal = recap({
+            topArtists: [{ name: 'A', plays: 10 }],
+        }) as never
+        expect(buildPortraitHero(recapLoyal, 'en').personaLine).toBe(
+            'A was 50% of everything you requested.',
+        )
+        expect(buildPortraitHero(recapLoyal, 'es').personaTitle).toBe(
+            'Fan incondicional',
+        )
+    })
+})
+
 describe('renderPortrait', () => {
     beforeEach(() => {
         jest.clearAllMocks()
-        renderEnabledMock.mockReturnValue(true)
         getMemberRecapMock.mockResolvedValue(recap())
         getMemberCardTracksMock.mockResolvedValue([
             {
@@ -98,7 +106,13 @@ describe('renderPortrait', () => {
     })
 
     it('reads the member requests of the last 30 days and renders the story card', async () => {
-        const result = await renderPortrait('u1', 'Lucas Santana', 'g1', t, NOW)
+        const result = await renderPortrait(
+            'u1',
+            'Lucas Santana',
+            'g1',
+            'pt-BR',
+            { now: NOW },
+        )
 
         expect(result).toEqual({
             ok: true,
@@ -116,7 +130,7 @@ describe('renderPortrait', () => {
             schemaVersion: 1,
             guildId: 'g1',
             autoplayPlays: 0,
-            heading: 'music.portrait.card.heading {"name":"LUCAS SANT"}',
+            heading: 'RETRATO MUSICAL · LUCAS SANT',
             topTracks: [
                 {
                     title: 'Song',
@@ -128,11 +142,12 @@ describe('renderPortrait', () => {
         })
         expect(payload.hero).toMatchObject({
             bigValue: '2H',
+            personaLine: 'Nenhum artista passou de um quarto dos seus pedidos.',
             sideStats: [
-                { value: '20', label: 'music.portrait.card.playsLabel' },
-                { value: '90%', label: 'music.portrait.card.finishedLabel' },
+                { value: '20', label: 'MÚSICAS PEDIDAS' },
+                { value: '90%', label: 'OUVIDAS ATÉ O FIM' },
             ],
-            personaTitle: 'music.portrait.persona.explorer.title',
+            personaTitle: 'Explorador',
         })
     })
 
@@ -142,7 +157,7 @@ describe('renderPortrait', () => {
         )
 
         await expect(
-            renderPortrait('u1', 'Luk', 'g1', t, NOW),
+            renderPortrait('u1', 'Luk', 'g1', 'pt-BR', { now: NOW }),
         ).resolves.toEqual({
             ok: false,
             reason: 'not_enough',
@@ -152,22 +167,24 @@ describe('renderPortrait', () => {
     })
 
     it('is unavailable when the renderer is off or fails', async () => {
-        renderEnabledMock.mockReturnValue(false)
         await expect(
-            renderPortrait('u1', 'Luk', 'g1', t, NOW),
+            renderPortrait('u1', 'Luk', 'g1', 'pt-BR', {
+                now: NOW,
+                renderEnabled: false,
+            }),
         ).resolves.toMatchObject({ ok: false, reason: 'unavailable' })
+        expect(requestRecapCardMock).not.toHaveBeenCalled()
 
-        renderEnabledMock.mockReturnValue(true)
         requestRecapCardMock.mockResolvedValue({ ok: false, reason: 'timeout' })
         await expect(
-            renderPortrait('u1', 'Luk', 'g1', t, NOW),
+            renderPortrait('u1', 'Luk', 'g1', 'pt-BR', { now: NOW }),
         ).resolves.toMatchObject({ ok: false, reason: 'unavailable' })
     })
 
     it('renders without a cover when the cover lookup fails', async () => {
         getMemberCardTracksMock.mockRejectedValue(new Error('db'))
 
-        await renderPortrait('u1', 'Luk', 'g1', t, NOW)
+        await renderPortrait('u1', 'Luk', 'g1', 'pt-BR', { now: NOW })
 
         expect(requestRecapCardMock.mock.calls[0][0].topTracks).toEqual([])
     })
@@ -176,7 +193,7 @@ describe('renderPortrait', () => {
         getMemberRecapMock.mockRejectedValue(new Error('db down'))
 
         await expect(
-            renderPortrait('u1', 'Luk', 'g1', t, NOW),
+            renderPortrait('u1', 'Luk', 'g1', 'pt-BR', { now: NOW }),
         ).resolves.toEqual({ ok: false, reason: 'unavailable', plays: 0 })
     })
 })

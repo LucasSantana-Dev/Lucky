@@ -5,12 +5,15 @@ import {
     type GuildMember,
 } from 'discord.js'
 import { errorLog, telemetryLog } from '@lucky/shared/utils'
-import { translatorForInteraction } from '../../i18n/translatorForInteraction'
-import { renderPortrait } from '../../services/portrait/portraitCard'
 import {
-    portraitUnlockedUntil,
-    recallPortrait,
-} from '../../services/portrait/portraitAccess'
+    languageForInteraction,
+    translatorForInteraction,
+} from '../../i18n/translatorForInteraction'
+import { renderPortrait } from '@lucky/shared/services/render/portraitCard'
+import { portraitLanguage } from '@lucky/shared/services/render/portraitText'
+import { isRecapRenderEnabled } from '../../config/featureFlags'
+import { portraitUnlockedUntil } from '@lucky/shared/services/render/portraitAccess'
+import { recallPortrait } from '../../services/portrait/portraitCache'
 import { PORTRAIT_FILE_NAME, voteRow } from './commands/portrait'
 
 /**
@@ -45,7 +48,8 @@ export async function handlePortraitShareButton(
             userId,
             member?.displayName ?? interaction.user.displayName,
             guildId,
-            t,
+            portraitLanguage(await languageForInteraction(interaction)),
+            { renderEnabled: isRecapRenderEnabled() },
         )
         if (!result.ok) {
             await reply(t('music.portrait.unavailable'))

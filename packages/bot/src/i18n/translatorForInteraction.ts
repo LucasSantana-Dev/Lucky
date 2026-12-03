@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { guildSettingsService } from '@lucky/shared/services'
 import { translatorFor } from './index'
+import type { BotLanguage } from '@lucky/shared/constants'
 import { resolveGuildLanguage } from './resolveGuildLanguage'
 
 /**
@@ -19,21 +20,21 @@ type LanguageInteraction = {
     guild?: { preferredLocale?: string | null } | null
 }
 
+/** The guild's language: settings first, then the guild's Discord locale. */
+export async function languageForInteraction(
+    interaction: LanguageInteraction,
+): Promise<BotLanguage> {
+    return resolveGuildLanguage(interaction.guildId, async () => ({
+        settingsLanguage: interaction.guildId
+            ? (await guildSettingsService.getGuildSettings(interaction.guildId))
+                  ?.language
+            : undefined,
+        preferredLocale: interaction.guild?.preferredLocale ?? undefined,
+    }))
+}
+
 export async function translatorForInteraction(
     interaction: LanguageInteraction,
 ): Promise<TFunction> {
-    const language = await resolveGuildLanguage(
-        interaction.guildId,
-        async () => ({
-            settingsLanguage: interaction.guildId
-                ? (
-                      await guildSettingsService.getGuildSettings(
-                          interaction.guildId,
-                      )
-                  )?.language
-                : undefined,
-            preferredLocale: interaction.guild?.preferredLocale ?? undefined,
-        }),
-    )
-    return translatorFor(language)
+    return translatorFor(await languageForInteraction(interaction))
 }

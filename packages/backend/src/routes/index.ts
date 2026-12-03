@@ -40,6 +40,7 @@ import { setupAddRoute } from './add'
 import { setupSupportRoutes } from './support'
 import { setupSecurityRoutes } from './security'
 import { setupBatchJobRoutes } from './batchJobs'
+import { setupPortraitRoutes } from './portrait'
 import { isRolesManagePath } from './rolesManageGuard'
 
 type GuildGuardConfig = {
@@ -116,6 +117,7 @@ const routeSetups = [
     setupTrackSearchRoutes,
     setupSupportRoutes,
     setupBatchJobRoutes,
+    setupPortraitRoutes,
 ]
 
 export function setupRoutes(app: Express): void {

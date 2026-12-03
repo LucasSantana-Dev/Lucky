@@ -1,20 +1,14 @@
-import type { TFunction } from 'i18next'
 import {
     getMemberCardTracks,
     getMemberRecap,
     type RecapPayload,
-} from '@lucky/shared/services'
-import { warnLog } from '@lucky/shared/utils'
-import { isRecapRenderEnabled } from '../../config/featureFlags'
-import { recapIdentity } from '../recap/recapIdentity'
-import { fetchCovers, sanitizeCardText } from '../recap/recapCovers'
-import { requestRecapCard } from '../recap/recapRenderClient'
-import type { RecapCardTrack } from '../recap/recapCard'
-import {
-    yearHours,
-    type YearCardPayload,
-    type YearHero,
-} from '../recap/recapYearCards'
+} from '../weeklyRecap'
+import { warnLog } from '../../utils/general/log'
+import { cardHours } from './cardHours'
+import { recapIdentity } from './recapIdentity'
+import { fetchCovers, sanitizeCardText } from './recapCovers'
+import { requestRecapCard } from './recapRenderClient'
+import { fillSlots, portraitText, type PortraitLanguage } from './portraitText'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 /** Track history keeps 30 days: the portrait covers all of it. */
@@ -25,7 +19,44 @@ const PORTRAIT_ARTISTS = 5
 /** The card heading holds 28 characters; "RETRATO MUSICAL · " takes 18. */
 const NAME_LIMIT = 10
 
+export { cardHours }
+
 export type PortraitPersona = 'loyal' | 'picky' | 'explorer'
+
+/** Story-card text, mirrors `HeroCard` in packages/render/src/lib.rs. */
+export type HeroCardText = {
+    bigValue: string
+    bigLabel: string
+    sideStats: Array<{ value: string; label: string }>
+    topLabel: string
+    playsLabel: string
+    personaTitle: string
+    personaLine: string
+    artistsLabel: string
+}
+
+type CardTrack = {
+    title: string
+    author: string
+    plays: number
+    cover?: string
+}
+
+/** Request body of `POST /render/recap` for the story card. */
+export type PortraitCardPayload = {
+    schemaVersion: 1
+    guildId: string
+    from: string
+    to: string
+    plays: number
+    skips: number
+    autoplayPlays: number
+    listenedSeconds: number
+    heading: string
+    topTracks: CardTrack[]
+    topArtists: Array<{ name: string; plays: number }>
+    hero: HeroCardText
+}
 
 type MemberRecap = Omit<RecapPayload, 'schemaVersion' | 'guildId'>
 
@@ -59,26 +90,27 @@ export function portraitPersona(recap: MemberRecap): {
     return { persona: 'explorer', vars: {} }
 }
 
-export function buildPortraitHero(recap: MemberRecap, t: TFunction): YearHero {
+export function buildPortraitHero(
+    recap: MemberRecap,
+    language: PortraitLanguage,
+): HeroCardText {
+    const text = portraitText(language)
     const { persona, vars } = portraitPersona(recap)
     return {
-        bigValue: yearHours(recap.listenedSeconds),
-        bigLabel: t('music.portrait.card.hoursLabel'),
+        bigValue: cardHours(recap.listenedSeconds),
+        bigLabel: text.hoursLabel,
         sideStats: [
-            {
-                value: String(recap.plays),
-                label: t('music.portrait.card.playsLabel'),
-            },
+            { value: String(recap.plays), label: text.playsLabel },
             {
                 value: `${100 - percent(recap.skips, recap.plays)}%`,
-                label: t('music.portrait.card.finishedLabel'),
+                label: text.finishedLabel,
             },
         ],
-        topLabel: t('music.portrait.card.topLabel'),
-        playsLabel: t('music.portrait.card.timesLabel'),
-        personaTitle: t(`music.portrait.persona.${persona}.title`),
-        personaLine: t(`music.portrait.persona.${persona}.line`, vars),
-        artistsLabel: t('music.portrait.card.artistsLabel'),
+        topLabel: text.topLabel,
+        playsLabel: text.timesLabel,
+        personaTitle: text.persona[persona].title,
+        personaLine: fillSlots(text.persona[persona].line, vars),
+        artistsLabel: text.artistsLabel,
     }
 }
 
@@ -87,7 +119,7 @@ async function topTrackWithCover(
     userId: string,
     from: Date,
     to: Date,
-): Promise<RecapCardTrack[]> {
+): Promise<CardTrack[]> {
     try {
         const [top] = await getMemberCardTracks(
             userId,
@@ -97,7 +129,7 @@ async function topTrackWithCover(
             1,
         )
         if (!top) return []
-        const track: RecapCardTrack = {
+        const track: CardTrack = {
             title: sanitizeCardText(top.title),
             author: sanitizeCardText(top.author),
             plays: top.plays,
@@ -120,20 +152,29 @@ export type PortraitResult =
     | { ok: true; jpeg: Buffer; plays: number }
     | { ok: false; reason: 'not_enough' | 'unavailable'; plays: number }
 
+export type PortraitOptions = {
+    now?: Date
+    /** False when the render sidecar is turned off (RECAP_RENDER_ENABLED). */
+    renderEnabled?: boolean
+    /** Render sidecar base URL; the client's default when absent. */
+    renderBaseUrl?: string
+}
+
 /**
  * The member's portrait card: the story card of the yearly retrospective
  * filled with their own requests of the last 30 days, in every server.
- * `guildId` only labels the render request. Never throws.
+ * `label` only names the render request in the sidecar's logs (a guild id
+ * from the bot, "panel" from the backend). Never throws.
  */
 export async function renderPortrait(
     userId: string,
     displayName: string,
-    guildId: string,
-    t: TFunction,
-    now = new Date(),
+    label: string,
+    language: PortraitLanguage,
+    options: PortraitOptions = {},
 ): Promise<PortraitResult> {
-    const to = now
-    const from = new Date(now.getTime() - PORTRAIT_WINDOW_DAYS * DAY_MS)
+    const to = options.now ?? new Date()
+    const from = new Date(to.getTime() - PORTRAIT_WINDOW_DAYS * DAY_MS)
     let plays = 0
     try {
         const recap = await getMemberRecap(
@@ -147,19 +188,19 @@ export async function renderPortrait(
         if (recap.plays < MIN_PORTRAIT_PLAYS || recap.topTracks.length === 0) {
             return { ok: false, reason: 'not_enough', plays }
         }
-        if (!isRecapRenderEnabled()) {
+        if (options.renderEnabled === false) {
             return { ok: false, reason: 'unavailable', plays }
         }
-        const payload: YearCardPayload = {
+        const payload: PortraitCardPayload = {
             schemaVersion: 1,
-            guildId,
+            guildId: label,
             from: recap.from,
             to: recap.to,
             plays: recap.plays,
             skips: recap.skips,
             autoplayPlays: 0,
             listenedSeconds: recap.listenedSeconds,
-            heading: t('music.portrait.card.heading', {
+            heading: fillSlots(portraitText(language).heading, {
                 name: sanitizeCardText(
                     displayName,
                     NAME_LIMIT,
@@ -172,20 +213,22 @@ export async function renderPortrait(
                     name: sanitizeCardText(a.name),
                     plays: a.plays,
                 })),
-            hero: buildPortraitHero(recap, t),
+            hero: buildPortraitHero(recap, language),
         }
-        const result = await requestRecapCard(payload)
+        const result = await requestRecapCard(payload, {
+            baseUrl: options.renderBaseUrl,
+        })
         if (result.ok) return { ok: true, jpeg: result.jpeg, plays }
         warnLog({
             message: 'portrait: card unavailable',
-            data: { guildId, reason: result.reason },
+            data: { label, reason: result.reason },
         })
         return { ok: false, reason: 'unavailable', plays }
     } catch (error) {
         warnLog({
             message: 'portrait: failed',
             data: {
-                guildId,
+                label,
                 error: error instanceof Error ? error.message : String(error),
             },
         })
