@@ -1,7 +1,11 @@
 import { describe, expect, it, jest } from '@jest/globals'
 import { EventEmitter } from 'node:events'
 import { getLogContext, runWithLogContext } from '@lucky/shared/utils'
-import { scopeQueueEventLogs } from './queueLogContext'
+import {
+    rememberStreamGuild,
+    runInStreamLogContext,
+    scopeQueueEventLogs,
+} from './queueLogContext'
 
 // The real AsyncLocalStorage store, without the barrel's Prisma client.
 jest.mock('@lucky/shared/utils', () =>
@@ -95,5 +99,44 @@ describe('scopeQueueEventLogs', () => {
         expect(emitter.listenerCount('playerSkip')).toBe(0)
         emitter.emit('playerSkip', queueOf('g1'))
         expect(calls).toBe(0)
+    })
+})
+
+describe('runInStreamLogContext', () => {
+    const passOf = (scope: object) => ({ context: { getContext: () => scope } })
+
+    it('logs a stream under the guild whose queue asked for it, not the leaked one', () => {
+        const track = {}
+        rememberStreamGuild(track, 'g1')
+
+        const seen = runWithLogContext(
+            { guildId: 'other', correlationId: 'leaked' },
+            () => runInStreamLogContext(track, undefined, getLogContext),
+        )
+
+        expect(seen).toEqual({ guildId: 'g1' })
+    })
+
+    it('gives the fallback hit of the same extraction pass the same guild', () => {
+        const original = {}
+        const fallbackHit = {}
+        const pass = passOf({})
+        rememberStreamGuild(original, 'g1')
+        runInStreamLogContext(original, pass, () => undefined)
+
+        const seen = runWithLogContext({ guildId: 'other' }, () =>
+            runInStreamLogContext(fallbackHit, pass, getLogContext),
+        )
+
+        expect(seen).toEqual({ guildId: 'g1' })
+    })
+
+    it('clears a leaked context when the guild is unknown', () => {
+        const seen = runWithLogContext(
+            { guildId: 'other', correlationId: 'leaked' },
+            () => runInStreamLogContext({}, passOf({}), getLogContext),
+        )
+
+        expect(seen).toEqual({})
     })
 })
