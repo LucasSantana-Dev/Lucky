@@ -5,12 +5,53 @@ import type { QueueMetadata } from '../../types/QueueMetadata'
 import {
     isLastFmConfigured,
     getSessionKeyForUser,
-    getTrackMetadata,
+    resolveLastFmTrack,
     isLastFmInvalidSessionError,
     handleDeadLastFmSession,
     updateNowPlaying as lastFmUpdateNowPlaying,
     scrobble as lastFmScrobble,
 } from '../../lastfm'
+import type { LastFmTrackMetadata, ResolvedLastFmTrack } from '../../lastfm'
+
+/**
+ * The resolved track as the metadata payload updateNowPlaying/scrobble take,
+ * so they send the catalog artist, title and album instead of the upload's.
+ */
+function toLastFmMetadata(resolved: ResolvedLastFmTrack): LastFmTrackMetadata {
+    return {
+        artist: resolved.artist,
+        title: resolved.title,
+        album: resolved.album,
+        albumArtist: resolved.albumArtist,
+        mbid: resolved.mbid,
+        duration: 0,
+    }
+}
+
+async function resolveForLastFm(
+    track: Track,
+): Promise<LastFmTrackMetadata | undefined> {
+    const resolved = await resolveLastFmTrack(track).catch((err: unknown) => {
+        errorLog({
+            message: 'Last.fm track resolution failed',
+            error: err,
+            data: { artist: track.author, title: track.title },
+        })
+        return null
+    })
+    if (!resolved) return undefined
+    if (!resolved.matched) {
+        debugLog({
+            message: 'Last.fm catalog match not found, sending cleaned names',
+            data: {
+                artist: track.author,
+                title: track.title,
+                sent: { artist: resolved.artist, title: resolved.title },
+            },
+        })
+    }
+    return toLastFmMetadata(resolved)
+}
 
 /**
  * Module-level state for Last.fm track timing (when a track started playing).
@@ -176,14 +217,7 @@ export async function updateLastFmNowPlaying(
     if (targets.length === 0) return
     const durationSec =
         track.durationMS > 0 ? Math.round(track.durationMS / 1000) : undefined
-    const meta = await getTrackMetadata(track.author, track.title)
-    if (!meta) {
-        debugLog({
-            message:
-                'Last.fm metadata not found, updating now-playing without metadata',
-            data: { artist: track.author, title: track.title },
-        })
-    }
+    const meta = await resolveForLastFm(track)
     // Only store the timestamp if this track is still the current track.
     // Ignore late completions if the track changed while lookups were in flight.
     if (track === queue.currentTrack) {
@@ -197,7 +231,7 @@ export async function updateLastFmNowPlaying(
                     track.title,
                     durationSec,
                     target.sessionKey,
-                    meta ?? undefined,
+                    meta,
                 )
             } catch (err) {
                 await handleTargetFailure(
@@ -276,19 +310,7 @@ export async function scrobbleCurrentTrackIfLastFm(
         trackToScrobble.durationMS > 0
             ? Math.round(trackToScrobble.durationMS / 1000)
             : undefined
-    const meta = await getTrackMetadata(
-        trackToScrobble.author,
-        trackToScrobble.title,
-    )
-    if (!meta) {
-        debugLog({
-            message: 'Last.fm metadata not found, scrobbling without metadata',
-            data: {
-                artist: trackToScrobble.author,
-                title: trackToScrobble.title,
-            },
-        })
-    }
+    const meta = await resolveForLastFm(trackToScrobble)
     await Promise.all(
         targets.map(async (target) => {
             try {
@@ -298,7 +320,7 @@ export async function scrobbleCurrentTrackIfLastFm(
                     timestamp,
                     durationSec,
                     target.sessionKey,
-                    meta ?? undefined,
+                    meta,
                 )
             } catch (err) {
                 await handleTargetFailure(queue, target, err, 'scrobble')

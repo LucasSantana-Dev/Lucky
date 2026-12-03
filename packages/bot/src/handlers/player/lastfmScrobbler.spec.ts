@@ -16,7 +16,7 @@ jest.mock('@lucky/shared/utils', () => ({
 jest.mock('../../lastfm', () => ({
     isLastFmConfigured: jest.fn(),
     getSessionKeyForUser: jest.fn(),
-    getTrackMetadata: jest.fn(),
+    resolveLastFmTrack: jest.fn(),
     isLastFmInvalidSessionError: jest.fn(),
     handleDeadLastFmSession: jest.fn(),
     updateNowPlaying: jest.fn(),
@@ -71,11 +71,14 @@ describe('lastfmScrobbler', () => {
         // Default mocks: Last.fm is configured, session key exists
         mockLastFm.isLastFmConfigured.mockReturnValue(true)
         mockLastFm.getSessionKeyForUser.mockResolvedValue('test-session-key')
-        mockLastFm.getTrackMetadata.mockResolvedValue({
+        mockLastFm.resolveLastFmTrack.mockResolvedValue({
             artist: 'Test Artist',
             title: 'Test Track',
-            duration: 180,
-        } as never)
+            album: 'Test Album',
+            albumArtist: 'Test Artist',
+            mbid: '',
+            matched: true,
+        })
         mockLastFm.isLastFmInvalidSessionError.mockReturnValue(false)
         mockLastFm.updateNowPlaying.mockResolvedValue(undefined)
         mockLastFm.scrobble.mockResolvedValue(undefined)
@@ -152,7 +155,14 @@ describe('lastfmScrobbler', () => {
         })
 
         it('logs debug message when track metadata not found', async () => {
-            mockLastFm.getTrackMetadata.mockResolvedValue(null)
+            mockLastFm.resolveLastFmTrack.mockResolvedValue({
+                artist: 'Test Artist',
+                title: 'Test Track',
+                album: '',
+                albumArtist: '',
+                mbid: '',
+                matched: false,
+            })
 
             await updateLastFmNowPlaying(
                 mockQueue as GuildQueue,
@@ -162,7 +172,7 @@ describe('lastfmScrobbler', () => {
             expect(mockDebugLog).toHaveBeenCalledWith(
                 expect.objectContaining({
                     message: expect.stringContaining(
-                        'Last.fm metadata not found',
+                        'Last.fm catalog match not found',
                     ),
                 }),
             )
@@ -397,14 +407,21 @@ describe('lastfmScrobbler', () => {
         })
 
         it('logs debug message when track metadata not found', async () => {
-            mockLastFm.getTrackMetadata.mockResolvedValue(null)
+            mockLastFm.resolveLastFmTrack.mockResolvedValue({
+                artist: 'Test Artist',
+                title: 'Test Track',
+                album: '',
+                albumArtist: '',
+                mbid: '',
+                matched: false,
+            })
 
             await scrobbleCurrentTrackIfLastFm(mockQueue as GuildQueue)
 
             expect(mockDebugLog).toHaveBeenCalledWith(
                 expect.objectContaining({
                     message: expect.stringContaining(
-                        'Last.fm metadata not found',
+                        'Last.fm catalog match not found',
                     ),
                 }),
             )

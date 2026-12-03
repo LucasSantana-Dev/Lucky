@@ -302,6 +302,51 @@ export async function getTrackMetadata(
     }
 }
 
+export type LastFmSearchHit = { artist: string; title: string }
+
+/**
+ * track.search: Last.fm's own fuzzy match for a free-text query. Used when
+ * track.getInfo cannot place an upload title ("Artist, Feat - Song (Video)")
+ * so the scrobble can still land on the catalog track.
+ */
+export async function searchTrack(
+    query: string,
+    limit = 5,
+): Promise<LastFmSearchHit[]> {
+    const config = getApiConfig()
+    const trimmed = query?.trim()
+    if (!config || !trimmed || isLastFmReadPaused()) return []
+    const params = new URLSearchParams({
+        method: 'track.search',
+        track: trimmed,
+        limit: String(limit),
+        api_key: config.apiKey,
+        format: 'json',
+    })
+    try {
+        const res = await fetch(`${API_BASE}?${params.toString()}`, {
+            signal: AbortSignal.timeout(15_000),
+        })
+        if (!res.ok) {
+            await warnLastFmHttpError('searchTrack', res)
+            return []
+        }
+        const data = (await res.json()) as {
+            results?: {
+                trackmatches?: {
+                    track?: Array<{ name?: string; artist?: string }>
+                }
+            }
+        }
+        return (data.results?.trackmatches?.track ?? [])
+            .filter((t) => t.name && t.artist)
+            .map((t) => ({ artist: String(t.artist), title: String(t.name) }))
+    } catch (err) {
+        logAndSwallow(err, 'lastfm.searchTrack', { query: trimmed })
+        return []
+    }
+}
+
 /**
  * Test-only: reset the module-level metadata caches so each test starts with
  * a clean slate. The maps are intentionally module-private at runtime; this
