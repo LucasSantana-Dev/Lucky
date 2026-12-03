@@ -6,7 +6,7 @@ export const RECAP_MILESTONES = [100, 250, 500, 1000, 2500, 5000, 10000, 25000]
 /** Fewer requests than this and nobody is DJ of the week. */
 export const DJ_MIN_REQUESTS = 3
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 export interface RecapHighlights {
     /** Members who queued the most songs themselves (autoplay left out). */
@@ -72,8 +72,10 @@ export async function getRecapHighlights(
     // The total is only honest when the archive covers the server's whole
     // stay: a server that joined before its first archived week has older
     // plays the sum cannot see, so it gets no milestone.
-    const firstWeekEnd = archived._min.weekEnd ?? to
-    const countedSince = firstWeekEnd.getTime() - 8 * DAY_MS
+    const firstWeekEnd = archived._min.weekEnd
+    const countedSince = firstWeekEnd
+        ? firstWeekEnd.getTime() - WEEK_MS
+        : from.getTime()
     const joinedAt = guild?.joinedAt?.getTime()
     const complete = joinedAt !== undefined && joinedAt >= countedSince
     return {

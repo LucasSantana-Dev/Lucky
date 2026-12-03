@@ -48,6 +48,16 @@ describe('getRecapHighlights', () => {
         })
     })
 
+    it('needs the server to have joined inside the week when nothing is archived', async () => {
+        mockFindUnique.mockResolvedValue({
+            joinedAt: new Date('2026-11-29T06:00:00Z'),
+        })
+
+        const result = await getRecapHighlights(GUILD, FROM, TO, 120)
+
+        expect(result.milestone).toBeNull()
+    })
+
     it('ranks members by songs they asked for, autoplay left out', async () => {
         mockGroupBy.mockResolvedValue([
             { playedBy: '111', _count: { _all: 12 } },
@@ -70,6 +80,10 @@ describe('getRecapHighlights', () => {
                     playedBy: { not: null },
                     playedAt: { gte: FROM, lt: TO },
                 }),
+                orderBy: [
+                    { _count: { playedBy: 'desc' } },
+                    { playedBy: 'asc' },
+                ],
                 take: 3,
             }),
         )

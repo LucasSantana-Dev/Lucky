@@ -411,6 +411,7 @@ describe('RecapScheduler (#2678)', () => {
             .toJSON()
             .fields.map((f: { name: string }) => f.name)
         expect(names).not.toContain('music.recap.djName')
+        expect(names).not.toContain('music.recap.milestoneName')
         expect(warnLogMock).toHaveBeenCalledWith(
             expect.objectContaining({
                 message: 'recap: highlights unavailable, posting without them',

@@ -192,7 +192,7 @@ describe('buildRecapEmbed highlights', () => {
         expect(field(json, 'music.recap.milestoneName')).toBeUndefined()
     })
 
-    it('shows the milestone the server crossed', () => {
+    it('shows the milestone the guild crossed', () => {
         const json = buildRecapEmbed(recap, t, undefined, {
             djs: [],
             milestone: 500,
