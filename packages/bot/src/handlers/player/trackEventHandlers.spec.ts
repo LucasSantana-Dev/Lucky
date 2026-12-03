@@ -2065,3 +2065,48 @@ describe('trackHandlers ASMR block', () => {
         expect(queue.removeTrack).toHaveBeenCalledWith(asmr)
     })
 })
+
+describe('trackHandlers requests ahead of autoplay', () => {
+    const pick = (title: string) => ({
+        title,
+        author: 'Bot',
+        url: `auto:${title}`,
+        metadata: { isAutoplay: true },
+    })
+    const request = (title: string) => ({
+        title,
+        author: 'ROSALIA',
+        url: `req:${title}`,
+        metadata: {},
+    })
+
+    it('moves a batch added behind the autoplay buffer to the front', () => {
+        const handlers = setupHandlers()
+        const albumRest = [request('R2'), request('R3')]
+        const store = [pick('A1'), pick('A2'), ...albumRest]
+        const queue = {
+            ...createQueue(QueueRepeatMode.OFF),
+            removeTrack: jest.fn(),
+            tracks: { store, toArray: () => [...store] },
+        }
+
+        handlers.audioTracksAdd(asGuildQueue(queue), albumRest as never)
+
+        expect(store.map((t) => t.title)).toEqual(['R2', 'R3', 'A1', 'A2'])
+    })
+
+    it('moves a single request added behind the autoplay buffer to the front', () => {
+        const handlers = setupHandlers()
+        const late = request('R1')
+        const store = [pick('A1'), late]
+        const queue = {
+            ...createQueue(QueueRepeatMode.OFF),
+            removeTrack: jest.fn(),
+            tracks: { store, toArray: () => [...store] },
+        }
+
+        handlers.audioTrackAdd(asGuildQueue(queue), asTrack(late))
+
+        expect(store.map((t) => t.title)).toEqual(['R1', 'A1'])
+    })
+})

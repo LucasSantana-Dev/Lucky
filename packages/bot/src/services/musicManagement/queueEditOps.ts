@@ -239,6 +239,45 @@ export function moveUserTrackToPriority(queue: GuildQueue, track: Track): void {
     })
 }
 
+function isAutoplayPick(track: Track): boolean {
+    const meta = (track.metadata ?? {}) as { isAutoplay?: boolean }
+    return meta.isAutoplay === true
+}
+
+/**
+ * Keep every requested track ahead of every autoplay pick, both in the
+ * order they were queued. /play moves only its own track (and skips
+ * playlists), so album, artist, playlist, dashboard and picker adds used
+ * to land behind the autoplay buffer and the bot played its picks first.
+ * Reorders the store in place: no add/remove events, no recursion.
+ * Returns true when the order changed.
+ */
+export function keepRequestsAheadOfAutoplay(queue: GuildQueue): boolean {
+    const store = (queue.tracks as unknown as { store?: Track[] }).store
+    if (!Array.isArray(store) || store.length < 2) return false
+
+    const firstAutoplay = store.findIndex(isAutoplayPick)
+    if (firstAutoplay === -1) return false
+    const requestBehindAutoplay = store
+        .slice(firstAutoplay + 1)
+        .some((track) => !isAutoplayPick(track))
+    if (!requestBehindAutoplay) return false
+
+    const requested = store.filter((track) => !isAutoplayPick(track))
+    const autoplay = store.filter(isAutoplayPick)
+    store.splice(0, store.length, ...requested, ...autoplay)
+
+    debugLog({
+        message: 'Requested tracks moved ahead of autoplay picks',
+        data: {
+            guildId: queue.guild?.id,
+            requested: requested.length,
+            autoplay: autoplay.length,
+        },
+    })
+    return true
+}
+
 export async function blendAutoplayTracks(
     queue: GuildQueue,
     _newSeedTrack: Track,

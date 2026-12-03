@@ -28,6 +28,7 @@ import {
     markAsAutoplayTrack,
     moveUserTrackToPriority,
     blendAutoplayTracks,
+    keepRequestsAheadOfAutoplay,
 } from './queueEditOps'
 
 function createTrack(
@@ -311,6 +312,91 @@ describe('moveUserTrackToPriority', () => {
         debugLogMock.mockReturnValue(undefined)
         moveUserTrackToPriority(queue, userTrack)
         expect(queue.insertTrack).not.toHaveBeenCalled()
+    })
+})
+
+describe('keepRequestsAheadOfAutoplay', () => {
+    function autoplayPick(title: string): Track {
+        const track = createTrack(title, 'Bot', `auto:${title}`)
+        ;(track as unknown as { metadata: Record<string, unknown> }).metadata =
+            { isAutoplay: true }
+        return track
+    }
+
+    function storeQueue(tracks: Track[]): {
+        queue: GuildQueue
+        store: Track[]
+        emit: jest.Mock
+    } {
+        const store = [...tracks]
+        const emit = jest.fn()
+        const queue = {
+            tracks: { store, toArray: () => [...store] },
+            guild: { id: 'guild-1' },
+            emit,
+        } as unknown as GuildQueue
+        return { queue, store, emit }
+    }
+
+    const titles = (tracks: Track[]) => tracks.map((t) => t.title)
+
+    it('moves album tracks queued behind the autoplay buffer ahead of it, in order', () => {
+        // Real case (3/12): "rosalia lux album" queued, its tracks 2+ sat
+        // behind two autoplay picks, so a skip played an autoplay pick.
+        const { queue, store } = storeQueue([
+            autoplayPick('SUPERSONICO'),
+            autoplayPick('BZRP 53'),
+            createTrack('Sexo, Violencia y Llantas', 'ROSALIA', 'r2'),
+            createTrack('Reliquia', 'ROSALIA', 'r3'),
+        ])
+
+        expect(keepRequestsAheadOfAutoplay(queue)).toBe(true)
+        expect(titles(store)).toEqual([
+            'Sexo, Violencia y Llantas',
+            'Reliquia',
+            'SUPERSONICO',
+            'BZRP 53',
+        ])
+    })
+
+    it('keeps relative order when requests and picks are interleaved', () => {
+        const { queue, store } = storeQueue([
+            createTrack('R1', 'H', 'r1'),
+            autoplayPick('A1'),
+            createTrack('R2', 'H', 'r2'),
+            autoplayPick('A2'),
+            createTrack('R3', 'H', 'r3'),
+        ])
+
+        keepRequestsAheadOfAutoplay(queue)
+
+        expect(titles(store)).toEqual(['R1', 'R2', 'R3', 'A1', 'A2'])
+    })
+
+    it('leaves an already ordered queue untouched and emits nothing', () => {
+        const ordered = [
+            createTrack('R1', 'H', 'r1'),
+            autoplayPick('A1'),
+            autoplayPick('A2'),
+        ]
+        const { queue, store, emit } = storeQueue(ordered)
+
+        expect(keepRequestsAheadOfAutoplay(queue)).toBe(false)
+        expect(store).toEqual(ordered)
+        expect(emit).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when there are no autoplay picks or no store', () => {
+        const { queue } = storeQueue([
+            createTrack('R1', 'H', 'r1'),
+            createTrack('R2', 'H', 'r2'),
+        ])
+        expect(keepRequestsAheadOfAutoplay(queue)).toBe(false)
+        expect(
+            keepRequestsAheadOfAutoplay({
+                tracks: {},
+            } as unknown as GuildQueue),
+        ).toBe(false)
     })
 })
 
