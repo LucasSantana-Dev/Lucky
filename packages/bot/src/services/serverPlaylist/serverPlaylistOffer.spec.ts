@@ -71,7 +71,7 @@ function setup({
     botInVoice?: boolean
     textChannel?: boolean
 } = {}) {
-    const message = { delete: jest.fn().mockResolvedValue(undefined) }
+    const message = { edit: jest.fn().mockResolvedValue(undefined) }
     const send = jest.fn().mockResolvedValue(message)
     const channel = { isSendable: () => textChannel, send }
     const guild = {
@@ -123,15 +123,15 @@ describe('server playlist offer', () => {
             })
         })
 
-        it('deletes an unclicked offer after the ttl', async () => {
+        it('removes the button of an unclicked offer after the ttl', async () => {
             jest.useFakeTimers({ now: NOW })
             const { guild, message } = setup()
 
             await offerServerPlaylist({} as never, guild, 'u1', NOW)
             jest.advanceTimersByTime(OFFER_TTL_MS - 1)
-            expect(message.delete).not.toHaveBeenCalled()
+            expect(message.edit).not.toHaveBeenCalled()
             jest.advanceTimersByTime(1)
-            expect(message.delete).toHaveBeenCalled()
+            expect(message.edit).toHaveBeenCalledWith({ components: [] })
         })
 
         it('offers once a day per guild', async () => {

@@ -29,7 +29,11 @@ const DAY_MS = 24 * 60 * MINUTE_MS
  * /play in this time, and the offer would only be in the way.
  */
 export const OFFER_DELAY_MS = 20 * 1000
-/** An unclicked offer is deleted after this, so the channel is not littered. */
+/**
+ * An unclicked offer loses its button after this, so a stale offer cannot
+ * start a playlist hours later. Edited, never deleted: deleting messages is a
+ * gated destructive interaction here.
+ */
 export const OFFER_TTL_MS = 15 * MINUTE_MS
 /** Fewer favorites than this is not a playlist yet. */
 export const MIN_PLAYLIST_TRACKS = 5
@@ -199,7 +203,7 @@ async function readyToOffer(
  * idle. Posts in the recap channel: it is where the guild uses the bot, and a
  * guild that turned the recap off gets no offer either. At most once a day per
  * guild, never while a pending /play or a "continue where you left off" button
- * is waiting, and deleted after 15 minutes when nobody clicks.
+ * is waiting. The button expires after 15 minutes.
  */
 export async function offerServerPlaylist(
     client: Client,
@@ -221,7 +225,7 @@ export async function offerServerPlaylist(
             allowedMentions: { parse: [] },
         })
         const cleanup = setTimeout(() => {
-            void message.delete().catch(() => undefined)
+            void message.edit({ components: [] }).catch(() => undefined)
         }, OFFER_TTL_MS)
         cleanup.unref?.()
         telemetryLog('server_playlist', {
