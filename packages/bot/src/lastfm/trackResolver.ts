@@ -32,6 +32,7 @@ import {
 } from '../utils/music/trackFields'
 import {
     getTrackMetadata,
+    normalizeLastFmArtist,
     normalizeLastFmTitle,
     parseArtists,
     searchTrack,
@@ -53,8 +54,15 @@ type Candidate = { artist: string; title: string }
 type TrackLike = Pick<Track, 'author' | 'title' | 'url' | 'playlist'> &
     Partial<Pick<Track, 'raw' | 'source'>>
 
+// Only explicit credits split an artist: "A feat. B", "A ft. B", "A, B" and
+// "A / B". "&", "x" and "with" stay, since they are part of real names
+// ("Simon & Garfunkel"), and a leading "FT" is a name ("FT Island").
+const FEATURE_CREDIT = /\s(?:feat\.?|ft\.|featuring)\s/i
+
 function primary(artist: string): string {
-    return parseArtists(cleanAuthor(artist)).primary.trim()
+    const first = normalizeLastFmArtist(cleanAuthor(artist))
+    const credit = first.search(FEATURE_CREDIT)
+    return (credit > 0 ? first.slice(0, credit) : first).trim()
 }
 
 function bareTitle(title: string): string {
@@ -82,8 +90,15 @@ export function buildCandidates(track: TrackLike): Candidate[] {
     const fromTitle: Candidate | null = split
         ? { artist: primary(split.artist), title: bareTitle(split.song) }
         : null
+    // A catalog title with a real hyphen ("Song - Part 2") is no upload:
+    // its split only counts when the split artist is the credited one.
     const ordered = hasCatalogMetadata(track)
-        ? [fromAuthor, fromTitle]
+        ? [
+              fromAuthor,
+              fromTitle && sameWords(fromTitle.artist, fromAuthor.artist)
+                  ? fromTitle
+                  : null,
+          ]
         : [fromTitle, fromAuthor]
     const seen = new Set<string>()
     const out: Candidate[] = []
@@ -101,15 +116,39 @@ export function buildCandidates(track: TrackLike): Candidate[] {
  * A search hit is only trusted when both its artist and its title show up
  * in what was played: track.search happily returns a cover or a namesake.
  */
+function words(value: string): string {
+    return ` ${value
+        .normalize('NFKC')
+        .toLowerCase()
+        .replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+        .trim()} `
+}
+
+function sameWords(a: string, b: string): boolean {
+    return words(a) === words(b)
+}
+
+/**
+ * A search hit is only trusted when both its artist and its title show up
+ * in what was played as whole words: track.search happily returns a cover
+ * or a namesake, and "Ángel" must not match "Luis Ángel".
+ */
 export function searchHitMatches(
     hit: { artist: string; title: string },
     track: TrackLike,
 ): boolean {
-    const haystack = normalizeText(`${track.author ?? ''} ${track.title ?? ''}`)
-    const artist = normalizeText(hit.artist)
-    const title = normalizeText(bareTitle(hit.title))
-    if (artist.length < 2 || title.length < 2) return false
-    return haystack.includes(artist) && haystack.includes(title)
+    const haystack = words(`${track.author ?? ''} ${track.title ?? ''}`)
+    const artist = words(hit.artist)
+    const title = words(bareTitle(hit.title))
+    if (artist.trim().length < 2 || title.trim().length < 2) return false
+    if (!haystack.includes(artist) || !haystack.includes(title)) return false
+    // The artist must not be the tail of a longer credited name.
+    const credited = words(primary(track.author ?? ''))
+    const split = splitArtistAndSong(track.title ?? '', track.author)
+    const fromTitle = split ? words(primary(split.artist)) : ''
+    return [credited, fromTitle]
+        .filter((name) => name.trim())
+        .every((name) => name === artist || !name.includes(artist))
 }
 
 async function lookupCatalog(
@@ -117,8 +156,19 @@ async function lookupCatalog(
     candidates: Candidate[],
 ): Promise<LastFmTrackMetadata | null> {
     for (const candidate of candidates) {
-        const meta = await getTrackMetadata(candidate.artist, candidate.title)
+        const meta = await getTrackMetadata(candidate.artist, candidate.title, {
+            exactArtist: true,
+        })
         if (meta) return meta
+        // "Drake & Rihanna" is not a catalog artist, "Drake" is. Tried only
+        // after the full name, so "Simon & Garfunkel" still wins first.
+        const lead = parseArtists(candidate.artist).primary
+        if (lead && lead !== candidate.artist) {
+            const leadMeta = await getTrackMetadata(lead, candidate.title, {
+                exactArtist: true,
+            })
+            if (leadMeta) return leadMeta
+        }
     }
     const best = candidates[0]
     if (!best) return null
@@ -144,26 +194,41 @@ function sourceAlbum(track: TrackLike): string {
 }
 
 // Now playing and the scrobble resolve the same track minutes apart; keep
-// the answer (misses included) so the second call costs no request.
+// the answer so the second call costs no request.
 const RESOLVED_CACHE = new LRUCache<string, ResolvedLastFmTrack>({
     max: 2000,
     ttl: 6 * 60 * 60 * 1000,
 })
 
+const IN_FLIGHT = new Map<string, Promise<ResolvedLastFmTrack | null>>()
+
 /** Test hook: drop cached resolutions. */
 export function __resetResolvedTrackCacheForTests(): void {
     RESOLVED_CACHE.clear()
+    IN_FLIGHT.clear()
 }
 
+/**
+ * Only catalog matches are cached: a miss can be a timeout or a read pause,
+ * and the scrobble should try again once Last.fm answers.
+ */
 export async function resolveLastFmTrack(
     track: TrackLike,
 ): Promise<ResolvedLastFmTrack | null> {
     const cacheKey = `${track.url ?? ''}::${track.author ?? ''}::${track.title ?? ''}`
     const cached = RESOLVED_CACHE.get(cacheKey)
     if (cached) return cached
-    const resolved = await resolveUncached(track)
-    if (resolved) RESOLVED_CACHE.set(cacheKey, resolved)
-    return resolved
+    const inFlight = IN_FLIGHT.get(cacheKey)
+    if (inFlight) return inFlight
+    const promise = resolveUncached(track)
+    IN_FLIGHT.set(cacheKey, promise)
+    try {
+        const resolved = await promise
+        if (resolved?.matched) RESOLVED_CACHE.set(cacheKey, resolved)
+        return resolved
+    } finally {
+        IN_FLIGHT.delete(cacheKey)
+    }
 }
 
 function pick(preferred: string | undefined, fallback: string): string {

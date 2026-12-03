@@ -108,6 +108,36 @@ describe('trackResolver', () => {
                 title: 'This October',
             })
         })
+
+        it('does not cut real names that look like credits', () => {
+            expect(
+                buildCandidates(
+                    makeTrack({
+                        author: 'Simon & Garfunkel',
+                        title: 'The Boxer',
+                    }),
+                )[0].artist,
+            ).toBe('Simon & Garfunkel')
+            expect(
+                buildCandidates(
+                    makeTrack({ author: 'FT Island', title: 'Severely' }),
+                )[0].artist,
+            ).toBe('FT Island')
+        })
+
+        it('ignores a Spotify title hyphen that names no credited artist', () => {
+            const track = makeTrack({
+                source: 'spotify' as Track['source'],
+                author: 'Kendrick Lamar',
+                title: 'Sing About Me - Dying Of Thirst',
+            })
+            expect(buildCandidates(track)).toEqual([
+                {
+                    artist: 'Kendrick Lamar',
+                    title: 'Sing About Me - Dying Of Thirst',
+                },
+            ])
+        })
     })
 
     describe('searchHitMatches', () => {
@@ -130,6 +160,15 @@ describe('trackResolver', () => {
                 searchHitMatches(
                     { artist: 'Cover Band', title: 'Show Me How' },
                     track,
+                ),
+            ).toBe(false)
+        })
+
+        it('rejects a shorter namesake inside the credited artist', () => {
+            expect(
+                searchHitMatches(
+                    { artist: 'Ángel', title: 'Amor' },
+                    makeTrack({ author: 'Luis Ángel', title: 'Amor' }),
                 ),
             ).toBe(false)
         })
@@ -222,12 +261,40 @@ describe('trackResolver', () => {
             expect(resolved?.title).not.toMatch(/Official/i)
         })
 
-        it('caches the answer for the scrobble after now playing', async () => {
+        it('caches a match for the scrobble after now playing', async () => {
+            getTrackMetadataMock.mockResolvedValue(catalog('A', 'Song'))
+            const track = makeTrack({ author: 'A', title: 'A - Song' })
+            await resolveLastFmTrack(track)
+            await resolveLastFmTrack(track)
+            expect(getTrackMetadataMock).toHaveBeenCalledTimes(1)
+        })
+
+        it('does not cache a miss, so the scrobble tries again', async () => {
             const track = makeTrack({ author: 'A', title: 'A - Song' })
             await resolveLastFmTrack(track)
             const calls = getTrackMetadataMock.mock.calls.length
             await resolveLastFmTrack(track)
-            expect(getTrackMetadataMock.mock.calls.length).toBe(calls)
+            expect(getTrackMetadataMock.mock.calls.length).toBe(calls * 2)
+        })
+
+        it('shares one resolution between concurrent calls', async () => {
+            getTrackMetadataMock.mockResolvedValue(catalog('A', 'Song'))
+            const track = makeTrack({ author: 'A', title: 'A - Song' })
+            await Promise.all([
+                resolveLastFmTrack(track),
+                resolveLastFmTrack(track),
+            ])
+            expect(getTrackMetadataMock).toHaveBeenCalledTimes(1)
+        })
+
+        it('keeps "&" names whole and tries the lead artist after', async () => {
+            await resolveLastFmTrack(
+                makeTrack({ author: 'Drake & Rihanna', title: 'Take Care' }),
+            )
+            expect(getTrackMetadataMock.mock.calls.map((c) => c[0])).toEqual([
+                'Drake & Rihanna',
+                'Drake',
+            ])
         })
     })
 })
