@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.99.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.98.0...v2.99.0) (2026-12-03)
+
+
+### Features
+
+* **bot:** /portrait, a music portrait unlocked by a top.gg vote ([#3535](https://github.com/LucasSantana-Dev/Lucky/issues/3535)) ([4c3ca9e](https://github.com/LucasSantana-Dev/Lucky/commit/4c3ca9e7f8f85299c6687331d7461384e55f4779))
+* **bot:** offer the server playlist when someone joins voice ([#3534](https://github.com/LucasSantana-Dev/Lucky/issues/3534)) ([9fa7d3f](https://github.com/LucasSantana-Dev/Lucky/commit/9fa7d3f21189596829b8684eaaf223108e62ba7e))
+* **panel:** music portrait page with download ([#3536](https://github.com/LucasSantana-Dev/Lucky/issues/3536)) ([b57cd3d](https://github.com/LucasSantana-Dev/Lucky/commit/b57cd3d6d3f47ba6eb754084f37eaa81b4d014fe))
+* **recap:** DJs of the week and server milestones ([#3531](https://github.com/LucasSantana-Dev/Lucky/issues/3531)) ([d74aec4](https://github.com/LucasSantana-Dev/Lucky/commit/d74aec45cbb21cefcbabb0097a5709efc17c15e4))
+
+
+### Bug Fixes
+
+* **render:** bump yanked pin-project-lite ([#3532](https://github.com/LucasSantana-Dev/Lucky/issues/3532)) ([5b1d893](https://github.com/LucasSantana-Dev/Lucky/commit/5b1d89371a117c47902d04d2ef398980aaba4ead))
+
 ## [2.98.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.97.1...v2.98.0) (2026-12-03)
 
 
