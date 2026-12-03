@@ -46,6 +46,8 @@ export {
 export {
     getWeeklyRecap,
     getRecapCardTracks,
+    getMemberRecap,
+    getMemberCardTracks,
     type RecapPayload,
     type RecapCardTrack,
     type RecapIdentity,
