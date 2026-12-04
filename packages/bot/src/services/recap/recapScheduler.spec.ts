@@ -61,7 +61,7 @@ jest.mock('./recapArchive', () => ({
     archiveRecapWeeks: (...a: unknown[]) => archiveRecapWeeksMock(...a),
 }))
 
-const sweepAchievementsMock = jest.fn<(...a: unknown[]) => Promise<unknown>>()
+const sweepAchievementsMock = jest.fn()
 jest.mock('../achievements/achievementSweep', () => ({
     sweepAchievements: (...a: unknown[]) => sweepAchievementsMock(...a),
 }))

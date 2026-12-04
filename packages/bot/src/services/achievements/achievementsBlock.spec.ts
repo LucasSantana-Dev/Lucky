@@ -28,7 +28,9 @@ const status = (key: string, earned: boolean) => ({
 })
 
 describe('achievementsBlock', () => {
-    beforeEach(() => jest.clearAllMocks())
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
 
     it('lists only earned badges', async () => {
         getAchievementsMock.mockResolvedValue([
