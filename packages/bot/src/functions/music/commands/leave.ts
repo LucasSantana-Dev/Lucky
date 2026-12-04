@@ -10,7 +10,7 @@ import {
     requireGuild,
     requireQueue,
     requireSameVoiceChannel,
-    requireDJRole,
+    requireDJRoleHere,
 } from '../../../utils/command/commandValidations'
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
@@ -31,11 +31,7 @@ export default new Command({
 
         const { queue } = resolveGuildQueue(client, interaction.guildId ?? '')
         if (!(await requireSameVoiceChannel(queue, interaction))) return
-        if (
-            interaction.guildId &&
-            !(await requireDJRole(interaction, interaction.guildId))
-        )
-            return
+        if (!(await requireDJRoleHere(interaction))) return
         if (!(await requireQueue(queue, interaction))) return
         const t = await translatorForInteraction(interaction)
 

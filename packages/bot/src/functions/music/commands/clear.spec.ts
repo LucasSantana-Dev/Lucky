@@ -28,7 +28,7 @@ jest.mock('../../../i18n/translatorForInteraction', () => ({
 const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
 
 jest.mock('../../../utils/command/commandValidations', () => ({
-    requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
+    requireDJRoleHere: (...args: unknown[]) => requireDJRoleMock(...args),
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),
     requireGuild: (...args: unknown[]) => requireGuildMock(...args),
@@ -111,10 +111,7 @@ describe('clear command', () => {
             interaction: makeInteraction(),
         } as any)
 
-        expect(requireDJRoleMock).toHaveBeenCalledWith(
-            expect.anything(),
-            'guild-1',
-        )
+        expect(requireDJRoleMock).toHaveBeenCalled()
         expect(queue.clear).not.toHaveBeenCalled()
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })

@@ -549,6 +549,15 @@ export async function requireMusicManager(
     return false
 }
 
+/** requireDJRole for the interaction's own server; outside one it passes. */
+export function requireDJRoleHere(
+    interaction: ChatInputCommandInteraction,
+): Promise<boolean> {
+    return interaction.guildId
+        ? requireDJRole(interaction, interaction.guildId)
+        : Promise.resolve(true)
+}
+
 export async function requireDJRoleInGuild(
     interaction: ChatInputCommandInteraction,
     checkLabel: string,
