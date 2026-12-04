@@ -67,7 +67,9 @@ describe('AdminFlagsPage', () => {
         ).toBeInTheDocument()
         expect(screen.getByText('Discord API error')).toBeInTheDocument()
         expect(screen.queryByText('Re-authenticate')).not.toBeInTheDocument()
-        await user.click(screen.getAllByRole('button', { name: 'Retry' })[0])
+        await user.click(
+            screen.getByRole('button', { name: 'Retry loading features' }),
+        )
         expect(retryLoad).toHaveBeenCalled()
     })
 

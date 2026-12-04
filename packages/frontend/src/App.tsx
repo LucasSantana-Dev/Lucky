@@ -234,10 +234,13 @@ function AuthenticatedRoutes() {
             />
             <Route path='/admin' element={<AdminLayout />}>
                 <Route index element={<Navigate to='operations' replace />} />
-                <Route path='operations' element={<AdminOperationsPage />} />
-                <Route path='servers' element={<AdminServersPage />} />
-                <Route path='flags' element={<AdminFlagsPage />} />
-                <Route path='support' element={<AdminSupportPage />} />
+                <Route
+                    path='/admin/operations'
+                    element={<AdminOperationsPage />}
+                />
+                <Route path='/admin/servers' element={<AdminServersPage />} />
+                <Route path='/admin/flags' element={<AdminFlagsPage />} />
+                <Route path='/admin/support' element={<AdminSupportPage />} />
             </Route>
             <Route
                 path='/config'
