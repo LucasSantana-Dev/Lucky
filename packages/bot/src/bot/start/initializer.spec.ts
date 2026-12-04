@@ -109,6 +109,19 @@ jest.mock('../../services/musicManagement/search/providerHealth', () => ({
     initProviderHealth: (...args: unknown[]) => initProviderHealthMock(...args),
 }))
 
+const startActiveSessionsReportMock = jest.fn()
+const startLiveSessionsPublisherMock = jest.fn()
+jest.mock('../../services/musicManagement/activeSessions', () => ({
+    startActiveSessionsReport: (...args: unknown[]) =>
+        startActiveSessionsReportMock(...args),
+    stopActiveSessionsReport: jest.fn(),
+}))
+jest.mock('../../services/musicManagement/liveSessionsPublisher', () => ({
+    startLiveSessionsPublisher: (...args: unknown[]) =>
+        startLiveSessionsPublisherMock(...args),
+    stopLiveSessionsPublisher: jest.fn(),
+}))
+
 jest.mock('../../services/musicManagement/watchdog', () => ({
     musicWatchdogService: {
         startOrphanSessionMonitor: (...args: unknown[]) =>
@@ -264,6 +277,16 @@ describe('BotInitializer', () => {
 
             isReadyMock.mockReturnValue(false)
             expect(options.isReady()).toBe(false)
+        })
+
+        it('starts the live sessions log and the panel snapshot with the same sources', async () => {
+            await initializer.initializeBot()
+
+            expect(startActiveSessionsReportMock).toHaveBeenCalledTimes(1)
+            const sources = startActiveSessionsReportMock.mock.calls[0][0]
+            expect(typeof sources.guilds).toBe('function')
+            expect(typeof sources.queues).toBe('function')
+            expect(startLiveSessionsPublisherMock).toHaveBeenCalledWith(sources)
         })
 
         it('returns cached client if already initialized', async () => {

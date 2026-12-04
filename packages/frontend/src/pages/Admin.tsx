@@ -3,6 +3,7 @@ import Skeleton from '@/components/ui/Skeleton'
 import Button from '@/components/ui/Button'
 import GlobalTogglesSection from '@/components/Features/GlobalTogglesSection'
 import BotGuildsSection from '@/components/Admin/BotGuildsSection'
+import OperationsSection from '@/components/Admin/OperationsSection'
 import FeatureErrorBanner from '@/components/Features/FeatureErrorBanner'
 import { useAuthStore } from '@/stores/authStore'
 import { useFeatures } from '@/hooks/useFeatures'
@@ -143,6 +144,28 @@ export default function AdminPage() {
                         retryLoad={retryLoad}
                     />
                 )}
+
+                <section
+                    aria-labelledby='operations-heading'
+                    className='space-y-4'
+                >
+                    <div className='space-y-1'>
+                        <h2
+                            id='operations-heading'
+                            className='text-base font-semibold text-lucky-text-primary uppercase tracking-wide'
+                            style={{ fontFamily: 'Sora' }}
+                        >
+                            {t('admin.operations.title')}
+                        </h2>
+                        <p
+                            className='text-xs text-lucky-text-tertiary'
+                            style={{ fontFamily: 'Manrope' }}
+                        >
+                            {t('admin.operations.subtitle')}
+                        </p>
+                    </div>
+                    <OperationsSection />
+                </section>
 
                 {}
                 <section

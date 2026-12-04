@@ -32,6 +32,10 @@ import {
     startActiveSessionsReport,
     stopActiveSessionsReport,
 } from '../../services/musicManagement/activeSessions'
+import {
+    startLiveSessionsPublisher,
+    stopLiveSessionsPublisher,
+} from '../../services/musicManagement/liveSessionsPublisher'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
 import { firstPlayReminderScheduler } from '../../services/onboarding/firstPlayReminder'
@@ -112,10 +116,13 @@ export class BotInitializer {
             // Every 10 min: servers, live sessions and how each is going,
             // external servers apart from the owner's (activeSessions.ts).
             const client = this.client
-            startActiveSessionsReport({
+            const liveSources = {
                 guilds: () => client.guilds.cache.values(),
                 queues: () => player.nodes?.cache?.values() ?? [],
-            })
+            }
+            startActiveSessionsReport(liveSources)
+            // The same reading, every minute, for the admin panel.
+            startLiveSessionsPublisher(liveSources)
             // Keeps each playing queue's saved position fresh, so a restart
             // resumes the track where it was instead of from 0:00 (#3151).
             musicSessionSnapshotService.startAutosave(
@@ -359,6 +366,10 @@ export class BotInitializer {
                 () => musicWatchdogService.stopOrphanSessionMonitor(),
             ],
             ['Error stopping live sessions report:', stopActiveSessionsReport],
+            [
+                'Error stopping live sessions publisher:',
+                stopLiveSessionsPublisher,
+            ],
             [
                 'Error stopping watchdog periodic scan:',
                 () => musicWatchdogService.stopPeriodicScan(),

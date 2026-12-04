@@ -35,6 +35,7 @@ import { createForumApi } from './forumApi'
 import { createRecommendationsApi } from './recommendationsApi'
 import { createPortraitApi } from './portraitApi'
 import { createAchievementsApi } from './achievementsApi'
+import type { OpsReading } from '@/types/operations'
 
 export interface VoteStatus {
     hasVoted: boolean
@@ -363,6 +364,7 @@ export const api = {
                     roleCount: number | null
                 }>
             }>('/admin/guilds'),
+        getOperations: () => apiClient.get<OpsReading>('/admin/operations'),
     },
 
     trackHistory: {

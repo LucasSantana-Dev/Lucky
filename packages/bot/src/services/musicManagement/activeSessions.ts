@@ -1,5 +1,6 @@
 import type { GuildQueue, Track } from 'discord-player'
 import { errorLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
+import type { OpsLiveSession } from '@lucky/shared/constants'
 
 /**
  * Periodic reading of who is listening right now: how many guilds the bot is
@@ -139,21 +140,7 @@ export type ActiveSessionsSources = {
     queues: () => Iterable<QueueLike>
 }
 
-export type SessionLine = {
-    guildId: string
-    guildName: string
-    external: boolean
-    status: 'playing' | 'paused' | 'idle'
-    minutesActive: number
-    listeners: number
-    peakListeners: number
-    tracks: number
-    autoplayPct: number
-    skips: number
-    errors: number
-    queued: number
-    currentTrack: string
-}
+export type SessionLine = OpsLiveSession
 
 export type ActiveSessionsReport = {
     totalGuilds: number
