@@ -1,5 +1,10 @@
 import type { Track, GuildQueue } from 'discord-player'
 import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
+import {
+    noteSessionSkip,
+    noteSessionTrackStart,
+    takeSession,
+} from '../../services/musicManagement/activeSessions'
 import { holdAtTrackStart } from '../../services/musicManagement/restartDrain'
 import { postRestartNotice } from '../../services/musicManagement/restartNotice'
 import { startTransitionFade, stopTransitionFade } from './transitionFade'
@@ -97,6 +102,7 @@ export const setupTrackHandlers = ({
     client,
 }: SetupTrackHandlersParams): void => {
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
+        noteSessionTrackStart(queue.guild.id, track, listenerIds(queue).length)
         clearIdleTimer(queue.guild.id)
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
@@ -427,8 +433,11 @@ function noteEndForSkipStreak(
 ): void {
     // A skip the skip handler already counted is not counted twice.
     if (alreadyCounted || !track?.durationMS || played === undefined) return
+    const skipped =
+        (played * 1000) / track.durationMS < OUTCOME_ACCEPT_PLAY_RATIO
+    if (skipped) noteSessionSkip(guildId)
     noteTrackEnd(guildId, {
-        skipped: (played * 1000) / track.durationMS < OUTCOME_ACCEPT_PLAY_RATIO,
+        skipped,
         autoplay: isRecommendationAutoplay(track),
     })
 }
@@ -531,10 +540,13 @@ function logSessionEnd(queue: GuildQueue): void {
     const guildId = queue.guild.id
     const streak = takeSkipStreak(guildId)
     const sources = takeSessionSources(guildId)
+    const session = takeSession(guildId)
     infoLog({
         message: 'Session ended',
         data: {
             guildId,
+            guildName: queue.guild.name,
+            ...(session ?? {}),
             skipsBeforeEnd: streak.skips,
             autoplaySkipsBeforeEnd: streak.autoplaySkips,
             listeners: listenerIds(queue).length,
