@@ -90,9 +90,9 @@ export default function BotGuildsSection() {
                     className='w-5 h-5 text-lucky-brand-text'
                     aria-hidden='true'
                 />
-                <h2 className='text-lg font-semibold text-white'>
+                <h3 className='text-lg font-semibold text-white'>
                     {t('ui.admin.botServers')}
-                </h2>
+                </h3>
                 {!loading && (
                     <span className='ml-1 rounded-full bg-lucky-bg-tertiary px-2 py-0.5 text-xs text-lucky-text-secondary'>
                         {guilds.length}

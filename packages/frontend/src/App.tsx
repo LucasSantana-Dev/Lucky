@@ -48,7 +48,10 @@ const LoginPage = lazy(() => import('./pages/Login'))
 const ServersPage = lazy(() => import('./pages/ServersPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardOverview'))
 const FeaturesPage = lazy(() => import('./pages/Features'))
-const AdminPage = lazy(() => import('./pages/Admin'))
+const AdminLayout = lazy(() => import('./pages/Admin'))
+const AdminOperationsPage = lazy(() => import('./pages/admin/AdminOperations'))
+const AdminServersPage = lazy(() => import('./pages/admin/AdminServers'))
+const AdminFlagsPage = lazy(() => import('./pages/admin/AdminFlags'))
 const ConfigPage = lazy(() => import('./pages/Config'))
 const ModerationPage = lazy(() => import('./pages/Moderation'))
 const AutoModPage = lazy(() => import('./pages/AutoMod'))
@@ -187,6 +190,9 @@ const AUTHENTICATED_PATHS = [
     '/servers',
     '/features',
     '/admin',
+    '/admin/operations',
+    '/admin/servers',
+    '/admin/flags',
     '/admin/support',
     '/config',
     '/settings',
@@ -226,8 +232,16 @@ function AuthenticatedRoutes() {
                 path='/features'
                 element={guardedRoute('automation', <FeaturesPage />)}
             />
-            <Route path='/admin' element={<AdminPage />} />
-            <Route path='/admin/support' element={<AdminSupportPage />} />
+            <Route path='/admin' element={<AdminLayout />}>
+                <Route index element={<Navigate to='operations' replace />} />
+                <Route
+                    path='/admin/operations'
+                    element={<AdminOperationsPage />}
+                />
+                <Route path='/admin/servers' element={<AdminServersPage />} />
+                <Route path='/admin/flags' element={<AdminFlagsPage />} />
+                <Route path='/admin/support' element={<AdminSupportPage />} />
+            </Route>
             <Route
                 path='/config'
                 element={guardedRoute('settings', <ConfigPage />)}

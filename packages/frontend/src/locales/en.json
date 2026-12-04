@@ -437,6 +437,13 @@
         "manageFeatureFlags": "Manage feature flags across all servers",
         "serverManagement": "Server Management",
         "viewAndManageBotActivity": "View and manage bot activity across all servers",
+        "tabs": {
+            "label": "Admin sections",
+            "operations": "Operations",
+            "servers": "Servers",
+            "flags": "Flags",
+            "support": "Support"
+        },
         "operations": {
             "title": "Operations",
             "subtitle": "What is happening right now. Read only, refreshes every minute.",

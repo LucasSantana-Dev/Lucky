@@ -437,6 +437,13 @@
         "manageFeatureFlags": "Gerencie sinalizadores de recursos em todos os servidores",
         "serverManagement": "Gerenciamento de Servidor",
         "viewAndManageBotActivity": "Visualize e gerencie a atividade do bot em todos os servidores",
+        "tabs": {
+            "label": "Seções do admin",
+            "operations": "Operação",
+            "servers": "Servidores",
+            "flags": "Flags",
+            "support": "Suporte"
+        },
         "operations": {
             "title": "Operação",
             "subtitle": "O que está acontecendo agora. Só leitura, atualiza a cada minuto.",

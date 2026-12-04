@@ -52,9 +52,9 @@ function AdminSupportContent() {
                     aria-hidden='true'
                 />
                 <div>
-                    <h1 className='type-h1 text-lucky-text-primary'>
+                    <h2 className='type-h1 text-lucky-text-primary'>
                         {t('support.admin.title')}
-                    </h1>
+                    </h2>
                     <p className='type-body-sm text-lucky-text-secondary'>
                         {t('support.admin.subtitle')}
                     </p>
