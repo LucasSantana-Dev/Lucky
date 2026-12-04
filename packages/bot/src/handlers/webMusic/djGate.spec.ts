@@ -28,7 +28,12 @@ function client(member: unknown, fetched: unknown = null) {
                         members: {
                             cache: new Map(member ? [['user-1', member]] : []),
                             fetch: jest.fn(async () => {
-                                if (!fetched) throw new Error('unknown member')
+                                if (fetched instanceof Error) throw fetched
+                                if (!fetched)
+                                    throw Object.assign(
+                                        new Error('Unknown Member'),
+                                        { code: 10007 },
+                                    )
                                 return fetched
                             }),
                         },
@@ -64,20 +69,32 @@ describe('dashboard DJ gate', () => {
         },
     )
 
-    it.each(['skip', 'queue_move', 'queue_remove', 'queue_clear', 'play'])(
-        'checks the DJ role for %s',
-        async (type) => {
-            const dashboardUser = member(false)
-            await expect(
-                mayControlMusic(client(dashboardUser), command(type)),
-            ).resolves.toBe(false)
-            expect(memberMayControlMusicMock).toHaveBeenCalledWith(
-                dashboardUser,
-                'guild-1',
-                false,
-            )
-        },
-    )
+    it.each([
+        'play',
+        'pause',
+        'resume',
+        'skip',
+        'previous',
+        'stop',
+        'volume',
+        'shuffle',
+        'repeat',
+        'seek',
+        'queue_move',
+        'queue_remove',
+        'queue_clear',
+        'import_playlist',
+    ])('checks the DJ role for %s', async (type) => {
+        const dashboardUser = member(false)
+        await expect(
+            mayControlMusic(client(dashboardUser), command(type)),
+        ).resolves.toBe(false)
+        expect(memberMayControlMusicMock).toHaveBeenCalledWith(
+            dashboardUser,
+            'guild-1',
+            false,
+        )
+    })
 
     it('passes Manage Server through', async () => {
         memberMayControlMusicMock.mockResolvedValue(true)
@@ -107,5 +124,13 @@ describe('dashboard DJ gate', () => {
             'guild-1',
             false,
         )
+    })
+
+    it('lets other Discord errors surface instead of refusing as non-DJ', async () => {
+        const outage = new Error('Service Unavailable')
+        await expect(
+            mayControlMusic(client(null, outage), command('skip')),
+        ).rejects.toBe(outage)
+        expect(memberMayControlMusicMock).not.toHaveBeenCalled()
     })
 })

@@ -1,5 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js'
-import type { MusicCommand } from '@lucky/shared/services'
+import type { MusicCommand, MusicCommandType } from '@lucky/shared/services'
+import { DJ_ONLY_ERROR } from '@lucky/shared/constants'
 import type { CustomClient } from '../../types'
 import { memberMayControlMusic } from '../../utils/command/commandValidations'
 
@@ -9,7 +10,7 @@ import { memberMayControlMusic } from '../../utils/command/commandValidations'
  * player buttons. Reading state, rating a track and the recap or 24/7
  * settings (which the dashboard gates by its own access) stay open.
  */
-const DJ_COMMANDS: ReadonlySet<string> = new Set([
+const DJ_COMMANDS: ReadonlySet<MusicCommandType> = new Set<MusicCommandType>([
     'play',
     'pause',
     'resume',
@@ -26,8 +27,10 @@ const DJ_COMMANDS: ReadonlySet<string> = new Set([
     'import_playlist',
 ])
 
-/** Error code the dashboard turns into its own "DJ only" message. */
-export const DJ_ONLY_ERROR = 'dj_only'
+export { DJ_ONLY_ERROR }
+
+/** Discord's "Unknown Member" error: the user is not in the server. */
+const UNKNOWN_MEMBER = 10007
 
 /** Whether the dashboard user behind `cmd` may send it. */
 export async function mayControlMusic(
@@ -38,7 +41,11 @@ export async function mayControlMusic(
     const guild = client.guilds.cache.get(cmd.guildId)
     const member = guild
         ? (guild.members.cache.get(cmd.userId) ??
-          (await guild.members.fetch(cmd.userId).catch(() => null)))
+          (await guild.members.fetch(cmd.userId).catch((error: unknown) => {
+              if ((error as { code?: unknown })?.code === UNKNOWN_MEMBER)
+                  return null
+              throw error
+          })))
         : null
     const canManage =
         member?.permissions.has(PermissionFlagsBits.ManageGuild) ?? false

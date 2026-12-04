@@ -152,6 +152,19 @@ describe('QueueList', () => {
         expect(onClear).toHaveBeenCalledTimes(1)
     })
 
+    test('forgets an armed clear once the queue empties', () => {
+        const props = { onRemove, onMove, onClear }
+        const { rerender } = render(
+            <QueueList tracks={makeTracks(2)} {...props} />,
+        )
+        fireEvent.click(screen.getByLabelText('Clear queue'))
+        rerender(<QueueList tracks={[]} {...props} />)
+        rerender(<QueueList tracks={makeTracks(3)} {...props} />)
+
+        fireEvent.click(screen.getByLabelText('Clear queue'))
+        expect(onClear).not.toHaveBeenCalled()
+    })
+
     test('forgets an unconfirmed clear after a few seconds', () => {
         vi.useFakeTimers()
         try {

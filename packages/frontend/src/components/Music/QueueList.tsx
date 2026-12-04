@@ -56,6 +56,12 @@ export default memo(function QueueList({
         return () => clearTimeout(timer)
     }, [confirmingClear])
 
+    // A confirmation armed for a queue that has since emptied must not
+    // clear the next one with a single click.
+    useEffect(() => {
+        if (tracks.length === 0) setConfirmingClear(false)
+    }, [tracks.length])
+
     const handleMove = useCallback(
         (from: number, to: number) => {
             if (disabled || from === to) return
@@ -379,7 +385,7 @@ function QueueItemAction({
             disabled={disabled}
             title={label}
             aria-label={label}
-            className='min-h-[44px] min-w-[36px] sm:min-w-[44px] flex items-center justify-center rounded hover:bg-lucky-bg-secondary active:bg-lucky-bg-secondary text-lucky-text-secondary hover:text-white sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-all shrink-0 disabled:opacity-40 disabled:cursor-not-allowed'
+            className='min-h-[44px] min-w-[36px] sm:min-w-[44px] flex items-center justify-center rounded hover:bg-lucky-bg-secondary active:bg-lucky-bg-secondary text-lucky-text-secondary hover:text-white pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 transition-all shrink-0 disabled:opacity-40 disabled:cursor-not-allowed'
         >
             {children}
         </button>

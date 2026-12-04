@@ -9,9 +9,7 @@ import { api } from '@/services/api'
 import { useMusicCommands, type MusicActionKey } from './useMusicCommands'
 import type { MusicCommandResult, QueueState } from '@/types'
 import i18n from '@/lib/i18n'
-
-/** Error code the bot sends when a DJ role blocks the command. */
-const DJ_ONLY_ERROR = 'dj_only'
+import { DJ_ONLY_ERROR } from '@lucky/shared/constants'
 
 export type { MusicActionKey }
 
