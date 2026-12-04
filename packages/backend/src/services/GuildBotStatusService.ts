@@ -35,6 +35,11 @@ class GuildBotStatusService {
     } | null = null
 
     private botGuildIdsInFlight: Promise<Set<string> | null> | null = null
+    private botGuildListCache: {
+        guilds: BotGuildSummary[]
+        expiresAt: number
+    } | null = null
+    private botGuildListInFlight: Promise<BotGuildSummary[]> | null = null
     private invalidationGeneration = 0
 
     private getBotClient(): Client | null {
@@ -44,6 +49,7 @@ class GuildBotStatusService {
     clearBotGuildCache(): void {
         this.botGuildIdsCache = null
         this.botGuildIdsInFlight = null
+        this.botGuildListCache = null
         this.invalidationGeneration++
         metricsService.clearCache()
     }
@@ -313,17 +319,38 @@ class GuildBotStatusService {
     private async fetchAllBotGuildsFromApi(): Promise<BotGuildSummary[]> {
         const token = getBotToken()
         if (!token) return []
+        const cached = this.botGuildListCache
+        if (cached && cached.expiresAt > Date.now()) return cached.guilds
+        // Concurrent panel loads share one pagination.
+        this.botGuildListInFlight ??= this.paginateBotGuilds(token).finally(
+            () => {
+                this.botGuildListInFlight = null
+            },
+        )
+        return this.botGuildListInFlight
+    }
+
+    private async paginateBotGuilds(token: string): Promise<BotGuildSummary[]> {
         const all: ApiGuild[] = []
         let after: string | undefined
         // 50 pages is 10,000 guilds: a ceiling against a runaway loop.
         for (let page = 0; page < 50; page++) {
             const batch = await this.fetchBotGuildPage(token, after)
-            if (!batch) break
+            // A failed page fails the whole listing: a partial list would
+            // read as complete in the panel.
+            if (!batch) {
+                throw new Error('Could not list the bot guilds from Discord')
+            }
             all.push(...batch)
             if (batch.length < 200) break
             after = batch[batch.length - 1].id
         }
-        return all.map(toBotGuildSummary)
+        const guilds = all.map(toBotGuildSummary)
+        this.botGuildListCache = {
+            guilds,
+            expiresAt: Date.now() + BOT_GUILD_CACHE_TTL_MS,
+        }
+        return guilds
     }
 
     private async fetchBotGuildPage(

@@ -1127,14 +1127,40 @@ describe('GuildService', () => {
             expect(secondUrl.searchParams.get('with_counts')).toBe('true')
         })
 
-        test('returns what it has when the Discord API fails', async () => {
+        test('fails instead of returning a partial list when a later page fails', async () => {
             setBotClient(null)
             process.env.DISCORD_TOKEN = 'test-value'
+            const full = Array.from({ length: 200 }, (_, i) => ({
+                id: String(5000 + i),
+                name: `G${i}`,
+            }))
             global.fetch = jest
                 .fn<typeof fetch>()
-                .mockResolvedValue({ ok: false, status: 500 } as Response)
+                .mockResolvedValueOnce({
+                    ok: true,
+                    json: async () => full,
+                } as Response)
+                .mockResolvedValueOnce({ ok: false, status: 500 } as Response)
 
-            await expect(guildService.getAllBotGuilds()).resolves.toEqual([])
+            await expect(guildService.getAllBotGuilds()).rejects.toThrow(
+                'Could not list the bot guilds from Discord',
+            )
+        })
+
+        test('reuses the listing for a minute', async () => {
+            setBotClient(null)
+            process.env.DISCORD_TOKEN = 'test-value'
+            const fetchMock = jest.fn<typeof fetch>().mockResolvedValue({
+                ok: true,
+                json: async () => [{ id: '77', name: 'One' }],
+            } as Response)
+            global.fetch = fetchMock
+
+            await guildService.getAllBotGuilds()
+            const second = await guildService.getAllBotGuilds()
+
+            expect(second).toHaveLength(1)
+            expect(fetchMock).toHaveBeenCalledTimes(1)
         })
 
         test('returns empty array when bot has no guilds', async () => {
