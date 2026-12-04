@@ -257,6 +257,9 @@
             "newsName": "✨ Novidade da semana",
             "djName": "🎧 DJs da semana",
             "djLine": "**{{rank}}.** {{user}} · {{count}} pedidos",
+            "votersName": "💛 Obrigado a quem votou essa semana",
+            "votersValue": "{{users}}",
+            "votersMore": "{{users}} e mais {{count}}",
             "milestoneName": "🎉 Marco do servidor",
             "milestoneValue": "Este servidor chegou a {{count}} músicas tocadas com o Lucky.",
             "newsPanel": "O painel ganhou cara nova: player no navegador, busca com sugestões que já toca na hora, capas, Gosto musical e a página Esta semana. [Abrir o player]({{url}})",
@@ -674,6 +677,9 @@
             "shareButton": "Compartilhar no canal",
             "shared": "🖼️ Retrato musical de {{user}} dos últimos 30 dias. Quem vota no Lucky no top.gg ganha o seu com `/portrait`.",
             "shareFailed": "❌ Não consegui postar neste canal. Confira se o Lucky pode enviar mensagens e arquivos aqui."
+        },
+        "voteAsk": {
+            "afterLike": "💛 Curtindo? Um voto no top.gg ajuda o Lucky a chegar em mais gente e continuar grátis."
         }
     },
     "helpDesk": {

@@ -55,6 +55,11 @@ jest.mock('../services/musicManagement/replenishSuppressionStore', () => ({
     setReplenishSuppressed: jest.fn(),
 }))
 
+const voteAskMock = jest.fn()
+jest.mock('../services/topgg/voteAsk', () => ({
+    voteAskAfterLike: (...args: unknown[]) => voteAskMock(...args),
+}))
+
 const resumeAutoplayMock = jest.fn()
 jest.mock('./player/autoplayFailureStreak', () => ({
     resumeAutoplay: (...args: unknown[]) => resumeAutoplayMock(...args),
@@ -210,6 +215,7 @@ describe('handleMusicButtonInteraction - thumbs buttons (#2658)', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         setFeedbackMock.mockResolvedValue(true)
+        voteAskMock.mockResolvedValue(null)
     })
 
     function thumbsInteraction(customId: string) {
@@ -262,6 +268,44 @@ describe('handleMusicButtonInteraction - thumbs buttons (#2658)', () => {
             )
         },
     )
+
+    it('adds the weekly top.gg ask to a 👍 reply when the member is due', async () => {
+        const voteRow = { toJSON: () => ({ components: [] }) }
+        voteAskMock.mockResolvedValue({ line: 'vote-line', row: voteRow })
+        const queue = createQueue({
+            guild: { id: 'guild-1' },
+            currentTrack: { title: 'Song', author: 'Artist' },
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        const interaction = thumbsInteraction(MUSIC_BUTTON_IDS.LIKE)
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(voteAskMock).toHaveBeenCalledWith(
+            expect.any(Function),
+            'user-1',
+            'guild-1',
+        )
+        const calls = interaction.followUp.mock.calls as unknown as [
+            { content: string; components: unknown[] },
+        ][]
+        expect(calls[0][0].content).toBe('music.thumbs.liked|Song\n\nvote-line')
+        expect(calls[0][0].components).toHaveLength(2)
+        expect(calls[0][0].components[1]).toBe(voteRow)
+    })
+
+    it('never asks for a vote after a 👎', async () => {
+        const queue = createQueue({
+            guild: { id: 'guild-1' },
+            currentTrack: { title: 'Song', author: 'Artist' },
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        const interaction = thumbsInteraction(MUSIC_BUTTON_IDS.DISLIKE)
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(voteAskMock).not.toHaveBeenCalled()
+    })
 
     it('reports a failed save instead of claiming success', async () => {
         setFeedbackMock.mockResolvedValue(false)

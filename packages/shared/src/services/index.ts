@@ -54,6 +54,9 @@ export {
 } from './weeklyRecap'
 export {
     getRecapHighlights,
+    countWeekVotes,
+    weekVotersInGuild,
+    VOTER_NAME_LIMIT,
     crossedMilestone,
     RECAP_MILESTONES,
     DJ_MIN_REQUESTS,

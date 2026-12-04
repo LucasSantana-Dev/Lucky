@@ -110,8 +110,8 @@ export function compareLines(
 /**
  * The text recap (#2678). It is also the permanent fallback for the
  * `lucky-render` card, so it shows everything the card will. Names tracks and
- * artists; the only people it names are the DJs of the week, as mentions that
- * never ping (every send passes `allowedMentions: { parse: [] }`).
+ * artists; the only people it names are the DJs of the week and the members
+ * who voted on top.gg this week, as mentions that never ping (every send passes `allowedMentions: { parse: [] }`).
  */
 export function buildRecapEmbed(
     recap: RecapPayload,
@@ -191,6 +191,20 @@ export function buildRecapEmbed(
                     }),
                 )
                 .join('\n'),
+            inline: false,
+        })
+    }
+    if (highlights && highlights.voters.length > 0) {
+        const names = highlights.voters.map((id) => `<@${id}>`).join(', ')
+        const more = highlights.voterCount - highlights.voters.length
+        fields.push({
+            name: t('music.recap.votersName'),
+            value: clip(
+                more > 0
+                    ? t('music.recap.votersMore', { users: names, count: more })
+                    : t('music.recap.votersValue', { users: names }),
+                FIELD_LIMIT,
+            ),
             inline: false,
         })
     }

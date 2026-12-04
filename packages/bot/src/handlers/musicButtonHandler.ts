@@ -1,4 +1,9 @@
-import { type ButtonInteraction, escapeMarkdown } from 'discord.js'
+import {
+    type ActionRowBuilder,
+    type ButtonBuilder,
+    type ButtonInteraction,
+    escapeMarkdown,
+} from 'discord.js'
 import { QueueRepeatMode } from 'discord-player'
 import { debugLog, errorLog } from '@lucky/shared/utils'
 import { createErrorEmbed } from '../utils/general/embeds'
@@ -29,6 +34,7 @@ import { levelService } from '@lucky/shared/services'
 import { setReplenishSuppressed } from '../services/musicManagement/replenishSuppressionStore'
 import { resumeAutoplay } from './player/autoplayFailureStreak'
 import { buildTasteArtistRow } from '../services/musicTaste/tasteArtistButtons'
+import { voteAskAfterLike } from '../services/topgg/voteAsk'
 import {
     getSongInfoMessage,
     panelLabelsForGuild,
@@ -190,7 +196,7 @@ async function handleTrackFeedback(
     const t = await translatorForInteraction(interaction)
     const reply = (
         content: string,
-        components: ReturnType<typeof buildTasteArtistRow>[] = [],
+        components: Array<ActionRowBuilder<ButtonBuilder> | null> = [],
     ) =>
         interaction.followUp({
             content,
@@ -228,18 +234,21 @@ async function handleTrackFeedback(
             ? `${track.title.slice(0, THUMBS_TITLE_LIMIT - 1)}…`
             : track.title,
     )
-    // Offer to turn the vote into one for the artist (/taste more|less).
-    await reply(
-        t(
-            feedback === 'like'
-                ? 'music.thumbs.liked'
-                : 'music.thumbs.disliked',
-            {
-                title,
-            },
-        ),
-        [buildTasteArtistRow(t, track.author, feedback)],
+    const text = t(
+        feedback === 'like' ? 'music.thumbs.liked' : 'music.thumbs.disliked',
+        { title },
     )
+    // A 👍 is the good moment to ask for a top.gg vote, at most once a week
+    // per member and only in this reply nobody else sees.
+    const ask =
+        feedback === 'like'
+            ? await voteAskAfterLike(t, interaction.user.id, queue.guild.id)
+            : null
+    // Offer to turn the vote into one for the artist (/taste more|less).
+    await reply(ask ? `${text}\n\n${ask.line}` : text, [
+        buildTasteArtistRow(t, track.author, feedback),
+        ...(ask ? [ask.row] : []),
+    ])
 }
 
 /**
