@@ -2,7 +2,6 @@ import { errorHandler } from '../../../src/middleware/errorHandler'
 import { describe, test, expect, beforeEach, jest } from '@jest/globals'
 import request from 'supertest'
 import express from 'express'
-import cookieParser from 'cookie-parser'
 import { setupAchievementRoutes } from '../../../src/routes/achievements'
 import { setupSessionMiddleware } from '../../../src/middleware/session'
 import { sessionService } from '../../../src/services/SessionService'
@@ -52,7 +51,6 @@ describe('GET /api/me/achievements', () => {
 
     beforeEach(() => {
         app = express()
-        app.use(cookieParser())
         setupSessionMiddleware(app)
         setupAchievementRoutes(app)
         app.use(errorHandler)
