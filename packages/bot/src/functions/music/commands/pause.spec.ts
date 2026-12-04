@@ -23,7 +23,7 @@ const resolveGuildQueueMock = jest.fn()
 const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
 
 jest.mock('../../../utils/command/commandValidations', () => ({
-    requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
+    requireDJRoleHere: (...args: unknown[]) => requireDJRoleMock(...args),
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),
     requireQueue: (...args: unknown[]) => requireQueueMock(...args),

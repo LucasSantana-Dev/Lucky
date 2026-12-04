@@ -53,94 +53,44 @@ export default new Command({
         await interaction.deferReply({ flags: MessageFlags.Ephemeral })
         const t = await translatorForInteraction(interaction)
 
-        if (sub === 'set') {
-            const role = interaction.options.getRole('role', true)
-            const persisted = await guildSettingsService.setGuildSettings(
-                guildId,
-                {
-                    djRoleId: role.id,
-                },
-            )
-            if (!persisted) {
-                await interactionReply({
-                    interaction,
-                    content: {
-                        embeds: [
-                            createErrorEmbed(
-                                t('music.common.error'),
-                                t('music.commands.djrole.setFailed'),
-                            ),
-                        ],
-                    },
-                })
-                return
-            }
-            await interactionReply({
-                interaction,
-                content: {
-                    embeds: [
-                        createSuccessEmbed(
-                            t('music.commands.djrole.setTitle'),
-                            t('music.commands.djrole.set', {
-                                role: `<@&${role.id}>`,
-                            }),
-                        ),
-                    ],
-                },
-            })
-        } else if (sub === 'clear') {
+        const reply = (embed: ReturnType<typeof createEmbed>) =>
+            interactionReply({ interaction, content: { embeds: [embed] } })
+
+        if (sub === 'set' || sub === 'clear') {
+            const role =
+                sub === 'set' ? interaction.options.getRole('role', true) : null
             // null clears the column; undefined would be omitted and leave the old role.
             const persisted = await guildSettingsService.setGuildSettings(
                 guildId,
-                {
-                    djRoleId: null,
-                },
+                { djRoleId: role?.id ?? null },
             )
-            if (!persisted) {
-                await interactionReply({
-                    interaction,
-                    content: {
-                        embeds: [
-                            createErrorEmbed(
-                                t('music.common.error'),
-                                t('music.commands.djrole.clearFailed'),
-                            ),
-                        ],
-                    },
-                })
-                return
-            }
-            await interactionReply({
-                interaction,
-                content: {
-                    embeds: [
-                        createSuccessEmbed(
-                            t('music.commands.djrole.clearTitle'),
-                            t('music.commands.djrole.clear'),
-                        ),
-                    ],
-                },
-            })
+            const key = `music.commands.djrole.${sub}`
+            await reply(
+                persisted
+                    ? createSuccessEmbed(
+                          t(`${key}Title`),
+                          t(key, { role: role ? `<@&${role.id}>` : '' }),
+                      )
+                    : createErrorEmbed(
+                          t('music.common.error'),
+                          t(`${key}Failed`),
+                      ),
+            )
         } else {
             const settings =
                 await guildSettingsService.getGuildSettings(guildId)
             const djRoleId = settings?.djRoleId
-            await interactionReply({
-                interaction,
-                content: {
-                    embeds: [
-                        createEmbed({
-                            title: t('music.commands.djrole.showTitle'),
-                            description: djRoleId
-                                ? t('music.commands.djrole.showSet', {
-                                      role: `<@&${djRoleId}>`,
-                                  })
-                                : t('music.commands.djrole.showNone'),
-                            timestamp: true,
-                        }),
-                    ],
-                },
-            })
+            await reply(
+                createEmbed({
+                    title: t('music.commands.djrole.showTitle'),
+                    description: djRoleId
+                        ? t('music.commands.djrole.showSet', {
+                              role: `<@&${djRoleId}>`,
+                          })
+                        : t('music.commands.djrole.showNone'),
+                    timestamp: true,
+                }),
+            )
         }
     },
 })

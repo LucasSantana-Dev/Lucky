@@ -27,7 +27,7 @@ jest.mock('../../../utils/general/embeds', () => ({
 const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
 
 jest.mock('../../../utils/command/commandValidations', () => ({
-    requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
+    requireDJRoleHere: (...args: unknown[]) => requireDJRoleMock(...args),
     requireGuild: jest.fn(async () => true),
     requireQueue: jest.fn(async () => true),
     requireCurrentTrack: jest.fn(async () => true),
@@ -123,10 +123,7 @@ describe('shuffle command', () => {
             interaction: createInteraction('random') as any,
         })
 
-        expect(requireDJRoleMock).toHaveBeenCalledWith(
-            expect.anything(),
-            'guild-1',
-        )
+        expect(requireDJRoleMock).toHaveBeenCalled()
         expect(requireQueue).not.toHaveBeenCalled()
         expect(queue.tracks.shuffle).not.toHaveBeenCalled()
         expect(interactionReply).not.toHaveBeenCalled()

@@ -23,7 +23,7 @@ jest.mock('../../../i18n/translatorForInteraction', () => ({
 const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
 
 jest.mock('../../../utils/command/commandValidations', () => ({
-    requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
+    requireDJRoleHere: (...args: unknown[]) => requireDJRoleMock(...args),
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),
     requireGuild: (...args: unknown[]) => requireGuildMock(...args),
