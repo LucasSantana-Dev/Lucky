@@ -26,6 +26,7 @@ import {
 import { renderRecapCard } from './recapCard'
 import { recapIdentity } from './recapIdentity'
 import { archiveRecapWeeks } from './recapArchive'
+import { sweepAchievements } from '../achievements/achievementSweep'
 import { buildRecapEmbed } from './recapEmbed'
 import { buildRecapOffRow } from '../../functions/music/recapOffButton'
 import type { RenderFailureReason } from './recapRenderClient'
@@ -283,6 +284,7 @@ export class RecapScheduler extends IntervalScheduler {
     private readonly clock: () => Date
     private summarizedBoundary: number | undefined
     private archivedBoundary: number | undefined
+    private achievementsBoundary: number | undefined
     /** Send time per guild for `sendAtBoundary`, read once per week. */
     private sendAt = new Map<string, Date>()
     private sendAtBoundary: number | undefined
@@ -331,6 +333,7 @@ export class RecapScheduler extends IntervalScheduler {
             })
         }
         await this.archiveWeeks(boundary)
+        await this.sweepAchievements(boundary)
     }
 
     /**
@@ -370,6 +373,24 @@ export class RecapScheduler extends IntervalScheduler {
             })
         } catch (error) {
             errorLog({ message: 'recap: archive failed', error })
+        }
+    }
+
+    /**
+     * DJs of the week and profile achievements, after the archive. Once per
+     * boundary per process; a failed DJ week is retried on the next tick.
+     */
+    private async sweepAchievements(boundary: Date): Promise<void> {
+        if (this.achievementsBoundary === boundary.getTime()) return
+        try {
+            const result = await sweepAchievements(boundary, this.clock())
+            this.achievementsBoundary = boundary.getTime()
+            infoLog({
+                message: 'achievements: weekly sweep',
+                data: { boundary: boundary.toISOString(), ...result },
+            })
+        } catch (error) {
+            errorLog({ message: 'achievements: weekly sweep failed', error })
         }
     }
 

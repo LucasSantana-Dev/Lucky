@@ -3,9 +3,15 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import PortraitPage, { PORTRAIT_FILE_NAME } from './Portrait'
 
 const mockGet = vi.fn()
+const mockAchievements = vi.fn()
 
 vi.mock('@/services/api', () => ({
-    api: { portrait: { get: (...args: unknown[]) => mockGet(...args) } },
+    api: {
+        portrait: { get: (...args: unknown[]) => mockGet(...args) },
+        achievements: {
+            get: (...args: unknown[]) => mockAchievements(...args),
+        },
+    },
 }))
 
 describe('PortraitPage', () => {
@@ -13,6 +19,47 @@ describe('PortraitPage', () => {
         vi.clearAllMocks()
         URL.createObjectURL = vi.fn(() => 'blob:portrait')
         URL.revokeObjectURL = vi.fn()
+        mockAchievements.mockResolvedValue({ heading: 'A', achievements: [] })
+    })
+
+    test('shows earned badges even while the portrait is locked', async () => {
+        mockGet.mockResolvedValue({
+            kind: 'locked',
+            voteUrl: 'https://top.gg/bot/1/vote',
+        })
+        mockAchievements.mockResolvedValue({
+            heading: 'Achievements',
+            achievements: [
+                {
+                    key: 'streak_7',
+                    emoji: '🔥',
+                    name: 'Seven days straight',
+                    description: 'Requested music 7 days in a row.',
+                    earnedAt: null,
+                },
+            ],
+        })
+
+        render(<PortraitPage />)
+
+        expect(
+            await screen.findByRole('heading', { name: 'Achievements' }),
+        ).toBeInTheDocument()
+        expect(screen.getByText('Seven days straight')).toBeInTheDocument()
+        expect(
+            await screen.findByRole('link', { name: /vote on top.gg/i }),
+        ).toBeInTheDocument()
+    })
+
+    test('hides the shelf when there is no badge yet', async () => {
+        mockGet.mockResolvedValue({ kind: 'not_enough', plays: 0, min: 5 })
+
+        render(<PortraitPage />)
+
+        await screen.findByText(/requests/i)
+        expect(
+            screen.queryByRole('heading', { name: 'A' }),
+        ).not.toBeInTheDocument()
     })
 
     test('shows the card with a download link', async () => {
