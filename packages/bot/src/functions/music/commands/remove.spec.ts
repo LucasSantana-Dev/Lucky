@@ -121,7 +121,9 @@ describe('remove command', () => {
             interaction: makeInteraction(1),
         } as any)
 
-        expect(requireDJRoleMock).toHaveBeenCalled()
+        expect(requireDJRoleMock).toHaveBeenCalledWith(
+            expect.objectContaining({ guildId: 'guild-1' }),
+        )
         expect(queue.tracks.remove).not.toHaveBeenCalled()
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })
