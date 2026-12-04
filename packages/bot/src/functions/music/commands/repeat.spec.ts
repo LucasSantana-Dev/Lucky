@@ -121,6 +121,20 @@ describe('repeat command', () => {
         expect(queue.setRepeatMode).not.toHaveBeenCalled()
     })
 
+    it('refuses a member without the DJ role', async () => {
+        requireDJRoleMock.mockResolvedValueOnce(false)
+        const queue = createQueue()
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await repeatCommand.execute({
+            client: createClient(),
+            interaction: createInteraction('off'),
+        } as any)
+
+        expect(requireQueueMock).not.toHaveBeenCalled()
+        expect(queue.setRepeatMode).not.toHaveBeenCalled()
+    })
+
     it('offers no times option, since nothing counts repeats down (#3268)', () => {
         const options = repeatCommand.data.toJSON().options ?? []
         expect(options.map((o) => o.name)).toEqual(['mode'])

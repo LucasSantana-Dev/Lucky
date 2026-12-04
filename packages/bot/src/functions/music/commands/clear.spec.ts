@@ -101,6 +101,24 @@ describe('clear command', () => {
         expect(queue.clear).not.toHaveBeenCalled()
     })
 
+    it('refuses a member without the DJ role', async () => {
+        requireDJRoleMock.mockResolvedValueOnce(false)
+        const queue = createQueue(5)
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await clearCommand.execute({
+            client: {} as any,
+            interaction: makeInteraction(),
+        } as any)
+
+        expect(requireDJRoleMock).toHaveBeenCalledWith(
+            expect.anything(),
+            'guild-1',
+        )
+        expect(queue.clear).not.toHaveBeenCalled()
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+
     it('has correct command name', () => {
         expect(clearCommand.data.name).toBe('clear')
     })

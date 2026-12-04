@@ -117,6 +117,21 @@ describe('pause command', () => {
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })
 
+    it('refuses a member without the DJ role', async () => {
+        requireDJRoleMock.mockResolvedValueOnce(false)
+        const queue = createQueue(false)
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await pauseCommand.execute({
+            client: {} as any,
+            interaction: makeInteraction(),
+        } as any)
+
+        expect(queue.node.pause).not.toHaveBeenCalled()
+        expect(queue.node.resume).not.toHaveBeenCalled()
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+
     it('pauses music when currently playing', async () => {
         const queue = createQueue(false)
         resolveGuildQueueMock.mockReturnValue({ queue })
