@@ -11,6 +11,7 @@ import * as queue from './queueHandlers'
 import * as settings from './settingsHandlers'
 import { handleTrackVote } from './tasteHandlers'
 import { createGuildWarnThrottle } from '../../utils/misc/guildWarnThrottle'
+import { DJ_ONLY_ERROR, mayControlMusic } from './djGate'
 
 // #2160: the periodic publish tick runs every 30s, so cap its failure warn to
 // once per minute per guild instead of every tick.
@@ -53,6 +54,15 @@ async function handleCommand(
                 guildId: cmd.guildId,
                 success: false,
                 error: `Unknown command: ${cmd.type}`,
+                timestamp: Date.now(),
+            }
+        }
+        if (!(await mayControlMusic(client, cmd))) {
+            return {
+                id: cmd.id,
+                guildId: cmd.guildId,
+                success: false,
+                error: DJ_ONLY_ERROR,
                 timestamp: Date.now(),
             }
         }

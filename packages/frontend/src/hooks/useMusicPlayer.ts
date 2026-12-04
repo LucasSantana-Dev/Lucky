@@ -8,6 +8,8 @@ import {
 import { api } from '@/services/api'
 import { useMusicCommands, type MusicActionKey } from './useMusicCommands'
 import type { MusicCommandResult, QueueState } from '@/types'
+import i18n from '@/lib/i18n'
+import { DJ_ONLY_ERROR } from '@lucky/shared/constants'
 
 export type { MusicActionKey }
 
@@ -307,7 +309,14 @@ export function useMusicPlayer(guildId: string | undefined) {
 
                 const base =
                     err instanceof Error ? err.message : 'Command failed'
-                const commandError = actionKey ? `${actionKey}: ${base}` : base
+                // The bot refuses with this code when a DJ role is set and
+                // the user does not have it; say so in the user's language.
+                const commandError =
+                    base === DJ_ONLY_ERROR
+                        ? i18n.t('ui.music.djOnly')
+                        : actionKey
+                          ? `${actionKey}: ${base}`
+                          : base
 
                 if (optimistic) {
                     try {

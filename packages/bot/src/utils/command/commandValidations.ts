@@ -459,8 +459,8 @@ function memberHasRole(member: GuildMember, roleId: string): boolean {
 /**
  * Whether a member may drive the music when the server has a DJ role: no DJ
  * role configured, Manage Server, or the role itself. Used by slash
- * commands and player buttons through interactionMayControlMusic, so the DJ
- * role means the same thing in both.
+ * commands and player buttons (through interactionMayControlMusic) and by
+ * the dashboard (webMusic/djGate), so the DJ role means the same everywhere.
  */
 export async function memberMayControlMusic(
     member: GuildMember | null | undefined,

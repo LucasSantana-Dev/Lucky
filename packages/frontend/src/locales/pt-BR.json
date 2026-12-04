@@ -1410,7 +1410,13 @@
             "mute": "Silenciar",
             "previous": "Anterior",
             "skip": "Pular",
-            "repeatModeLabel": "Modo de repetição: {{mode}}"
+            "repeatModeLabel": "Modo de repetição: {{mode}}",
+            "playNext": "Tocar {{title}} a seguir",
+            "moveUp": "Subir {{title}} uma posição",
+            "addedBy": "Pedida por {{name}}",
+            "confirmClear": "Limpar tudo?",
+            "confirmClearLabel": "Clique de novo para limpar a fila inteira",
+            "djOnly": "Neste servidor, só o cargo de DJ e quem gerencia o servidor controlam a música."
         },
         "genres": {
             "loadFailed": "Não foi possível carregar os gêneros do autoplay",

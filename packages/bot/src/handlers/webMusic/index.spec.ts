@@ -34,6 +34,10 @@ jest.mock('./mappers', () => ({
 jest.mock('./commandHandlers', () => ({}))
 jest.mock('./queueHandlers', () => ({}))
 jest.mock('./settingsHandlers', () => ({}))
+jest.mock('./djGate', () => ({
+    DJ_ONLY_ERROR: 'dj_only',
+    mayControlMusic: async () => true,
+}))
 
 import { setupWebMusicHandler } from './index'
 
