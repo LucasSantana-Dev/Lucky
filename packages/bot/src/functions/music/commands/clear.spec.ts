@@ -111,7 +111,9 @@ describe('clear command', () => {
             interaction: makeInteraction(),
         } as any)
 
-        expect(requireDJRoleMock).toHaveBeenCalled()
+        expect(requireDJRoleMock).toHaveBeenCalledWith(
+            expect.objectContaining({ guildId: 'guild-1' }),
+        )
         expect(queue.clear).not.toHaveBeenCalled()
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })

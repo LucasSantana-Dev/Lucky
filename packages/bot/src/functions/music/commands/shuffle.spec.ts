@@ -123,7 +123,9 @@ describe('shuffle command', () => {
             interaction: createInteraction('random') as any,
         })
 
-        expect(requireDJRoleMock).toHaveBeenCalled()
+        expect(requireDJRoleMock).toHaveBeenCalledWith(
+            expect.objectContaining({ guildId: 'guild-1' }),
+        )
         expect(requireQueue).not.toHaveBeenCalled()
         expect(queue.tracks.shuffle).not.toHaveBeenCalled()
         expect(interactionReply).not.toHaveBeenCalled()
