@@ -935,6 +935,7 @@ describe('eventHandler', () => {
                 isChatInputCommand: () => false,
                 isButton: () => true,
                 customId,
+                message: { id: 'reply-message' },
             } as unknown as Interaction
         }
 
@@ -1030,6 +1031,7 @@ describe('eventHandler', () => {
         const button = (customId: string) => ({
             isButton: () => true,
             customId,
+            message: { id: 'reply-message' },
         })
 
         beforeEach(() => {
@@ -1161,6 +1163,7 @@ describe('eventHandler', () => {
             await dispatch({
                 isStringSelectMenu: () => true,
                 customId: 'help_category_select_id',
+                message: { id: 'reply-message' },
             })
             expect(handleHelpCategorySelectMock).toHaveBeenCalledTimes(1)
             expect(recordCommandEventMock.mock.calls[0]?.[0]).toMatchObject({
