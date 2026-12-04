@@ -46,6 +46,10 @@ import {
 } from './onboardingStation'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { buildOnboardingEmbed } from './onboardingEmbed'
+import {
+    handleIdeaVoteButton,
+    IDEA_VOTE_BUTTON_PREFIX,
+} from '../services/ideaVote/ideaVote'
 import { findOnboardingChannel } from './onboardingChannel'
 import { setupPendingPlayOnVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
 import { handlePortraitShareButton } from '../functions/music/portraitShareButton'
@@ -546,6 +550,7 @@ function buttonFamily(id: string): string | null {
     if (id.startsWith(TASTE_ARTIST_BUTTON_PREFIX)) {
         return 'taste_artist_button'
     }
+    if (id.startsWith(IDEA_VOTE_BUTTON_PREFIX)) return 'idea_vote_button'
     // Handled by that command's own collector, which is not an event here.
     if (id.startsWith(VAGA_BUTTON_PREFIX) || id.startsWith('batch_'))
         return null
@@ -656,6 +661,11 @@ async function routeButtonInteraction(
     // "More of / Less of {artist}" on the 👍/👎 reply. Works with no queue.
     if (id.startsWith(TASTE_ARTIST_BUTTON_PREFIX)) {
         await handleTasteArtistButton(interaction)
+        return
+    }
+    // "💡 {idea}" on the weekly recap: a vote for a support server idea.
+    if (id.startsWith(IDEA_VOTE_BUTTON_PREFIX)) {
+        await handleIdeaVoteButton(interaction)
         return
     }
     // `/vaga` preview buttons are handled by that command's own

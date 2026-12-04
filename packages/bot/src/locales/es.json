@@ -4,7 +4,8 @@
             "openDashboard": "Abrir el panel",
             "addLucky": "Añadir Lucky a tu servidor",
             "vote": "Votar en top.gg",
-            "followUpdates": "Seguir novedades"
+            "followUpdates": "Seguir novedades",
+            "ideasHelp": "Ideas y ayuda"
         },
         "errors": {
             "menuNotYours": "Este menú no es tuyo. Ejecuta el comando tú mismo para explorar las categorías.",
@@ -296,7 +297,9 @@
                 "teamTitle": "Cola compartida",
                 "teamLine_one": "Nadie dominó la cola: {{count}} persona pidió canciones.",
                 "teamLine_other": "Nadie dominó la cola: {{count}} personas pidieron canciones."
-            }
+            },
+            "ideasName": "💡 ¿Qué sigue en Lucky?",
+            "ideasValue": "Vota abajo por la idea que más quieres. Cuentan los votos de todos los servidores. Más ideas, o una tuya: [comunidad]({{url}})"
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 activado. Me quedaré en el canal de voz cuando la cola termine o todos se vayan, y pausaré mientras el canal esté vacío.",
@@ -722,5 +725,12 @@
         "threadOpened": "¡Recibido! Abrimos un hilo para tu solicitud: {{url}}. Te responderemos allí.",
         "received": "¡Recibido! El equipo recibió tu solicitud y te responderá por aquí.",
         "failed": "Algo salió mal al enviar tu solicitud. Inténtalo de nuevo en un momento."
+    },
+    "ideas": {
+        "voted": "Voto contado para **{{idea}}**. Votos hasta ahora: {{count}}. ¿Quieres hablar de ella o sugerir la tuya? [Únete a la comunidad]({{url}})",
+        "alreadyVoted": "Ya votaste por **{{idea}}**. Votos hasta ahora: {{count}}. [Habla de ella en la comunidad]({{url}})",
+        "gone": "Esa idea ya no está abierta. Mira las novedades en la [comunidad]({{url}}).",
+        "failed": "No pudimos contar tu voto ahora. Inténtalo de nuevo en un momento.",
+        "counter": "Votos de servidores que usan Lucky: {{count}}"
     }
 }

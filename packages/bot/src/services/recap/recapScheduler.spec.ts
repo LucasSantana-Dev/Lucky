@@ -27,6 +27,7 @@ const claimRecapYearMock = jest.fn()
 const releaseRecapYearMock = jest.fn()
 const scheduledRecapSendMock = jest.fn()
 const renderMonthCardMock = jest.fn()
+const loadRecapIdeasMock = jest.fn(async (): Promise<unknown[]> => [])
 
 jest.mock('../feedbackService', () => ({
     buildFeedbackReportCustomId: (name: string) => `feedback_report:${name}:`,
@@ -85,6 +86,11 @@ jest.mock('../../utils/monitoring/prometheus', () => ({
 jest.mock('../../i18n/translatorForInteraction', () => ({
     translatorForInteraction: async () => (key: string) => key,
     languageForInteraction: async () => 'pt-BR',
+}))
+
+jest.mock('../ideaVote/ideaVote', () => ({
+    ...jest.requireActual('../ideaVote/ideaVote'),
+    loadRecapIdeas: () => loadRecapIdeasMock(),
 }))
 
 jest.mock('./recapMonth', () => ({
@@ -656,6 +662,48 @@ describe('RecapScheduler (#2678)', () => {
             }),
             expect.objectContaining({ label: 'general.links.vote' }),
         ])
+    })
+
+    it('adds the open ideas as vote buttons and a line on the embed', async () => {
+        getWeeklyRecapMock.mockResolvedValue(recap(12))
+        loadRecapIdeasMock.mockResolvedValueOnce([
+            { id: '111', name: 'Lyrics in the player' },
+            { id: '222', name: 'Radio by genre' },
+        ])
+        const { client, send } = makeClient('text')
+
+        await runTick(client)
+
+        const payload = send.mock.calls[0][0]
+        expect(payload.components).toHaveLength(2)
+        expect(payload.components[1].toJSON().components).toEqual([
+            expect.objectContaining({
+                custom_id: 'idea_vote:111',
+                label: 'Lyrics in the player',
+            }),
+            expect.objectContaining({
+                custom_id: 'idea_vote:222',
+                label: 'Radio by genre',
+            }),
+        ])
+        const fields = payload.embeds[0].toJSON().fields ?? []
+        expect(fields.map((f: { name: string }) => f.name)).toContain(
+            'music.recap.ideasName',
+        )
+    })
+
+    it('posts only the usual row when there are no open ideas', async () => {
+        getWeeklyRecapMock.mockResolvedValue(recap(12))
+        const { client, send } = makeClient('text')
+
+        await runTick(client)
+
+        const payload = send.mock.calls[0][0]
+        expect(payload.components).toHaveLength(1)
+        const fields = payload.embeds[0].toJSON().fields ?? []
+        expect(fields.map((f: { name: string }) => f.name)).not.toContain(
+            'music.recap.ideasName',
+        )
     })
 
     it('claims a quiet week without posting, so it is not re-read hourly', async () => {

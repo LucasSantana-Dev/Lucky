@@ -159,6 +159,21 @@ model InviteClick {
   @@map("invite_clicks")
 }
 
+/// One vote for an idea in the support server's ideas forum, cast from the
+/// weekly recap in any server. `ideaId` is the forum post (thread) id.
+model IdeaVote {
+  id            String   @id @default(cuid())
+  ideaId        String
+  discordUserId String
+  /// The guild where the vote was cast; null if Discord did not say.
+  guildId       String?
+  createdAt     DateTime @default(now())
+
+  @@unique([ideaId, discordUserId])
+  @@index([ideaId])
+  @@map("idea_votes")
+}
+
 /// Activation funnel events (onboarding delivery, station clicks, recap
 /// auto-enable). Append-only, no relation to Guild: rows must survive a guild
 /// removal so the funnel keeps counting guilds that left.
