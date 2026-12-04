@@ -72,6 +72,8 @@ export async function claimVoteAsk(
             )
         }
     } catch (error) {
+        // Nothing was asked: a transient failure must not use up the week.
+        askedAt.delete(userId)
         warnLog({
             message: 'vote ask: claim failed, not asking',
             data: { error: String(error) },

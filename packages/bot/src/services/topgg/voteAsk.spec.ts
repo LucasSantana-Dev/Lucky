@@ -123,6 +123,9 @@ describe('claimVoteAsk', () => {
 
         expect(await claimVoteAsk('u1', NOW)).toBe(false)
         expect(warnLogMock).toHaveBeenCalled()
+        // The failure did not use up the week.
+        prisma.topggVote.findUnique.mockResolvedValue(null)
+        expect(await claimVoteAsk('u1', NOW + 1)).toBe(true)
     })
 })
 
