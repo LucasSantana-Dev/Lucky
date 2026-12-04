@@ -128,6 +128,26 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
         pt: '🎛️ Traz os controles de música para este canal',
         es: '🎛️ Trae los controles de música a este canal',
     },
+    djrole: {
+        pt: '🎧 Escolha quem controla a música: um cargo de DJ.',
+        es: '🎧 Elige quién controla la música: un rol de DJ.',
+    },
+    'djrole.set': {
+        pt: 'Só este cargo (e quem gerencia o servidor) controla a música',
+        es: 'Solo este rol (y quien administra el servidor) controla la música',
+    },
+    'djrole.set.role': {
+        pt: 'O cargo de DJ',
+        es: 'El rol de DJ',
+    },
+    'djrole.clear': {
+        pt: 'Todo mundo no canal de voz volta a controlar a música',
+        es: 'Todos en el canal de voz vuelven a controlar la música',
+    },
+    'djrole.show': {
+        pt: 'Mostra o cargo de DJ atual',
+        es: 'Muestra el rol de DJ actual',
+    },
     effects: {
         pt: '🎵 Efeitos de áudio e transição suave entre faixas',
         es: '🎵 Efectos de audio y transición suave entre canciones',
@@ -215,6 +235,18 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
     'lyrics.song': {
         pt: 'Nome da música, ou "Artista - Título" para achar melhor (opcional)',
         es: 'Nombre de la canción, o "Artista - Título" para mejores resultados (opcional)',
+    },
+    move: {
+        pt: '🔀 Muda uma música de posição na fila.',
+        es: '🔀 Cambia una canción de posición en la cola.',
+    },
+    'move.from': {
+        pt: 'Posição atual (1 = a próxima)',
+        es: 'Posición actual (1 = la siguiente)',
+    },
+    'move.to': {
+        pt: 'Nova posição (1 = a próxima)',
+        es: 'Nueva posición (1 = la siguiente)',
     },
     nowplaying: {
         pt: '🎵 Mostra o que está tocando agora',
@@ -379,6 +411,10 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
     stop: {
         pt: '⏹️ Para a reprodução e limpa a fila.',
         es: '⏹️ Detiene la reproducción y vacía la cola.',
+    },
+    voteskip: {
+        pt: '🗳️ Vota para pular a música atual',
+        es: '🗳️ Vota para saltar la canción actual',
     },
     volume: {
         pt: '🔊 Define ou mostra o volume.',

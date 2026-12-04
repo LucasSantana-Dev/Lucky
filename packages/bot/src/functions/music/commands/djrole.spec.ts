@@ -12,6 +12,14 @@ const createEmbedMock = jest.fn((opts: Record<string, unknown>) => opts)
 const setGuildSettingsMock = jest.fn()
 const getGuildSettingsMock = jest.fn()
 
+jest.mock('../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(async () =>
+        jest
+            .requireActual<typeof import('../../../i18n')>('../../../i18n')
+            .translatorFor('en'),
+    ),
+}))
+
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireGuild: (...args: unknown[]) => requireGuildMock(...args),
 }))
@@ -82,7 +90,7 @@ describe('djrole command', () => {
                 djRoleId: 'role-1',
             })
             expect(createSuccessEmbedMock).toHaveBeenCalledWith(
-                '🎧 DJ Role Set',
+                '🎧 DJ role set',
                 expect.stringContaining('role-1'),
             )
         })
@@ -93,7 +101,7 @@ describe('djrole command', () => {
             await djroleCommand.execute({ client: {}, interaction } as any)
             expect(createErrorEmbedMock).toHaveBeenCalledWith(
                 'Error',
-                expect.any(String),
+                expect.stringContaining("Couldn't"),
             )
         })
     })
@@ -106,7 +114,7 @@ describe('djrole command', () => {
                 djRoleId: null,
             })
             expect(createSuccessEmbedMock).toHaveBeenCalledWith(
-                '🎧 DJ Role Cleared',
+                '🎧 DJ role removed',
                 expect.any(String),
             )
         })
@@ -117,7 +125,7 @@ describe('djrole command', () => {
             await djroleCommand.execute({ client: {}, interaction } as any)
             expect(createErrorEmbedMock).toHaveBeenCalledWith(
                 'Error',
-                expect.any(String),
+                expect.stringContaining("Couldn't"),
             )
         })
     })
@@ -140,7 +148,7 @@ describe('djrole command', () => {
             await djroleCommand.execute({ client: {}, interaction } as any)
             expect(createEmbedMock).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    description: expect.stringContaining('open to everyone'),
+                    description: expect.stringContaining('/djrole set'),
                 }),
             )
         })

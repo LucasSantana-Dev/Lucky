@@ -11,16 +11,19 @@ import { requireGuild } from '../../../utils/command/commandValidations'
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import { assertDefined } from '@lucky/shared/utils/guards'
 import { MessageFlags, PermissionFlagsBits } from 'discord.js'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 export default new Command({
     data: new SlashCommandBuilder()
         .setName('djrole')
-        .setDescription('🎧 Configure the DJ role for music command access.')
+        .setDescription('🎧 Choose who controls the music: a DJ role.')
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
         .addSubcommand((sub) =>
             sub
                 .setName('set')
-                .setDescription('Restrict music commands to a specific role')
+                .setDescription(
+                    'Only this role (and server managers) control the music',
+                )
                 .addRoleOption((opt) =>
                     opt
                         .setName('role')
@@ -31,12 +34,12 @@ export default new Command({
         .addSubcommand((sub) =>
             sub
                 .setName('clear')
-                .setDescription('Remove the DJ role restriction'),
+                .setDescription(
+                    'Let everyone in voice control the music again',
+                ),
         )
         .addSubcommand((sub) =>
-            sub
-                .setName('show')
-                .setDescription('Show the current DJ role setting'),
+            sub.setName('show').setDescription('Show the current DJ role'),
         ),
     category: 'music',
     execute: async ({ interaction }: CommandExecuteParams) => {
@@ -48,6 +51,7 @@ export default new Command({
         const sub = interaction.options.getSubcommand()
 
         await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+        const t = await translatorForInteraction(interaction)
 
         if (sub === 'set') {
             const role = interaction.options.getRole('role', true)
@@ -63,8 +67,8 @@ export default new Command({
                     content: {
                         embeds: [
                             createErrorEmbed(
-                                'Error',
-                                'Failed to save DJ role. Please try again.',
+                                t('music.common.error'),
+                                t('music.commands.djrole.setFailed'),
                             ),
                         ],
                     },
@@ -76,8 +80,10 @@ export default new Command({
                 content: {
                     embeds: [
                         createSuccessEmbed(
-                            '🎧 DJ Role Set',
-                            `Music commands are now restricted to members with <@&${role.id}>.`,
+                            t('music.commands.djrole.setTitle'),
+                            t('music.commands.djrole.set', {
+                                role: `<@&${role.id}>`,
+                            }),
                         ),
                     ],
                 },
@@ -96,8 +102,8 @@ export default new Command({
                     content: {
                         embeds: [
                             createErrorEmbed(
-                                'Error',
-                                'Failed to clear DJ role. Please try again.',
+                                t('music.common.error'),
+                                t('music.commands.djrole.clearFailed'),
                             ),
                         ],
                     },
@@ -109,8 +115,8 @@ export default new Command({
                 content: {
                     embeds: [
                         createSuccessEmbed(
-                            '🎧 DJ Role Cleared',
-                            'Music commands are now accessible to everyone.',
+                            t('music.commands.djrole.clearTitle'),
+                            t('music.commands.djrole.clear'),
                         ),
                     ],
                 },
@@ -124,10 +130,12 @@ export default new Command({
                 content: {
                     embeds: [
                         createEmbed({
-                            title: '🎧 DJ Role',
+                            title: t('music.commands.djrole.showTitle'),
                             description: djRoleId
-                                ? `Current DJ role: <@&${djRoleId}>`
-                                : 'No DJ role configured — music commands are open to everyone.',
+                                ? t('music.commands.djrole.showSet', {
+                                      role: `<@&${djRoleId}>`,
+                                  })
+                                : t('music.commands.djrole.showNone'),
                             timestamp: true,
                         }),
                     ],

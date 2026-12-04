@@ -5,6 +5,7 @@ import type { CommandExecuteParams } from '../../../types/CommandData'
 import {
     requireQueue,
     requireSameVoiceChannel,
+    requireDJRole,
 } from '../../../utils/command/commandValidations'
 import {
     captureAutoplayTrack,
@@ -23,6 +24,11 @@ export default new Command({
     execute: async ({ client, interaction }: CommandExecuteParams) => {
         const { queue } = resolveGuildQueue(client, interaction.guildId ?? '')
         if (!(await requireSameVoiceChannel(queue, interaction))) return
+        if (
+            interaction.guildId &&
+            !(await requireDJRole(interaction, interaction.guildId))
+        )
+            return
 
         if (!(await requireQueue(queue, interaction))) return
 

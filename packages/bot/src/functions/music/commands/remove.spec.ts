@@ -22,7 +22,10 @@ jest.mock('../../../i18n/translatorForInteraction', () => ({
             .translatorFor('en'),
     ),
 }))
+const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
+
 jest.mock('../../../utils/command/commandValidations', () => ({
+    requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
     requireGuild: (...args: unknown[]) => requireGuildMock(...args),
     requireVoiceChannel: (...args: unknown[]) =>
         requireVoiceChannelMock(...args),
@@ -105,6 +108,24 @@ describe('remove command', () => {
             interaction: makeInteraction(1),
         } as any)
 
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+
+    it('refuses a member without the DJ role before touching the queue', async () => {
+        requireDJRoleMock.mockResolvedValueOnce(false)
+        const queue = createQueue()
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await removeCommand.execute({
+            client: {} as any,
+            interaction: makeInteraction(1),
+        } as any)
+
+        expect(requireDJRoleMock).toHaveBeenCalledWith(
+            expect.anything(),
+            'guild-1',
+        )
+        expect(queue.tracks.remove).not.toHaveBeenCalled()
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })
 

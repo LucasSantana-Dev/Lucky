@@ -24,6 +24,8 @@ import { translatorFor } from '../i18n'
 import {
     voiceChannelRefusal,
     voiceChannelRefusalEmbed,
+    djOnlyEmbed,
+    interactionMayControlMusic,
 } from '../utils/command/commandValidations'
 import { shuffleQueue } from '../services/musicManagement/queueManipulation'
 import type { GuildQueue } from 'discord-player'
@@ -52,6 +54,22 @@ import {
 } from '../utils/general/expiredInteraction'
 
 type NonNullQueue = GuildQueue
+
+/**
+ * Buttons that change what plays. With a DJ role set, only the role and
+ * server managers press them, the same as the slash commands; the queue view,
+ * its pages and 👍/👎 stay open to every listener.
+ */
+const DJ_BUTTONS: ReadonlySet<string> = new Set([
+    MUSIC_BUTTON_IDS.PREVIOUS,
+    MUSIC_BUTTON_IDS.PAUSE_RESUME,
+    MUSIC_BUTTON_IDS.SKIP,
+    MUSIC_BUTTON_IDS.SHUFFLE,
+    MUSIC_BUTTON_IDS.LOOP,
+    MUSIC_BUTTON_IDS.STOP,
+    MUSIC_BUTTON_IDS.CLEAR_QUEUE,
+    MUSIC_BUTTON_IDS.CLEAR_AUTOPLAY,
+])
 
 export async function handleMusicButtonInteraction(
     interaction: ButtonInteraction,
@@ -103,6 +121,21 @@ export async function handleMusicButtonInteraction(
                         t('music.errors.nothingPlaying'),
                     ),
                 ],
+                ephemeral: true,
+            })
+            return
+        }
+
+        if (
+            DJ_BUTTONS.has(interaction.customId) &&
+            !(await interactionMayControlMusic(
+                interaction,
+                interaction.guildId ?? '',
+            ))
+        ) {
+            const t = await translatorForInteraction(interaction)
+            await interaction.followUp({
+                embeds: [djOnlyEmbed(t)],
                 ephemeral: true,
             })
             return

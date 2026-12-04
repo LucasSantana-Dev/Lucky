@@ -7,6 +7,7 @@ import type { CommandExecuteParams } from '../../../types/CommandData'
 import {
     requireQueue,
     requireSameVoiceChannel,
+    requireDJRole,
 } from '../../../utils/command/commandValidations'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { scheduleNowPlayingRefresh } from '../../../handlers/player/nowPlayingDisplay'
@@ -44,6 +45,11 @@ export default new Command({
     execute: async ({ client, interaction }: CommandExecuteParams) => {
         const { queue } = resolveGuildQueue(client, interaction.guildId ?? '')
         if (!(await requireSameVoiceChannel(queue, interaction))) return
+        if (
+            interaction.guildId &&
+            !(await requireDJRole(interaction, interaction.guildId))
+        )
+            return
         const mode = interaction.options.getString('mode', true)
 
         if (!(await requireQueue(queue, interaction))) return

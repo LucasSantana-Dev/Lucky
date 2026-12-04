@@ -456,35 +456,60 @@ function memberHasRole(member: GuildMember, roleId: string): boolean {
     return Array.isArray(roles) && roles.includes(roleId)
 }
 
+/**
+ * Whether a member may drive the music when the server has a DJ role: no DJ
+ * role configured, Manage Server, or the role itself. Shared by slash
+ * commands, the player buttons and the web dashboard, so the DJ role means
+ * the same thing everywhere.
+ */
+export async function memberMayControlMusic(
+    member: GuildMember | null | undefined,
+    guildId: string,
+    canManage: boolean,
+): Promise<boolean> {
+    if (canManage) return true
+    const settings = await guildSettingsService.getGuildSettings(guildId)
+    if (!settings?.djRoleId) return true
+    if (!member) return false
+    return memberHasRole(member, settings.djRoleId)
+}
+
+/** Whether the member of a slash command or button may drive the music. */
+export function interactionMayControlMusic(
+    interaction: {
+        member: unknown
+        memberPermissions?: Readonly<PermissionsBitField> | null
+    },
+    guildId: string,
+): Promise<boolean> {
+    return memberMayControlMusic(
+        interaction.member as GuildMember | null,
+        guildId,
+        canManageGuild(interaction),
+    )
+}
+
+/** The "DJ only" refusal, pointing everyone else to /voteskip. */
+export function djOnlyEmbed(t: TFunction): EmbedBuilder {
+    return createErrorEmbed(t('music.dj.onlyTitle'), t('music.dj.only'))
+}
+
 export async function requireDJRole(
     interaction: ChatInputCommandInteraction,
     guildId: string,
 ): Promise<boolean> {
-    const member = interaction.member as GuildMember | null
-    if (!member) return true
+    if (!interaction.member) return true
+    if (await interactionMayControlMusic(interaction, guildId)) return true
 
-    if (canManageGuild(interaction)) return true
-
-    const settings = await guildSettingsService.getGuildSettings(guildId)
-    if (!settings?.djRoleId) return true
-
-    const hasDJRole = memberHasRole(member, settings.djRoleId)
-
-    if (!hasDJRole) {
-        await interactionReply({
-            interaction,
-            content: {
-                embeds: [
-                    createErrorEmbed(
-                        'DJ Only',
-                        'This command is restricted to members with the DJ role.',
-                    ),
-                ],
-                ephemeral: true,
-            },
-        })
-    }
-    return hasDJRole
+    const t = await translatorForInteraction(interaction)
+    await interactionReply({
+        interaction,
+        content: {
+            embeds: [djOnlyEmbed(t)],
+            ephemeral: true,
+        },
+    })
+    return false
 }
 
 /**

@@ -10,6 +10,7 @@ import {
     requireQueue,
     requireCurrentTrack,
     requireVoiceChannel,
+    requireDJRole,
 } from '../../../utils/command/commandValidations'
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import type { GuildQueue } from 'discord-player'
@@ -58,6 +59,11 @@ export default new Command({
     execute: async ({ client, interaction }: CommandExecuteParams) => {
         if (!(await requireGuild(interaction))) return
         if (!(await requireVoiceChannel(interaction))) return
+        if (
+            interaction.guildId &&
+            !(await requireDJRole(interaction, interaction.guildId))
+        )
+            return
 
         const { queue } = resolveGuildQueue(client, interaction.guildId ?? '')
         if (!(await requireQueue(queue, interaction))) return

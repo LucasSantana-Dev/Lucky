@@ -23,6 +23,7 @@ import { guildSettingsService } from '@lucky/shared/services'
 import { debugLog } from '@lucky/shared/utils'
 import { assertDefined } from '@lucky/shared/utils/guards'
 import type { GuildMember } from 'discord.js'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 const DEFAULT_THRESHOLD = 50
 
@@ -48,6 +49,7 @@ export default new Command({
         if (!(await requireCurrentTrack(queue, interaction))) return
         if (!(await requireIsPlaying(queue, interaction))) return
 
+        const t = await translatorForInteraction(interaction)
         const voiceChannel = queue?.channel
         if (!voiceChannel) {
             await interactionReply({
@@ -55,8 +57,8 @@ export default new Command({
                 content: {
                     embeds: [
                         createErrorEmbed(
-                            'Error',
-                            'Bot is not in a voice channel.',
+                            t('music.common.error'),
+                            t('music.common.notInVoice'),
                         ),
                     ],
                     ephemeral: true,
@@ -78,8 +80,8 @@ export default new Command({
                 content: {
                     embeds: [
                         createErrorEmbed(
-                            'Error',
-                            'No eligible members in the voice channel.',
+                            t('music.common.error'),
+                            t('music.commands.voteskip.noListeners'),
                         ),
                     ],
                     ephemeral: true,
@@ -96,8 +98,8 @@ export default new Command({
                 content: {
                     embeds: [
                         createErrorEmbed(
-                            'Already voted',
-                            'You have already voted to skip this track.',
+                            t('music.commands.voteskip.alreadyVotedTitle'),
+                            t('music.commands.voteskip.alreadyVoted'),
                         ),
                     ],
                     ephemeral: true,
@@ -118,6 +120,8 @@ export default new Command({
             message: `Vote skip: ${voteCount}/${required} (${threshold}%) in guild ${guildId}`,
         })
 
+        const title = queue?.currentTrack?.title ?? ''
+
         if (voteCount >= required) {
             clearVotes(guildId)
             assertDefined(
@@ -129,8 +133,12 @@ export default new Command({
                 content: {
                     embeds: [
                         createSuccessEmbed(
-                            '⏭️ Vote skip passed',
-                            `${voteCount}/${eligibleCount} members voted — skipping current track.`,
+                            t('music.commands.voteskip.passedTitle'),
+                            t('music.commands.voteskip.passed', {
+                                votes: voteCount,
+                                listeners: eligibleCount,
+                                title,
+                            }),
                         ),
                     ],
                 },
@@ -143,8 +151,12 @@ export default new Command({
             content: {
                 embeds: [
                     createSuccessEmbed(
-                        '🗳️ Vote recorded',
-                        `${voteCount}/${required} votes needed (${threshold}% of ${eligibleCount} members). Vote to skip the current track!`,
+                        t('music.commands.voteskip.recordedTitle'),
+                        t('music.commands.voteskip.recorded', {
+                            votes: voteCount,
+                            required,
+                            title,
+                        }),
                     ),
                 ],
             },

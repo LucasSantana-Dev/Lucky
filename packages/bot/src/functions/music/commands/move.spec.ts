@@ -1,24 +1,25 @@
-import moveCommand from './move'
-
 const requireGuildMock = jest.fn()
 const requireQueueMock = jest.fn()
 const requireCurrentTrackMock = jest.fn()
+const requireDJRoleInGuildMock = jest.fn()
+const requireSameVoiceChannelMock = jest.fn()
 const interactionReplyMock = jest.fn()
-const createSuccessEmbedMock = jest.fn((title: string, desc?: string) => ({
-    title,
-    description: desc,
-}))
-const createErrorEmbedMock = jest.fn((title: string, desc?: string) => ({
-    title,
-    description: desc,
-}))
 const resolveGuildQueueMock = jest.fn()
+const moveTrackInQueueMock = jest.fn()
 
-const requireSameVoiceChannelMock = jest.fn(async (..._args: unknown[]) => true)
+jest.mock('../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(async () =>
+        jest
+            .requireActual<typeof import('../../../i18n')>('../../../i18n')
+            .translatorFor('en'),
+    ),
+}))
 
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),
+    requireDJRoleInGuild: (...args: unknown[]) =>
+        requireDJRoleInGuildMock(...args),
     requireGuild: (...args: unknown[]) => requireGuildMock(...args),
     requireQueue: (...args: unknown[]) => requireQueueMock(...args),
     requireCurrentTrack: (...args: unknown[]) =>
@@ -30,278 +31,147 @@ jest.mock('../../../utils/general/interactionReply', () => ({
 }))
 
 jest.mock('../../../utils/general/embeds', () => ({
-    createSuccessEmbed: (...args: Parameters<typeof createSuccessEmbedMock>) =>
-        createSuccessEmbedMock(...args),
-    createErrorEmbed: (...args: Parameters<typeof createErrorEmbedMock>) =>
-        createErrorEmbedMock(...args),
+    createSuccessEmbed: (title: string, description?: string) => ({
+        kind: 'success',
+        title,
+        description,
+    }),
+    createErrorEmbed: (title: string, description?: string) => ({
+        kind: 'error',
+        title,
+        description,
+    }),
 }))
 
 jest.mock('../../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
 }))
 
-function createInteraction(from: number, to: number, guildId = 'guild-1') {
+jest.mock('../../../services/musicManagement/queueEditOps', () => ({
+    moveTrackInQueue: (...args: unknown[]) => moveTrackInQueueMock(...args),
+}))
+
+import moveCommand from './move'
+
+function createInteraction(from: number, to: number) {
     return {
-        guildId,
+        guildId: 'guild-1',
         user: { id: 'user-1' },
         options: {
-            getInteger: jest.fn((name: string) => {
-                if (name === 'from') return from
-                if (name === 'to') return to
-            }),
+            getInteger: jest.fn((name: string) =>
+                name === 'from' ? from : to,
+            ),
         },
     } as any
 }
 
-function createTrack(position: number) {
-    return {
-        id: `track-${position}`,
-        title: `Song ${position}`,
-        author: `Artist ${position}`,
-        url: `https://example.com/track-${position}`,
-    }
+function createQueue(size = 5) {
+    return { guild: { id: 'guild-1' }, tracks: { size } } as any
 }
 
-function createQueue(trackCount = 10) {
-    const tracks = Array.from({ length: trackCount }, (_, i) =>
-        createTrack(i + 1),
-    )
-    return {
-        guild: { id: 'guild-1' },
-        tracks: {
-            size: trackCount,
-            toArray: jest.fn().mockReturnValue([...tracks]),
-            clear: jest.fn(),
-            add: jest.fn(),
-        },
-    } as any
+async function run(from: number, to: number, queue = createQueue()) {
+    resolveGuildQueueMock.mockReturnValue({ queue })
+    await moveCommand.execute({
+        client: {},
+        interaction: createInteraction(from, to),
+    } as any)
+    return queue
 }
 
-function createClient() {
-    return {
-        player: {
-            nodes: {
-                get: jest.fn(),
-            },
-        },
-    } as any
+function lastEmbed() {
+    const call = interactionReplyMock.mock.calls.at(-1)?.[0]
+    return call?.content.embeds[0]
 }
 
 describe('move command', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         requireGuildMock.mockResolvedValue(true)
+        requireSameVoiceChannelMock.mockResolvedValue(true)
+        requireDJRoleInGuildMock.mockResolvedValue(true)
         requireQueueMock.mockResolvedValue(true)
         requireCurrentTrackMock.mockResolvedValue(true)
+        moveTrackInQueueMock.mockResolvedValue({ title: 'Song 3' })
+    })
+
+    it('keeps 1-based positions in the picker', () => {
+        const json = moveCommand.data.toJSON() as {
+            options: { name: string; min_value?: number }[]
+        }
+        expect(json.options.map((o) => [o.name, o.min_value])).toEqual([
+            ['from', 1],
+            ['to', 1],
+        ])
+    })
+
+    it('moves with the shared queue op, 1 = next', async () => {
+        const queue = await run(3, 1)
+
+        expect(moveTrackInQueueMock).toHaveBeenCalledWith(queue, 2, 0)
+        expect(lastEmbed()).toEqual({
+            kind: 'success',
+            title: 'Song moved',
+            description: '**Song 3** is now at position 1.',
+        })
     })
 
     it('refuses a member outside the bot voice channel (#3266)', async () => {
         requireSameVoiceChannelMock.mockResolvedValueOnce(false)
-        const queue = createQueue(5)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-        const interaction = createInteraction(3, 1)
-
-        await moveCommand.execute({
-            client: createClient(),
-            interaction,
-        } as any)
-
-        expect(requireSameVoiceChannelMock).toHaveBeenCalledWith(
-            queue,
-            interaction,
-        )
-        expect(requireQueueMock).not.toHaveBeenCalled()
-        expect(queue.tracks.clear).not.toHaveBeenCalled()
+        await run(3, 1)
+        expect(requireDJRoleInGuildMock).not.toHaveBeenCalled()
+        expect(moveTrackInQueueMock).not.toHaveBeenCalled()
     })
 
-    it('moves track from position 3 to position 1', async () => {
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(3, 1)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).toHaveBeenCalled()
-        expect(queue.tracks.add).toHaveBeenCalled()
-        const addedTracks = (queue.tracks.add as jest.Mock).mock.calls[0][0]
-        expect(addedTracks[0].title).toBe('Song 3')
-        expect(addedTracks[1].title).toBe('Song 1')
-        expect(createSuccessEmbedMock).toHaveBeenCalledWith(
-            'Song moved',
-            expect.stringContaining('Song 3'),
-        )
-    })
-
-    it('moves track from last position to first position', async () => {
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(5, 1)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).toHaveBeenCalled()
-        const addedTracks = (queue.tracks.add as jest.Mock).mock.calls[0][0]
-        expect(addedTracks[0].title).toBe('Song 5')
-        expect(addedTracks[1].title).toBe('Song 1')
-    })
-
-    it('moves track from first position to last position', async () => {
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(1, 5)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).toHaveBeenCalled()
-        const addedTracks = (queue.tracks.add as jest.Mock).mock.calls[0][0]
-        expect(addedTracks[4].title).toBe('Song 1')
-    })
-
-    it('shows error when from position is out of range', async () => {
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(10, 1)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).not.toHaveBeenCalled()
-        expect(createErrorEmbedMock).toHaveBeenCalledWith(
-            'Error',
-            'Invalid position!',
-        )
-    })
-
-    it('shows error when to position is out of range', async () => {
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(1, 10)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).not.toHaveBeenCalled()
-        expect(createErrorEmbedMock).toHaveBeenCalledWith(
-            'Error',
-            'Invalid position!',
-        )
-    })
-
-    it('shows error when from position is negative', async () => {
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(-1, 1)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).not.toHaveBeenCalled()
-        expect(createErrorEmbedMock).toHaveBeenCalledWith(
-            'Error',
-            'Invalid position!',
-        )
-    })
-
-    it('shows error when queue is empty', async () => {
-        const queue = createQueue(0)
-        const client = createClient()
-        const interaction = createInteraction(1, 1)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).not.toHaveBeenCalled()
-        expect(createErrorEmbedMock).toHaveBeenCalledWith(
-            'Error',
-            'The queue is empty!',
-        )
-    })
-
-    it('returns early when guild validation fails', async () => {
-        requireGuildMock.mockResolvedValue(false)
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(2, 1)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).not.toHaveBeenCalled()
+    it('refuses a member without the DJ role', async () => {
+        requireDJRoleInGuildMock.mockResolvedValueOnce(false)
+        await run(3, 1)
+        expect(moveTrackInQueueMock).not.toHaveBeenCalled()
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })
 
-    it('returns early when queue validation fails', async () => {
-        requireQueueMock.mockResolvedValue(false)
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(2, 1)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).not.toHaveBeenCalled()
-        expect(interactionReplyMock).not.toHaveBeenCalled()
+    it.each([
+        [0, 1],
+        [6, 1],
+        [1, 6],
+    ])('names the valid range for %i -> %i', async (from, to) => {
+        await run(from, to)
+        expect(moveTrackInQueueMock).not.toHaveBeenCalled()
+        expect(lastEmbed().description).toBe(
+            'Pick positions from 1 to 5. `/queue` shows the numbers.',
+        )
     })
 
-    it('returns early when current track validation fails', async () => {
-        requireCurrentTrackMock.mockResolvedValue(false)
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(2, 1)
-        resolveGuildQueueMock.mockReturnValue({ queue })
-
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
-
-        expect(queue.tracks.clear).not.toHaveBeenCalled()
-        expect(interactionReplyMock).not.toHaveBeenCalled()
+    it('says so when the song is already there', async () => {
+        await run(2, 2)
+        expect(moveTrackInQueueMock).not.toHaveBeenCalled()
+        expect(lastEmbed().description).toBe(
+            'That song is already at position 2.',
+        )
     })
 
-    it('handles moving track within same position (no-op)', async () => {
-        const queue = createQueue(5)
-        const client = createClient()
-        const interaction = createInteraction(2, 2)
-        resolveGuildQueueMock.mockReturnValue({ queue })
+    it('says so when nothing is waiting', async () => {
+        await run(1, 1, createQueue(0))
+        expect(lastEmbed().description).toBe(
+            'There are no songs waiting in the queue to move.',
+        )
+    })
 
-        await moveCommand.execute({
-            client,
-            interaction,
-        } as any)
+    it('reports a failed move instead of a success', async () => {
+        moveTrackInQueueMock.mockResolvedValueOnce(null)
+        await run(3, 1)
+        expect(lastEmbed()).toMatchObject({ kind: 'error' })
+        expect(lastEmbed().description).toBe(
+            "Couldn't move that song. Try again.",
+        )
+    })
 
-        expect(queue.tracks.clear).toHaveBeenCalled()
-        const addedTracks = (queue.tracks.add as jest.Mock).mock.calls[0][0]
-        expect(addedTracks[1].title).toBe('Song 2')
+    it.each([
+        ['guild', requireGuildMock],
+        ['queue', requireQueueMock],
+        ['current track', requireCurrentTrackMock],
+    ])('stops when the %s check fails', async (_name, mock) => {
+        mock.mockResolvedValueOnce(false)
+        await run(3, 1)
+        expect(moveTrackInQueueMock).not.toHaveBeenCalled()
     })
 })

@@ -21,6 +21,14 @@ const hasVotedMock = jest.fn()
 
 const requireSameVoiceChannelMock = jest.fn(async (..._args: unknown[]) => true)
 
+jest.mock('../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: jest.fn(async () =>
+        jest
+            .requireActual<typeof import('../../../i18n')>('../../../i18n')
+            .translatorFor('en'),
+    ),
+}))
+
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),
@@ -83,6 +91,7 @@ function createQueue(memberCount = 3) {
         isPlaying: jest.fn().mockReturnValue(true),
         node: { skip: jest.fn() },
         channel: { members },
+        currentTrack: { title: 'Song A' },
     } as any
 }
 
@@ -144,7 +153,7 @@ describe('voteskip command', () => {
         await voteskipCommand.execute({ client: {}, interaction } as any)
         expect(createErrorEmbedMock).toHaveBeenCalledWith(
             'Error',
-            expect.stringContaining('eligible'),
+            'No one is listening in the voice channel.',
         )
     })
 
@@ -156,7 +165,7 @@ describe('voteskip command', () => {
         await voteskipCommand.execute({ client: {}, interaction } as any)
         expect(createErrorEmbedMock).toHaveBeenCalledWith(
             'Already voted',
-            expect.any(String),
+            'You already voted to skip this song.',
         )
         expect(addVoteMock).not.toHaveBeenCalled()
     })
@@ -184,7 +193,7 @@ describe('voteskip command', () => {
         expect(queue.node.skip).not.toHaveBeenCalled()
         expect(createSuccessEmbedMock).toHaveBeenCalledWith(
             '🗳️ Vote recorded',
-            expect.stringContaining('1/2 votes'),
+            '1/2 votes to skip **Song A**. Anyone listening can add theirs with `/voteskip`.',
         )
     })
 
@@ -197,8 +206,8 @@ describe('voteskip command', () => {
         expect(queue.node.skip).toHaveBeenCalled()
         expect(clearVotesMock).toHaveBeenCalledWith('guild-1')
         expect(createSuccessEmbedMock).toHaveBeenCalledWith(
-            '⏭️ Vote skip passed',
-            expect.any(String),
+            '⏭️ Vote passed',
+            '2 of 2 listeners voted. Skipping **Song A**.',
         )
     })
 
@@ -212,7 +221,7 @@ describe('voteskip command', () => {
         expect(queue.node.skip).toHaveBeenCalled()
         expect(clearVotesMock).toHaveBeenCalledWith('guild-1')
         expect(createSuccessEmbedMock).toHaveBeenCalledWith(
-            '⏭️ Vote skip passed',
+            '⏭️ Vote passed',
             expect.any(String),
         )
     })

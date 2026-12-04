@@ -24,7 +24,10 @@ jest.mock('../../../utils/general/embeds', () => ({
     })),
 }))
 
+const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
+
 jest.mock('../../../utils/command/commandValidations', () => ({
+    requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
     requireGuild: jest.fn(async () => true),
     requireQueue: jest.fn(async () => true),
     requireCurrentTrack: jest.fn(async () => true),
