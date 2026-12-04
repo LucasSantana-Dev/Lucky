@@ -36,6 +36,7 @@ import { setupMetricsRoute } from './metrics'
 import { setupStatsRoutes } from './stats'
 import { setupForumsRoutes } from './forums'
 import { setupInviteRoute } from './invite'
+import { setupCommunityRoute } from './community'
 import { setupAddRoute } from './add'
 import { setupSupportRoutes } from './support'
 import { setupSecurityRoutes } from './security'
@@ -129,6 +130,7 @@ export function setupRoutes(app: Express): void {
     // guessing. Keep it that way for any route added here; /metrics is the
     // one exception and is restricted at the network layer instead.
     setupInviteRoute(app)
+    setupCommunityRoute(app)
     setupAddRoute(app)
     setupHealthRoutes(app)
     setupMetricsRoute(app)

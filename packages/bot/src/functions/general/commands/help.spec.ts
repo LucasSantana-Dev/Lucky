@@ -39,7 +39,10 @@ jest.mock('../../../i18n/translatorForInteraction.js', () => ({
 import { errorLog } from '@lucky/shared/utils'
 import type { StringSelectMenuInteraction } from 'discord.js'
 import type { TFunction } from 'i18next'
-import { UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
+import {
+    SUPPORT_SERVER_INVITE_URL,
+    UPDATES_FOLLOW_URL,
+} from '@lucky/shared/constants'
 import helpCommand, {
     buildHelpLinkRow,
     handleHelpCategorySelect,
@@ -282,7 +285,7 @@ describe('/help', () => {
         expect(call.content.components?.length).toBe(2)
     })
 
-    test('link row offers a tracked invite, the top.gg vote and follow updates', () => {
+    test('link row offers a tracked invite, the top.gg vote, follow updates and ideas', () => {
         const t = ((key: string) => key) as unknown as TFunction
         const saved = process.env.WEBAPP_BACKEND_URL
         process.env.WEBAPP_BACKEND_URL = 'https://api.example.com'
@@ -303,8 +306,16 @@ describe('/help', () => {
                 url: UPDATES_FOLLOW_URL,
                 label: 'general.links.followUpdates',
             }),
+            expect.objectContaining({
+                url: 'https://api.example.com/community?utm_source=bot&utm_medium=help',
+                label: 'general.links.ideasHelp',
+            }),
         ])
-        expect(withoutBackend).toHaveLength(2)
+        expect(withoutBackend).toHaveLength(3)
+        // Without a backend the ideas button falls back to the raw invite.
+        expect(withoutBackend[2]).toEqual(
+            expect.objectContaining({ url: SUPPORT_SERVER_INVITE_URL }),
+        )
     })
 
     test('link row opens the web dashboard first when the site is configured', () => {

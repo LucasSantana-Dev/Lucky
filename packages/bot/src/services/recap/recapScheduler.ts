@@ -29,6 +29,12 @@ import { recapIdentity } from './recapIdentity'
 import { archiveRecapWeeks } from './recapArchive'
 import { sweepAchievements } from '../achievements/achievementSweep'
 import { buildRecapEmbed } from './recapEmbed'
+import {
+    buildIdeaVoteRow,
+    loadRecapIdeas,
+    recapIdeasField,
+    type RecapIdea,
+} from '../ideaVote/ideaVote'
 import { buildRecapOffRow } from '../../functions/music/recapOffButton'
 import type { RenderFailureReason } from './recapRenderClient'
 import {
@@ -122,8 +128,12 @@ function recapPost(
     weeklyEmbed: () => EmbedBuilder,
     card: Buffer | null,
     month: MonthPortrait | null,
+    ideas: RecapIdea[] = [],
 ) {
-    const components = [buildRecapOffRow(t, month ? 'month' : 'card')]
+    const ideaRow = buildIdeaVoteRow(ideas)
+    const components = ideaRow
+        ? [buildRecapOffRow(t, month ? 'month' : 'card'), ideaRow]
+        : [buildRecapOffRow(t, month ? 'month' : 'card')]
     const textOnly = () => ({
         embeds: [weeklyEmbed()],
         components,
@@ -689,11 +699,26 @@ export class RecapScheduler extends IntervalScheduler {
                 recap.plays,
             )
             const t = await translatorForInteraction({ guildId, guild })
+            const ideas = this.client ? await loadRecapIdeas(this.client) : []
             const { hasCards, withCards, textOnly } = recapPost(
                 t,
-                () => buildRecapEmbed(recap, t, previous, highlights),
+                () => {
+                    const embed = buildRecapEmbed(
+                        recap,
+                        t,
+                        previous,
+                        highlights,
+                    )
+                    return ideas.length > 0
+                        ? embed.addFields({
+                              ...recapIdeasField(t),
+                              inline: false,
+                          })
+                        : embed
+                },
                 card,
                 month,
+                ideas,
             )
             let monthSent = Boolean(month)
             try {

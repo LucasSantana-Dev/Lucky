@@ -21,6 +21,7 @@ import { EMBED_COLORS } from '../../../utils/general/embeds'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 import { isCommandAvailableInGuild } from '../../../config/hostedCommands'
 import { TOP_GG_VOTE_URL, UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
+import { communityUrl } from '../../../services/ideaVote/ideaVote'
 import type { TFunction } from 'i18next'
 import { buildTrackedInviteUrl } from '../../../utils/general/trackedInviteUrl'
 import { getFrontendOrigin } from '../../../utils/general/frontendOrigin'
@@ -315,6 +316,13 @@ export function buildHelpLinkRow(
             .setURL(UPDATES_FOLLOW_URL)
             .setLabel(t('general.links.followUpdates'))
             .setEmoji('📣')
+            .setStyle(ButtonStyle.Link),
+        // The support server's ideas forum and help desk, through the tracked
+        // /community route so clicks can be counted.
+        new ButtonBuilder()
+            .setURL(communityUrl('help'))
+            .setLabel(t('general.links.ideasHelp'))
+            .setEmoji('💡')
             .setStyle(ButtonStyle.Link),
     )
     return row

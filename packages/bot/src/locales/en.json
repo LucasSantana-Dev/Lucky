@@ -4,7 +4,8 @@
             "openDashboard": "Open the dashboard",
             "addLucky": "Add Lucky to your server",
             "vote": "Vote on top.gg",
-            "followUpdates": "Follow updates"
+            "followUpdates": "Follow updates",
+            "ideasHelp": "Ideas & help"
         },
         "errors": {
             "menuNotYours": "This menu isn't yours to use. Run the command yourself to browse categories.",
@@ -297,7 +298,9 @@
                 "teamTitle": "Shared queue",
                 "teamLine_one": "Nobody ruled the queue: {{count}} person requested songs.",
                 "teamLine_other": "Nobody ruled the queue: {{count}} people requested songs."
-            }
+            },
+            "ideasName": "💡 What should Lucky do next?",
+            "ideasValue": "Vote below for the idea you want most. Votes from every server count. More ideas, or one of your own: [community]({{url}})"
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",
@@ -723,5 +726,12 @@
         "threadOpened": "Got it! We opened a thread for your request: {{url}}. We'll answer you there.",
         "received": "Got it! The team received your request and will get back to you here.",
         "failed": "Something went wrong sending your request. Please try again in a moment."
+    },
+    "ideas": {
+        "voted": "Vote counted for **{{idea}}**. Votes so far: {{count}}. Want to talk about it or suggest your own? [Join the community]({{url}})",
+        "alreadyVoted": "You already voted for **{{idea}}**. Votes so far: {{count}}. [Talk about it in the community]({{url}})",
+        "gone": "That idea isn't open anymore. See what's new in the [community]({{url}}).",
+        "failed": "Couldn't count your vote right now. Try again in a moment.",
+        "counter": "Votes from servers using Lucky: {{count}}"
     }
 }
