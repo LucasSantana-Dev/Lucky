@@ -634,6 +634,34 @@
                 "spotifyField": "De tu Spotify",
                 "relinkTitle": "También tus playlists",
                 "relinkHint": "Vuelve a vincular Spotify en el panel para que el autoplay también siga tus playlists más recientes."
+            },
+            "move": {
+                "emptyQueue": "No hay canciones esperando en la cola para mover.",
+                "invalidPosition": "Elige posiciones del 1 al {{size}}. `/queue` muestra los números.",
+                "samePosition": "Esa canción ya está en la posición {{position}}.",
+                "failed": "No pude mover esa canción. Inténtalo de nuevo.",
+                "title": "Canción movida",
+                "description": "**{{title}}** ahora está en la posición {{position}}."
+            },
+            "voteskip": {
+                "noListeners": "Nadie está escuchando en el canal de voz.",
+                "alreadyVotedTitle": "Ya votaste",
+                "alreadyVoted": "Ya votaste para saltar esta canción.",
+                "passedTitle": "⏭️ Votación aprobada",
+                "passed": "{{votes}} de {{listeners}} oyentes votaron. Saltando **{{title}}**.",
+                "recordedTitle": "🗳️ Voto registrado",
+                "recorded": "{{votes}}/{{required}} votos para saltar **{{title}}**. Quien esté escuchando puede votar con `/voteskip`."
+            },
+            "djrole": {
+                "setTitle": "🎧 Rol de DJ configurado",
+                "set": "Ahora solo {{role}} y quienes administran el servidor pueden añadir, saltar, reordenar y quitar canciones o usar los botones del reproductor. El resto todavía ve la cola, da me gusta y vota con `/voteskip`.",
+                "setFailed": "No pude guardar el rol de DJ. Inténtalo de nuevo.",
+                "clearTitle": "🎧 Rol de DJ quitado",
+                "clear": "Todos en el canal de voz vuelven a controlar la música.",
+                "clearFailed": "No pude quitar el rol de DJ. Inténtalo de nuevo.",
+                "showTitle": "🎧 Rol de DJ",
+                "showSet": "Rol de DJ: {{role}}. Solo él y quienes administran el servidor controlan la música. El resto vota con `/voteskip`.",
+                "showNone": "Sin rol de DJ: todos en el canal de voz controlan la música. Elige uno con `/djrole set`."
             }
         },
         "buttons": {
@@ -707,6 +735,10 @@
         },
         "voteAsk": {
             "afterLike": "💛 ¿Te gusta? Un voto en top.gg ayuda a que Lucky llegue a más gente y siga gratis."
+        },
+        "dj": {
+            "onlyTitle": "Solo DJ",
+            "only": "Aquí solo el rol de DJ y quienes administran el servidor pueden hacer esto. Igual puedes votar para saltar con `/voteskip`."
         }
     },
     "helpDesk": {

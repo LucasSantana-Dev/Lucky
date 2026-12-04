@@ -25,7 +25,10 @@ jest.mock('../../../i18n/translatorForInteraction', () => ({
             .translatorFor('en'),
     ),
 }))
+const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
+
 jest.mock('../../../utils/command/commandValidations', () => ({
+    requireDJRoleHere: (...args: unknown[]) => requireDJRoleMock(...args),
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),
     requireGuild: (...args: unknown[]) => requireGuildMock(...args),
@@ -96,6 +99,23 @@ describe('clear command', () => {
         )
         expect(requireQueueMock).not.toHaveBeenCalled()
         expect(queue.clear).not.toHaveBeenCalled()
+    })
+
+    it('refuses a member without the DJ role', async () => {
+        requireDJRoleMock.mockResolvedValueOnce(false)
+        const queue = createQueue(5)
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await clearCommand.execute({
+            client: {} as any,
+            interaction: makeInteraction(),
+        } as any)
+
+        expect(requireDJRoleMock).toHaveBeenCalledWith(
+            expect.objectContaining({ guildId: 'guild-1' }),
+        )
+        expect(queue.clear).not.toHaveBeenCalled()
+        expect(interactionReplyMock).not.toHaveBeenCalled()
     })
 
     it('has correct command name', () => {

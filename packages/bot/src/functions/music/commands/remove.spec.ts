@@ -1,7 +1,7 @@
 import removeCommand from './remove'
 
 const requireGuildMock = jest.fn()
-const requireVoiceChannelMock = jest.fn()
+const requireSameVoiceChannelMock = jest.fn()
 const requireQueueMock = jest.fn()
 const requireCurrentTrackMock = jest.fn()
 const interactionReplyMock = jest.fn()
@@ -22,10 +22,13 @@ jest.mock('../../../i18n/translatorForInteraction', () => ({
             .translatorFor('en'),
     ),
 }))
+const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
+
 jest.mock('../../../utils/command/commandValidations', () => ({
+    requireDJRoleHere: (...args: unknown[]) => requireDJRoleMock(...args),
     requireGuild: (...args: unknown[]) => requireGuildMock(...args),
-    requireVoiceChannel: (...args: unknown[]) =>
-        requireVoiceChannelMock(...args),
+    requireSameVoiceChannel: (...args: unknown[]) =>
+        requireSameVoiceChannelMock(...args),
     requireQueue: (...args: unknown[]) => requireQueueMock(...args),
     requireCurrentTrack: (...args: unknown[]) =>
         requireCurrentTrackMock(...args),
@@ -75,7 +78,7 @@ describe('remove command', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         requireGuildMock.mockResolvedValue(true)
-        requireVoiceChannelMock.mockResolvedValue(true)
+        requireSameVoiceChannelMock.mockResolvedValue(true)
         requireQueueMock.mockResolvedValue(true)
         requireCurrentTrackMock.mockResolvedValue(true)
     })
@@ -97,7 +100,7 @@ describe('remove command', () => {
     })
 
     it('returns early when voice channel validation fails', async () => {
-        requireVoiceChannelMock.mockResolvedValue(false)
+        requireSameVoiceChannelMock.mockResolvedValue(false)
         resolveGuildQueueMock.mockReturnValue({ queue: createQueue() })
 
         await removeCommand.execute({
@@ -105,6 +108,23 @@ describe('remove command', () => {
             interaction: makeInteraction(1),
         } as any)
 
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+
+    it('refuses a member without the DJ role before touching the queue', async () => {
+        requireDJRoleMock.mockResolvedValueOnce(false)
+        const queue = createQueue()
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await removeCommand.execute({
+            client: {} as any,
+            interaction: makeInteraction(1),
+        } as any)
+
+        expect(requireDJRoleMock).toHaveBeenCalledWith(
+            expect.objectContaining({ guildId: 'guild-1' }),
+        )
+        expect(queue.tracks.remove).not.toHaveBeenCalled()
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })
 

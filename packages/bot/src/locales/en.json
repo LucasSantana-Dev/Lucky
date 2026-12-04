@@ -635,6 +635,34 @@
                 "spotifyField": "From your Spotify",
                 "relinkTitle": "Your playlists too",
                 "relinkHint": "Link Spotify again in the dashboard so autoplay also follows your latest playlists."
+            },
+            "move": {
+                "emptyQueue": "There are no songs waiting in the queue to move.",
+                "invalidPosition": "Pick positions from 1 to {{size}}. `/queue` shows the numbers.",
+                "samePosition": "That song is already at position {{position}}.",
+                "failed": "Couldn't move that song. Try again.",
+                "title": "Song moved",
+                "description": "**{{title}}** is now at position {{position}}."
+            },
+            "voteskip": {
+                "noListeners": "No one is listening in the voice channel.",
+                "alreadyVotedTitle": "Already voted",
+                "alreadyVoted": "You already voted to skip this song.",
+                "passedTitle": "⏭️ Vote passed",
+                "passed": "{{votes}} of {{listeners}} listeners voted. Skipping **{{title}}**.",
+                "recordedTitle": "🗳️ Vote recorded",
+                "recorded": "{{votes}}/{{required}} votes to skip **{{title}}**. Anyone listening can add theirs with `/voteskip`."
+            },
+            "djrole": {
+                "setTitle": "🎧 DJ role set",
+                "set": "Only {{role}} and server managers can now add, skip, reorder and remove songs or use the player buttons. Everyone else can still see the queue, like songs and vote with `/voteskip`.",
+                "setFailed": "Couldn't save the DJ role. Try again.",
+                "clearTitle": "🎧 DJ role removed",
+                "clear": "Everyone in the voice channel can control the music again.",
+                "clearFailed": "Couldn't remove the DJ role. Try again.",
+                "showTitle": "🎧 DJ role",
+                "showSet": "DJ role: {{role}}. Only it and server managers control the music. Everyone else can vote with `/voteskip`.",
+                "showNone": "No DJ role: everyone in the voice channel controls the music. Pick one with `/djrole set`."
             }
         },
         "buttons": {
@@ -708,6 +736,10 @@
         },
         "voteAsk": {
             "afterLike": "💛 Enjoying it? A vote on top.gg helps Lucky reach more people and stay free."
+        },
+        "dj": {
+            "onlyTitle": "DJ only",
+            "only": "Here only the DJ role and server managers can do this. You can still vote to skip with `/voteskip`."
         }
     },
     "helpDesk": {

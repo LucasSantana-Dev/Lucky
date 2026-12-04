@@ -11,16 +11,19 @@ import { requireGuild } from '../../../utils/command/commandValidations'
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import { assertDefined } from '@lucky/shared/utils/guards'
 import { MessageFlags, PermissionFlagsBits } from 'discord.js'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 export default new Command({
     data: new SlashCommandBuilder()
         .setName('djrole')
-        .setDescription('🎧 Configure the DJ role for music command access.')
+        .setDescription('🎧 Choose who controls the music: a DJ role.')
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
         .addSubcommand((sub) =>
             sub
                 .setName('set')
-                .setDescription('Restrict music commands to a specific role')
+                .setDescription(
+                    'Only this role (and server managers) control the music',
+                )
                 .addRoleOption((opt) =>
                     opt
                         .setName('role')
@@ -31,12 +34,12 @@ export default new Command({
         .addSubcommand((sub) =>
             sub
                 .setName('clear')
-                .setDescription('Remove the DJ role restriction'),
+                .setDescription(
+                    'Let everyone in voice control the music again',
+                ),
         )
         .addSubcommand((sub) =>
-            sub
-                .setName('show')
-                .setDescription('Show the current DJ role setting'),
+            sub.setName('show').setDescription('Show the current DJ role'),
         ),
     category: 'music',
     execute: async ({ interaction }: CommandExecuteParams) => {
@@ -48,91 +51,46 @@ export default new Command({
         const sub = interaction.options.getSubcommand()
 
         await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+        const t = await translatorForInteraction(interaction)
 
-        if (sub === 'set') {
-            const role = interaction.options.getRole('role', true)
-            const persisted = await guildSettingsService.setGuildSettings(
-                guildId,
-                {
-                    djRoleId: role.id,
-                },
-            )
-            if (!persisted) {
-                await interactionReply({
-                    interaction,
-                    content: {
-                        embeds: [
-                            createErrorEmbed(
-                                'Error',
-                                'Failed to save DJ role. Please try again.',
-                            ),
-                        ],
-                    },
-                })
-                return
-            }
-            await interactionReply({
-                interaction,
-                content: {
-                    embeds: [
-                        createSuccessEmbed(
-                            '🎧 DJ Role Set',
-                            `Music commands are now restricted to members with <@&${role.id}>.`,
-                        ),
-                    ],
-                },
-            })
-        } else if (sub === 'clear') {
+        const reply = (embed: ReturnType<typeof createEmbed>) =>
+            interactionReply({ interaction, content: { embeds: [embed] } })
+
+        if (sub === 'set' || sub === 'clear') {
+            const role =
+                sub === 'set' ? interaction.options.getRole('role', true) : null
             // null clears the column; undefined would be omitted and leave the old role.
             const persisted = await guildSettingsService.setGuildSettings(
                 guildId,
-                {
-                    djRoleId: null,
-                },
+                { djRoleId: role?.id ?? null },
             )
-            if (!persisted) {
-                await interactionReply({
-                    interaction,
-                    content: {
-                        embeds: [
-                            createErrorEmbed(
-                                'Error',
-                                'Failed to clear DJ role. Please try again.',
-                            ),
-                        ],
-                    },
-                })
-                return
-            }
-            await interactionReply({
-                interaction,
-                content: {
-                    embeds: [
-                        createSuccessEmbed(
-                            '🎧 DJ Role Cleared',
-                            'Music commands are now accessible to everyone.',
-                        ),
-                    ],
-                },
-            })
+            const key = `music.commands.djrole.${sub}`
+            await reply(
+                persisted
+                    ? createSuccessEmbed(
+                          t(`${key}Title`),
+                          t(key, { role: role ? `<@&${role.id}>` : '' }),
+                      )
+                    : createErrorEmbed(
+                          t('music.common.error'),
+                          t(`${key}Failed`),
+                      ),
+            )
         } else {
             const settings =
                 await guildSettingsService.getGuildSettings(guildId)
             const djRoleId = settings?.djRoleId
-            await interactionReply({
-                interaction,
-                content: {
-                    embeds: [
-                        createEmbed({
-                            title: '🎧 DJ Role',
-                            description: djRoleId
-                                ? `Current DJ role: <@&${djRoleId}>`
-                                : 'No DJ role configured — music commands are open to everyone.',
-                            timestamp: true,
-                        }),
-                    ],
-                },
-            })
+            await reply(
+                createEmbed({
+                    title: t('music.commands.djrole.showTitle'),
+                    description: djRoleId
+                        ? t('music.commands.djrole.showSet', {
+                              role: `<@&${djRoleId}>`,
+                          })
+                        : t('music.commands.djrole.showNone'),
+                    timestamp: true,
+                }),
+            )
         }
     },
 })

@@ -24,7 +24,10 @@ jest.mock('../../../utils/general/embeds', () => ({
     })),
 }))
 
+const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
+
 jest.mock('../../../utils/command/commandValidations', () => ({
+    requireDJRoleHere: (...args: unknown[]) => requireDJRoleMock(...args),
     requireGuild: jest.fn(async () => true),
     requireQueue: jest.fn(async () => true),
     requireCurrentTrack: jest.fn(async () => true),
@@ -108,6 +111,24 @@ describe('shuffle command', () => {
 
         expect(requireSameVoiceChannel).toHaveBeenCalledWith(queue, interaction)
         expect(requireQueue).not.toHaveBeenCalled()
+    })
+
+    it('stops for a member without the DJ role', async () => {
+        const queue = createQueue(3)
+        ;(resolveGuildQueue as jest.Mock).mockReturnValue({ queue })
+        requireDJRoleMock.mockResolvedValueOnce(false)
+
+        await execute({
+            client: {},
+            interaction: createInteraction('random') as any,
+        })
+
+        expect(requireDJRoleMock).toHaveBeenCalledWith(
+            expect.objectContaining({ guildId: 'guild-1' }),
+        )
+        expect(requireQueue).not.toHaveBeenCalled()
+        expect(queue.tracks.shuffle).not.toHaveBeenCalled()
+        expect(interactionReply).not.toHaveBeenCalled()
     })
 
     it('stops when there is no active queue', async () => {

@@ -45,6 +45,7 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 import type { GuildQueue } from 'discord-player'
 import {
     requireDJRoleInGuild,
+    requireDJRoleHere,
     requireMusicManager,
     requireSameVoiceChannel,
     requireVoiceChannel,
@@ -134,6 +135,43 @@ describe('requireDJRoleInGuild', () => {
         await expect(
             requireDJRoleInGuild(interaction, 'someCheck'),
         ).resolves.toBe(false)
+        expect(interactionReplyMock).toHaveBeenCalledWith({
+            interaction,
+            content: {
+                embeds: [
+                    {
+                        data: {
+                            title: 'music.dj.onlyTitle',
+                            description: 'music.dj.only',
+                        },
+                    },
+                ],
+                ephemeral: true,
+            },
+        })
+    })
+})
+
+describe('requireDJRoleHere', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('passes outside a server without reading settings', async () => {
+        await expect(
+            requireDJRoleHere(makeInteraction({ guildId: null })),
+        ).resolves.toBe(true)
+        expect(getGuildSettingsMock).not.toHaveBeenCalled()
+    })
+
+    it('checks the role of the interaction server', async () => {
+        getGuildSettingsMock.mockResolvedValueOnce({ djRoleId: 'dj-role' })
+        const interaction = makeInteraction({
+            member: { permissions: '0', roles: ['other'] },
+        })
+
+        await expect(requireDJRoleHere(interaction)).resolves.toBe(false)
+        expect(getGuildSettingsMock).toHaveBeenCalledWith('guild-1')
     })
 })
 

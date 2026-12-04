@@ -28,7 +28,10 @@ jest.mock('../../../handlers/player/nowPlayingDisplay', () => ({
     scheduleNowPlayingRefresh: jest.fn(),
 }))
 
+const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
+
 jest.mock('../../../utils/command/commandValidations', () => ({
+    requireDJRoleHere: (...args: unknown[]) => requireDJRoleMock(...args),
     requireSameVoiceChannel: (...args: unknown[]) =>
         requireSameVoiceChannelMock(...args),
     requireQueue: (...args: unknown[]) => requireQueueMock(...args),
@@ -114,6 +117,20 @@ describe('repeat command', () => {
             queue,
             interaction,
         )
+        expect(requireQueueMock).not.toHaveBeenCalled()
+        expect(queue.setRepeatMode).not.toHaveBeenCalled()
+    })
+
+    it('refuses a member without the DJ role', async () => {
+        requireDJRoleMock.mockResolvedValueOnce(false)
+        const queue = createQueue()
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await repeatCommand.execute({
+            client: createClient(),
+            interaction: createInteraction('off'),
+        } as any)
+
         expect(requireQueueMock).not.toHaveBeenCalled()
         expect(queue.setRepeatMode).not.toHaveBeenCalled()
     })

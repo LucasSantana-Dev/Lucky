@@ -47,8 +47,14 @@ jest.mock('../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
 }))
 
+const getGuildSettingsMock = jest.fn(
+    async (_guildId: string): Promise<{ djRoleId?: string } | null> => null,
+)
 jest.mock('@lucky/shared/services', () => ({
     levelService: { getLeaderboard: jest.fn() },
+    guildSettingsService: {
+        getGuildSettings: (guildId: string) => getGuildSettingsMock(guildId),
+    },
 }))
 
 jest.mock('../services/musicManagement/replenishSuppressionStore', () => ({
@@ -817,5 +823,88 @@ describe('handleMusicButtonInteraction - voice channel guard (#3266)', () => {
         expect((queue.node as { skip: jest.Mock }).skip).toHaveBeenCalledTimes(
             1,
         )
+    })
+})
+
+describe('handleMusicButtonInteraction - DJ role', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getGuildSettingsMock.mockResolvedValue({ djRoleId: 'role-dj' })
+    })
+
+    function skipQueue() {
+        const queue = createQueue({
+            channel: { id: 'vc-1' },
+            node: { skip: jest.fn() },
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        return queue
+    }
+
+    it('refuses skip to a listener without the DJ role', async () => {
+        const queue = skipQueue()
+        const interaction = createInteraction(MUSIC_BUTTON_IDS.SKIP)
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect((queue.node as { skip: jest.Mock }).skip).not.toHaveBeenCalled()
+        expect(interaction.followUp).toHaveBeenCalledWith({
+            embeds: [
+                { title: 'music.dj.onlyTitle', description: 'music.dj.only' },
+            ],
+            ephemeral: true,
+        })
+    })
+
+    it('lets a listener with the DJ role skip', async () => {
+        const queue = skipQueue()
+        const interaction = {
+            ...createInteraction(MUSIC_BUTTON_IDS.SKIP),
+            member: {
+                voice: { channelId: 'vc-1', channel: { id: 'vc-1' } },
+                roles: ['role-dj'],
+            },
+        }
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect((queue.node as { skip: jest.Mock }).skip).toHaveBeenCalledTimes(
+            1,
+        )
+    })
+
+    it('lets anyone skip when no DJ role is set', async () => {
+        getGuildSettingsMock.mockResolvedValue(null)
+        const queue = skipQueue()
+
+        await handleMusicButtonInteraction(
+            asButtonInteraction(createInteraction(MUSIC_BUTTON_IDS.SKIP)),
+        )
+
+        expect((queue.node as { skip: jest.Mock }).skip).toHaveBeenCalledTimes(
+            1,
+        )
+    })
+
+    it('keeps 👍 open to every listener', async () => {
+        resolveGuildQueueMock.mockReturnValue({
+            queue: createQueue({
+                guild: { id: 'guild-1' },
+                channel: { id: 'vc-1' },
+                currentTrack: { title: 'Song', author: 'Artist' },
+            }),
+            source: 'player',
+        })
+        setFeedbackMock.mockResolvedValue(true)
+        voteAskMock.mockResolvedValue(null)
+
+        await handleMusicButtonInteraction(
+            asButtonInteraction({
+                ...createInteraction(MUSIC_BUTTON_IDS.LIKE),
+                user: { id: 'user-1', username: 'listener' },
+            }),
+        )
+
+        expect(setFeedbackMock).toHaveBeenCalled()
     })
 })
