@@ -28,7 +28,10 @@ import { redisClient } from '@lucky/shared/services'
 import { initProviderHealth } from '../../services/musicManagement/search/providerHealth'
 import { musicSessionSnapshotService } from '../../services/musicRecommendation/sessionSnapshots'
 import { musicWatchdogService } from '../../services/musicManagement/watchdog'
-import { startActiveSessionsReport } from '../../services/musicManagement/activeSessions'
+import {
+    startActiveSessionsReport,
+    stopActiveSessionsReport,
+} from '../../services/musicManagement/activeSessions'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
 import { firstPlayReminderScheduler } from '../../services/onboarding/firstPlayReminder'
@@ -355,6 +358,7 @@ export class BotInitializer {
                 'Error stopping watchdog orphan-session monitor:',
                 () => musicWatchdogService.stopOrphanSessionMonitor(),
             ],
+            ['Error stopping live sessions report:', stopActiveSessionsReport],
             [
                 'Error stopping watchdog periodic scan:',
                 () => musicWatchdogService.stopPeriodicScan(),

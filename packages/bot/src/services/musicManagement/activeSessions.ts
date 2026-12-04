@@ -2,9 +2,9 @@ import type { GuildQueue, Track } from 'discord-player'
 import { errorLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
 
 /**
- * Periodic reading of who is listening right now: how many servers the bot is
+ * Periodic reading of who is listening right now: how many guilds the bot is
  * in, how many music sessions are live, where, and how each one is going.
- * Servers run by the owner (Job and Palácio do Loló, ~90% of all plays) are
+ * Guilds run by the owner (Job and Palácio do Loló, ~90% of all plays) are
  * marked internal so the external ones can be read on their own.
  *
  * Two log lines per tick, in a fresh log context so no guild identity leaks
@@ -178,9 +178,14 @@ function humanListeners(queue: QueueLike): number {
     return count
 }
 
+// Same rule as the watchdog's isLiveQueue: connected with a track playing or
+// about to start counts, so a session between tracks is not dropped.
 function isLive(queue: QueueLike): boolean {
     if (queue.node.isPlaying()) return true
-    return Boolean(queue.connection) && Boolean(queue.currentTrack)
+    return (
+        Boolean(queue.connection) &&
+        (Boolean(queue.currentTrack) || queue.tracks.size > 0)
+    )
 }
 
 function formatDuration(minutes: number): string {
@@ -218,7 +223,13 @@ function sessionLine(
     now: number,
 ): SessionLine {
     const guildId = queue.guild.id
-    const stats = sessions.get(guildId) ?? {
+    const listeners = humanListeners(queue)
+    // Listeners who join mid-track are seen here, not only at playerStart.
+    const tracked = sessions.get(guildId)
+    if (tracked) {
+        tracked.peakListeners = Math.max(tracked.peakListeners, listeners)
+    }
+    const stats = tracked ?? {
         startedAt: now,
         tracks: 0,
         autoplayTracks: 0,
@@ -235,8 +246,8 @@ function sessionLine(
             0,
             Math.round((now - stats.startedAt) / 60_000),
         ),
-        listeners: humanListeners(queue),
-        peakListeners: stats.peakListeners,
+        listeners,
+        peakListeners: Math.max(stats.peakListeners, listeners),
         tracks: stats.tracks,
         autoplayPct:
             stats.tracks > 0
@@ -279,7 +290,7 @@ export function buildActiveSessionsReport(
 
     const head =
         `${lines.length} active sessions (${external.length} external) ` +
-        `in ${totalGuilds} servers (${externalGuilds} external)`
+        `in ${totalGuilds} guilds (${externalGuilds} external)`
     const summary =
         lines.length === 0
             ? head
