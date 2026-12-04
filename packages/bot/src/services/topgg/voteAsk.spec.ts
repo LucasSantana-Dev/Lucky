@@ -6,7 +6,6 @@ const warnLogMock = jest.fn()
 const redis = {
     isHealthy: jest.fn(),
     setNxPx: jest.fn(),
-    get: jest.fn(),
 }
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -38,7 +37,6 @@ beforeEach(() => {
     prisma.topggVote.findUnique.mockResolvedValue(null)
     redis.isHealthy.mockReturnValue(true)
     redis.setNxPx.mockResolvedValue(true)
-    redis.get.mockResolvedValue(null)
 })
 
 describe('claimVoteAsk', () => {
@@ -78,9 +76,38 @@ describe('claimVoteAsk', () => {
 
     it('respects a week already claimed in Redis by another process', async () => {
         redis.setNxPx.mockResolvedValue(false)
-        redis.get.mockResolvedValue(String(NOW - HOUR_MS))
 
         expect(await claimVoteAsk('u1', NOW)).toBe(false)
+    })
+
+    it('asks only one of two 👍 that arrive together', async () => {
+        redis.isHealthy.mockReturnValue(false)
+
+        const results = await Promise.all([
+            claimVoteAsk('u1', NOW),
+            claimVoteAsk('u1', NOW),
+        ])
+
+        expect(results.filter(Boolean)).toHaveLength(1)
+    })
+
+    it('lets a member who just voted be asked once the vote expires', async () => {
+        prisma.topggVote.findUnique.mockResolvedValueOnce({
+            lastVoteAt: new Date(NOW - HOUR_MS),
+        })
+
+        expect(await claimVoteAsk('u1', NOW)).toBe(false)
+        expect(await claimVoteAsk('u1', NOW + 12 * HOUR_MS)).toBe(true)
+    })
+
+    it('forgets members whose week is over once the map grows', async () => {
+        redis.isHealthy.mockReturnValue(false)
+        for (let i = 0; i < 600; i++) await claimVoteAsk(`old-${i}`, NOW)
+
+        const later = NOW + VOTE_ASK_INTERVAL_MS + 1
+        expect(await claimVoteAsk('fresh', later)).toBe(true)
+        // A pruned member is asked again like anyone whose week is over.
+        expect(await claimVoteAsk('old-0', later)).toBe(true)
     })
 
     it('still asks when Redis is down, capped by memory', async () => {

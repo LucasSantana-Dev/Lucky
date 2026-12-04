@@ -31,6 +31,17 @@ async function votedRecently(userId: string, now: number): Promise<boolean> {
     return vote !== null && now - vote.lastVoteAt.getTime() < VOTE_WINDOW_MS
 }
 
+/** Map size past which expired entries are swept on the next claim. */
+const PRUNE_AT = 500
+
+/** Drops members whose week is over, so the map is bounded by one week of asks. */
+function pruneExpired(now: number): void {
+    if (askedAt.size < PRUNE_AT) return
+    for (const [userId, at] of askedAt) {
+        if (now - at >= VOTE_ASK_INTERVAL_MS) askedAt.delete(userId)
+    }
+}
+
 /**
  * Claims this week's single ask for the member. False when they were asked
  * in the last 7 days or already voted in the last 12 hours. Any failure
@@ -40,23 +51,25 @@ export async function claimVoteAsk(
     userId: string,
     now = Date.now(),
 ): Promise<boolean> {
+    pruneExpired(now)
     const last = askedAt.get(userId)
     if (last !== undefined && now - last < VOTE_ASK_INTERVAL_MS) return false
+    // Reserved before any await, so two 👍 at once cannot both be asked.
+    askedAt.set(userId, now)
     try {
-        if (await votedRecently(userId, now)) return false
+        if (await votedRecently(userId, now)) {
+            // Not an ask: a 👍 after the vote expires may still ask.
+            askedAt.delete(userId)
+            return false
+        }
         if (redisClient.isHealthy()) {
-            const key = `${REDIS_PREFIX}${userId}`
-            const claimed = await redisClient.setNxPx(
-                key,
+            // false is either "asked this week" or a failed command; both
+            // mean no ask.
+            return await redisClient.setNxPx(
+                `${REDIS_PREFIX}${userId}`,
                 String(now),
                 VOTE_ASK_INTERVAL_MS,
             )
-            // setNxPx is false both for "already claimed" and for a failed
-            // command. Only a key that is really there means the week is used.
-            if (!claimed && (await redisClient.get(key))) {
-                askedAt.set(userId, now)
-                return false
-            }
         }
     } catch (error) {
         warnLog({
@@ -65,7 +78,6 @@ export async function claimVoteAsk(
         })
         return false
     }
-    askedAt.set(userId, now)
     return true
 }
 

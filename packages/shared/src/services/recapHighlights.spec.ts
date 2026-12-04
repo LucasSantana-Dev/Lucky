@@ -146,50 +146,54 @@ describe('weekVotersInGuild', () => {
         jest.clearAllMocks()
     })
 
-    it('names only voters who played in this server this week', async () => {
-        mockVoteFindMany.mockResolvedValue([
-            { userId: '111' },
-            { userId: '222' },
-        ])
+    it("names only this server's requesters who voted this week", async () => {
         mockGroupBy.mockResolvedValue([
             { playedBy: '222', _count: { _all: 5 } },
+            { playedBy: '333', _count: { _all: 2 } },
         ])
+        mockVoteFindMany.mockResolvedValue([{ userId: '222' }])
 
         const result = await weekVotersInGuild(GUILD, FROM, TO)
 
         expect(result).toEqual({ voters: ['222'], voterCount: 1 })
-        expect(mockVoteFindMany).toHaveBeenCalledWith(
-            expect.objectContaining({
-                where: { occurredAt: { gte: FROM, lt: TO } },
-            }),
-        )
         expect(mockGroupBy).toHaveBeenCalledWith(
             expect.objectContaining({
                 where: {
                     guildId: GUILD,
                     playedAt: { gte: FROM, lt: TO },
-                    playedBy: { in: ['111', '222'] },
+                    isAutoplay: false,
+                    playedBy: { not: null },
+                },
+            }),
+        )
+        expect(mockVoteFindMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    occurredAt: { gte: FROM, lt: TO },
+                    userId: { in: ['222', '333'] },
                 },
             }),
         )
     })
 
-    it('skips the history read when nobody voted', async () => {
-        mockVoteFindMany.mockResolvedValue([])
+    it('skips the vote read when nobody here asked for a song', async () => {
+        mockGroupBy.mockResolvedValue([])
 
         const result = await weekVotersInGuild(GUILD, FROM, TO)
 
         expect(result).toEqual({ voters: [], voterCount: 0 })
-        expect(mockGroupBy).not.toHaveBeenCalled()
+        expect(mockVoteFindMany).not.toHaveBeenCalled()
     })
 
-    it('names at most VOTER_NAME_LIMIT and counts the rest', async () => {
+    it('names at most VOTER_NAME_LIMIT, in request order, and counts the rest', async () => {
         const ids = Array.from({ length: VOTER_NAME_LIMIT + 2 }, (_, i) =>
             String(100 + i),
         )
-        mockVoteFindMany.mockResolvedValue(ids.map((userId) => ({ userId })))
         mockGroupBy.mockResolvedValue(
             ids.map((playedBy) => ({ playedBy, _count: { _all: 1 } })),
+        )
+        mockVoteFindMany.mockResolvedValue(
+            [...ids].reverse().map((userId) => ({ userId })),
         )
 
         const result = await weekVotersInGuild(GUILD, FROM, TO)

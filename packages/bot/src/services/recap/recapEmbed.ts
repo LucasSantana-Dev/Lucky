@@ -118,7 +118,7 @@ export function buildRecapEmbed(
     t: TFunction,
     /** The week before, for the comparison field; left out, no comparison. */
     previous?: RecapPayload,
-    /** DJs and milestone of the week; left out, neither is shown. */
+    /** DJs, milestone and top.gg voters of the week; left out, none is shown. */
     highlights?: RecapHighlights,
 ): EmbedBuilder {
     const autoplayPercent =

@@ -438,6 +438,37 @@ describe('RecapScheduler (#2678)', () => {
         )
     })
 
+    it('retries the weekly vote count on the next tick after a failure', async () => {
+        countWeekVotesMock
+            .mockRejectedValueOnce(new Error('db down'))
+            .mockResolvedValueOnce({ votes: 4, voters: 3 })
+        listDueRecapsMock.mockResolvedValue([])
+        const scheduler = new RecapScheduler({ clock: () => NOW })
+        ;(scheduler as unknown as { client: unknown }).client =
+            makeClient('text').client
+
+        await scheduler.tick()
+
+        expect(warnLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'topgg: weekly vote count failed',
+            }),
+        )
+        expect(infoLogMock).not.toHaveBeenCalledWith(
+            expect.objectContaining({ message: 'topgg: votes this week' }),
+        )
+
+        await scheduler.tick()
+
+        expect(countWeekVotesMock).toHaveBeenCalledTimes(2)
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'topgg: votes this week',
+                data: expect.objectContaining({ votes: 4, voters: 3 }),
+            }),
+        )
+    })
+
     it('names the DJs of the week without pinging them', async () => {
         getWeeklyRecapMock.mockResolvedValue(recap(12))
         getRecapHighlightsMock.mockResolvedValueOnce({

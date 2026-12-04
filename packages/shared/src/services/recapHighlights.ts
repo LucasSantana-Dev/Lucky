@@ -18,7 +18,7 @@ export interface RecapHighlights {
     milestone: number | null
     /**
      * Members who voted for Lucky on top.gg this week and asked for a song
-     * here this week, so the thanks only names people this server knows.
+     * (autoplay left out) here this week, so the thanks only names people this server knows.
      * At most VOTER_NAME_LIMIT ids; `voterCount` has the full number.
      */
     voters: string[]
@@ -36,25 +36,34 @@ export async function weekVotersInGuild(
     to: Date,
 ): Promise<{ voters: string[]; voterCount: number }> {
     const prisma = getPrismaClient()
-    const votes = await prisma.topggVoteEvent.findMany({
-        where: { occurredAt: { gte: from, lt: to } },
-        select: { userId: true },
-        distinct: ['userId'],
-    })
-    if (votes.length === 0) return { voters: [], voterCount: 0 }
+    // Starts from this server's own requesters, so the vote lookup is bounded
+    // by them and not by every voter of the week.
     const rows = await prisma.trackHistory.groupBy({
         by: ['playedBy'],
         where: {
             guildId,
             playedAt: { gte: from, lt: to },
-            playedBy: { in: votes.map((vote) => vote.userId) },
+            isAutoplay: false,
+            playedBy: { not: null },
         },
         _count: { _all: true },
         orderBy: [{ _count: { playedBy: 'desc' } }, { playedBy: 'asc' }],
     })
-    const ids = rows
+    const requesters = rows
         .map((row) => row.playedBy)
         .filter((id): id is string => typeof id === 'string')
+    if (requesters.length === 0) return { voters: [], voterCount: 0 }
+    const votes = await prisma.topggVoteEvent.findMany({
+        where: {
+            occurredAt: { gte: from, lt: to },
+            userId: { in: requesters },
+        },
+        select: { userId: true },
+        distinct: ['userId'],
+    })
+    const voted = new Set(votes.map((vote) => vote.userId))
+    // Kept in request order: whoever asked for more songs is named first.
+    const ids = requesters.filter((id) => voted.has(id))
     return { voters: ids.slice(0, VOTER_NAME_LIMIT), voterCount: ids.length }
 }
 
