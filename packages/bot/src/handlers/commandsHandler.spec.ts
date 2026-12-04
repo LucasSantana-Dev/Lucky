@@ -470,7 +470,9 @@ describe('commandsHandler', () => {
                 client,
             })
             await executeCommand({
-                interaction: createMockInteraction({ commandName: 'missing' }),
+                interaction: createMockInteraction({
+                    commandName: 'missing',
+                } as Partial<ChatInputCommandInteraction>),
                 client,
             })
             expect(scheduleMusicReplyCleanupMock).not.toHaveBeenCalled()
