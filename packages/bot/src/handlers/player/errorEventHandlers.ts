@@ -38,6 +38,7 @@ import {
     isVoiceConnectTimeout,
     recoverFromVoiceConnectTimeout,
 } from './voiceConnectTimeout'
+import { noteSessionError } from '../../services/musicManagement/activeSessions'
 
 export type PlayerEvents = {
     events: {
@@ -104,6 +105,7 @@ export const setupErrorHandlers = (player: PlayerEvents): void => {
     player.events.on(
         'playerError',
         (queue: GuildQueue, error: Error, track?: Track) => {
+            if (queue?.guild?.id) noteSessionError(queue.guild.id)
             void handlePlayerErrorSafely(queue, error, track)
         },
     )
