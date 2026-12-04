@@ -50,6 +50,32 @@ interface FailureWindow {
 
 const failureWindows = new Map<string, FailureWindow>()
 
+// The warning is news for a minute; after that it only buries the music
+// panel, so the bot takes its own message down (same as the restart notice).
+export const STREAM_FAILURE_NOTICE_TTL_MS = 60_000
+
+type SentNotice = { id: string } | null | undefined
+
+function expireNotice(
+    channel: NonNullable<QueueMetadata['channel']>,
+    sent: SentNotice,
+    guildId: string,
+): void {
+    const messageId = sent?.id
+    if (!messageId) return
+    const timer = setTimeout(() => {
+        channel.messages.delete(messageId).catch((error: unknown) => {
+            // Someone removed it already, or access is gone: nothing to do.
+            debugLog({
+                message: 'Failed to remove stream failure notice',
+                error,
+                data: { guildId, messageId },
+            })
+        })
+    }, STREAM_FAILURE_NOTICE_TTL_MS)
+    timer.unref?.()
+}
+
 export function resetStreamFailureCooldowns(): void {
     for (const window of failureWindows.values()) clearTimeout(window.timer)
     failureWindows.clear()
@@ -67,13 +93,14 @@ async function flushFailureWindow(guildId: string): Promise<void> {
     if (!channel) return
     try {
         const t = await translatorForQueue(queue)
-        await channel.send({
+        const sent = await channel.send({
             embeds: [
                 buildMusicNoticeEmbed(
                     t('music.messages.streamFailedMany', { count: held }),
                 ),
             ],
         })
+        expireNotice(channel, sent, guildId)
     } catch (error) {
         debugLog({
             message: 'Failed to notify channel about stream failures',
@@ -103,9 +130,10 @@ export async function notifyChannelStreamFailed(
     failureWindows.set(guildId, { timer, held: 0, queue })
     try {
         const t = await translatorForQueue(queue)
-        await channel.send({
+        const sent = await channel.send({
             embeds: [buildStreamFailedEmbed(trackTitle, t)],
         })
+        expireNotice(channel, sent, guildId)
     } catch (error) {
         debugLog({
             message: 'Failed to notify channel about stream failure',

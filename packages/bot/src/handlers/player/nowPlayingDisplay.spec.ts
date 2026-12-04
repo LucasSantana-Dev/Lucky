@@ -797,7 +797,8 @@ describe('nowPlayingDisplay', () => {
 
         it('reposts the controls at the bottom once other messages bury them', async () => {
             mockGuild.id = 'guild-buried'
-            const { previous, fresh } = setup(3)
+            // One message under the controls is enough on a track change.
+            const { previous, fresh } = setup(1)
 
             await playTwice(previous, fresh)
 
@@ -807,13 +808,13 @@ describe('nowPlayingDisplay', () => {
             expect(mockChannel.send).toHaveBeenCalledTimes(2)
             expect(mockChannel.messages?.fetch).toHaveBeenCalledWith({
                 after: 'previous-message',
-                limit: 3,
+                limit: 1,
             })
         })
 
-        it('edits the controls in place while they are still near the bottom', async () => {
+        it('edits the controls in place while they are still the last message', async () => {
             mockGuild.id = 'guild-visible'
-            const { previous, fresh } = setup(2)
+            const { previous, fresh } = setup(0)
 
             await playTwice(previous, fresh)
 

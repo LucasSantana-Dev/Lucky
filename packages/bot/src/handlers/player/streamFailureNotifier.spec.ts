@@ -1,6 +1,7 @@
 import type { EmbedBuilder } from 'discord.js'
 import {
     STREAM_FAILURE_COOLDOWN_MS,
+    STREAM_FAILURE_NOTICE_TTL_MS,
     buildMusicNoticeEmbed,
     buildStreamFailedEmbed,
     notifyChannelAutoplayStopped,
@@ -90,6 +91,35 @@ describe('streamFailureNotifier', () => {
         expect(descriptionOf(channelSendMock)).toBe(
             "⚠️ Couldn't find the original of **Test Song** right now, so I'm not playing a cover. Try again shortly or paste a link.",
         )
+    })
+
+    it('takes its own warning down after a minute so it does not bury the panel', async () => {
+        jest.useFakeTimers()
+        try {
+            const deleteMock = jest.fn().mockResolvedValue(undefined)
+            const queue = {
+                guild: { id: 'guild-1' },
+                metadata: {
+                    channel: {
+                        id: 'ch-1',
+                        send: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+                        messages: { delete: deleteMock },
+                    },
+                },
+            }
+
+            await notifyChannelStreamFailed(queue as any, 'Test Song')
+            await jest.advanceTimersByTimeAsync(
+                STREAM_FAILURE_NOTICE_TTL_MS - 1,
+            )
+            expect(deleteMock).not.toHaveBeenCalled()
+
+            await jest.advanceTimersByTimeAsync(1)
+            expect(deleteMock).toHaveBeenCalledWith('notice-1')
+        } finally {
+            resetStreamFailureCooldowns()
+            jest.useRealTimers()
+        }
     })
 
     it('uses the language of the queue guild', async () => {

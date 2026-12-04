@@ -337,19 +337,23 @@ async function tryUpdateExistingNowPlayingMessage(
     }
 }
 
-// Messages after the controls before they count as out of sight.
+// Messages after the controls before they count as out of sight mid-song.
 const BURIED_AFTER = 3
+// On a track change any message under the controls is enough: the new
+// track brings them back to the bottom, so they are always the last message.
+const BURIED_ON_TRACK_CHANGE = 1
 
 async function isBuried(
     channel: NonNullable<QueueMetadata['channel']>,
     messageId: string,
+    after = BURIED_AFTER,
 ): Promise<boolean> {
     try {
         const newer = await channel.messages.fetch({
             after: messageId,
-            limit: BURIED_AFTER,
+            limit: after,
         })
-        return newer.size >= BURIED_AFTER
+        return newer.size >= after
     } catch {
         return false
     }
@@ -701,7 +705,11 @@ async function sendNowPlayingEmbedNow(
         previousMessage && previousMessage.channelId === metadata.channel.id
     if (
         sameChannel &&
-        (await isBuried(metadata.channel, previousMessage.messageId)) &&
+        (await isBuried(
+            metadata.channel,
+            previousMessage.messageId,
+            BURIED_ON_TRACK_CHANGE,
+        )) &&
         // Chat moved on: post the panel again at the bottom once the old
         // copy is gone, so only one message has controls. If neither the
         // delete nor the edit works, update the old message in place.
