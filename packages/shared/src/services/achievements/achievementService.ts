@@ -74,7 +74,7 @@ async function discovererProgress(
             artistKey: primaryArtistKey(row.author),
             artistName: primaryArtistName(row.author),
         }))
-        const found = findDiscoveries(requests, from).find(
+        const found = findDiscoveries(requests, from).some(
             (discovery) => discovery.userId === userId,
         )
         if (found) return { progress: 1, goal: 1, guildId }
@@ -244,5 +244,8 @@ export async function awardDjsOfWeek(
                   skipDuplicates: true,
               })
             : { count: 0 }
-    return { awarded: result.count, requesters: [...requesters].sort() }
+    return {
+        awarded: result.count,
+        requesters: [...requesters].sort((a, b) => a.localeCompare(b)),
+    }
 }

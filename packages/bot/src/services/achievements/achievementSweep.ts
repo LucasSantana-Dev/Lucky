@@ -24,14 +24,14 @@ export async function sweepAchievements(
     let requesters: string[] = []
     for (const [i, boundary] of archivableBoundaries(latest, now).entries()) {
         const { from, to } = recapWindow(boundary)
-        const week = await awardDjsOfWeek(from, to, DJ_MIN_REQUESTS)
+        const week = await awardDjsOfWeek(from, to, DJ_MIN_REQUESTS) // NOSONAR: one week at a time keeps the DB load flat
         awarded += week.awarded
         if (i === 0) requesters = week.requesters
     }
     let failed = 0
     for (const userId of requesters) {
         try {
-            await getAchievements(userId, now)
+            await getAchievements(userId, now) // NOSONAR: one member at a time, weekly
         } catch (error) {
             failed += 1
             warnLog({

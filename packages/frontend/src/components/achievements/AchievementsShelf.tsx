@@ -7,7 +7,9 @@ import type { AchievementsResponse } from '@/services/achievementsApi'
  * nothing until there is at least one badge (or when the read fails): no
  * empty shelf, nothing that reads like a to-do list.
  */
-export default function AchievementsShelf({ language }: { language: string }) {
+export default function AchievementsShelf({
+    language,
+}: Readonly<{ language: string }>) {
     const [data, setData] = useState<AchievementsResponse | null>(null)
 
     useEffect(() => {
