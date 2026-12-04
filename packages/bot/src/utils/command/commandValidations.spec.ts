@@ -134,6 +134,20 @@ describe('requireDJRoleInGuild', () => {
         await expect(
             requireDJRoleInGuild(interaction, 'someCheck'),
         ).resolves.toBe(false)
+        expect(interactionReplyMock).toHaveBeenCalledWith({
+            interaction,
+            content: {
+                embeds: [
+                    {
+                        data: {
+                            title: 'music.dj.onlyTitle',
+                            description: 'music.dj.only',
+                        },
+                    },
+                ],
+                ephemeral: true,
+            },
+        })
     })
 })
 

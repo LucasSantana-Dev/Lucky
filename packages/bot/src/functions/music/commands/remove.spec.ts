@@ -1,7 +1,7 @@
 import removeCommand from './remove'
 
 const requireGuildMock = jest.fn()
-const requireVoiceChannelMock = jest.fn()
+const requireSameVoiceChannelMock = jest.fn()
 const requireQueueMock = jest.fn()
 const requireCurrentTrackMock = jest.fn()
 const interactionReplyMock = jest.fn()
@@ -27,8 +27,8 @@ const requireDJRoleMock = jest.fn(async (..._args: unknown[]) => true)
 jest.mock('../../../utils/command/commandValidations', () => ({
     requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
     requireGuild: (...args: unknown[]) => requireGuildMock(...args),
-    requireVoiceChannel: (...args: unknown[]) =>
-        requireVoiceChannelMock(...args),
+    requireSameVoiceChannel: (...args: unknown[]) =>
+        requireSameVoiceChannelMock(...args),
     requireQueue: (...args: unknown[]) => requireQueueMock(...args),
     requireCurrentTrack: (...args: unknown[]) =>
         requireCurrentTrackMock(...args),
@@ -78,7 +78,7 @@ describe('remove command', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         requireGuildMock.mockResolvedValue(true)
-        requireVoiceChannelMock.mockResolvedValue(true)
+        requireSameVoiceChannelMock.mockResolvedValue(true)
         requireQueueMock.mockResolvedValue(true)
         requireCurrentTrackMock.mockResolvedValue(true)
     })
@@ -100,7 +100,7 @@ describe('remove command', () => {
     })
 
     it('returns early when voice channel validation fails', async () => {
-        requireVoiceChannelMock.mockResolvedValue(false)
+        requireSameVoiceChannelMock.mockResolvedValue(false)
         resolveGuildQueueMock.mockReturnValue({ queue: createQueue() })
 
         await removeCommand.execute({

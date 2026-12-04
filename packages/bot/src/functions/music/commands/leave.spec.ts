@@ -92,6 +92,20 @@ describe('leave command', () => {
         expect(queue.delete).not.toHaveBeenCalled()
     })
 
+    it('refuses a member without the DJ role', async () => {
+        requireDJRoleMock.mockResolvedValueOnce(false)
+        const queue = createQueue()
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await leaveCommand.execute({
+            interaction: createInteraction(),
+            client: {} as any,
+        })
+
+        expect(markIntentionalStopMock).not.toHaveBeenCalled()
+        expect(queue.delete).not.toHaveBeenCalled()
+    })
+
     it('marks intentional stop and deletes queue', async () => {
         const queue = createQueue()
         resolveGuildQueueMock.mockReturnValue({ queue })

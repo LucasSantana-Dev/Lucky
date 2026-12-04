@@ -120,7 +120,8 @@ export default new Command({
             message: `Vote skip: ${voteCount}/${required} (${threshold}%) in guild ${guildId}`,
         })
 
-        const title = queue?.currentTrack?.title ?? ''
+        const title =
+            queue?.currentTrack?.title || t('music.messages.unknownTrack')
 
         if (voteCount >= required) {
             clearVotes(guildId)

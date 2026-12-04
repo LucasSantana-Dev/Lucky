@@ -113,6 +113,25 @@ describe('shuffle command', () => {
         expect(requireQueue).not.toHaveBeenCalled()
     })
 
+    it('stops for a member without the DJ role', async () => {
+        const queue = createQueue(3)
+        ;(resolveGuildQueue as jest.Mock).mockReturnValue({ queue })
+        requireDJRoleMock.mockResolvedValueOnce(false)
+
+        await execute({
+            client: {},
+            interaction: createInteraction('random') as any,
+        })
+
+        expect(requireDJRoleMock).toHaveBeenCalledWith(
+            expect.anything(),
+            'guild-1',
+        )
+        expect(requireQueue).not.toHaveBeenCalled()
+        expect(queue.tracks.shuffle).not.toHaveBeenCalled()
+        expect(interactionReply).not.toHaveBeenCalled()
+    })
+
     it('stops when there is no active queue', async () => {
         ;(requireQueue as jest.Mock).mockResolvedValue(false)
         ;(resolveGuildQueue as jest.Mock).mockReturnValue({ queue: null })
