@@ -6,6 +6,7 @@ import type { PortraitResult } from '@/services/portraitApi'
 import SectionHeader from '@/components/ui/SectionHeader'
 import EmptyState from '@/components/ui/EmptyState'
 import Button from '@/components/ui/Button'
+import AchievementsShelf from '@/components/achievements/AchievementsShelf'
 
 export const PORTRAIT_FILE_NAME = 'lucky-portrait.jpg'
 
@@ -83,6 +84,9 @@ export default function PortraitPage() {
                 title={t('title')}
                 description={t('description')}
             />
+
+            {/* Free for everyone: shows with or without the vote. */}
+            <AchievementsShelf language={language} />
 
             {state.kind === 'loading' && (
                 <section
