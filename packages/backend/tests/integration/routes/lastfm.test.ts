@@ -1,4 +1,4 @@
-import { signLinkState } from '@lucky/shared/utils/linkState'
+import { signLinkState, verifyLinkState } from '@lucky/shared/utils/linkState'
 import { errorHandler } from '../../../src/middleware/errorHandler'
 import { describe, test, expect, beforeEach, jest } from '@jest/globals'
 import request from 'supertest'
@@ -322,6 +322,36 @@ describe('Last.fm Routes Integration', () => {
             expect(res.headers.location).toMatch(
                 /error=lastfm_(invalid_state|connect_error)/,
             )
+        })
+
+        test('refuses a repeated state parameter (not a string)', async () => {
+            const state = buildState(DISCORD_ID, LINK_SECRET)
+            const res = await request(app)
+                .get(`/api/lastfm/connect?state=${state}&state=${state}`)
+                .expect(302)
+
+            expect(res.headers.location).toContain('error=lastfm_invalid_state')
+        })
+
+        test('binds the state to the session user, not a client-supplied one', async () => {
+            authed()
+            const foreign = buildState('999999999999999999', LINK_SECRET)
+
+            const res = await request(app)
+                .get('/api/lastfm/connect')
+                .query({ state: foreign })
+                .set('Cookie', SESSION_COOKIE)
+                .expect(302)
+
+            const cookies = res.headers['set-cookie']
+            const stateCookie = Array.isArray(cookies)
+                ? cookies.find((c: string) => c.startsWith('lastfm_state='))
+                : undefined
+            const value = decodeURIComponent(
+                stateCookie!.split(';')[0].slice('lastfm_state='.length),
+            )
+            expect(value).not.toBe(foreign)
+            expect(verifyLinkState(value, LINK_SECRET)).toBe(DISCORD_ID)
         })
 
         test('should redirect with error when api key missing', async () => {

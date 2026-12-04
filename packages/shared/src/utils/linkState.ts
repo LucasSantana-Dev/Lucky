@@ -28,12 +28,17 @@ export function signLinkState(
     return `${payload}.${expiresAt}.${sign(discordId, expiresAt, secret)}`
 }
 
-/** Returns the Discord id when the state is authentic and unexpired, else null. */
+/**
+ * Returns the Discord id when the state is authentic and unexpired, else null.
+ * Takes the raw query value: anything that is not a string (missing, repeated
+ * `?state=` arrays, objects) is simply not a valid state.
+ */
 export function verifyLinkState(
-    state: string,
+    state: unknown,
     secret: string,
     nowSec: number = Math.floor(Date.now() / 1000),
 ): string | null {
+    if (typeof state !== 'string') return null
     const parts = state.split('.')
     if (parts.length !== 3) return null
     const [payloadB64, expRaw, sig] = parts

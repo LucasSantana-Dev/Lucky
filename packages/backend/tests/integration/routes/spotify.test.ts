@@ -409,6 +409,25 @@ describe('Spotify Routes', () => {
     })
 
     describe('GET /api/spotify/connect edge cases', () => {
+        it('refuses a missing or non-string state when unauthenticated', async () => {
+            mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
+            mockAuthState.user = null
+            try {
+                const valid = signLinkState('555555555555555555', 'test-secret')
+                for (const query of ['', `?state=${valid}&state=${valid}`]) {
+                    const res = await request(app).get(
+                        `/api/spotify/connect${query}`,
+                    )
+                    expect(res.status).toBe(302)
+                    expect(res.header.location).toContain(
+                        'spotify_invalid_state',
+                    )
+                }
+            } finally {
+                mockAuthState.user = { id: '123456789012345678' }
+            }
+        })
+
         it('redirects with error when no discord id resolvable', async () => {
             mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
             const app2 = express()

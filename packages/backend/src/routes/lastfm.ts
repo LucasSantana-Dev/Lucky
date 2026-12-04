@@ -133,9 +133,10 @@ export function setupLastFmRoutes(app: Express): void {
                 const stateFromQuery = req.query.state
                 const providedState =
                     typeof stateFromQuery === 'string' ? stateFromQuery : null
-                const discordIdFromState = providedState
-                    ? verifyLinkState(providedState, secret)
-                    : null
+                const discordIdFromState = verifyLinkState(
+                    stateFromQuery,
+                    secret,
+                )
                 const discordId = req.user?.id ?? discordIdFromState
 
                 if (!discordId) {

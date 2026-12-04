@@ -45,4 +45,11 @@ describe('link state', () => {
         const farAhead = signLinkState(ID, SECRET, NOW + 600)
         expect(verifyLinkState(farAhead, SECRET, NOW)).toBeNull()
     })
+
+    it('rejects a value that is not a string', () => {
+        const state = signLinkState(ID, SECRET, NOW)
+        for (const value of [undefined, null, 42, [state, state], { state }]) {
+            expect(verifyLinkState(value, SECRET, NOW)).toBeNull()
+        }
+    })
 })
