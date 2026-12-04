@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import QueueList from './QueueList'
 import type { TrackInfo } from '@/types'
@@ -144,7 +144,90 @@ describe('QueueList', () => {
         )
 
         await user.click(screen.getByLabelText('Clear queue'))
-        expect(onClear).toHaveBeenCalled()
+        expect(onClear).not.toHaveBeenCalled()
+
+        await user.click(
+            screen.getByLabelText('Click again to clear the whole queue'),
+        )
+        expect(onClear).toHaveBeenCalledTimes(1)
+    })
+
+    test('forgets an unconfirmed clear after a few seconds', () => {
+        vi.useFakeTimers()
+        try {
+            render(
+                <QueueList
+                    tracks={makeTracks(2)}
+                    onRemove={onRemove}
+                    onMove={onMove}
+                    onClear={onClear}
+                />,
+            )
+            fireEvent.click(screen.getByLabelText('Clear queue'))
+            act(() => {
+                vi.advanceTimersByTime(4000)
+            })
+            fireEvent.click(screen.getByLabelText('Clear queue'))
+            expect(onClear).not.toHaveBeenCalled()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    test('moves a song up one position and to play next', async () => {
+        const user = userEvent.setup()
+        render(
+            <QueueList
+                tracks={makeTracks(3)}
+                onRemove={onRemove}
+                onMove={onMove}
+                onClear={onClear}
+            />,
+        )
+
+        expect(screen.queryByLabelText('Move Track 1 up')).toBeNull()
+        expect(screen.queryByLabelText('Play Track 2 next')).toBeNull()
+
+        await user.click(screen.getByLabelText('Move Track 2 up'))
+        expect(onMove).toHaveBeenLastCalledWith(1, 0)
+
+        await user.click(screen.getByLabelText('Play Track 3 next'))
+        expect(onMove).toHaveBeenLastCalledWith(2, 0)
+    })
+
+    test('row moves do nothing while controls are disabled', async () => {
+        const user = userEvent.setup()
+        render(
+            <QueueList
+                tracks={makeTracks(3)}
+                disabled
+                onRemove={onRemove}
+                onMove={onMove}
+                onClear={onClear}
+            />,
+        )
+        await user.click(screen.getByLabelText('Play Track 3 next'))
+        expect(onMove).not.toHaveBeenCalled()
+    })
+
+    test('names who asked for a song, but not for an autoplay pick', () => {
+        render(
+            <QueueList
+                tracks={[
+                    { ...makeTrack(1), requestedBy: 'draaxus' },
+                    {
+                        ...makeTrack(2),
+                        requestedBy: 'Lucky',
+                        recommendationReason: 'seed similar',
+                    },
+                ]}
+                onRemove={onRemove}
+                onMove={onMove}
+                onClear={onClear}
+            />,
+        )
+        expect(screen.getByText('Added by draaxus')).toBeTruthy()
+        expect(screen.queryByText('Added by Lucky')).toBeNull()
     })
 
     test('shows show more button when > 20 tracks', () => {

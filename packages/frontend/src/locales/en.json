@@ -1410,7 +1410,13 @@
             "mute": "Mute",
             "previous": "Previous",
             "skip": "Skip",
-            "repeatModeLabel": "Repeat mode: {{mode}}"
+            "repeatModeLabel": "Repeat mode: {{mode}}",
+            "playNext": "Play {{title}} next",
+            "moveUp": "Move {{title}} up",
+            "addedBy": "Added by {{name}}",
+            "confirmClear": "Clear all?",
+            "confirmClearLabel": "Click again to clear the whole queue",
+            "djOnly": "Only the DJ role and server managers can control the music in this server."
         },
         "genres": {
             "loadFailed": "Failed to load autoplay genres",

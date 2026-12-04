@@ -808,4 +808,24 @@ describe('useMusicPlayer', () => {
         })
         expect(accepted).toBe(true)
     })
+
+    test('says a DJ role blocked the command in plain words', async () => {
+        const { sse } = makeMockSSE()
+        mockCreateSSEConnection.mockReturnValue(sse)
+        mockGetState.mockResolvedValue({ data: makeState('guild-1') })
+
+        const { result } = renderHook(() => useMusicPlayer('guild-1'))
+        await waitFor(() =>
+            expect(result.current.lastStateUpdate).toEqual(expect.any(Number)),
+        )
+
+        await act(async () => {
+            await sendCommand(async () => ({
+                data: { success: false, error: 'dj_only' },
+            }))
+        })
+        expect(result.current.error).toBe(
+            'Only the DJ role and server managers can control the music in this server.',
+        )
+    })
 })

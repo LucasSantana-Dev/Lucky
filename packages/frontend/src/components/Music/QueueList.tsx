@@ -1,6 +1,13 @@
 import { useTranslation } from 'react-i18next'
-import { memo, useState, useCallback, useRef } from 'react'
-import { ListMusic, Trash2, GripVertical, ChevronDown } from 'lucide-react'
+import { memo, useState, useCallback, useRef, useEffect } from 'react'
+import {
+    ListMusic,
+    Trash2,
+    GripVertical,
+    ChevronDown,
+    ChevronUp,
+    ListStart,
+} from 'lucide-react'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Skeleton from '@/components/ui/Skeleton'
@@ -21,6 +28,8 @@ interface QueueListProps {
 }
 
 const INITIAL_VISIBLE = 20
+/** How long the clear button waits for the confirming second click. */
+const CLEAR_CONFIRM_MS = 4000
 
 export default memo(function QueueList({
     tracks,
@@ -36,6 +45,25 @@ export default memo(function QueueList({
     const hasMore = tracks.length > visibleCount
     const dragIndexRef = useRef<number | null>(null)
     const [dropTarget, setDropTarget] = useState<number | null>(null)
+    const [confirmingClear, setConfirmingClear] = useState(false)
+
+    useEffect(() => {
+        if (!confirmingClear) return
+        const timer = setTimeout(
+            () => setConfirmingClear(false),
+            CLEAR_CONFIRM_MS,
+        )
+        return () => clearTimeout(timer)
+    }, [confirmingClear])
+
+    const handleMove = useCallback(
+        (from: number, to: number) => {
+            if (disabled || from === to) return
+            onMove(from, to)
+            toast.success(t('ui.music.trackMoved'))
+        },
+        [disabled, onMove, t],
+    )
 
     const showMore = useCallback(() => {
         setVisibleCount((c) => Math.min(c + 20, tracks.length))
@@ -66,14 +94,11 @@ export default memo(function QueueList({
                 return
             }
             const from = dragIndexRef.current
-            if (from !== null && from !== index) {
-                onMove(from, index)
-                toast.success(t('ui.music.trackMoved'))
-            }
+            if (from !== null) handleMove(from, index)
             dragIndexRef.current = null
             setDropTarget(null)
         },
-        [onMove, disabled],
+        [handleMove, disabled],
     )
 
     const handleDragEnd = useCallback(() => {
@@ -105,15 +130,34 @@ export default memo(function QueueList({
                         disabled={disabled}
                         onClick={() => {
                             if (disabled) return
+                            if (!confirmingClear) {
+                                setConfirmingClear(true)
+                                return
+                            }
+                            setConfirmingClear(false)
                             onClear()
                             toast.success(t('ui.music.queueCleared'))
                         }}
-                        className='text-red-400 hover:text-red-300 hover:bg-red-500/10 h-9 px-3'
-                        aria-label={t('ui.music.clearQueue')}
+                        className={`h-9 px-3 ${
+                            confirmingClear
+                                ? 'text-white bg-red-500/80 hover:bg-red-500'
+                                : 'text-red-400 hover:text-red-300 hover:bg-red-500/10'
+                        }`}
+                        aria-label={
+                            confirmingClear
+                                ? t('ui.music.confirmClearLabel')
+                                : t('ui.music.clearQueue')
+                        }
                     >
                         <Trash2 className='h-4 w-4 mr-1' aria-hidden='true' />
-                        <span className='hidden sm:inline'>
-                            {t('ui.music.clear')}
+                        <span
+                            className={
+                                confirmingClear ? 'inline' : 'hidden sm:inline'
+                            }
+                        >
+                            {confirmingClear
+                                ? t('ui.music.confirmClear')
+                                : t('ui.music.clear')}
                         </span>
                     </Button>
                 )}
@@ -143,6 +187,7 @@ export default memo(function QueueList({
                                 disabled={disabled}
                                 isDropTarget={dropTarget === index}
                                 onRemove={onRemove}
+                                onMove={handleMove}
                                 onDragStart={handleDragStart}
                                 onDragOver={handleDragOver}
                                 onDrop={handleDrop}
@@ -206,6 +251,7 @@ const QueueItem = memo(function QueueItem({
     disabled = false,
     isDropTarget,
     onRemove,
+    onMove,
     onDragStart,
     onDragOver,
     onDrop,
@@ -216,6 +262,7 @@ const QueueItem = memo(function QueueItem({
     disabled?: boolean
     isDropTarget: boolean
     onRemove: (i: number) => void
+    onMove: (from: number, to: number) => void
     onDragStart: (index: number) => void
     onDragOver: (e: React.DragEvent, index: number) => void
     onDrop: (index: number) => void
@@ -245,7 +292,7 @@ const QueueItem = memo(function QueueItem({
             </span>
 
             <GripVertical
-                className='h-4 w-4 text-lucky-text-secondary opacity-0 group-hover:opacity-100 cursor-grab shrink-0 hidden sm:block'
+                className='h-4 w-4 text-lucky-text-tertiary group-hover:text-lucky-text-secondary cursor-grab shrink-0 hidden sm:block'
                 aria-hidden='true'
             />
 
@@ -265,12 +312,35 @@ const QueueItem = memo(function QueueItem({
                     >
                         {why}
                     </p>
+                ) : track.requestedBy ? (
+                    <p className='type-meta text-lucky-text-tertiary truncate'>
+                        {t('ui.music.addedBy', { name: track.requestedBy })}
+                    </p>
                 ) : null}
             </div>
 
             <span className='type-meta text-lucky-text-secondary tabular-nums shrink-0 hidden sm:block'>
                 {track.durationFormatted}
             </span>
+
+            {index >= 1 && (
+                <QueueItemAction
+                    label={t('ui.music.moveUp', { title: track.title })}
+                    disabled={disabled}
+                    onClick={() => onMove(index, index - 1)}
+                >
+                    <ChevronUp className='h-4 w-4' />
+                </QueueItemAction>
+            )}
+            {index >= 2 && (
+                <QueueItemAction
+                    label={t('ui.music.playNext', { title: track.title })}
+                    disabled={disabled}
+                    onClick={() => onMove(index, 0)}
+                >
+                    <ListStart className='h-4 w-4' />
+                </QueueItemAction>
+            )}
 
             <button
                 onClick={() => {
@@ -287,3 +357,31 @@ const QueueItem = memo(function QueueItem({
         </div>
     )
 })
+
+/** A row button: always visible on touch, shown on hover or focus with a mouse. */
+function QueueItemAction({
+    label,
+    disabled,
+    onClick,
+    children,
+}: {
+    label: string
+    disabled: boolean
+    onClick: () => void
+    children: React.ReactNode
+}) {
+    return (
+        <button
+            type='button'
+            onClick={() => {
+                if (!disabled) onClick()
+            }}
+            disabled={disabled}
+            title={label}
+            aria-label={label}
+            className='min-h-[44px] min-w-[36px] sm:min-w-[44px] flex items-center justify-center rounded hover:bg-lucky-bg-secondary active:bg-lucky-bg-secondary text-lucky-text-secondary hover:text-white sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-all shrink-0 disabled:opacity-40 disabled:cursor-not-allowed'
+        >
+            {children}
+        </button>
+    )
+}
