@@ -33,6 +33,10 @@ jest.mock('@lucky/shared/services/render/portraitCard', () => ({
 jest.mock('@lucky/shared/services/render/portraitAccess', () => ({
     portraitUnlockedUntil: (...a: unknown[]) => unlockedUntilMock(...a),
 }))
+const achievementsBlockMock = jest.fn()
+jest.mock('../../services/achievements/achievementsBlock', () => ({
+    achievementsBlock: (...a: unknown[]) => achievementsBlockMock(...a),
+}))
 jest.mock('../../services/portrait/portraitCache', () => ({
     recallPortrait: (...a: unknown[]) => recallPortraitMock(...a),
     rememberPortrait: (...a: unknown[]) => rememberPortraitMock(...a),
@@ -84,11 +88,34 @@ describe('/portrait', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         unlockedUntilMock.mockResolvedValue(UNTIL)
+        achievementsBlockMock.mockResolvedValue('')
         renderPortraitMock.mockResolvedValue({
             ok: true,
             jpeg: JPEG,
             plays: 20,
         })
+    })
+
+    it('shows earned badges without a vote', async () => {
+        unlockedUntilMock.mockResolvedValue(null)
+        achievementsBlockMock.mockResolvedValue('\n\n**🏅 Conquistas**')
+        const { interaction, editReply } = commandInteraction()
+
+        await execute(interaction)
+
+        expect(achievementsBlockMock).toHaveBeenCalledWith('u1', 'pt-BR')
+        expect(editReply.mock.calls[0][0].content).toBe(
+            'music.portrait.locked\n\n**🏅 Conquistas**',
+        )
+    })
+
+    it('adds the badges under the card once unlocked', async () => {
+        achievementsBlockMock.mockResolvedValue('\n\nB')
+        const { interaction, editReply } = commandInteraction()
+
+        await execute(interaction)
+
+        expect(editReply.mock.calls[0][0].content).toMatch(/\n\nB$/)
     })
 
     it('answers privately with the vote link when the member has not voted', async () => {

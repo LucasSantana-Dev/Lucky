@@ -627,6 +627,40 @@ model LikedTrack {
   @@map("liked_tracks")
 }
 
+// Profile achievements (selos): earned once and kept for good, in every
+// guild. The rules read track history (30 days), dj_week_awards and liked
+// songs; a badge earned inside the window stays after the history is swept.
+model UserAchievement {
+  id            String   @id @default(cuid())
+  discordUserId String
+  /// streak_7 | discoverer | dj_week_3 | collector
+  key           String
+  /// The server where it was earned, when the rule has one.
+  guildId       String?
+  earnedAt      DateTime @default(now())
+
+  @@unique([discordUserId, key])
+  @@index([discordUserId])
+  @@map("user_achievements")
+}
+
+// The member who requested the most songs in a guild's recap week (the #1 DJ
+// of the week), kept after the 30-day history sweep so "DJ da semana 3x" can
+// count weeks older than the history.
+model DjWeekAward {
+  id            String   @id @default(cuid())
+  guildId       String
+  /// End of the week (exclusive): the Sunday 18:00 UTC recap boundary.
+  weekEnd       DateTime
+  discordUserId String
+  requests      Int
+  createdAt     DateTime @default(now())
+
+  @@unique([guildId, weekEnd])
+  @@index([discordUserId])
+  @@map("dj_week_awards")
+}
+
 // Music Recommendations
 //
 // Closed-loop telemetry for the autoplay engine: each track the engine picks is
