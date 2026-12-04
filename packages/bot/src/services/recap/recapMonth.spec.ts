@@ -106,6 +106,14 @@ describe('monthCardDue', () => {
         )
     })
 
+    it('keeps a month ending on the 31st inside the 30 days of history', () => {
+        const boundary = new Date('2027-01-31T18:00:00.000Z')
+        expect(monthCardDue(boundary)).toEqual({
+            from: new Date('2027-01-02T18:00:00.000Z'),
+            to: boundary,
+        })
+    })
+
     it('is not due on any earlier Sunday of the month', () => {
         expect(monthCardDue(new Date('2026-12-20T18:00:00.000Z'))).toBeNull()
         expect(monthCardDue(new Date('2026-12-06T18:00:00.000Z'))).toBeNull()
@@ -156,6 +164,15 @@ describe('buildMonthHero', () => {
             personaLine: 'Pediu 42 músicas, mais que qualquer um por aqui.',
             artistsLabel: 'ARTISTAS DO MÊS',
         })
+    })
+
+    it('uses the singular unit for a single like', () => {
+        const base = data()
+        const hero = buildMonthHero(
+            data({ top: { track: base.top!.track, likes: 1 } }),
+            t,
+        )
+        expect(hero.playsLabel).toBe('curtida')
     })
 
     it('says most played when nobody liked a song', () => {
@@ -214,6 +231,7 @@ describe('findMostLiked', () => {
                     guildId: 'g-1',
                     feedback: 'like',
                     updatedAt: { gte: WINDOW.from, lt: WINDOW.to },
+                    expiresAt: { gt: WINDOW.to },
                 },
             }),
         )
@@ -308,6 +326,18 @@ describe('renderMonthCard', () => {
         expect(render).not.toHaveBeenCalled()
     })
 
+    it('draws a month with exactly the minimum plays', async () => {
+        const render = jest.fn().mockResolvedValue({ ok: true, jpeg: JPEG })
+
+        const result = await renderMonthCard(guild(), WINDOW, t, 'pt-BR', {
+            load: async () => data({ recap: recap(20) }),
+            render,
+        })
+
+        expect(result?.plays).toBe(20)
+        expect(render).toHaveBeenCalledTimes(1)
+    })
+
     it('returns null, never throws, when loading or rendering fails', async () => {
         expect(
             await renderMonthCard(guild(), WINDOW, t, 'pt-BR', {
@@ -338,8 +368,8 @@ describe('buildMonthEmbed', () => {
     })
 
     it('leaves the invite out without a backend', () => {
-        expect(
-            buildMonthEmbed(t, 'dezembro').toJSON().description,
-        ).not.toContain('invite')
+        expect(buildMonthEmbed(t, 'dezembro').toJSON().description).toBe(
+            t('music.recap.month.embedBody'),
+        )
     })
 })

@@ -280,8 +280,10 @@
                 "requestersLabel": "PERSONAS PIDIENDO",
                 "likedLabel": "LA MÁS GUSTADA DEL MES",
                 "playedLabel": "LA MÁS SONADA DEL MES",
-                "likesUnit": "me gusta",
-                "timesUnit": "veces",
+                "likesUnit_one": "me gusta",
+                "likesUnit_other": "me gusta",
+                "timesUnit_one": "vez",
+                "timesUnit_other": "veces",
                 "djTitle": "DJ del mes: {{name}}",
                 "djLine_one": "Pidió {{count}} canción, más que nadie por aquí.",
                 "djLine_other": "Pidió {{count}} canciones, más que nadie por aquí.",
@@ -289,7 +291,8 @@
                 "noDjLine": "El {{percent}}% de las canciones vino del autoplay.",
                 "artistsLabel": "ARTISTAS DEL MES",
                 "teamTitle": "Cola compartida",
-                "teamLine": "Nadie dominó la cola: {{count}} personas pidieron canciones."
+                "teamLine_one": "Nadie dominó la cola: {{count}} persona pidió canciones.",
+                "teamLine_other": "Nadie dominó la cola: {{count}} personas pidieron canciones."
             }
         },
         "stayConnected": {

@@ -664,6 +664,7 @@ export class RecapScheduler extends IntervalScheduler {
                 card,
                 month,
             )
+            let monthSent = Boolean(month)
             try {
                 try {
                     await target.channel.send(
@@ -686,6 +687,7 @@ export class RecapScheduler extends IntervalScheduler {
                         message: 'recap: card refused, retrying as text',
                         data: { guildId },
                     })
+                    monthSent = false
                     await target.channel.send(textOnly())
                 }
             } catch (error) {
@@ -706,7 +708,7 @@ export class RecapScheduler extends IntervalScheduler {
                 data: {
                     guildId,
                     plays: recap.plays,
-                    monthCard: Boolean(month),
+                    monthCard: monthSent,
                     ...(month ? { monthPlays: month.plays } : {}),
                 },
             })

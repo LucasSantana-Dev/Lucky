@@ -245,6 +245,25 @@ describe('RecapScheduler (#2678)', () => {
             )
         })
 
+        it('logs the portrait as not sent when the text retry drops it', async () => {
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            const { client, send } = makeClient('text', { perms: ATTACH_PERMS })
+            send.mockRejectedValueOnce(
+                Object.assign(new Error('perm'), { code: 50013 }),
+            )
+
+            await tickAt(client, LAST_SUNDAY)
+
+            expect(send).toHaveBeenCalledTimes(2)
+            expect(send.mock.calls[1][0].files).toBeUndefined()
+            expect(infoLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: 'recap: posted',
+                    data: expect.objectContaining({ monthCard: false }),
+                }),
+            )
+        })
+
         it('posts the recap alone when the portrait cannot be drawn', async () => {
             renderMonthCardMock.mockResolvedValue(null)
             getWeeklyRecapMock.mockResolvedValue(recap(12))

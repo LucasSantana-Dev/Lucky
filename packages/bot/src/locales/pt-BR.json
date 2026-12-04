@@ -280,8 +280,10 @@
                 "requestersLabel": "PESSOAS PEDINDO MÚSICA",
                 "likedLabel": "A MAIS CURTIDA DO MÊS",
                 "playedLabel": "A MAIS TOCADA DO MÊS",
-                "likesUnit": "curtidas",
-                "timesUnit": "vezes",
+                "likesUnit_one": "curtida",
+                "likesUnit_other": "curtidas",
+                "timesUnit_one": "vez",
+                "timesUnit_other": "vezes",
                 "djTitle": "DJ do mês: {{name}}",
                 "djLine_one": "Pediu {{count}} música, mais que qualquer um por aqui.",
                 "djLine_other": "Pediu {{count}} músicas, mais que qualquer um por aqui.",
@@ -289,7 +291,8 @@
                 "noDjLine": "{{percent}}% das músicas vieram do autoplay.",
                 "artistsLabel": "ARTISTAS DO MÊS",
                 "teamTitle": "Fila dividida",
-                "teamLine": "Ninguém dominou a fila: {{count}} pessoas pediram música."
+                "teamLine_one": "Ninguém dominou a fila: {{count}} pessoa pediu música.",
+                "teamLine_other": "Ninguém dominou a fila: {{count}} pessoas pediram música."
             }
         },
         "stayConnected": {

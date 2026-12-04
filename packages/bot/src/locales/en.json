@@ -281,8 +281,10 @@
                 "requestersLabel": "PEOPLE REQUESTING",
                 "likedLabel": "MOST LIKED THIS MONTH",
                 "playedLabel": "MOST PLAYED THIS MONTH",
-                "likesUnit": "likes",
-                "timesUnit": "times",
+                "likesUnit_one": "like",
+                "likesUnit_other": "likes",
+                "timesUnit_one": "time",
+                "timesUnit_other": "times",
                 "djTitle": "DJ of the month: {{name}}",
                 "djLine_one": "Requested {{count}} song, more than anyone else here.",
                 "djLine_other": "Requested {{count}} songs, more than anyone else here.",
@@ -290,7 +292,8 @@
                 "noDjLine": "{{percent}}% of the songs came from autoplay.",
                 "artistsLabel": "ARTISTS OF THE MONTH",
                 "teamTitle": "Shared queue",
-                "teamLine": "Nobody ruled the queue: {{count}} people requested songs."
+                "teamLine_one": "Nobody ruled the queue: {{count}} person requested songs.",
+                "teamLine_other": "Nobody ruled the queue: {{count}} people requested songs."
             }
         },
         "stayConnected": {

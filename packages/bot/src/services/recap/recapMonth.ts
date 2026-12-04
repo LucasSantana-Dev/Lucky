@@ -13,6 +13,7 @@ import { COLOR } from '@lucky/shared/constants'
 import { cardHours } from '@lucky/shared/services/render/cardHours'
 import { RECAP_WEEK_MS } from '@lucky/shared/services/recapTiming'
 import { recapIdentity } from './recapIdentity'
+import { normalizeTrackKey } from '../../utils/music/trackNormalization'
 import { fetchCovers, sanitizeCardText } from './recapCovers'
 import { requestRecapCard } from './recapRenderClient'
 import type { YearHero } from './recapYearCards'
@@ -21,30 +22,41 @@ import { buildTrackedInviteUrl } from '../../utils/general/trackedInviteUrl'
 /** Below this many plays in the month the server portrait is left out. */
 export const MONTH_CARD_MIN_PLAYS = 20
 /** Groups read to find the most liked song's name and cover. */
-const LIKED_LOOKUP_TRACKS = 200
+const LIKED_LOOKUP_TRACKS = 500
 const MONTH_ARTISTS = 5
 /** The card heading holds 28 characters. */
 const HEADING_LIMIT = 28
 /** The persona title holds 32; "DJ do mês: " takes 11. */
 const DJ_NAME_LIMIT = 18
 
+const DAY_MS = 24 * 60 * 60 * 1000
+/** History is swept at 30 days; one day of slack covers the send delay. */
+export const MONTH_WINDOW_DAYS = 29
+/** Liked songs read, most liked first, to find one that also played. */
+const LIKED_VOTES = 100
+/** DJs read to find the first one still in the server. */
+const DJ_CANDIDATES = 10
+
 export const MONTH_CARD_FILE = 'retrato-do-mes.jpg'
 
 /**
  * The month the server portrait covers when the week ending at `boundary`
  * is the month's last: the next Sunday falls in another month. The window
- * runs from the 1st (00:00 UTC) to the boundary, so it stays inside the
- * 30 days of track history. Null on any other Sunday.
+ * runs from the 1st (00:00 UTC) to the boundary, clamped to the last
+ * MONTH_WINDOW_DAYS so it stays inside the 30 days of track history even
+ * when the boundary is the 31st and the send waits for the guild's hour.
+ * Null on any other Sunday.
  */
 export function monthCardDue(boundary: Date): { from: Date; to: Date } | null {
     const next = new Date(boundary.getTime() + RECAP_WEEK_MS)
     if (next.getUTCMonth() === boundary.getUTCMonth()) return null
-    return {
-        from: new Date(
-            Date.UTC(boundary.getUTCFullYear(), boundary.getUTCMonth(), 1),
-        ),
-        to: boundary,
-    }
+    const monthStart = Date.UTC(
+        boundary.getUTCFullYear(),
+        boundary.getUTCMonth(),
+        1,
+    )
+    const oldest = boundary.getTime() - MONTH_WINDOW_DAYS * DAY_MS
+    return { from: new Date(Math.max(monthStart, oldest)), to: boundary }
 }
 
 type MonthDj = { name: string; requests: number }
@@ -71,10 +83,15 @@ export async function findMostLiked(
 ): Promise<MonthTop | null> {
     const votes = await getPrismaClient().userTrackFeedback.groupBy({
         by: ['trackKey'],
-        where: { guildId, feedback: 'like', updatedAt: { gte: from, lt: to } },
+        where: {
+            guildId,
+            feedback: 'like',
+            updatedAt: { gte: from, lt: to },
+            expiresAt: { gt: to },
+        },
         _count: { _all: true },
         orderBy: [{ _count: { trackKey: 'desc' } }, { trackKey: 'asc' }],
-        take: 20,
+        take: LIKED_VOTES,
     })
     if (votes.length === 0) return null
     const tracks = await getCardTracks(
@@ -86,7 +103,8 @@ export async function findMostLiked(
     )
     const byKey = new Map<string, RecapCardTrack>()
     for (const track of tracks) {
-        const { key } = recapIdentity.track(track.title, track.author)
+        // Votes store normalizeTrackKey, not the recap's raw fallback key.
+        const key = normalizeTrackKey(track.title, track.author)
         if (!byKey.has(key)) byKey.set(key, track)
     }
     for (const vote of votes) {
@@ -155,7 +173,14 @@ export async function loadMonthCardData(
     const [highlights, requesters, liked] = await Promise.all([
         soft(
             'dj',
-            () => getRecapHighlights(guild.id, from, to, recap.plays, 3),
+            () =>
+                getRecapHighlights(
+                    guild.id,
+                    from,
+                    to,
+                    recap.plays,
+                    DJ_CANDIDATES,
+                ),
             null,
         ),
         soft('requesters', () => countRequesters(guild.id, from, to), 0),
@@ -247,6 +272,7 @@ export function buildMonthHero(data: MonthCardData, t: TFunction): YearHero {
             liked
                 ? 'music.recap.month.likesUnit'
                 : 'music.recap.month.timesUnit',
+            { count: top ? (top.likes ?? top.track.plays) : 0 },
         ),
         personaTitle,
         personaLine,
