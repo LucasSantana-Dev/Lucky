@@ -1,0 +1,74 @@
+import { debugLog } from '@lucky/shared/utils'
+import { redisClient } from '@lucky/shared/services'
+import {
+    OPS_LIVE_SESSIONS_KEY,
+    OPS_LIVE_SESSIONS_TTL_SECONDS,
+    type OpsLiveSessionsSnapshot,
+} from '@lucky/shared/constants'
+import {
+    buildActiveSessionsReport,
+    getInternalGuildIds,
+    type ActiveSessionsSources,
+} from './activeSessions'
+
+// Kept apart from activeSessions.ts so the player handlers that feed the
+// tally do not pull the Redis client in.
+// The same reading for the admin panel's Operations section, overwritten in
+// Redis every minute with a short TTL: a view of now, never a history.
+
+const PUBLISH_INTERVAL_MS = 60 * 1000
+let publishTimer: ReturnType<typeof setInterval> | null = null
+
+export function buildLiveSessionsSnapshot(
+    sources: ActiveSessionsSources,
+    now = Date.now(),
+): OpsLiveSessionsSnapshot {
+    const {
+        lines,
+        summary: _summary,
+        externalGuildNames: _names,
+        ...totals
+    } = buildActiveSessionsReport(sources, getInternalGuildIds(), now)
+    return {
+        generatedAt: new Date(now).toISOString(),
+        ...totals,
+        sessions: lines,
+    }
+}
+
+export async function publishLiveSessionsSnapshot(
+    sources: ActiveSessionsSources,
+): Promise<void> {
+    try {
+        await redisClient.set(
+            OPS_LIVE_SESSIONS_KEY,
+            JSON.stringify(buildLiveSessionsSnapshot(sources)),
+            OPS_LIVE_SESSIONS_TTL_SECONDS,
+        )
+    } catch (error) {
+        // Redis down is already reported elsewhere; the panel shows the
+        // reading as unavailable once the key expires.
+        debugLog({
+            message: 'Live sessions snapshot publish failed',
+            data: {
+                error: error instanceof Error ? error.message : String(error),
+            },
+        })
+    }
+}
+
+export function startLiveSessionsPublisher(
+    sources: ActiveSessionsSources,
+    intervalMs = PUBLISH_INTERVAL_MS,
+): void {
+    if (publishTimer) return
+    const tick = () => void publishLiveSessionsSnapshot(sources)
+    tick()
+    publishTimer = setInterval(tick, intervalMs)
+    publishTimer.unref?.()
+}
+
+export function stopLiveSessionsPublisher(): void {
+    if (publishTimer) clearInterval(publishTimer)
+    publishTimer = null
+}

@@ -30,9 +30,12 @@ import { musicSessionSnapshotService } from '../../services/musicRecommendation/
 import { musicWatchdogService } from '../../services/musicManagement/watchdog'
 import {
     startActiveSessionsReport,
-    startLiveSessionsPublisher,
     stopActiveSessionsReport,
 } from '../../services/musicManagement/activeSessions'
+import {
+    startLiveSessionsPublisher,
+    stopLiveSessionsPublisher,
+} from '../../services/musicManagement/liveSessionsPublisher'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
 import { firstPlayReminderScheduler } from '../../services/onboarding/firstPlayReminder'

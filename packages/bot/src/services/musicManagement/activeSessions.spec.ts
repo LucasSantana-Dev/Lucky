@@ -14,8 +14,6 @@ jest.mock('@lucky/shared/services', () => ({
 import type { Track } from 'discord-player'
 import {
     buildActiveSessionsReport,
-    buildLiveSessionsSnapshot,
-    publishLiveSessionsSnapshot,
     getActiveSessionsReportIntervalMs,
     getInternalGuildIds,
     logActiveSessionsReport,
@@ -25,6 +23,10 @@ import {
     resetActiveSessionsForTests,
     takeSession,
 } from './activeSessions'
+import {
+    buildLiveSessionsSnapshot,
+    publishLiveSessionsSnapshot,
+} from './liveSessionsPublisher'
 
 const INTERNAL = '1091067952599674980'
 const EXTERNAL = '1288739680602427445'

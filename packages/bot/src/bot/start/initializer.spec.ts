@@ -114,9 +114,12 @@ const startLiveSessionsPublisherMock = jest.fn()
 jest.mock('../../services/musicManagement/activeSessions', () => ({
     startActiveSessionsReport: (...args: unknown[]) =>
         startActiveSessionsReportMock(...args),
+    stopActiveSessionsReport: jest.fn(),
+}))
+jest.mock('../../services/musicManagement/liveSessionsPublisher', () => ({
     startLiveSessionsPublisher: (...args: unknown[]) =>
         startLiveSessionsPublisherMock(...args),
-    stopActiveSessionsReport: jest.fn(),
+    stopLiveSessionsPublisher: jest.fn(),
 }))
 
 jest.mock('../../services/musicManagement/watchdog', () => ({
