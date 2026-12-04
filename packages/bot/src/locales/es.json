@@ -269,7 +269,31 @@
             "statusYearNext": "🎁 Si el año tiene suficiente música, ese envío será la retrospectiva de {{year}} en lugar del resumen semanal.",
             "statusChannelBroken": "⚠️ No puedo publicar en ese canal ahora. Necesito Ver canal, Enviar mensajes e Insertar enlaces allí, o elige otro canal con `/recap channel`. Sin acceso, el resumen se desactiva en el próximo envío.",
             "statusNoAttach": "ℹ️ Sin Adjuntar archivos en ese canal, el resumen sale solo como texto, sin el collage de portadas.",
-            "statusSoFar": "Hasta ahora esta semana: {{plays}} canciones (necesita {{min}} para salir). Míralo con `/recap preview`."
+            "statusSoFar": "Hasta ahora esta semana: {{plays}} canciones (necesita {{min}} para salir). Míralo con `/recap preview`.",
+            "month": {
+                "embedTitle": "El retrato de {{month}} del servidor",
+                "embedBody": "El mes del servidor en una imagen: horas de música, DJ del mes, la canción con más me gusta y los artistas que más sonaron. Guárdala y compártela si quieres.",
+                "inviteLine": "¿Te gustó? [Lleva a Lucky a otro servidor]({{url}}).",
+                "cardAlt": "Retrato del mes del servidor: horas de música, DJ del mes, canción con más me gusta y artistas del mes",
+                "hoursLabel": "DE MÚSICA EN EL SERVIDOR",
+                "playsLabel": "CANCIONES SONADAS",
+                "requestersLabel": "PERSONAS PIDIENDO",
+                "likedLabel": "LA MÁS GUSTADA DEL MES",
+                "playedLabel": "LA MÁS SONADA DEL MES",
+                "likesUnit_one": "me gusta",
+                "likesUnit_other": "me gusta",
+                "timesUnit_one": "vez",
+                "timesUnit_other": "veces",
+                "djTitle": "DJ del mes: {{name}}",
+                "djLine_one": "Pidió {{count}} canción, más que nadie por aquí.",
+                "djLine_other": "Pidió {{count}} canciones, más que nadie por aquí.",
+                "noDjTitle": "Mes en autoplay",
+                "noDjLine": "El {{percent}}% de las canciones vino del autoplay.",
+                "artistsLabel": "ARTISTAS DEL MES",
+                "teamTitle": "Cola compartida",
+                "teamLine_one": "Nadie dominó la cola: {{count}} persona pidió canciones.",
+                "teamLine_other": "Nadie dominó la cola: {{count}} personas pidieron canciones."
+            }
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 activado. Me quedaré en el canal de voz cuando la cola termine o todos se vayan, y pausaré mientras el canal esté vacío.",
