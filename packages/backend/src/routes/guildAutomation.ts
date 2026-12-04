@@ -13,6 +13,7 @@ import {
 import { guildAutomationUsageTotal } from '../utils/prometheus'
 import { infoLog } from '@lucky/shared/utils'
 import { paramToString as p } from '../utils/paramCoerce'
+import { assertCanWriteManifestRoles } from './roleGrantGuard'
 
 function requireUserId(req: AuthenticatedRequest): string {
     if (!req.userId) {
@@ -67,6 +68,18 @@ export function setupGuildAutomationRoutes(app: Express): void {
             const guildId = p(req.params.guildId)
             const userId = requireUserId(req)
             const manifest = validateGuildAutomationManifest(req.body)
+            // Applying the manifest edits live roles and dashboard access, so
+            // saving it needs the same rights as making those edits directly.
+            if (manifest.commandaccess && !req.guildContext?.canManageRbac) {
+                throw AppError.forbidden(
+                    'RBAC can only be managed by server administrators',
+                )
+            }
+            await assertCanWriteManifestRoles(
+                req,
+                guildId,
+                manifest.roles?.roles ?? [],
+            )
             const saved = await guildAutomationService.saveManifest(
                 guildId,
                 manifest,

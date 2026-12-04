@@ -574,19 +574,35 @@ describe('ModerationService', () => {
     })
 
     describe('deactivateCase', () => {
-        test('should deactivate a case by id', async () => {
+        test('should deactivate a case of the given guild', async () => {
+            mockPrisma.moderationCase.findFirst.mockResolvedValue({
+                id: 'case-1',
+            })
             mockPrisma.moderationCase.update.mockResolvedValue({
                 id: 'case-1',
                 active: false,
             })
 
-            const result = await service.deactivateCase('case-1')
+            const result = await service.deactivateCase('case-1', 'guild-1')
 
-            expect(result.active).toBe(false)
+            expect(result?.active).toBe(false)
+            expect(mockPrisma.moderationCase.findFirst).toHaveBeenCalledWith({
+                where: { id: 'case-1', guildId: 'guild-1' },
+                select: { id: true },
+            })
             expect(mockPrisma.moderationCase.update).toHaveBeenCalledWith({
                 where: { id: 'case-1' },
                 data: { active: false },
             })
+        })
+
+        test('should not touch a case from another guild', async () => {
+            mockPrisma.moderationCase.findFirst.mockResolvedValue(null)
+
+            const result = await service.deactivateCase('case-1', 'guild-2')
+
+            expect(result).toBeNull()
+            expect(mockPrisma.moderationCase.update).not.toHaveBeenCalled()
         })
     })
 

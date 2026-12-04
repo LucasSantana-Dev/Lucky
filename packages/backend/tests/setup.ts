@@ -286,6 +286,14 @@ jest.mock('@lucky/shared/utils', () => ({
     warnLog: jest.fn(),
     telemetryLog: jest.fn(),
     captureException: jest.fn(),
+    // Pure crypto helpers: keep the real ones so link-state tests sign and
+    // verify exactly as production does.
+    signLinkState: jest.requireActual<
+        typeof import('@lucky/shared/utils/linkState')
+    >('@lucky/shared/utils/linkState').signLinkState,
+    verifyLinkState: jest.requireActual<
+        typeof import('@lucky/shared/utils/linkState')
+    >('@lucky/shared/utils/linkState').verifyLinkState,
     getPrismaClient: jest.fn(() => ({
         $connect: jest.fn(),
         $disconnect: jest.fn(),

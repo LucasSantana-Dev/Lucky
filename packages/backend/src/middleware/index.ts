@@ -12,6 +12,11 @@ import { getFrontendOrigins } from '../utils/frontendOrigin'
 import { TOPGG_WEBHOOK_PATH } from '../utils/topggSignature'
 import { AppError } from '../errors/AppError'
 
+const FIRST_PARTY_DASHBOARD_HOSTS = new Set([
+    'lucky.lucassantana.tech',
+    'lucky-api.lucassantana.tech',
+])
+
 export function setupMiddleware(app: Express): void {
     const configuredOrigins = getFrontendOrigins()
     const isProduction = process.env.NODE_ENV === 'production'
@@ -104,14 +109,15 @@ export function setupMiddleware(app: Express): void {
                 return true
             }
 
-            // Only first-party production hosts. Multi-tenant dev platforms
-            // (replit.dev / repl.co / replit.app) are NOT trusted with
-            // credentials — see ADR 2026-06-05-csrf-posture.
+            // Only the dashboard's own hosts, over https. A wildcard on the
+            // whole domain would hand credentialed API access to any sibling
+            // subdomain (an XSS or takeover there becomes a session here), and a
+            // page served over plain http can be rewritten in transit. Other
+            // first-party origins go in WEBAPP_FRONTEND_URL (comma-separated).
+            // Multi-tenant dev platforms stay out: ADR 2026-06-05-csrf-posture.
             return (
-                host === 'lucassantana.tech' ||
-                host.endsWith('.lucassantana.tech') ||
-                host === 'luk-homeserver.com.br' ||
-                host.endsWith('.luk-homeserver.com.br')
+                parsed.protocol === 'https:' &&
+                FIRST_PARTY_DASHBOARD_HOSTS.has(host)
             )
         } catch {
             return false

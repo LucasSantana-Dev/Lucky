@@ -182,3 +182,13 @@ route").
 No CSRF token is added. The origin rejection, JSON bodies (plus the two route-scoped
 multipart uploads above), and no state-changing GETs are the controls. Revisit if a route must accept requests that carry no `Origin` header from
 a browser, or if the triggers below fire.
+
+## Amendment 2026-12-04: exact origin allowlist
+
+With `SameSite=None`, the CORS origin check is the CSRF control, so its allowlist is now exact:
+`https://lucky.lucassantana.tech`, `https://lucky-api.lucassantana.tech`, plus whatever
+`WEBAPP_FRONTEND_URL` lists (comma-separated). The `*.lucassantana.tech` and
+`*.luk-homeserver.com.br` wildcards and plain `http` origins are gone: any sibling subdomain
+that ran attacker script would otherwise have had credentialed access to the API.
+Localhost stays allowed off production only. A new first-party origin goes in
+`WEBAPP_FRONTEND_URL`, not in code.

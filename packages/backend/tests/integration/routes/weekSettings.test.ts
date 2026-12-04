@@ -28,6 +28,14 @@ jest.mock('@lucky/shared/services', () => ({
     MusicControlService: { createCommandId: () => 'cmd-1' },
 }))
 
+const mockGetGuildTextChannelOptions = jest.fn<AsyncMockFn>()
+jest.mock('../../../src/services/GuildService', () => ({
+    guildService: {
+        getGuildTextChannelOptions: (...a: any[]) =>
+            mockGetGuildTextChannelOptions(...a),
+    },
+}))
+
 const GUILD_ID = '111111111111111111'
 const CHANNEL_ID = '222222222222222222'
 
@@ -51,6 +59,9 @@ describe('Week settings routes', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
+        mockGetGuildTextChannelOptions.mockResolvedValue([
+            { id: CHANNEL_ID, name: 'general' },
+        ])
         app = express()
         app.use(express.json())
         setupSessionMiddleware(app)
@@ -146,6 +157,15 @@ describe('Week settings routes', () => {
             .send({ channelId: CHANNEL_ID })
         expect(res.status).toBe(400)
         expect(res.body.details).toEqual({ reason: 'missing_permissions' })
+    })
+
+    test('refuses a recap channel from another server', async () => {
+        const res = await request(app)
+            .put(`/api/guilds/${GUILD_ID}/music/recap/channel`)
+            .set('Cookie', cookie)
+            .send({ channelId: '999999999999999999' })
+        expect(res.status).toBe(400)
+        expect(mockSendCommand).not.toHaveBeenCalled()
     })
 
     test('rejects a channel id that is not a snowflake', async () => {

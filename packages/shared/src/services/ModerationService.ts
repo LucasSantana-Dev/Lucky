@@ -258,11 +258,23 @@ export class ModerationService {
         return result.count
     }
 
-    /** Marks a moderation case as inactive by its ID. */
-    async deactivateCase(caseId: string): Promise<ModerationCase> {
+    /**
+     * Marks a moderation case as inactive. Scoped to `guildId` so a caller
+     * holding moderation rights in one guild cannot touch another guild's
+     * case by id; returns null when the case is not in that guild.
+     */
+    async deactivateCase(
+        caseId: string,
+        guildId: string,
+    ): Promise<ModerationCase | null> {
         const prisma = getPrismaClient()
+        const existing = await prisma.moderationCase.findFirst({
+            where: { id: caseId, guildId },
+            select: { id: true },
+        })
+        if (!existing) return null
         return await prisma.moderationCase.update({
-            where: { id: caseId },
+            where: { id: existing.id },
             data: { active: false },
         })
     }

@@ -5,7 +5,8 @@
 #
 # Invoked by the homelab webhook (deploy/hooks.json → deploy-staging hook) with:
 #   $1 = X-Deploy-Ref        (branch name or commit SHA to deploy)
-#   DEPLOY_WEBHOOK_SECRET env var (validated, passed by adnanh webhook)
+#   DEPLOY_RECEIVED_SECRET env var (the caller's X-Webhook-Secret header)
+#   DEPLOY_WEBHOOK_SECRET env var (the expected secret, from the container env)
 #
 # Self-contained on purpose: it must NEVER reuse prod's deploy.sh (which resets
 # the prod checkout to origin/main and restarts prod services). This script
@@ -31,8 +32,15 @@ HEALTH_PORT="${NGINX_PORT:-8093}"
 HEALTH_HOST="${STAGING_HOST_IP:-100.95.204.103}"
 
 # --- secret gate ---------------------------------------------------------------
+# The expected secret comes from the webhook container's environment; the
+# caller's header arrives separately as DEPLOY_RECEIVED_SECRET, so a request can
+# never supply the value it is checked against.
 if [[ -z "${DEPLOY_WEBHOOK_SECRET:-}" ]]; then
     log "ERROR: DEPLOY_WEBHOOK_SECRET not set in environment"
+    exit 1
+fi
+if [[ "${DEPLOY_RECEIVED_SECRET:-}" != "$DEPLOY_WEBHOOK_SECRET" ]]; then
+    log "ERROR: invalid webhook secret"
     exit 1
 fi
 

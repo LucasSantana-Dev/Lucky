@@ -152,10 +152,11 @@ export async function handleCaseDelete(
         return
     }
 
-    const moderationCase = await moderationService.getCase(
-        assertDefined(interaction.guild, 'Guild required for handler').id,
-        caseNumber,
-    )
+    const guildId = assertDefined(
+        interaction.guild,
+        'Guild required for handler',
+    ).id
+    const moderationCase = await moderationService.getCase(guildId, caseNumber)
     if (!moderationCase) {
         await interactionReply({
             interaction,
@@ -164,7 +165,7 @@ export async function handleCaseDelete(
         return
     }
 
-    await moderationService.deactivateCase(moderationCase.id)
+    await moderationService.deactivateCase(moderationCase.id, guildId)
 
     const embed = new EmbedBuilder()
         .setColor(0xc92a2a)

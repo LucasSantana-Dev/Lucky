@@ -110,6 +110,7 @@ const mockCreateGuildRole = jest.fn<AsyncMockFn>()
 const mockUpdateGuildRole = jest.fn<AsyncMockFn>()
 const mockDeleteGuildRole = jest.fn<AsyncMockFn>()
 const mockGetGuildRoleOptions = jest.fn<AsyncMockFn>()
+const mockGetGuildTextChannelOptions = jest.fn<AsyncMockFn>()
 
 jest.mock('../../../src/services/GuildService', () => ({
     guildService: {
@@ -119,6 +120,8 @@ jest.mock('../../../src/services/GuildService', () => ({
         deleteGuildRole: (...a: any[]) => mockDeleteGuildRole(...a),
         getGuildRoleOptions: (...a: any[]) => mockGetGuildRoleOptions(...a),
         getBotHighestRolePosition: async () => null,
+        getGuildTextChannelOptions: (...a: any[]) =>
+            mockGetGuildTextChannelOptions(...a),
     },
 }))
 
@@ -136,6 +139,26 @@ const GUILD_ID = '111111111111111111'
 const ROLE_ID = '222222222222222222'
 const USER_ID = '333333333333333333'
 const MESSAGE_ID = '444444444444444444'
+
+// Reaction-role writes check that the channel and every bound role belong to
+// the guild (roleGrantGuard); give the happy paths a guild that has both.
+function mockReactionRoleTargets(): void {
+    mockGetGuildTextChannelOptions.mockResolvedValue([
+        { id: CHANNEL_ID, name: 'general' },
+    ])
+    mockGetFullGuildRoles.mockResolvedValue([
+        {
+            id: ROLE_ID,
+            name: 'Test Role',
+            color: 0,
+            hoist: false,
+            mentionable: false,
+            permissions: '0',
+            position: 1,
+            managed: false,
+        },
+    ])
+}
 const CHANNEL_ID = '555555555555555555'
 
 type PrefixConfig = { path: string; module: ModuleKey; mode?: AccessMode }
@@ -391,6 +414,7 @@ const cases: RouteCase[] = [
         },
         mockHappyPath: () => {
             process.env.DISCORD_TOKEN = 'test-token'
+            mockReactionRoleTargets()
             mockCreateReactionRole.mockResolvedValue({
                 id: 'rrm-1',
                 messageId: MESSAGE_ID,
@@ -418,6 +442,7 @@ const cases: RouteCase[] = [
         },
         mockHappyPath: () => {
             process.env.DISCORD_TOKEN = 'test-token'
+            mockReactionRoleTargets()
             mockUpdateReactionRole.mockResolvedValue({ messageId: MESSAGE_ID })
         },
         successStatus: 200,

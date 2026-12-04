@@ -407,7 +407,10 @@ describe('caseHandlers', () => {
 
             await handleCaseDelete(interaction, 42)
 
-            expect(deactivateCaseMock).toHaveBeenCalledWith('case-123')
+            expect(deactivateCaseMock).toHaveBeenCalledWith(
+                'case-123',
+                'guild-123',
+            )
             expect(interactionReplyMock).toHaveBeenCalledWith({
                 interaction,
                 content: {

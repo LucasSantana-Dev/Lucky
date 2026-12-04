@@ -333,6 +333,7 @@ describe('ModerationService', () => {
                 count: jest.fn<(args?: any) => Promise<any>>(),
                 updateMany: jest.fn<(args?: any) => Promise<any>>(),
                 update: jest.fn<(args?: any) => Promise<any>>(),
+                findFirst: jest.fn<(args?: any) => Promise<any>>(),
             }
             // @ts-ignore — partial Prisma client mock
             mockGetPrismaClient.mockReturnValue({ moderationCase: caseMock })
@@ -578,16 +579,31 @@ describe('ModerationService', () => {
             expect(result).toBe(4)
         })
 
-        it('deactivateCase sets active:false by id', async () => {
+        it('deactivateCase sets active:false on a case of the guild', async () => {
             const m = setupCaseMock()
+            m.findFirst.mockResolvedValue({ id: 'case-1' })
             m.update.mockResolvedValue({})
 
-            await service.deactivateCase('case-1')
+            await service.deactivateCase('case-1', 'guild-1')
 
+            expect(m.findFirst).toHaveBeenCalledWith({
+                where: { id: 'case-1', guildId: 'guild-1' },
+                select: { id: true },
+            })
             expect(m.update).toHaveBeenCalledWith({
                 where: { id: 'case-1' },
                 data: { active: false },
             })
+        })
+
+        it("deactivateCase leaves another guild's case alone", async () => {
+            const m = setupCaseMock()
+            m.findFirst.mockResolvedValue(null)
+
+            const result = await service.deactivateCase('case-1', 'guild-2')
+
+            expect(result).toBeNull()
+            expect(m.update).not.toHaveBeenCalled()
         })
 
         it('updateCaseReason updates only the reason, by id', async () => {

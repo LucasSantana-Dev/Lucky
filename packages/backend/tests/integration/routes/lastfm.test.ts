@@ -1,9 +1,9 @@
+import { signLinkState } from '@lucky/shared/utils/linkState'
 import { errorHandler } from '../../../src/middleware/errorHandler'
 import { describe, test, expect, beforeEach, jest } from '@jest/globals'
 import request from 'supertest'
 import express from 'express'
 import cookieParser from 'cookie-parser'
-import crypto from 'node:crypto'
 import { setupLastFmRoutes } from '../../../src/routes/lastfm'
 import { setupSessionMiddleware } from '../../../src/middleware/session'
 import { sessionService } from '../../../src/services/SessionService'
@@ -66,12 +66,7 @@ function authed() {
 }
 
 function buildState(discordId: string, secret: string): string {
-    const payload = Buffer.from(discordId, 'utf8').toString('base64url')
-    const sig = crypto
-        .createHmac('sha256', secret)
-        .update(discordId, 'utf8')
-        .digest('hex')
-    return `${payload}.${sig}`
+    return signLinkState(discordId, secret)
 }
 
 describe('Last.fm Routes Integration', () => {

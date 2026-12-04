@@ -1,7 +1,11 @@
 import type { Express, Request, Response } from 'express'
-import crypto from 'node:crypto'
 import { z } from 'zod'
-import { errorLog, debugLog } from '@lucky/shared/utils'
+import {
+    errorLog,
+    debugLog,
+    signLinkState,
+    verifyLinkState,
+} from '@lucky/shared/utils'
 import {
     isSpotifyIntegrationEnabled,
     spotifyLinkService,
@@ -40,40 +44,6 @@ function getLinkSecret(): string {
             'SPOTIFY_LINK_SECRET or WEBAPP_SESSION_SECRET required for Spotify link',
         )
     return secret
-}
-
-function encodeState(discordId: string, secret: string): string {
-    const payload = Buffer.from(discordId, 'utf8').toString('base64url')
-    const sig = crypto
-        .createHmac('sha256', secret)
-        .update(discordId, 'utf8')
-        .digest('hex')
-    return `${payload}.${sig}`
-}
-
-function decodeAndVerifyState(state: string, secret: string): string | null {
-    const parts = state.split('.')
-    if (parts.length !== 2) return null
-    const [payloadB64, sig] = parts
-    let discordId: string
-    try {
-        discordId = Buffer.from(payloadB64, 'base64url').toString('utf8')
-    } catch {
-        return null
-    }
-    const expected = crypto
-        .createHmac('sha256', secret)
-        .update(discordId, 'utf8')
-        .digest('hex')
-    const sigBuf = Buffer.from(sig, 'utf8')
-    const expectedBuf = Buffer.from(expected, 'utf8')
-    if (
-        sigBuf.length === expectedBuf.length &&
-        crypto.timingSafeEqual(sigBuf, expectedBuf)
-    ) {
-        return discordId
-    }
-    return null
 }
 
 function getFrontendUrl(): string {
@@ -171,7 +141,7 @@ export function setupSpotifyRoutes(app: Express): void {
                 const providedState =
                     typeof stateFromQuery === 'string' ? stateFromQuery : null
                 const discordIdFromState = providedState
-                    ? decodeAndVerifyState(providedState, secret)
+                    ? verifyLinkState(providedState, secret)
                     : null
                 const discordId = req.user?.id ?? discordIdFromState
 
@@ -188,8 +158,8 @@ export function setupSpotifyRoutes(app: Express): void {
                 // an authenticated session get its Spotify link written under a
                 // different Discord account than the one it's actually signed in as.
                 const state = req.user?.id
-                    ? encodeState(req.user.id, secret)
-                    : (providedState ?? encodeState(discordId, secret))
+                    ? signLinkState(req.user.id, secret)
+                    : (providedState ?? signLinkState(discordId, secret))
 
                 res.cookie(SPOTIFY_STATE_COOKIE, state, {
                     httpOnly: true,
@@ -282,7 +252,7 @@ export function setupSpotifyRoutes(app: Express): void {
 
             const state = stateFromQuery
             const secret = getLinkSecret()
-            const discordId = decodeAndVerifyState(state, secret)
+            const discordId = verifyLinkState(state, secret)
             if (!discordId) {
                 return res.redirect(
                     `${frontendUrl}/?error=spotify_invalid_state`,

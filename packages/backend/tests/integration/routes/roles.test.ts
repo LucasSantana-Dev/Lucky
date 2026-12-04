@@ -50,6 +50,7 @@ const mockDeleteGuildRole = jest.fn<AsyncMockFn>()
 const mockHasBotInGuild = jest.fn<AsyncMockFn>()
 const mockGetGuildMemberContext = jest.fn<AsyncMockFn>()
 const mockGetBotHighestRolePosition = jest.fn<AsyncMockFn>()
+const mockGetGuildTextChannelOptions = jest.fn<AsyncMockFn>()
 
 jest.mock('../../../src/services/GuildService', () => ({
     guildService: {
@@ -62,6 +63,8 @@ jest.mock('../../../src/services/GuildService', () => ({
             mockGetGuildMemberContext(...args),
         getBotHighestRolePosition: (...args: any[]) =>
             mockGetBotHighestRolePosition(...args),
+        getGuildTextChannelOptions: (...args: any[]) =>
+            mockGetGuildTextChannelOptions(...args),
     },
 }))
 
@@ -81,6 +84,12 @@ describe('Roles Routes', () => {
             requireAuth,
             requireGuildModuleAccess('settings', 'manage'),
         )
+        // Mirrors the `/reaction-roles` guildGuardConfigs entry (automation).
+        app.use(
+            '/api/guilds/:guildId/reaction-roles',
+            requireAuth,
+            requireGuildModuleAccess('automation'),
+        )
         setupRolesRoutes(app)
         app.use(errorHandler)
         jest.clearAllMocks()
@@ -97,6 +106,10 @@ describe('Roles Routes', () => {
             nickname: null,
             roleIds: [],
         })
+        mockGetGuildTextChannelOptions.mockResolvedValue([
+            { id: '222222222222222222', name: 'general' },
+            { id: '444444444444444444', name: 'roles' },
+        ])
     })
 
     const GUILD_ID = '111111111111111111'
@@ -128,9 +141,34 @@ describe('Roles Routes', () => {
         accessMock.hasAccess.mockReturnValue(true)
     }
 
+    const fixtureRole = (id: string, position = 1) => ({
+        id,
+        name: `role-${id}`,
+        color: 0,
+        hoist: false,
+        mentionable: false,
+        permissions: '0',
+        position,
+        managed: false,
+    })
+
+    // Guild owner (exempt from the Manage Roles / hierarchy caps) whose guild
+    // has every role id these reaction-role tests bind.
+    function authedRoleManager() {
+        authed({ owner: true })
+        mockGetFullGuildRoles.mockResolvedValue(
+            [
+                '333333333333333333',
+                '666666666666666666',
+                '777777777777777777',
+                '888888888888888888',
+            ].map((id) => fixtureRole(id)),
+        )
+    }
+
     describe('GET /api/guilds/:guildId/reaction-roles', () => {
         test('should list reaction role messages', async () => {
-            authed()
+            authedRoleManager()
             const messages = [
                 {
                     id: 'rrm-1',
@@ -186,7 +224,7 @@ describe('Roles Routes', () => {
         }
 
         test('should create reaction role message when authenticated with valid payload', async () => {
-            authed()
+            authedRoleManager()
             const createdMessage = {
                 id: 'rrm-created',
                 messageId: '444444444444444444',
@@ -233,7 +271,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return 400 with missing channel ID', async () => {
-            authed()
+            authedRoleManager()
             const invalidPayload = {
                 title: 'Test Roles',
                 description: 'Test description',
@@ -254,7 +292,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return 400 with empty roles array', async () => {
-            authed()
+            authedRoleManager()
             const invalidPayload = {
                 channelId: CHANNEL_ID,
                 title: 'Test Roles',
@@ -271,7 +309,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return 400 with duplicate role IDs', async () => {
-            authed()
+            authedRoleManager()
             const invalidPayload = {
                 channelId: CHANNEL_ID,
                 title: 'Test Roles',
@@ -297,7 +335,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return 503 when bot token is not configured', async () => {
-            authed()
+            authedRoleManager()
             process.env.DISCORD_TOKEN = ''
 
             const res = await request(app)
@@ -309,7 +347,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return 400 with invalid role ID format', async () => {
-            authed()
+            authedRoleManager()
             const invalidPayload = {
                 channelId: CHANNEL_ID,
                 title: 'Test Roles',
@@ -331,7 +369,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return 400 with title exceeding max length', async () => {
-            authed()
+            authedRoleManager()
             const invalidPayload = {
                 channelId: CHANNEL_ID,
                 title: 'a'.repeat(257),
@@ -357,7 +395,7 @@ describe('Roles Routes', () => {
         const MESSAGE_ID = '555555555555555555'
 
         test('should delete reaction role message when authenticated', async () => {
-            authed()
+            authedRoleManager()
             mockDeleteReactionRole.mockResolvedValue(true)
 
             const res = await request(app)
@@ -384,7 +422,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return 404 when message not found', async () => {
-            authed()
+            authedRoleManager()
             mockDeleteReactionRole.mockResolvedValue(false)
 
             const res = await request(app)
@@ -396,7 +434,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return 400 with invalid message ID format', async () => {
-            authed()
+            authedRoleManager()
 
             const res = await request(app)
                 .delete(`/api/guilds/${GUILD_ID}/reaction-roles/invalid-id`)
@@ -406,7 +444,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return 500 when DB error occurs (not record not found)', async () => {
-            authed()
+            authedRoleManager()
             const dbError = new Error('Database connection lost')
             mockDeleteReactionRole.mockRejectedValue(dbError)
 
@@ -421,7 +459,7 @@ describe('Roles Routes', () => {
 
     describe('GET /api/guilds/:guildId/roles/exclusive', () => {
         test('should list exclusive role rules', async () => {
-            authed()
+            authedRoleManager()
             const exclusions = [
                 {
                     id: 'exc-1',
@@ -442,7 +480,7 @@ describe('Roles Routes', () => {
         })
 
         test('should return empty array for guild with no rules', async () => {
-            authed()
+            authedRoleManager()
             mockListExclusiveRoles.mockResolvedValue([])
 
             const res = await request(app)
@@ -459,7 +497,7 @@ describe('Roles Routes', () => {
         const ROLE_ID = '333333333333333333'
 
         test('should create reaction role message with multipart file upload', async () => {
-            authed()
+            authedRoleManager()
             const fakeImageBuffer = Buffer.from('fake-png-data')
             const createdMessage = {
                 id: 'rrm-created',
@@ -506,7 +544,7 @@ describe('Roles Routes', () => {
         })
 
         test('should reject multipart POST with oversized file', async () => {
-            authed()
+            authedRoleManager()
             // Create an 9MB buffer (exceeds 8MB limit)
             const largeBuffer = Buffer.alloc(9 * 1024 * 1024)
             process.env.DISCORD_TOKEN = 'test-token'
@@ -534,7 +572,7 @@ describe('Roles Routes', () => {
         })
 
         test('should reject multipart POST with invalid image mimetype', async () => {
-            authed()
+            authedRoleManager()
             const textBuffer = Buffer.from('not an image')
             process.env.DISCORD_TOKEN = 'test-token'
 
@@ -561,7 +599,7 @@ describe('Roles Routes', () => {
         })
 
         test('should still accept normal JSON POST without file', async () => {
-            authed()
+            authedRoleManager()
             const createdMessage = {
                 id: 'rrm-created',
                 messageId: '444444444444444444',
@@ -603,7 +641,7 @@ describe('Roles Routes', () => {
         const ROLE_ID = '333333333333333333'
 
         test('should update reaction role message with multipart file upload', async () => {
-            authed()
+            authedRoleManager()
             const fakeImageBuffer = Buffer.from('updated-png-data')
             process.env.DISCORD_TOKEN = 'test-token'
 
@@ -654,7 +692,7 @@ describe('Roles Routes', () => {
 
         function failUpdateWith(message: string) {
             mockListReactionRoles.mockResolvedValue([])
-            authed()
+            authedRoleManager()
             process.env.DISCORD_TOKEN = 'test-token'
             ;(
                 jest.mocked(
@@ -740,7 +778,7 @@ describe('Roles Routes', () => {
         })
 
         test('POST reaction-roles rejects a role at or above the bot highest role', async () => {
-            authed()
+            authed({ owner: true })
             const res = await request(app)
                 .post(`/api/guilds/${GUILD_ID}/reaction-roles`)
                 .set('Cookie', ['sessionId=valid_session_id'])
@@ -752,7 +790,7 @@ describe('Roles Routes', () => {
         })
 
         test('POST reaction-roles accepts a role below the bot highest role', async () => {
-            authed()
+            authed({ owner: true })
             mockCreateReactionRole.mockResolvedValue({ messageId: MESSAGE_ID })
             const res = await request(app)
                 .post(`/api/guilds/${GUILD_ID}/reaction-roles`)
@@ -763,7 +801,7 @@ describe('Roles Routes', () => {
         })
 
         test('POST reaction-roles skips the check when the bot position is unknown', async () => {
-            authed()
+            authed({ owner: true })
             mockGetBotHighestRolePosition.mockResolvedValue(null)
             mockCreateReactionRole.mockResolvedValue({ messageId: MESSAGE_ID })
             const res = await request(app)
@@ -775,7 +813,7 @@ describe('Roles Routes', () => {
         })
 
         test('PUT reaction-roles rejects a role at or above the bot highest role', async () => {
-            authed()
+            authed({ owner: true })
             const { roles, ...rest } = reactionPayload(HIGH_ROLE)
             const res = await request(app)
                 .put(`/api/guilds/${GUILD_ID}/reaction-roles/${MESSAGE_ID}`)
@@ -791,7 +829,7 @@ describe('Roles Routes', () => {
         })
 
         test('PUT reaction-roles allows keeping an already bound role that is now above the bot', async () => {
-            authed()
+            authed({ owner: true })
             mockListReactionRoles.mockResolvedValue([
                 {
                     messageId: MESSAGE_ID,
@@ -819,7 +857,7 @@ describe('Roles Routes', () => {
         })
 
         test('PUT reaction-roles still rejects adding a new role above the bot', async () => {
-            authed()
+            authed({ owner: true })
             mockListReactionRoles.mockResolvedValue([
                 {
                     messageId: MESSAGE_ID,
@@ -1573,5 +1611,131 @@ describe('Roles Routes', () => {
                 expect((await route.call()).status).toBe(404)
             },
         )
+    })
+
+    describe('reaction roles: channel and role grant guards', () => {
+        const OWN_CHANNEL = '222222222222222222'
+        const FOREIGN_CHANNEL = '999999999999999999'
+        const PLAIN_ROLE = '333333333333333333'
+        const ADMIN_ROLE = '666666666666666666'
+        const HIGH_ROLE = '777777777777777777'
+        const MANAGE_ROLES = String(0x10000000)
+        const MANAGE_GUILD = String(0x20)
+        const REQUESTER_ROLE = '121212121212121212'
+        const payload = (roleId: string, channelId = OWN_CHANNEL) => ({
+            channelId,
+            title: 'T',
+            description: 'D',
+            roles: [{ roleId, label: 'L' }],
+        })
+
+        beforeEach(() => {
+            process.env.DISCORD_TOKEN = 'test-token'
+            mockCreateReactionRole.mockResolvedValue({ messageId: 'm' })
+            mockListReactionRoles.mockResolvedValue([])
+            mockGetFullGuildRoles.mockResolvedValue([
+                fixtureRole(PLAIN_ROLE, 1),
+                { ...fixtureRole(ADMIN_ROLE, 2), permissions: '8' },
+                fixtureRole(HIGH_ROLE, 9),
+                fixtureRole(REQUESTER_ROLE, 5),
+            ])
+        })
+
+        const post = (body: object) =>
+            request(app)
+                .post(`/api/guilds/${GUILD_ID}/reaction-roles`)
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .send(body)
+
+        test('refuses a channel from another server', async () => {
+            authed({ owner: true })
+            const res = await post(payload(PLAIN_ROLE, FOREIGN_CHANNEL))
+            expect(res.status).toBe(400)
+            expect(res.body.error).toMatch(/Channel does not belong/)
+            expect(mockCreateReactionRole).not.toHaveBeenCalled()
+        })
+
+        test('requires Manage Roles, not just Manage Server', async () => {
+            authed({ permissions: MANAGE_GUILD, roleIds: [REQUESTER_ROLE] })
+            const res = await post(payload(PLAIN_ROLE))
+            expect(res.status).toBe(403)
+            expect(mockCreateReactionRole).not.toHaveBeenCalled()
+        })
+
+        test('refuses binding a role with permissions the requester lacks', async () => {
+            authed({ permissions: MANAGE_ROLES, roleIds: [REQUESTER_ROLE] })
+            const res = await post(payload(ADMIN_ROLE))
+            expect(res.status).toBe(403)
+            expect(mockCreateReactionRole).not.toHaveBeenCalled()
+        })
+
+        test('refuses a role at or above the requester highest role', async () => {
+            authed({ permissions: MANAGE_ROLES, roleIds: [REQUESTER_ROLE] })
+            const res = await post(payload(HIGH_ROLE))
+            expect(res.status).toBe(403)
+            expect(mockCreateReactionRole).not.toHaveBeenCalled()
+        })
+
+        test('refuses a role id that is not in this server', async () => {
+            authed({ owner: true })
+            const res = await post(payload('131313131313131313'))
+            expect(res.status).toBe(400)
+            expect(mockCreateReactionRole).not.toHaveBeenCalled()
+        })
+
+        test('lets a Manage Roles holder bind a lower, permissionless role', async () => {
+            authed({ permissions: MANAGE_ROLES, roleIds: [REQUESTER_ROLE] })
+            const res = await post(payload(PLAIN_ROLE))
+            expect(res.status).toBe(201)
+            expect(mockCreateReactionRole).toHaveBeenCalled()
+        })
+
+        test('PUT refuses adding a role the requester could not grant', async () => {
+            const update = jest.fn<AsyncMockFn>().mockResolvedValue({})
+            ;(
+                require('@lucky/shared/services').reactionRolesService as any
+            ).updateReactionRoleMessage = update
+            authed({ permissions: MANAGE_GUILD, roleIds: [REQUESTER_ROLE] })
+            const res = await request(app)
+                .put(
+                    `/api/guilds/${GUILD_ID}/reaction-roles/555555555555555555`,
+                )
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .send({
+                    title: 'T',
+                    description: 'D',
+                    roles: [{ roleId: ADMIN_ROLE, label: 'L' }],
+                })
+            expect(res.status).toBe(403)
+            expect(update).not.toHaveBeenCalled()
+        })
+
+        test('PUT keeps text edits open when every role is already bound', async () => {
+            const update = jest
+                .fn<AsyncMockFn>()
+                .mockResolvedValue({ ok: true })
+            ;(
+                require('@lucky/shared/services').reactionRolesService as any
+            ).updateReactionRoleMessage = update
+            mockListReactionRoles.mockResolvedValue([
+                {
+                    messageId: '555555555555555555',
+                    mappings: [{ roleId: ADMIN_ROLE }],
+                },
+            ])
+            authed({ permissions: MANAGE_GUILD, roleIds: [REQUESTER_ROLE] })
+            const res = await request(app)
+                .put(
+                    `/api/guilds/${GUILD_ID}/reaction-roles/555555555555555555`,
+                )
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .send({
+                    title: 'New title',
+                    description: 'D',
+                    roles: [{ roleId: ADMIN_ROLE, label: 'L' }],
+                })
+            expect(res.status).toBe(200)
+            expect(update).toHaveBeenCalled()
+        })
     })
 })

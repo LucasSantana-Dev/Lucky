@@ -57,7 +57,9 @@ describe('metricsMiddleware', () => {
         expect(text).toMatch(
             /lucky_backend_http_requests_total\{[^}]*method="GET"[^}]*route="\/api\/guilds\/:guildId"[^}]*status="200"[^}]*\}\s+1/,
         )
-        expect(text).toContain('lucky_backend_http_request_duration_seconds_bucket')
+        expect(text).toContain(
+            'lucky_backend_http_request_duration_seconds_bucket',
+        )
         expect(text).toMatch(
             /lucky_backend_http_request_duration_seconds_count\{[^}]*route="\/api\/guilds\/:guildId"[^}]*\}\s+1/,
         )
@@ -114,5 +116,38 @@ describe('metricsMiddleware', () => {
         expect(text).toMatch(
             /lucky_backend_http_requests_total\{[^}]*route="\/api\/unmatched"[^}]*\}\s+1/,
         )
+    })
+
+    test('keeps ids out of the label when a guard ends a mounted path', async () => {
+        const req = createReq({
+            route: undefined,
+            baseUrl: '/api/guilds/123456789012345678/moderation',
+        })
+        const res = createRes(401)
+        const next = jest.fn()
+        metricsMiddleware(req, res, next)
+        res.emit('finish')
+
+        const text = await registry.metrics()
+        expect(text).toContain(
+            'route="/api/guilds/:param/moderation/unmatched"',
+        )
+        expect(text).not.toContain('123456789012345678')
+    })
+
+    test('templates an alphabetic guild id too', async () => {
+        for (const id of ['aaab', 'aaac']) {
+            const req = createReq({
+                route: undefined,
+                baseUrl: `/api/guilds/${id}/moderation`,
+            })
+            const res = createRes(401)
+            metricsMiddleware(req, res, jest.fn())
+            res.emit('finish')
+        }
+
+        const text = await registry.metrics()
+        expect(text).not.toContain('aaab')
+        expect(text).not.toContain('aaac')
     })
 })

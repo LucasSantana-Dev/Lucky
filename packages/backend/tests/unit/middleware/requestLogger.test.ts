@@ -44,6 +44,23 @@ describe('requestLogger', () => {
         jest.clearAllMocks()
     })
 
+    test('logs the path without the query string', () => {
+        const next = jest.fn() as unknown as NextFunction
+        const { res, emit } = makeRes(302)
+        requestLogger(
+            makeReq('/api/auth/callback', {
+                originalUrl: '/api/auth/callback?code=secret-code&state=abc',
+            }),
+            res,
+            next,
+        )
+        emit('finish')
+        const logged = JSON.stringify(jest.mocked(infoLog).mock.calls)
+        expect(logged).toContain('/api/auth/callback')
+        expect(logged).not.toContain('secret-code')
+        expect(logged).not.toContain('state=')
+    })
+
     test.each([
         '/health',
         '/health/live',
