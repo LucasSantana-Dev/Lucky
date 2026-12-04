@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 
 const getAchievementsMock = jest.fn<(...a: unknown[]) => Promise<unknown>>()
 
-jest.mock('@lucky/shared/services/achievements/index', () => ({
+jest.mock('@lucky/shared/services', () => ({
+    DJ_MIN_REQUESTS: 3,
     getAchievements: (...a: unknown[]) => getAchievementsMock(...a),
     achievementText: () => ({
         heading: 'Conquistas',

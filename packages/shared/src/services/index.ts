@@ -183,3 +183,11 @@ export {
     type PortraitResult,
 } from './render/portraitCard'
 export { portraitLanguage, type PortraitLanguage } from './render/portraitText'
+export {
+    ACHIEVEMENT_KEYS,
+    achievementText,
+    awardDjsOfWeek,
+    getAchievements,
+    type AchievementKey,
+    type AchievementStatus,
+} from './achievements/index'

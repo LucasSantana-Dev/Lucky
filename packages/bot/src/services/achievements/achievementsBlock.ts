@@ -1,7 +1,4 @@
-import {
-    achievementText,
-    getAchievements,
-} from '@lucky/shared/services/achievements/index'
+import { achievementText, getAchievements } from '@lucky/shared/services'
 import type { PortraitLanguage } from '@lucky/shared/services/render/portraitText'
 import { warnLog } from '@lucky/shared/utils'
 

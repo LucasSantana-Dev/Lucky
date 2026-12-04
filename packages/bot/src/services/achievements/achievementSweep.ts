@@ -1,8 +1,8 @@
-import { DJ_MIN_REQUESTS } from '@lucky/shared/services'
 import {
+    DJ_MIN_REQUESTS,
     awardDjsOfWeek,
     getAchievements,
-} from '@lucky/shared/services/achievements/index'
+} from '@lucky/shared/services'
 import { warnLog } from '@lucky/shared/utils'
 import { archivableBoundaries } from '../recap/recapArchive'
 import { recapWindow } from '../recap/recapWindow'

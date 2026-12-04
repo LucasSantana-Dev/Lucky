@@ -4,8 +4,8 @@ const awardMock = jest.fn<(...a: unknown[]) => Promise<unknown>>()
 const getAchievementsMock = jest.fn<(...a: unknown[]) => Promise<unknown>>()
 const boundariesMock = jest.fn<(...a: unknown[]) => Date[]>()
 
-jest.mock('@lucky/shared/services', () => ({ DJ_MIN_REQUESTS: 3 }))
-jest.mock('@lucky/shared/services/achievements/index', () => ({
+jest.mock('@lucky/shared/services', () => ({
+    DJ_MIN_REQUESTS: 3,
     awardDjsOfWeek: (...a: unknown[]) => awardMock(...a),
     getAchievements: (...a: unknown[]) => getAchievementsMock(...a),
 }))
