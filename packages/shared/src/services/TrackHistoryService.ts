@@ -1,5 +1,6 @@
 import { getPrismaClient } from '../utils/database/prismaClient'
 import { infoLog, errorLog } from '../utils/general/log'
+import { rankArtists } from './render/recapIdentity'
 
 /** A track entry in guild playback history. */
 export interface TrackHistoryEntry {
@@ -305,17 +306,12 @@ export class TrackHistoryService {
     ): Promise<Array<{ artist: string; plays: number }>> {
         try {
             const history = await this.getTrackHistory(guildId, 100)
-            const artistCounts = new Map<string, number>()
-
-            history.forEach((entry) => {
-                const current = artistCounts.get(entry.author) || 0
-                artistCounts.set(entry.author, current + 1)
-            })
-
-            return Array.from(artistCounts.entries())
-                .map(([artist, plays]) => ({ artist, plays }))
-                .sort((a, b) => b.plays - a.plays)
-                .slice(0, limit)
+            // One artist stored under several spellings ("Milo j", "MILO J")
+            // is one entry, shown with its most played spelling.
+            return rankArtists(
+                history.map((entry) => ({ author: entry.author, plays: 1 })),
+                limit,
+            ).map(({ name, plays }) => ({ artist: name, plays }))
         } catch (error) {
             errorLog({ message: 'Failed to get top artists', error })
             return []

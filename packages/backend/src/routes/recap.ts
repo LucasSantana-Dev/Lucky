@@ -10,6 +10,10 @@ import {
     nextRecapBoundary,
     RECAP_WEEK_MS,
 } from '@lucky/shared/services/recapTiming'
+import {
+    rankArtists,
+    recapIdentity,
+} from '@lucky/shared/services/render/recapIdentity'
 import { getPrismaClient } from '@lucky/shared/utils'
 import { paramToString as p } from '../utils/paramCoerce'
 import { memberDisplayService } from '../services/MemberDisplayService'
@@ -58,7 +62,8 @@ const LIST_SIZE = 5
 /**
  * Artists first heard this week: played (not skipped) since `from` and
  * absent from the history before it. Empty when there is no earlier history
- * to compare with, where every artist would count as new.
+ * to compare with, where every artist would count as new. Spellings of one
+ * artist ("Milo j", "MILO J") are one artist here, like in the top list.
  */
 async function discoveries(guildId: string, from: Date, to: Date) {
     const prisma = getPrismaClient()
@@ -74,19 +79,17 @@ async function discoveries(guildId: string, from: Date, to: Date) {
     })
     if (thisWeek.length === 0) return []
     const seen = await prisma.trackHistory.findMany({
-        where: {
-            guildId,
-            playedAt: { lt: from },
-            author: { in: thisWeek.map((a) => a.author) },
-        },
+        where: { guildId, playedAt: { lt: from } },
         distinct: ['author'],
         select: { author: true },
     })
-    const known = new Set(seen.map((r) => r.author))
-    return thisWeek
-        .filter((a) => !known.has(a.author))
-        .slice(0, LIST_SIZE)
-        .map((a) => ({ name: a.author, plays: a._count._all }))
+    const known = new Set(seen.map((r) => recapIdentity.artist(r.author).key))
+    return rankArtists(
+        thisWeek
+            .filter((a) => !known.has(recapIdentity.artist(a.author).key))
+            .map((a) => ({ author: a.author, plays: a._count._all })),
+        LIST_SIZE,
+    )
 }
 
 /** Members who queued the most songs since `from`; autoplay picks excluded. */
@@ -142,7 +145,7 @@ export function setupRecapRoutes(app: Express): void {
                         stayConnected: true,
                     },
                 }),
-                getWeeklyRecap(guildId, weekStart, now),
+                getWeeklyRecap(guildId, weekStart, now, recapIdentity),
             ])
             // The same days of last week, like /recap preview compares.
             const [previous, covers, hourly, newArtists, requesters] =
@@ -156,7 +159,7 @@ export function setupRecapRoutes(app: Express): void {
                         guildId,
                         weekStart,
                         now,
-                        undefined,
+                        recapIdentity,
                         MOSAIC_SIZE,
                     ),
                     hourlyPlays(guildId, weekStart, now),
