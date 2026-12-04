@@ -21,10 +21,14 @@ import {
     MIN_PORTRAIT_PLAYS,
     renderPortrait,
 } from '@lucky/shared/services/render/portraitCard'
-import { portraitLanguage } from '@lucky/shared/services/render/portraitText'
+import {
+    portraitLanguage,
+    type PortraitLanguage,
+} from '@lucky/shared/services/render/portraitText'
 import { isRecapRenderEnabled } from '../../../config/featureFlags'
 import { portraitUnlockedUntil } from '@lucky/shared/services/render/portraitAccess'
 import { rememberPortrait } from '../../../services/portrait/portraitCache'
+import { achievementsBlock } from '../../../services/achievements/achievementsBlock'
 
 export const PORTRAIT_SHARE_BUTTON_ID = 'portrait_share'
 export const PORTRAIT_FILE_NAME = 'lucky-portrait.jpg'
@@ -70,6 +74,8 @@ async function sendPortrait(
     interaction: ChatInputCommandInteraction,
     t: TFunction,
     until: Date,
+    language: PortraitLanguage,
+    badges: string,
 ): Promise<void> {
     const guildId = interaction.guildId as string
     const displayName =
@@ -80,13 +86,13 @@ async function sendPortrait(
         interaction.user.id,
         displayName,
         guildId,
-        portraitLanguage(await languageForInteraction(interaction)),
+        language,
         { renderEnabled: isRecapRenderEnabled() },
     )
     if (!result.ok) {
         telemetryLog('portrait', { guildId, kind: result.reason })
         await interaction.editReply({
-            content: portraitFailureText(t, result),
+            content: portraitFailureText(t, result) + badges,
             allowedMentions: { parse: [] },
         })
         return
@@ -94,7 +100,8 @@ async function sendPortrait(
     rememberPortrait(interaction.user.id, guildId, result.jpeg)
     telemetryLog('portrait', { guildId, kind: 'rendered' })
     await interaction.editReply({
-        content: t('music.portrait.ready', { until: stamp(until, 't') }),
+        content:
+            t('music.portrait.ready', { until: stamp(until, 't') }) + badges,
         files: [
             new AttachmentBuilder(result.jpeg, { name: PORTRAIT_FILE_NAME }),
         ],
@@ -116,19 +123,26 @@ export default new Command({
         await interaction.deferReply({ flags: MessageFlags.Ephemeral })
         const t = await translatorForInteraction(interaction)
 
-        const until = await portraitUnlockedUntil(interaction.user.id)
+        const language = portraitLanguage(
+            await languageForInteraction(interaction),
+        )
+        // Badges are free: they show with or without the vote.
+        const [until, badges] = await Promise.all([
+            portraitUnlockedUntil(interaction.user.id),
+            achievementsBlock(interaction.user.id, language),
+        ])
         if (!until) {
             telemetryLog('portrait', {
                 guildId: interaction.guildId ?? undefined,
                 kind: 'locked',
             })
             await interaction.editReply({
-                content: t('music.portrait.locked'),
+                content: t('music.portrait.locked') + badges,
                 components: [voteRow(t)],
                 allowedMentions: { parse: [] },
             })
             return
         }
-        await sendPortrait(interaction, t, until)
+        await sendPortrait(interaction, t, until, language, badges)
     },
 })

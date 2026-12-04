@@ -64,6 +64,11 @@ jest.mock('./recapArchive', () => ({
     archiveRecapWeeks: (...a: unknown[]) => archiveRecapWeeksMock(...a),
 }))
 
+const sweepAchievementsMock = jest.fn()
+jest.mock('../achievements/achievementSweep', () => ({
+    sweepAchievements: (...a: unknown[]) => sweepAchievementsMock(...a),
+}))
+
 jest.mock('./recapCard', () => ({
     renderRecapCard: (...a: unknown[]) => renderRecapCardMock(...a),
 }))
@@ -177,6 +182,11 @@ describe('RecapScheduler (#2678)', () => {
         claimRecapComebackMock.mockResolvedValue(true)
         disableRecapMock.mockResolvedValue(true)
         archiveRecapWeeksMock.mockResolvedValue({ written: 0, failed: 0 })
+        sweepAchievementsMock.mockResolvedValue({
+            awarded: 0,
+            checked: 0,
+            failed: 0,
+        })
         scheduledRecapSendMock.mockImplementation(
             async (_guildId: string, boundary: Date) => boundary,
         )
@@ -235,6 +245,42 @@ describe('RecapScheduler (#2678)', () => {
 
             expect(scheduledRecapSendMock).toHaveBeenCalledTimes(1)
             expect(send).toHaveBeenCalledTimes(1)
+        })
+    })
+
+    describe('achievements sweep', () => {
+        it('runs after the archive, once per boundary', async () => {
+            listDueRecapsMock.mockResolvedValue([])
+            const scheduler = new RecapScheduler({ clock: () => NOW })
+            ;(scheduler as unknown as { client: unknown }).client =
+                makeClient('text').client
+
+            await scheduler.tick()
+            await scheduler.tick()
+
+            expect(sweepAchievementsMock).toHaveBeenCalledTimes(1)
+            expect(sweepAchievementsMock).toHaveBeenCalledWith(BOUNDARY, NOW)
+            expect(
+                sweepAchievementsMock.mock.invocationCallOrder[0],
+            ).toBeGreaterThan(archiveRecapWeeksMock.mock.invocationCallOrder[0])
+        })
+
+        it('tries again on the next tick after a failure', async () => {
+            listDueRecapsMock.mockResolvedValue([])
+            const scheduler = new RecapScheduler({ clock: () => NOW })
+            ;(scheduler as unknown as { client: unknown }).client =
+                makeClient('text').client
+            sweepAchievementsMock.mockRejectedValueOnce(new Error('db'))
+
+            await scheduler.tick()
+            await scheduler.tick()
+
+            expect(sweepAchievementsMock).toHaveBeenCalledTimes(2)
+            expect(errorLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: 'achievements: weekly sweep failed',
+                }),
+            )
         })
     })
 

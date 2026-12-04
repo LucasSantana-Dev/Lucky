@@ -34,6 +34,7 @@ import { createBatchJobsApi } from './batchJobsApi'
 import { createForumApi } from './forumApi'
 import { createRecommendationsApi } from './recommendationsApi'
 import { createPortraitApi } from './portraitApi'
+import { createAchievementsApi } from './achievementsApi'
 
 export interface VoteStatus {
     hasVoted: boolean
@@ -531,6 +532,7 @@ export const api = {
     forum: createForumApi(apiClient),
     recommendations: createRecommendationsApi(apiClient),
     portrait: createPortraitApi(apiClient),
+    achievements: createAchievementsApi(apiClient),
 }
 
 export { ApiError } from './ApiError'
