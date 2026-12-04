@@ -22,6 +22,7 @@ const archiveRecapWeeksMock = jest.fn()
 const getYearRecapMock = jest.fn()
 const recordActivationEventMock = jest.fn()
 const getRecapHighlightsMock = jest.fn()
+const countWeekVotesMock = jest.fn(async () => ({ votes: 0, voters: 0 }))
 const claimRecapYearMock = jest.fn()
 const releaseRecapYearMock = jest.fn()
 const scheduledRecapSendMock = jest.fn()
@@ -45,6 +46,8 @@ jest.mock('@lucky/shared/services', () => ({
     getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
     recordActivationEvent: (...a: unknown[]) => recordActivationEventMock(...a),
     getRecapHighlights: (...a: unknown[]) => getRecapHighlightsMock(...a),
+    countWeekVotes: (...a: unknown[]) =>
+        (countWeekVotesMock as (...b: unknown[]) => unknown)(...a),
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -526,11 +529,63 @@ describe('RecapScheduler (#2678)', () => {
         expect(names).not.toContain('music.recap.compareName')
     })
 
+    it('logs the top.gg votes of the week once per boundary', async () => {
+        countWeekVotesMock.mockResolvedValueOnce({ votes: 9, voters: 6 })
+        listDueRecapsMock.mockResolvedValue([])
+        const scheduler = new RecapScheduler({ clock: () => NOW })
+        ;(scheduler as unknown as { client: unknown }).client =
+            makeClient('text').client
+
+        await scheduler.tick()
+        await scheduler.tick()
+
+        expect(countWeekVotesMock).toHaveBeenCalledTimes(1)
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'topgg: votes this week',
+                data: expect.objectContaining({ votes: 9, voters: 6 }),
+            }),
+        )
+    })
+
+    it('retries the weekly vote count on the next tick after a failure', async () => {
+        countWeekVotesMock
+            .mockRejectedValueOnce(new Error('db down'))
+            .mockResolvedValueOnce({ votes: 4, voters: 3 })
+        listDueRecapsMock.mockResolvedValue([])
+        const scheduler = new RecapScheduler({ clock: () => NOW })
+        ;(scheduler as unknown as { client: unknown }).client =
+            makeClient('text').client
+
+        await scheduler.tick()
+
+        expect(warnLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'topgg: weekly vote count failed',
+            }),
+        )
+        expect(infoLogMock).not.toHaveBeenCalledWith(
+            expect.objectContaining({ message: 'topgg: votes this week' }),
+        )
+
+        await scheduler.tick()
+
+        expect(countWeekVotesMock).toHaveBeenCalledTimes(2)
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'topgg: votes this week',
+                data: expect.objectContaining({ votes: 4, voters: 3 }),
+            }),
+        )
+    })
+
     it('names the DJs of the week without pinging them', async () => {
         getWeeklyRecapMock.mockResolvedValue(recap(12))
         getRecapHighlightsMock.mockResolvedValueOnce({
             djs: [{ userId: '111', requests: 7 }],
             milestone: 100,
+            voters: [],
+            voterCount: 0,
         })
         const { client, send } = makeClient('text')
 

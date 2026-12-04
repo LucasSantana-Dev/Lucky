@@ -4,16 +4,25 @@ type AsyncMock = jest.MockedFunction<(...args: any[]) => Promise<any>>
 const mockGroupBy = jest.fn() as AsyncMock
 const mockAggregate = jest.fn() as AsyncMock
 const mockFindUnique = jest.fn() as AsyncMock
+const mockVoteFindMany = jest.fn() as AsyncMock
+const mockVoteCount = jest.fn() as AsyncMock
 
 jest.mock('../utils/database/prismaClient', () => ({
     getPrismaClient: () => ({
         trackHistory: { groupBy: mockGroupBy },
         recapWeek: { aggregate: mockAggregate },
         guild: { findUnique: mockFindUnique },
+        topggVoteEvent: { findMany: mockVoteFindMany, count: mockVoteCount },
     }),
 }))
 
-import { crossedMilestone, getRecapHighlights } from './recapHighlights'
+import {
+    countWeekVotes,
+    crossedMilestone,
+    getRecapHighlights,
+    VOTER_NAME_LIMIT,
+    weekVotersInGuild,
+} from './recapHighlights'
 
 const GUILD = 'guild-1'
 const FROM = new Date('2026-11-29T18:00:00Z')
@@ -42,6 +51,7 @@ describe('getRecapHighlights', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         mockGroupBy.mockResolvedValue([])
+        mockVoteFindMany.mockResolvedValue([])
         archive(null, null)
         mockFindUnique.mockResolvedValue({
             joinedAt: new Date('2026-12-02T18:00:00Z'),
@@ -128,5 +138,101 @@ describe('getRecapHighlights', () => {
         const result = await getRecapHighlights(GUILD, FROM, TO, 120)
 
         expect(result.milestone).toBeNull()
+    })
+})
+
+describe('weekVotersInGuild', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it("names only this server's requesters who voted this week", async () => {
+        mockGroupBy.mockResolvedValue([
+            { playedBy: '222', _count: { _all: 5 } },
+            { playedBy: '333', _count: { _all: 2 } },
+        ])
+        mockVoteFindMany.mockResolvedValue([{ userId: '222' }])
+
+        const result = await weekVotersInGuild(GUILD, FROM, TO)
+
+        expect(result).toEqual({ voters: ['222'], voterCount: 1 })
+        expect(mockGroupBy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    guildId: GUILD,
+                    playedAt: { gte: FROM, lt: TO },
+                    isAutoplay: false,
+                    playedBy: { not: null },
+                },
+            }),
+        )
+        expect(mockVoteFindMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    occurredAt: { gte: FROM, lt: TO },
+                    userId: { in: ['222', '333'] },
+                },
+            }),
+        )
+    })
+
+    it('skips the vote read when nobody here asked for a song', async () => {
+        mockGroupBy.mockResolvedValue([])
+
+        const result = await weekVotersInGuild(GUILD, FROM, TO)
+
+        expect(result).toEqual({ voters: [], voterCount: 0 })
+        expect(mockVoteFindMany).not.toHaveBeenCalled()
+    })
+
+    it('names at most VOTER_NAME_LIMIT, in request order, and counts the rest', async () => {
+        const ids = Array.from({ length: VOTER_NAME_LIMIT + 2 }, (_, i) =>
+            String(100 + i),
+        )
+        mockGroupBy.mockResolvedValue(
+            ids.map((playedBy) => ({ playedBy, _count: { _all: 1 } })),
+        )
+        mockVoteFindMany.mockResolvedValue(
+            [...ids].reverse().map((userId) => ({ userId })),
+        )
+
+        const result = await weekVotersInGuild(GUILD, FROM, TO)
+
+        expect(result.voters).toEqual(ids.slice(0, VOTER_NAME_LIMIT))
+        expect(result.voterCount).toBe(VOTER_NAME_LIMIT + 2)
+    })
+})
+
+describe('getRecapHighlights voters', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockGroupBy.mockResolvedValue([])
+        archive(null, null)
+        mockFindUnique.mockResolvedValue(null)
+    })
+
+    it('keeps the DJs when the vote read fails', async () => {
+        mockVoteFindMany.mockRejectedValue(new Error('db down'))
+        mockGroupBy.mockResolvedValue([
+            { playedBy: '111', _count: { _all: 9 } },
+        ])
+
+        const result = await getRecapHighlights(GUILD, FROM, TO, 40)
+
+        expect(result.djs).toEqual([{ userId: '111', requests: 9 }])
+        expect(result.voters).toEqual([])
+        expect(result.voterCount).toBe(0)
+    })
+})
+
+describe('countWeekVotes', () => {
+    it('counts votes and distinct voters in the window', async () => {
+        mockVoteCount.mockResolvedValue(7)
+        mockVoteFindMany.mockResolvedValue([{ userId: '1' }, { userId: '2' }])
+
+        expect(await countWeekVotes(FROM, TO)).toEqual({ votes: 7, voters: 2 })
+        expect(mockVoteCount).toHaveBeenCalledWith({
+            where: { occurredAt: { gte: FROM, lt: TO } },
+        })
     })
 })

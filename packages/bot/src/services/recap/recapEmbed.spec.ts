@@ -183,6 +183,8 @@ describe('buildRecapEmbed highlights', () => {
                 { userId: '222', requests: 4 },
             ],
             milestone: null,
+            voters: [],
+            voterCount: 0,
         }).toJSON()
 
         expect(field(json, 'music.recap.djName')).toBe(
@@ -196,11 +198,51 @@ describe('buildRecapEmbed highlights', () => {
         const json = buildRecapEmbed(recap, t, undefined, {
             djs: [],
             milestone: 500,
+            voters: [],
+            voterCount: 0,
         }).toJSON()
 
         expect(field(json, 'music.recap.milestoneName')).toBe(
             'music.recap.milestoneValue {"count":500}',
         )
         expect(field(json, 'music.recap.djName')).toBeUndefined()
+    })
+
+    it("thanks the week's voters by mention", () => {
+        const json = buildRecapEmbed(recap, t, undefined, {
+            djs: [],
+            milestone: null,
+            voters: ['111', '222'],
+            voterCount: 2,
+        }).toJSON()
+
+        expect(field(json, 'music.recap.votersName')).toBe(
+            'music.recap.votersValue {"users":"<@111>, <@222>"}',
+        )
+        expect(field(json, 'music.recap.djName')).toBeUndefined()
+    })
+
+    it('counts the voters it does not name', () => {
+        const json = buildRecapEmbed(recap, t, undefined, {
+            djs: [],
+            milestone: null,
+            voters: ['111'],
+            voterCount: 4,
+        }).toJSON()
+
+        expect(field(json, 'music.recap.votersName')).toBe(
+            'music.recap.votersMore {"users":"<@111>","count":3}',
+        )
+    })
+
+    it('leaves the thanks out when nobody here voted', () => {
+        const json = buildRecapEmbed(recap, t, undefined, {
+            djs: [],
+            milestone: null,
+            voters: [],
+            voterCount: 0,
+        }).toJSON()
+
+        expect(field(json, 'music.recap.votersName')).toBeUndefined()
     })
 })

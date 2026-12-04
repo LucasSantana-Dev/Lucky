@@ -3,6 +3,7 @@ import type { EmbedBuilder } from '@discordjs/builders'
 import type { TFunction } from 'i18next'
 import { AttachmentBuilder, ChannelType, PermissionFlagsBits } from 'discord.js'
 import {
+    countWeekVotes,
     getRecapHighlights,
     getWeeklyRecap,
     getYearRecap,
@@ -284,6 +285,7 @@ export class RecapScheduler extends IntervalScheduler {
     private readonly clock: () => Date
     private summarizedBoundary: number | undefined
     private archivedBoundary: number | undefined
+    private votesLoggedBoundary: number | undefined
     private achievementsBoundary: number | undefined
     /** Send time per guild for `sendAtBoundary`, read once per week. */
     private sendAt = new Map<string, Date>()
@@ -334,6 +336,35 @@ export class RecapScheduler extends IntervalScheduler {
         }
         await this.archiveWeeks(boundary)
         await this.sweepAchievements(boundary)
+        await this.logWeekVotes(boundary)
+    }
+
+    /**
+     * The top.gg vote baseline: one line per week with the votes of the week
+     * that just ended. Votes are support, not a trade, so this number is what
+     * tells whether asking at good moments works. Once per boundary per
+     * process; a failure is retried on the next tick.
+     */
+    private async logWeekVotes(boundary: Date): Promise<void> {
+        if (this.votesLoggedBoundary === boundary.getTime()) return
+        try {
+            const { from, to } = recapWindow(boundary)
+            const counts = await countWeekVotes(from, to)
+            this.votesLoggedBoundary = boundary.getTime()
+            infoLog({
+                message: 'topgg: votes this week',
+                data: {
+                    from: from.toISOString(),
+                    to: to.toISOString(),
+                    ...counts,
+                },
+            })
+        } catch (error) {
+            warnLog({
+                message: 'topgg: weekly vote count failed',
+                data: { error: String(error) },
+            })
+        }
     }
 
     /**
