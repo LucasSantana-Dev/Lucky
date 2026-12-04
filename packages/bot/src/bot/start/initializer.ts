@@ -367,6 +367,10 @@ export class BotInitializer {
             ],
             ['Error stopping live sessions report:', stopActiveSessionsReport],
             [
+                'Error stopping live sessions publisher:',
+                stopLiveSessionsPublisher,
+            ],
+            [
                 'Error stopping watchdog periodic scan:',
                 () => musicWatchdogService.stopPeriodicScan(),
             ],
