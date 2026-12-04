@@ -1086,6 +1086,57 @@ describe('GuildService', () => {
             expect(result).toEqual([])
         })
 
+        test('lists guilds from the Discord API when the backend has no bot client', async () => {
+            setBotClient(null)
+            process.env.DISCORD_TOKEN = 'test-value'
+            const page = (count: number, offset: number) =>
+                Array.from({ length: count }, (_, i) => ({
+                    id: String(1000 + offset + i),
+                    name: `Guild ${offset + i}`,
+                    icon: i === 0 ? 'hash' : null,
+                    approximate_member_count: 10 + i,
+                }))
+            const fetchMock = jest
+                .fn<typeof fetch>()
+                .mockResolvedValueOnce({
+                    ok: true,
+                    json: async () => page(200, 0),
+                } as Response)
+                .mockResolvedValueOnce({
+                    ok: true,
+                    json: async () => page(3, 200),
+                } as Response)
+            global.fetch = fetchMock
+
+            const result = await guildService.getAllBotGuilds()
+
+            expect(result).toHaveLength(203)
+            expect(result[0]).toEqual({
+                id: '1000',
+                name: 'Guild 0',
+                iconUrl:
+                    'https://cdn.discordapp.com/icons/1000/hash.png?size=64',
+                memberCount: 10,
+                textChannelCount: null,
+                voiceChannelCount: null,
+                roleCount: null,
+            })
+            expect(fetchMock).toHaveBeenCalledTimes(2)
+            const secondUrl = fetchMock.mock.calls[1][0] as URL
+            expect(secondUrl.searchParams.get('after')).toBe('1199')
+            expect(secondUrl.searchParams.get('with_counts')).toBe('true')
+        })
+
+        test('returns what it has when the Discord API fails', async () => {
+            setBotClient(null)
+            process.env.DISCORD_TOKEN = 'test-value'
+            global.fetch = jest
+                .fn<typeof fetch>()
+                .mockResolvedValue({ ok: false, status: 500 } as Response)
+
+            await expect(guildService.getAllBotGuilds()).resolves.toEqual([])
+        })
+
         test('returns empty array when bot has no guilds', async () => {
             setBotClient({
                 guilds: { cache: new Map() },

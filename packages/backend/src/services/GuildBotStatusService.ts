@@ -277,7 +277,10 @@ class GuildBotStatusService {
     > {
         const client = this.getBotClient()
         if (!client) {
-            return []
+            // The backend runs without the bot's gateway client in
+            // production, so its cache is never there: ask Discord's REST
+            // API for the bot's guilds instead.
+            return this.fetchAllBotGuildsFromApi()
         }
 
         const guilds = [...client.guilds.cache.values()]
@@ -300,6 +303,99 @@ class GuildBotStatusService {
                 }
             }),
         )
+    }
+
+    /**
+     * Every guild the bot is in, from Discord's REST API, 200 per page.
+     * `with_counts` gives the approximate member count; channel and role
+     * counts would cost one request per guild, so they stay null here.
+     */
+    private async fetchAllBotGuildsFromApi(): Promise<BotGuildSummary[]> {
+        const token = getBotToken()
+        if (!token) return []
+        const all: ApiGuild[] = []
+        let after: string | undefined
+        // 50 pages is 10,000 guilds: a ceiling against a runaway loop.
+        for (let page = 0; page < 50; page++) {
+            const batch = await this.fetchBotGuildPage(token, after)
+            if (!batch) break
+            all.push(...batch)
+            if (batch.length < 200) break
+            after = batch[batch.length - 1].id
+        }
+        return all.map(toBotGuildSummary)
+    }
+
+    private async fetchBotGuildPage(
+        token: string,
+        after: string | undefined,
+    ): Promise<ApiGuild[] | null> {
+        const url = new URL(`${DISCORD_API_BASE_URL}/users/@me/guilds`)
+        url.searchParams.set('limit', '200')
+        url.searchParams.set('with_counts', 'true')
+        if (after) url.searchParams.set('after', after)
+        try {
+            const response = await fetch(url, {
+                headers: { Authorization: `Bot ${token}` },
+                signal: AbortSignal.timeout(10_000),
+            })
+            if (!response.ok) {
+                errorLog({
+                    message: 'Failed to list bot guilds from Discord API',
+                    data: { status: response.status },
+                })
+                return null
+            }
+            const payload = (await response.json()) as unknown
+            if (!Array.isArray(payload)) return null
+            return payload.filter(
+                (item): item is ApiGuild =>
+                    typeof item === 'object' &&
+                    item !== null &&
+                    typeof (item as { id?: unknown }).id === 'string',
+            )
+        } catch (error) {
+            errorLog({
+                message: 'Error listing bot guilds from Discord API',
+                error,
+            })
+            return null
+        }
+    }
+}
+
+type BotGuildSummary = {
+    id: string
+    name: string
+    iconUrl: string | null
+    memberCount: number | null
+    textChannelCount: number | null
+    voiceChannelCount: number | null
+    roleCount: number | null
+}
+
+type ApiGuild = {
+    id: string
+    name?: unknown
+    icon?: unknown
+    approximate_member_count?: unknown
+}
+
+function toBotGuildSummary(guild: ApiGuild): BotGuildSummary {
+    const icon = typeof guild.icon === 'string' ? guild.icon : null
+    return {
+        id: guild.id,
+        name: typeof guild.name === 'string' ? guild.name : guild.id,
+        iconUrl: icon
+            ? `https://cdn.discordapp.com/icons/${guild.id}/${icon}.png?size=64`
+            : null,
+        memberCount:
+            typeof guild.approximate_member_count === 'number'
+                ? guild.approximate_member_count
+                : null,
+        textChannelCount: null,
+        voiceChannelCount: null,
+        roleCount: null,
     }
 }
 
