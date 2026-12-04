@@ -54,6 +54,13 @@ function groupByFrom(
 const mockGetPrismaClient = jest.fn()
 const mockRecapWeekDeleteMany = jest.fn()
 
+// The real cleaner loads a JSON word list that ts-jest cannot import here;
+// the artist ranking only needs it to leave plain names alone.
+jest.mock('../utils/music/searchQueryCleaner', () => ({
+    cleanAuthor: (author: string) => author,
+    cleanTitle: (title: string) => title,
+}))
+
 jest.mock('../utils/database/prismaClient', () => ({
     getPrismaClient: mockGetPrismaClient,
     disconnectPrisma: jest.fn(),
@@ -398,6 +405,24 @@ describe('TrackHistoryService', () => {
 
             expect(result).toEqual([
                 { artist: 'A', plays: 2 },
+                { artist: 'B', plays: 1 },
+            ])
+        })
+        it('merges spellings of one artist under the most played one', async () => {
+            mockFindMany.mockResolvedValue([
+                row({ author: 'Milo j' }),
+                row({ author: 'MILO J' }),
+                row({ author: 'Milo j' }),
+                row({ author: 'B' }),
+            ])
+
+            const result = await new TrackHistoryService().getTopArtists(
+                GUILD,
+                5,
+            )
+
+            expect(result).toEqual([
+                { artist: 'Milo j', plays: 3 },
                 { artist: 'B', plays: 1 },
             ])
         })

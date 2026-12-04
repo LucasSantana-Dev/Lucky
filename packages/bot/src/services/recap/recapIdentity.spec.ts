@@ -1,4 +1,4 @@
-import { recapIdentity } from './recapIdentity'
+import { rankArtists, recapIdentity } from './recapIdentity'
 
 describe('recapIdentity', () => {
     it('gives the uploads of one song the same key and a clean label', () => {
@@ -45,5 +45,74 @@ describe('recapIdentity', () => {
             key: 'raw:   ',
             name: '   ',
         })
+    })
+
+    it('gives one artist the same key whatever the casing or spacing', () => {
+        const keys = [
+            'Milo j',
+            'MILO J',
+            'milo  j',
+            'Milo J.',
+            'ＭＩＬＯ Ｊ',
+        ].map((a) => recapIdentity.artist(a).key)
+
+        expect(new Set(keys).size).toBe(1)
+    })
+
+    it('keeps accented and unaccented names apart', () => {
+        expect(recapIdentity.artist('Beyoncé').key).not.toBe(
+            recapIdentity.artist('Beyonce').key,
+        )
+    })
+
+    it('keeps duos and AC/DC whole', () => {
+        expect(recapIdentity.artist('AC/DC').name).toBe('AC/DC')
+        expect(recapIdentity.artist('Simon & Garfunkel').key).not.toBe(
+            recapIdentity.artist('Simon').key,
+        )
+    })
+})
+
+describe('rankArtists', () => {
+    it('adds up the spellings of one artist under the most played one', () => {
+        expect(
+            rankArtists(
+                [
+                    { author: 'MILO J', plays: 3 },
+                    { author: 'Milo j', plays: 40 },
+                    { author: 'Duki', plays: 20 },
+                ],
+                10,
+            ),
+        ).toEqual([
+            { name: 'Milo j', plays: 43 },
+            { name: 'Duki', plays: 20 },
+        ])
+    })
+
+    it('sums every row of a spelling before picking the label', () => {
+        const rows = [
+            { author: 'MILO J', plays: 1 },
+            { author: 'Milo j', plays: 1 },
+            { author: 'MILO J', plays: 1 },
+        ]
+
+        expect(rankArtists(rows, 5)).toEqual([{ name: 'MILO J', plays: 3 }])
+    })
+
+    it('sorts ties by name and respects the limit', () => {
+        expect(
+            rankArtists(
+                [
+                    { author: 'B', plays: 2 },
+                    { author: 'A', plays: 2 },
+                    { author: 'C', plays: 1 },
+                ],
+                2,
+            ),
+        ).toEqual([
+            { name: 'A', plays: 2 },
+            { name: 'B', plays: 2 },
+        ])
     })
 })
