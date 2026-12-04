@@ -797,7 +797,7 @@ describe('nowPlayingDisplay', () => {
 
         it('reposts the controls at the bottom once other messages bury them', async () => {
             mockGuild.id = 'guild-buried'
-            const { previous, fresh } = setup(5)
+            const { previous, fresh } = setup(3)
 
             await playTwice(previous, fresh)
 
@@ -948,14 +948,14 @@ describe('nowPlayingDisplay', () => {
 
         it('brings the panel back down once chat buries it mid-song', async () => {
             jest.useFakeTimers()
-            const { panel, fresh } = panelSetup('guild-chatty', 5)
+            const { panel, fresh } = panelSetup('guild-chatty', 3)
             await sendNowPlayingEmbed(
                 mockQueue as GuildQueue,
                 mockTrack as Track,
                 false,
             )
 
-            for (let i = 0; i < 5; i++) {
+            for (let i = 0; i < 3; i++) {
                 notePanelChannelMessage(
                     {
                         id: `chat-${i}`,

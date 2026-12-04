@@ -40,6 +40,11 @@ const maybeSendTasteTipMock = jest.fn()
 jest.mock('../services/onboarding/tasteTip', () => ({
     maybeSendTasteTip: (...a: unknown[]) => maybeSendTasteTipMock(...a),
 }))
+const scheduleMusicReplyCleanupMock = jest.fn()
+jest.mock('./player/replyCleanup', () => ({
+    scheduleMusicReplyCleanup: (...a: unknown[]) =>
+        Promise.resolve(scheduleMusicReplyCleanupMock(...a)),
+}))
 jest.mock('../i18n/translatorForInteraction', () => ({
     translatorForInteraction: async () =>
         (
@@ -446,6 +451,31 @@ describe('commandsHandler', () => {
             expect(maybeSendTasteTipMock).not.toHaveBeenCalled()
         })
 
+        it('schedules reply cleanup only for a known music slash command', async () => {
+            const client = createMockClient()
+            client.commands.set(
+                'test',
+                createMockCommand({ category: 'music' } as Partial<Command>),
+            )
+            const interaction = createMockInteraction()
+            await executeCommand({ interaction, client })
+            expect(scheduleMusicReplyCleanupMock).toHaveBeenCalledWith(
+                interaction,
+            )
+
+            scheduleMusicReplyCleanupMock.mockClear()
+            client.commands.set('test', createMockCommand())
+            await executeCommand({
+                interaction: createMockInteraction(),
+                client,
+            })
+            await executeCommand({
+                interaction: createMockInteraction({ commandName: 'missing' }),
+                client,
+            })
+            expect(scheduleMusicReplyCleanupMock).not.toHaveBeenCalled()
+        })
+
         it('records an unknown command as user_error with known=false', async () => {
             await executeCommand({
                 interaction: createMockInteraction({
@@ -837,6 +867,16 @@ describe('commandsHandler', () => {
             await executeContextMenu({ interaction, client })
 
             expect(menu.execute).toHaveBeenCalledWith({ interaction, client })
+        })
+
+        it('never schedules reply cleanup for a context menu', async () => {
+            const menu = makeContextMenu({ category: 'music' })
+            await executeContextMenu({
+                interaction: makeCtxInteraction(),
+                client: makeClient(menu),
+            })
+            expect(menu.execute).toHaveBeenCalled()
+            expect(scheduleMusicReplyCleanupMock).not.toHaveBeenCalled()
         })
 
         it('returns quietly when the context menu is not found', async () => {
