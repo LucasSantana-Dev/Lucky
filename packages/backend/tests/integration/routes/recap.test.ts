@@ -205,6 +205,25 @@ describe('Recap routes', () => {
         ])
     })
 
+    test('treats spellings of one artist as one in discoveries', async () => {
+        mockFindUnique.mockResolvedValue(null)
+        mockCount.mockResolvedValue(40)
+        mockGroupBy.mockImplementation(async (args: any) =>
+            args.by[0] === 'author'
+                ? [
+                      { author: 'Milo j', _count: { _all: 6 } },
+                      { author: 'Duki', _count: { _all: 2 } },
+                      { author: 'DUKI', _count: { _all: 1 } },
+                  ]
+                : [],
+        )
+        mockFindMany.mockImplementation(async (args: any) =>
+            args.distinct ? [{ author: 'MILO J' }] : [],
+        )
+        const res = await get()
+        expect(res.body.week.newArtists).toEqual([{ name: 'Duki', plays: 3 }])
+    })
+
     test('has no discoveries without earlier history', async () => {
         mockFindUnique.mockResolvedValue(null)
         mockCount.mockResolvedValue(0)
