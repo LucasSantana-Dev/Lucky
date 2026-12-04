@@ -3,12 +3,19 @@ const errorLog = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
     infoLog: (...args: unknown[]) => infoLog(...args),
     errorLog: (...args: unknown[]) => errorLog(...args),
+    debugLog: jest.fn(),
     runWithLogContext: (_ctx: unknown, fn: () => unknown) => fn(),
+}))
+const redisSet = jest.fn()
+jest.mock('@lucky/shared/services', () => ({
+    redisClient: { set: (...args: unknown[]) => redisSet(...args) },
 }))
 
 import type { Track } from 'discord-player'
 import {
     buildActiveSessionsReport,
+    buildLiveSessionsSnapshot,
+    publishLiveSessionsSnapshot,
     getActiveSessionsReportIntervalMs,
     getInternalGuildIds,
     logActiveSessionsReport,
@@ -233,5 +240,34 @@ describe('activeSessions', () => {
                 message: 'Active music sessions report failed',
             }),
         )
+    })
+
+    it('publishes a snapshot of now to Redis with a short TTL', async () => {
+        noteSessionTrackStart(EXTERNAL, track(true), 2, T0)
+        const src = sources([makeQueue(EXTERNAL, 'Game Room')], [EXTERNAL])
+        const snapshot = buildLiveSessionsSnapshot(src, T0 + 5 * 60_000)
+        expect(snapshot).toMatchObject({
+            generatedAt: new Date(T0 + 5 * 60_000).toISOString(),
+            totalGuilds: 1,
+            activeSessions: 1,
+            externalSessions: 1,
+            sessions: [{ guildName: 'Game Room', minutesActive: 5 }],
+        })
+        expect(snapshot).not.toHaveProperty('summary')
+
+        redisSet.mockResolvedValueOnce(true)
+        await publishLiveSessionsSnapshot(src)
+        expect(redisSet).toHaveBeenCalledWith(
+            'bot:ops:liveSessions',
+            expect.stringContaining('"guildName":"Game Room"'),
+            180,
+        )
+    })
+
+    it('swallows a Redis failure when publishing', async () => {
+        redisSet.mockRejectedValueOnce(new Error('down'))
+        await expect(
+            publishLiveSessionsSnapshot(sources([], [])),
+        ).resolves.toBeUndefined()
     })
 })

@@ -1,5 +1,17 @@
 import type { GuildQueue, Track } from 'discord-player'
-import { errorLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
+import {
+    debugLog,
+    errorLog,
+    infoLog,
+    runWithLogContext,
+} from '@lucky/shared/utils'
+import { redisClient } from '@lucky/shared/services'
+import {
+    OPS_LIVE_SESSIONS_KEY,
+    OPS_LIVE_SESSIONS_TTL_SECONDS,
+    type OpsLiveSession,
+    type OpsLiveSessionsSnapshot,
+} from '@lucky/shared/constants'
 
 /**
  * Periodic reading of who is listening right now: how many servers the bot is
@@ -139,21 +151,7 @@ export type ActiveSessionsSources = {
     queues: () => Iterable<QueueLike>
 }
 
-export type SessionLine = {
-    guildId: string
-    guildName: string
-    external: boolean
-    status: 'playing' | 'paused' | 'idle'
-    minutesActive: number
-    listeners: number
-    peakListeners: number
-    tracks: number
-    autoplayPct: number
-    skips: number
-    errors: number
-    queued: number
-    currentTrack: string
-}
+export type SessionLine = OpsLiveSession
 
 export type ActiveSessionsReport = {
     totalGuilds: number
@@ -342,6 +340,64 @@ export function startActiveSessionsReport(
 export function stopActiveSessionsReport(): void {
     if (firstTimer) clearTimeout(firstTimer)
     if (intervalTimer) clearInterval(intervalTimer)
+    if (publishTimer) clearInterval(publishTimer)
     firstTimer = null
     intervalTimer = null
+    publishTimer = null
+}
+
+// ---------------------------------------------------------------------------
+// The same reading for the admin panel's Operations section, overwritten in
+// Redis every minute with a short TTL: a view of now, never a history.
+
+const PUBLISH_INTERVAL_MS = 60 * 1000
+let publishTimer: ReturnType<typeof setInterval> | null = null
+
+export function buildLiveSessionsSnapshot(
+    sources: ActiveSessionsSources,
+    now = Date.now(),
+): OpsLiveSessionsSnapshot {
+    const {
+        lines,
+        summary: _summary,
+        externalGuildNames: _names,
+        ...totals
+    } = buildActiveSessionsReport(sources, getInternalGuildIds(), now)
+    return {
+        generatedAt: new Date(now).toISOString(),
+        ...totals,
+        sessions: lines,
+    }
+}
+
+export async function publishLiveSessionsSnapshot(
+    sources: ActiveSessionsSources,
+): Promise<void> {
+    try {
+        await redisClient.set(
+            OPS_LIVE_SESSIONS_KEY,
+            JSON.stringify(buildLiveSessionsSnapshot(sources)),
+            OPS_LIVE_SESSIONS_TTL_SECONDS,
+        )
+    } catch (error) {
+        // Redis down is already reported elsewhere; the panel shows the
+        // reading as unavailable once the key expires.
+        debugLog({
+            message: 'Live sessions snapshot publish failed',
+            data: {
+                error: error instanceof Error ? error.message : String(error),
+            },
+        })
+    }
+}
+
+export function startLiveSessionsPublisher(
+    sources: ActiveSessionsSources,
+    intervalMs = PUBLISH_INTERVAL_MS,
+): void {
+    if (publishTimer) return
+    const tick = () => void publishLiveSessionsSnapshot(sources)
+    tick()
+    publishTimer = setInterval(tick, intervalMs)
+    publishTimer.unref?.()
 }

@@ -24,6 +24,14 @@ jest.mock('../../../src/services/GuildService', () => ({
     },
 }))
 
+const mockReadLiveSessions = jest.fn<AsyncMockFn>()
+const mockReadRecentErrors = jest.fn<AsyncMockFn>()
+
+jest.mock('../../../src/services/operations', () => ({
+    readLiveSessions: (...args: any[]) => mockReadLiveSessions(...args),
+    readRecentErrors: (...args: any[]) => mockReadRecentErrors(...args),
+}))
+
 jest.mock('../../../src/middleware/requireAdmin', () => ({
     isDeveloperUser: (userId?: string) => userId === '123456789',
     requireAdmin: jest.requireActual<
@@ -128,6 +136,48 @@ describe('Admin Routes Integration', () => {
 
             expect(response.body).toEqual({ error: 'Not authenticated' })
             expect(mockGetAllBotGuilds).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('GET /api/admin/operations', () => {
+        const LIVE = {
+            available: true,
+            snapshot: { totalGuilds: 48, activeSessions: 1, sessions: [] },
+        }
+        const ERRORS = {
+            source: 'none',
+            available: false,
+            reason: 'not_configured',
+        }
+
+        test('returns the live sessions and recent errors to an admin', async () => {
+            ;(
+                sessionService.getSession as jest.Mock<AsyncMockFn>
+            ).mockResolvedValue(ADMIN_SESSION)
+            mockReadLiveSessions.mockResolvedValue(LIVE)
+            mockReadRecentErrors.mockResolvedValue(ERRORS)
+
+            const response = await request(app)
+                .get('/api/admin/operations')
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .expect(200)
+
+            expect(response.body).toEqual({ live: LIVE, errors: ERRORS })
+            expect(response.headers['cache-control']).toBe('no-store')
+        })
+
+        test('returns 403 to a non-admin without reading anything', async () => {
+            ;(
+                sessionService.getSession as jest.Mock<AsyncMockFn>
+            ).mockResolvedValue(NON_ADMIN_SESSION)
+
+            await request(app)
+                .get('/api/admin/operations')
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .expect(403)
+
+            expect(mockReadLiveSessions).not.toHaveBeenCalled()
+            expect(mockReadRecentErrors).not.toHaveBeenCalled()
         })
     })
 })

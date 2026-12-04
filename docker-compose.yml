@@ -234,6 +234,10 @@ services:
             CLIENT_SECRET: ${CLIENT_SECRET}
             WEBAPP_PORT: 3000
             DEVELOPER_USER_IDS: ${DEVELOPER_USER_IDS:-}
+            # Admin panel > Operations reads recent errors from Sentry once
+            # SENTRY_API_TOKEN (scope event:read) is in .env.
+            SENTRY_ORG: ${SENTRY_ORG:-lucas-santana-gm}
+            SENTRY_PROJECT: ${SENTRY_PROJECT:-lucky}
             WEBAPP_FRONTEND_URL: ${WEBAPP_FRONTEND_URL:-}
             WEBAPP_BACKEND_URL: ${WEBAPP_BACKEND_URL:-}
         networks:

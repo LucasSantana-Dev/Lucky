@@ -28,7 +28,10 @@ import { redisClient } from '@lucky/shared/services'
 import { initProviderHealth } from '../../services/musicManagement/search/providerHealth'
 import { musicSessionSnapshotService } from '../../services/musicRecommendation/sessionSnapshots'
 import { musicWatchdogService } from '../../services/musicManagement/watchdog'
-import { startActiveSessionsReport } from '../../services/musicManagement/activeSessions'
+import {
+    startActiveSessionsReport,
+    startLiveSessionsPublisher,
+} from '../../services/musicManagement/activeSessions'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
 import { firstPlayReminderScheduler } from '../../services/onboarding/firstPlayReminder'
@@ -109,10 +112,13 @@ export class BotInitializer {
             // Every 10 min: servers, live sessions and how each is going,
             // external servers apart from the owner's (activeSessions.ts).
             const client = this.client
-            startActiveSessionsReport({
+            const liveSources = {
                 guilds: () => client.guilds.cache.values(),
                 queues: () => player.nodes?.cache?.values() ?? [],
-            })
+            }
+            startActiveSessionsReport(liveSources)
+            // The same reading, every minute, for the admin panel.
+            startLiveSessionsPublisher(liveSources)
             // Keeps each playing queue's saved position fresh, so a restart
             // resumes the track where it was instead of from 0:00 (#3151).
             musicSessionSnapshotService.startAutosave(

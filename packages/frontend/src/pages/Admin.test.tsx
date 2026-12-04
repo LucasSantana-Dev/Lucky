@@ -16,6 +16,9 @@ vi.mock('@/components/Features/GlobalTogglesSection', () => ({
 vi.mock('@/components/Admin/BotGuildsSection', () => ({
     default: () => <div data-testid='bot-guilds' />,
 }))
+vi.mock('@/components/Admin/OperationsSection', () => ({
+    default: () => <div data-testid='operations' />,
+}))
 vi.mock('@/services/api', () => ({
     api: { auth: { getDiscordLoginUrl: vi.fn(() => '/api/auth/discord') } },
 }))
@@ -121,6 +124,8 @@ describe('AdminPage', () => {
         expect(screen.getByText('Admin Panel')).toBeInTheDocument()
         expect(screen.getByTestId('global-toggles')).toBeInTheDocument()
         expect(screen.getByTestId('bot-guilds')).toBeInTheDocument()
+        expect(screen.getByTestId('operations')).toBeInTheDocument()
+        expect(screen.getByText('Operations')).toBeInTheDocument()
     })
 
     test('shows error banner with retry button on load failure', () => {
