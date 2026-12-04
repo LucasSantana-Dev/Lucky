@@ -338,7 +338,7 @@ async function tryUpdateExistingNowPlayingMessage(
 }
 
 // Messages after the controls before they count as out of sight.
-const BURIED_AFTER = 5
+const BURIED_AFTER = 3
 
 async function isBuried(
     channel: NonNullable<QueueMetadata['channel']>,

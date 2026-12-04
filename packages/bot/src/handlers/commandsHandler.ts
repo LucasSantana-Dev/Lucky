@@ -31,6 +31,7 @@ import {
 import { buildFeedbackReportCustomId } from '../services/feedbackService'
 import { maybeAskAdminForFeedback } from '../services/onboarding/adminFeedbackPrompt'
 import { maybeSendTasteTip } from '../services/onboarding/tasteTip'
+import { scheduleMusicReplyCleanup } from './player/replyCleanup'
 
 const CATEGORY_FLAG_MAP: Partial<Record<CommandCategory, FeatureToggleName>> = {
     moderation: 'MODERATION',
@@ -328,6 +329,13 @@ const dispatchAndRecord = async ({
         signal,
         hasSignal ? undefined : marked,
     )
+    // Public music replies leave the channel after a while, so they do not
+    // push the music panel out of reach.
+    if (kind === 'slash' && known && target?.category === 'music') {
+        void scheduleMusicReplyCleanup(
+            interaction as ChatInputCommandInteraction,
+        )
+    }
     // After everything else, and only for a slash command that went well.
     const wentWell =
         known && !hasSignal && (marked === undefined || marked.outcome === 'ok')

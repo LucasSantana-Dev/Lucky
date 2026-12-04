@@ -168,6 +168,10 @@ jest.mock('../services/musicManagement/namedSessions', () => ({
     },
 }))
 
+const noteReplyActivityMock = jest.fn()
+jest.mock('./player/replyCleanup', () => ({
+    noteReplyActivity: (...a: unknown[]) => noteReplyActivityMock(...a),
+}))
 jest.mock('./player/nowPlayingDisplay', () => ({
     cleanupGuildState: (...args: unknown[]) => cleanupGuildStateMock(...args),
 }))
@@ -935,6 +939,7 @@ describe('eventHandler', () => {
                 isChatInputCommand: () => false,
                 isButton: () => true,
                 customId,
+                message: { id: 'reply-message' },
             } as unknown as Interaction
         }
 
@@ -957,6 +962,12 @@ describe('eventHandler', () => {
             expect(handleOnboardingStationButtonMock).toHaveBeenCalledTimes(1)
             expect(handleMusicButtonInteractionMock).not.toHaveBeenCalled()
             expect(handleButtonInteractionMock).not.toHaveBeenCalled()
+        })
+
+        it('keeps a music reply around while its buttons are used', async () => {
+            noteReplyActivityMock.mockClear()
+            await dispatchButton('queue_page_next')
+            expect(noteReplyActivityMock).toHaveBeenCalledWith('reply-message')
         })
 
         it('routes music_ buttons to handleMusicButtonInteraction', async () => {
@@ -1030,6 +1041,7 @@ describe('eventHandler', () => {
         const button = (customId: string) => ({
             isButton: () => true,
             customId,
+            message: { id: 'reply-message' },
         })
 
         beforeEach(() => {
@@ -1161,6 +1173,7 @@ describe('eventHandler', () => {
             await dispatch({
                 isStringSelectMenu: () => true,
                 customId: 'help_category_select_id',
+                message: { id: 'reply-message' },
             })
             expect(handleHelpCategorySelectMock).toHaveBeenCalledTimes(1)
             expect(recordCommandEventMock.mock.calls[0]?.[0]).toMatchObject({

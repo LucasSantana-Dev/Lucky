@@ -122,6 +122,7 @@ import {
     RECAP_YEAR_HOW_BUTTON_ID,
     RECAP_YEAR_MIX_BUTTON_ID,
 } from '../services/recap/recapYear'
+import { noteReplyActivity } from './player/replyCleanup'
 
 function handleClientReady(client: Client): void {
     client.once('clientReady', () => {
@@ -732,6 +733,11 @@ async function runInteraction(
         if (interaction.isAutocomplete()) {
             await handleAutocomplete(interaction)
             return
+        }
+
+        // A button or menu used on a music reply keeps that reply around.
+        if (interaction.isButton() || interaction.isStringSelectMenu()) {
+            noteReplyActivity(interaction.message.id)
         }
 
         if (interaction.isButton()) {
