@@ -25,6 +25,7 @@ const getRecapHighlightsMock = jest.fn()
 const claimRecapYearMock = jest.fn()
 const releaseRecapYearMock = jest.fn()
 const scheduledRecapSendMock = jest.fn()
+const renderMonthCardMock = jest.fn()
 
 jest.mock('../feedbackService', () => ({
     buildFeedbackReportCustomId: (name: string) => `feedback_report:${name}:`,
@@ -75,6 +76,12 @@ jest.mock('../../utils/monitoring/prometheus', () => ({
 
 jest.mock('../../i18n/translatorForInteraction', () => ({
     translatorForInteraction: async () => (key: string) => key,
+    languageForInteraction: async () => 'pt-BR',
+}))
+
+jest.mock('./recapMonth', () => ({
+    ...jest.requireActual('./recapMonth'),
+    renderMonthCard: (...a: unknown[]) => renderMonthCardMock(...a),
 }))
 
 import { RecapScheduler, resolveRecapChannel } from './recapScheduler'
@@ -177,6 +184,90 @@ describe('RecapScheduler (#2678)', () => {
         scheduledRecapSendMock.mockImplementation(
             async (_guildId: string, boundary: Date) => boundary,
         )
+        renderMonthCardMock.mockResolvedValue({
+            jpeg: JPEG,
+            plays: 140,
+            name: 'outubro',
+        })
+    })
+
+    describe('server portrait of the month', () => {
+        // Sunday 2026-10-25 is October's last: the next one is in November.
+        const LAST_SUNDAY = new Date('2026-10-25T18:20:00.000Z')
+
+        async function tickAt(client: unknown, now: Date) {
+            const scheduler = new RecapScheduler({ clock: () => now })
+            ;(scheduler as unknown as { client: unknown }).client = client
+            await scheduler.tick()
+        }
+
+        it('rides in the weekly recap message on the month last Sunday', async () => {
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            const { client, send } = makeClient('text', { perms: ATTACH_PERMS })
+
+            await tickAt(client, LAST_SUNDAY)
+
+            expect(renderMonthCardMock).toHaveBeenCalledWith(
+                expect.objectContaining({ id: 'g-1' }),
+                {
+                    from: new Date('2026-10-01T00:00:00.000Z'),
+                    to: new Date('2026-10-25T18:00:00.000Z'),
+                },
+                expect.any(Function),
+                'pt-BR',
+            )
+            expect(send).toHaveBeenCalledTimes(1)
+            const call = send.mock.calls[0][0]
+            expect(call.embeds).toHaveLength(2)
+            expect(call.embeds[1].toJSON().image).toEqual({
+                url: 'attachment://retrato-do-mes.jpg',
+            })
+            expect(call.files.map((f: any) => f.name)).toEqual([
+                'recap.jpg',
+                'retrato-do-mes.jpg',
+            ])
+            expect(call.allowedMentions).toEqual({ parse: [] })
+            expect(infoLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: 'recap: posted',
+                    data: expect.objectContaining({ monthCard: true }),
+                }),
+            )
+        })
+
+        it('posts the recap alone when the portrait cannot be drawn', async () => {
+            renderMonthCardMock.mockResolvedValue(null)
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            const { client, send } = makeClient('text', { perms: ATTACH_PERMS })
+
+            await tickAt(client, LAST_SUNDAY)
+
+            const call = send.mock.calls[0][0]
+            expect(call.embeds).toHaveLength(1)
+            expect(call.files.map((f: any) => f.name)).toEqual(['recap.jpg'])
+        })
+
+        it('is left out on any other Sunday', async () => {
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            const { client, send } = makeClient('text', { perms: ATTACH_PERMS })
+
+            await runTick(client)
+
+            expect(renderMonthCardMock).not.toHaveBeenCalled()
+            expect(send.mock.calls[0][0].embeds).toHaveLength(1)
+        })
+
+        it('is left out without Attach Files or on a quiet week', async () => {
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            await tickAt(makeClient('text').client, LAST_SUNDAY)
+            getWeeklyRecapMock.mockResolvedValue(recap(2))
+            await tickAt(
+                makeClient('text', { perms: ATTACH_PERMS }).client,
+                LAST_SUNDAY,
+            )
+
+            expect(renderMonthCardMock).not.toHaveBeenCalled()
+        })
     })
 
     describe("guild's listening hour", () => {

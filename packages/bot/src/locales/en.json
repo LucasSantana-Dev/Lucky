@@ -270,7 +270,28 @@
             "statusYearNext": "🎁 If the year has enough music, that post will be the {{year}} retrospective instead of the weekly recap.",
             "statusChannelBroken": "⚠️ I can't post in that channel right now. I need View Channel, Send Messages and Embed Links there, or pick another channel with `/recap channel`. Without access the recap turns off at the next post.",
             "statusNoAttach": "ℹ️ Without Attach Files in that channel the recap goes out as text, without the cover collage.",
-            "statusSoFar": "So far this week: {{plays}} tracks (it needs {{min}} to post). See it with `/recap preview`."
+            "statusSoFar": "So far this week: {{plays}} tracks (it needs {{min}} to post). See it with `/recap preview`.",
+            "month": {
+                "embedTitle": "The server's {{month}} portrait",
+                "embedBody": "The server's month in one picture: hours of music, DJ of the month, the most liked song and the artists that played the most. Feel free to save and share it.",
+                "inviteLine": "Like it? [Bring Lucky to another server]({{url}}).",
+                "cardAlt": "Server portrait of the month: hours of music, DJ of the month, most liked song and artists of the month",
+                "hoursLabel": "OF MUSIC IN THE SERVER",
+                "playsLabel": "SONGS PLAYED",
+                "requestersLabel": "PEOPLE REQUESTING",
+                "likedLabel": "MOST LIKED THIS MONTH",
+                "playedLabel": "MOST PLAYED THIS MONTH",
+                "likesUnit": "likes",
+                "timesUnit": "times",
+                "djTitle": "DJ of the month: {{name}}",
+                "djLine_one": "Requested {{count}} song, more than anyone else here.",
+                "djLine_other": "Requested {{count}} songs, more than anyone else here.",
+                "noDjTitle": "Autoplay month",
+                "noDjLine": "{{percent}}% of the songs came from autoplay.",
+                "artistsLabel": "ARTISTS OF THE MONTH",
+                "teamTitle": "Shared queue",
+                "teamLine": "Nobody ruled the queue: {{count}} people requested songs."
+            }
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",

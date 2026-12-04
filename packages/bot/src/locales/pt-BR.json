@@ -269,7 +269,28 @@
             "statusYearNext": "🎁 Se o ano tiver música suficiente, esse envio vai ser a retrospectiva de {{year}} no lugar do resumo semanal.",
             "statusChannelBroken": "⚠️ Não consigo postar nesse canal agora. Preciso de Ver canal, Enviar mensagens e Inserir links lá, ou escolha outro canal com `/recap channel`. Sem acesso, o resumo desliga no próximo envio.",
             "statusNoAttach": "ℹ️ Sem Anexar arquivos nesse canal, o resumo sai só em texto, sem a colagem de capas.",
-            "statusSoFar": "Até agora nesta semana: {{plays}} músicas (precisa de {{min}} para sair). Veja com `/recap preview`."
+            "statusSoFar": "Até agora nesta semana: {{plays}} músicas (precisa de {{min}} para sair). Veja com `/recap preview`.",
+            "month": {
+                "embedTitle": "O retrato de {{month}} do servidor",
+                "embedBody": "O mês do servidor em uma imagem: horas de música, DJ do mês, a música mais curtida e os artistas que mais tocaram. Pode salvar e compartilhar.",
+                "inviteLine": "Gostou? [Leve o Lucky para outro servidor]({{url}}).",
+                "cardAlt": "Retrato do mês do servidor: horas de música, DJ do mês, música mais curtida e artistas do mês",
+                "hoursLabel": "DE MÚSICA NO SERVIDOR",
+                "playsLabel": "MÚSICAS TOCADAS",
+                "requestersLabel": "PESSOAS PEDINDO MÚSICA",
+                "likedLabel": "A MAIS CURTIDA DO MÊS",
+                "playedLabel": "A MAIS TOCADA DO MÊS",
+                "likesUnit": "curtidas",
+                "timesUnit": "vezes",
+                "djTitle": "DJ do mês: {{name}}",
+                "djLine_one": "Pediu {{count}} música, mais que qualquer um por aqui.",
+                "djLine_other": "Pediu {{count}} músicas, mais que qualquer um por aqui.",
+                "noDjTitle": "Mês no autoplay",
+                "noDjLine": "{{percent}}% das músicas vieram do autoplay.",
+                "artistsLabel": "ARTISTAS DO MÊS",
+                "teamTitle": "Fila dividida",
+                "teamLine": "Ninguém dominou a fila: {{count}} pessoas pediram música."
+            }
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 ativado. Vou ficar no canal de voz quando a fila acabar ou todos saírem, e pauso enquanto o canal estiver vazio.",

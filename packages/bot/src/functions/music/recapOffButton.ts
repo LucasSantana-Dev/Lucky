@@ -29,6 +29,8 @@ export const RECAP_OFF_BUTTON_ID = 'recap_off'
  */
 export function buildRecapOffRow(
     t: TFunction,
+    /** `month` on the recap that carries the server portrait. */
+    inviteMedium: 'card' | 'month' = 'card',
 ): ActionRowBuilder<ButtonBuilder> {
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         buildRecapMixButton(t),
@@ -46,7 +48,7 @@ export function buildRecapOffRow(
             .setEmoji('💬')
             .setStyle(ButtonStyle.Secondary),
     )
-    const inviteUrl = buildTrackedInviteUrl('recap', 'card')
+    const inviteUrl = buildTrackedInviteUrl('recap', inviteMedium)
     if (inviteUrl) {
         row.addComponents(
             new ButtonBuilder()
