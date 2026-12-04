@@ -406,7 +406,11 @@ describe('handleIdeaVoteButton', () => {
             content: string
             allowedMentions: unknown
         }
-        expect(reply.content).toContain('\\\\*\\\\*bold\\\\*\\\\*')
+        // The mocked t() appends its variables as JSON; read them back.
+        const vars = JSON.parse(
+            reply.content.slice(reply.content.indexOf(' ') + 1),
+        ) as { idea: string }
+        expect(vars.idea).toBe('\\*\\*bold\\*\\* <@123>')
         expect(reply.allowedMentions).toEqual({ parse: [] })
     })
 
