@@ -437,6 +437,13 @@
         "manageFeatureFlags": "Gestiona los módulos en todos los servidores",
         "serverManagement": "Gestión de servidores",
         "viewAndManageBotActivity": "Consulta y gestiona la actividad del bot en todos los servidores",
+        "tabs": {
+            "label": "Secciones del admin",
+            "operations": "Operación",
+            "servers": "Servidores",
+            "flags": "Flags",
+            "support": "Soporte"
+        },
         "operations": {
             "title": "Operación",
             "subtitle": "Lo que está pasando ahora. Solo lectura, se actualiza cada minuto.",

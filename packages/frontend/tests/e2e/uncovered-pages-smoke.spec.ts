@@ -255,11 +255,33 @@ test.describe('Pages without other e2e coverage', () => {
         })
     }
 
-    test('/admin shows the global toggles to a developer', async ({ page }) => {
+    test('/admin opens on the operations tab for a developer', async ({
+        page,
+    }) => {
         const errors = collectPageErrors(page)
         await mockSession(page, true)
 
         await page.goto('/admin')
+
+        await expect(page).toHaveURL(/\/admin\/operations$/, {
+            timeout: 10000,
+        })
+        await expect(
+            page.getByRole('link', { name: 'Operations' }),
+        ).toHaveAttribute('aria-current', 'page')
+        await expect(
+            page.getByRole('heading', { name: 'Global Feature Toggles' }),
+        ).toHaveCount(0)
+        expect(errors).toEqual([])
+    })
+
+    test('/admin/flags shows the global toggles to a developer', async ({
+        page,
+    }) => {
+        const errors = collectPageErrors(page)
+        await mockSession(page, true)
+
+        await page.goto('/admin/flags')
 
         await expect(
             page.getByRole('heading', { level: 1, name: 'Admin Panel' }),
@@ -273,7 +295,7 @@ test.describe('Pages without other e2e coverage', () => {
             page.getByRole('heading', { level: 1, name: 'Access Denied' }),
         ).toHaveCount(0)
         await page.waitForLoadState('networkidle')
-        await expect(page).toHaveURL(/\/admin$/)
+        await expect(page).toHaveURL(/\/admin\/flags$/)
         expect(errors).toEqual([])
     })
 
@@ -345,7 +367,7 @@ test.describe('Pages without other e2e coverage', () => {
         await page.goto('/admin/support')
 
         await expect(
-            page.getByRole('heading', { level: 1, name: 'Support reports' }),
+            page.getByRole('heading', { level: 2, name: 'Support reports' }),
         ).toBeVisible({ timeout: 10000 })
         await expect(
             page.getByText('Queue stops after the third track'),
