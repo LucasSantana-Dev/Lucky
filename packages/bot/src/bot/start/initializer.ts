@@ -31,6 +31,7 @@ import { musicWatchdogService } from '../../services/musicManagement/watchdog'
 import {
     startActiveSessionsReport,
     startLiveSessionsPublisher,
+    stopActiveSessionsReport,
 } from '../../services/musicManagement/activeSessions'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
@@ -361,6 +362,7 @@ export class BotInitializer {
                 'Error stopping watchdog orphan-session monitor:',
                 () => musicWatchdogService.stopOrphanSessionMonitor(),
             ],
+            ['Error stopping live sessions report:', stopActiveSessionsReport],
             [
                 'Error stopping watchdog periodic scan:',
                 () => musicWatchdogService.stopPeriodicScan(),

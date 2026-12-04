@@ -161,7 +161,7 @@ describe('activeSessions', () => {
             minutesActive: 81,
         })
         expect(report.summary).toBe(
-            '2 active sessions (1 external) in 4 servers (3 external). ' +
+            '2 active sessions (1 external) in 4 guilds (3 external). ' +
                 'Game Room, 1h20, 3 listening, 4 tracks, 50% autoplay, 1 skips, 1 errors | ' +
                 'Job (internal), 1h21, 2 listening, 1 tracks, 0% autoplay',
         )
@@ -186,13 +186,39 @@ describe('activeSessions', () => {
         expect(report.lines[0]).toMatchObject({ tracks: 0, autoplayPct: 0 })
     })
 
+    it('counts a connected session between tracks and sees listeners who joined mid-track', () => {
+        noteSessionTrackStart(EXTERNAL, track(), 1, T0)
+        const report = buildActiveSessionsReport(
+            sources(
+                [
+                    makeQueue(EXTERNAL, 'Game Room', {
+                        playing: false,
+                        track: null,
+                        queued: 2,
+                        humans: 6,
+                    }),
+                ],
+                [EXTERNAL],
+            ),
+            new Set(),
+            T0,
+        )
+        expect(report.lines).toHaveLength(1)
+        expect(report.lines[0]).toMatchObject({
+            status: 'idle',
+            listeners: 6,
+            peakListeners: 6,
+        })
+        expect(takeSession(EXTERNAL, T0)?.peakListeners).toBe(6)
+    })
+
     it('summarises an empty bot with just the server count', () => {
         const report = buildActiveSessionsReport(
             sources([], [INTERNAL, EXTERNAL]),
             new Set([INTERNAL]),
         )
         expect(report.summary).toBe(
-            '0 active sessions (0 external) in 2 servers (1 external)',
+            '0 active sessions (0 external) in 2 guilds (1 external)',
         )
     })
 

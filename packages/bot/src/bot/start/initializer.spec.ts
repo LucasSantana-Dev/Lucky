@@ -116,6 +116,7 @@ jest.mock('../../services/musicManagement/activeSessions', () => ({
         startActiveSessionsReportMock(...args),
     startLiveSessionsPublisher: (...args: unknown[]) =>
         startLiveSessionsPublisherMock(...args),
+    stopActiveSessionsReport: jest.fn(),
 }))
 
 jest.mock('../../services/musicManagement/watchdog', () => ({
