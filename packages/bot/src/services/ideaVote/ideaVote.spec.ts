@@ -20,6 +20,7 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 import { SUPPORT_GUILD_ID } from '@lucky/shared/constants'
 import {
     buildIdeaVoteRow,
+    clipLabel,
     communityUrl,
     handleIdeaVoteButton,
     IDEA_VOTE_BUTTON_PREFIX,
@@ -61,7 +62,7 @@ function makeForum(active: unknown[], archived: unknown[] = []) {
                     active.map((t) => [(t as { id: string }).id, t]),
                 ),
             })),
-            fetchArchived: jest.fn(async () => ({
+            fetchArchived: jest.fn(async (_opts?: unknown) => ({
                 threads: new Map(
                     archived.map((t) => [(t as { id: string }).id, t]),
                 ),
@@ -130,6 +131,14 @@ describe('rankIdeas', () => {
     })
 })
 
+describe('clipLabel', () => {
+    it('never splits an emoji in half', () => {
+        const label = clipLabel(`${'a'.repeat(78)}🎵🎵🎵`)
+        expect(Array.from(label)).toHaveLength(80)
+        expect(label.endsWith('🎵…')).toBe(true)
+    })
+})
+
 describe('buildIdeaVoteRow', () => {
     it('is null without ideas', () => {
         expect(buildIdeaVoteRow([])).toBeNull()
@@ -179,6 +188,32 @@ describe('loadRecapIdeas', () => {
         expect(forum.threads.fetchActive).toHaveBeenCalledTimes(1)
     })
 
+    it('pages through archived posts until there are no more', async () => {
+        const forum = makeForum([])
+        const at = (n: number) => new Date(Date.UTC(2026, 11, n))
+        forum.threads.fetchArchived
+            .mockResolvedValueOnce({
+                threads: new Map([
+                    ['p1', { ...thread('p1', 'Page 1', 2), archivedAt: at(2) }],
+                ]),
+                hasMore: true,
+            } as never)
+            .mockResolvedValueOnce({
+                threads: new Map([
+                    ['p2', { ...thread('p2', 'Page 2', 1), archivedAt: at(1) }],
+                ]),
+                hasMore: false,
+            } as never)
+
+        const ideas = await loadRecapIdeas(makeClient(forum) as never)
+
+        expect(ideas.map((i) => i.id)).toEqual(['p1', 'p2'])
+        expect(forum.threads.fetchArchived).toHaveBeenCalledTimes(2)
+        expect(forum.threads.fetchArchived).toHaveBeenLastCalledWith(
+            expect.objectContaining({ before: at(2) }),
+        )
+    })
+
     it('is empty, not thrown, when the forum read fails', async () => {
         const forum = makeForum([])
         forum.threads.fetchActive.mockRejectedValueOnce(new Error('down'))
@@ -208,31 +243,85 @@ describe('recordIdeaVote', () => {
     })
 })
 
+type FakeMessage = {
+    author: { id: string }
+    content: string
+    edit?: jest.Mock
+}
+
 function makeThread(
-    messages: Array<{
-        author: { id: string }
-        content: string
-        edit?: jest.Mock
-    }>,
+    messages: FakeMessage[],
+    extra: Partial<{
+        pinned: FakeMessage[]
+        locked: boolean
+        appliedTags: string[]
+        name: string
+    }> = {},
 ) {
+    const pin = jest.fn(async () => undefined)
+    const finder = (list: FakeMessage[]) => ({
+        find: (fn: (m: unknown) => boolean) => list.find(fn),
+    })
     return {
         id: 'idea-1',
-        name: 'Lyrics in the player',
+        name: extra.name ?? 'Lyrics in the player',
         parentId: FORUM_ID,
         guildId: SUPPORT_GUILD_ID,
         guild: {},
+        locked: extra.locked ?? false,
+        appliedTags: extra.appliedTags ?? [],
         client: { user: { id: 'bot' } },
         isThread: () => true,
+        pin,
         messages: {
-            fetch: jest.fn(async () => ({
-                find: (fn: (m: unknown) => boolean) => messages.find(fn),
-            })),
+            fetch: jest.fn(async () => finder(messages)),
+            fetchPinned: jest.fn(async () => finder(extra.pinned ?? [])),
         },
-        send: jest.fn(async (_arg?: unknown) => undefined),
+        send: jest.fn(async (_arg?: unknown) => ({ pin })),
     }
 }
 
 describe('updateIdeaCounter', () => {
+    it('finds its pinned counter even when it is out of the recent messages', async () => {
+        const edit = jest.fn(async (_arg?: unknown) => undefined)
+        const th = makeThread([], {
+            pinned: [{ author: { id: 'bot' }, content: '🗳️ old', edit }],
+        })
+        await updateIdeaCounter(th as never, 7)
+        expect(edit).toHaveBeenCalledTimes(1)
+        expect(th.send).not.toHaveBeenCalled()
+    })
+
+    it('pins the counter it creates', async () => {
+        const th = makeThread([])
+        await updateIdeaCounter(th as never, 1)
+        expect(th.pin).toHaveBeenCalledTimes(1)
+    })
+
+    it('runs two updates for the same post one after the other', async () => {
+        const posted: FakeMessage[] = []
+        const th = makeThread(posted)
+        th.send.mockImplementation(async (arg?: unknown) => {
+            const edit = jest.fn(async (_a?: unknown) => undefined)
+            posted.push({
+                author: { id: 'bot' },
+                content: (arg as { content: string }).content,
+                edit,
+            })
+            return { pin: th.pin }
+        })
+        await Promise.all([
+            updateIdeaCounter(th as never, 1),
+            updateIdeaCounter(th as never, 2),
+        ])
+        expect(th.send).toHaveBeenCalledTimes(1)
+        expect(posted[0].edit).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: '🗳️ ideas.counter {"count":2}',
+            }),
+        )
+    })
+
     it('edits its own counter when there is one', async () => {
         const edit = jest.fn(async (_arg?: unknown) => undefined)
         const th = makeThread([
@@ -284,6 +373,41 @@ describe('handleIdeaVoteButton', () => {
                 content: expect.stringContaining('ideas.gone'),
             }),
         )
+    })
+
+    it.each([
+        ['locked', { locked: true }],
+        ['shipped', { appliedTags: [SHIPPED] }],
+    ])('refuses a vote on a %s idea from an old recap', async (_k, extra) => {
+        const th = makeThread([], extra)
+        const interaction = makeInteraction(
+            makeClient(makeForum([]), { 'idea-1': th }),
+        )
+        await handleIdeaVoteButton(interaction as never)
+        expect(createMany).not.toHaveBeenCalled()
+        expect(interaction.reply).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: expect.stringContaining('ideas.gone'),
+            }),
+        )
+    })
+
+    it('escapes the idea title and pings nobody', async () => {
+        const th = makeThread([], { name: '**bold** <@123>' })
+        const interaction = makeInteraction(
+            makeClient(makeForum([]), { 'idea-1': th }),
+        )
+        createMany.mockResolvedValueOnce({ count: 1 })
+        count.mockResolvedValueOnce(1)
+
+        await handleIdeaVoteButton(interaction as never)
+
+        const reply = (interaction.reply.mock.calls[0] as unknown[])[0] as {
+            content: string
+            allowedMentions: unknown
+        }
+        expect(reply.content).toContain('\\\\*\\\\*bold\\\\*\\\\*')
+        expect(reply.allowedMentions).toEqual({ parse: [] })
     })
 
     it('stores the vote, thanks privately and updates the forum counter', async () => {

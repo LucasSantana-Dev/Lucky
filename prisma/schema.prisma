@@ -165,7 +165,7 @@ model IdeaVote {
   id            String   @id @default(cuid())
   ideaId        String
   discordUserId String
-  /// The server where the vote was cast; null if Discord did not say.
+  /// The guild where the vote was cast; null if Discord did not say.
   guildId       String?
   createdAt     DateTime @default(now())
 

@@ -11,3 +11,5 @@ CREATE TABLE IF NOT EXISTS "idea_votes" (
 
 CREATE UNIQUE INDEX IF NOT EXISTS "idea_votes_ideaId_discordUserId_key" ON "idea_votes"("ideaId", "discordUserId");
 CREATE INDEX IF NOT EXISTS "idea_votes_ideaId_idx" ON "idea_votes"("ideaId");
+
+ALTER TABLE "public"."idea_votes" ENABLE ROW LEVEL SECURITY;

@@ -4,7 +4,9 @@ import {
     ButtonStyle,
     ChannelType,
     MessageFlags,
+    escapeMarkdown,
     type ButtonInteraction,
+    type Message,
     type Client,
     type ForumChannel,
     type ThreadChannel,
@@ -44,8 +46,10 @@ export const RECAP_IDEAS_LIMIT = 3
 /** Discord's button label limit. */
 const LABEL_LIMIT = 80
 
-/** Archived posts read per refresh; forum posts archive after inactivity. */
-const ARCHIVED_TO_READ = 50
+/** Archived posts read per page and the most pages per refresh; forum posts
+ * archive after inactivity, so open ideas live mostly here. */
+const ARCHIVED_PAGE = 100
+const ARCHIVED_MAX_PAGES = 5
 
 /** One scheduler pass posts many recaps; read the forum once per window. */
 const IDEAS_CACHE_MS = 30 * 60 * 1000
@@ -120,6 +124,25 @@ export function rankIdeas(
         .map((th) => ({ id: th.id, name: th.name }))
 }
 
+/** Archived public posts, newest first, page by page up to the cap. A failed
+ * page keeps what was read so far. */
+async function readArchived(forum: ForumChannel): Promise<ThreadChannel[]> {
+    const out: ThreadChannel[] = []
+    let before: Date | undefined
+    for (let page = 0; page < ARCHIVED_MAX_PAGES; page++) {
+        const res = await forum.threads
+            .fetchArchived({ type: 'public', limit: ARCHIVED_PAGE, before })
+            .catch(() => null)
+        if (!res) break
+        const batch = [...res.threads.values()]
+        out.push(...batch)
+        const last = batch.at(-1)?.archivedAt
+        if (!res.hasMore || !last) break
+        before = last
+    }
+    return out
+}
+
 /**
  * The ideas the weekly recap offers this pass. Empty when the forum is
  * missing or has nothing open: the recap then goes out as before.
@@ -137,17 +160,13 @@ export async function loadRecapIdeas(
     try {
         const [active, archived] = await Promise.all([
             forum.threads.fetchActive(),
-            forum.threads
-                .fetchArchived({ type: 'public', limit: ARCHIVED_TO_READ })
-                .catch(() => null),
+            readArchived(forum),
         ])
         const threads = new Map<string, ThreadChannel>()
         for (const th of active.threads.values()) {
             if (th.parentId === forum.id) threads.set(th.id, th)
         }
-        for (const th of archived?.threads.values() ?? []) {
-            threads.set(th.id, th)
-        }
+        for (const th of archived) threads.set(th.id, th)
         const list = [...threads.values()]
         const votes = await voteCounts(list.map((th) => th.id))
         const ideas = rankIdeas(list, shippedTagId(forum), votes)
@@ -163,9 +182,11 @@ export async function loadRecapIdeas(
     }
 }
 
-function clipLabel(text: string): string {
-    return text.length > LABEL_LIMIT
-        ? `${text.slice(0, LABEL_LIMIT - 1)}…`
+/** Clipped by code points, so an emoji is never cut in half. */
+export function clipLabel(text: string): string {
+    const chars = Array.from(text)
+    return chars.length > LABEL_LIMIT
+        ? `${chars.slice(0, LABEL_LIMIT - 1).join('')}…`
         : text
 }
 
@@ -218,11 +239,29 @@ export async function recordIdeaVote(
     return { added: created.count > 0, count }
 }
 
+/** Pending counter updates per post, so two votes at once edit one message
+ * in order instead of both posting a new one. */
+const counterQueue = new Map<string, Promise<void>>()
+
 /**
  * Creates or edits the bot's counter message in the idea's forum post, in the
- * support server's language. Never throws: the vote is already stored.
+ * support server's language. Updates for the same post run one at a time.
+ * Never throws: the vote is already stored.
  */
-export async function updateIdeaCounter(
+export function updateIdeaCounter(
+    thread: ThreadChannel,
+    count: number,
+): Promise<void> {
+    const previous = counterQueue.get(thread.id) ?? Promise.resolve()
+    const next = previous.then(() => writeIdeaCounter(thread, count))
+    counterQueue.set(thread.id, next)
+    void next.finally(() => {
+        if (counterQueue.get(thread.id) === next) counterQueue.delete(thread.id)
+    })
+    return next
+}
+
+async function writeIdeaCounter(
     thread: ThreadChannel,
     count: number,
 ): Promise<void> {
@@ -233,15 +272,22 @@ export async function updateIdeaCounter(
             guild: thread.guild,
         })
         const content = `${COUNTER_MARKER} ${t('ideas.counter', { count })}`
-        const recent = await thread.messages.fetch({ limit: 50 })
-        const existing = recent.find(
-            (m) =>
-                m.author.id === botId && m.content.startsWith(COUNTER_MARKER),
-        )
+        const isCounter = (m: Message) =>
+            m.author.id === botId && m.content.startsWith(COUNTER_MARKER)
+        // The counter is pinned when created, so a long discussion does not
+        // push it out of reach; the recent messages cover a failed pin.
+        const pinned = await thread.messages.fetchPinned().catch(() => null)
+        const existing =
+            pinned?.find(isCounter) ??
+            (await thread.messages.fetch({ limit: 50 })).find(isCounter)
         if (existing) {
             await existing.edit({ content, allowedMentions: { parse: [] } })
         } else {
-            await thread.send({ content, allowedMentions: { parse: [] } })
+            const sent = await thread.send({
+                content,
+                allowedMentions: { parse: [] },
+            })
+            await sent.pin().catch(() => undefined)
         }
     } catch (error) {
         warnLog({
@@ -263,6 +309,11 @@ async function ideaThread(
         .fetch(ideaId)
         .catch(() => null)
     if (!channel?.isThread() || channel.parentId !== forum.id) return null
+    // A recap posted before an idea shipped or was locked keeps its button;
+    // those votes are refused like on a missing post.
+    if (channel.locked) return null
+    const shipped = shippedTagId(forum)
+    if (shipped && channel.appliedTags.includes(shipped)) return null
     return channel
 }
 
@@ -287,11 +338,14 @@ export async function handleIdeaVoteButton(
             interaction.guildId,
         )
         const url = communityUrl('idea_voted')
+        // Forum titles are user text: no Markdown tricks, no pings.
+        const idea = escapeMarkdown(thread.name)
         await interaction.reply({
             content: added
-                ? t('ideas.voted', { idea: thread.name, count, url })
-                : t('ideas.alreadyVoted', { idea: thread.name, count, url }),
+                ? t('ideas.voted', { idea, count, url })
+                : t('ideas.alreadyVoted', { idea, count, url }),
             flags: MessageFlags.Ephemeral,
+            allowedMentions: { parse: [] },
         })
         if (added) {
             infoLog({
