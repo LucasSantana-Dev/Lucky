@@ -29,7 +29,9 @@ function retryAfterMs(response: Response, body: string): number | null {
         // Not JSON: fall back to the header.
     }
     if (seconds === null) {
-        const header = Number(response.headers?.get?.('retry-after'))
+        // A missing or blank header is no delay at all: Number('') is 0.
+        const raw = response.headers?.get?.('retry-after')?.trim()
+        const header = raw ? Number(raw) : NaN
         if (Number.isFinite(header) && header >= 0) seconds = header
     }
     if (seconds === null || seconds < 0) return null

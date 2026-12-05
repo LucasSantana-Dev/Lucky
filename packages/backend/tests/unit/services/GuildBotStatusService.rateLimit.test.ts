@@ -73,6 +73,42 @@ describe('fetchWithRateLimitRetry', () => {
         expect(sleep).toHaveBeenCalledTimes(2)
     })
 
+    test('does not retry a 429 that names no delay', async () => {
+        mockFetch.mockResolvedValue({
+            ok: false,
+            status: 429,
+            headers: new Headers(),
+            text: async () => 'rate limited',
+        } as unknown as Response)
+        const sleep = jest.fn(async (_ms: number) => {})
+
+        const { response } = await fetchWithRateLimitRetry(
+            'https://discord.test/guilds',
+            {},
+            sleep,
+        )
+
+        expect(response.status).toBe(429)
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+        expect(sleep).not.toHaveBeenCalled()
+    })
+
+    test('uses the retry-after header when the body has no delay', async () => {
+        mockFetch
+            .mockResolvedValueOnce({
+                ok: false,
+                status: 429,
+                headers: new Headers({ 'retry-after': '1' }),
+                text: async () => '',
+            } as unknown as Response)
+            .mockResolvedValueOnce(jsonResponse(200, []))
+        const sleep = jest.fn(async (_ms: number) => {})
+
+        await fetchWithRateLimitRetry('https://discord.test/guilds', {}, sleep)
+
+        expect(sleep).toHaveBeenCalledWith(1000)
+    })
+
     test('does not wait when Discord asks for a long pause', async () => {
         mockFetch.mockResolvedValue(rateLimited(30))
         const sleep = jest.fn(async (_ms: number) => {})
