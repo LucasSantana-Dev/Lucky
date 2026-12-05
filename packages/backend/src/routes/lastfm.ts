@@ -30,8 +30,12 @@ const lastFmCallbackQuery = z.object({
     state: z.string().min(1).optional(),
 })
 
-// Schema for validating the state value extracted from cookies
-const stateCookieSchema = z.string().min(1, 'State cookie must be non-empty')
+// The callback needs the state twice: echoed back in the query by Last.fm and
+// in the cookie set by /connect. Both must be present and non-empty.
+const callbackStateSchema = z.object({
+    query: z.string().min(1),
+    cookie: z.string().min(1),
+})
 
 function getLinkSecret(): string {
     const secret =
@@ -198,21 +202,11 @@ export function setupLastFmRoutes(app: Express): void {
                     )
                 }
 
-                // Extract and validate state from query and cookies
-                const stateFromQuery = parsedQuery.data.state
-                const stateFromCookieRaw: unknown =
-                    req.cookies?.[LASTFM_STATE_COOKIE]
-                const stateFromCookieValidated =
-                    stateCookieSchema.safeParse(stateFromCookieRaw)
-
-                // Both query state and cookie state must exist
-                if (!stateFromQuery) {
-                    return res.redirect(
-                        `${frontendUrl}/?error=lastfm_missing_state`,
-                    )
-                }
-
-                if (!stateFromCookieValidated.success) {
+                const states = callbackStateSchema.safeParse({
+                    query: parsedQuery.data.state,
+                    cookie: req.cookies?.[LASTFM_STATE_COOKIE] as unknown,
+                })
+                if (!states.success) {
                     return res.redirect(
                         `${frontendUrl}/?error=lastfm_missing_state`,
                     )
@@ -220,17 +214,14 @@ export function setupLastFmRoutes(app: Express): void {
 
                 // Query state must match cookie state (constant time) to prevent CSRF
                 if (
-                    !timingSafeKeyCompare(
-                        stateFromQuery,
-                        stateFromCookieValidated.data,
-                    )
+                    !timingSafeKeyCompare(states.data.query, states.data.cookie)
                 ) {
                     return res.redirect(
                         `${frontendUrl}/?error=lastfm_invalid_state`,
                     )
                 }
 
-                const state = stateFromQuery
+                const state = states.data.query
                 const secret = getLinkSecret()
                 const discordId = verifyLinkState(state, secret)
                 if (!discordId) {

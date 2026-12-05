@@ -462,6 +462,31 @@ describe('Last.fm Routes Integration', () => {
             expect(res.headers.location).toContain('error=lastfm_missing_state')
         })
 
+        test('should redirect with error when the query state is missing', async () => {
+            const state = buildState(DISCORD_ID, LINK_SECRET)
+            const res = await request(app)
+                .get('/api/lastfm/callback')
+                .query({ token: 'valid_token' })
+                .set('Cookie', [`lastfm_state=${state}`])
+                .expect(302)
+
+            expect(res.headers.location).toContain('error=lastfm_missing_state')
+            expect(mockSetLink).not.toHaveBeenCalled()
+        })
+
+        test('should refuse a query state that differs from the cookie', async () => {
+            const mine = buildState(DISCORD_ID, LINK_SECRET)
+            const other = buildState('999999999999999999', LINK_SECRET)
+            const res = await request(app)
+                .get('/api/lastfm/callback')
+                .query({ token: 'valid_token', state: other })
+                .set('Cookie', [`lastfm_state=${mine}`])
+                .expect(302)
+
+            expect(res.headers.location).toContain('error=lastfm_invalid_state')
+            expect(mockSetLink).not.toHaveBeenCalled()
+        })
+
         test('should redirect with error on invalid state cookie', async () => {
             const state = buildState(DISCORD_ID, LINK_SECRET)
             const res = await request(app)
