@@ -106,6 +106,7 @@ const SEED_MAX_MS = 8 * 60_000
 // A stalled search must not outlive the 30 s station lock.
 const SEED_SEARCH_TIMEOUT_MS = 5_000
 
+const ARTIST_ACCOUNT_SUFFIXES = ['official', 'music', 'vevo']
 const compactName = (value: string) =>
     value.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, '')
 
@@ -123,10 +124,17 @@ export function pickStationSeed(
             track.durationMS >= SEED_MIN_MS && track.durationMS <= SEED_MAX_MS,
     )
     const wanted = artist ? compactName(artist) : ''
+    // Exact account name, or the name plus a label suffix ("TheWeekndVEVO");
+    // "The Weeknd Cover" is a fan account and does not count.
+    const isArtist = (author: string) => {
+        const name = compactName(author)
+        return (
+            name === wanted ||
+            ARTIST_ACCOUNT_SUFFIXES.some((suffix) => name === wanted + suffix)
+        )
+    }
     const byArtist = wanted
-        ? songs.find((track) =>
-              compactName(track.author ?? '').includes(wanted),
-          )
+        ? songs.find((track) => isArtist(track.author ?? ''))
         : undefined
     return byArtist ?? songs[0] ?? null
 }
@@ -308,6 +316,9 @@ export async function handleOnboardingStationButton(
             interaction,
             station.artist,
         )
+        // Without a seed (search stalled or found nothing), the song query
+        // itself still beats the genre's "hits mix", whose first hit is the
+        // random upload this replaced.
         const result = await client.player.play(
             voiceChannel,
             seed ?? station.query,
