@@ -1,4 +1,3 @@
-import { createHmac } from 'node:crypto'
 import { describe, expect, it } from '@jest/globals'
 import { LINK_STATE_TTL_SEC, signLinkState, verifyLinkState } from './linkState'
 
@@ -39,12 +38,11 @@ describe('link state', () => {
     })
 
     it('rejects the old permanent format (id and signature only)', () => {
-        // The pre-expiry format: base64url(id).HMAC(id), with no expiry.
-        const payload = Buffer.from(ID, 'utf8').toString('base64url')
-        const sig = createHmac('sha256', SECRET)
-            .update(ID, 'utf8')
-            .digest('hex')
-        expect(verifyLinkState(`${payload}.${sig}`, SECRET, NOW)).toBeNull()
+        // The pre-expiry format, base64url(id).hex(HMAC-SHA256(id)), with no
+        // expiry: a fixed vector signed for ID with SECRET.
+        const legacy =
+            'MTIzNDU2Nzg5MDEyMzQ1Njc4.7f8aa3ab309dff17c23887b8657a35c0988e090468f5faa849eadbc13c70efdf'
+        expect(verifyLinkState(legacy, SECRET, NOW)).toBeNull()
     })
 
     it('rejects a state for a non-snowflake id', () => {
