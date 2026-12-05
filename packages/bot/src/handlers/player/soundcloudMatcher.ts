@@ -21,6 +21,13 @@ export type SoundCloudMatchOptions = {
     expectedArtists?: readonly string[]
     /** Uncleaned source title: a version word in it counts as requested. */
     sourceTitle?: string
+    /**
+     * Whether an upload from someone else's account may stand in (#3275).
+     * Off while YouTube can still play the exact track: a fan upload named
+     * "Queen - Bohemian Rhapsody" won the race against the official video and
+     * played under the Spotify card (2026-12-05). Defaults to true.
+     */
+    allowReupload?: boolean
 }
 
 const TITLE_MATCH_THRESHOLD = 0.75
@@ -43,28 +50,61 @@ const ALTERED_VERSION_TERMS: readonly string[] = [
     'chopped',
     'cover',
     'daycore',
+    'demo',
     'dub',
     'flip',
     'instrumental',
     'karaoke',
+    'leak',
     'live',
     'lofi',
     'lo fi',
     'mashup',
     'nightcore',
+    'parody',
     'phonk',
     'rebuild',
+    'remake',
     'remix',
     'reverb',
     'reversed',
     'rmx',
     'screwed',
     'slowed',
+    'snippet',
     'sped up',
     'speed up',
     'tiktok',
+    'tribute',
+    'type beat',
+    'unreleased',
     'vip',
 ]
+
+// A re-upload's name is the artist and the title, plus packaging at most.
+// More words than this mean something else: "BLACK SWAN IN A FLOCK OF WHITE
+// GEESE PROD THOM YORKE" (a beat) and "Snipe Young - Beyonce Jay Z-Crazy In
+// Love Total Remake NO SAMPLES" (a remake) both named the artist and ran the
+// same length as the original (2026-12-04).
+const MAX_REUPLOAD_EXTRA_WORDS = 2
+const REUPLOAD_PACKAGING_WORDS = new Set([
+    'audio',
+    'clip',
+    'feat',
+    'featuring',
+    'ft',
+    'hd',
+    'hq',
+    'letra',
+    'lyric',
+    'lyrics',
+    'music',
+    'official',
+    'oficial',
+    'pt',
+    'video',
+    'visualizer',
+])
 const CLIENT_ID_TIMEOUT_MS = 10_000
 const REFRESH_COOLDOWN_MS = 60_000
 export const SOUNDCLOUD_SEARCH_TIMEOUT_MS = 8_000
@@ -257,7 +297,12 @@ export async function streamViaSoundCloud(
  * identifier that stays valid, unlike a stream URL) and its duration, so a
  * caller can cache it and replay it with streamSoundCloudTrack.
  */
-export type SoundCloudMatch = { id: string; durationSec?: number }
+export type SoundCloudMatch = {
+    id: string
+    durationSec?: number
+    /** Someone else's upload standing in for the artist's (#3275). */
+    reupload?: true
+}
 
 /** streamViaSoundCloud that also returns which upload it matched. */
 export async function resolveViaSoundCloud(
@@ -295,13 +340,14 @@ export async function resolveViaSoundCloud(
         )
     }
 
-    const match = findMatchingSoundCloudResult(
+    const picked = pickSoundCloudCandidate(
         query,
         trackDuration,
         playable,
         options,
     )
-    if (!match) {
+    const match = picked?.result
+    if (!picked || !match) {
         const rejected = describeRejectedCandidates(
             query,
             trackDuration,
@@ -324,7 +370,12 @@ export async function resolveViaSoundCloud(
     }
     infoLog({
         message: 'SoundCloud: matched',
-        data: { query, track: match.name, uploader: match.user?.name },
+        data: {
+            query,
+            track: match.name,
+            uploader: match.user?.name,
+            reupload: !picked.byArtist,
+        },
     })
 
     const stream = await streamMatch(match)
@@ -335,6 +386,7 @@ export async function resolveViaSoundCloud(
             ...(typeof match.durationInSec === 'number'
                 ? { durationSec: match.durationInSec }
                 : {}),
+            ...(picked.byArtist ? {} : { reupload: true as const }),
         },
     }
 }
@@ -405,12 +457,19 @@ export function findMatchingSoundCloudResult(
     query: string,
     trackDuration: string | undefined,
     results: readonly SoundCloudSearchResult[],
-    { expectedArtists, sourceTitle }: SoundCloudMatchOptions = {},
+    options: SoundCloudMatchOptions = {},
 ): SoundCloudSearchResult | undefined {
-    const context = buildMatchContext(query, trackDuration, {
-        expectedArtists,
-        sourceTitle,
-    })
+    return pickSoundCloudCandidate(query, trackDuration, results, options)
+        ?.result
+}
+
+function pickSoundCloudCandidate(
+    query: string,
+    trackDuration: string | undefined,
+    results: readonly SoundCloudSearchResult[],
+    options: SoundCloudMatchOptions = {},
+): ScoredCandidate | undefined {
+    const context = buildMatchContext(query, trackDuration, options)
 
     // Gate on the query with trailing parenthetical suffixes stripped so
     // version/comment suffixes ("(Comentário)", "(En Vivo)") do not inflate the
@@ -446,7 +505,7 @@ export function findMatchingSoundCloudResult(
             (best, candidate) =>
                 candidate.fullScore > best.fullScore ? candidate : best,
             pool[0],
-        ).result
+        )
     }
 
     // Prefer the closer title match first — an exact title match with no
@@ -469,7 +528,7 @@ export function findMatchingSoundCloudResult(
             candidate.result.durationInSec - trackSec,
         )
         return candidateDiff < bestDiff ? candidate : best
-    }, pool[0]).result
+    }, pool[0])
 }
 
 type MatchContext = {
@@ -480,6 +539,7 @@ type MatchContext = {
     artistKeys: string[]
     artistNames: string[][]
     requested: string
+    allowReupload: boolean
 }
 
 type ScoredCandidate = {
@@ -492,7 +552,11 @@ type ScoredCandidate = {
 function buildMatchContext(
     query: string,
     trackDuration: string | undefined,
-    { expectedArtists, sourceTitle }: SoundCloudMatchOptions,
+    {
+        expectedArtists,
+        sourceTitle,
+        allowReupload = true,
+    }: SoundCloudMatchOptions,
 ): MatchContext {
     return {
         ...getQueryTokens(query, expectedArtists),
@@ -500,6 +564,7 @@ function buildMatchContext(
         artistKeys: toArtistKeys(expectedArtists),
         artistNames: toArtistNames(expectedArtists),
         requested: toRequestedText(query, sourceTitle),
+        allowReupload,
     }
 }
 
@@ -525,10 +590,15 @@ function assessCandidate(
         context.artistKeys.length === 0 ||
         uploadedByArtist(context.artistKeys, result)
     // #3275: when the artist's own upload is DRM or missing, a re-upload
-    // that names the artist in its title and has the same length is the same
-    // recording. Off the tight length, the account stays the only proof.
+    // that names the artist in its title, has the same length and carries
+    // nothing but artist, title and packaging is the same recording. Off the
+    // tight length, the account stays the only proof. `reupload` says the
+    // upload has that shape; the caller decides whether one may play.
     const reupload =
-        !byArtist && tight && namesArtist(resultNorm, context.artistNames)
+        !byArtist &&
+        tight &&
+        namesArtist(resultNorm, context.artistNames) &&
+        extraWords(resultNorm, context) <= MAX_REUPLOAD_EXTRA_WORDS
     // The artist account already proves the artist: with the same length,
     // "MD Chefe - Tiffany" matches its upload titled just "Tiffany".
     const artistFreeScore =
@@ -556,7 +626,9 @@ function scoreCandidate(
     const { resultNorm, delta, byArtist, titleScore } = assessment
     if (!resultNorm || assessment.altered) return null
     if (delta !== null && delta > 30) return null
-    if (!byArtist && !assessment.reupload) return null
+    if (!byArtist && !(assessment.reupload && context.allowReupload)) {
+        return null
+    }
     if (titleScore < TITLE_MATCH_THRESHOLD) return null
 
     // Only meaningful when a suffix was stripped: how much of the full
@@ -584,6 +656,21 @@ function tokenScore(tokens: readonly string[], resultNorm: string): number {
         tokens.filter((token) => resultNorm.includes(token)).length /
         tokens.length
     )
+}
+
+// Words of the upload's name that are not the title, an expected artist or
+// packaging ("Official Video", "feat.").
+function extraWords(resultNorm: string, context: MatchContext): number {
+    const known = new Set([
+        ...context.fullTokens,
+        ...context.artistNames.flat(),
+    ])
+    return resultNorm
+        .split(' ')
+        .filter(
+            (word) =>
+                word && !known.has(word) && !REUPLOAD_PACKAGING_WORDS.has(word),
+        ).length
 }
 
 function withoutArtistWords(context: MatchContext): string[] {

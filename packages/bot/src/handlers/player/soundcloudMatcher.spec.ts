@@ -511,6 +511,88 @@ describe('findMatchingSoundCloudResult – tight duration (#3275)', () => {
     })
 })
 
+// Real SoundCloud matches that played under the original's card in Palácio
+// do Loló (2026-12-04 and 05): a fan upload, a remake and a beat, each naming
+// the artist and running the same length as the original.
+describe('findMatchingSoundCloudResult – covers posing as the original', () => {
+    const upload = (name: string, uploader: string, durationInSec: number) => ({
+        name,
+        url: `https://soundcloud.com/${uploader}/x`,
+        durationInSec,
+        user: { name: uploader },
+    })
+
+    it('turns down a re-upload while YouTube can still play the track', () => {
+        const results = [
+            upload('Queen - Bohemian Rhapsody', 'rizky.rilos', 355),
+        ]
+        const options = { expectedArtists: ['Queen'] }
+        expect(
+            findMatchingSoundCloudResult(
+                'Bohemian Rhapsody Queen',
+                '05:54',
+                results,
+                { ...options, allowReupload: false },
+            ),
+        ).toBeUndefined()
+        // As a last resort, once YouTube failed, it may still stand in.
+        expect(
+            findMatchingSoundCloudResult(
+                'Bohemian Rhapsody Queen',
+                '05:54',
+                results,
+                options,
+            ),
+        ).toBe(results[0])
+    })
+
+    it('still takes the artist account when re-uploads are off', () => {
+        const results = [upload('The Cigarette Duet', 'princesschelsea', 236)]
+        expect(
+            findMatchingSoundCloudResult(
+                'Cigarette Duet Princess Chelsea',
+                '03:56',
+                results,
+                { expectedArtists: ['Princess Chelsea'], allowReupload: false },
+            ),
+        ).toBe(results[0])
+    })
+
+    it.each([
+        [
+            'a remake',
+            'Snipe Young - Beyonce Jay Z-Crazy In Love Total Remake NO SAMPLES',
+            'Beyoncé - Crazy In Love JAY Z Beyoncé',
+            ['Beyoncé'],
+        ],
+        [
+            'a demo',
+            'Beyoncé- Baby Boy [DEMO VER] (feat. Sean Paul)',
+            'Beyoncé - Baby Boy Sean Paul Beyoncé',
+            ['Beyoncé'],
+        ],
+        [
+            'an unreleased version',
+            'Kanye West - 530 (Unreleased)',
+            'Kanye West - 530 Kanye West',
+            ['Kanye West'],
+        ],
+        [
+            'a different track with extra words',
+            'BLACK SWAN IN A FLOCK OF WHITE GEESE PROD THOM YORKE',
+            'Black Swan Thom Yorke',
+            ['Thom Yorke'],
+        ],
+    ])('rejects %s even as a last resort', (_kind, name, query, artists) => {
+        const results = [upload(name, 'fan', 200)]
+        expect(
+            findMatchingSoundCloudResult(query, '03:20', results, {
+                expectedArtists: artists,
+            }),
+        ).toBeUndefined()
+    })
+})
+
 describe('findMatchingSoundCloudResult – expected artist', () => {
     const url = 'https://soundcloud.com/x'
     // Real SoundCloud results for the title-only query "Flashing Lights"
