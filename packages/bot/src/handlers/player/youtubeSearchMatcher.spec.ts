@@ -436,6 +436,124 @@ describe('youtubeWatchUrl', () => {
     })
 })
 
+describe('pickYouTubeCandidate: title in another script (Wiggler, 5/12)', () => {
+    const aoNoSumika = target({
+        title: '青のすみか',
+        author: 'Tatsuya Kitani',
+        sourceTitle: '青のすみか',
+        duration: '03:16',
+    })
+    // Top hits of "青のすみか Tatsuya Kitani" reported on 2026-12-05.
+    const reported = [
+        candidate(
+            'a1',
+            'Where Our Blue Is / Tatsuya Kitani',
+            'キタニタツヤ / Tatsuya Kitani',
+            201,
+        ),
+        candidate(
+            'a2',
+            'Tatsuya Kitani - Where Our Blue Is / THE FIRST TAKE',
+            'THE FIRST TAKE',
+            238,
+        ),
+        candidate(
+            'a3',
+            'Jujutsu Kaisen Season 2 - Opening FULL "Ao No Sumika" by Tatsuya Kitani (Lyrics)',
+            'Jamong',
+            197,
+        ),
+        candidate(
+            'a4',
+            'Where Our Blue Is (Acoustic Version)',
+            'キタニタツヤ / Tatsuya Kitani',
+            204,
+        ),
+    ]
+
+    it("plays the translated title from the artist's own channel", () => {
+        const { pick, rejected } = pickYouTubeCandidate(aoNoSumika, reported)
+        expect(pick?.id).toBe('a1')
+        expect(rejected.map((r) => [r.id, r.reason])).toEqual([
+            ['a2', 'title'],
+            ['a3', 'title'],
+            ['a4', 'marker'],
+        ])
+    })
+
+    it('keeps rejecting a translated title from a fan channel', () => {
+        const { pick } = pickYouTubeCandidate(aoNoSumika, [
+            candidate('f1', 'Where Our Blue Is', 'Some Fan', 196),
+        ])
+        expect(pick).toBeNull()
+    })
+
+    it('keeps rejecting a fan channel that names the artist', () => {
+        const { pick } = pickYouTubeCandidate(aoNoSumika, [
+            candidate(
+                'f2',
+                'Where Our Blue Is',
+                'Tatsuya Kitani Fan Channel',
+                196,
+            ),
+            candidate('f3', 'Where Our Blue Is', 'Tatsuya Kitani Lyrics', 196),
+        ])
+        expect(pick).toBeNull()
+    })
+
+    it('keeps rejecting an artist-channel upload of a different length', () => {
+        const { pick } = pickYouTubeCandidate(aoNoSumika, [
+            candidate(
+                'd1',
+                'Where Our Blue Is (TV Size)',
+                'Tatsuya Kitani',
+                90,
+            ),
+            candidate('d2', 'Some Other Song', 'Tatsuya Kitani', 240),
+        ])
+        expect(pick).toBeNull()
+    })
+
+    it('needs a script change: a Latin title still has to match words', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Sweater Weather',
+                author: 'The Neighbourhood',
+                sourceTitle: 'Sweater Weather',
+                duration: '4:00',
+            }),
+            [candidate('n1', 'Daddy Issues', 'The Neighbourhood', 241)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('also reads a romanized Spotify title against a kana upload', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Sonogunjyogaitoshikattayoudatta',
+                author: 'n-buna, Yaginuma Kana',
+                sourceTitle:
+                    'Sonogunjyogaitoshikattayoudatta (feat. Yaginuma Kana)',
+                duration: '02:40',
+            }),
+            [candidate('k1', 'その群青が愛しかったようだった', 'n-buna', 163)],
+        )
+        expect(pick?.id).toBe('k1')
+    })
+})
+
+describe('pickYouTubeCandidate: ranked list', () => {
+    it('lists every validated hit best first, the pick on top', () => {
+        const { pick, ranked } = pickYouTubeCandidate(target(), [
+            candidate('r1', 'Alguém Me Avisou', 'Some Uploader', 226),
+            candidate('r2', 'Alguém Me Avisou', 'Fabiana Cozza - Topic', 226),
+            candidate('r3', 'Unrelated', 'Someone', 226),
+        ])
+        expect(ranked.map((c) => c.id)).toEqual(['r2', 'r1'])
+        expect(pick?.id).toBe('r2')
+    })
+})
+
 describe('requestedVersionMarkers (#3276)', () => {
     it.each([
         ['Duvet - Acoustic', ['acoustic']],

@@ -26,6 +26,24 @@ export type RejectedYouTubeCandidate = {
 }
 
 const TITLE_MATCH_THRESHOLD = 0.75
+// A title in another script ("青のすみか" uploaded as "Where Our Blue Is")
+// only passes on the artist's own channel and this close in length.
+const TRANSLATED_TITLE_MAX_DELTA_SEC = 8
+const FAN_CHANNEL_MARKERS = [
+    'fan',
+    'fans',
+    'fanclub',
+    'clips',
+    'lyrics',
+    'cover',
+    'covers',
+    'nightcore',
+    'reaction',
+    'reacts',
+    'archive',
+    'subs',
+    'translations',
+]
 // Tighter than SoundCloud's 30 s: Spotify and YouTube "- Topic" durations
 // agree within a few seconds, and the 2026-10-14 report had a different
 // recording of the same song exactly 30 s off.
@@ -121,6 +139,13 @@ function parseDurationSec(duration?: string): number | null {
 const UNSPACED_SCRIPT_RE =
     /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 
+// A letter outside the Latin script: Japanese, Korean, Cyrillic, Greek...
+const NON_LATIN_LETTER_RE = /(?!\p{Script=Latin})\p{L}/u
+
+function hasNonLatinLetter(value: string): boolean {
+    return NON_LATIN_LETTER_RE.test(value)
+}
+
 function tokenScore(tokens: string[], candidateNorm: string): number {
     if (tokens.length === 0) return 0
     const candidateWords = new Set(candidateNorm.split(' '))
@@ -198,6 +223,7 @@ export function missingVersionMarkers(
 }
 
 type MatchContext = {
+    gateTitle: string
     gateTokens: string[]
     fullTokens: string[]
     requested: string
@@ -212,6 +238,7 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
     const coreTitle = target.title.replace(TAG_RE, ' ').trim() || target.title
     const authorNorm = normalize(target.author)
     return {
+        gateTitle: coreTitle,
         gateTokens: words(coreTitle),
         fullTokens: words(target.title),
         requested: normalize(
@@ -235,6 +262,39 @@ function durationDelta(
         : null
 }
 
+function isArtistChannel(ctx: MatchContext, channel: string): boolean {
+    // Compared without spaces so "LeciBrandaoVEVO" counts as the artist.
+    const channelCompact = normalize(channel).replaceAll(' ', '')
+    return ctx.artists.some((a) => {
+        const artist = a.replaceAll(' ', '')
+        return artist.length >= 2 && channelCompact.includes(artist)
+    })
+}
+
+// The song uploaded under its title in another script: the Spotify title is
+// Japanese and the official video is "Where Our Blue Is" (Wiggler, 5/12), or
+// the Spotify title is romanized and the upload is in kana. Token overlap is
+// zero there, so the title gate alone would reject the right video.
+function isTranslatedTitleOnArtistChannel(
+    ctx: MatchContext,
+    candidate: YtSearchCandidate,
+): boolean {
+    if (
+        hasNonLatinLetter(ctx.gateTitle) === hasNonLatinLetter(candidate.title)
+    ) {
+        return false
+    }
+    if (!isArtistChannel(ctx, candidate.channel)) return false
+    // "Tatsuya Kitani Fan Channel" names the artist too: words a fan,
+    // clip or lyrics channel carries keep it on the title gate.
+    const channelNorm = normalize(candidate.channel)
+    if (FAN_CHANNEL_MARKERS.some((m) => hasPhrase(channelNorm, m))) {
+        return false
+    }
+    const delta = durationDelta(ctx, candidate)
+    return delta !== null && delta <= TRANSLATED_TITLE_MAX_DELTA_SEC
+}
+
 function rejectionReason(
     ctx: MatchContext,
     candidate: YtSearchCandidate,
@@ -243,7 +303,10 @@ function rejectionReason(
     const channelNorm = normalize(candidate.channel)
     const isUnrequested = (marker: string) => !hasPhrase(ctx.requested, marker)
 
-    if (tokenScore(ctx.gateTokens, titleNorm) < TITLE_MATCH_THRESHOLD) {
+    if (
+        tokenScore(ctx.gateTokens, titleNorm) < TITLE_MATCH_THRESHOLD &&
+        !isTranslatedTitleOnArtistChannel(ctx, candidate)
+    ) {
         return 'title'
     }
     if (
@@ -286,11 +349,7 @@ function scoreCandidate(
 ): number {
     const titleNorm = normalize(candidate.title)
     const isTopic = / - topic$/i.test(candidate.channel.trim())
-    // Compared without spaces so "LeciBrandaoVEVO" counts as the artist.
-    const channelCompact = normalize(candidate.channel).replaceAll(' ', '')
-    const artistChannel = ctx.artists.some((a) =>
-        channelCompact.includes(a.replaceAll(' ', '')),
-    )
+    const artistChannel = isArtistChannel(ctx, candidate.channel)
     const artistMentioned =
         artistChannel || ctx.artists.some((a) => hasPhrase(titleNorm, a))
     const delta = durationDelta(ctx, candidate)
@@ -308,11 +367,14 @@ export function pickYouTubeCandidate(
     candidates: readonly YtSearchCandidate[],
 ): {
     pick: ScoredYouTubeCandidate | null
+    // Every validated hit, best first: the next one is tried when the pick
+    // turns out unplayable (removed, region-locked or age-restricted).
+    ranked: ScoredYouTubeCandidate[]
     rejected: RejectedYouTubeCandidate[]
 } {
     const ctx = buildContext(target)
     const rejected: RejectedYouTubeCandidate[] = []
-    let pick: ScoredYouTubeCandidate | null = null
+    const ranked: ScoredYouTubeCandidate[] = []
 
     for (const candidate of candidates) {
         const reason = rejectionReason(ctx, candidate)
@@ -320,12 +382,12 @@ export function pickYouTubeCandidate(
             rejected.push({ ...candidate, reason })
             continue
         }
-        const score = scoreCandidate(ctx, candidate)
-        // Strictly greater: on a tie the earlier search hit wins.
-        if (!pick || score > pick.score) pick = { ...candidate, score }
+        ranked.push({ ...candidate, score: scoreCandidate(ctx, candidate) })
     }
+    // Stable sort: on a tie the earlier search hit wins.
+    ranked.sort((a, b) => b.score - a.score)
 
-    return { pick, rejected }
+    return { pick: ranked[0] ?? null, ranked, rejected }
 }
 
 export function youtubeWatchUrl(id: string): string {
