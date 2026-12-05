@@ -10,8 +10,9 @@ import { isRestartRequested } from './restartDrain'
  * queueLeaveOptions.ts. Both used to be silent, and new servers read the
  * silent leave as the bot breaking. Now each of these two leaves gets one
  * line in the chat the player is bound to, saying why and how to bring the
- * bot back. It is deleted when the next song starts in that server, and a
- * server gets at most one every NOTICE_COOLDOWN_MS.
+ * bot back. It stays in the chat (deleting a message is a destructive
+ * interaction, so the line is short and rare instead), and a server gets at
+ * most one every NOTICE_COOLDOWN_MS.
  *
  * No notice for a user /stop or /leave, a kick, the idle-timeout disconnect
  * (it posts its own farewell) or a deploy restart / shutdown.
@@ -29,7 +30,7 @@ export const NOTICE_COOLDOWN_MS = 6 * 60 * 60_000
  */
 export const END_LEAVE_SLACK_MS = 2_000
 
-type NoticeMessage = { id: string; delete(): Promise<unknown> }
+type NoticeMessage = { id: string }
 
 type NoticeChannel = {
     send(options: {
@@ -55,7 +56,6 @@ type EndArm = { armedAt: number; cooldownMs: number }
 
 const endArms = new Map<string, EndArm>()
 const lastNoticeAt = new Map<string, number>()
-const postedNotices = new Map<string, NoticeMessage>()
 let suppressed = false
 
 function noticeChannel(queue: LeaveNoticeQueue): NoticeChannel | null {
@@ -132,11 +132,10 @@ export async function postLeaveNotice(
             guildId,
             guild: queue.guild,
         })
-        const message = await channel.send({
+        await channel.send({
             content: t(`music.leaveNotice.${reason}`),
             allowedMentions: { parse: [] },
         })
-        postedNotices.set(guildId, message)
         infoLog({
             message: 'Leave notice: posted',
             data: { guildId, reason },
@@ -151,24 +150,14 @@ export async function postLeaveNotice(
     }
 }
 
-/** Playback started again: the notice is stale, so delete it. */
+/** Playback started again: a pending queue-end notice no longer applies. */
 export function clearLeaveNotice(guildId: string): void {
     disarmEndLeaveNotice(guildId)
-    const message = postedNotices.get(guildId)
-    if (!message) return
-    postedNotices.delete(guildId)
-    message.delete().catch((error: unknown) => {
-        debugLog({
-            message: 'Leave notice: could not delete',
-            data: { guildId, error: String(error) },
-        })
-    })
 }
 
 /** Test seam. */
 export function resetLeaveNoticesForTests(): void {
     endArms.clear()
     lastNoticeAt.clear()
-    postedNotices.clear()
     suppressed = false
 }

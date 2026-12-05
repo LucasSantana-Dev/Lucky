@@ -137,23 +137,13 @@ describe('leaveNotice', () => {
     })
 
     describe('clearLeaveNotice', () => {
-        it('deletes the posted notice when music starts again', async () => {
+        it('keeps the posted notice in the chat', async () => {
             const { queue, remove } = makeQueue()
             await postLeaveNotice(queue, 'empty')
 
             clearLeaveNotice('g-1')
-            clearLeaveNotice('g-1')
 
-            expect(remove).toHaveBeenCalledTimes(1)
-        })
-
-        it('swallows a failed delete', async () => {
-            const { queue, remove } = makeQueue()
-            remove.mockRejectedValueOnce(new Error('Unknown Message'))
-            await postLeaveNotice(queue, 'empty')
-
-            expect(() => clearLeaveNotice('g-1')).not.toThrow()
-            await Promise.resolve()
+            expect(remove).not.toHaveBeenCalled()
         })
     })
 
