@@ -12,7 +12,7 @@ jest.mock('../../config/featureFlags', () => ({
 jest.mock('../recap/recapCovers', () => ({
     fetchCovers: (...a: unknown[]) => fetchCoversMock(...a),
     sanitizeCardText: (text: string, max = 200) =>
-        Array.from(text.replace(/[​-‏‪-‮]/g, ''))
+        Array.from(text.replace(/[\u200B-\u200F\u202A-\u202E]/g, ''))
             .slice(0, max)
             .join(''),
 }))
@@ -27,7 +27,7 @@ import {
 
 const NOW = new Date('2026-12-05T16:00:00.000Z')
 const t = ((key: string) => key) as never
-const GUILD = { id: 'g1', name: 'Palácio‮ do Loló' }
+const GUILD = { id: 'g1', name: 'Palácio\u202E do Loló' }
 
 function song(i: number, requests: number, likes: number) {
     return {
