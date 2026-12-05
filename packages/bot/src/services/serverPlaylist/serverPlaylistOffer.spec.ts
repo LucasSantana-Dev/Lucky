@@ -13,6 +13,7 @@ const getServerPlaylistMock = jest.fn()
 const getSnapshotMock = jest.fn()
 const hasPendingPlayMock = jest.fn()
 const resolveGuildQueueMock = jest.fn()
+const renderCardMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     getPrismaClient: () => prisma,
@@ -40,6 +41,12 @@ jest.mock('../recap/recapCovers', () => ({
     sanitizeCardText: (text: string) =>
         text.replace(/[\u200B-\u200F\u202A-\u202E]/g, ''),
 }))
+jest.mock('./serverPlaylistCard', () => ({
+    SERVER_PLAYLIST_FILE_NAME: 'server-playlist.jpg',
+    unescapeMarkdown: (text: string) =>
+        text.replace(/\\([\\*_~`|>#[\]()-])/g, '$1'),
+    renderServerPlaylistCard: (...a: unknown[]) => renderCardMock(...a),
+}))
 jest.mock('../musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...a: unknown[]) => resolveGuildQueueMock(...a),
 }))
@@ -49,7 +56,10 @@ import {
     OFFER_DELAY_MS,
     OFFER_TTL_MS,
     SERVER_PLAYLIST_BUTTON_ID,
+    SERVER_PLAYLIST_SHUFFLE_BUTTON_ID,
     buildServerPlaylistEmbed,
+    buildServerPlaylistMessage,
+    sendWithCardFallback,
     claimDailyOffer,
     handleServerPlaylistVoiceJoin,
     offerServerPlaylist,
@@ -83,6 +93,8 @@ function setup({
     const channel = { isSendable: () => textChannel, send }
     const guild = {
         id: 'g1',
+        name: 'Palácio',
+        iconURL: () => 'https://cdn.discordapp.com/icons/g1/a.png',
         members: {
             me: { voice: { channelId: botInVoice ? 'vc-bot' : null } },
             cache: new Map([
@@ -110,6 +122,7 @@ describe('server playlist offer', () => {
             recapChannelId: 'recap-ch',
         })
         getServerPlaylistMock.mockResolvedValue(tracks(8))
+        renderCardMock.mockResolvedValue(null)
     })
 
     describe('offerServerPlaylist', () => {
@@ -122,14 +135,50 @@ describe('server playlist offer', () => {
 
             const payload = send.mock.calls[0][0]
             expect(payload.allowedMentions).toEqual({ parse: [] })
-            expect(payload.components[0].components[0].data.custom_id).toBe(
+            expect(
+                payload.components[0].components.map(
+                    (b: { data: { custom_id: string } }) => b.data.custom_id,
+                ),
+            ).toEqual([
                 SERVER_PLAYLIST_BUTTON_ID,
-            )
+                SERVER_PLAYLIST_SHUFFLE_BUTTON_ID,
+            ])
+            expect(payload.files).toEqual([])
             expect(telemetryLogMock).toHaveBeenCalledWith('server_playlist', {
                 guildId: 'g1',
                 kind: 'offered',
                 tracks: '8',
             })
+        })
+
+        it('attaches the rendered card to the offer', async () => {
+            renderCardMock.mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff]))
+            const { guild, send } = setup()
+
+            await offerServerPlaylist({} as never, guild, 'u1', NOW)
+
+            const payload = send.mock.calls[0][0]
+            expect(payload.files.map((f: { name: string }) => f.name)).toEqual([
+                'server-playlist.jpg',
+            ])
+            expect(payload.embeds[0].data.image.url).toBe(
+                'attachment://server-playlist.jpg',
+            )
+        })
+
+        it('posts the text list when the channel refuses the card', async () => {
+            renderCardMock.mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff]))
+            const { guild, send } = setup()
+            send.mockRejectedValueOnce(new Error('Missing Permissions'))
+
+            await expect(
+                offerServerPlaylist({} as never, guild, 'u1', NOW),
+            ).resolves.toBe('sent')
+
+            const retry = send.mock.calls[1][0]
+            expect(retry.files).toEqual([])
+            expect(retry.embeds[0].toJSON().image).toBeUndefined()
+            expect(retry.components).toHaveLength(1)
         })
 
         it('removes the button of an unclicked offer after the ttl', async () => {
@@ -344,24 +393,91 @@ describe('server playlist offer', () => {
     })
 
     describe('buildServerPlaylistEmbed', () => {
-        it('previews three songs, escapes names and counts the rest', () => {
-            const list = tracks(5)
-            list[0] = { ...list[0], title: '**bold**\nline\u202E' }
+        const t = ((key: string, opts?: object) =>
+            opts ? `${key} ${JSON.stringify(opts)}` : key) as never
+
+        it('lists every song numbered, escapes names and shows the likes', () => {
+            const list = tracks(10)
+            list[0] = { ...list[0], title: '**bold**\nline\u202E', likes: 2 }
             list[1] = { ...list[1], title: 'Song \\(Live\\) 1' }
-            const embed = buildServerPlaylistEmbed(list, ((
-                key: string,
-                opts?: object,
-            ) => (opts ? `${key} ${JSON.stringify(opts)}` : key)) as never)
+            const embed = buildServerPlaylistEmbed(list, t)
 
             const description = embed.data.description ?? ''
-            expect(description).toContain('\\*\\*bold\\*\\* line')
-            expect(description).toContain('Song (Live) 1')
-            expect(description).not.toContain('\u202E')
-            expect(description).toContain('Song 2')
-            expect(description).not.toContain('Song 3')
             expect(description).toContain(
-                'music.serverPlaylist.more {"count":2}',
+                '`01` **\\*\\*bold\\*\\* line** · Artist 0 · 👍 2',
             )
+            expect(description).toContain('`02` **Song (Live) 1** · Artist 1\n')
+            expect(description).not.toContain('\u202E')
+            expect(description).toContain('`10` **Song 9** · Artist 9')
+            expect(embed.data.image).toBeUndefined()
+        })
+
+        it('names the guild and points the image at the card', () => {
+            const embed = buildServerPlaylistEmbed(
+                tracks(5),
+                t,
+                { name: 'Palácio\u202E', iconURL: () => 'https://icon.png' },
+                true,
+            )
+
+            expect(embed.data.author).toEqual({
+                name: 'Palácio',
+                icon_url: 'https://icon.png',
+            })
+            expect(embed.data.image?.url).toBe(
+                'attachment://server-playlist.jpg',
+            )
+        })
+    })
+
+    describe('buildServerPlaylistMessage', () => {
+        const t = ((key: string) => key) as never
+
+        it('attaches the rendered card and keeps the buttons off when asked', async () => {
+            const jpeg = Buffer.from([0xff, 0xd8, 0xff])
+            const message = await buildServerPlaylistMessage(
+                { id: 'g1', name: 'Palácio' },
+                tracks(5),
+                t,
+                { buttons: false },
+                async () => jpeg,
+            )
+
+            expect(message.components).toEqual([])
+            expect(message.files).toHaveLength(1)
+            expect(message.files[0].name).toBe('server-playlist.jpg')
+            expect(message.embeds[0].data.image?.url).toBe(
+                'attachment://server-playlist.jpg',
+            )
+        })
+
+        it('goes out as the text list when the card did not render', async () => {
+            const message = await buildServerPlaylistMessage(
+                { id: 'g1', name: 'Palácio' },
+                tracks(5),
+                t,
+                { buttons: true },
+                async () => null,
+            )
+
+            expect(message.files).toEqual([])
+            expect(message.components).toHaveLength(1)
+            expect(message.embeds[0].data.image).toBeUndefined()
+        })
+    })
+
+    describe('sendWithCardFallback', () => {
+        it('does not retry a message that had no card', async () => {
+            const send = jest.fn().mockRejectedValue(new Error('gone'))
+
+            await expect(
+                sendWithCardFallback(send, {
+                    embeds: [],
+                    components: [],
+                    files: [],
+                }),
+            ).rejects.toThrow('gone')
+            expect(send).toHaveBeenCalledTimes(1)
         })
     })
 })

@@ -34,6 +34,11 @@ const suggestTracksMock = jest.fn()
 jest.mock('./trackSuggestions', () => ({
     suggestTracks: (...args: unknown[]) => suggestTracksMock(...args),
 }))
+const serverPlaylistChoiceMock = jest.fn(async () => [] as unknown[])
+jest.mock('../functions/music/commands/play/serverPlaylistPlay', () => ({
+    serverPlaylistChoice: (...args: unknown[]) =>
+        serverPlaylistChoiceMock(...(args as [])),
+}))
 const cleanupGuildStateMock = jest.fn()
 const aiDevToolkitStartMock = jest.fn()
 const recordGuildJoinMock = jest.fn(async () => undefined)
@@ -261,6 +266,7 @@ type AutocompleteMockOptions = {
     focusedName?: string
     focusedValue?: string
     artist?: string | null
+    provider?: string | null
     respondMock?: jest.Mock
 }
 
@@ -282,7 +288,11 @@ function createAutocompleteInteraction(
                 name: options.focusedName ?? 'name',
                 value: options.focusedValue ?? '',
             }),
-            getString: jest.fn().mockReturnValue(options.artist ?? null),
+            getString: jest.fn((name: string) =>
+                name === 'provider'
+                    ? (options.provider ?? null)
+                    : (options.artist ?? null),
+            ),
         },
         respond: respondMock,
     } as unknown as Interaction
@@ -753,6 +763,56 @@ describe('eventHandler', () => {
 
             expect(suggestTracksMock).toHaveBeenCalledWith('let it hap')
             expect(respondMock).toHaveBeenCalledWith(choices)
+        })
+
+        it('puts the server playlist first among the /play suggestions', async () => {
+            const playlist = {
+                name: '🎶 Server playlist (10 songs)',
+                value: 'lucky:server-playlist',
+            }
+            const track = {
+                name: 'Playlist, Someone',
+                value: 'https://open.spotify.com/track/t3',
+            }
+            serverPlaylistChoiceMock.mockResolvedValueOnce([playlist])
+            suggestTracksMock.mockResolvedValue([track])
+            const respondMock = jest.fn()
+
+            await dispatchAutocomplete(
+                createAutocompleteInteraction({
+                    commandName: 'play',
+                    subcommand: null,
+                    focusedName: 'query',
+                    focusedValue: 'playlist',
+                    respondMock,
+                }),
+            )
+
+            expect(serverPlaylistChoiceMock).toHaveBeenCalledWith(
+                expect.any(String),
+                'playlist',
+                expect.any(Function),
+            )
+            expect(respondMock).toHaveBeenCalledWith([playlist, track])
+        })
+
+        it('leaves the server playlist out when a provider is picked', async () => {
+            suggestTracksMock.mockResolvedValue([])
+            const respondMock = jest.fn()
+
+            await dispatchAutocomplete(
+                createAutocompleteInteraction({
+                    commandName: 'play',
+                    subcommand: null,
+                    focusedName: 'query',
+                    focusedValue: '',
+                    provider: 'youtube',
+                    respondMock,
+                }),
+            )
+
+            expect(serverPlaylistChoiceMock).not.toHaveBeenCalled()
+            expect(respondMock).toHaveBeenCalledWith([])
         })
 
         it('suggests Spotify albums for the /album query option', async () => {

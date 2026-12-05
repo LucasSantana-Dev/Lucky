@@ -10,6 +10,10 @@ import { executePlayAtTop } from './queryUtils'
 import type { GuildMember } from 'discord.js'
 import { translatorForInteraction } from '../../../../i18n/translatorForInteraction'
 import { asReplayInteraction } from '../../../../services/onboarding/playOnVoiceJoin'
+import {
+    playServerPlaylistFromCommand,
+    SERVER_PLAYLIST_QUERY,
+} from './serverPlaylistPlay'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -80,6 +84,13 @@ export default new Command({
  * with `/play` then `/skip` a few seconds later (29/11 server follow-up).
  */
 async function runPlay(params: CommandExecuteParams): Promise<void> {
+    // The "Server playlist" suggestion: the guild's favorites start the call.
+    if (
+        params.interaction.options.getString('query') === SERVER_PLAYLIST_QUERY
+    ) {
+        await playServerPlaylistFromCommand(params.client, params.interaction)
+        return
+    }
     if (params.interaction.options.getBoolean('now') === true) {
         await executePlayAtTop({
             client: params.client,

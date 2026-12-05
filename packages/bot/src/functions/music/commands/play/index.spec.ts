@@ -199,6 +199,13 @@ jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
     }),
 }))
 
+const playServerPlaylistMock = jest.fn()
+jest.mock('./serverPlaylistPlay', () => ({
+    SERVER_PLAYLIST_QUERY: 'lucky:server-playlist',
+    playServerPlaylistFromCommand: (...a: unknown[]) =>
+        playServerPlaylistMock(...a),
+}))
+
 import playCommand from './index'
 import { settlePlayStartWatch } from '../../../../handlers/player/playStartWatch'
 import { takeCommandOutcome } from '../../../../utils/monitoring/commandOutcome'
@@ -293,6 +300,20 @@ describe('play command', () => {
             }),
         )
         expect(requireVoiceChannelMock).not.toHaveBeenCalled()
+    })
+
+    it('starts the server playlist when its suggestion was picked', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.options.getString = jest.fn((name: string) =>
+            name === 'query' ? 'lucky:server-playlist' : null,
+        )
+        const client = createClient(async () => ({}))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect(playServerPlaylistMock).toHaveBeenCalledWith(client, interaction)
+        expect(client.player.play).not.toHaveBeenCalled()
+        expect(interaction.deferReply).not.toHaveBeenCalled()
     })
 
     it('routes a Spotify artist link to the artist top tracks (#3274)', async () => {
