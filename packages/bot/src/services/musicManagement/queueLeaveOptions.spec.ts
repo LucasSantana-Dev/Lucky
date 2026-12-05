@@ -10,6 +10,7 @@ import {
     QUEUE_LEAVE_OPTIONS,
     STAY_CONNECTED_LEAVE_OPTIONS,
     applyLeaveOptionsToQueue,
+    pauseInEmptyChannel,
     queueLeaveOptionsFor,
 } from './queueLeaveOptions'
 
@@ -83,5 +84,91 @@ describe('applyLeaveOptionsToQueue', () => {
 
         expect(queue.options.leaveOnEnd).toBe(true)
         expect(queue.options.leaveOnEmpty).toBe(true)
+    })
+})
+
+describe('pauseInEmptyChannel', () => {
+    function queueIn({
+        humans = 0,
+        playing = true,
+        paused = false,
+        pauseOnEmpty = true,
+    } = {}) {
+        const members = [
+            { user: { bot: true } },
+            ...Array.from({ length: humans }, () => ({ user: { bot: false } })),
+        ]
+        const state = { paused }
+        return {
+            options: { ...STAY_CONNECTED_LEAVE_OPTIONS, pauseOnEmpty },
+            channel: {
+                members: {
+                    filter: (fn: (m: (typeof members)[number]) => boolean) => {
+                        const kept = members.filter(fn)
+                        return { size: kept.length }
+                    },
+                },
+            },
+            node: {
+                isPlaying: () => playing,
+                isPaused: () => state.paused,
+                setPaused: jest.fn((value: boolean) => {
+                    state.paused = value
+                    return true
+                }),
+            },
+        } as any
+    }
+
+    // discord-player resumes on the next join only when this flag is set,
+    // exactly as its own pauseOnEmpty leaves it when listeners walk out.
+    it('pauses a playing queue in an empty channel and marks it for resume on join', () => {
+        const queue = queueIn()
+
+        expect(pauseInEmptyChannel(queue)).toBe(true)
+
+        expect(queue.node.setPaused).toHaveBeenCalledWith(true)
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBe(true)
+    })
+
+    it('leaves a queue alone when someone is listening', () => {
+        const queue = queueIn({ humans: 1 })
+
+        expect(pauseInEmptyChannel(queue)).toBe(false)
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+    })
+
+    // A snapshot from before the fix stored an empty-channel pause as a plain
+    // pause; without the flag nobody joining would ever resume it.
+    it('takes over a track restored paused so the next join resumes it', () => {
+        const queue = queueIn({ playing: false, paused: true })
+
+        expect(pauseInEmptyChannel(queue)).toBe(true)
+
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBe(true)
+    })
+
+    it('does nothing when the queue has no channel', () => {
+        const queue = queueIn()
+        queue.channel = null
+
+        expect(pauseInEmptyChannel(queue)).toBe(false)
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBeUndefined()
+    })
+
+    it('does nothing when nothing is playing', () => {
+        const queue = queueIn({ playing: false })
+
+        expect(pauseInEmptyChannel(queue)).toBe(false)
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the queue has pauseOnEmpty off', () => {
+        const queue = queueIn({ pauseOnEmpty: false })
+
+        expect(pauseInEmptyChannel(queue)).toBe(false)
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
     })
 })

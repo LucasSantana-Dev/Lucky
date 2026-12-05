@@ -1281,6 +1281,63 @@ describe('MusicSessionSnapshotService', () => {
             }
         })
 
+        // A 24/7 queue paused by discord-player's pauseOnEmpty is not a user
+        // pause: restored paused, nobody joining would ever resume it.
+        it('saves a session paused because its channel emptied as playing', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-empty' },
+                currentTrack: {
+                    title: 'Song',
+                    author: 'Artist',
+                    url: 'https://example.com/song',
+                    duration: '3:00',
+                    durationMS: 180_000,
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 40_000, isPaused: () => true },
+                __pausedOnEmpty: true,
+            } as unknown as GuildQueue
+
+            const result = await service.saveSnapshot(queue)
+
+            expect(result?.currentTrack).toMatchObject({
+                positionMs: 40_000,
+                paused: false,
+            })
+        })
+
+        it('waits until a running restore settles, then resolves at once', async () => {
+            const service = new MusicSessionSnapshotService()
+            let finish = (_value: unknown) => {}
+            const pending = new Promise((resolve) => {
+                finish = resolve
+            })
+            jest.spyOn(
+                service as unknown as {
+                    restoreSnapshotOnce: () => Promise<unknown>
+                },
+                'restoreSnapshotOnce',
+            ).mockReturnValue(pending)
+            const queue = { guild: { id: 'guild-late' } } as GuildQueue
+            void service.restoreSnapshot(queue)
+
+            let settled = false
+            const waiting = service.restoresSettled('guild-late').then(() => {
+                settled = true
+            })
+            await Promise.resolve()
+            expect(settled).toBe(false)
+
+            finish({ restoredCount: 1 })
+            await waiting
+            expect(settled).toBe(true)
+            await expect(
+                service.restoresSettled('guild-late'),
+            ).resolves.toBeUndefined()
+        })
+
         it('saves where the restart notice is, so the next bot can settle it', async () => {
             const service = new MusicSessionSnapshotService()
             mockRestartNoticeLocation.mockReturnValueOnce({

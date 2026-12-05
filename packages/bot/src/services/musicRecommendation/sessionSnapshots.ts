@@ -1,5 +1,6 @@
 import type { GuildQueue, Track } from 'discord-player'
 import { isHeldForRestart } from '../musicManagement/restartDrain'
+import { isPausedOnEmpty } from '../musicManagement/pausedOnEmpty'
 import { restartNoticeLocation } from '../musicManagement/restartNotice'
 import { QueryType } from 'discord-player'
 import type { User } from 'discord.js'
@@ -212,10 +213,13 @@ function playbackState(
         state.durationMs = track.durationMS
     }
     if (typeof queue.node?.isPaused === 'function') {
-        // A session paused only to wait for a restart between songs must come
-        // back playing, not paused.
+        // A session paused only to wait for a restart between songs, or by
+        // discord-player because its channel emptied, must come back
+        // playing, not paused: neither is a user's pause.
         state.paused =
-            queue.node.isPaused() && !isHeldForRestart(queue.guild?.id ?? '')
+            queue.node.isPaused() &&
+            !isHeldForRestart(queue.guild?.id ?? '') &&
+            !isPausedOnEmpty(queue)
     }
     return state
 }
@@ -539,13 +543,33 @@ export class MusicSessionSnapshotService {
             done: this.restoreSnapshotOnce(queue, requestedBy, options),
         }
         this.restoresInFlight.set(guildId, entry)
+        const running = this.restoresRunning.get(guildId) ?? new Set()
+        running.add(entry.done)
+        this.restoresRunning.set(guildId, running)
         try {
             return await entry.done
         } finally {
             if (this.restoresInFlight.get(guildId) === entry) {
                 this.restoresInFlight.delete(guildId)
             }
+            running.delete(entry.done)
+            if (running.size === 0) this.restoresRunning.delete(guildId)
         }
+    }
+
+    // Every restore still running per guild, including one a caller stopped
+    // waiting for: restoresInFlight only keeps the latest.
+    private readonly restoresRunning = new Map<string, Set<Promise<unknown>>>()
+
+    /**
+     * Settles once every restore running for the guild right now has
+     * finished, including one that outlived a caller's wait and may still
+     * start playback.
+     */
+    async restoresSettled(guildId: string): Promise<void> {
+        const running = this.restoresRunning.get(guildId)
+        if (!running?.size) return
+        await Promise.allSettled([...running])
     }
 
     // Waits for one in-flight restore to settle. Bounded: aborting a restore
