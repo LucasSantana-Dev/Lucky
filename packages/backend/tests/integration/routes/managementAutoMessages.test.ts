@@ -318,7 +318,7 @@ describe('Auto Message Routes Integration', () => {
 
             expect(
                 guildService.getGuildTextChannelOptions,
-            ).toHaveBeenCalledWith('111111111111111111')
+            ).toHaveBeenCalledWith('111111111111111111', undefined)
             expect(autoMessageService.createMessage).not.toHaveBeenCalled()
         })
 

@@ -147,6 +147,9 @@ describe('metricsMiddleware', () => {
         }
 
         const text = await registry.metrics()
+        expect(text).toMatch(
+            /lucky_backend_http_requests_total\{[^}]*route="\/api\/guilds\/:param\/moderation\/unmatched"[^}]*\}\s+2/,
+        )
         expect(text).not.toContain('aaab')
         expect(text).not.toContain('aaac')
     })

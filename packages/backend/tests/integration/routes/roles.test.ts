@@ -833,6 +833,7 @@ describe('Roles Routes', () => {
             mockListReactionRoles.mockResolvedValue([
                 {
                     messageId: MESSAGE_ID,
+                    channelId: '222222222222222222',
                     mappings: [{ roleId: HIGH_ROLE }],
                 },
             ])
@@ -861,6 +862,7 @@ describe('Roles Routes', () => {
             mockListReactionRoles.mockResolvedValue([
                 {
                     messageId: MESSAGE_ID,
+                    channelId: '222222222222222222',
                     mappings: [{ roleId: LOW_ROLE }],
                 },
             ])
@@ -1710,6 +1712,35 @@ describe('Roles Routes', () => {
             expect(update).not.toHaveBeenCalled()
         })
 
+        test('PUT refuses a stored message whose channel is in another server', async () => {
+            const update = jest
+                .fn<AsyncMockFn>()
+                .mockResolvedValue({ ok: true })
+            ;(
+                require('@lucky/shared/services').reactionRolesService as any
+            ).updateReactionRoleMessage = update
+            mockListReactionRoles.mockResolvedValue([
+                {
+                    messageId: '555555555555555555',
+                    channelId: FOREIGN_CHANNEL,
+                    mappings: [{ roleId: PLAIN_ROLE }],
+                },
+            ])
+            authed({ owner: true })
+            const res = await request(app)
+                .put(
+                    `/api/guilds/${GUILD_ID}/reaction-roles/555555555555555555`,
+                )
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .send({
+                    title: 'T',
+                    description: 'D',
+                    roles: [{ roleId: PLAIN_ROLE, label: 'L' }],
+                })
+            expect(res.status).toBe(400)
+            expect(update).not.toHaveBeenCalled()
+        })
+
         test('PUT keeps text edits open when every role is already bound', async () => {
             const update = jest
                 .fn<AsyncMockFn>()
@@ -1720,6 +1751,7 @@ describe('Roles Routes', () => {
             mockListReactionRoles.mockResolvedValue([
                 {
                     messageId: '555555555555555555',
+                    channelId: OWN_CHANNEL,
                     mappings: [{ roleId: ADMIN_ROLE }],
                 },
             ])

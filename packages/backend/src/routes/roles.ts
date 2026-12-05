@@ -256,10 +256,14 @@ export function setupRolesRoutes(app: Express): void {
             // bot has since been demoted: only newly added roles are checked.
             const existing =
                 await reactionRolesService.listReactionRoleMessages(guildId)
+            const stored = existing.find((m) => m.messageId === messageId)
+            // Records saved before the channel check existed may point at a
+            // channel in another server; the edit re-posts there, so check it.
+            if (stored) {
+                await assertChannelInGuild(guildId, stored.channelId)
+            }
             const alreadyBound = new Set(
-                existing
-                    .filter((m) => m.messageId === messageId)
-                    .flatMap((m) => m.mappings.map((x) => x.roleId)),
+                (stored?.mappings ?? []).map((x) => x.roleId),
             )
             await assertCanGrantRoles(
                 req,

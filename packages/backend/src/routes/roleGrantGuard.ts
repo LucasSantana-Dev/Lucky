@@ -158,20 +158,46 @@ export async function assertCanGrantRoles(
     await assertRolesBelowBot(guildId, roleIds, roles)
 }
 
+type ManifestRole = {
+    id: string
+    name?: string
+    color?: number
+    hoist?: boolean
+    mentionable?: boolean
+    permissions?: string
+}
+
+// `/guildconfig apply` edits only the fields a manifest role sets, and
+// creates any role the server does not have yet.
+function changesLiveRole(
+    role: ManifestRole,
+    live: GuildRoleManage | undefined,
+): boolean {
+    if (!live) return true
+    return (
+        (role.name !== undefined && role.name !== live.name) ||
+        (role.color !== undefined && role.color !== live.color) ||
+        (role.hoist !== undefined && role.hoist !== live.hoist) ||
+        (role.mentionable !== undefined &&
+            role.mentionable !== live.mentionable) ||
+        (Boolean(role.permissions) && role.permissions !== live.permissions)
+    )
+}
+
 /**
  * Gate for the guild automation manifest. `/guildconfig apply` writes each
- * manifest role's `permissions` onto the live role (or creates the role with
- * them), so saving a manifest that changes a role's permissions is a grant.
- * Roles whose permissions match the live role, or carry none, pass untouched,
- * so a captured manifest can still be edited by a settings manager.
+ * manifest role onto the live server (creating the ones that do not exist),
+ * so saving a manifest that would change a role is a role edit: it needs
+ * Manage Roles, the requester's hierarchy, the bot's hierarchy, and no
+ * permission the requester lacks. Roles identical to the live ones pass, so
+ * a captured manifest can still be saved by a settings manager.
  */
 export async function assertCanWriteManifestRoles(
     req: AuthenticatedRequest,
     guildId: string,
-    manifestRoles: ReadonlyArray<{ id: string; permissions?: string }>,
+    manifestRoles: ReadonlyArray<ManifestRole>,
 ): Promise<void> {
-    const withPermissions = manifestRoles.filter((r) => r.permissions)
-    if (withPermissions.length === 0) return
+    if (manifestRoles.length === 0) return
 
     const guildContext = requireGuildContext(req)
     const roles = await guildService.getFullGuildRoles(guildId)
@@ -180,10 +206,9 @@ export async function assertCanWriteManifestRoles(
             'Unable to verify the server roles right now; please try again',
         )
     }
-    const changed = withPermissions.filter(
-        (r) =>
-            roles.find((live) => live.id === r.id)?.permissions !==
-            r.permissions,
+    const liveById = new Map(roles.map((r) => [r.id, r]))
+    const changed = manifestRoles.filter((r) =>
+        changesLiveRole(r, liveById.get(r.id)),
     )
     if (changed.length === 0) return
 
@@ -193,10 +218,19 @@ export async function assertCanWriteManifestRoles(
         guildId,
         guildContext,
     )
+    const editedIds: string[] = []
     for (const role of changed) {
-        assertRequestedPermissionsWithinGrant(guildContext, role.permissions)
-        if (roles.some((live) => live.id === role.id)) {
+        const live = liveById.get(role.id)
+        if (role.permissions && role.permissions !== live?.permissions) {
+            assertRequestedPermissionsWithinGrant(
+                guildContext,
+                role.permissions,
+            )
+        }
+        if (live) {
             assertRoleHierarchyAllowed(hierarchyContext, role.id, roles)
+            editedIds.push(role.id)
         }
     }
+    await assertRolesBelowBot(guildId, editedIds, roles)
 }

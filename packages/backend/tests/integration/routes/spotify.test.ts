@@ -57,6 +57,9 @@ jest.mock('../../../src/utils/oauthRedirectUri', () => ({
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: jest.fn(),
     debugLog: jest.fn(),
+    LINK_STATE_TTL_SEC: jest.requireActual<
+        typeof import('@lucky/shared/utils/linkState')
+    >('@lucky/shared/utils/linkState').LINK_STATE_TTL_SEC,
     signLinkState: jest.requireActual<
         typeof import('@lucky/shared/utils/linkState')
     >('@lucky/shared/utils/linkState').signLinkState,

@@ -38,6 +38,7 @@ jest.mock('../../../src/services/GuildService', () => ({
 
 const GUILD_ID = '111111111111111111'
 const CHANNEL_ID = '222222222222222222'
+const VOICE_CHANNEL_ID = '777777777777777777'
 
 const okResult = (data: Record<string, unknown>) => ({
     id: 'cmd-1',
@@ -59,9 +60,17 @@ describe('Week settings routes', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
-        mockGetGuildTextChannelOptions.mockResolvedValue([
-            { id: CHANNEL_ID, name: 'general' },
-        ])
+        mockGetGuildTextChannelOptions.mockImplementation(
+            async (...args: unknown[]) => {
+                const types = (args[1] as readonly number[] | undefined) ?? [
+                    0, 5, 15, 16,
+                ]
+                return [
+                    { id: CHANNEL_ID, name: 'general', type: 0 },
+                    { id: VOICE_CHANNEL_ID, name: 'lounge', type: 2 },
+                ].filter((c) => types.includes(c.type))
+            },
+        )
         app = express()
         app.use(express.json())
         setupSessionMiddleware(app)
@@ -166,6 +175,18 @@ describe('Week settings routes', () => {
             .send({ channelId: '999999999999999999' })
         expect(res.status).toBe(400)
         expect(mockSendCommand).not.toHaveBeenCalled()
+    })
+
+    test('accepts a voice channel of this server for the recap', async () => {
+        mockSendCommand.mockResolvedValue(
+            okResult({ channelId: VOICE_CHANNEL_ID }),
+        )
+        const res = await request(app)
+            .put(`/api/guilds/${GUILD_ID}/music/recap/channel`)
+            .set('Cookie', cookie)
+            .send({ channelId: VOICE_CHANNEL_ID })
+        expect(res.status).not.toBe(400)
+        expect(mockSendCommand).toHaveBeenCalled()
     })
 
     test('rejects a channel id that is not a snowflake', async () => {

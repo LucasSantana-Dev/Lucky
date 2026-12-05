@@ -12,6 +12,20 @@ import { getFrontendOrigins } from '../utils/frontendOrigin'
 import { TOPGG_WEBHOOK_PATH } from '../utils/topggSignature'
 import { AppError } from '../errors/AppError'
 
+function isPublicHttpsOrigin(origin: string): boolean {
+    try {
+        const parsed = new URL(origin)
+        const host = parsed.hostname.toLowerCase()
+        return (
+            parsed.protocol === 'https:' &&
+            host !== 'localhost' &&
+            host !== '127.0.0.1'
+        )
+    } catch {
+        return false
+    }
+}
+
 const FIRST_PARTY_DASHBOARD_HOSTS = new Set([
     'lucky.lucassantana.tech',
     'lucky-api.lucassantana.tech',
@@ -91,8 +105,15 @@ export function setupMiddleware(app: Express): void {
         }),
     )
 
+    // In production a configured origin is trusted only over https and off
+    // localhost, so an unset WEBAPP_FRONTEND_URL (default localhost:5173) or a
+    // stray http entry never becomes a credentialed origin.
+    const trustedConfiguredOrigins = isProduction
+        ? configuredOrigins.filter(isPublicHttpsOrigin)
+        : configuredOrigins
+
     const isAllowedOrigin = (origin: string): boolean => {
-        if (configuredOrigins.includes(origin)) {
+        if (trustedConfiguredOrigins.includes(origin)) {
             return true
         }
 
@@ -117,6 +138,7 @@ export function setupMiddleware(app: Express): void {
             // Multi-tenant dev platforms stay out: ADR 2026-06-05-csrf-posture.
             return (
                 parsed.protocol === 'https:' &&
+                parsed.port === '' &&
                 FIRST_PARTY_DASHBOARD_HOSTS.has(host)
             )
         } catch {

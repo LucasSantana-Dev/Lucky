@@ -190,5 +190,7 @@ With `SameSite=None`, the CORS origin check is the CSRF control, so its allowlis
 `WEBAPP_FRONTEND_URL` lists (comma-separated). The `*.lucassantana.tech` and
 `*.luk-homeserver.com.br` wildcards and plain `http` origins are gone: any sibling subdomain
 that ran attacker script would otherwise have had credentialed access to the API.
-Localhost stays allowed off production only. A new first-party origin goes in
+Localhost stays allowed off production only: in production, configured origins that are
+not `https` or point at localhost are ignored (so the localhost default never applies), and
+the two built-in hosts are accepted on the default port only. A new first-party origin goes in
 `WEBAPP_FRONTEND_URL`, not in code.

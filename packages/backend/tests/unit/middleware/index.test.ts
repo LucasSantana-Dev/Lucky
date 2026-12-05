@@ -138,6 +138,8 @@ describe('Middleware setup', () => {
             'http://lucky.lucassantana.tech',
             'https://app.luk-homeserver.com.br',
             'https://lucassantana.tech.evil.example',
+            'https://lucky.lucassantana.tech:8443',
+            'http://localhost:5173',
         ])('refuses the sibling or downgraded origin %s', async (origin) => {
             const res = await request(prodApp())
                 .get('/ping')

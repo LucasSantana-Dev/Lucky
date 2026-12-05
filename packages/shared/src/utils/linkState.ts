@@ -45,7 +45,7 @@ export function verifyLinkState(
     if (!/^\d{1,12}$/.test(expRaw)) return null
     const expiresAt = Number(expRaw)
     if (
-        expiresAt < nowSec ||
+        expiresAt <= nowSec ||
         expiresAt > nowSec + LINK_STATE_TTL_SEC + CLOCK_SKEW_SEC
     ) {
         return null

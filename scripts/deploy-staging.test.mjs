@@ -25,6 +25,7 @@ function run(env) {
             env: {
                 PATH: process.env.PATH,
                 STAGING_DIR: dir,
+                STAGING_DEPLOY_LOCK_DIR: join(dir, 'deploy.lock'),
                 ...env,
             },
         })

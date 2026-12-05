@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
     errorLog,
     debugLog,
+    LINK_STATE_TTL_SEC,
     signLinkState,
     verifyLinkState,
 } from '@lucky/shared/utils'
@@ -23,7 +24,8 @@ import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
 import { timingSafeKeyCompare } from '../utils/timingSafeKeyCompare'
 
 const LASTFM_STATE_COOKIE = 'lastfm_state'
-const STATE_MAX_AGE_SEC = 600
+// The cookie lives exactly as long as the signed state it carries.
+const STATE_MAX_AGE_SEC = LINK_STATE_TTL_SEC
 
 const lastFmCallbackQuery = z.object({
     token: z.string().min(1),

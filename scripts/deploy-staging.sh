@@ -45,7 +45,7 @@ if [[ "${DEPLOY_RECEIVED_SECRET:-}" != "$DEPLOY_WEBHOOK_SECRET" ]]; then
 fi
 
 # --- single-flight lock --------------------------------------------------------
-LOCK_DIR="/tmp/lucky-staging-deploy.lock"
+LOCK_DIR="${STAGING_DEPLOY_LOCK_DIR:-/tmp/lucky-staging-deploy.lock}"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
     log "ERROR: another staging deploy is in progress ($LOCK_DIR) — aborting"
     exit 1
