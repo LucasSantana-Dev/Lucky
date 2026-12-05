@@ -44,6 +44,12 @@ const recordImplicitFeedbackMock = jest.fn()
 const scheduleNextSpotifyPrefetchMock = jest.fn()
 
 const clearIdleTimerMock = jest.fn()
+const armEndLeaveNoticeMock = jest.fn()
+const clearLeaveNoticeMock = jest.fn()
+jest.mock('../../services/musicManagement/leaveNotice', () => ({
+    armEndLeaveNotice: (...args: unknown[]) => armEndLeaveNoticeMock(...args),
+    clearLeaveNotice: (...args: unknown[]) => clearLeaveNoticeMock(...args),
+}))
 jest.mock('../../services/musicManagement/idleDisconnect', () => ({
     scheduleIdleDisconnect: jest.fn(),
     clearIdleTimer: (...args: unknown[]) => clearIdleTimerMock(...args),
@@ -1682,6 +1688,17 @@ describe('track history when a queue is deleted mid-play', () => {
         await handlers.queueDelete(makeQueue('guild-idle'))
 
         expect(clearIdleTimerMock).toHaveBeenCalledWith('guild-idle')
+    })
+
+    it('arms the leave notice when the queue runs dry and drops it when music starts', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('guild-leave')
+
+        await handlers.emptyQueue(queue)
+        expect(armEndLeaveNoticeMock).toHaveBeenCalledWith(queue)
+
+        await handlers.playerStart(queue, asTrack(createTrack('back')))
+        expect(clearLeaveNoticeMock).toHaveBeenCalledWith('guild-leave')
     })
 
     it('clears the per-guild autoplay state of the ended session (#3280)', async () => {

@@ -31,6 +31,13 @@ jest.mock('../../../services/musicManagement/idleDisconnect', () => ({
     clearIdleTimer: (...a: unknown[]) => clearIdleTimerMock(...a),
     leaveIfIdle: (...a: unknown[]) => leaveIfIdleMock(...a),
 }))
+const createOnboardingStationRowMock = jest.fn(async (..._a: unknown[]) => ({
+    kind: 'station-row',
+}))
+jest.mock('../../../handlers/onboardingStation', () => ({
+    createOnboardingStationRow: (...a: unknown[]) =>
+        createOnboardingStationRowMock(...a),
+}))
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: jest.fn(),
     infoLog: jest.fn(),
@@ -50,6 +57,8 @@ function interaction(enabled: boolean, canManage = true) {
 
 const client = {} as any
 const replied = () => interactionReplyMock.mock.calls[0][0].content.content
+const repliedComponents = () =>
+    interactionReplyMock.mock.calls[0][0].content.components
 
 describe('/247 command', () => {
     beforeEach(() => {
@@ -98,6 +107,50 @@ describe('/247 command', () => {
         expect(replied()).toBe(
             'music.stayConnected.enabled\nmusic.stayConnected.enabledIdle',
         )
+    })
+
+    it('attaches the station button when nothing is playing yet', async () => {
+        const call = interaction(true)
+        await stayConnectedCommand.execute({
+            client,
+            interaction: call,
+        } as any)
+
+        expect(createOnboardingStationRowMock).toHaveBeenCalledWith(call.guild)
+        expect(repliedComponents()).toEqual([{ kind: 'station-row' }])
+    })
+
+    it('still attaches the station button when the guild is not cached', async () => {
+        const call = { ...interaction(true), guild: null }
+        await stayConnectedCommand.execute({
+            client,
+            interaction: call,
+        } as any)
+
+        expect(createOnboardingStationRowMock).toHaveBeenCalledWith({
+            id: 'g-1',
+        })
+        expect(repliedComponents()).toEqual([{ kind: 'station-row' }])
+    })
+
+    it('attaches no button when music is playing or 24/7 is turned off', async () => {
+        resolveGuildQueueMock.mockReturnValue({
+            queue: { deleted: false, currentTrack: { title: 'x' } },
+        })
+        await stayConnectedCommand.execute({
+            client,
+            interaction: interaction(true),
+        } as any)
+        expect(repliedComponents()).toEqual([])
+
+        interactionReplyMock.mockClear()
+        resolveGuildQueueMock.mockReturnValue({ queue: null })
+        await stayConnectedCommand.execute({
+            client,
+            interaction: interaction(false),
+        } as any)
+        expect(repliedComponents()).toEqual([])
+        expect(createOnboardingStationRowMock).not.toHaveBeenCalled()
     })
 
     it('leaves out the start hint when music is already playing', async () => {

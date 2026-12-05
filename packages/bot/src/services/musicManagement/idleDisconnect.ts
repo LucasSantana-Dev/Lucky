@@ -2,6 +2,7 @@ import type { GuildQueue } from 'discord-player'
 import { guildSettingsService } from '@lucky/shared/services'
 import { debugLog, errorLog, warnLog } from '@lucky/shared/utils'
 import { musicWatchdogService } from './watchdog'
+import { disarmEndLeaveNotice } from './leaveNotice'
 import { collaborativePlaylistService } from '../musicRecommendation/collaborativePlaylist'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 
@@ -113,6 +114,8 @@ async function disconnectIdle(queue: GuildQueue): Promise<void> {
     try {
         const metadata = queue.metadata as QueueMetadata | undefined
         musicWatchdogService.markIntentionalStop(guildId)
+        // This leave posts its own farewell below: no second notice.
+        disarmEndLeaveNotice(guildId)
         queue.delete()
         // Clear collaborative state only after the queue is actually torn
         // down, so a delete failure doesn't reset state for a live session.

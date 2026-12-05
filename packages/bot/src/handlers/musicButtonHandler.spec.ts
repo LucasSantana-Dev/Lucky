@@ -8,6 +8,11 @@ const setFeedbackMock = jest.fn<Promise<boolean>, unknown[]>()
 
 const errorLogMock = jest.fn()
 const expiredMock = jest.fn()
+const disarmEndLeaveNoticeMock = jest.fn()
+jest.mock('../services/musicManagement/leaveNotice', () => ({
+    disarmEndLeaveNotice: (...args: unknown[]) =>
+        disarmEndLeaveNoticeMock(...args),
+}))
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
@@ -475,8 +480,22 @@ describe('handleMusicButtonInteraction - autoplay feedback prompt', () => {
             client: { channels: { fetch: fetchChannel } },
             message: { id: clickedMessageId },
         }
-        return { interaction, nowPlaying, fetchChannel, fetchMessage }
+        return { interaction, nowPlaying, fetchChannel, fetchMessage, queue }
     }
+
+    it('stop disarms the queue-end notice before deleting the queue', async () => {
+        const { interaction, queue } = stopFrom('panel-1')
+        const callOrder: string[] = []
+        disarmEndLeaveNoticeMock.mockImplementation(() =>
+            callOrder.push('disarm'),
+        )
+        queue.delete.mockImplementation(() => callOrder.push('delete'))
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(disarmEndLeaveNoticeMock).toHaveBeenCalledWith(queue.guild.id)
+        expect(callOrder).toEqual(['disarm', 'delete'])
+    })
 
     it('stop from another message takes the buttons off the now-playing message, in its own channel', async () => {
         const { interaction, nowPlaying, fetchChannel, fetchMessage } =
