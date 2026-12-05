@@ -306,6 +306,12 @@ describe('extractSongCore', () => {
             'Blacked out 2020',
         ],
         [
+            'a song ending in "Cover" stays on the right',
+            'Some Band - The Cover',
+            'someuploader123',
+            'The Cover',
+        ],
+        [
             'a song called "Cover Me" stays on the right',
             'Bruce Springsteen - Cover Me',
             'someuploader123',

@@ -116,7 +116,8 @@ function parseDurationSec(duration?: string): number | null {
 
 // Scripts written without spaces between words: a YouTube title glues the
 // song to the artist or to brackets ("さユり酸欠少女", "x平凡な僕"), so a
-// token in one of them counts when it appears anywhere in the title.
+// token of two or more characters in one of them counts when it appears
+// anywhere in the title (a single character would match almost anything).
 const UNSPACED_SCRIPT_RE =
     /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 
@@ -126,7 +127,7 @@ function tokenScore(tokens: string[], candidateNorm: string): number {
     const compact = candidateNorm.replaceAll(' ', '')
     const hit = (t: string) =>
         candidateWords.has(t) ||
-        (UNSPACED_SCRIPT_RE.test(t) && compact.includes(t))
+        (t.length >= 2 && UNSPACED_SCRIPT_RE.test(t) && compact.includes(t))
     return tokens.filter(hit).length / tokens.length
 }
 

@@ -376,6 +376,19 @@ describe('pickYouTubeCandidate', () => {
         expect(rejected.map((r) => r.reason)).toEqual(['duration'])
     })
 
+    it('does not match a single Japanese character inside another title', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: '雨',
+                sourceTitle: '雨',
+                author: 'Someone',
+                duration: '4:00',
+            }),
+            [candidate('x', '雨上がりの夜空に', 'someone', 240)],
+        )
+        expect(pick).toBeNull()
+    })
+
     it('still needs a Latin token as a whole word', () => {
         const { pick } = pickYouTubeCandidate(
             target({

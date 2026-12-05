@@ -300,7 +300,7 @@ const RELEASE_TAG_PATTERNS: readonly RegExp[] = [
     // broad query searched "TV Size <artist>" instead of the song.
     /\bver\.?$/i,
     /\b(?:tv|full|short|movie|game) size$/i,
-    /\bcover$/i,
+    /\bself cover$/i,
 ]
 
 function isReleaseSuffix(text: string): boolean {
