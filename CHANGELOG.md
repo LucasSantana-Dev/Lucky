@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.100.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.99.0...v2.100.0) (2026-12-05)
+
+
+### Features
+
+* **admin:** Operations section with live sessions and recent errors ([#3542](https://github.com/LucasSantana-Dev/Lucky/issues/3542)) ([7ceccaf](https://github.com/LucasSantana-Dev/Lucky/commit/7ceccaf3b825b1ef946a240be08e3a6d8b3c2a75))
+* **bot:** ask for a top.gg vote as support, thank voters in recap ([#3540](https://github.com/LucasSantana-Dev/Lucky/issues/3540)) ([eab1ffe](https://github.com/LucasSantana-Dev/Lucky/commit/eab1ffe3c2a13cf8e47a8643653fface88602303))
+* **bot:** give external servers queue control with /move, /voteskip and /djrole ([#3547](https://github.com/LucasSantana-Dev/Lucky/issues/3547)) ([5173fab](https://github.com/LucasSantana-Dev/Lucky/commit/5173fab90eab30ddd0e26249310fa8f634590cd6))
+* **bot:** periodic log of servers and live music sessions ([#3541](https://github.com/LucasSantana-Dev/Lucky/issues/3541)) ([5d4351d](https://github.com/LucasSantana-Dev/Lucky/commit/5d4351d5f537eead3a9799b6132947b83c77612e))
+* **bot:** server portrait of the month in the last weekly recap ([#3538](https://github.com/LucasSantana-Dev/Lucky/issues/3538)) ([ff11b6f](https://github.com/LucasSantana-Dev/Lucky/commit/ff11b6f51923451dff4bc690dc5245c33b286884))
+* **dashboard:** make queue control visible, show who asked, guard clear ([#3548](https://github.com/LucasSantana-Dev/Lucky/issues/3548)) ([5b6437f](https://github.com/LucasSantana-Dev/Lucky/commit/5b6437ff50601a8111feb0684691de27cc35d883))
+* **frontend:** split the admin panel into tabs with one page each ([#3549](https://github.com/LucasSantana-Dev/Lucky/issues/3549)) ([020144c](https://github.com/LucasSantana-Dev/Lucky/commit/020144cf5b0f20a817ce8eb49f08584bb95dc093))
+* **ideas:** vote on support server ideas from the weekly recap ([#3545](https://github.com/LucasSantana-Dev/Lucky/issues/3545)) ([5a04c26](https://github.com/LucasSantana-Dev/Lucky/commit/5a04c26daa7da6db660683ba8e30029c26900d6d))
+* **profile:** achievements on /portrait and the panel ([#3537](https://github.com/LucasSantana-Dev/Lucky/issues/3537)) ([1c30ac5](https://github.com/LucasSantana-Dev/Lucky/commit/1c30ac58f0b2973fa2e22cf29af8ec3e4f5beb30))
+
+
+### Bug Fixes
+
+* **backend:** list the bot's servers in the admin panel from the Discord API ([#3544](https://github.com/LucasSantana-Dev/Lucky/issues/3544)) ([b06e7ff](https://github.com/LucasSantana-Dev/Lucky/commit/b06e7ffea50c197af3194b0985652b110e5de408))
+* **bot:** bring the music panel to the bottom on every track change ([#3550](https://github.com/LucasSantana-Dev/Lucky/issues/3550)) ([08d2ae4](https://github.com/LucasSantana-Dev/Lucky/commit/08d2ae41abdc0a405bfe06390fd4ae6b4e177fff))
+* **bot:** keep the music panel at the bottom of the chat ([#3543](https://github.com/LucasSantana-Dev/Lucky/issues/3543)) ([aa3beb9](https://github.com/LucasSantana-Dev/Lucky/commit/aa3beb9d56048633e13c109308ef49ab9a270540))
+* **bot:** stop fan uploads on SoundCloud from playing as the original ([#3552](https://github.com/LucasSantana-Dev/Lucky/issues/3552)) ([b9f83e5](https://github.com/LucasSantana-Dev/Lucky/commit/b9f83e5ca488da37732c918e84e436a8c51b829e))
+* hardening de permissões e webhooks ([#3551](https://github.com/LucasSantana-Dev/Lucky/issues/3551)) ([49e7c18](https://github.com/LucasSantana-Dev/Lucky/commit/49e7c18dd8ea6b9c6d601cea3d6627f241fa1724))
+* **music:** merge artist spellings in the dashboard rankings ([#3546](https://github.com/LucasSantana-Dev/Lucky/issues/3546)) ([a4c24fd](https://github.com/LucasSantana-Dev/Lucky/commit/a4c24fdf455289663386c8fed7ac7baaa81c073f))
+
 ## [2.99.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.98.0...v2.99.0) (2026-12-03)
 
 
