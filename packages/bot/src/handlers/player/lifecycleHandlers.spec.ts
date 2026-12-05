@@ -52,6 +52,18 @@ jest.mock('./sessionResume', () => ({
     offerSessionResume: (...args: unknown[]) => offerSessionResumeMock(...args),
 }))
 
+const postLeaveNoticeMock = jest.fn()
+const isEndLeaveMock = jest.fn((..._a: unknown[]) => false)
+const isEmptyLeaveMock = jest.fn((..._a: unknown[]) => false)
+const disarmEndLeaveNoticeMock = jest.fn()
+jest.mock('../../services/musicManagement/leaveNotice', () => ({
+    isEmptyLeave: (...args: unknown[]) => isEmptyLeaveMock(...args),
+    disarmEndLeaveNotice: (...args: unknown[]) =>
+        disarmEndLeaveNoticeMock(...args),
+    isEndLeave: (...args: unknown[]) => isEndLeaveMock(...args),
+    postLeaveNotice: (...args: unknown[]) => postLeaveNoticeMock(...args),
+}))
+
 const clearCollabStateMock = jest.fn()
 jest.mock('../../services/musicRecommendation/collaborativePlaylist', () => ({
     collaborativePlaylistService: {
@@ -564,6 +576,69 @@ describe('setupLifecycleHandlers', () => {
         expect(watchdogClearMock).toHaveBeenCalledWith('guild-empty')
     })
 
+    describe('leave notice', () => {
+        const setup = () => {
+            const handlers: Record<string, PlayerEventHandler> = {}
+            const player = {
+                events: {
+                    on: jest.fn(
+                        (event: string, handler: PlayerEventHandler) => {
+                            handlers[event] = handler
+                        },
+                    ),
+                },
+            }
+            setupLifecycleHandlers(asParam<LifecyclePlayer>(player))
+            return handlers
+        }
+        const queueWith = (overrides: Record<string, unknown>) =>
+            ({
+                guild: { id: 'guild-leave', name: 'Guild Leave' },
+                ...overrides,
+            }) as unknown as GuildQueue
+
+        it('explains the leave when leaveOnEmpty deleted the queue', async () => {
+            isEmptyLeaveMock.mockReturnValueOnce(true)
+            const handlers = setup()
+            const queue = queueWith({})
+
+            await handlers.emptyChannel(queue)
+
+            expect(postLeaveNoticeMock).toHaveBeenCalledWith(queue, 'empty')
+        })
+
+        it('stays quiet on an empty channel in 24/7 mode (no leave)', async () => {
+            isEmptyLeaveMock.mockReturnValueOnce(false)
+            const handlers = setup()
+            const queue = queueWith({})
+
+            await handlers.emptyChannel(queue)
+
+            expect(isEmptyLeaveMock).toHaveBeenCalledWith(queue)
+
+            expect(postLeaveNoticeMock).not.toHaveBeenCalled()
+        })
+
+        it('explains the leaveOnEnd teardown', async () => {
+            isEndLeaveMock.mockReturnValueOnce(true)
+            const handlers = setup()
+            const queue = queueWith({})
+
+            await handlers.connectionDestroyed(queue)
+
+            expect(postLeaveNoticeMock).toHaveBeenCalledWith(queue, 'end')
+        })
+
+        it('stays quiet on any other teardown (/stop, kick, idle)', async () => {
+            isEndLeaveMock.mockReturnValueOnce(false)
+            const handlers = setup()
+
+            await handlers.connectionDestroyed(queueWith({}))
+
+            expect(postLeaveNoticeMock).not.toHaveBeenCalled()
+        })
+    })
+
     describe('emptyChannel resume offer', () => {
         const setup = () => {
             const handlers: Record<string, PlayerEventHandler> = {}
@@ -1070,6 +1145,15 @@ describe('setupVoiceKickDetection', () => {
 
         expect(live.delete).toHaveBeenCalledTimes(1)
         expect(gone.delete).not.toHaveBeenCalled()
+        // A kick past the 5 min mark must not read as the queue-end leave.
+        expect(disarmEndLeaveNoticeMock.mock.calls).toEqual([
+            ['guild-1'],
+            ['guild-2'],
+            ['guild-3'],
+        ])
+        expect(
+            disarmEndLeaveNoticeMock.mock.invocationCallOrder[0],
+        ).toBeLessThan(live.delete.mock.invocationCallOrder[0])
         // Collaborative-playlist state goes too, as on /leave.
         expect(clearCollabStateMock.mock.calls).toEqual([
             ['guild-1'],

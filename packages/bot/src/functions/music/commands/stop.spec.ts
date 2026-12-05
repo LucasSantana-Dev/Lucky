@@ -8,6 +8,11 @@ const interactionReplyMock = jest.fn()
 const createSuccessEmbedMock = jest.fn()
 const resolveGuildQueueMock = jest.fn()
 const markIntentionalStopMock = jest.fn()
+const disarmEndLeaveNoticeMock = jest.fn()
+jest.mock('../../../services/musicManagement/leaveNotice', () => ({
+    disarmEndLeaveNotice: (...args: unknown[]) =>
+        disarmEndLeaveNoticeMock(...args),
+}))
 const deleteSnapshotMock = jest.fn()
 const clearSessionMoodCacheMock = jest.fn()
 
@@ -129,6 +134,24 @@ describe('stop command', () => {
         })
 
         expect(clearSessionMoodCacheMock).toHaveBeenCalledWith('guild-1')
+    })
+
+    it('disarms the queue-end notice before deleting the queue', async () => {
+        const queue = createQueue('guild-1')
+        const callOrder: string[] = []
+        disarmEndLeaveNoticeMock.mockImplementation(() =>
+            callOrder.push('disarm'),
+        )
+        queue.delete.mockImplementation(() => callOrder.push('delete'))
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await stopCommand.execute({
+            interaction: createInteraction('guild-1'),
+            client: {} as any,
+        })
+
+        expect(disarmEndLeaveNoticeMock).toHaveBeenCalledWith('guild-1')
+        expect(callOrder).toEqual(['disarm', 'delete'])
     })
 
     it('marks intentional stop', async () => {

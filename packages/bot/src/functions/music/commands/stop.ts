@@ -18,6 +18,7 @@ import { createSuccessEmbed } from '../../../utils/general/embeds'
 import { musicWatchdogService } from '../../../services/musicManagement/watchdog'
 import { musicSessionSnapshotService } from '../../../services/musicRecommendation/sessionSnapshots'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
+import { disarmEndLeaveNotice } from '../../../services/musicManagement/leaveNotice'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -40,6 +41,8 @@ export default new Command({
             musicWatchdogService.markIntentionalStop(queue.guild.id)
             await musicSessionSnapshotService.deleteSnapshot(queue.guild.id)
             clearSessionMoodCache(queue.guild.id)
+            // A stop on purpose: never read this teardown as the queue-end leave.
+            disarmEndLeaveNotice(queue.guild.id)
         }
         // delete() swallows the playerFinish this stop would cause, so the
         // interrupted play is written to track_history by the queueDelete

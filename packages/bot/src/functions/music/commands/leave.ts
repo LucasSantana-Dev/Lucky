@@ -17,6 +17,7 @@ import { resolveGuildQueue } from '../../../services/musicManagement/queueResolv
 import { musicWatchdogService } from '../../../services/musicManagement/watchdog'
 import { collaborativePlaylistService } from '../../../services/musicRecommendation/collaborativePlaylist'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
+import { disarmEndLeaveNotice } from '../../../services/musicManagement/leaveNotice'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -46,6 +47,8 @@ export default new Command({
             if (queue) {
                 musicWatchdogService.markIntentionalStop(queue.guild.id)
                 collaborativePlaylistService.clearGuildState(queue.guild.id)
+                // A leave on purpose: never read this as the queue-end leave.
+                disarmEndLeaveNotice(queue.guild.id)
             }
             queue?.delete()
             await interactionReply({

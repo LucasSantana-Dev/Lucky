@@ -19,6 +19,7 @@ import { isHostedYoutubeEnabled } from '../../config/featureFlags'
 import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
 import type { GuildQueue, Track } from 'discord-player'
 import { dashboardVoiceChannel, startInVoiceChannel } from './voiceJoin'
+import { disarmEndLeaveNotice } from '../../services/musicManagement/leaveNotice'
 
 type Result = MusicCommandResult
 
@@ -196,6 +197,8 @@ export async function handleStop(
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
+    // A stop on purpose: never read this teardown as the queue-end leave.
+    disarmEndLeaveNotice(cmd.guildId)
     queue.node.stop()
     queue.clear()
     queue.delete()

@@ -304,7 +304,7 @@
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",
-            "enabledIdle": "Nothing is playing yet: join a voice channel and use `/play` with a song or Spotify link to start.",
+            "enabledIdle": "Nothing is playing yet: join a voice channel and use `/play` with a song or Spotify link, or press the button below to start a station.",
             "disabled": "24/7 mode is off. I'll leave the voice channel again when the queue ends or the channel empties.",
             "needManageGuild": "You need the **Manage Server** permission to change 24/7 mode.",
             "failed": "❌ Couldn't update 24/7 mode. Try again in a moment."
@@ -689,6 +689,10 @@
         "restartNotice": {
             "updating": "🔄 A new version of Lucky is rolling out. The music may pause for a few seconds and will come back on its own.",
             "back": "✅ Lucky is updated and the music is back."
+        },
+        "leaveNotice": {
+            "empty": "👋 I left the voice channel because nobody was listening. Use `/play` to bring me back, or `/247` to keep me in the call.",
+            "end": "👋 I left the voice channel because the queue ended. Use `/play` to bring me back, or `/247` to keep me in the call."
         },
         "whyPlayed": {
             "preferredArtist": "🎧 Because someone in the call wants more {{artist}}",

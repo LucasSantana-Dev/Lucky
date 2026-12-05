@@ -111,6 +111,7 @@ import {
     handleOnboardingStationButton,
     ONBOARDING_STATION_BUTTON_PREFIX,
     pickStationSeed,
+    pickStationQuery,
 } from './onboardingStation'
 
 type MockVoiceChannel = {
@@ -469,6 +470,80 @@ describe('pickStationSeed', () => {
         expect(pickStationSeed([track('Mix', 3_600_000)])).toBeNull()
         expect(pickStationSeed([])).toBeNull()
     })
+
+    it('prefers the upload by the seed artist over a cover listed first', () => {
+        const picked = pickStationSeed(
+            [
+                {
+                    title: 'Blinding Lights (cover)',
+                    durationMS: 200_000,
+                    author: 'Some Fan',
+                },
+                {
+                    title: 'Blinding Lights',
+                    durationMS: 200_000,
+                    author: 'TheWeeknd',
+                },
+            ] as never,
+            'The Weeknd',
+        )
+        expect(picked).toEqual(expect.objectContaining({ author: 'TheWeeknd' }))
+    })
+
+    it('keeps the first song when no upload is by the artist', () => {
+        const picked = pickStationSeed(
+            [
+                { title: 'Song', durationMS: 200_000, author: 'Someone' },
+                { title: 'Later song', durationMS: 200_000, author: 'Another' },
+            ] as never,
+            'The Weeknd',
+        )
+        expect(picked).toEqual(expect.objectContaining({ author: 'Someone' }))
+    })
+
+    it('does not take a fan account named after the artist', () => {
+        const picked = pickStationSeed(
+            [
+                {
+                    title: 'Blinding Lights',
+                    durationMS: 200_000,
+                    author: 'The Weeknd Cover',
+                },
+                {
+                    title: 'Blinding Lights',
+                    durationMS: 200_000,
+                    author: 'The Weeknd',
+                },
+            ] as never,
+            'The Weeknd',
+        )
+        expect(picked).toEqual(
+            expect.objectContaining({ author: 'The Weeknd' }),
+        )
+    })
+})
+
+describe('pickStationQuery', () => {
+    it('keeps the genre query when the genre has no seed songs', () => {
+        expect(pickStationQuery({ query: 'lofi hip hop' })).toEqual({
+            query: 'lofi hip hop',
+        })
+    })
+
+    it('starts with a known song and its artist', () => {
+        const seeds = [
+            { title: 'Blinding Lights', artist: 'The Weeknd' },
+            { title: 'Levitating', artist: 'Dua Lipa' },
+        ]
+        expect(pickStationQuery({ query: 'q', seeds }, () => 0.99)).toEqual({
+            query: 'Levitating Dua Lipa',
+            artist: 'Dua Lipa',
+        })
+        expect(pickStationQuery({ query: 'q', seeds }, () => 0)).toEqual({
+            query: 'Blinding Lights The Weeknd',
+            artist: 'The Weeknd',
+        })
+    })
 })
 
 describe('station seed', () => {
@@ -495,6 +570,39 @@ describe('station seed', () => {
 
         expect(player.play).toHaveBeenCalledTimes(1)
         expect(player.play.mock.calls[0][1]).toBe(song)
+    })
+
+    it('starts the play button with a known song by its artist', async () => {
+        const interaction = createInteraction({
+            guildId: 'guild-seed-play',
+            customId: `${ONBOARDING_STATION_BUTTON_PREFIX}play`,
+        })
+        const player = (
+            interaction.client as {
+                player: { play: jest.Mock; search: jest.Mock }
+            }
+        ).player
+        // The artist is the query's tail: "<title> <artist>".
+        player.search.mockImplementation(async (query: string) => ({
+            tracks: [
+                { title: 'Song (cover)', durationMS: 200_000, author: 'Fan' },
+                {
+                    title: 'Original',
+                    durationMS: 200_000,
+                    author: query.split(' ').slice(-2).join(' '),
+                },
+            ],
+        }))
+
+        await handleOnboardingStationButton(interaction as never)
+
+        expect(player.search.mock.calls[0][0]).not.toBe(
+            'popular music hits mix',
+        )
+        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(player.play.mock.calls[0][1]).toEqual(
+            expect.objectContaining({ title: 'Original' }),
+        )
     })
 
     it('falls back to the query when the seed search throws', async () => {

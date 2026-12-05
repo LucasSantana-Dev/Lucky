@@ -7,6 +7,7 @@ import {
     announceRestartToListeners,
     clearRestartNotices,
 } from './services/musicManagement/restartNotice'
+import { suppressLeaveNotices } from './services/musicManagement/leaveNotice'
 import {
     setupErrorHandlers,
     flushSentry,
@@ -36,6 +37,8 @@ async function gracefulShutdown(signal: string): Promise<void> {
     }
 
     isShuttingDown = true
+    // Shutting down tears every voice connection down: not a leave to explain.
+    suppressLeaveNotices()
     exitDiagnostics.noteSignal(signal)
     infoLog({ message: `Received ${signal}, initiating graceful shutdown...` })
 

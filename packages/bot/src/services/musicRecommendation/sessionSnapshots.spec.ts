@@ -976,6 +976,85 @@ describe('MusicSessionSnapshotService', () => {
             expect(result.restoredCount).toBe(2)
         })
 
+        it('falls back to the queued autoplay picks when the current track is nearly over', async () => {
+            // Restart with an autoplay session: the current track had under
+            // 15s left and every queued song was an autoplay pick. Dropping
+            // the picks left nothing to restore, the snapshot was consumed
+            // and the session ended at the restart.
+            const pick = (title: string) => ({
+                title,
+                author: 'A',
+                url: `https://example.com/${title}`,
+                duration: '3:00',
+                source: 'spotify',
+                isAutoplay: true,
+            })
+            mockFindUnique.mockResolvedValueOnce(
+                snapshotRow({
+                    currentTrack: {
+                        ...pick('ending'),
+                        positionMs: 175_000,
+                        durationMs: 180_000,
+                    },
+                    upcomingTracks: [pick('pick-1'), pick('pick-2')],
+                }),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-autoplay-only')
+
+            const result = await service.restoreSnapshot(queue)
+
+            const searched = (queue.player.search as jest.Mock).mock.calls.map(
+                (c) => c[0],
+            )
+            expect(searched).toEqual([
+                'https://example.com/pick-1',
+                'https://example.com/pick-2',
+            ])
+            expect(result.restoredCount).toBe(2)
+            expect(queue.node.play).toHaveBeenCalled()
+        })
+
+        it('falls back to the queued autoplay picks when the current track does not resolve', async () => {
+            const pick = {
+                title: 'pick',
+                author: 'A',
+                url: 'https://example.com/pick',
+                duration: '3:00',
+                source: 'spotify',
+                isAutoplay: true,
+            }
+            mockFindUnique.mockResolvedValueOnce(
+                snapshotRow({
+                    currentTrack: {
+                        ...pick,
+                        title: 'gone',
+                        url: 'https://example.com/gone',
+                    },
+                    upcomingTracks: [pick],
+                }),
+            )
+            const resolved = {
+                title: 'pick',
+                author: 'A',
+                url: 'https://example.com/pick',
+                metadata: null,
+                setMetadata: jest.fn(),
+            }
+            const queue = restoringQueue('guild-unresolved')
+            ;(queue.player.search as jest.Mock).mockImplementation(
+                async (query: string) => ({
+                    tracks: query.endsWith('/gone') ? [] : [resolved],
+                }),
+            )
+            const service = new MusicSessionSnapshotService()
+
+            const result = await service.restoreSnapshot(queue)
+
+            expect(result.restoredCount).toBe(1)
+            expect(queue.addTrack).toHaveBeenCalledWith(resolved)
+        })
+
         it('keeps queued autoplay picks for an in-process recovery', async () => {
             mockFindUnique.mockResolvedValueOnce(
                 snapshotRow({
