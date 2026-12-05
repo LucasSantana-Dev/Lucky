@@ -111,6 +111,43 @@ describe('serverPlaylistChoice', () => {
         jest.useRealTimers()
     })
 
+    it('ignores a dropped read that finishes after its replacement', async () => {
+        jest.useFakeTimers()
+        let finishOld: (v: unknown) => void = () => undefined
+        getServerPlaylistMock
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    finishOld = resolve
+                }),
+            )
+            .mockResolvedValueOnce(songs(7))
+        const now = Date.now()
+
+        const first = serverPlaylistChoice('g1', '', t, now)
+        await jest.advanceTimersByTimeAsync(30_000)
+        await expect(first).resolves.toEqual([])
+
+        await expect(
+            serverPlaylistChoice('g1', '', t, now + 31_000),
+        ).resolves.toEqual([
+            expect.objectContaining({
+                name: 'music.serverPlaylist.choice {"count":7}',
+            }),
+        ])
+
+        finishOld(songs(2))
+        await jest.advanceTimersByTimeAsync(0)
+        await expect(
+            serverPlaylistChoice('g1', '', t, now + 32_000),
+        ).resolves.toEqual([
+            expect.objectContaining({
+                name: 'music.serverPlaylist.choice {"count":7}',
+            }),
+        ])
+        expect(getServerPlaylistMock).toHaveBeenCalledTimes(2)
+        jest.useRealTimers()
+    })
+
     it('answers with nothing when the read fails', async () => {
         getServerPlaylistMock.mockRejectedValue(new Error('db'))
 

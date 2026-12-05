@@ -67,14 +67,22 @@ async function playlistSize(
     if (cached && cached.expiresAt > now) return cached.count
     let read = inFlight.get(guildId)
     if (!read) {
-        read = getServerPlaylist(guildId, new Date(now))
+        // A read dropped after IN_FLIGHT_MAX_MS may still finish: only the
+        // read that is still the guild's current one may touch its state.
+        const isCurrent = () => inFlight.get(guildId) === pending
+        const pending: Promise<number> = getServerPlaylist(
+            guildId,
+            new Date(now),
+        )
             .then((tracks) => {
-                remember(guildId, tracks.length, now)
+                if (isCurrent()) remember(guildId, tracks.length, now)
                 return tracks.length
             })
-            .finally(() => inFlight.delete(guildId))
+            .finally(() => {
+                if (isCurrent()) inFlight.delete(guildId)
+            })
+        read = pending
         inFlight.set(guildId, read)
-        const pending = read
         const drop = setTimeout(() => {
             if (inFlight.get(guildId) === pending) inFlight.delete(guildId)
         }, IN_FLIGHT_MAX_MS)
