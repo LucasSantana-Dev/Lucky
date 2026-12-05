@@ -224,7 +224,13 @@
             "yearHeroTimesLabel": "times",
             "yearHeroArtistsLabel": "ARTISTS OF THE YEAR",
             "yearHowButton": "How we count",
-            "yearHow": "🔎 **How the retrospective is counted**\n• It covers what played in this server since Lucky started keeping weekly history (November 2026), not the whole year.\n• Rankings count only songs people asked for. Autoplay counts toward hours and totals, not the top lists.\n• Each week keeps its top 50, so numbers outside the top can be a little higher.\n• Genres come from the tags of the most requested artists (Last.fm and Spotify), and the album of the year adds up the top songs from the same record.\n• Nothing here says who asked for what: it is the server's retrospective, not anyone's own.",
+            "yearHow": "🔎 **How the retrospective is counted**\n• It covers what played in this server since Lucky started keeping weekly history (November 2026), not the whole year.\n• Rankings count only songs people asked for. Autoplay counts toward hours and totals, not the top lists.\n• Each week keeps its top 50, so numbers outside the top can be a little higher.\n• Genres come from the tags of the most requested artists (Last.fm and Spotify), and the album of the year adds up the top songs from the same record.\n• The post does not say who asked for what. The **My retrospective** button shows, only to whoever taps it, the songs they requested here in the last 30 days (per-person history keeps 30 days).",
+            "yearMineButton": "My retrospective",
+            "yearMineReady": "🎧 Your {{year}} retrospective in this server, from the songs you requested here in the last 30 days. Only you can see it.",
+            "yearMineNotEnough_zero": "You have not requested any songs in this server in the last 30 days. Your retrospective needs at least {{min}}: request some with `/play` and come back.",
+            "yearMineNotEnough_one": "You requested {{count}} song in this server in the last 30 days. Your retrospective needs at least {{min}}: request more with `/play` and come back.",
+            "yearMineNotEnough_other": "You requested {{count}} songs in this server in the last 30 days. Your retrospective needs at least {{min}}: request more with `/play` and come back.",
+            "yearMineShared": "🎧 {{user}}'s {{year}} retrospective. Tap **My retrospective** on the server's post to see yours.",
             "yearPersona": {
                 "loyal": {
                     "title": "Loyal server",

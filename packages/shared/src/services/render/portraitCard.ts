@@ -126,6 +126,7 @@ async function topTrackWithCover(
     from: Date,
     to: Date,
     fallback: MemberRecap['topTracks'][number] | undefined,
+    inGuild?: string,
 ): Promise<CardTrack[]> {
     try {
         const [top] = await getMemberCardTracks(
@@ -134,6 +135,7 @@ async function topTrackWithCover(
             to,
             recapIdentity,
             1,
+            inGuild,
         )
         if (!top) return []
         const track: CardTrack = {
@@ -173,6 +175,32 @@ export type PortraitOptions = {
     renderEnabled?: boolean
     /** Render sidecar base URL; the client's default when absent. */
     renderBaseUrl?: string
+    /**
+     * The yearly retrospective's personal card: only the requests made in
+     * `guildId` during `year`, as far back as track history goes (30 days),
+     * under the "MY <year>" heading.
+     */
+    year?: { year: number; guildId: string }
+}
+
+/**
+ * The window a card covers: the last 30 days, kept inside the retrospective's
+ * year when there is one (a click in January does not count January).
+ */
+export function portraitWindow(
+    now: Date,
+    year?: number,
+): { from: Date; to: Date } {
+    let to = now
+    let from = new Date(now.getTime() - PORTRAIT_WINDOW_DAYS * DAY_MS)
+    if (year !== undefined) {
+        const start = new Date(Date.UTC(year, 0, 1))
+        const end = new Date(Date.UTC(year + 1, 0, 1))
+        if (to > end) to = end
+        if (from < start) from = start
+        if (from > to) from = to
+    }
+    return { from, to }
 }
 
 /**
@@ -188,8 +216,12 @@ export async function renderPortrait(
     language: PortraitLanguage,
     options: PortraitOptions = {},
 ): Promise<PortraitResult> {
-    const to = options.now ?? new Date()
-    const from = new Date(to.getTime() - PORTRAIT_WINDOW_DAYS * DAY_MS)
+    const { from, to } = portraitWindow(
+        options.now ?? new Date(),
+        options.year?.year,
+    )
+    const inGuild = options.year?.guildId
+    const text = portraitText(language)
     let plays = 0
     try {
         const recap = await getMemberRecap(
@@ -198,6 +230,7 @@ export async function renderPortrait(
             to,
             recapIdentity,
             PORTRAIT_ARTISTS,
+            inGuild,
         )
         plays = recap.plays
         if (recap.plays < MIN_PORTRAIT_PLAYS || recap.topTracks.length === 0) {
@@ -215,17 +248,22 @@ export async function renderPortrait(
             skips: recap.skips,
             autoplayPlays: 0,
             listenedSeconds: recap.listenedSeconds,
-            heading: fillSlots(portraitText(language).heading, {
-                name: sanitizeCardText(
-                    displayName,
-                    NAME_LIMIT,
-                ).toLocaleUpperCase(),
-            }),
+            heading: fillSlots(
+                options.year ? text.yearHeading : text.heading,
+                {
+                    name: sanitizeCardText(
+                        displayName,
+                        NAME_LIMIT,
+                    ).toLocaleUpperCase(),
+                    year: options.year?.year ?? '',
+                },
+            ),
             topTracks: await topTrackWithCover(
                 userId,
                 from,
                 to,
                 recap.topTracks[0],
+                inGuild,
             ),
             topArtists: recap.topArtists
                 .slice(0, PORTRAIT_ARTISTS)

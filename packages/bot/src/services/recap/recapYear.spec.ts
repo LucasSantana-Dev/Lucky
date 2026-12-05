@@ -99,11 +99,12 @@ describe('buildYearRecapEmbed', () => {
 })
 
 describe('buildYearRecapRow', () => {
-    it('has the year mix, how we count and the off button', () => {
+    it('has my retrospective, the year mix, how we count and the off button', () => {
         const ids = buildYearRecapRow(t)
             .toJSON()
             .components.map((c) => ('custom_id' in c ? c.custom_id : null))
         expect(ids).toEqual([
+            'recap_year_mine',
             RECAP_YEAR_MIX_BUTTON_ID,
             'recap_year_how',
             'recap_off',

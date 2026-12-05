@@ -140,13 +140,20 @@ export async function getWeeklyRecap(
  * every guild (the personal portrait). A member scope never includes autoplay
  * picks: those were not asked for by anyone.
  */
-type HistoryScope = { guildId: string } | { playedBy: string }
+type HistoryScope =
+    | { guildId: string }
+    | { playedBy: string; inGuild?: string }
 
 function scopeWhere(scope: HistoryScope, from: Date, to: Date) {
     const playedAt = { gte: from, lt: to }
     return 'guildId' in scope
         ? { guildId: scope.guildId, playedAt }
-        : { playedBy: scope.playedBy, isAutoplay: false, playedAt }
+        : {
+              playedBy: scope.playedBy,
+              isAutoplay: false,
+              playedAt,
+              ...(scope.inGuild ? { guildId: scope.inGuild } : {}),
+          }
 }
 
 /**
@@ -160,8 +167,16 @@ export async function getMemberRecap(
     to: Date,
     identity?: RecapIdentity,
     topN: number = TOP_N,
+    /** Only the requests made in this guild (the yearly "mine" card). */
+    inGuild?: string,
 ): Promise<Omit<RecapPayload, 'schemaVersion' | 'guildId'>> {
-    return aggregateRecap({ playedBy: userId }, from, to, identity, topN)
+    return aggregateRecap(
+        { playedBy: userId, inGuild },
+        from,
+        to,
+        identity,
+        topN,
+    )
 }
 
 async function aggregateRecap(
@@ -282,8 +297,10 @@ export async function getMemberCardTracks(
     to: Date,
     identity?: RecapIdentity,
     limit: number = CARD_TOP_N,
+    /** Only the requests made in this guild. */
+    inGuild?: string,
 ): Promise<RecapCardTrack[]> {
-    return cardTracks({ playedBy: userId }, from, to, identity, limit)
+    return cardTracks({ playedBy: userId, inGuild }, from, to, identity, limit)
 }
 
 async function cardTracks(

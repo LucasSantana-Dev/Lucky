@@ -55,6 +55,12 @@ import { setupPendingPlayOnVoiceJoin } from '../services/onboarding/playOnVoiceJ
 import { handlePortraitShareButton } from '../functions/music/portraitShareButton'
 import { PORTRAIT_SHARE_BUTTON_ID } from '../functions/music/commands/portrait'
 import {
+    handleYearMineButton,
+    handleYearMineShareButton,
+    RECAP_YEAR_MINE_BUTTON_ID,
+    RECAP_YEAR_MINE_SHARE_ID,
+} from '../functions/music/recapYearMine'
+import {
     SERVER_PLAYLIST_BUTTON_ID,
     setupServerPlaylistOffer,
 } from '../services/serverPlaylist/serverPlaylistOffer'
@@ -570,6 +576,8 @@ function buttonFamily(id: string): string | null {
     if (id === SERVER_PLAYLIST_BUTTON_ID) return 'server_playlist_button'
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
     if (id === RECAP_YEAR_HOW_BUTTON_ID) return 'recap_year_how_button'
+    if (id === RECAP_YEAR_MINE_BUTTON_ID) return 'recap_year_mine_button'
+    if (id === RECAP_YEAR_MINE_SHARE_ID) return 'recap_year_mine_share_button'
     if (id === PORTRAIT_SHARE_BUTTON_ID) return 'portrait_share_button'
     return 'reaction_role_button'
 }
@@ -723,6 +731,15 @@ async function routeButtonInteraction(
     // "Play the year's mix" on the yearly retrospective.
     if (id === RECAP_YEAR_MIX_BUTTON_ID) {
         await handleRecapMixButton(interaction, 'year')
+        return
+    }
+    // "My retrospective" on the yearly post and its share button.
+    if (id === RECAP_YEAR_MINE_BUTTON_ID) {
+        await handleYearMineButton(interaction)
+        return
+    }
+    if (id === RECAP_YEAR_MINE_SHARE_ID) {
+        await handleYearMineShareButton(interaction)
         return
     }
     if (id === RECAP_YEAR_HOW_BUTTON_ID) {
