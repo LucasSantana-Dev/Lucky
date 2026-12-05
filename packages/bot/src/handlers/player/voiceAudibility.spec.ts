@@ -4,6 +4,8 @@ const debugLogMock = jest.fn()
 const warnLogMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
+    // The real log context store: voice handlers run in their guild's context.
+    ...jest.requireActual<object>('@lucky/shared/utils/general/log/context'),
     debugLog: (...args: unknown[]) => debugLogMock(...args),
     warnLog: (...args: unknown[]) => warnLogMock(...args),
 }))

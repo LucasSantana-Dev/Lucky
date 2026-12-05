@@ -5,6 +5,7 @@ import {
     rememberStreamGuild,
     runInStreamLogContext,
     scopeQueueEventLogs,
+    scopeVoiceStateLogs,
 } from './queueLogContext'
 
 // The real AsyncLocalStorage store, without the barrel's Prisma client.
@@ -99,6 +100,116 @@ describe('scopeQueueEventLogs', () => {
         expect(emitter.listenerCount('playerSkip')).toBe(0)
         emitter.emit('playerSkip', queueOf('g1'))
         expect(calls).toBe(0)
+    })
+
+    it.each(['once', 'prependOnceListener'] as const)(
+        'removes a %s handler turned off before it fires, and drops it after it fires',
+        (method) => {
+            const { emitter } = setup()
+            let calls = 0
+            const handler = () => {
+                calls += 1
+            }
+            emitter[method]('playerSkip', handler)
+            emitter.off('playerSkip', handler)
+            expect(emitter.listenerCount('playerSkip')).toBe(0)
+            emitter.emit('playerSkip', queueOf('g1'))
+            expect(calls).toBe(0)
+
+            emitter[method]('playerSkip', handler)
+            emitter.emit('playerSkip', queueOf('g1'))
+            emitter.emit('playerSkip', queueOf('g1'))
+            expect(calls).toBe(1)
+            expect(emitter.listenerCount('playerSkip')).toBe(0)
+        },
+    )
+
+    it("logs two guilds' interleaved events, across awaits, under their own guild", async () => {
+        const { emitter, scoped } = setup()
+        const lines: { event: string; ctx: unknown }[] = []
+        const log = (event: string) =>
+            lines.push({ event, ctx: getLogContext() })
+        scoped.events.on('playerStart', async (queue: unknown) => {
+            log(`start ${(queue as { guild: { id: string } }).guild.id}`)
+            await new Promise((resolve) => setTimeout(resolve, 5))
+            log(`started ${(queue as { guild: { id: string } }).guild.id}`)
+        })
+        scoped.events.on('emptyQueue', (queue: unknown) => {
+            log(`empty ${(queue as { guild: { id: string } }).guild.id}`)
+        })
+
+        // Every emit runs from guild A's /play context, as discord-player's
+        // play chain does once the first command started it.
+        await runWithLogContext(
+            { guildId: 'gA', correlationId: 'play-in-A' },
+            async () => {
+                emitter.emit('playerStart', queueOf('gB'))
+                emitter.emit('playerStart', queueOf('gA'))
+                emitter.emit('emptyQueue', queueOf('gB'))
+                await new Promise((resolve) => setTimeout(resolve, 20))
+            },
+        )
+
+        const byEvent = Object.fromEntries(
+            lines.map(({ event, ctx }) => [event, ctx]),
+        )
+        expect(byEvent).toEqual({
+            'start gB': { guildId: 'gB' },
+            'started gB': { guildId: 'gB' },
+            'empty gB': { guildId: 'gB' },
+            'start gA': { guildId: 'gA', correlationId: 'play-in-A' },
+            'started gA': { guildId: 'gA', correlationId: 'play-in-A' },
+        })
+    })
+
+    it.each(['addListener', 'prependListener', 'once'] as const)(
+        'scopes a handler added with %s too',
+        (method) => {
+            const { emitter } = setup()
+            let seen: unknown
+            emitter[method]('playerStart', () => {
+                seen = getLogContext()
+            })
+
+            runWithLogContext(
+                { guildId: 'other', correlationId: 'leaked' },
+                () => emitter.emit('playerStart', queueOf('g1')),
+            )
+
+            expect(seen).toEqual({ guildId: 'g1' })
+            expect(emitter.listenerCount('playerStart')).toBe(
+                method === 'once' ? 0 : 1,
+            )
+        },
+    )
+})
+
+describe('scopeVoiceStateLogs', () => {
+    const stateOf = (id: string | null) => ({ guild: id ? { id } : null })
+
+    it('runs a voice update in the guild of its voice state, not the leaked one', () => {
+        const handler = scopeVoiceStateLogs(() => getLogContext())
+
+        const seen = runWithLogContext(
+            { guildId: 'other', correlationId: 'leaked' },
+            () => handler(stateOf('g1'), stateOf('g1')),
+        )
+
+        expect(seen).toEqual({ guildId: 'g1' })
+    })
+
+    it('falls back to the old state guild, and clears the context when neither has one', () => {
+        const handler = scopeVoiceStateLogs(() => getLogContext())
+
+        const fromOld = runWithLogContext({ guildId: 'other' }, () =>
+            handler(stateOf('g2'), stateOf(null)),
+        )
+        const none = runWithLogContext({ guildId: 'other' }, () =>
+            handler(stateOf(null), stateOf(null)),
+        )
+
+        expect(fromOld).toEqual({ guildId: 'g2' })
+        expect(none).toEqual({})
     })
 })
 
