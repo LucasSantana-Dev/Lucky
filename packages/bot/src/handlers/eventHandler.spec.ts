@@ -266,6 +266,7 @@ type AutocompleteMockOptions = {
     focusedName?: string
     focusedValue?: string
     artist?: string | null
+    provider?: string | null
     respondMock?: jest.Mock
 }
 
@@ -287,7 +288,11 @@ function createAutocompleteInteraction(
                 name: options.focusedName ?? 'name',
                 value: options.focusedValue ?? '',
             }),
-            getString: jest.fn().mockReturnValue(options.artist ?? null),
+            getString: jest.fn((name: string) =>
+                name === 'provider'
+                    ? (options.provider ?? null)
+                    : (options.artist ?? null),
+            ),
         },
         respond: respondMock,
     } as unknown as Interaction
@@ -801,8 +806,7 @@ describe('eventHandler', () => {
                     subcommand: null,
                     focusedName: 'query',
                     focusedValue: '',
-                    // The mock answers every getString with this value.
-                    artist: 'youtube',
+                    provider: 'youtube',
                     respondMock,
                 }),
             )

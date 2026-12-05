@@ -37,7 +37,13 @@ export function shuffled<T>(items: T[], random = Math.random): T[] {
 export type PlaylistStarter = MixStarter
 
 export type PlaylistStart =
-    | { ok: true; queued: number; tracks: ServerPlaylistTrack[] }
+    | {
+          ok: true
+          queued: number
+          tracks: ServerPlaylistTrack[]
+          /** False when music was already on and the songs joined the queue. */
+          started: boolean
+      }
     | { ok: false; reason: 'no_tracks' | 'failed' }
 
 /**
@@ -66,6 +72,8 @@ export async function startServerPlaylist(
     }
     if (!first) return { ok: false, reason: 'no_tracks' }
 
+    // Read right before playing: what decides between starting and queueing.
+    const started = !resolveGuildQueue(client, guildId).queue?.currentTrack
     try {
         await playMix(client, starter, voiceChannel, [first])
     } catch (error) {
@@ -97,7 +105,7 @@ export async function startServerPlaylist(
         order,
         queued: String(queued),
     })
-    return { ok: true, queued, tracks: ordered }
+    return { ok: true, queued, tracks: ordered, started }
 }
 
 /**

@@ -2,7 +2,6 @@ const errorLogMock = jest.fn()
 const getServerPlaylistMock = jest.fn()
 const startServerPlaylistMock = jest.fn()
 const buildMessageMock = jest.fn()
-const resolveGuildQueueMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: (...a: unknown[]) => errorLogMock(...a),
@@ -21,9 +20,6 @@ jest.mock('../../../../services/serverPlaylist/serverPlaylistOffer', () => ({
         send: (m: unknown) => Promise<unknown>,
         message: unknown,
     ) => send(message),
-}))
-jest.mock('../../../../services/musicManagement/queueResolver', () => ({
-    resolveGuildQueue: (...a: unknown[]) => resolveGuildQueueMock(...a),
 }))
 jest.mock('../../serverPlaylistButton', () => ({
     startServerPlaylist: (...a: unknown[]) => startServerPlaylistMock(...a),
@@ -145,7 +141,6 @@ describe('playServerPlaylistFromCommand', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
-        resolveGuildQueueMock.mockReturnValue({ queue: null })
         buildMessageMock.mockResolvedValue({
             embeds: ['embed'],
             components: [],
@@ -159,6 +154,7 @@ describe('playServerPlaylistFromCommand', () => {
             ok: true,
             queued: 6,
             tracks,
+            started: true,
         })
         const interaction = interactionFor()
 
@@ -187,11 +183,11 @@ describe('playServerPlaylistFromCommand', () => {
     })
 
     it('says the songs were queued when music was already playing', async () => {
-        resolveGuildQueueMock.mockReturnValue({ queue: { currentTrack: {} } })
         startServerPlaylistMock.mockResolvedValue({
             ok: true,
             queued: 6,
             tracks: songs(6),
+            started: false,
         })
         const interaction = interactionFor()
 

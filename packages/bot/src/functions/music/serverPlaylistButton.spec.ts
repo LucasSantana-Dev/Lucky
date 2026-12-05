@@ -106,6 +106,7 @@ describe('handleServerPlaylistButton', () => {
         expect(played).toEqual([{ id: 'A' }])
         expect(addTrackMock.mock.calls.map((c) => c[0].id)).toEqual(['B', 'C'])
         expect(addTrackMock.mock.calls[0][0].requestedBy).toEqual({ id: 'u1' })
+        expect(resolveGuildQueueMock).toHaveBeenCalledWith({}, 'g1')
         expect(edit).toHaveBeenCalledWith({ components: [] })
         expect(followUp).toHaveBeenCalledWith({
             content: 'music.serverPlaylist.queued {"count":3}',

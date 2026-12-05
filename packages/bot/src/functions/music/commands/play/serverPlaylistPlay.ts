@@ -8,7 +8,6 @@ import { errorLog } from '@lucky/shared/utils'
 import { translatorForInteraction } from '../../../../i18n/translatorForInteraction'
 import type { CustomClient } from '../../../../types'
 import { getServerPlaylist } from '../../../../services/serverPlaylist/serverPlaylist'
-import { resolveGuildQueue } from '../../../../services/musicManagement/queueResolver'
 import {
     buildServerPlaylistMessage,
     MIN_PLAYLIST_TRACKS,
@@ -30,6 +29,8 @@ const CHOICE_NAME_LIMIT = 100
  * suggestion is left out and the read keeps going to fill the cache.
  */
 export const CHOICE_LOOKUP_TIMEOUT_MS = 1500
+/** A read still pending after this is dropped, so a hung one is not kept. */
+const IN_FLIGHT_MAX_MS = 30 * 1000
 const choiceCache = new Map<string, { count: number; expiresAt: number }>()
 const inFlight = new Map<string, Promise<number>>()
 
@@ -73,6 +74,12 @@ async function playlistSize(
             })
             .finally(() => inFlight.delete(guildId))
         inFlight.set(guildId, read)
+        const pending = read
+        const drop = setTimeout(() => {
+            if (inFlight.get(guildId) === pending) inFlight.delete(guildId)
+        }, IN_FLIGHT_MAX_MS)
+        drop.unref?.()
+        void read.finally(() => clearTimeout(drop)).catch(() => undefined)
     }
     let timer: NodeJS.Timeout | undefined
     return Promise.race([
@@ -148,10 +155,6 @@ export async function playServerPlaylistFromCommand(
     }
 
     await interaction.deferReply()
-    const wasPlaying = Boolean(
-        resolveGuildQueue(client, interaction.guildId as string).queue
-            ?.currentTrack,
-    )
     const result = await startServerPlaylist(
         client,
         interaction,
@@ -176,9 +179,9 @@ export async function playServerPlaylistFromCommand(
     )
     // Already playing: the songs joined the queue, they did not start.
     const content = t(
-        wasPlaying
-            ? 'music.serverPlaylist.queued'
-            : 'music.serverPlaylist.started',
+        result.started
+            ? 'music.serverPlaylist.started'
+            : 'music.serverPlaylist.queued',
         { count: result.queued },
     )
     await sendWithCardFallback(
