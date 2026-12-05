@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.101.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.100.0...v2.101.0) (2026-12-05)
+
+
+### Features
+
+* **bot:** explain silent voice leaves and give /247 a way to start music ([#3560](https://github.com/LucasSantana-Dev/Lucky/issues/3560)) ([44d7a3d](https://github.com/LucasSantana-Dev/Lucky/commit/44d7a3d2caa979674f14f90bec4eb665898f8370))
+* **bot:** post the first recap from one play in a guild's first week ([#3558](https://github.com/LucasSantana-Dev/Lucky/issues/3558)) ([d8c33f7](https://github.com/LucasSantana-Dev/Lucky/commit/d8c33f711fcc9df0011efb0d7aba5325545c11c1))
+* **bot:** start the welcome station with a song everyone knows ([#3557](https://github.com/LucasSantana-Dev/Lucky/issues/3557)) ([5804336](https://github.com/LucasSantana-Dev/Lucky/commit/5804336301c51bbf6e970e0a6a65eb038e1ba474))
+
+
+### Bug Fixes
+
+* **backend:** wait out short Discord 429s when listing the bot's servers ([#3553](https://github.com/LucasSantana-Dev/Lucky/issues/3553)) ([3552056](https://github.com/LucasSantana-Dev/Lucky/commit/355205639474d7c72227e0188cddb1f91ec6234f))
+* **bot:** keep autoplay going when every source is empty or a skip burst ends the queue ([#3562](https://github.com/LucasSantana-Dev/Lucky/issues/3562)) ([36f4288](https://github.com/LucasSantana-Dev/Lucky/commit/36f428858e09e637a324d791e9e1407e99b07028))
+* **bot:** keep music sessions alive through restart and orphan recovery ([#3561](https://github.com/LucasSantana-Dev/Lucky/issues/3561)) ([331b7ee](https://github.com/LucasSantana-Dev/Lucky/commit/331b7ee00f2266766db019eb004254f0e720d14b))
+* **bot:** match Japanese titles and keep the song before version suffixes ([#3555](https://github.com/LucasSantana-Dev/Lucky/issues/3555)) ([e21d079](https://github.com/LucasSantana-Dev/Lucky/commit/e21d079031065925813c63a7c6f638fd9efcfd37))
+* **bot:** scope every player and voice listener log to its own guild ([#3559](https://github.com/LucasSantana-Dev/Lucky/issues/3559)) ([c13af6b](https://github.com/LucasSantana-Dev/Lucky/commit/c13af6b21b1a78952e67d2b67366caa7dd7b9af6))
+* **bot:** turn the recap on in the welcome channel when the play channel is unusable ([#3556](https://github.com/LucasSantana-Dev/Lucky/issues/3556)) ([c3d6742](https://github.com/LucasSantana-Dev/Lucky/commit/c3d674267183697213843515c14f9493b60c2897))
+* **music:** rejoin 24/7 channels after a restart even when empty ([#3563](https://github.com/LucasSantana-Dev/Lucky/issues/3563)) ([5e1cf5c](https://github.com/LucasSantana-Dev/Lucky/commit/5e1cf5c5fca1f8e065fcdcb18cfd18cc8e15bbf1))
+
 ## [2.100.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.99.0...v2.100.0) (2026-12-05)
 
 
