@@ -16,7 +16,7 @@ import {
 import {
     getPreviousRecap,
     loadRecapHighlights,
-    RECAP_MIN_PLAYS,
+    recapMinPlaysFor,
     resolveRecapChannel,
 } from '../../../services/recap/recapScheduler'
 import {
@@ -91,7 +91,10 @@ async function recapStatus(guild: Guild, t: TFunction, now: Date) {
     lines.push(
         t('music.recap.statusSoFar', {
             plays: soFar.plays,
-            min: RECAP_MIN_PLAYS,
+            min: recapMinPlaysFor(
+                guild.joinedTimestamp,
+                nextRecapBoundary(now),
+            ),
         }),
     )
     return lines.join('\n')
@@ -185,11 +188,17 @@ export default new Command({
                     window.to,
                     recapIdentity,
                 )
-                if (recap.plays < RECAP_MIN_PLAYS) {
+                // The same minimum the scheduler applies on the coming
+                // Sunday, so a new guild is not told it needs 5 plays.
+                const min = recapMinPlaysFor(
+                    guild.joinedTimestamp,
+                    nextRecapBoundary(now),
+                )
+                if (recap.plays < min) {
                     await reply(
                         t('music.recap.previewNotEnough', {
                             plays: recap.plays,
-                            min: RECAP_MIN_PLAYS,
+                            min,
                         }),
                     )
                     return

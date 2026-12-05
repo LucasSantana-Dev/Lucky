@@ -726,8 +726,8 @@ describe('RecapScheduler (#2678)', () => {
     describe('first week (new guild)', () => {
         it('posts the recap from one play when the bot joined this week', async () => {
             getWeeklyRecapMock.mockResolvedValue({
-                ...recap(2),
-                topArtists: [{ name: 'Daft Punk', plays: 2 }],
+                ...recap(1),
+                topArtists: [{ name: 'Daft Punk', plays: 1 }],
             })
             const { client, send } = makeClient('text', {
                 joinedTimestamp: BOUNDARY.getTime() - 3 * 24 * 60 * 60 * 1000,
@@ -761,7 +761,19 @@ describe('RecapScheduler (#2678)', () => {
             expect(
                 recapMinPlaysFor(BOUNDARY.getTime() - 9 * day, BOUNDARY),
             ).toBe(5)
+            expect(
+                recapMinPlaysFor(BOUNDARY.getTime() - 8 * day, BOUNDARY),
+            ).toBe(1)
+            expect(
+                recapMinPlaysFor(BOUNDARY.getTime() - 8 * day - 1, BOUNDARY),
+            ).toBe(5)
             expect(recapMinPlaysFor(null, BOUNDARY)).toBe(5)
+        })
+
+        it('does not treat a join after the boundary as the first week', () => {
+            expect(
+                recapMinPlaysFor(BOUNDARY.getTime() + 60 * 60 * 1000, BOUNDARY),
+            ).toBe(5)
         })
     })
 

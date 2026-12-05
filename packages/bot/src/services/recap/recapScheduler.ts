@@ -81,7 +81,7 @@ export const RECAP_MIN_PLAYS = 5
 export const COMEBACK_MIN_PLAYS_AFTER_SILENT_WEEK = 1
 /**
  * A guild the bot joined in the week before the boundary gets its first
- * recap from one play. With RECAP_MIN_PLAYS, a server that tried 1 to 4
+ * recap from one play. With RECAP_MIN_PLAYS, a guild that tried 1 to 4
  * songs heard nothing on its first Sunday, and the comeback card only came
  * a week later if it stayed fully silent (7 of 22 new guilds, 5/12).
  */
@@ -92,8 +92,9 @@ export function recapMinPlaysFor(
     joinedTimestamp: number | null | undefined,
     boundary: Date,
 ): number {
-    return joinedTimestamp &&
-        boundary.getTime() - joinedTimestamp <= FIRST_WEEK_MS
+    if (!joinedTimestamp) return RECAP_MIN_PLAYS
+    const age = boundary.getTime() - joinedTimestamp
+    return age >= 0 && age <= FIRST_WEEK_MS
         ? FIRST_WEEK_MIN_PLAYS
         : RECAP_MIN_PLAYS
 }
@@ -490,12 +491,13 @@ export class RecapScheduler extends IntervalScheduler {
         guild: Guild,
         boundary: Date,
         weekPlays: number,
+        minPlays: number,
         canAttach: boolean,
     ): Promise<MonthPortrait | null> {
         const window = monthCardDue(boundary)
         if (
             !window ||
-            weekPlays < RECAP_MIN_PLAYS ||
+            weekPlays < minPlays ||
             !canAttach ||
             !isRecapRenderEnabled()
         ) {
@@ -669,6 +671,7 @@ export class RecapScheduler extends IntervalScheduler {
                 guild,
                 boundary,
                 recap.plays,
+                minPlays,
                 target.canAttach,
             )
             // Claimed even when the week is too quiet to post, so it is not
