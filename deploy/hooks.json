@@ -32,7 +32,7 @@
             {
                 "source": "header",
                 "name": "X-Webhook-Secret",
-                "envname": "DEPLOY_WEBHOOK_SECRET"
+                "envname": "DEPLOY_RECEIVED_SECRET"
             }
         ]
     }

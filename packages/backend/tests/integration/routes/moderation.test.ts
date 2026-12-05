@@ -698,6 +698,7 @@ describe('Moderation Routes Integration', () => {
             expect(response.body).toEqual(mockUpdatedCase)
             expect(mockModerationService.deactivateCase).toHaveBeenCalledWith(
                 'case1',
+                '111111111111111111',
             )
             expect(mockServerLogService.logCaseUpdate).toHaveBeenCalledWith(
                 '111111111111111111',
@@ -707,6 +708,26 @@ describe('Moderation Routes Integration', () => {
                 },
                 MOCK_SESSION_DATA.userId,
             )
+        })
+
+        test('should return 404 for a case that belongs to another guild', async () => {
+            setupAuth()
+            const mockModerationService = moderationService as jest.Mocked<
+                typeof moderationService
+            >
+            mockModerationService.deactivateCase.mockResolvedValue(null)
+            const mockServerLogService = serverLogService as jest.Mocked<
+                typeof serverLogService
+            >
+
+            await request(app)
+                .post(
+                    '/api/guilds/111111111111111111/moderation/cases/foreign-case/deactivate',
+                )
+                .set('Cookie', ['sessionId=valid_session_id'])
+                .expect(404)
+
+            expect(mockServerLogService.logCaseUpdate).not.toHaveBeenCalled()
         })
 
         test('should return 401 when not authenticated', async () => {

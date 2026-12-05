@@ -12,6 +12,9 @@ import {
 } from '@lucky/shared/services'
 import { paramToString as p } from '../utils/paramCoerce'
 import { buildCommand } from './music/helpers'
+import { assertChannelInGuild } from '../utils/assertChannelInGuild'
+
+const RECAP_CHANNEL_TYPES: readonly number[] = [0, 2]
 
 const stayConnectedBody = z.object({ enabled: z.boolean() })
 const recapChannelBody = z.object({
@@ -85,6 +88,12 @@ export function setupWeekSettingsRoutes(app: Express): void {
             const body = recapChannelBody.safeParse(req.body)
             if (!body.success)
                 throw AppError.badRequest('channelId is required')
+            // The recap posts to text or voice channels (bot: resolveRecapChannel).
+            await assertChannelInGuild(
+                p(req.params.guildId),
+                body.data.channelId,
+                RECAP_CHANNEL_TYPES,
+            )
             const cmd = buildCommand(
                 p(req.params.guildId),
                 requireUserId(req),

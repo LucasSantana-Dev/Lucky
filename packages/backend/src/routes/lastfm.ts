@@ -1,7 +1,12 @@
 import type { Express, Request, Response } from 'express'
-import crypto from 'node:crypto'
 import { z } from 'zod'
-import { errorLog, debugLog } from '@lucky/shared/utils'
+import {
+    errorLog,
+    debugLog,
+    LINK_STATE_TTL_SEC,
+    signLinkState,
+    verifyLinkState,
+} from '@lucky/shared/utils'
 import { lastFmLinkService } from '@lucky/shared/services'
 import {
     exchangeTokenForSession,
@@ -19,15 +24,20 @@ import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
 import { timingSafeKeyCompare } from '../utils/timingSafeKeyCompare'
 
 const LASTFM_STATE_COOKIE = 'lastfm_state'
-const STATE_MAX_AGE_SEC = 600
+// The cookie lives exactly as long as the signed state it carries.
+const STATE_MAX_AGE_SEC = LINK_STATE_TTL_SEC
 
 const lastFmCallbackQuery = z.object({
     token: z.string().min(1),
     state: z.string().min(1).optional(),
 })
 
-// Schema for validating the state value extracted from cookies
-const stateCookieSchema = z.string().min(1, 'State cookie must be non-empty')
+// The callback needs the state twice: echoed back in the query by Last.fm and
+// in the cookie set by /connect. Both must be present and non-empty.
+const callbackStateSchema = z.object({
+    query: z.string().min(1),
+    cookie: z.string().min(1),
+})
 
 function getLinkSecret(): string {
     const secret =
@@ -37,40 +47,6 @@ function getLinkSecret(): string {
             'LASTFM_LINK_SECRET or WEBAPP_SESSION_SECRET required for Last.fm link',
         )
     return secret
-}
-
-function encodeState(discordId: string, secret: string): string {
-    const payload = Buffer.from(discordId, 'utf8').toString('base64url')
-    const sig = crypto
-        .createHmac('sha256', secret)
-        .update(discordId, 'utf8')
-        .digest('hex')
-    return `${payload}.${sig}`
-}
-
-function decodeAndVerifyState(state: string, secret: string): string | null {
-    const parts = state.split('.')
-    if (parts.length !== 2) return null
-    const [payloadB64, sig] = parts
-    let discordId: string
-    try {
-        discordId = Buffer.from(payloadB64, 'base64url').toString('utf8')
-    } catch {
-        return null
-    }
-    const expected = crypto
-        .createHmac('sha256', secret)
-        .update(discordId, 'utf8')
-        .digest('hex')
-    const sigBuf = Buffer.from(sig, 'utf8')
-    const expectedBuf = Buffer.from(expected, 'utf8')
-    if (
-        sigBuf.length === expectedBuf.length &&
-        crypto.timingSafeEqual(sigBuf, expectedBuf)
-    ) {
-        return discordId
-    }
-    return null
 }
 
 function getFrontendUrl(): string {
@@ -150,6 +126,7 @@ export function setupLastFmRoutes(app: Express): void {
 
     app.get(
         '/api/lastfm/connect',
+        apiLimiter,
         optionalAuth,
         (req: AuthenticatedRequest, res: Response) => {
             try {
@@ -163,9 +140,10 @@ export function setupLastFmRoutes(app: Express): void {
                 const stateFromQuery = req.query.state
                 const providedState =
                     typeof stateFromQuery === 'string' ? stateFromQuery : null
-                const discordIdFromState = providedState
-                    ? decodeAndVerifyState(providedState, secret)
-                    : null
+                const discordIdFromState = verifyLinkState(
+                    stateFromQuery,
+                    secret,
+                )
                 const discordId = req.user?.id ?? discordIdFromState
 
                 if (!discordId) {
@@ -181,8 +159,8 @@ export function setupLastFmRoutes(app: Express): void {
                 // an authenticated session get its Last.fm link written under a
                 // different Discord account than the one it's actually signed in as.
                 const state = req.user?.id
-                    ? encodeState(req.user.id, secret)
-                    : (providedState ?? encodeState(discordId, secret))
+                    ? signLinkState(req.user.id, secret)
+                    : (providedState ?? signLinkState(discordId, secret))
 
                 res.cookie(LASTFM_STATE_COOKIE, state, {
                     httpOnly: true,
@@ -226,21 +204,11 @@ export function setupLastFmRoutes(app: Express): void {
                     )
                 }
 
-                // Extract and validate state from query and cookies
-                const stateFromQuery = parsedQuery.data.state
-                const stateFromCookieRaw: unknown =
-                    req.cookies?.[LASTFM_STATE_COOKIE]
-                const stateFromCookieValidated =
-                    stateCookieSchema.safeParse(stateFromCookieRaw)
-
-                // Both query state and cookie state must exist
-                if (!stateFromQuery) {
-                    return res.redirect(
-                        `${frontendUrl}/?error=lastfm_missing_state`,
-                    )
-                }
-
-                if (!stateFromCookieValidated.success) {
+                const states = callbackStateSchema.safeParse({
+                    query: parsedQuery.data.state,
+                    cookie: req.cookies?.[LASTFM_STATE_COOKIE] as unknown,
+                })
+                if (!states.success) {
                     return res.redirect(
                         `${frontendUrl}/?error=lastfm_missing_state`,
                     )
@@ -248,19 +216,16 @@ export function setupLastFmRoutes(app: Express): void {
 
                 // Query state must match cookie state (constant time) to prevent CSRF
                 if (
-                    !timingSafeKeyCompare(
-                        stateFromQuery,
-                        stateFromCookieValidated.data,
-                    )
+                    !timingSafeKeyCompare(states.data.query, states.data.cookie)
                 ) {
                     return res.redirect(
                         `${frontendUrl}/?error=lastfm_invalid_state`,
                     )
                 }
 
-                const state = stateFromQuery
+                const state = states.data.query
                 const secret = getLinkSecret()
-                const discordId = decodeAndVerifyState(state, secret)
+                const discordId = verifyLinkState(state, secret)
                 if (!discordId) {
                     return res.redirect(
                         `${frontendUrl}/?error=lastfm_invalid_state`,

@@ -1,4 +1,4 @@
-import { describe, test, expect, jest } from '@jest/globals'
+import { afterEach, describe, test, expect, jest } from '@jest/globals'
 import express from 'express'
 import request from 'supertest'
 import { errorHandler } from '../../../src/middleware/errorHandler'
@@ -94,5 +94,73 @@ describe('Middleware setup', () => {
 
         expect(res.status).toBe(403)
         expect(res.headers['access-control-allow-origin']).toBeUndefined()
+    })
+
+    describe('credentialed CORS origins', () => {
+        const originalNodeEnv = process.env.NODE_ENV
+        const originalFrontend = process.env.WEBAPP_FRONTEND_URL
+
+        afterEach(() => {
+            process.env.NODE_ENV = originalNodeEnv
+            if (originalFrontend === undefined) {
+                delete process.env.WEBAPP_FRONTEND_URL
+            } else {
+                process.env.WEBAPP_FRONTEND_URL = originalFrontend
+            }
+        })
+
+        function prodApp() {
+            process.env.NODE_ENV = 'production'
+            delete process.env.WEBAPP_FRONTEND_URL
+            const app = express()
+            setupMiddleware(app)
+            app.get('/ping', (_req, res) => {
+                res.json({ ok: true })
+            })
+            app.use(errorHandler)
+            return app
+        }
+
+        test.each([
+            'https://lucky.lucassantana.tech',
+            'https://lucky-api.lucassantana.tech',
+        ])('allows the dashboard origin %s', async (origin) => {
+            const res = await request(prodApp())
+                .get('/ping')
+                .set('Origin', origin)
+            expect(res.status).toBe(200)
+            expect(res.headers['access-control-allow-origin']).toBe(origin)
+            expect(res.headers['access-control-allow-credentials']).toBe('true')
+        })
+
+        test.each([
+            'https://other-app.lucassantana.tech',
+            'http://lucky.lucassantana.tech',
+            'https://app.luk-homeserver.com.br',
+            'https://lucassantana.tech.evil.example',
+            'https://lucky.lucassantana.tech:8443',
+            'http://localhost:5173',
+        ])('refuses the sibling or downgraded origin %s', async (origin) => {
+            const res = await request(prodApp())
+                .get('/ping')
+                .set('Origin', origin)
+            expect(res.status).toBe(403)
+            expect(res.headers['access-control-allow-origin']).toBeUndefined()
+        })
+
+        test('still allows an origin listed in WEBAPP_FRONTEND_URL', async () => {
+            process.env.NODE_ENV = 'production'
+            process.env.WEBAPP_FRONTEND_URL =
+                'https://lucky.lucassantana.tech,https://lucky-staging.lucassantana.tech'
+            const app = express()
+            setupMiddleware(app)
+            app.get('/ping', (_req, res) => {
+                res.json({ ok: true })
+            })
+            const res = await request(app)
+                .get('/ping')
+                .set('Origin', 'https://lucky-staging.lucassantana.tech')
+            expect(res.status).toBe(200)
+        })
     })
 })

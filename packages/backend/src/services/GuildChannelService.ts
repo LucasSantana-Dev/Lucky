@@ -10,6 +10,9 @@ import {
 } from '../utils/discordClientAccessor'
 import { isSnowflakeId } from '../schemas/common'
 
+/** Text, announcement, forum and media channels. */
+export const TEXT_CHANNEL_TYPES: readonly number[] = [0, 5, 15, 16]
+
 const DISCORD_API_BASE_URL = 'https://discord.com/api/v10'
 
 class GuildChannelService {
@@ -60,6 +63,7 @@ class GuildChannelService {
 
     async getGuildTextChannelOptions(
         guildId: string,
+        types: readonly number[] = TEXT_CHANNEL_TYPES,
     ): Promise<GuildChannelOption[]> {
         if (!isSnowflakeId(guildId)) {
             return []
@@ -76,11 +80,7 @@ class GuildChannelService {
                 return [...channels.values()]
                     .filter(
                         (channel): channel is NonNullable<typeof channel> =>
-                            channel !== null &&
-                            (channel.type === 0 ||
-                                channel.type === 5 ||
-                                channel.type === 15 ||
-                                channel.type === 16),
+                            channel !== null && types.includes(channel.type),
                     )
                     .sort((a, b) => a.rawPosition - b.rawPosition)
                     .map((channel) => ({
@@ -136,10 +136,7 @@ class GuildChannelService {
                 } =>
                     typeof channel.id === 'string' &&
                     typeof channel.name === 'string' &&
-                    (channel.type === 0 ||
-                        channel.type === 5 ||
-                        channel.type === 15 ||
-                        channel.type === 16),
+                    types.includes(channel.type),
             )
 
             return filteredChannels

@@ -1,4 +1,4 @@
-import crypto from 'node:crypto'
+import { signLinkState } from '@lucky/shared/utils/linkState'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import { ChatInputCommandInteraction } from 'discord.js'
 import Command from '../../../models/Command'
@@ -14,15 +14,6 @@ import {
     spotifyLinkService,
 } from '@lucky/shared/services'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
-
-function encodeState(discordId: string, secret: string): string {
-    const payload = Buffer.from(discordId, 'utf8').toString('base64url')
-    const sig = crypto
-        .createHmac('sha256', secret)
-        .update(discordId, 'utf8')
-        .digest('hex')
-    return `${payload}.${sig}`
-}
 
 function getAbsoluteOrigin(rawUrl?: string): string | null {
     const value = rawUrl?.trim()
@@ -48,7 +39,7 @@ function getConnectUrl(discordId: string): string | null {
     const secret =
         process.env.SPOTIFY_LINK_SECRET || process.env.WEBAPP_SESSION_SECRET
     if (!secret) return null
-    const state = encodeState(discordId, secret)
+    const state = signLinkState(discordId, secret)
     return `${base}/api/spotify/connect?state=${encodeURIComponent(state)}`
 }
 

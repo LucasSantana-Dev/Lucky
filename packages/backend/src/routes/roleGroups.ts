@@ -7,6 +7,8 @@ import { managementSchemas as s } from '../schemas/management'
 import { writeLimiter } from '../middleware/rateLimit'
 import { roleGroupService } from '../services/RoleGroupService'
 import { paramToString as p } from '../utils/paramCoerce'
+import { assertCanManageRoles } from './roleEscalationGuard'
+import { requireGuildContext } from './roleGrantGuard'
 
 export function setupRoleGroupsRoutes(app: Express): void {
     app.post(
@@ -122,6 +124,9 @@ export function setupRoleGroupsRoutes(app: Express): void {
             }
 
             const data = s.addRoleToGroupBody.parse(req.body)
+            // Adding a role to a group creates a Discord role: same bar as
+            // creating one from /roles/manage.
+            assertCanManageRoles(requireGuildContext(req))
 
             try {
                 const result = await roleGroupService.addRoleToGroup(

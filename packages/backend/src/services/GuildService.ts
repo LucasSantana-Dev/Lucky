@@ -172,8 +172,9 @@ class GuildService {
 
     async getGuildTextChannelOptions(
         guildId: string,
+        types?: readonly number[],
     ): Promise<GuildChannelOption[]> {
-        return guildChannelService.getGuildTextChannelOptions(guildId)
+        return guildChannelService.getGuildTextChannelOptions(guildId, types)
     }
 
     async getGuildEmojis(guildId: string): Promise<GuildEmojiOption[]> {

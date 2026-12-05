@@ -243,7 +243,11 @@ jest.mock('chalk', () => ({
 
 const passthrough = (_req: any, _res: any, next: any) => next()
 jest.mock('../src/middleware/rateLimit', () => ({
-    apiLimiter: passthrough,
+    // Marks the response so a route test can assert the limiter is mounted.
+    apiLimiter: (_req: any, res: any, next: any) => {
+        res.setHeader('x-test-rate-limiter', 'api')
+        next()
+    },
     authLimiter: passthrough,
     writeLimiter: passthrough,
     supportLimiter: passthrough,
@@ -286,6 +290,17 @@ jest.mock('@lucky/shared/utils', () => ({
     warnLog: jest.fn(),
     telemetryLog: jest.fn(),
     captureException: jest.fn(),
+    // Pure crypto helpers: keep the real ones so link-state tests sign and
+    // verify exactly as production does.
+    LINK_STATE_TTL_SEC: jest.requireActual<
+        typeof import('@lucky/shared/utils/linkState')
+    >('@lucky/shared/utils/linkState').LINK_STATE_TTL_SEC,
+    signLinkState: jest.requireActual<
+        typeof import('@lucky/shared/utils/linkState')
+    >('@lucky/shared/utils/linkState').signLinkState,
+    verifyLinkState: jest.requireActual<
+        typeof import('@lucky/shared/utils/linkState')
+    >('@lucky/shared/utils/linkState').verifyLinkState,
     getPrismaClient: jest.fn(() => ({
         $connect: jest.fn(),
         $disconnect: jest.fn(),

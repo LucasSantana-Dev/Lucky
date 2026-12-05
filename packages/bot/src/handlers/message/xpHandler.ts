@@ -51,7 +51,13 @@ export const xpHandler: MessageHandler = {
                 const rawChannel = await message.client.channels
                     .fetch(config.announceChannel)
                     .catch(() => null)
-                if (rawChannel?.isTextBased()) {
+                // The stored channel id may predate the dashboard's channel
+                // check; never post a level-up into another server.
+                if (
+                    rawChannel?.isTextBased() &&
+                    'guildId' in rawChannel &&
+                    rawChannel.guildId === guildId
+                ) {
                     await (rawChannel as TextChannel).send(
                         `🎉 ${message.author} reached level **${result.newLevel}**!`,
                     )

@@ -10,6 +10,8 @@ import { asyncHandler } from '../middleware/asyncHandler'
 import { AppError } from '../errors/AppError'
 import { z } from 'zod'
 import { levelService } from '@lucky/shared/services'
+import { assertChannelInGuild } from '../utils/assertChannelInGuild'
+import { assertCanGrantRoles } from './roleGrantGuard'
 import {
     guildIdParam,
     userIdParam as commonUserIdParam,
@@ -58,6 +60,15 @@ export function setupLevelsRoutes(app: Express): void {
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)
             const data = upsertConfigBody.parse(req.body)
+            // Check only a channel that is being set now: the dashboard sends the
+            // stored one on every save, and it may since have been deleted.
+            if (
+                data.announceChannel &&
+                data.announceChannel !==
+                    (await levelService.getConfig(guildId))?.announceChannel
+            ) {
+                await assertChannelInGuild(guildId, data.announceChannel)
+            }
             const config = await levelService.upsertConfig(guildId, data)
             res.json({ config })
         }),
@@ -115,6 +126,7 @@ export function setupLevelsRoutes(app: Express): void {
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)
             const { level, roleId } = addRewardBody.parse(req.body)
+            await assertCanGrantRoles(req, guildId, [roleId])
             const reward = await levelService.addReward(guildId, level, roleId)
             res.status(201).json({ reward })
         }),

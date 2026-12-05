@@ -22,7 +22,9 @@ export function requestLogger(
         const duration = Date.now() - start
         const status = res.statusCode
         const method = req.method
-        const url = req.originalUrl
+        // Path only: query strings carry OAuth codes and link states, which
+        // must not end up in logs.
+        const url = req.originalUrl.split('?')[0]
 
         const logParams = {
             message: `${method} ${url} ${status} ${duration}ms`,

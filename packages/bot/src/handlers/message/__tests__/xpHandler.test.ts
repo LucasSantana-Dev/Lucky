@@ -196,6 +196,7 @@ describe('xpHandler', () => {
 
             const mockChannel = {
                 isTextBased: jest.fn().mockReturnValue(true),
+                guildId: 'guild1',
                 send: jest.fn().mockResolvedValue(undefined),
             }
 
@@ -226,6 +227,52 @@ describe('xpHandler', () => {
             )
         })
 
+        it('does not announce in a channel of another server', async () => {
+            const now = Date.now()
+            ;(levelService.getConfig as jest.Mock).mockResolvedValue({
+                enabled: true,
+                xpCooldownMs: 60000,
+                xpPerMessage: 10,
+                announceChannel: 'announce1',
+            })
+            ;(levelService.getMemberXP as jest.Mock).mockResolvedValue({
+                lastXpAt: new Date(now - 61000),
+            })
+            ;(levelService.addXP as jest.Mock).mockResolvedValue({
+                leveledUp: true,
+                newLevel: 5,
+            })
+            ;(levelService.getRewards as jest.Mock).mockResolvedValue([])
+
+            const foreignChannel = {
+                isTextBased: jest.fn().mockReturnValue(true),
+                guildId: 'other-guild',
+                send: jest.fn().mockResolvedValue(undefined),
+            }
+            const message = {
+                author: {
+                    id: 'user1',
+                    bot: false,
+                    toString: jest.fn(() => '<@user1>'),
+                },
+                channelId: 'channel1',
+                client: {
+                    channels: {
+                        fetch: jest.fn().mockResolvedValue(foreignChannel),
+                    },
+                },
+            } as unknown as Message
+
+            const context: MessageContext = {
+                guild: { id: 'guild1' } as any,
+                member: { roles: { add: jest.fn() } } as any,
+                featureToggles: {},
+            }
+
+            await xpHandler.handle(message, context)
+            expect(foreignChannel.send).not.toHaveBeenCalled()
+        })
+
         it('should assign role reward when level matches', async () => {
             const now = Date.now()
             ;(levelService.getConfig as jest.Mock).mockResolvedValue({
@@ -248,6 +295,7 @@ describe('xpHandler', () => {
 
             const mockChannel = {
                 isTextBased: jest.fn().mockReturnValue(true),
+                guildId: 'guild1',
                 send: jest.fn().mockResolvedValue(undefined),
             }
 
@@ -299,6 +347,7 @@ describe('xpHandler', () => {
 
             const mockChannel = {
                 isTextBased: jest.fn().mockReturnValue(true),
+                guildId: 'guild1',
                 send: jest.fn().mockResolvedValue(undefined),
             }
 

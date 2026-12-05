@@ -1,3 +1,4 @@
+import { signLinkState } from '@lucky/shared/utils/linkState'
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import request from 'supertest'
 import type { Express, Request, Response, NextFunction } from 'express'
@@ -30,12 +31,12 @@ jest.mock(
 import { setupSpotifyRoutes } from '../../../src/routes/spotify'
 
 const mockAuthState: { user: { id: string } | null } = {
-    user: { id: 'test-discord-id' },
+    user: { id: '123456789012345678' },
 }
 
 jest.mock('../../../src/middleware/auth', () => ({
     requireAuth: (req: any, res: any, next: any) => {
-        req.user = { id: 'test-discord-id' }
+        req.user = { id: '123456789012345678' }
         next()
     },
     optionalAuth: (req: any, res: any, next: any) => {
@@ -56,6 +57,15 @@ jest.mock('../../../src/utils/oauthRedirectUri', () => ({
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: jest.fn(),
     debugLog: jest.fn(),
+    LINK_STATE_TTL_SEC: jest.requireActual<
+        typeof import('@lucky/shared/utils/linkState')
+    >('@lucky/shared/utils/linkState').LINK_STATE_TTL_SEC,
+    signLinkState: jest.requireActual<
+        typeof import('@lucky/shared/utils/linkState')
+    >('@lucky/shared/utils/linkState').signLinkState,
+    verifyLinkState: jest.requireActual<
+        typeof import('@lucky/shared/utils/linkState')
+    >('@lucky/shared/utils/linkState').verifyLinkState,
 }))
 
 // Global error handler for tests
@@ -68,15 +78,10 @@ function errorHandler(
     res.status(500).json({ error: 'Internal server error' })
 }
 
-// Builds a signed callback state the same way SpotifyAuthService's
-// encodeState does, for tests that need a valid or attacker-controlled state.
+// Builds a signed callback state the same way the routes do, for tests that
+// need a valid or attacker-controlled state.
 function buildState(discordId: string, secret = 'test-secret'): string {
-    const payload = Buffer.from(discordId).toString('base64url')
-    const sig = require('crypto')
-        .createHmac('sha256', secret)
-        .update(discordId)
-        .digest('hex')
-    return `${payload}.${sig}`
+    return signLinkState(discordId, secret)
 }
 
 describe('Spotify Routes', () => {
@@ -156,7 +161,7 @@ describe('Spotify Routes', () => {
             expect(res.status).toBe(200)
             expect(res.body.success).toBe(true)
             expect(mockSpotifyLinkService.unlink).toHaveBeenCalledWith(
-                'test-discord-id',
+                '123456789012345678',
             )
         })
 
@@ -229,7 +234,7 @@ describe('Spotify Routes', () => {
         it('sets a state cookie for the session id, not a foreign signed state, when authenticated', async () => {
             mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
 
-            const attackerId = 'attacker-discord-id'
+            const attackerId = '987654321098765432'
             const attackerPayload =
                 Buffer.from(attackerId).toString('base64url')
             const attackerSig = require('crypto')
@@ -254,7 +259,7 @@ describe('Spotify Routes', () => {
                 'utf8',
             )
 
-            expect(decodedId).toBe('test-discord-id')
+            expect(decodedId).toBe('123456789012345678')
             expect(decodedId).not.toBe(attackerId)
         })
 
@@ -262,13 +267,7 @@ describe('Spotify Routes', () => {
             mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
             mockAuthState.user = null
             try {
-                const botUserId = 'bot-link-discord-id'
-                const payload = Buffer.from(botUserId).toString('base64url')
-                const sig = require('crypto')
-                    .createHmac('sha256', 'test-secret')
-                    .update(botUserId)
-                    .digest('hex')
-                const providedState = `${payload}.${sig}`
+                const providedState = buildState('555555555555555555')
 
                 const res = await request(app).get(
                     `/api/spotify/connect?state=${providedState}`,
@@ -287,7 +286,7 @@ describe('Spotify Routes', () => {
                     providedState,
                 )
             } finally {
-                mockAuthState.user = { id: 'test-discord-id' }
+                mockAuthState.user = { id: '123456789012345678' }
             }
         })
     })
@@ -304,7 +303,7 @@ describe('Spotify Routes', () => {
             })
             mockSpotifyLinkService.set.mockResolvedValue(true)
 
-            const encodedState = buildState('test-discord-id')
+            const encodedState = buildState('123456789012345678')
 
             const res = await request(app)
                 .get(
@@ -320,7 +319,7 @@ describe('Spotify Routes', () => {
             mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
             mockSpotifyAuthService.exchangeCodeForToken.mockResolvedValue(null)
 
-            const encodedState = buildState('test-discord-id')
+            const encodedState = buildState('123456789012345678')
 
             const res = await request(app)
                 .get(
@@ -350,7 +349,7 @@ describe('Spotify Routes', () => {
         })
 
         it('rejects when the state query param is missing', async () => {
-            const encodedState = buildState('test-discord-id')
+            const encodedState = buildState('123456789012345678')
 
             const res = await request(app)
                 .get('/api/spotify/callback?code=auth-code')
@@ -364,7 +363,7 @@ describe('Spotify Routes', () => {
         })
 
         it('rejects when the state cookie is missing', async () => {
-            const encodedState = buildState('test-discord-id')
+            const encodedState = buildState('123456789012345678')
 
             const res = await request(app).get(
                 `/api/spotify/callback?code=auth-code&state=${encodedState}`,
@@ -378,8 +377,8 @@ describe('Spotify Routes', () => {
         })
 
         it('rejects when the query state does not match the cookie state (CSRF)', async () => {
-            const queryState = buildState('test-discord-id')
-            const cookieState = buildState('attacker-discord-id')
+            const queryState = buildState('123456789012345678')
+            const cookieState = buildState('987654321098765432')
 
             const res = await request(app)
                 .get(`/api/spotify/callback?code=auth-code&state=${queryState}`)
@@ -402,7 +401,7 @@ describe('Spotify Routes', () => {
             })
             mockSpotifyLinkService.set.mockResolvedValue(null)
 
-            const encodedState = buildState('test-discord-id')
+            const encodedState = buildState('123456789012345678')
 
             const res = await request(app)
                 .get(`/api/spotify/callback?code=code&state=${encodedState}`)
@@ -413,6 +412,25 @@ describe('Spotify Routes', () => {
     })
 
     describe('GET /api/spotify/connect edge cases', () => {
+        it('refuses a missing or non-string state when unauthenticated', async () => {
+            mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
+            mockAuthState.user = null
+            try {
+                const valid = signLinkState('555555555555555555', 'test-secret')
+                for (const query of ['', `?state=${valid}&state=${valid}`]) {
+                    const res = await request(app).get(
+                        `/api/spotify/connect${query}`,
+                    )
+                    expect(res.status).toBe(302)
+                    expect(res.header.location).toContain(
+                        'spotify_invalid_state',
+                    )
+                }
+            } finally {
+                mockAuthState.user = { id: '123456789012345678' }
+            }
+        })
+
         it('redirects with error when no discord id resolvable', async () => {
             mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
             const app2 = express()
@@ -427,6 +445,29 @@ describe('Spotify Routes', () => {
                 '/api/spotify/connect?state=invalid.state',
             )
             expect(res.status).toBe(302)
+        })
+
+        it('refuses a leaked state once it has expired', async () => {
+            mockSpotifyAuthService.isSpotifyAuthConfigured.mockReturnValue(true)
+            mockAuthState.user = null
+            try {
+                const issuedAt = Math.floor(Date.now() / 1000) - 60 * 60
+                const stale = signLinkState(
+                    '555555555555555555',
+                    'test-secret',
+                    issuedAt,
+                )
+                const res = await request(app).get(
+                    `/api/spotify/connect?state=${stale}`,
+                )
+                expect(res.status).toBe(302)
+                expect(res.header.location).toContain('spotify_invalid_state')
+                expect(res.header.location).not.toContain(
+                    'accounts.spotify.com',
+                )
+            } finally {
+                mockAuthState.user = { id: '123456789012345678' }
+            }
         })
 
         it('redirects to spotify auth when discord_id in query', async () => {
@@ -459,7 +500,7 @@ describe('Spotify Routes', () => {
                 new Error('token exchange error'),
             )
 
-            const encodedState = buildState('test-discord-id')
+            const encodedState = buildState('123456789012345678')
 
             const res = await request(app)
                 .get(

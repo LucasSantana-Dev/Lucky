@@ -65,9 +65,13 @@ jest.mock('@lucky/shared/utils', () => ({
 }))
 
 import { setupRoleGroupsRoutes } from '../../../src/routes/roleGroups'
+import { errorHandler } from '../../../src/middleware/errorHandler'
 
 describe('Role Groups Routes', () => {
     let app: Express
+    // Stands in for the `/role-groups` guard in routes/index.ts, which sets
+    // req.guildContext in production. Defaults to a Manage Roles holder.
+    let guildContext: Record<string, unknown>
     const originalDiscordToken = process.env.DISCORD_TOKEN
 
     beforeEach(() => {
@@ -80,9 +84,20 @@ describe('Role Groups Routes', () => {
         mockUpdateRoleGroup.mockClear()
         mockDetachRoleFromGroup.mockClear()
         mockAddRoleToGroup.mockClear()
+        guildContext = {
+            owner: false,
+            permissions: String(0x10000000),
+            roleIds: [],
+            botPresenceChecked: true,
+        }
         app = express()
         app.use(express.json())
+        app.use((req, _res, next) => {
+            ;(req as any).guildContext = guildContext
+            next()
+        })
         setupRoleGroupsRoutes(app)
+        app.use(errorHandler)
     })
 
     afterAll(() => {
@@ -318,6 +333,17 @@ describe('Role Groups Routes', () => {
     })
 
     describe('POST /api/guilds/:guildId/role-groups/:id/roles', () => {
+        it('requires Manage Roles to add a role to a group', async () => {
+            guildContext = { ...guildContext, permissions: String(0x20) }
+            const res = await request(app)
+                .post(
+                    '/api/guilds/123456789012345678/role-groups/group-1/roles',
+                )
+                .send({ name: 'New role' })
+            expect(res.status).toBe(403)
+            expect(mockAddRoleToGroup).not.toHaveBeenCalled()
+        })
+
         it('returns dry-run plan without mutations', async () => {
             const guildId = '123456789012345678'
             const groupId = 'group-1'

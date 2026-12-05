@@ -35,6 +35,16 @@ jest.mock('@lucky/shared/services', () => ({
     validateGuildAutomationManifest: jest.fn((input: unknown) => input),
 }))
 
+const mockGetFullGuildRoles = jest.fn<(...a: any[]) => Promise<any>>()
+jest.mock('../../../src/services/GuildService', () => ({
+    guildService: {
+        getFullGuildRoles: (...a: any[]) => mockGetFullGuildRoles(...a),
+        hasBotInGuild: jest.fn(async () => true),
+        getBotHighestRolePosition: jest.fn(async () => 10),
+        getGuildMemberContext: jest.fn(async () => null),
+    },
+}))
+
 jest.mock('../../../src/utils/prometheus', () => ({
     guildAutomationUsageTotal: {
         inc: jest.fn(),
@@ -312,6 +322,149 @@ describe('Guild Automation Routes', () => {
         const mockedCounter = guildAutomationUsageTotal as jest.Mocked<
             typeof guildAutomationUsageTotal
         >
-        expect(mockedCounter.inc).toHaveBeenCalledWith({ operation: 'reconcile' })
+        expect(mockedCounter.inc).toHaveBeenCalledWith({
+            operation: 'reconcile',
+        })
+    })
+
+    describe('manifest writes that would change roles or access', () => {
+        const LIVE_ROLE = '333333333333333333'
+        const REQUESTER_ROLE = '555555555555555555'
+        const MANAGE_ROLES = String(0x10000000)
+        const liveRole = (
+            id: string,
+            position: number,
+            permissions: string,
+        ) => ({
+            id,
+            name: `role-${id}`,
+            color: 0,
+            hoist: false,
+            mentionable: false,
+            permissions,
+            position,
+            managed: false,
+        })
+        const asDelegatedManager = (overrides: Record<string, unknown> = {}) =>
+            mockedGuildAccessService.resolveGuildContext.mockResolvedValue({
+                ...MOCK_GUILD_CONTEXT,
+                owner: false,
+                isAdmin: false,
+                canManageRbac: false,
+                roleIds: [REQUESTER_ROLE],
+                // Role data is loaded, so each test reaches the check it names
+                // instead of failing earlier on a member lookup.
+                botPresenceChecked: true,
+                permissions: MANAGE_ROLES,
+                ...overrides,
+            } as any)
+        const putManifest = (body: Record<string, unknown>) =>
+            authed(app)
+                .put(`${AUTOMATION_BASE}/manifest`)
+                .send({ version: 1, guild: { id: GUILD_ID }, ...body })
+
+        beforeEach(() => {
+            mockGetFullGuildRoles.mockResolvedValue([
+                liveRole(LIVE_ROLE, 1, '0'),
+                liveRole(REQUESTER_ROLE, 5, MANAGE_ROLES),
+            ])
+            mockedService.saveManifest.mockResolvedValue({
+                guildId: GUILD_ID,
+                version: 1,
+                updatedAt: new Date(),
+            } as any)
+        })
+
+        test('refuses a role permission the requester does not hold', async () => {
+            asDelegatedManager()
+            await putManifest({
+                roles: {
+                    roles: [{ id: LIVE_ROLE, name: 'x', permissions: '8' }],
+                },
+            })
+                .expect(403)
+                .expect((res) =>
+                    expect(res.body.error).toMatch(
+                        /permissions you do not hold/,
+                    ),
+                )
+            expect(mockedService.saveManifest).not.toHaveBeenCalled()
+        })
+
+        test('refuses a role permission change without Manage Roles', async () => {
+            asDelegatedManager({ permissions: '0' })
+            await putManifest({
+                roles: {
+                    roles: [{ id: LIVE_ROLE, name: 'x', permissions: '1024' }],
+                },
+            })
+                .expect(403)
+                .expect((res) => expect(res.body.error).toMatch(/Manage Roles/))
+            expect(mockedService.saveManifest).not.toHaveBeenCalled()
+        })
+
+        test('refuses renaming or recoloring a role without Manage Roles', async () => {
+            asDelegatedManager({ permissions: '0' })
+            for (const change of [{ name: 'renamed' }, { color: 0xff0000 }]) {
+                await putManifest({
+                    roles: {
+                        roles: [
+                            {
+                                id: LIVE_ROLE,
+                                name: `role-${LIVE_ROLE}`,
+                                ...change,
+                            },
+                        ],
+                    },
+                })
+                    .expect(403)
+                    .expect((res) =>
+                        expect(res.body.error).toMatch(/Manage Roles/),
+                    )
+            }
+            expect(mockedService.saveManifest).not.toHaveBeenCalled()
+        })
+
+        test('refuses creating a new role without Manage Roles', async () => {
+            asDelegatedManager({ permissions: '0' })
+            await putManifest({
+                roles: {
+                    roles: [{ id: '888888888888888888', name: 'new role' }],
+                },
+            }).expect(403)
+            expect(mockedService.saveManifest).not.toHaveBeenCalled()
+        })
+
+        test('saves roles identical to the live server', async () => {
+            asDelegatedManager({ permissions: '0' })
+            await putManifest({
+                roles: {
+                    roles: [
+                        {
+                            id: LIVE_ROLE,
+                            name: `role-${LIVE_ROLE}`,
+                            permissions: '0',
+                        },
+                    ],
+                },
+            }).expect(200)
+            expect(mockedService.saveManifest).toHaveBeenCalled()
+        })
+
+        test('refuses dashboard access grants from a non-administrator', async () => {
+            asDelegatedManager()
+            await putManifest({ commandaccess: { grants: [] } }).expect(403)
+            expect(mockedService.saveManifest).not.toHaveBeenCalled()
+        })
+
+        test('lets an administrator save roles and access grants', async () => {
+            await putManifest({
+                roles: {
+                    roles: [{ id: LIVE_ROLE, name: 'x', permissions: '8' }],
+                },
+                commandaccess: { grants: [] },
+            }).expect(200)
+            expect(mockedService.saveManifest).toHaveBeenCalled()
+        })
     })
 })

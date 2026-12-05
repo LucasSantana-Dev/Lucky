@@ -203,7 +203,13 @@ export function setupModerationRoutes(app: Express): void {
             const guildId = p(req.params.guildId)
             const userId = requireUserId(req)
             const caseId = p(req.params.caseId)
-            const updated = await moderationService.deactivateCase(caseId)
+            const updated = await moderationService.deactivateCase(
+                caseId,
+                guildId,
+            )
+            if (!updated) {
+                throw AppError.notFound('Case not found')
+            }
             await serverLogService.logCaseUpdate(
                 guildId,
                 {
