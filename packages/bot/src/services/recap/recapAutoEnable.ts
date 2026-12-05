@@ -1,6 +1,7 @@
 import type { Guild } from 'discord.js'
 import { recordActivationEvent } from '@lucky/shared/services'
 import { infoLog } from '@lucky/shared/utils'
+import { findOnboardingChannel } from '../../handlers/onboardingChannel'
 import { resolveRecapChannel } from './recapScheduler'
 import { autoEnableRecap } from './recapStore'
 
@@ -29,6 +30,27 @@ export async function maybeAutoEnableRecap(
     let target: Awaited<ReturnType<typeof resolveRecapChannel>>
     try {
         target = await resolveRecapChannel(guild, channelId)
+        // A play from a channel the bot cannot post in (voice chat without
+        // Send Messages, a channel it cannot see) left the guild with no
+        // recap, comeback or playlist offer at all (Wiggler, 5/12). The
+        // channel the welcome uses is the fallback.
+        const playReason = 'reason' in target ? target.reason : null
+        const fallback = playReason ? findOnboardingChannel(guild) : null
+        if (fallback && fallback.id !== channelId) {
+            const fallbackTarget = await resolveRecapChannel(guild, fallback.id)
+            if (!('reason' in fallbackTarget)) {
+                infoLog({
+                    message: 'recap: play channel unusable, using fallback',
+                    data: {
+                        guildId: guild.id,
+                        channelId,
+                        fallbackChannelId: fallback.id,
+                        reason: playReason,
+                    },
+                })
+                target = fallbackTarget
+            }
+        }
     } catch (error) {
         tried.delete(guild.id)
         throw error
