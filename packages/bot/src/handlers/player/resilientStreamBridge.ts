@@ -289,7 +289,7 @@ async function streamValidatedSearchHit(
     const searchStartedAt = Date.now()
     const { candidates, via: searchVia } = await searchYouTubeCandidates(query)
     const searchMs = Date.now() - searchStartedAt
-    const { pick, rejected } = pickYouTubeCandidate(
+    const { ranked, rejected } = pickYouTubeCandidate(
         {
             title: cleanedTitle,
             author: cleanedAuthor,
@@ -298,9 +298,44 @@ async function streamValidatedSearchHit(
         },
         candidates,
     )
-    if (!pick) return { stream: null, rejected }
-    const stream = await streamViaYtDlp(youtubeWatchUrl(pick.id))
-    return { stream, pick, searchMs, searchVia }
+    if (ranked.length === 0) return { stream: null, rejected }
+    const tries = ranked.slice(0, MAX_UNPLAYABLE_PICK_TRIES)
+    for (const [index, pick] of tries.entries()) {
+        try {
+            const stream = await streamViaYtDlp(youtubeWatchUrl(pick.id))
+            return { stream, pick, searchMs, searchVia }
+        } catch (error) {
+            const isLast = index === tries.length - 1
+            if (isLast || isRaceLostError(error) || !isUnplayableVideo(error)) {
+                throw error
+            }
+            warnLog({
+                message:
+                    'Bridge: YouTube search pick is unplayable, trying the next validated hit',
+                data: {
+                    query,
+                    cleanedTitle,
+                    videoId: pick.id,
+                    channel: pick.channel,
+                    error: (error as Error).message,
+                },
+            })
+        }
+    }
+    // Unreachable: the last try returns or throws.
+    return { stream: null, rejected }
+}
+
+// Validated hits tried in a row when the earlier ones cannot be played.
+const MAX_UNPLAYABLE_PICK_TRIES = 3
+// The video itself cannot be played (removed, private, region-locked or
+// age-gated without a login): another upload of the same song usually can
+// (the court of the 7 almonds, 4/12). Blocks and timeouts keep the old flow.
+const UNPLAYABLE_VIDEO_RE =
+    /video is not available|video unavailable|age-restricted|private video|has been removed|blocked it in your country|not made this video available/i
+
+function isUnplayableVideo(error: unknown): boolean {
+    return error instanceof Error && UNPLAYABLE_VIDEO_RE.test(error.message)
 }
 
 // Sentry log attributes drop arrays, so `rejected` never reached the log

@@ -1284,6 +1284,48 @@ describe('Spotify source cache', () => {
         )
     })
 
+    it('plays the next validated hit when the pick is no longer available', async () => {
+        mockSearchYtDlpCandidates.mockResolvedValueOnce([
+            hit({ id: 'gone1' }),
+            hit({ id: 'alive2', channel: 'Some Uploader' }),
+        ])
+        mockStreamViaYtDlp
+            .mockRejectedValueOnce(
+                new Error(
+                    'yt-dlp exited with code 1 - ERROR: [youtube] gone1: This video is not available',
+                ),
+            )
+            .mockResolvedValueOnce(fakeStream)
+
+        const result = await createResilientStream(spotifyTrack())
+
+        expect(result).toBe(fakeStream)
+        expect(mockStreamViaYtDlp).toHaveBeenNthCalledWith(
+            2,
+            'https://www.youtube.com/watch?v=alive2',
+        )
+        expect(mockSetSpotifySource).toHaveBeenCalledWith(
+            spotifyUrl,
+            expect.objectContaining({ id: 'alive2', method: 'ytdlp-search' }),
+            null,
+        )
+    })
+
+    it('does not walk the hit list on a 403, which blocks every video alike', async () => {
+        mockSearchYtDlpCandidates.mockResolvedValueOnce([
+            hit({ id: 'first' }),
+            hit({ id: 'second', channel: 'Some Uploader' }),
+        ])
+        mockStreamViaYtDlp.mockRejectedValueOnce(
+            new Error('HTTP Error 403: Forbidden'),
+        )
+        mockStreamViaSoundCloud.mockResolvedValueOnce(fakeStream)
+
+        await createResilientStream(spotifyTrack())
+
+        expect(mockStreamViaYtDlp).toHaveBeenCalledTimes(1)
+    })
+
     it('caches the SoundCloud match when the search finds no candidate', async () => {
         mockSearchYtDlpCandidates.mockResolvedValueOnce([])
         mockStreamViaSoundCloud.mockResolvedValueOnce(fakeStream)
