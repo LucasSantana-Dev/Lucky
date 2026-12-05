@@ -11,6 +11,12 @@ import {
     REPLAY_COOLDOWN_PLAYS,
     dedupeReplayPool,
 } from './persistentHistoryReplay'
+import { hasArtistKey } from '@lucky/shared/utils/artistKey'
+import { cleanAuthor } from '../../../utils/music/searchQueryCleaner'
+import {
+    normalizeTrackKey,
+    primaryArtistKey,
+} from '../../../utils/music/trackNormalization'
 
 /**
  * Broad, genre-neutral searches in the spirit of the onboarding station
@@ -39,12 +45,26 @@ function isSongLength(track: Track): boolean {
     )
 }
 
+/** Same artist and song checks the scorer applies to every other source. */
+function isUnwanted(
+    track: Track,
+    blockedArtistKeys: Set<string>,
+    implicitDislikeKeys: Set<string>,
+): boolean {
+    return (
+        hasArtistKey(blockedArtistKeys, cleanAuthor(track.author)) ||
+        hasArtistKey(blockedArtistKeys, primaryArtistKey(track.author)) ||
+        implicitDislikeKeys.has(normalizeTrackKey(track.title, track.author))
+    )
+}
+
 /**
  * Last-resort autoplay picks from a station search. Never returns a song
  * that is playing, queued, or among the last `REPLAY_COOLDOWN_PLAYS` plays of
- * the session. `attempt` rotates the starting query so successive empty
- * passes do not search the same thing. On timeout nothing is returned, so a
- * stalled search cannot enqueue into a later pass.
+ * the session, nor one by a blocked artist or one the room already rejected.
+ * `attempt` rotates the starting query so successive empty passes do not
+ * search the same thing. On timeout nothing is returned and no further query
+ * is searched, so a stalled search cannot enqueue into a later pass.
  */
 export async function resolveStationFallback(
     queue: GuildQueue,
@@ -56,6 +76,8 @@ export async function resolveStationFallback(
         requestedBy: User | null
         attempt: number
         spotifyBudget?: SpotifySearchBudget
+        blockedArtistKeys?: Set<string>
+        implicitDislikeKeys?: Set<string>
         timeoutMs?: number
     },
 ): Promise<Track[]> {
@@ -65,6 +87,8 @@ export async function resolveStationFallback(
         requestedBy,
         attempt,
         spotifyBudget,
+        blockedArtistKeys = new Set<string>(),
+        implicitDislikeKeys = new Set<string>(),
         timeoutMs = STATION_FALLBACK_TIMEOUT_MS,
     } = options
     const recentPlays = sessionHistory.slice(0, REPLAY_COOLDOWN_PLAYS)
@@ -72,11 +96,16 @@ export async function resolveStationFallback(
     const excludedKeys = buildExcludedKeys(queue, currentTrack, recentPlays)
     const accept = (track: Track) =>
         isSongLength(track) &&
+        !isUnwanted(track, blockedArtistKeys, implicitDislikeKeys) &&
         !isDuplicateCandidate(track, excludedUrls, excludedKeys)
+    // Set on timeout: the loop below must not start another search after the
+    // caller has moved on.
+    let timedOut = false
 
     const search = async (): Promise<Track[]> => {
         const count = STATION_FALLBACK_QUERIES.length
         for (let i = 0; i < count; i++) {
+            if (timedOut) return []
             const query = STATION_FALLBACK_QUERIES[
                 (Math.abs(attempt) + i) % count
             ] as string
@@ -102,7 +131,10 @@ export async function resolveStationFallback(
         const result = await Promise.race([
             search(),
             new Promise<null>((resolve) => {
-                timer = setTimeout(() => resolve(null), timeoutMs)
+                timer = setTimeout(() => {
+                    timedOut = true
+                    resolve(null)
+                }, timeoutMs)
             }),
         ])
         return result ?? []

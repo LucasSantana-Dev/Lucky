@@ -69,6 +69,8 @@ export interface RecommendationBasis {
     genre?: string
     /** A history replay after every collector came back empty. */
     replay?: boolean
+    /** A station search after every collector and replay came back empty. */
+    station?: boolean
 }
 
 /**

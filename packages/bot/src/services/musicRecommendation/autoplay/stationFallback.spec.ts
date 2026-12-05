@@ -18,6 +18,7 @@ import {
     resolveStationFallback,
 } from './stationFallback'
 import { REPLAY_COOLDOWN_PLAYS } from './persistentHistoryReplay'
+import { normalizeTrackKey } from '../../../utils/music/trackNormalization'
 
 function song(title: string, overrides: Partial<Track> = {}): Track {
     return {
@@ -144,6 +145,52 @@ describe('resolveStationFallback', () => {
         })
 
         expect(picks).toEqual([])
+    })
+
+    it('drops songs by a blocked artist and songs the room rejected', async () => {
+        const blocked = song('Blocked', { author: 'Banned Band' })
+        const disliked = song('Disliked')
+        const fine = song('Fine')
+        searchReturns({
+            [STATION_FALLBACK_QUERIES[0] as string]: [blocked, disliked, fine],
+        })
+
+        const picks = await resolveStationFallback(queueWith(), song('Now'), {
+            sessionHistory: [],
+            limit: 3,
+            requestedBy: null,
+            attempt: 0,
+            blockedArtistKeys: new Set(['bannedband']),
+            implicitDislikeKeys: new Set([
+                normalizeTrackKey(disliked.title, disliked.author),
+            ]),
+        })
+
+        expect(picks.map((t) => t.title)).toEqual(['Fine'])
+    })
+
+    it('starts no further search once the budget ran out', async () => {
+        let finishFirst: (tracks: Track[]) => void = () => undefined
+        searchLastFmQueryMock.mockImplementationOnce(
+            () =>
+                new Promise<Track[]>((resolve) => {
+                    finishFirst = resolve
+                }),
+        )
+        searchLastFmQueryMock.mockResolvedValue([song('Too Late')])
+
+        const picks = await resolveStationFallback(queueWith(), song('Now'), {
+            sessionHistory: [],
+            limit: 2,
+            requestedBy: null,
+            attempt: 0,
+            timeoutMs: 10,
+        })
+        finishFirst([])
+        await new Promise((resolve) => setImmediate(resolve))
+
+        expect(picks).toEqual([])
+        expect(searchLastFmQueryMock).toHaveBeenCalledTimes(1)
     })
 
     it('returns nothing when the search throws', async () => {

@@ -26,6 +26,7 @@ import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { offerSessionResume } from './sessionResume'
 import { collaborativePlaylistService } from '../../services/musicRecommendation/collaborativePlaylist'
 import { getAllHistoryTracks } from '../../utils/music/historyTracks'
+import { getRecentSkipCount } from './autoplayOutcomeTracking'
 
 export const setupVoiceKickDetection = (client: Client): void => {
     client.on('voiceStateUpdate', async (oldState, newState) => {
@@ -196,25 +197,78 @@ export const setupStageSpeaker = (client: CustomClient): void => {
     )
 }
 
+// Delay before the one retry of a failed empty-queue refill, as the
+// playerStart refill does in trackEventHandlers.
+export const EMPTY_QUEUE_REFILL_RETRY_MS = 5_000
+
+/** False once a /stop or /clear asked autoplay to stay quiet. */
+function autoplayMayContinue(guildId: string): boolean {
+    return (
+        !musicWatchdogService.isIntentionalStop(guildId) &&
+        !isReplenishSuppressed(guildId)
+    )
+}
+
+async function restartPlaybackIfIdle(queue: GuildQueue): Promise<void> {
+    const guildId = queue.guild.id
+    // Rechecked here: a /stop or /clear can land while a refill searches.
+    if (queue.node.isPlaying() || !autoplayMayContinue(guildId)) return
+    try {
+        await queue.node.play()
+    } catch (error) {
+        errorLog({
+            message: 'Failed to restart playback after late refill',
+            error,
+            data: { guildId },
+        })
+    }
+}
+
 /**
  * The skip and finish handlers await their history and feedback writes
  * before they refill, so in a skip burst their refill may not have started
  * when the queue ends and there is nothing to wait for. Marking a stop then
  * made those handlers bail out, and the session sat silent until
- * leave-on-end. Refill from the last song instead. Resolves like
- * replenishQueue; true when there was nothing to refill from.
+ * leave-on-end. Refill from the last song instead, then play, or mark the
+ * stop when it found nothing. Nothing else retries this refill, so a failed
+ * one (error or deadline) is retried once here before giving up.
  */
-async function refillFromLastPlayed(queue: GuildQueue): Promise<boolean> {
+async function refillFromLastPlayed(
+    queue: GuildQueue,
+    retryOnFailure = true,
+): Promise<void> {
     const guildId = queue.guild.id
     const lastPlayed = getAllHistoryTracks(queue)[0]
-    if (
-        !lastPlayed ||
-        musicWatchdogService.isIntentionalStop(guildId) ||
-        isReplenishSuppressed(guildId)
-    ) {
-        return true
+    if (!lastPlayed || !autoplayMayContinue(guildId)) {
+        musicWatchdogService.markIntentionalStop(guildId)
+        return
     }
-    return replenishQueue(queue, lastPlayed)
+    const succeeded = await replenishQueue(
+        queue,
+        lastPlayed,
+        () => getRecentSkipCount(guildId),
+        { shouldEnqueue: () => autoplayMayContinue(guildId) },
+    )
+    if (queue.tracks.size > 0) {
+        await restartPlaybackIfIdle(queue)
+        return
+    }
+    if (succeeded) {
+        musicWatchdogService.markIntentionalStop(guildId)
+        return
+    }
+    if (retryOnFailure) {
+        setTimeout(() => {
+            if (!autoplayMayContinue(guildId)) return
+            void refillFromLastPlayed(queue, false)
+        }, EMPTY_QUEUE_REFILL_RETRY_MS)
+        return
+    }
+    errorLog({
+        message:
+            'Empty-queue refill retry failed: autoplay stopped for this guild',
+        data: { guildId },
+    })
 }
 
 export const setupLifecycleHandlers = (player: {
@@ -408,30 +462,14 @@ export const setupLifecycleHandlers = (player: {
             // last track ends. Marking a stop here would block exhaustion
             // recovery and the watchdog, and the late tracks would sit
             // unplayed (#2932). Wait for it first.
-            let refillSucceeded = await waitForReplenish(guildId)
-            if (queue.tracks.size === 0 && refillSucceeded) {
-                refillSucceeded = await refillFromLastPlayed(queue)
+            const inFlightSucceeded = await waitForReplenish(guildId)
+            if (queue.tracks.size > 0) {
+                await restartPlaybackIfIdle(queue)
+            } else if (inFlightSucceeded) {
+                await refillFromLastPlayed(queue)
             }
-            if (queue.tracks.size === 0) {
-                // A failed refill already scheduled its retry; a stop mark
-                // would make that retry bail out.
-                if (refillSucceeded) {
-                    musicWatchdogService.markIntentionalStop(guildId)
-                }
-            } else if (
-                !queue.node.isPlaying() &&
-                !musicWatchdogService.isIntentionalStop(guildId)
-            ) {
-                try {
-                    await queue.node.play()
-                } catch (error) {
-                    errorLog({
-                        message: 'Failed to restart playback after late refill',
-                        error,
-                        data: { guildId },
-                    })
-                }
-            }
+            // else: the playerStart refill failed and scheduled its own retry
+            // (handleQueueReplenishment); a stop mark would make it bail out.
         }
         // else: autoplay would apply but is suppressed/intentional-stop —
         // leave the queue empty without forcing markIntentionalStop; the
