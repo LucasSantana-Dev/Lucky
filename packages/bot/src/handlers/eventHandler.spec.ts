@@ -149,7 +149,9 @@ jest.mock('../functions/music/recapYearMine', () => ({
     handleYearMineButton: jest.fn(),
     handleYearMineShareButton: jest.fn(),
     RECAP_YEAR_MINE_BUTTON_ID: 'recap_year_mine',
-    isYearMineShareId: (id: string) => id.startsWith('recap_year_mine_share'),
+    isYearMineShareId: (id: string) =>
+        id === 'recap_year_mine_share' ||
+        id.startsWith('recap_year_mine_share:'),
 }))
 jest.mock('../functions/music/portraitShareButton', () => ({
     handlePortraitShareButton: (...args: unknown[]) =>
