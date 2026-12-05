@@ -14,6 +14,60 @@ import { metricsService } from './MetricsCache'
 
 const DISCORD_API_BASE_URL = 'https://discord.com/api/v10'
 const BOT_GUILD_CACHE_TTL_MS = 60_000
+// A 429 on /users/@me/guilds asks for well under a second (LUCKY-8Y:
+// 0.56 s right after a deploy, with the panel and the admin page sharing the
+// route bucket and a cold cache). Waiting that out beats failing the page.
+const RATE_LIMIT_RETRIES = 2
+const MAX_RATE_LIMIT_WAIT_MS = 5_000
+
+function retryAfterMs(response: Response, body: string): number | null {
+    let seconds: number | null = null
+    try {
+        const parsed = JSON.parse(body) as { retry_after?: unknown }
+        if (typeof parsed.retry_after === 'number') seconds = parsed.retry_after
+    } catch {
+        // Not JSON: fall back to the header.
+    }
+    if (seconds === null) {
+        const header = Number(response.headers?.get?.('retry-after'))
+        if (Number.isFinite(header) && header >= 0) seconds = header
+    }
+    if (seconds === null || seconds < 0) return null
+    const ms = Math.ceil(seconds * 1000)
+    return ms <= MAX_RATE_LIMIT_WAIT_MS ? ms : null
+}
+
+const defaultSleep = (ms: number): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * fetch() for the bot's REST calls that waits out a short 429 and tries
+ * again. Any other answer, or a 429 asking for a long wait, comes back as
+ * is; for a 429 its body is already read into `body`.
+ */
+export async function fetchWithRateLimitRetry(
+    url: string | URL,
+    init: RequestInit,
+    sleep: (ms: number) => Promise<void> = defaultSleep,
+): Promise<{ response: Response; body?: string }> {
+    for (let attempt = 0; ; attempt++) {
+        const response = await fetch(url, {
+            ...init,
+            signal: AbortSignal.timeout(10_000),
+        })
+        if (response.status !== 429) return { response }
+        const body = await response.text()
+        const waitMs = retryAfterMs(response, body)
+        if (waitMs === null || attempt >= RATE_LIMIT_RETRIES) {
+            return { response, body }
+        }
+        debugLog({
+            message: 'Discord rate-limited the bot guilds fetch; retrying',
+            data: { waitMs, attempt: attempt + 1 },
+        })
+        await sleep(waitMs)
+    }
+}
 // Discord permission bitfield literal representing zero permissions granted
 const NO_PERMISSIONS = '0'
 
@@ -59,18 +113,17 @@ class GuildBotStatusService {
         generation: number,
     ): Promise<Set<string> | null> {
         try {
-            const response = await fetch(
+            const { response, body } = await fetchWithRateLimitRetry(
                 `${DISCORD_API_BASE_URL}/users/@me/guilds`,
                 {
                     headers: {
                         Authorization: `Bot ${token}`,
                     },
-                    signal: AbortSignal.timeout(10_000),
                 },
             )
 
             if (!response.ok) {
-                const responseBody = await response.text()
+                const responseBody = body ?? (await response.text())
                 errorLog({
                     message: 'Failed to fetch bot guilds from Discord API',
                     data: {
@@ -78,7 +131,7 @@ class GuildBotStatusService {
                         responseBody,
                     },
                 })
-                return null
+                return this.staleBotGuildIds(generation)
             }
 
             const payload = (await response.json()) as unknown
@@ -86,7 +139,7 @@ class GuildBotStatusService {
                 errorLog({
                     message: 'Invalid bot guild payload from Discord API',
                 })
-                return null
+                return this.staleBotGuildIds(generation)
             }
 
             const guildIds = new Set<string>()
@@ -121,8 +174,25 @@ class GuildBotStatusService {
                 message: 'Error fetching bot guild ids from Discord API',
                 error,
             })
-            return null
+            return this.staleBotGuildIds(generation)
         }
+    }
+
+    /**
+     * The last good list when a refresh fails, so one bad answer from
+     * Discord does not show every server as "bot not added". Nothing when
+     * the cache was invalidated since, because the old list may be wrong.
+     */
+    private staleBotGuildIds(generation: number): Set<string> | null {
+        const cached = this.botGuildIdsCache
+        if (
+            cached &&
+            generation === this.invalidationGeneration &&
+            cached.invalidationGeneration === generation
+        ) {
+            return cached.guildIds
+        }
+        return null
     }
 
     private async getBotGuildIds(): Promise<Set<string> | null> {
@@ -362,9 +432,8 @@ class GuildBotStatusService {
         url.searchParams.set('with_counts', 'true')
         if (after) url.searchParams.set('after', after)
         try {
-            const response = await fetch(url, {
+            const { response } = await fetchWithRateLimitRetry(url, {
                 headers: { Authorization: `Bot ${token}` },
-                signal: AbortSignal.timeout(10_000),
             })
             if (!response.ok) {
                 errorLog({
