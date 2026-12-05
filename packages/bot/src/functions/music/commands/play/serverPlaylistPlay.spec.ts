@@ -2,6 +2,7 @@ const errorLogMock = jest.fn()
 const getServerPlaylistMock = jest.fn()
 const startServerPlaylistMock = jest.fn()
 const buildMessageMock = jest.fn()
+const resolveGuildQueueMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: (...a: unknown[]) => errorLogMock(...a),
@@ -16,12 +17,20 @@ jest.mock('../../../../services/serverPlaylist/serverPlaylist', () => ({
 jest.mock('../../../../services/serverPlaylist/serverPlaylistOffer', () => ({
     MIN_PLAYLIST_TRACKS: 5,
     buildServerPlaylistMessage: (...a: unknown[]) => buildMessageMock(...a),
+    sendWithCardFallback: (
+        send: (m: unknown) => Promise<unknown>,
+        message: unknown,
+    ) => send(message),
+}))
+jest.mock('../../../../services/musicManagement/queueResolver', () => ({
+    resolveGuildQueue: (...a: unknown[]) => resolveGuildQueueMock(...a),
 }))
 jest.mock('../../serverPlaylistButton', () => ({
     startServerPlaylist: (...a: unknown[]) => startServerPlaylistMock(...a),
 }))
 
 import {
+    CHOICE_LOOKUP_TIMEOUT_MS,
     playServerPlaylistFromCommand,
     resetServerPlaylistChoices,
     SERVER_PLAYLIST_QUERY,
@@ -83,6 +92,29 @@ describe('serverPlaylistChoice', () => {
         expect(getServerPlaylistMock).toHaveBeenCalledTimes(2)
     })
 
+    it('leaves the choice out when the read is slow, and has it next time', async () => {
+        jest.useFakeTimers()
+        let finish: (v: unknown) => void = () => undefined
+        getServerPlaylistMock.mockReturnValue(
+            new Promise((resolve) => {
+                finish = resolve
+            }),
+        )
+        const now = Date.now()
+
+        const first = serverPlaylistChoice('g1', '', t, now)
+        await jest.advanceTimersByTimeAsync(CHOICE_LOOKUP_TIMEOUT_MS)
+        await expect(first).resolves.toEqual([])
+
+        finish(songs(6))
+        await jest.advanceTimersByTimeAsync(0)
+        await expect(
+            serverPlaylistChoice('g1', '', t, now + 1000),
+        ).resolves.toHaveLength(1)
+        expect(getServerPlaylistMock).toHaveBeenCalledTimes(1)
+        jest.useRealTimers()
+    })
+
     it('answers with nothing when the read fails', async () => {
         getServerPlaylistMock.mockRejectedValue(new Error('db'))
 
@@ -113,6 +145,7 @@ describe('playServerPlaylistFromCommand', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
+        resolveGuildQueueMock.mockReturnValue({ queue: null })
         buildMessageMock.mockResolvedValue({
             embeds: ['embed'],
             components: [],
@@ -151,6 +184,39 @@ describe('playServerPlaylistFromCommand', () => {
             files: ['card'],
             allowedMentions: { parse: [] },
         })
+    })
+
+    it('says the songs were queued when music was already playing', async () => {
+        resolveGuildQueueMock.mockReturnValue({ queue: { currentTrack: {} } })
+        startServerPlaylistMock.mockResolvedValue({
+            ok: true,
+            queued: 6,
+            tracks: songs(6),
+        })
+        const interaction = interactionFor()
+
+        await playServerPlaylistFromCommand({} as never, interaction as never)
+
+        expect(interaction.editReply).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: 'music.serverPlaylist.queued {"count":6}',
+            }),
+        )
+    })
+
+    it('reports a failed start', async () => {
+        startServerPlaylistMock.mockResolvedValue({
+            ok: false,
+            reason: 'failed',
+        })
+        const interaction = interactionFor()
+
+        await playServerPlaylistFromCommand({} as never, interaction as never)
+
+        expect(interaction.editReply).toHaveBeenCalledWith({
+            content: 'music.serverPlaylist.failed',
+        })
+        expect(buildMessageMock).not.toHaveBeenCalled()
     })
 
     it('says so when no song was found', async () => {

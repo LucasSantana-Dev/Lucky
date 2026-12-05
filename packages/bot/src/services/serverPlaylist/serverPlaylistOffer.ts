@@ -25,6 +25,7 @@ import { getServerPlaylist, type ServerPlaylistTrack } from './serverPlaylist'
 import {
     renderServerPlaylistCard,
     SERVER_PLAYLIST_FILE_NAME,
+    unescapeMarkdown,
 } from './serverPlaylistCard'
 
 /** Plays the playlist in its ranked order, the one the card lists. */
@@ -108,11 +109,6 @@ async function releaseDailyOffer(guildId: string): Promise<void> {
     if (redisClient.isHealthy()) {
         await redisClient.del(`${REDIS_PREFIX}${guildId}`)
     }
-}
-
-/** /play stores titles with Markdown escaped; undo it before escaping again. */
-function unescapeMarkdown(text: string): string {
-    return text.replace(/\\([\\*_~`|>#[\]()-])/g, '$1')
 }
 
 /**
@@ -217,6 +213,27 @@ export async function buildServerPlaylistMessage(
     }
 }
 
+type PlaylistMessage = Awaited<ReturnType<typeof buildServerPlaylistMessage>>
+
+/**
+ * Sends the message, and again without the card when that fails: a channel
+ * that lets the bot write but not attach files still gets the tracklist.
+ */
+export async function sendWithCardFallback<T>(
+    send: (content: PlaylistMessage) => Promise<T>,
+    message: PlaylistMessage,
+): Promise<T> {
+    try {
+        return await send(message)
+    } catch (error) {
+        if (message.files.length === 0) throw error
+        const embeds = message.embeds.map((embed) =>
+            new EmbedBuilder(embed.toJSON()).setImage(null),
+        )
+        return send({ ...message, embeds, files: [] })
+    }
+}
+
 function botIsIdle(client: Client, guild: Guild): boolean {
     if (guild.members.me?.voice?.channelId) return false
     const { queue } = resolveGuildQueue(client as CustomClient, guild.id)
@@ -304,12 +321,16 @@ export async function offerServerPlaylist(
 
         let message: Message
         try {
-            message = await channel.send({
-                ...(await buildServerPlaylistMessage(guild, tracks, t, {
+            message = await sendWithCardFallback<Message>(
+                (content) =>
+                    channel.send({
+                        ...content,
+                        allowedMentions: { parse: [] },
+                    }),
+                await buildServerPlaylistMessage(guild, tracks, t, {
                     buttons: true,
-                })),
-                allowedMentions: { parse: [] },
-            })
+                }),
+            )
         } catch (error) {
             await releaseDailyOffer(guildId)
             throw error

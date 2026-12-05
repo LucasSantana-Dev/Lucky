@@ -65,8 +65,14 @@ const PLAYLIST = [
 /** One search hit per song, named after it; `missing` titles find nothing. */
 function searchFinds(...missing: string[]) {
     findMixTracksMock.mockImplementation(
-        async (_c: unknown, _i: unknown, songs: { title: string }[]) =>
+        async (
+            _c: unknown,
+            _i: unknown,
+            songs: { title: string }[],
+            max: number,
+        ) =>
             songs
+                .slice(0, max)
                 .filter((song) => !missing.includes(song.title))
                 .map((song) => ({ id: song.title })),
     )
@@ -89,6 +95,13 @@ describe('handleServerPlaylistButton', () => {
         await handleServerPlaylistButton(interaction)
 
         expect(getServerPlaylistMock).toHaveBeenCalledWith('g1')
+        // One search for the first song, playback, then one for the rest.
+        expect(findMixTracksMock.mock.calls.map((c) => c[2].length)).toEqual([
+            1, 2,
+        ])
+        expect(playMixMock.mock.invocationCallOrder[0]).toBeLessThan(
+            findMixTracksMock.mock.invocationCallOrder[1],
+        )
         const [, , , played] = playMixMock.mock.calls[0]
         expect(played).toEqual([{ id: 'A' }])
         expect(addTrackMock.mock.calls.map((c) => c[0].id)).toEqual(['B', 'C'])
@@ -117,17 +130,20 @@ describe('handleServerPlaylistButton', () => {
     })
 
     it('plays the same songs shuffled from the shuffle button', async () => {
+        // random() = 0 moves each last item to the front: A,B,C becomes B,C,A.
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0)
         const { interaction } = interactionFor({
             customId: 'server_playlist:shuffle',
         })
 
         await handleServerPlaylistButton(interaction)
+        random.mockRestore()
 
         const ids = [
             ...playMixMock.mock.calls[0][3],
             ...addTrackMock.mock.calls.map((c) => c[0]),
         ].map((t: { id: string }) => t.id)
-        expect(ids.sort()).toEqual(['A', 'B', 'C'])
+        expect(ids).toEqual(['B', 'C', 'A'])
         expect(telemetryLogMock).toHaveBeenCalledWith(
             'server_playlist',
             expect.objectContaining({ order: 'shuffled' }),

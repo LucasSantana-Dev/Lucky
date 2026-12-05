@@ -11,10 +11,8 @@ jest.mock('../../config/featureFlags', () => ({
 }))
 jest.mock('../recap/recapCovers', () => ({
     fetchCovers: (...a: unknown[]) => fetchCoversMock(...a),
-    sanitizeCardText: (text: string, max = 200) =>
-        Array.from(text.replace(/[\u200B-\u200F\u202A-\u202E]/g, ''))
-            .slice(0, max)
-            .join(''),
+    sanitizeCardText: jest.requireActual('../recap/recapCovers')
+        .sanitizeCardText,
 }))
 jest.mock('../recap/recapRenderClient', () => ({
     requestRecapCard: (...a: unknown[]) => requestRecapCardMock(...a),
@@ -87,6 +85,17 @@ describe('server playlist card', () => {
             ],
             tracksLabel: 'music.serverPlaylist.cardTracks',
         })
+    })
+
+    it('shows stored titles without their Markdown escapes', async () => {
+        const payload = await buildServerPlaylistCardPayload(
+            GUILD,
+            [{ ...song(0, 3, 0), title: 'Song \\(Live\\)' }],
+            t,
+            NOW,
+        )
+
+        expect(payload.topTracks[0].title).toBe('Song (Live)')
     })
 
     it('leaves out a number that is zero', async () => {

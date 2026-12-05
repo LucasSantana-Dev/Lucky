@@ -43,6 +43,8 @@ jest.mock('../recap/recapCovers', () => ({
 }))
 jest.mock('./serverPlaylistCard', () => ({
     SERVER_PLAYLIST_FILE_NAME: 'server-playlist.jpg',
+    unescapeMarkdown: (text: string) =>
+        text.replace(/\\([\\*_~`|>#[\]()-])/g, '$1'),
     renderServerPlaylistCard: (...a: unknown[]) => renderCardMock(...a),
 }))
 jest.mock('../musicManagement/queueResolver', () => ({
@@ -57,6 +59,7 @@ import {
     SERVER_PLAYLIST_SHUFFLE_BUTTON_ID,
     buildServerPlaylistEmbed,
     buildServerPlaylistMessage,
+    sendWithCardFallback,
     claimDailyOffer,
     handleServerPlaylistVoiceJoin,
     offerServerPlaylist,
@@ -146,6 +149,36 @@ describe('server playlist offer', () => {
                 kind: 'offered',
                 tracks: '8',
             })
+        })
+
+        it('attaches the rendered card to the offer', async () => {
+            renderCardMock.mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff]))
+            const { guild, send } = setup()
+
+            await offerServerPlaylist({} as never, guild, 'u1', NOW)
+
+            const payload = send.mock.calls[0][0]
+            expect(payload.files.map((f: { name: string }) => f.name)).toEqual([
+                'server-playlist.jpg',
+            ])
+            expect(payload.embeds[0].data.image.url).toBe(
+                'attachment://server-playlist.jpg',
+            )
+        })
+
+        it('posts the text list when the channel refuses the card', async () => {
+            renderCardMock.mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff]))
+            const { guild, send } = setup()
+            send.mockRejectedValueOnce(new Error('Missing Permissions'))
+
+            await expect(
+                offerServerPlaylist({} as never, guild, 'u1', NOW),
+            ).resolves.toBe('sent')
+
+            const retry = send.mock.calls[1][0]
+            expect(retry.files).toEqual([])
+            expect(retry.embeds[0].toJSON().image).toBeUndefined()
+            expect(retry.components).toHaveLength(1)
         })
 
         it('removes the button of an unclicked offer after the ttl', async () => {
@@ -379,7 +412,7 @@ describe('server playlist offer', () => {
             expect(embed.data.image).toBeUndefined()
         })
 
-        it('names the server and points the image at the card', () => {
+        it('names the guild and points the image at the card', () => {
             const embed = buildServerPlaylistEmbed(
                 tracks(5),
                 t,
@@ -430,6 +463,21 @@ describe('server playlist offer', () => {
             expect(message.files).toEqual([])
             expect(message.components).toHaveLength(1)
             expect(message.embeds[0].data.image).toBeUndefined()
+        })
+    })
+
+    describe('sendWithCardFallback', () => {
+        it('does not retry a message that had no card', async () => {
+            const send = jest.fn().mockRejectedValue(new Error('gone'))
+
+            await expect(
+                sendWithCardFallback(send, {
+                    embeds: [],
+                    components: [],
+                    files: [],
+                }),
+            ).rejects.toThrow('gone')
+            expect(send).toHaveBeenCalledTimes(1)
         })
     })
 })

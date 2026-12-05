@@ -1,5 +1,5 @@
 const prisma = {
-    trackHistory: { groupBy: jest.fn(), findMany: jest.fn() },
+    trackHistory: { groupBy: jest.fn(), findFirst: jest.fn() },
     userTrackFeedback: { groupBy: jest.fn() },
 }
 
@@ -61,7 +61,7 @@ describe('getServerPlaylist', () => {
         jest.clearAllMocks()
         history([])
         prisma.userTrackFeedback.groupBy.mockResolvedValue([])
-        prisma.trackHistory.findMany.mockResolvedValue([])
+        prisma.trackHistory.findFirst.mockResolvedValue(null)
     })
 
     it('reads the last 30 days of history and only live likes of the guild', async () => {
@@ -153,25 +153,27 @@ describe('getServerPlaylist', () => {
 
     it('attaches the latest artwork of each song from the same window', async () => {
         history([group('Song', 'Artist', 3), group('Other', 'Band', 2)])
-        prisma.trackHistory.findMany.mockResolvedValue([
-            { title: 'Song', author: 'Artist', thumbnail: 'https://new.jpg' },
-            { title: 'Song', author: 'Artist', thumbnail: 'https://old.jpg' },
-        ])
+        prisma.trackHistory.findFirst.mockImplementation(
+            async (args: { where: { title: string } }) =>
+                args.where.title === 'Song'
+                    ? { thumbnail: 'https://new.jpg' }
+                    : null,
+        )
 
         const playlist = await getServerPlaylist('g1', NOW)
 
         const since = new Date(NOW.getTime() - SERVER_PLAYLIST_WINDOW_MS)
-        expect(prisma.trackHistory.findMany).toHaveBeenCalledWith(
-            expect.objectContaining({
-                where: {
-                    guildId: 'g1',
-                    playedAt: { gte: since },
-                    thumbnail: { not: null },
-                    title: { in: ['Song', 'Other'] },
-                },
-                orderBy: { playedAt: 'desc' },
-            }),
-        )
+        expect(prisma.trackHistory.findFirst).toHaveBeenCalledWith({
+            where: {
+                guildId: 'g1',
+                playedAt: { gte: since },
+                thumbnail: { not: null },
+                title: 'Song',
+                author: 'Artist',
+            },
+            select: { thumbnail: true },
+            orderBy: { playedAt: 'desc' },
+        })
         expect(playlist.map((t) => [t.title, t.thumbnail])).toEqual([
             ['Song', 'https://new.jpg'],
             ['Other', null],
@@ -180,7 +182,7 @@ describe('getServerPlaylist', () => {
 
     it('keeps the playlist when the artwork read fails', async () => {
         history([group('Song', 'Artist', 3)])
-        prisma.trackHistory.findMany.mockRejectedValue(new Error('db down'))
+        prisma.trackHistory.findFirst.mockRejectedValue(new Error('db down'))
 
         const playlist = await getServerPlaylist('g1', NOW)
 

@@ -53,8 +53,8 @@ pub struct RecapPayload {
     #[serde(default)]
     pub sound: Option<SoundCard>,
     /// Optional playlist card: when set (and `hero` and `sound` are not), the
-    /// card is the server playlist's cover: a 2x2 mosaic of the first four
-    /// covers, the server's name, a few numbers and the numbered tracklist.
+    /// card is the guild playlist's cover: a 2x2 mosaic of the first four
+    /// covers, the guild's name, a few numbers and the numbered tracklist.
     /// The tracks are `topTracks`, `plays` being how many times each was asked
     /// for and `likes` its 👍.
     #[serde(default)]
@@ -65,7 +65,7 @@ pub struct RecapPayload {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PlaylistCard {
-    /// The server's name.
+    /// The guild's name.
     pub name: String,
     /// Small label over the name, such as "THE SERVER'S FAVORITES".
     pub kicker: String,
@@ -798,8 +798,8 @@ fn build_sound_svg(r: &RecapPayload, c: &SoundCard) -> (String, usize) {
 /// Most tracks the playlist card lists.
 pub const PLAYLIST_TRACKS: usize = 10;
 
-/// The server playlist's cover: a framed 2x2 mosaic of the first four
-/// covers beside the server's name and numbers, then the numbered
+/// The guild playlist's cover: a framed 2x2 mosaic of the first four
+/// covers beside the guild's name and numbers, then the numbered
 /// tracklist with how many times each song was asked for and its 👍.
 fn build_playlist_svg(r: &RecapPayload, c: &PlaylistCard) -> (String, usize) {
     let mut dropped = 0;

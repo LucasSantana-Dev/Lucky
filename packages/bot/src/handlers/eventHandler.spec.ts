@@ -791,6 +791,26 @@ describe('eventHandler', () => {
             expect(respondMock).toHaveBeenCalledWith([playlist, track])
         })
 
+        it('leaves the server playlist out when a provider is picked', async () => {
+            suggestTracksMock.mockResolvedValue([])
+            const respondMock = jest.fn()
+
+            await dispatchAutocomplete(
+                createAutocompleteInteraction({
+                    commandName: 'play',
+                    subcommand: null,
+                    focusedName: 'query',
+                    focusedValue: '',
+                    // The mock answers every getString with this value.
+                    artist: 'youtube',
+                    respondMock,
+                }),
+            )
+
+            expect(serverPlaylistChoiceMock).not.toHaveBeenCalled()
+            expect(respondMock).toHaveBeenCalledWith([])
+        })
+
         it('suggests Spotify albums for the /album query option', async () => {
             searchSpotifyAlbumsMock.mockResolvedValue([
                 {

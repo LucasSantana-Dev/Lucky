@@ -488,7 +488,8 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
         ) {
             // /play also offers the server playlist, first, as a way to start.
             const [playlist, tracks] = await Promise.all([
-                command === 'play'
+                // A YouTube or SoundCloud provider pick means a search there.
+                command === 'play' && !interaction.options.getString('provider')
                     ? translatorForInteraction(interaction).then((t) =>
                           serverPlaylistChoice(
                               interaction.guildId as string,

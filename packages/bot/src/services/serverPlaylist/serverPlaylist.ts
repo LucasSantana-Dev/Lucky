@@ -11,8 +11,6 @@ export const MIN_TRACK_SCORE = 2
 export const SERVER_PLAYLIST_SIZE = 10
 /** History rows read per guild, grouped by song. Bounds the query. */
 const HISTORY_GROUPS = 500
-/** Rows read per song to find its artwork: replays share a title. */
-const THUMBNAIL_ROWS_PER_TRACK = 5
 
 export type ServerPlaylistTrack = {
     title: string
@@ -97,7 +95,7 @@ export async function getServerPlaylist(
 }
 
 /**
- * The latest artwork of each ranked song, read in one bounded query. A failed
+ * The latest artwork of each ranked song, one indexed read per song. A failed
  * read leaves the songs without art: the card falls back to plain tiles.
  */
 async function withThumbnails(
@@ -107,26 +105,27 @@ async function withThumbnails(
 ): Promise<ServerPlaylistTrack[]> {
     if (tracks.length === 0) return tracks
     try {
-        const rows = await getPrismaClient().trackHistory.findMany({
-            where: {
-                guildId,
-                playedAt: { gte: since },
-                thumbnail: { not: null },
-                title: { in: [...new Set(tracks.map((t) => t.title))] },
-            },
-            select: { title: true, author: true, thumbnail: true },
-            orderBy: { playedAt: 'desc' },
-            take: tracks.length * THUMBNAIL_ROWS_PER_TRACK,
-        })
-        const art = new Map<string, string>()
-        for (const row of rows) {
-            const key = normalizeTrackKey(row.title, row.author)
-            if (row.thumbnail && !art.has(key)) art.set(key, row.thumbnail)
-        }
-        return tracks.map((track) => ({
+        // One latest row per song: a song replayed all month cannot use up
+        // the rows of the others.
+        const db = getPrismaClient()
+        const rows = await Promise.all(
+            tracks.map((track) =>
+                db.trackHistory.findFirst({
+                    where: {
+                        guildId,
+                        playedAt: { gte: since },
+                        thumbnail: { not: null },
+                        title: track.title,
+                        author: track.author,
+                    },
+                    select: { thumbnail: true },
+                    orderBy: { playedAt: 'desc' },
+                }),
+            ),
+        )
+        return tracks.map((track, i) => ({
             ...track,
-            thumbnail:
-                art.get(normalizeTrackKey(track.title, track.author)) ?? null,
+            thumbnail: rows[i]?.thumbnail ?? null,
         }))
     } catch {
         return tracks

@@ -10,6 +10,11 @@ import {
 } from './serverPlaylist'
 
 export const SERVER_PLAYLIST_FILE_NAME = 'server-playlist.jpg'
+
+/** /play stores titles with Markdown escaped; undo it before showing them. */
+export function unescapeMarkdown(text: string): string {
+    return text.replace(/\\([\\*_~`|>#[\]()-])/g, '$1')
+}
 /** Only the first four covers are drawn (the 2x2 mosaic). */
 const MOSAIC_COVERS = 4
 
@@ -74,8 +79,8 @@ export async function buildServerPlaylistCardPayload(
         heading: t('music.serverPlaylist.cardHeading'),
         topTracks: tracks.map((track, i) => {
             const entry: RecapCardTrack & { likes: number } = {
-                title: sanitizeCardText(track.title),
-                author: sanitizeCardText(track.author),
+                title: sanitizeCardText(unescapeMarkdown(track.title)),
+                author: sanitizeCardText(unescapeMarkdown(track.author)),
                 plays: track.requests,
                 likes: track.likes,
             }
