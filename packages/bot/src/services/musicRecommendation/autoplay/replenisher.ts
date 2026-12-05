@@ -79,6 +79,7 @@ import {
 } from './persistentHistoryReplay'
 import { spotifyTasteOfMembers } from '../../../spotify/spotifyListeningTaste'
 import { artistRoomInWindow } from './artistShare'
+import { resolveStationFallback } from './stationFallback'
 
 // Autoplay backfill target. Reduced from 8→2 to prevent over-queueing: when
 // too many songs are queued ahead, most get evicted before playerStart without
@@ -1542,6 +1543,26 @@ export async function enqueueAndFinalize(
                 preferRequested(sessionPool, isAutoplayPick),
             ).slice(0, HISTORY_REPLAY_LIMIT)
             replaySource = 'session-recent'
+        }
+        // No history at all (a new guild's first track had no Last.fm or
+        // Deezer match): search a station instead of letting the queue end.
+        if (historyReplay.length === 0 && currentTrack) {
+            historyReplay = await resolveStationFallback(queue, currentTrack, {
+                sessionHistory,
+                limit: HISTORY_REPLAY_LIMIT,
+                requestedBy,
+                attempt: replenishCount,
+                spotifyBudget: spotifySearchBudgetFor(autoplayContext),
+            })
+            replaySource = 'station'
+            if (replayHistory.isCancelled?.()) {
+                debugLog({
+                    message:
+                        'Autoplay: refill passed its deadline, not enqueueing station picks',
+                    data: { guildId },
+                })
+                return
+            }
         }
         if (historyReplay.length > 0) {
             // Same path as selected candidates: autoplay marking, buffer

@@ -698,6 +698,66 @@ describe('setupLifecycleHandlers', () => {
             expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
         })
 
+        // Skip burst: the skip handler's refill had not started when the
+        // queue ended, so there was nothing to wait for and the stop mark
+        // made that handler bail out. The session went silent.
+        it('refills from the last song when no refill was in flight, then plays', async () => {
+            const tracks = { size: 0 }
+            const lastPlayed = { id: 'last', title: 'Last' }
+            replenishQueueMock.mockImplementationOnce(async () => {
+                tracks.size = 2
+                return true
+            })
+            const play = jest.fn()
+            const queue = {
+                guild: { id: 'guild-burst', name: 'Guild Burst' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks,
+                history: { tracks: { toArray: () => [lastPlayed] } },
+                node: { isPlaying: () => false, play },
+            } as unknown as GuildQueue
+
+            await emptyQueueHandler()(queue)
+
+            expect(replenishQueueMock).toHaveBeenCalledWith(queue, lastPlayed)
+            expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
+            expect(play).toHaveBeenCalled()
+        })
+
+        it('marks intentional stop when its own refill also found nothing', async () => {
+            replenishQueueMock.mockResolvedValueOnce(true)
+            const queue = {
+                guild: { id: 'guild-dry', name: 'Guild Dry' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks: { size: 0 },
+                history: { tracks: { toArray: () => [{ id: 'last' }] } },
+            } as unknown as GuildQueue
+
+            await emptyQueueHandler()(queue)
+
+            expect(replenishQueueMock).toHaveBeenCalledTimes(1)
+            expect(watchdogMarkIntentionalStopMock).toHaveBeenCalledWith(
+                'guild-dry',
+            )
+        })
+
+        it('does not refill after a stop or clear', async () => {
+            watchdogIsIntentionalStopMock.mockReturnValue(true)
+            const queue = {
+                guild: { id: 'guild-stopped-3', name: 'Guild Stopped' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks: { size: 0 },
+                history: { tracks: { toArray: () => [{ id: 'last' }] } },
+            } as unknown as GuildQueue
+
+            await emptyQueueHandler()(queue)
+
+            expect(replenishQueueMock).not.toHaveBeenCalled()
+        })
+
         it('marks intentional stop when the refill added nothing', async () => {
             const queue = {
                 guild: { id: 'guild-8', name: 'Guild 8' },

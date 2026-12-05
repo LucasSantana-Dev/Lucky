@@ -104,6 +104,7 @@ jest.mock('./artistTagCache', () => ({
 
 jest.mock('./lastFmSeeder', () => ({
     collectLastFmCandidates: jest.fn(),
+    searchLastFmQuery: jest.fn(),
     spotifySearchBudgetFor: (ctx: { spotifySearchBudget?: unknown }) =>
         (ctx.spotifySearchBudget ??= { remaining: 5 }),
 }))
@@ -224,6 +225,9 @@ describe('replenishQueue', () => {
             collectSeedSimilarCandidates,
         } = require('./seedSimilarityCollector')
         collectSeedSimilarCandidates.mockResolvedValue(undefined)
+
+        const { searchLastFmQuery } = require('./lastFmSeeder')
+        searchLastFmQuery.mockResolvedValue([])
     })
 
     it('should be exported and callable', async () => {
@@ -605,6 +609,35 @@ describe('replenishQueue', () => {
             autoplayHistoryReplayTracksTotal,
         } = require('../../../utils/monitoring/prometheus')
         expect(autoplayHistoryReplayTracksTotal.inc).not.toHaveBeenCalled()
+    })
+
+    // Prod 2026-12-02: a new guild's first track had no Last.fm or Deezer
+    // match and no history to replay, so the queue ended seconds later.
+    it('enqueues station picks when every source and every replay is empty', async () => {
+        const { warnLog } = require('@lucky/shared/utils')
+        const { searchLastFmQuery } = require('./lastFmSeeder')
+        mockProductionExclusions([])
+        const stationSong = createTrack({
+            id: 'st1',
+            url: 'https://soundcloud.com/a/station-song',
+            title: 'Station Song',
+            author: 'Station Artist',
+        })
+        searchLastFmQuery.mockResolvedValue([stationSong])
+        const queue = createGuildQueue()
+
+        await replenishQueue(queue)
+
+        expect(searchLastFmQuery).toHaveBeenCalled()
+        expect(queue.addTrack).toHaveBeenCalledWith(stationSong)
+        const replayCall = warnLog.mock.calls.find(
+            ([arg]: [{ message: string }]) =>
+                arg.message ===
+                'Autoplay: replaying history tracks, all collectors empty',
+        )
+        expect(replayCall[0].data).toEqual(
+            expect.objectContaining({ source: 'station' }),
+        )
     })
 
     it('should serialize concurrent calls with locks', async () => {

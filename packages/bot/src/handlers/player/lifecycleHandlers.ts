@@ -25,6 +25,7 @@ import { sessionRestoreTotal } from '../../utils/monitoring/prometheus'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { offerSessionResume } from './sessionResume'
 import { collaborativePlaylistService } from '../../services/musicRecommendation/collaborativePlaylist'
+import { getAllHistoryTracks } from '../../utils/music/historyTracks'
 
 export const setupVoiceKickDetection = (client: Client): void => {
     client.on('voiceStateUpdate', async (oldState, newState) => {
@@ -193,6 +194,27 @@ export const setupStageSpeaker = (client: CustomClient): void => {
             await notifyStageOutcome(queue, outcome)
         },
     )
+}
+
+/**
+ * The skip and finish handlers await their history and feedback writes
+ * before they refill, so in a skip burst their refill may not have started
+ * when the queue ends and there is nothing to wait for. Marking a stop then
+ * made those handlers bail out, and the session sat silent until
+ * leave-on-end. Refill from the last song instead. Resolves like
+ * replenishQueue; true when there was nothing to refill from.
+ */
+async function refillFromLastPlayed(queue: GuildQueue): Promise<boolean> {
+    const guildId = queue.guild.id
+    const lastPlayed = getAllHistoryTracks(queue)[0]
+    if (
+        !lastPlayed ||
+        musicWatchdogService.isIntentionalStop(guildId) ||
+        isReplenishSuppressed(guildId)
+    ) {
+        return true
+    }
+    return replenishQueue(queue, lastPlayed)
 }
 
 export const setupLifecycleHandlers = (player: {
@@ -386,7 +408,10 @@ export const setupLifecycleHandlers = (player: {
             // last track ends. Marking a stop here would block exhaustion
             // recovery and the watchdog, and the late tracks would sit
             // unplayed (#2932). Wait for it first.
-            const refillSucceeded = await waitForReplenish(guildId)
+            let refillSucceeded = await waitForReplenish(guildId)
+            if (queue.tracks.size === 0 && refillSucceeded) {
+                refillSucceeded = await refillFromLastPlayed(queue)
+            }
             if (queue.tracks.size === 0) {
                 // A failed refill already scheduled its retry; a stop mark
                 // would make that retry bail out.
