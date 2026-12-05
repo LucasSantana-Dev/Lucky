@@ -56,6 +56,8 @@ type EndArm = { armedAt: number; cooldownMs: number }
 
 const endArms = new Map<string, EndArm>()
 const lastNoticeAt = new Map<string, number>()
+/** Guilds with a send in progress: two leave events at once post one line. */
+const inFlight = new Set<string>()
 let suppressed = false
 
 function noticeChannel(queue: LeaveNoticeQueue): NoticeChannel | null {
@@ -134,9 +136,10 @@ export async function postLeaveNotice(
     disarmEndLeaveNotice(guildId)
     if (suppressed || isRestartRequested()) return false
     pruneExpiredCooldowns(now)
-    if (inCooldown(guildId, now)) return false
+    if (inCooldown(guildId, now) || inFlight.has(guildId)) return false
     const channel = noticeChannel(queue)
     if (!channel) return false
+    inFlight.add(guildId)
     try {
         const t = await translatorForInteraction({
             guildId,
@@ -160,6 +163,8 @@ export async function postLeaveNotice(
             data: { guildId, reason, error: String(error) },
         })
         return false
+    } finally {
+        inFlight.delete(guildId)
     }
 }
 
@@ -177,5 +182,6 @@ export function cooldownCountForTests(): number {
 export function resetLeaveNoticesForTests(): void {
     endArms.clear()
     lastNoticeAt.clear()
+    inFlight.clear()
     suppressed = false
 }

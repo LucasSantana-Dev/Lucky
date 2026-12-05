@@ -96,6 +96,34 @@ describe('leaveNotice', () => {
             expect(send).toHaveBeenCalledTimes(2)
         })
 
+        it('posts one line when two leave events race for the same guild', async () => {
+            const { queue, send } = makeQueue()
+
+            const results = await Promise.all([
+                postLeaveNotice(queue, 'empty', 1_000),
+                postLeaveNotice(queue, 'end', 1_000),
+            ])
+
+            expect(send).toHaveBeenCalledTimes(1)
+            expect(results.filter(Boolean)).toHaveLength(1)
+        })
+
+        it('frees the guild for the next leave after a racing send fails', async () => {
+            const { queue, send } = makeQueue()
+            send.mockRejectedValueOnce(new Error('Missing Access'))
+
+            await Promise.all([
+                postLeaveNotice(queue, 'empty', 1_000),
+                postLeaveNotice(queue, 'empty', 1_000),
+            ])
+            expect(send).toHaveBeenCalledTimes(1)
+
+            await expect(postLeaveNotice(queue, 'empty', 2_000)).resolves.toBe(
+                true,
+            )
+            expect(send).toHaveBeenCalledTimes(2)
+        })
+
         it('keeps the cooldown per guild', async () => {
             const a = makeQueue('g-a')
             const b = makeQueue('g-b')
