@@ -54,6 +54,8 @@ type StationGenre = {
     id: string
     query: string
     emoji: string
+    // Well-known songs to start with; one is picked per click.
+    seeds?: readonly { title: string; artist: string }[]
 }
 
 // SoundCloud search queries. Deliberately never routed through
@@ -63,8 +65,36 @@ const STATION_GENRES: readonly StationGenre[] = [
     { id: 'gaming', query: 'gaming music mix', emoji: '🎮' },
     { id: 'pop', query: 'pop hits mix', emoji: '🎤' },
     { id: 'brMix', query: 'as mais tocadas no brasil hits mix', emoji: '🇧🇷' },
-    { id: 'play', query: 'popular music hits mix', emoji: '▶️' },
+    {
+        id: 'play',
+        query: 'popular music hits mix',
+        emoji: '▶️',
+        seeds: [
+            { title: 'Blinding Lights', artist: 'The Weeknd' },
+            { title: 'Levitating', artist: 'Dua Lipa' },
+            { title: 'Shape of You', artist: 'Ed Sheeran' },
+            { title: 'Flowers', artist: 'Miley Cyrus' },
+            { title: 'As It Was', artist: 'Harry Styles' },
+            { title: 'Uptown Funk', artist: 'Mark Ronson' },
+            { title: 'Bad Guy', artist: 'Billie Eilish' },
+            { title: 'Starboy', artist: 'The Weeknd' },
+        ],
+    },
 ]
+
+// The "hits mix" query's first song-length hit was a random upload ("Hello!
+// (Miami 2023, Hits...)"): 5 of 22 new guilds stopped or replaced it within a
+// minute and one left 31 s later (5/12). The first song a server hears is a
+// hit everyone knows instead, and autoplay takes it from there.
+export function pickStationQuery(
+    genre: Pick<StationGenre, 'query' | 'seeds'>,
+    random: () => number = Math.random,
+): { query: string; artist?: string } {
+    const seeds = genre.seeds ?? []
+    if (seeds.length === 0) return { query: genre.query }
+    const seed = seeds[Math.floor(random() * seeds.length) % seeds.length]
+    return { query: `${seed.title} ${seed.artist}`, artist: seed.artist }
+}
 
 // Most station queries end in "mix", and SoundCloud's top hit for those is
 // often an hour-long DJ compilation. Prod 2026-11-22: a new guild's first
@@ -76,15 +106,29 @@ const SEED_MAX_MS = 8 * 60_000
 // A stalled search must not outlive the 30 s station lock.
 const SEED_SEARCH_TIMEOUT_MS = 5_000
 
-/** First result that looks like a single song, or null to keep the query. */
-export function pickStationSeed(tracks: readonly Track[]): Track | null {
-    return (
-        tracks.find(
-            (track) =>
-                track.durationMS >= SEED_MIN_MS &&
-                track.durationMS <= SEED_MAX_MS,
-        ) ?? null
+const compactName = (value: string) =>
+    value.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, '')
+
+/**
+ * First result that looks like a single song, or null to keep the query.
+ * With an artist, an upload by that artist wins over a cover or a fan upload
+ * listed above it.
+ */
+export function pickStationSeed(
+    tracks: readonly Track[],
+    artist?: string,
+): Track | null {
+    const songs = tracks.filter(
+        (track) =>
+            track.durationMS >= SEED_MIN_MS && track.durationMS <= SEED_MAX_MS,
     )
+    const wanted = artist ? compactName(artist) : ''
+    const byArtist = wanted
+        ? songs.find((track) =>
+              compactName(track.author ?? '').includes(wanted),
+          )
+        : undefined
+    return byArtist ?? songs[0] ?? null
 }
 
 type GuildLike = {
@@ -257,10 +301,16 @@ export async function handleOnboardingStationButton(
         const hadQueueBeforePlay = Boolean(
             resolveGuildQueue(client, guildId).queue,
         )
-        const seed = await findStationSeed(client, genre.query, interaction)
+        const station = pickStationQuery(genre)
+        const seed = await findStationSeed(
+            client,
+            station.query,
+            interaction,
+            station.artist,
+        )
         const result = await client.player.play(
             voiceChannel,
-            seed ?? genre.query,
+            seed ?? station.query,
             {
                 searchEngine: QueryType.SOUNDCLOUD_SEARCH,
                 blockExtractors: SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS,
@@ -358,6 +408,7 @@ async function findStationSeed(
     client: CustomClient,
     query: string,
     interaction: ButtonInteraction,
+    artist?: string,
 ): Promise<Track | null> {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
@@ -372,7 +423,7 @@ async function findStationSeed(
             }),
             timeout,
         ])
-        return result ? pickStationSeed(result.tracks) : null
+        return result ? pickStationSeed(result.tracks, artist) : null
     } catch (error) {
         warnLog({
             message: 'Onboarding station seed search failed, using the query',

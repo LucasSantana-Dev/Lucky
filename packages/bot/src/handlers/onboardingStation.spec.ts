@@ -111,6 +111,7 @@ import {
     handleOnboardingStationButton,
     ONBOARDING_STATION_BUTTON_PREFIX,
     pickStationSeed,
+    pickStationQuery,
 } from './onboardingStation'
 
 type MockVoiceChannel = {
@@ -468,6 +469,58 @@ describe('pickStationSeed', () => {
     it('returns null when nothing looks like a song', () => {
         expect(pickStationSeed([track('Mix', 3_600_000)])).toBeNull()
         expect(pickStationSeed([])).toBeNull()
+    })
+
+    it('prefers the upload by the seed artist over a cover listed first', () => {
+        const picked = pickStationSeed(
+            [
+                {
+                    title: 'Blinding Lights (cover)',
+                    durationMS: 200_000,
+                    author: 'Some Fan',
+                },
+                {
+                    title: 'Blinding Lights',
+                    durationMS: 200_000,
+                    author: 'TheWeeknd',
+                },
+            ] as never,
+            'The Weeknd',
+        )
+        expect(picked).toEqual(expect.objectContaining({ author: 'TheWeeknd' }))
+    })
+
+    it('keeps the first song when no upload is by the artist', () => {
+        const picked = pickStationSeed(
+            [
+                { title: 'Song', durationMS: 200_000, author: 'Someone' },
+            ] as never,
+            'The Weeknd',
+        )
+        expect(picked).toEqual(expect.objectContaining({ author: 'Someone' }))
+    })
+})
+
+describe('pickStationQuery', () => {
+    it('keeps the genre query when the genre has no seed songs', () => {
+        expect(pickStationQuery({ query: 'lofi hip hop' })).toEqual({
+            query: 'lofi hip hop',
+        })
+    })
+
+    it('starts with a known song and its artist', () => {
+        const seeds = [
+            { title: 'Blinding Lights', artist: 'The Weeknd' },
+            { title: 'Levitating', artist: 'Dua Lipa' },
+        ]
+        expect(pickStationQuery({ query: 'q', seeds }, () => 0.99)).toEqual({
+            query: 'Levitating Dua Lipa',
+            artist: 'Dua Lipa',
+        })
+        expect(pickStationQuery({ query: 'q', seeds }, () => 0)).toEqual({
+            query: 'Blinding Lights The Weeknd',
+            artist: 'The Weeknd',
+        })
     })
 })
 
