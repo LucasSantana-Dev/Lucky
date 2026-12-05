@@ -1273,7 +1273,7 @@ describe('streamViaSoundCloud', () => {
                 titleScore: 0.5,
                 durationDeltaSec: 1,
                 artistMatch: false,
-                reupload: true,
+                // Another song: not a re-upload that re-uploads could let in.
             },
         ])
     })

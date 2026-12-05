@@ -77,6 +77,7 @@ const ALTERED_VERSION_TERMS: readonly string[] = [
     'tiktok',
     'tribute',
     'type beat',
+    'typebeat',
     'unreleased',
     'vip',
 ]
@@ -589,33 +590,30 @@ function assessCandidate(
     const byArtist =
         context.artistKeys.length === 0 ||
         uploadedByArtist(context.artistKeys, result)
-    // #3275: when the artist's own upload is DRM or missing, a re-upload
-    // that names the artist in its title, has the same length and carries
-    // nothing but artist, title and packaging is the same recording. Off the
-    // tight length, the account stays the only proof. `reupload` says the
-    // upload has that shape; the caller decides whether one may play.
-    const reupload =
-        !byArtist &&
-        tight &&
-        namesArtist(resultNorm, context.artistNames) &&
-        extraWords(resultNorm, context) <= MAX_REUPLOAD_EXTRA_WORDS
     // The artist account already proves the artist: with the same length,
     // "MD Chefe - Tiffany" matches its upload titled just "Tiffany".
     const artistFreeScore =
         byArtist && tight
             ? tokenScore(withoutArtistWords(context), resultNorm)
             : 0
-    return {
-        resultNorm,
-        delta,
-        byArtist,
-        reupload,
-        titleScore: Math.max(
-            tokenScore(context.tokens, resultNorm),
-            artistFreeScore,
-        ),
-        altered: isUnrequestedAlteredVersion(resultNorm, context.requested),
-    }
+    const titleScore = Math.max(
+        tokenScore(context.tokens, resultNorm),
+        artistFreeScore,
+    )
+    const altered = isUnrequestedAlteredVersion(resultNorm, context.requested)
+    // #3275: when the artist's own upload is DRM or missing, a re-upload
+    // that names the artist in its title, has the same length and carries
+    // nothing but artist, title and packaging is the same recording. Off the
+    // tight length, the account stays the only proof. `reupload` says the
+    // upload would play if re-uploads were allowed; the caller decides.
+    const reupload =
+        !byArtist &&
+        tight &&
+        !altered &&
+        titleScore >= TITLE_MATCH_THRESHOLD &&
+        namesArtist(resultNorm, context.artistNames) &&
+        extraWords(resultNorm, context) <= MAX_REUPLOAD_EXTRA_WORDS
+    return { resultNorm, delta, byArtist, reupload, titleScore, altered }
 }
 
 function scoreCandidate(
