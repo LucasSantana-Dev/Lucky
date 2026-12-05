@@ -31,6 +31,11 @@ import {
     clearIdleTimer,
     leaveIfIdle,
 } from './idleDisconnect'
+import {
+    armEndLeaveNotice,
+    isEndLeave,
+    resetLeaveNoticesForTests,
+} from './leaveNotice'
 
 function makeQueue(overrides: Record<string, unknown> = {}) {
     return {
@@ -50,6 +55,25 @@ describe('idleDisconnect', () => {
     afterEach(() => {
         clearIdleTimer('guild-1')
         jest.useRealTimers()
+    })
+
+    it('disarms an armed queue-end notice: the idle leave posts its own farewell', async () => {
+        resetLeaveNoticesForTests()
+        mockGetGuildSettings.mockResolvedValueOnce({ idleTimeoutMinutes: 5 })
+        const queue = makeQueue({
+            currentTrack: null,
+            tracks: { size: 0 },
+            options: { leaveOnEnd: true, leaveOnEndCooldown: 300_000 },
+        })
+        armEndLeaveNotice(queue, 0)
+        expect(isEndLeave(queue, 300_000)).toBe(true)
+
+        scheduleIdleDisconnect(queue)
+        await jest.runOnlyPendingTimersAsync()
+        await jest.advanceTimersByTimeAsync(5 * 60 * 1000)
+
+        expect(queue.delete).toHaveBeenCalled()
+        expect(isEndLeave(queue, 300_000)).toBe(false)
     })
 
     it('does nothing when idle timeout is disabled', async () => {

@@ -55,8 +55,11 @@ jest.mock('./sessionResume', () => ({
 const postLeaveNoticeMock = jest.fn()
 const isEndLeaveMock = jest.fn((..._a: unknown[]) => false)
 const isEmptyLeaveMock = jest.fn((..._a: unknown[]) => false)
+const disarmEndLeaveNoticeMock = jest.fn()
 jest.mock('../../services/musicManagement/leaveNotice', () => ({
     isEmptyLeave: (...args: unknown[]) => isEmptyLeaveMock(...args),
+    disarmEndLeaveNotice: (...args: unknown[]) =>
+        disarmEndLeaveNoticeMock(...args),
     isEndLeave: (...args: unknown[]) => isEndLeaveMock(...args),
     postLeaveNotice: (...args: unknown[]) => postLeaveNoticeMock(...args),
 }))
@@ -961,6 +964,15 @@ describe('setupVoiceKickDetection', () => {
 
         expect(live.delete).toHaveBeenCalledTimes(1)
         expect(gone.delete).not.toHaveBeenCalled()
+        // A kick past the 5 min mark must not read as the queue-end leave.
+        expect(disarmEndLeaveNoticeMock.mock.calls).toEqual([
+            ['guild-1'],
+            ['guild-2'],
+            ['guild-3'],
+        ])
+        expect(
+            disarmEndLeaveNoticeMock.mock.invocationCallOrder[0],
+        ).toBeLessThan(live.delete.mock.invocationCallOrder[0])
         // Collaborative-playlist state goes too, as on /leave.
         expect(clearCollabStateMock.mock.calls).toEqual([
             ['guild-1'],

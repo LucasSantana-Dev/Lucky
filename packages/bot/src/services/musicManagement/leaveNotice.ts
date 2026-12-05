@@ -70,6 +70,13 @@ function inCooldown(guildId: string, now: number): boolean {
     return last !== undefined && now - last < NOTICE_COOLDOWN_MS
 }
 
+/** Drops cooldowns that ran out, so the map holds recent guilds only. */
+function pruneExpiredCooldowns(now: number): void {
+    for (const [guildId, last] of lastNoticeAt) {
+        if (now - last >= NOTICE_COOLDOWN_MS) lastNoticeAt.delete(guildId)
+    }
+}
+
 /** Stops every leave notice: the process is shutting down. */
 export function suppressLeaveNotices(): void {
     suppressed = true
@@ -107,6 +114,9 @@ export function isEmptyLeave(queue: LeaveNoticeQueue): boolean {
 export function isEndLeave(queue: LeaveNoticeQueue, now = Date.now()): boolean {
     const arm = endArms.get(queue.guild.id)
     if (!arm) return false
+    // 24/7 turned on during the countdown: discord-player still leaves, but
+    // the guild asked to stay, so a hint to use /247 would be wrong.
+    if (queue.options?.leaveOnEnd !== true) return false
     if (now - arm.armedAt < arm.cooldownMs - END_LEAVE_SLACK_MS) return false
     return !queue.currentTrack && (queue.tracks?.size ?? 0) === 0
 }
@@ -123,10 +133,10 @@ export async function postLeaveNotice(
     const guildId = queue.guild.id
     disarmEndLeaveNotice(guildId)
     if (suppressed || isRestartRequested()) return false
+    pruneExpiredCooldowns(now)
     if (inCooldown(guildId, now)) return false
     const channel = noticeChannel(queue)
     if (!channel) return false
-    lastNoticeAt.set(guildId, now)
     try {
         const t = await translatorForInteraction({
             guildId,
@@ -136,6 +146,9 @@ export async function postLeaveNotice(
             content: t(`music.leaveNotice.${reason}`),
             allowedMentions: { parse: [] },
         })
+        // Only a notice that went out starts the cooldown: a failed attempt
+        // leaves the guild free to get the next one.
+        lastNoticeAt.set(guildId, now)
         infoLog({
             message: 'Leave notice: posted',
             data: { guildId, reason },
@@ -153,6 +166,11 @@ export async function postLeaveNotice(
 /** Playback started again: a pending queue-end notice no longer applies. */
 export function clearLeaveNotice(guildId: string): void {
     disarmEndLeaveNotice(guildId)
+}
+
+/** Test seam: how many guilds hold a cooldown right now. */
+export function cooldownCountForTests(): number {
+    return lastNoticeAt.size
 }
 
 /** Test seam. */

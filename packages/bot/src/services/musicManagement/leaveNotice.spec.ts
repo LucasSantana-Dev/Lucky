@@ -20,6 +20,7 @@ import {
     NOTICE_COOLDOWN_MS,
     armEndLeaveNotice,
     clearLeaveNotice,
+    cooldownCountForTests,
     disarmEndLeaveNotice,
     isEmptyLeave,
     isEndLeave,
@@ -128,6 +129,30 @@ describe('leaveNotice', () => {
             await expect(postLeaveNotice(queue, 'empty')).resolves.toBe(false)
         })
 
+        it('a failed attempt does not start the cooldown', async () => {
+            const { queue, send } = makeQueue()
+            send.mockRejectedValueOnce(new Error('Missing Permissions'))
+
+            await postLeaveNotice(queue, 'empty', 1_000)
+            await expect(postLeaveNotice(queue, 'end', 2_000)).resolves.toBe(
+                true,
+            )
+            expect(send).toHaveBeenCalledTimes(2)
+        })
+
+        it('a failed translation does not start the cooldown either', async () => {
+            const { queue, send } = makeQueue()
+            translatorForInteraction.mockRejectedValueOnce(new Error('db down'))
+
+            await expect(postLeaveNotice(queue, 'empty', 1_000)).resolves.toBe(
+                false,
+            )
+            await expect(postLeaveNotice(queue, 'empty', 2_000)).resolves.toBe(
+                true,
+            )
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+
         it('never throws when the chat refuses the message', async () => {
             const { queue, send } = makeQueue()
             send.mockRejectedValueOnce(new Error('Missing Permissions'))
@@ -144,6 +169,34 @@ describe('leaveNotice', () => {
             clearLeaveNotice('g-1')
 
             expect(remove).not.toHaveBeenCalled()
+        })
+
+        it('disarms a queue-end leave armed after the notice', async () => {
+            const { queue } = makeQueue()
+            await postLeaveNotice(queue, 'empty', 0)
+            armEndLeaveNotice(queue, 0)
+            expect(isEndLeave(queue, END_COOLDOWN)).toBe(true)
+
+            clearLeaveNotice('g-1')
+
+            expect(isEndLeave(queue, END_COOLDOWN)).toBe(false)
+        })
+    })
+
+    describe('cooldown memory', () => {
+        it('drops expired cooldowns so the map does not grow forever', async () => {
+            await postLeaveNotice(makeQueue('g-a').queue, 'empty', 0)
+            await postLeaveNotice(makeQueue('g-b').queue, 'empty', 1_000)
+            expect(cooldownCountForTests()).toBe(2)
+
+            await postLeaveNotice(
+                makeQueue('g-c').queue,
+                'empty',
+                NOTICE_COOLDOWN_MS + 500,
+            )
+
+            // g-a expired and is gone; g-b is still cooling down; g-c is new.
+            expect(cooldownCountForTests()).toBe(2)
         })
     })
 
@@ -191,6 +244,16 @@ describe('leaveNotice', () => {
                 options: { leaveOnEnd: false },
             })
             armEndLeaveNotice(queue, 0)
+
+            expect(isEndLeave(queue, END_COOLDOWN)).toBe(false)
+        })
+
+        it('is not an end leave once 24/7 was turned on during the countdown', () => {
+            const { queue } = makeQueue()
+            armEndLeaveNotice(queue, 0)
+            // applyLeaveOptionsToQueue flips the live option; the timer that
+            // discord-player already started still disconnects.
+            queue.options = { ...queue.options, leaveOnEnd: false }
 
             expect(isEndLeave(queue, END_COOLDOWN)).toBe(false)
         })

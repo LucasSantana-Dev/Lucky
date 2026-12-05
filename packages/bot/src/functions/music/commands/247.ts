@@ -86,16 +86,20 @@ export default new Command({
             })
             // 24/7 alone never joins a channel: a guild that turns it on
             // before playing anything needs to be told how to start, and gets
-            // the one-click station button to start right here. New servers
+            // the one-click station button to start right here. New guilds
             // that ran /247 first and heard nothing left within a minute.
+            // The row only needs the guild id (and locale, when cached).
             const idle = enabled && !outcome.playing
             const idleHint = idle
                 ? `\n${t('music.stayConnected.enabledIdle')}`
                 : ''
-            const components: ReplyComponents =
-                idle && interaction.guild
-                    ? [await createOnboardingStationRow(interaction.guild)]
-                    : []
+            const components: ReplyComponents = idle
+                ? [
+                      await createOnboardingStationRow(
+                          interaction.guild ?? { id: guildId },
+                      ),
+                  ]
+                : []
             await reply(
                 t(
                     enabled

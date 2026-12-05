@@ -120,6 +120,19 @@ describe('/247 command', () => {
         expect(repliedComponents()).toEqual([{ kind: 'station-row' }])
     })
 
+    it('still attaches the station button when the guild is not cached', async () => {
+        const call = { ...interaction(true), guild: null }
+        await stayConnectedCommand.execute({
+            client,
+            interaction: call,
+        } as any)
+
+        expect(createOnboardingStationRowMock).toHaveBeenCalledWith({
+            id: 'g-1',
+        })
+        expect(repliedComponents()).toEqual([{ kind: 'station-row' }])
+    })
+
     it('attaches no button when music is playing or 24/7 is turned off', async () => {
         resolveGuildQueueMock.mockReturnValue({
             queue: { deleted: false, currentTrack: { title: 'x' } },

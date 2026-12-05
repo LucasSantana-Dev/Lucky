@@ -84,6 +84,12 @@ jest.mock('../../services/musicManagement/replenishSuppressionStore', () => ({
         setReplenishSuppressedMock(...args),
 }))
 
+const disarmEndLeaveNoticeMock = jest.fn()
+jest.mock('../../services/musicManagement/leaveNotice', () => ({
+    disarmEndLeaveNotice: (...args: unknown[]) =>
+        disarmEndLeaveNoticeMock(...args),
+}))
+
 describe('handleStop', () => {
     beforeEach(() => {
         jest.clearAllMocks()
@@ -107,6 +113,25 @@ describe('handleStop', () => {
         expect(clear).toHaveBeenCalled()
         expect(del).toHaveBeenCalled()
         expect(result.success).toBe(true)
+    })
+
+    it('disarms the queue-end notice before deleting the queue', async () => {
+        const callOrder: string[] = []
+        disarmEndLeaveNoticeMock.mockImplementation(() =>
+            callOrder.push('disarm'),
+        )
+        const del = jest.fn(() => callOrder.push('delete'))
+        resolveGuildQueueMock.mockReturnValue({
+            queue: { node: { stop: jest.fn() }, clear: jest.fn(), delete: del },
+        })
+
+        await handleStop(
+            {} as any,
+            { id: 'cmd-1', guildId: 'guild-1', data: {} } as any,
+        )
+
+        expect(disarmEndLeaveNoticeMock).toHaveBeenCalledWith('guild-1')
+        expect(callOrder).toEqual(['disarm', 'delete'])
     })
 
     it('suppresses autoplay replenish for 30 seconds', async () => {

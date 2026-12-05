@@ -26,6 +26,7 @@ import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { offerSessionResume } from './sessionResume'
 import { collaborativePlaylistService } from '../../services/musicRecommendation/collaborativePlaylist'
 import {
+    disarmEndLeaveNotice,
     isEmptyLeave,
     isEndLeave,
     postLeaveNotice,
@@ -48,6 +49,8 @@ export const setupVoiceKickDetection = (client: Client): void => {
                 client as CustomClient,
                 oldState.guild.id,
             )
+            // A kick is not the queue-end leave, even past the 5 min mark.
+            disarmEndLeaveNotice(oldState.guild.id)
             if (queue && !queue.deleted) queue.delete()
             // Same per-session state /leave and idle disconnect drop.
             collaborativePlaylistService.clearGuildState(oldState.guild.id)
