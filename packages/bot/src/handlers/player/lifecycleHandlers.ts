@@ -25,6 +25,11 @@ import { sessionRestoreTotal } from '../../utils/monitoring/prometheus'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { offerSessionResume } from './sessionResume'
 import { collaborativePlaylistService } from '../../services/musicRecommendation/collaborativePlaylist'
+import {
+    isEmptyLeave,
+    isEndLeave,
+    postLeaveNotice,
+} from '../../services/musicManagement/leaveNotice'
 
 export const setupVoiceKickDetection = (client: Client): void => {
     client.on('voiceStateUpdate', async (oldState, newState) => {
@@ -346,6 +351,11 @@ export const setupLifecycleHandlers = (player: {
             message: `Destroyed connection to voice channel in ${queue.guild.name}`,
         })
 
+        // discord-player's leaveOnEnd timer (5 min after the queue ran dry)
+        // ends here. Say why, so the leave does not look like a crash.
+        // A command, a kick or the idle timeout tears down sooner and is not
+        // recognised as this leave (leaveNotice.ts).
+        if (isEndLeave(queue)) void postLeaveNotice(queue, 'end')
         await voiceStatus.clearStatus(queue)
         // Queue was explicitly deleted — never attempt recovery here. An
         // intentional /stop already deleted the snapshot; re-saving it here
@@ -358,6 +368,9 @@ export const setupLifecycleHandlers = (player: {
 
     player.events.on('emptyChannel', async (queue: GuildQueue) => {
         infoLog({ message: `Channel is empty in ${queue.guild.name}` })
+        // discord-player deletes the queue right before this event when
+        // leaveOnEmpty is on (off in 24/7 mode): that is a leave to explain.
+        if (isEmptyLeave(queue)) void postLeaveNotice(queue, 'empty')
         await voiceStatus.clearStatus(queue)
         if (!musicWatchdogService.isIntentionalStop(queue.guild.id)) {
             const snapshot =
