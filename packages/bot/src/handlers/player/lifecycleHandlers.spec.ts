@@ -770,6 +770,26 @@ describe('setupLifecycleHandlers', () => {
             expect(shouldEnqueue()).toBe(false)
         })
 
+        it('tells the refill not to enqueue once /repeat off lands mid-search', async () => {
+            replenishQueueMock.mockResolvedValueOnce(true)
+            const queue = {
+                guild: { id: 'guild-repeat', name: 'Guild Repeat' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks: { size: 0 },
+                history: { tracks: { toArray: () => [{ id: 'last' }] } },
+            } as unknown as GuildQueue & { repeatMode: number }
+
+            await emptyQueueHandler()(queue)
+
+            const { shouldEnqueue } = replenishQueueMock.mock.calls[0][3] as {
+                shouldEnqueue: () => boolean
+            }
+            expect(shouldEnqueue()).toBe(true)
+            queue.repeatMode = 0
+            expect(shouldEnqueue()).toBe(false)
+        })
+
         it('does not restart playback when a stop landed during the refill', async () => {
             const tracks = { size: 0 }
             replenishQueueMock.mockImplementationOnce(async () => {

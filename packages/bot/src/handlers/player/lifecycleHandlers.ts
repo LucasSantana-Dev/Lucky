@@ -202,8 +202,11 @@ export const setupStageSpeaker = (client: CustomClient): void => {
 export const EMPTY_QUEUE_REFILL_RETRY_MS = 5_000
 
 /** False once a /stop or /clear asked autoplay to stay quiet. */
-function autoplayMayContinue(guildId: string): boolean {
+function autoplayMayContinue(queue: GuildQueue): boolean {
+    const guildId = queue.guild.id
     return (
+        // A /repeat off can land while a refill searches.
+        queue.repeatMode === 3 &&
         !musicWatchdogService.isIntentionalStop(guildId) &&
         !isReplenishSuppressed(guildId)
     )
@@ -212,7 +215,7 @@ function autoplayMayContinue(guildId: string): boolean {
 async function restartPlaybackIfIdle(queue: GuildQueue): Promise<void> {
     const guildId = queue.guild.id
     // Rechecked here: a /stop or /clear can land while a refill searches.
-    if (queue.node.isPlaying() || !autoplayMayContinue(guildId)) return
+    if (queue.node.isPlaying() || !autoplayMayContinue(queue)) return
     try {
         await queue.node.play()
     } catch (error) {
@@ -239,7 +242,7 @@ async function refillFromLastPlayed(
 ): Promise<void> {
     const guildId = queue.guild.id
     const lastPlayed = getAllHistoryTracks(queue)[0]
-    if (!lastPlayed || !autoplayMayContinue(guildId)) {
+    if (!lastPlayed || !autoplayMayContinue(queue)) {
         musicWatchdogService.markIntentionalStop(guildId)
         return
     }
@@ -247,7 +250,7 @@ async function refillFromLastPlayed(
         queue,
         lastPlayed,
         () => getRecentSkipCount(guildId),
-        { shouldEnqueue: () => autoplayMayContinue(guildId) },
+        { shouldEnqueue: () => autoplayMayContinue(queue) },
     )
     if (queue.tracks.size > 0) {
         await restartPlaybackIfIdle(queue)
@@ -259,7 +262,7 @@ async function refillFromLastPlayed(
     }
     if (retryOnFailure) {
         setTimeout(() => {
-            if (!autoplayMayContinue(guildId)) return
+            if (!autoplayMayContinue(queue)) return
             void refillFromLastPlayed(queue, false)
         }, EMPTY_QUEUE_REFILL_RETRY_MS)
         return
