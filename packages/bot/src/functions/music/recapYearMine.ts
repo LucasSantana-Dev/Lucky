@@ -75,10 +75,7 @@ function yearOfShare(interaction: ButtonInteraction): number {
     return Number.isInteger(year) ? year : yearOfPost(interaction)
 }
 
-function shareRow(
-    t: TFunction,
-    year: number,
-): ActionRowBuilder<ButtonBuilder> {
+function shareRow(t: TFunction, year: number): ActionRowBuilder<ButtonBuilder> {
     return new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
             .setCustomId(yearMineShareId(year))

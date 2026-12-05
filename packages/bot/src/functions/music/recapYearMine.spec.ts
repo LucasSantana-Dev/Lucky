@@ -41,10 +41,7 @@ import {
 const JPEG = Buffer.from('jpeg')
 const POSTED = new Date('2026-12-13T18:00:00.000Z')
 
-function interaction(
-    sendable = true,
-    overrides: Record<string, unknown> = {},
-) {
+function interaction(sendable = true, overrides: Record<string, unknown> = {}) {
     const send = jest.fn().mockResolvedValue(undefined)
     const followUp = jest.fn().mockResolvedValue(undefined)
     const editReply = jest.fn().mockResolvedValue(undefined)
@@ -204,7 +201,11 @@ describe('my retrospective share button', () => {
     })
 
     it('does not post again when removing the button failed', async () => {
-        const { interaction: i, send, editReply } = interaction(true, {
+        const {
+            interaction: i,
+            send,
+            editReply,
+        } = interaction(true, {
             message: { id: 'm-again', createdAt: POSTED },
         })
         editReply.mockRejectedValue(new Error('gone'))

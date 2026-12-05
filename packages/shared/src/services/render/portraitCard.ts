@@ -249,16 +249,13 @@ export async function renderPortrait(
             skips: recap.skips,
             autoplayPlays: 0,
             listenedSeconds: recap.listenedSeconds,
-            heading: fillSlots(
-                options.year ? text.yearHeading : text.heading,
-                {
-                    name: sanitizeCardText(
-                        displayName,
-                        NAME_LIMIT,
-                    ).toLocaleUpperCase(),
-                    year: options.year?.year ?? '',
-                },
-            ),
+            heading: fillSlots(options.year ? text.yearHeading : text.heading, {
+                name: sanitizeCardText(
+                    displayName,
+                    NAME_LIMIT,
+                ).toLocaleUpperCase(),
+                year: options.year?.year ?? '',
+            }),
             topTracks: await topTrackWithCover(
                 userId,
                 from,

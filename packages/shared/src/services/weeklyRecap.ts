@@ -141,9 +141,7 @@ export async function getWeeklyRecap(
  * yearly retrospective's personal card). A member scope never includes autoplay
  * picks: those were not asked for by anyone.
  */
-type HistoryScope =
-    | { guildId: string }
-    | { playedBy: string; inGuild?: string }
+type HistoryScope = { guildId: string } | { playedBy: string; inGuild?: string }
 
 function scopeWhere(scope: HistoryScope, from: Date, to: Date) {
     const playedAt = { gte: from, lt: to }
