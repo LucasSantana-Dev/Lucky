@@ -707,18 +707,98 @@ describe('fallback stage stamping', () => {
 
         await createResilientStream(track)
 
+        // Raced against yt-dlp: someone else's upload may not stand in.
+        const strict = {
+            expectedArtists: ['Kanye West'],
+            sourceTitle: 'Flashing Lights',
+            allowReupload: false,
+        }
         expect(mockStreamViaSoundCloud).toHaveBeenNthCalledWith(
             1,
             'Flashing Lights Kanye West',
             '03:58',
-            { expectedArtists: ['Kanye West'], sourceTitle: 'Flashing Lights' },
+            strict,
         )
         expect(mockStreamViaSoundCloud).toHaveBeenNthCalledWith(
             2,
             'Flashing Lights',
             '03:58',
-            { expectedArtists: ['Kanye West'], sourceTitle: 'Flashing Lights' },
+            strict,
         )
+    })
+
+    // 2026-12-05: a fan upload of "Queen - Bohemian Rhapsody" won the race
+    // and played under the Spotify card. A re-upload is now a last resort.
+    it('tries a turned-down re-upload only after YouTube failed', async () => {
+        const reuploadMiss = Object.assign(
+            new Error('SoundCloud: no validated match'),
+            {
+                name: 'SoundCloudNoMatchError',
+                rejected: [
+                    { name: 'Queen - Bohemian Rhapsody', reupload: true },
+                ],
+            },
+        )
+        mockStreamViaYtDlp.mockRejectedValue(new Error('yt-dlp failed'))
+        mockStreamViaSoundCloud
+            .mockRejectedValueOnce(reuploadMiss)
+            .mockRejectedValueOnce(reuploadMiss)
+            .mockResolvedValueOnce(fakeStream)
+        mockSoundCloudMatch.mockReturnValueOnce({
+            id: 'https://soundcloud.com/fan/bohemian',
+            reupload: true,
+        } as never)
+        mockCleanTitle.mockReturnValue('Bohemian Rhapsody')
+        mockCleanAuthor.mockReturnValue('Queen')
+        mockCleanSearchQuery.mockReturnValue('Bohemian Rhapsody Queen')
+        const track = makeTrack({
+            title: 'Bohemian Rhapsody',
+            author: 'Queen',
+            duration: '05:54',
+            url: 'https://open.spotify.com/track/abc',
+        })
+
+        await expect(createResilientStream(track)).resolves.toBe(fakeStream)
+
+        const flags = mockStreamViaSoundCloud.mock.calls.map(
+            ([, , options]) =>
+                (options as { allowReupload?: boolean }).allowReupload,
+        )
+        expect(flags).toEqual([false, false, true])
+        // A last-resort upload is not remembered for later plays.
+        expect(mockSetSpotifySource).not.toHaveBeenCalledWith(
+            'https://open.spotify.com/track/abc',
+            expect.objectContaining({ source: 'soundcloud' }),
+            expect.anything(),
+        )
+    })
+
+    it('skips the second pass when no re-upload was turned down', async () => {
+        const miss = Object.assign(
+            new Error('SoundCloud: no validated match'),
+            { name: 'SoundCloudNoMatchError', rejected: [{ name: 'x' }] },
+        )
+        mockStreamViaYtDlp.mockRejectedValue(new Error('yt-dlp failed'))
+        mockStreamViaSoundCloud.mockRejectedValue(miss)
+        mockCleanTitle.mockReturnValue('Flashing Lights')
+        mockCleanAuthor.mockReturnValue('Kanye West')
+        mockCleanSearchQuery.mockReturnValue('Flashing Lights Kanye West')
+        const track = makeTrack({
+            title: 'Flashing Lights',
+            author: 'Kanye West',
+            duration: '03:58',
+        })
+
+        await expect(createResilientStream(track)).rejects.toThrow(
+            'Bridge exhausted',
+        )
+
+        const flags = mockStreamViaSoundCloud.mock.calls.map(
+            ([, , options]) =>
+                (options as { allowReupload?: boolean }).allowReupload,
+        )
+        // Full and title searches in the race, then the core-title stage.
+        expect(flags).toEqual([false, false, undefined])
     })
 
     it('stamps soundcloud-core when only the core-title search resolves', async () => {

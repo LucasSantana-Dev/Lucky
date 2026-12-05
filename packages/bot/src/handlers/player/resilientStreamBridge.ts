@@ -175,8 +175,9 @@ function observeStage(
 // Tracks from other sources are never cached here.
 function cacheResolution(
     track: BridgeTrack,
-    resolution: SourceResolution,
+    resolution: SourceResolution | null,
 ): void {
+    if (!resolution) return
     if (!track.url || !isHost(track.url, 'open.spotify.com')) return
     if (isPlayProbe()) return
     if (keepCachedEntry.has(track)) return
@@ -199,10 +200,13 @@ function youtubeResolution(
     }
 }
 
+// A re-upload is a last resort for this play only: cached, it would skip
+// YouTube on every later play even once YouTube is back.
 function soundCloudResolution(
     match: SoundCloudMatch,
     method: StreamBridgeFallbackStage,
-): SourceResolution {
+): SourceResolution | null {
+    if (match.reupload) return null
     return {
         source: 'soundcloud',
         id: match.id,
@@ -767,20 +771,26 @@ async function attemptYoutubeiNative(
     }
 }
 
+// Which accounts a SoundCloud upload may come from for this attempt.
+type SoundCloudUploadRule = {
+    expectedArtists: readonly string[]
+    allowReupload: boolean
+}
+
 async function attemptSoundCloud(
     query: string,
     track: BridgeTrack,
     stageLabel: StreamBridgeFallbackStage,
     failureMessage: string,
     cleanedTitle: string,
-    expectedArtists: readonly string[],
+    uploads: SoundCloudUploadRule,
 ): Promise<Readable | null> {
     const startedAt = Date.now()
     try {
         const { stream, match } = await resolveViaSoundCloud(
             query,
             track.duration,
-            { expectedArtists, sourceTitle: track.title },
+            { ...uploads, sourceTitle: track.title },
         )
         const durationMs = observeStage(
             stageLabel === 'soundcloud-title'
@@ -1235,12 +1245,15 @@ async function attemptSpotifyViaYtDlp(
 }
 
 // SoundCloud's full-query search, then the title-only one. A race loser skips
-// the second search: nothing it finds can be used.
+// the second search: nothing it finds can be used. `allowReupload` is off
+// while YouTube can still play the exact track: someone else's upload is a
+// last resort, never a faster substitute for the original.
 async function attemptSoundCloudSearches(
     track: BridgeTrack,
     cleanedTitle: string,
     cleanedAuthor: string,
     expectedArtists: readonly string[],
+    allowReupload: boolean,
 ): Promise<Readable | null> {
     const fullSearchStream = await attemptSoundCloud(
         cleanSearchQuery(cleanedTitle, cleanedAuthor),
@@ -1248,7 +1261,7 @@ async function attemptSoundCloudSearches(
         'soundcloud-full',
         'Bridge: SoundCloud primary search failed, retrying with title only',
         cleanedTitle,
-        expectedArtists,
+        { expectedArtists, allowReupload },
     )
     if (fullSearchStream || raceWonByAnotherArm()) return fullSearchStream
 
@@ -1258,7 +1271,23 @@ async function attemptSoundCloudSearches(
         'soundcloud-title',
         'Bridge: title-only SoundCloud failed, retrying without parentheticals',
         cleanedTitle,
-        expectedArtists,
+        { expectedArtists, allowReupload },
+    )
+}
+
+// Whether the race's SoundCloud searches turned down an upload only because
+// it came from someone else's account. Only then is a second, last-resort
+// pass worth its searches.
+function raceSkippedReupload(track: BridgeTrack): boolean {
+    const misses = soundCloudMisses.get(track)
+    if (!misses) return false
+    return Object.values(misses).some(
+        (rejected) =>
+            Array.isArray(rejected) &&
+            rejected.some(
+                (candidate) =>
+                    (candidate as { reupload?: boolean }).reupload === true,
+            ),
     )
 }
 
@@ -1292,6 +1321,7 @@ function raceYtDlpAndSoundCloud(
                     cleanedTitle,
                     cleanedAuthor,
                     expectedArtists,
+                    false,
                 ),
         },
     ])
@@ -1440,13 +1470,16 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
         )
     }
 
-    // The race already ran the full and title-only searches.
-    if (!raceSoundCloud) {
+    // The race already ran the full and title-only searches, without
+    // re-uploads. YouTube has failed by now, so they run again only when a
+    // re-upload was what they turned down.
+    if (!raceSoundCloud || raceSkippedReupload(track)) {
         const soundCloudStream = await attemptSoundCloudSearches(
             track,
             cleanedTitle,
             cleanedAuthor,
             expectedArtists,
+            true,
         )
         if (soundCloudStream) return soundCloudStream
     }
