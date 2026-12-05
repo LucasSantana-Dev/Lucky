@@ -98,7 +98,11 @@ jest.mock('./recapMonth', () => ({
     renderMonthCard: (...a: unknown[]) => renderMonthCardMock(...a),
 }))
 
-import { RecapScheduler, resolveRecapChannel } from './recapScheduler'
+import {
+    RecapScheduler,
+    recapMinPlaysFor,
+    resolveRecapChannel,
+} from './recapScheduler'
 import { recapIdentity } from './recapIdentity'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1])
@@ -144,11 +148,13 @@ function makeClient(
         fetchError,
         me = {},
         fetchMe = jest.fn().mockRejectedValue(new Error('gateway')),
+        joinedTimestamp,
     }: {
         perms?: bigint[]
         fetchError?: unknown
         me?: unknown
         fetchMe?: AnyFn
+        joinedTimestamp?: number
     } = {},
 ) {
     const send = jest.fn().mockResolvedValue(undefined)
@@ -166,6 +172,7 @@ function makeClient(
         : jest.fn().mockResolvedValue(ch)
     const guild = {
         id: 'g-1',
+        joinedTimestamp,
         members: { me, fetchMe },
         channels: { fetch },
     }
@@ -714,6 +721,60 @@ describe('RecapScheduler (#2678)', () => {
 
         expect(claimRecapWeekMock).toHaveBeenCalledTimes(1)
         expect(send).not.toHaveBeenCalled()
+    })
+
+    describe('first week (new guild)', () => {
+        it('posts the recap from one play when the bot joined this week', async () => {
+            getWeeklyRecapMock.mockResolvedValue({
+                ...recap(1),
+                topArtists: [{ name: 'Daft Punk', plays: 1 }],
+            })
+            const { client, send } = makeClient('text', {
+                joinedTimestamp: BOUNDARY.getTime() - 3 * 24 * 60 * 60 * 1000,
+            })
+
+            await runTick(client)
+
+            expect(send).toHaveBeenCalledTimes(1)
+            expect(send.mock.calls[0][0].embeds[0].toJSON().title).toBe(
+                '📅 music.recap.title',
+            )
+            expect(claimRecapComebackMock).not.toHaveBeenCalled()
+        })
+
+        it('keeps the usual minimum for a guild that joined weeks ago', async () => {
+            getWeeklyRecapMock
+                .mockResolvedValueOnce(recap(2))
+                .mockResolvedValueOnce(recap(4))
+            const { client, send } = makeClient('text', {
+                joinedTimestamp: BOUNDARY.getTime() - 30 * 24 * 60 * 60 * 1000,
+            })
+
+            await runTick(client)
+
+            expect(send).not.toHaveBeenCalled()
+        })
+
+        it('reads the join date against the boundary', () => {
+            const day = 24 * 60 * 60 * 1000
+            expect(recapMinPlaysFor(BOUNDARY.getTime() - day, BOUNDARY)).toBe(1)
+            expect(
+                recapMinPlaysFor(BOUNDARY.getTime() - 9 * day, BOUNDARY),
+            ).toBe(5)
+            expect(
+                recapMinPlaysFor(BOUNDARY.getTime() - 8 * day, BOUNDARY),
+            ).toBe(1)
+            expect(
+                recapMinPlaysFor(BOUNDARY.getTime() - 8 * day - 1, BOUNDARY),
+            ).toBe(5)
+            expect(recapMinPlaysFor(null, BOUNDARY)).toBe(5)
+        })
+
+        it('does not treat a join after the boundary as the first week', () => {
+            expect(
+                recapMinPlaysFor(BOUNDARY.getTime() + 60 * 60 * 1000, BOUNDARY),
+            ).toBe(5)
+        })
     })
 
     describe('comeback card', () => {
