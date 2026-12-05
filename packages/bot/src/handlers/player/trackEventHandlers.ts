@@ -39,6 +39,10 @@ import {
     scheduleIdleDisconnect,
     clearIdleTimer,
 } from '../../services/musicManagement/idleDisconnect'
+import {
+    armEndLeaveNotice,
+    clearLeaveNotice,
+} from '../../services/musicManagement/leaveNotice'
 import { clearVotes } from '../../services/musicManagement/voteSkipStore'
 import {
     dropQueuedAutoplayPicksByArtist,
@@ -104,6 +108,8 @@ export const setupTrackHandlers = ({
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
         noteSessionTrackStart(queue.guild.id, track, listenerIds(queue).length)
         clearIdleTimer(queue.guild.id)
+        // Music is back: a "left the channel" line from earlier is stale.
+        clearLeaveNotice(queue.guild.id)
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
         await handlePlayerStart(queue, track, client)
@@ -165,6 +171,9 @@ export const setupTrackHandlers = ({
     })
     player.events.on('emptyQueue', (queue: GuildQueue) => {
         scheduleIdleDisconnect(queue)
+        // discord-player leaves leaveOnEndCooldown from now unless something
+        // plays: remember it so that leave can explain itself (leaveNotice.ts).
+        armEndLeaveNotice(queue)
     })
     player.events.on('playerPause', (queue: GuildQueue) => {
         markPaused(queue.guild.id, Date.now())

@@ -12,6 +12,9 @@ import { interactionReply } from '../../../utils/general/interactionReply'
 import { requireGuild } from '../../../utils/command/commandValidations'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 import { setStayConnected } from '../../../services/musicManagement/stayConnected'
+import { createOnboardingStationRow } from '../../../handlers/onboardingStation'
+
+type ReplyComponents = Awaited<ReturnType<typeof createOnboardingStationRow>>[]
 
 /**
  * Manage Server check. `memberPermissions` can be missing on raw or uncached
@@ -57,10 +60,10 @@ export default new Command({
         // Acknowledge first: the settings write can outlast Discord's 3 s window.
         await interaction.deferReply({ flags: MessageFlags.Ephemeral })
         const t = await translatorForInteraction(interaction)
-        const reply = (content: string) =>
+        const reply = (content: string, components: ReplyComponents = []) =>
             interactionReply({
                 interaction,
-                content: { content, ephemeral: true },
+                content: { content, components, ephemeral: true },
             })
 
         // Default member permissions can be overridden per role, so check again.
@@ -82,17 +85,28 @@ export default new Command({
                 data: { guildId, liveQueue: outcome.liveQueue },
             })
             // 24/7 alone never joins a channel: a guild that turns it on
-            // before playing anything needs to be told how to start.
-            const idleHint =
-                enabled && !outcome.playing
-                    ? `\n${t('music.stayConnected.enabledIdle')}`
-                    : ''
+            // before playing anything needs to be told how to start, and gets
+            // the one-click station button to start right here. New guilds
+            // that ran /247 first and heard nothing left within a minute.
+            // The row only needs the guild id (and locale, when cached).
+            const idle = enabled && !outcome.playing
+            const idleHint = idle
+                ? `\n${t('music.stayConnected.enabledIdle')}`
+                : ''
+            const components: ReplyComponents = idle
+                ? [
+                      await createOnboardingStationRow(
+                          interaction.guild ?? { id: guildId },
+                      ),
+                  ]
+                : []
             await reply(
                 t(
                     enabled
                         ? 'music.stayConnected.enabled'
                         : 'music.stayConnected.disabled',
                 ) + idleHint,
+                components,
             )
         } catch (error) {
             errorLog({ message: '247: command failed', error })

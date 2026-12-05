@@ -32,8 +32,9 @@ jest.mock('../../../services/recap/recapStore', () => ({
     disableRecap: (...a: unknown[]) => disableRecapMock(...a),
     getRecapSettings: (...a: unknown[]) => getRecapSettingsMock(...a),
 }))
+const recapMinPlaysForMock = jest.fn((..._a: unknown[]) => 5)
 jest.mock('../../../services/recap/recapScheduler', () => ({
-    RECAP_MIN_PLAYS: 5,
+    recapMinPlaysFor: (...a: unknown[]) => recapMinPlaysForMock(...a),
     resolveRecapChannel: (...a: unknown[]) => resolveRecapChannelMock(...a),
     getPreviousRecap: (...a: unknown[]) => getPreviousRecapMock(...a),
     loadRecapHighlights: (...a: unknown[]) => loadRecapHighlightsMock(...a),
@@ -303,6 +304,21 @@ describe('recap preview', () => {
 
         expect(buildRecapEmbedMock).not.toHaveBeenCalled()
         expect(replied()).toBe('music.recap.previewNotEnough')
+    })
+
+    it('uses the first-week minimum for a guild that just joined', async () => {
+        recapMinPlaysForMock.mockReturnValueOnce(1)
+        getWeeklyRecapMock.mockResolvedValue({ plays: 2 })
+
+        await recapCommand.execute({
+            interaction: interaction('preview'),
+        } as any)
+
+        expect(recapMinPlaysForMock).toHaveBeenCalledWith(
+            undefined,
+            new Date('2026-10-18T18:00:00.000Z'),
+        )
+        expect(buildRecapEmbedMock).toHaveBeenCalled()
     })
 })
 

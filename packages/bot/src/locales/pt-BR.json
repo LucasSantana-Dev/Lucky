@@ -303,7 +303,7 @@
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 ativado. Vou ficar no canal de voz quando a fila acabar ou todos saírem, e pauso enquanto o canal estiver vazio.",
-            "enabledIdle": "Ainda não tem nada tocando: entre num canal de voz e use `/play` com uma música ou um link do Spotify para começar.",
+            "enabledIdle": "Ainda não tem nada tocando: entre num canal de voz e use `/play` com uma música ou um link do Spotify, ou aperte o botão abaixo para começar uma rádio.",
             "disabled": "Modo 24/7 desativado. Volto a sair do canal de voz quando a fila acabar ou o canal esvaziar.",
             "needManageGuild": "Você precisa da permissão **Gerenciar servidor** para mudar o modo 24/7.",
             "failed": "❌ Não consegui atualizar o modo 24/7. Tente de novo em instantes."
@@ -688,6 +688,10 @@
         "restartNotice": {
             "updating": "🔄 Uma nova versão do Lucky está subindo. A música pode pausar por alguns segundos e volta sozinha.",
             "back": "✅ Lucky atualizado, a música voltou."
+        },
+        "leaveNotice": {
+            "empty": "👋 Saí do canal de voz porque ninguém estava ouvindo. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call.",
+            "end": "👋 Saí do canal de voz porque a fila acabou. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call."
         },
         "whyPlayed": {
             "preferredArtist": "🎧 Porque alguém na call pediu mais de {{artist}}",
