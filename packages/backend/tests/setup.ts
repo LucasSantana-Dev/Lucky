@@ -243,7 +243,11 @@ jest.mock('chalk', () => ({
 
 const passthrough = (_req: any, _res: any, next: any) => next()
 jest.mock('../src/middleware/rateLimit', () => ({
-    apiLimiter: passthrough,
+    // Marks the response so a route test can assert the limiter is mounted.
+    apiLimiter: (_req: any, res: any, next: any) => {
+        res.setHeader('x-test-rate-limiter', 'api')
+        next()
+    },
     authLimiter: passthrough,
     writeLimiter: passthrough,
     supportLimiter: passthrough,

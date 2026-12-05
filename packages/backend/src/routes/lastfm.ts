@@ -120,6 +120,7 @@ export function setupLastFmRoutes(app: Express): void {
 
     app.get(
         '/api/lastfm/connect',
+        apiLimiter,
         optionalAuth,
         (req: AuthenticatedRequest, res: Response) => {
             try {

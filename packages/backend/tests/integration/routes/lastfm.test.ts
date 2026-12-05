@@ -324,6 +324,14 @@ describe('Last.fm Routes Integration', () => {
             )
         })
 
+        test('is rate limited like the other Last.fm routes', async () => {
+            const res = await request(app)
+                .get('/api/lastfm/connect')
+                .expect(302)
+
+            expect(res.headers['x-test-rate-limiter']).toBe('api')
+        })
+
         test('refuses a repeated state parameter (not a string)', async () => {
             const state = buildState(DISCORD_ID, LINK_SECRET)
             const res = await request(app)
