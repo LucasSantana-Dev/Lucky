@@ -1311,6 +1311,28 @@ describe('Spotify source cache', () => {
         )
     })
 
+    it('plays the next validated hit when the pick asks to confirm age', async () => {
+        mockSearchYtDlpCandidates.mockResolvedValueOnce([
+            hit({ id: 'gated1' }),
+            hit({ id: 'open2', channel: 'Some Uploader' }),
+        ])
+        mockStreamViaYtDlp
+            .mockRejectedValueOnce(
+                new Error(
+                    'yt-dlp exited with code 1 - ERROR: [youtube] gated1: Sign in to confirm your age. This video may be inappropriate for some users.',
+                ),
+            )
+            .mockResolvedValueOnce(fakeStream)
+
+        await expect(createResilientStream(spotifyTrack())).resolves.toBe(
+            fakeStream,
+        )
+        expect(mockStreamViaYtDlp).toHaveBeenNthCalledWith(
+            2,
+            'https://www.youtube.com/watch?v=open2',
+        )
+    })
+
     it('does not walk the hit list on a 403, which blocks every video alike', async () => {
         mockSearchYtDlpCandidates.mockResolvedValueOnce([
             hit({ id: 'first' }),

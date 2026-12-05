@@ -29,6 +29,21 @@ const TITLE_MATCH_THRESHOLD = 0.75
 // A title in another script ("青のすみか" uploaded as "Where Our Blue Is")
 // only passes on the artist's own channel and this close in length.
 const TRANSLATED_TITLE_MAX_DELTA_SEC = 8
+const FAN_CHANNEL_MARKERS = [
+    'fan',
+    'fans',
+    'fanclub',
+    'clips',
+    'lyrics',
+    'cover',
+    'covers',
+    'nightcore',
+    'reaction',
+    'reacts',
+    'archive',
+    'subs',
+    'translations',
+]
 // Tighter than SoundCloud's 30 s: Spotify and YouTube "- Topic" durations
 // agree within a few seconds, and the 2026-10-14 report had a different
 // recording of the same song exactly 30 s off.
@@ -270,6 +285,12 @@ function isTranslatedTitleOnArtistChannel(
         return false
     }
     if (!isArtistChannel(ctx, candidate.channel)) return false
+    // "Tatsuya Kitani Fan Channel" names the artist too: words a fan,
+    // clip or lyrics channel carries keep it on the title gate.
+    const channelNorm = normalize(candidate.channel)
+    if (FAN_CHANNEL_MARKERS.some((m) => hasPhrase(channelNorm, m))) {
+        return false
+    }
     const delta = durationDelta(ctx, candidate)
     return delta !== null && delta <= TRANSLATED_TITLE_MAX_DELTA_SEC
 }

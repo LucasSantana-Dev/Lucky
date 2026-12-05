@@ -488,6 +488,19 @@ describe('pickYouTubeCandidate: title in another script (Wiggler, 5/12)', () => 
         expect(pick).toBeNull()
     })
 
+    it('keeps rejecting a fan channel that names the artist', () => {
+        const { pick } = pickYouTubeCandidate(aoNoSumika, [
+            candidate(
+                'f2',
+                'Where Our Blue Is',
+                'Tatsuya Kitani Fan Channel',
+                196,
+            ),
+            candidate('f3', 'Where Our Blue Is', 'Tatsuya Kitani Lyrics', 196),
+        ])
+        expect(pick).toBeNull()
+    })
+
     it('keeps rejecting an artist-channel upload of a different length', () => {
         const { pick } = pickYouTubeCandidate(aoNoSumika, [
             candidate(

@@ -332,7 +332,7 @@ const MAX_UNPLAYABLE_PICK_TRIES = 3
 // age-gated without a login): another upload of the same song usually can
 // (the court of the 7 almonds, 4/12). Blocks and timeouts keep the old flow.
 const UNPLAYABLE_VIDEO_RE =
-    /video is not available|video unavailable|age-restricted|private video|has been removed|blocked it in your country|not made this video available/i
+    /video is not available|video unavailable|confirm your age|age-restricted|private video|has been removed|blocked it in your country|not made this video available/i
 
 function isUnplayableVideo(error: unknown): boolean {
     return error instanceof Error && UNPLAYABLE_VIDEO_RE.test(error.message)
