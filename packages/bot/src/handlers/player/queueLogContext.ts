@@ -78,11 +78,23 @@ export function runInStreamLogContext<T>(
 const SCOPED = Symbol.for('lucky.queueLogContext.scoped')
 
 type Listener = (...args: unknown[]) => unknown
+type AddMethod = 'on' | 'addListener' | 'prependListener'
 type ScopableEvents = EventsLike & {
+    addListener?: (event: string, handler: Function) => unknown
+    prependListener?: (event: string, handler: Function) => unknown
     off?: (event: string, handler: Function) => unknown
     removeListener?: (event: string, handler: Function) => unknown
     [SCOPED]?: true
 }
+
+// `once` and `prependOnceListener` go through `on` and `prependListener` in
+// node's EventEmitter, so wrapping these three covers every way to listen
+// without wrapping a handler twice.
+const ADD_METHODS: readonly AddMethod[] = [
+    'on',
+    'addListener',
+    'prependListener',
+]
 
 /**
  * Wraps `events.on` so every player event handler runs in a log context of
@@ -100,7 +112,8 @@ type ScopableEvents = EventsLike & {
  * play to the command. A handler whose first argument is not a queue runs in
  * an empty context, so it never inherits another guild's identity either.
  *
- * Patches `on` in place on the player's own emitter, so listeners added
+ * Patches `on`, `addListener` and `prependListener` (and so `once`) in
+ * place on the player's own emitter, so listeners added
  * later anywhere (web music, dashboards) are scoped too, and the player
  * object keeps its prototype. `off`/`removeListener` are patched to remove
  * the wrapper registered for the original handler, so disposers keep
@@ -111,8 +124,7 @@ export function scopeQueueEventLogs(player: { events: EventsLike }): void {
     if (events[SCOPED]) return
     // handler -> event -> wrappers (a handler may be added more than once)
     const wrappers = new WeakMap<Function, Map<string, Listener[]>>()
-    const on = events.on.bind(events)
-    events.on = (event, handler) => {
+    const wrap = (event: string, handler: Function): Listener => {
         const wrapped: Listener = (...args) => {
             const run = handler as Listener
             return runInGuildLogContext(queueGuildId(args[0]), () =>
@@ -122,7 +134,15 @@ export function scopeQueueEventLogs(player: { events: EventsLike }): void {
         const byEvent = wrappers.get(handler) ?? new Map<string, Listener[]>()
         byEvent.set(event, [...(byEvent.get(event) ?? []), wrapped])
         wrappers.set(handler, byEvent)
-        return on(event, wrapped)
+        return wrapped
+    }
+    for (const name of ADD_METHODS) {
+        const original = events[name]?.bind(events)
+        if (!original) continue
+        // `addListener` reaches node's internal add directly, not `on`, so a
+        // handler added that way ran in whatever context emitted the event.
+        events[name] = (event: string, handler: Function) =>
+            original(event, wrap(event, handler))
     }
     const unwrap = (event: string, handler: Function): Function => {
         const list = wrappers.get(handler)?.get(event)
@@ -136,4 +156,24 @@ export function scopeQueueEventLogs(player: { events: EventsLike }): void {
             original(event, unwrap(event, handler))
     }
     events[SCOPED] = true
+}
+
+type VoiceStateLike = { guild?: { id?: unknown } | null } | null | undefined
+
+/**
+ * Wraps a discord.js `voiceStateUpdate` listener so it runs in the log
+ * context of the guild the voice state belongs to. The client emits these
+ * from the gateway socket, whose async context is whatever was active when
+ * that socket (or its reconnect) started, so the bot's own voice logs
+ * ("Bot was disconnected from voice in ...") carried no guildId, or could
+ * carry another guild's.
+ */
+export function scopeVoiceStateLogs<S extends VoiceStateLike, R>(
+    handler: (oldState: S, newState: S) => R,
+): (oldState: S, newState: S) => R {
+    return (oldState, newState) =>
+        runInGuildLogContext(
+            queueGuildId(newState) ?? queueGuildId(oldState),
+            () => handler(oldState, newState),
+        )
 }

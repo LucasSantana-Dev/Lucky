@@ -5,6 +5,7 @@ import { debugLog, warnLog } from '@lucky/shared/utils'
 import { createWarningEmbed } from '../../utils/general/embeds'
 import type { CustomClient } from '../../types'
 import type { QueueMetadata } from '../../types/QueueMetadata'
+import { scopeVoiceStateLogs } from './queueLogContext'
 
 /**
  * Whether the bot can be heard in the normal voice channel it is in.
@@ -100,25 +101,29 @@ async function notifyAudibilityOutcome(
 export const setupVoiceAudibilityCheck = (client: Client): void => {
     client.on(
         'voiceStateUpdate',
-        async (oldState: VoiceState, newState: VoiceState) => {
-            if (newState.member?.id !== client.user?.id) return
-            if (!newState.channelId) return
+        scopeVoiceStateLogs(
+            async (oldState: VoiceState, newState: VoiceState) => {
+                if (newState.member?.id !== client.user?.id) return
+                if (!newState.channelId) return
 
-            const movedChannel = oldState.channelId !== newState.channelId
-            const mutedNow = !oldState.serverMute && newState.serverMute
-            if (!movedChannel && !mutedNow) return
+                const movedChannel = oldState.channelId !== newState.channelId
+                const mutedNow = !oldState.serverMute && newState.serverMute
+                if (!movedChannel && !mutedNow) return
 
-            const outcome = ensureAudible(newState)
-            if (outcome === 'not-applicable' || outcome === 'audible') return
+                const outcome = ensureAudible(newState)
+                if (outcome === 'not-applicable' || outcome === 'audible')
+                    return
 
-            const guildId = newState.guild.id
-            warnLog({
-                message: `voice: bot cannot be heard (${outcome})`,
-                data: { guildId, channelId: newState.channelId },
-            })
-            const queue =
-                (client as CustomClient).player?.nodes.get(guildId) ?? undefined
-            await notifyAudibilityOutcome(queue, outcome)
-        },
+                const guildId = newState.guild.id
+                warnLog({
+                    message: `voice: bot cannot be heard (${outcome})`,
+                    data: { guildId, channelId: newState.channelId },
+                })
+                const queue =
+                    (client as CustomClient).player?.nodes.get(guildId) ??
+                    undefined
+                await notifyAudibilityOutcome(queue, outcome)
+            },
+        ),
     )
 }

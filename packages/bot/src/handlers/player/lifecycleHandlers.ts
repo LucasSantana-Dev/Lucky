@@ -24,39 +24,49 @@ import type { QueueMetadata } from '../../types/QueueMetadata'
 import { sessionRestoreTotal } from '../../utils/monitoring/prometheus'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { offerSessionResume } from './sessionResume'
+import { scopeVoiceStateLogs } from './queueLogContext'
 import { collaborativePlaylistService } from '../../services/musicRecommendation/collaborativePlaylist'
 
 export const setupVoiceKickDetection = (client: Client): void => {
-    client.on('voiceStateUpdate', async (oldState, newState) => {
-        if (newState.member?.id !== client.user?.id) return
-        const wasInChannel = Boolean(oldState.channelId)
-        const nowDisconnected = !newState.channelId
-        if (wasInChannel && nowDisconnected && oldState.guild) {
-            musicWatchdogService.markIntentionalStop(oldState.guild.id)
-            // A kick ends the session: drop the queue too, like /leave does.
-            // Left alive, the next /play reused it and the kicked session's
-            // requests and autoplay picks kept playing (prod 2026-11-15).
-            // Lookup only (never creates), through every store /play uses.
-            // Runs before the await below, so a /play landing meanwhile
-            // cannot have its fresh session torn down.
-            const { queue } = resolveGuildQueue(
-                client as CustomClient,
-                oldState.guild.id,
-            )
-            if (queue && !queue.deleted) queue.delete()
-            // Same per-session state /leave and idle disconnect drop.
-            collaborativePlaylistService.clearGuildState(oldState.guild.id)
-            // Without this, the intentional-stop flag auto-clears after the
-            // watchdog timeout (by design, so it doesn't block a future
-            // session) while the snapshot from the disconnected session
-            // survives — the orphan-session monitor then rejoins and replays
-            // it as if the disconnect never happened.
-            await musicSessionSnapshotService.deleteSnapshot(oldState.guild.id)
-            infoLog({
-                message: `Bot was disconnected from voice in ${oldState.guild.name} — marked intentional`,
-            })
-        }
-    })
+    client.on(
+        'voiceStateUpdate',
+        scopeVoiceStateLogs(
+            async (oldState: VoiceState, newState: VoiceState) => {
+                if (newState.member?.id !== client.user?.id) return
+                const wasInChannel = Boolean(oldState.channelId)
+                const nowDisconnected = !newState.channelId
+                if (wasInChannel && nowDisconnected && oldState.guild) {
+                    musicWatchdogService.markIntentionalStop(oldState.guild.id)
+                    // A kick ends the session: drop the queue too, like /leave does.
+                    // Left alive, the next /play reused it and the kicked session's
+                    // requests and autoplay picks kept playing (prod 2026-11-15).
+                    // Lookup only (never creates), through every store /play uses.
+                    // Runs before the await below, so a /play landing meanwhile
+                    // cannot have its fresh session torn down.
+                    const { queue } = resolveGuildQueue(
+                        client as CustomClient,
+                        oldState.guild.id,
+                    )
+                    if (queue && !queue.deleted) queue.delete()
+                    // Same per-session state /leave and idle disconnect drop.
+                    collaborativePlaylistService.clearGuildState(
+                        oldState.guild.id,
+                    )
+                    // Without this, the intentional-stop flag auto-clears after the
+                    // watchdog timeout (by design, so it doesn't block a future
+                    // session) while the snapshot from the disconnected session
+                    // survives — the orphan-session monitor then rejoins and replays
+                    // it as if the disconnect never happened.
+                    await musicSessionSnapshotService.deleteSnapshot(
+                        oldState.guild.id,
+                    )
+                    infoLog({
+                        message: `Bot was disconnected from voice in ${oldState.guild.name} — marked intentional`,
+                    })
+                }
+            },
+        ),
+    )
 }
 
 const STAGE_NOTICES: Partial<
@@ -141,57 +151,63 @@ function resumeIfStagePaused(guildId: string, queue?: GuildQueue): boolean {
 export const setupStageSpeaker = (client: CustomClient): void => {
     client.on(
         'voiceStateUpdate',
-        async (oldState: VoiceState, newState: VoiceState) => {
-            if (newState.member?.id !== client.user?.id) return
+        scopeVoiceStateLogs(
+            async (oldState: VoiceState, newState: VoiceState) => {
+                if (newState.member?.id !== client.user?.id) return
 
-            const guildId = newState.guild.id
-            const queue = client.player.nodes.get(guildId) ?? undefined
+                const guildId = newState.guild.id
+                const queue = client.player.nodes.get(guildId) ?? undefined
 
-            if (newState.channel?.type !== ChannelType.GuildStageVoice) {
-                // Moved off the stage (or disconnected) while we were holding
-                // playback. Nothing suppresses us here, so let it play.
-                if (resumeIfStagePaused(guildId, queue)) {
-                    infoLog({
-                        message: `Left the stage in ${newState.guild.name} — resuming held playback`,
-                    })
+                if (newState.channel?.type !== ChannelType.GuildStageVoice) {
+                    // Moved off the stage (or disconnected) while we were holding
+                    // playback. Nothing suppresses us here, so let it play.
+                    if (resumeIfStagePaused(guildId, queue)) {
+                        infoLog({
+                            message: `Left the stage in ${newState.guild.name} — resuming held playback`,
+                        })
+                    }
+                    return
                 }
-                return
-            }
 
-            // Our own setRequestToSpeak echoes back as a voiceStateUpdate with
-            // the channel and the suppress flag both unchanged. Acting on that
-            // echo would ask again, and again, forever.
-            const movedChannel = oldState.channelId !== newState.channelId
-            const suppressFlipped = oldState.suppress !== newState.suppress
-            if (!movedChannel && !suppressFlipped) return
+                // Our own setRequestToSpeak echoes back as a voiceStateUpdate with
+                // the channel and the suppress flag both unchanged. Acting on that
+                // echo would ask again, and again, forever.
+                const movedChannel = oldState.channelId !== newState.channelId
+                const suppressFlipped = oldState.suppress !== newState.suppress
+                if (!movedChannel && !suppressFlipped) return
 
-            if (!newState.suppress) {
-                if (resumeIfStagePaused(guildId, queue)) {
-                    infoLog({
-                        message: `Granted speaker on stage in ${newState.guild.name} — resuming`,
-                    })
+                if (!newState.suppress) {
+                    if (resumeIfStagePaused(guildId, queue)) {
+                        infoLog({
+                            message: `Granted speaker on stage in ${newState.guild.name} — resuming`,
+                        })
+                    }
+                    return
                 }
-                return
-            }
 
-            const outcome = await ensureStageSpeaker(newState)
-            infoLog({
-                message: `Stage speaker attempt in ${newState.guild.name}: ${outcome}`,
-            })
+                const outcome = await ensureStageSpeaker(newState)
+                infoLog({
+                    message: `Stage speaker attempt in ${newState.guild.name}: ${outcome}`,
+                })
 
-            // Hold playback whenever the bot is not going to be heard, without
-            // asking whether a track has started. Gating on isPlaying() missed
-            // the join case entirely, because at join time playback has not
-            // begun yet and the first track then drained into a muted channel.
-            // Recording the pause is what makes it ours to undo: a queue the
-            // user paused is never in this set, so approval never resumes it.
-            if (outcome !== 'unsuppressed' && queue && !queue.node.isPaused()) {
-                queue.node.pause()
-                stagePaused.add(guildId)
-            }
+                // Hold playback whenever the bot is not going to be heard, without
+                // asking whether a track has started. Gating on isPlaying() missed
+                // the join case entirely, because at join time playback has not
+                // begun yet and the first track then drained into a muted channel.
+                // Recording the pause is what makes it ours to undo: a queue the
+                // user paused is never in this set, so approval never resumes it.
+                if (
+                    outcome !== 'unsuppressed' &&
+                    queue &&
+                    !queue.node.isPaused()
+                ) {
+                    queue.node.pause()
+                    stagePaused.add(guildId)
+                }
 
-            await notifyStageOutcome(queue, outcome)
-        },
+                await notifyStageOutcome(queue, outcome)
+            },
+        ),
     )
 }
 
