@@ -223,7 +223,13 @@
             "yearHeroTimesLabel": "vezes",
             "yearHeroArtistsLabel": "ARTISTAS DO ANO",
             "yearHowButton": "Como contamos",
-            "yearHow": "🔎 **Como a retrospectiva é contada**\n• Vale o que tocou no servidor desde que o Lucky começou a guardar o histórico semanal (novembro de 2026), não o ano inteiro.\n• Os rankings contam só as músicas pedidas pela galera. O autoplay entra nas horas e no total, mas não no top.\n• Cada semana guarda as 50 mais tocadas, então números fora do topo podem ser um pouco maiores.\n• Os gêneros vêm das tags dos artistas mais pedidos (Last.fm e Spotify), e o álbum do ano soma as músicas do top que estão no mesmo disco.\n• Nada aqui diz quem pediu o quê: é a retrospectiva do servidor, não de cada pessoa.",
+            "yearHow": "🔎 **Como a retrospectiva é contada**\n• Vale o que tocou no servidor desde que o Lucky começou a guardar o histórico semanal (novembro de 2026), não o ano inteiro.\n• Os rankings contam só as músicas pedidas pela galera. O autoplay entra nas horas e no total, mas não no top.\n• Cada semana guarda as 50 mais tocadas, então números fora do topo podem ser um pouco maiores.\n• Os gêneros vêm das tags dos artistas mais pedidos (Last.fm e Spotify), e o álbum do ano soma as músicas do top que estão no mesmo disco.\n• O post não diz quem pediu o quê. O botão **Minha retrospectiva** mostra, só para quem clicou, as músicas que a pessoa pediu aqui nos últimos 30 dias (o histórico por pessoa guarda 30 dias).",
+            "yearMineButton": "Minha retrospectiva",
+            "yearMineReady": "🎧 Sua retrospectiva de {{year}} neste servidor, com as músicas que você pediu aqui nos últimos 30 dias. Só você está vendo.",
+            "yearMineNotEnough_zero": "Você ainda não pediu músicas neste servidor nos últimos 30 dias. A sua retrospectiva precisa de pelo menos {{min}}: peça com `/play` e volte aqui.",
+            "yearMineNotEnough_one": "Você pediu {{count}} música neste servidor nos últimos 30 dias. A sua retrospectiva precisa de pelo menos {{min}}: peça mais com `/play` e volte aqui.",
+            "yearMineNotEnough_other": "Você pediu {{count}} músicas neste servidor nos últimos 30 dias. A sua retrospectiva precisa de pelo menos {{min}}: peça mais com `/play` e volte aqui.",
+            "yearMineShared": "🎧 A retrospectiva de {{year}} de {{user}}. Toque em **Minha retrospectiva** no post do servidor para ver a sua.",
             "yearPersona": {
                 "loyal": {
                     "title": "Servidor fiel",
