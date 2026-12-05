@@ -353,9 +353,12 @@ services:
             context: ./deploy
             dockerfile: Dockerfile
         container_name: lucky-webhook
+        # No -verbose: in verbose mode the webhook logs the environment it hands
+        # each hook command, which includes the X-Webhook-Secret header value.
+        # Deploy progress is in the scripts' own logs (/tmp/lucky-deploy.log,
+        # /tmp/lucky-staging-deploy.log).
         command: >
             -hooks /home/luk-server/Lucky/deploy/hooks.json
-            -verbose
             -hotreload
         environment:
             - DEPLOY_WEBHOOK_SECRET=${DEPLOY_WEBHOOK_SECRET}

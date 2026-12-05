@@ -7,7 +7,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 const script = fileURLToPath(new URL('./deploy-staging.sh', import.meta.url))
-const hooksFile = fileURLToPath(new URL('../deploy/hooks.json', import.meta.url))
+const hooksFile = fileURLToPath(
+    new URL('../deploy/hooks.json', import.meta.url),
+)
+const composeFile = fileURLToPath(
+    new URL('../docker-compose.yml', import.meta.url),
+)
 
 // Runs deploy-staging.sh against an empty STAGING_DIR: a request that passes
 // the secret gate stops right after it at "staging checkout missing", so the
@@ -70,4 +75,17 @@ test('no hook lets a request header set the expected secret', () => {
             )
         }
     }
+})
+
+test('the webhook does not run in verbose mode', () => {
+    // Verbose mode logs the environment handed to each hook command, which
+    // carries the X-Webhook-Secret header value.
+    const compose = readFileSync(composeFile, 'utf8')
+    const service = compose
+        .split(/\n    webhook:\n/)[1]
+        ?.split(/\n    [a-z][\w-]*:\n/)[0]
+    assert.ok(service, 'webhook service not found in docker-compose.yml')
+    const command = service.match(/command: >\n((?:\s{12}.*\n)+)/)?.[1] ?? ''
+    assert.match(command, /-hooks /)
+    assert.doesNotMatch(command, /-verbose/)
 })
