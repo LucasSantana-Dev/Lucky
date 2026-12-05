@@ -11,6 +11,8 @@ export const MIN_TRACK_SCORE = 2
 export const SERVER_PLAYLIST_SIZE = 10
 /** History rows read per guild, grouped by song. Bounds the query. */
 const HISTORY_GROUPS = 500
+/** Rows read per song to find its artwork: replays share a title. */
+const THUMBNAIL_ROWS_PER_TRACK = 5
 
 export type ServerPlaylistTrack = {
     title: string
@@ -18,6 +20,8 @@ export type ServerPlaylistTrack = {
     requests: number
     likes: number
     score: number
+    /** Latest artwork the guild played for it; the card's mosaic uses it. */
+    thumbnail?: string | null
 }
 
 /**
@@ -81,7 +85,7 @@ export async function getServerPlaylist(
     }
     for (const row of played) entryFor(row.title, row.author)
 
-    return [...byKey.values()]
+    const ranked = [...byKey.values()]
         .map((track) => ({
             ...track,
             score: track.requests + LIKE_WEIGHT * track.likes,
@@ -89,4 +93,42 @@ export async function getServerPlaylist(
         .filter((track) => track.score >= MIN_TRACK_SCORE)
         .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
         .slice(0, size)
+    return withThumbnails(guildId, since, ranked)
+}
+
+/**
+ * The latest artwork of each ranked song, read in one bounded query. A failed
+ * read leaves the songs without art: the card falls back to plain tiles.
+ */
+async function withThumbnails(
+    guildId: string,
+    since: Date,
+    tracks: ServerPlaylistTrack[],
+): Promise<ServerPlaylistTrack[]> {
+    if (tracks.length === 0) return tracks
+    try {
+        const rows = await getPrismaClient().trackHistory.findMany({
+            where: {
+                guildId,
+                playedAt: { gte: since },
+                thumbnail: { not: null },
+                title: { in: [...new Set(tracks.map((t) => t.title))] },
+            },
+            select: { title: true, author: true, thumbnail: true },
+            orderBy: { playedAt: 'desc' },
+            take: tracks.length * THUMBNAIL_ROWS_PER_TRACK,
+        })
+        const art = new Map<string, string>()
+        for (const row of rows) {
+            const key = normalizeTrackKey(row.title, row.author)
+            if (row.thumbnail && !art.has(key)) art.set(key, row.thumbnail)
+        }
+        return tracks.map((track) => ({
+            ...track,
+            thumbnail:
+                art.get(normalizeTrackKey(track.title, track.author)) ?? null,
+        }))
+    } catch {
+        return tracks
+    }
 }

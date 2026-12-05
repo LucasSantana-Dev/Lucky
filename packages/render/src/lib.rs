@@ -52,6 +52,28 @@ pub struct RecapPayload {
     /// The artists are `topArtists` with their `photo`.
     #[serde(default)]
     pub sound: Option<SoundCard>,
+    /// Optional playlist card: when set (and `hero` and `sound` are not), the
+    /// card is the server playlist's cover: a 2x2 mosaic of the first four
+    /// covers, the server's name, a few numbers and the numbered tracklist.
+    /// The tracks are `topTracks`, `plays` being how many times each was asked
+    /// for and `likes` its 👍.
+    #[serde(default)]
+    pub playlist: Option<PlaylistCard>,
+}
+
+/// Text of the playlist card, already localized by the bot.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PlaylistCard {
+    /// The server's name.
+    pub name: String,
+    /// Small label over the name, such as "THE SERVER'S FAVORITES".
+    pub kicker: String,
+    /// Up to three numbers beside the mosaic.
+    #[serde(default)]
+    pub stats: Vec<HeroStat>,
+    /// Label over the tracklist.
+    pub tracks_label: String,
 }
 
 /// Text and data of the sound card, already localized by the bot.
@@ -124,6 +146,10 @@ pub struct TopTrack {
     /// 1024x1024 pixels. An invalid cover is dropped, the card still renders.
     #[serde(default)]
     pub cover: Option<String>,
+    /// 👍 the track got; only the playlist card shows it.
+    #[serde(default)]
+    #[schemars(range(max = 4_294_967_295u32))]
+    pub likes: u32,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -370,6 +396,9 @@ pub fn build_svg_counted(r: &RecapPayload) -> (String, usize) {
     }
     if let Some(sound) = &r.sound {
         return build_sound_svg(r, sound);
+    }
+    if let Some(playlist) = &r.playlist {
+        return build_playlist_svg(r, playlist);
     }
     let mut dropped = 0;
     let hours = r.listened_seconds / 3600;
@@ -766,6 +795,129 @@ fn build_sound_svg(r: &RecapPayload, c: &SoundCard) -> (String, usize) {
     (s, dropped)
 }
 
+/// Most tracks the playlist card lists.
+pub const PLAYLIST_TRACKS: usize = 10;
+
+/// The server playlist's cover: a framed 2x2 mosaic of the first four
+/// covers beside the server's name and numbers, then the numbered
+/// tracklist with how many times each song was asked for and its 👍.
+fn build_playlist_svg(r: &RecapPayload, c: &PlaylistCard) -> (String, usize) {
+    let mut dropped = 0;
+    let w = WIDTH as usize;
+    let right = w - MARGIN;
+    let mut s = header_svg(r, "SERVER PLAYLIST");
+
+    // Mosaic: an album cover made of the first four covers.
+    let (mx, my, ms) = (MARGIN, 240, 460);
+    let half = ms / 2;
+    for (i, fill) in [PURPLE, GOLD, VERMILION, INK].iter().enumerate() {
+        let (x, y) = (mx + (i % 2) * half, my + (i / 2) * half);
+        let fallback = format!(
+            r##"<rect x="{x}" y="{y}" width="{half}" height="{half}" fill="{fill}"/><circle class="sun" cx="{}" cy="{}" r="{}" fill="{CREAM}"/>"##,
+            x + half / 2,
+            y + half / 2,
+            half / 6
+        );
+        let cover = r.top_tracks.get(i).and_then(|t| t.cover.as_deref());
+        s.push_str(&framed_image(
+            cover,
+            (x, y, half),
+            None,
+            fallback,
+            &mut dropped,
+        ));
+    }
+    s.push_str(&format!(
+        r##"
+<rect x="{mx}" y="{}" width="{ms}" height="{LINE}" fill="{INK}"/><rect x="{}" y="{my}" width="{LINE}" height="{ms}" fill="{INK}"/>
+<rect x="{mx}" y="{my}" width="{ms}" height="{ms}" fill="none" stroke="{INK}" stroke-width="{LINE}"/>
+<circle cx="{}" cy="{}" r="46" fill="{GOLD}" stroke="{INK}" stroke-width="{LINE}"/><path d="M{} {} l34 20 l-34 20 z" fill="{INK}"/>
+"##,
+        my + half - LINE / 2,
+        mx + half - LINE / 2,
+        mx + ms - 30, my + ms - 30,
+        mx + ms - 42, my + ms - 50,
+    ));
+
+    // Name and numbers beside the mosaic.
+    let tx = mx + ms + 40;
+    s.push_str(&format!(
+        r##"<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="22" letter-spacing="2" fill="{VERMILION}">{}</text>
+<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="46" fill="{INK}">{}</text>
+<text x="{tx}" y="{}" font-family="Dela Gothic One" font-size="46" fill="{INK}">{}</text>
+"##,
+        my + 26, slot(&c.kicker, 30),
+        my + 92, slot(&line(&c.name, 0), 18),
+        my + 150, slot(&line(&c.name, 1), 18),
+    ));
+    // A one-line name pulls the numbers up under it.
+    let name_lines = if line(&c.name, 1).is_empty() { 1 } else { 2 };
+    for (i, stat) in c.stats.iter().take(3).enumerate() {
+        let y = my + 122 + name_lines * 58 + i * 92;
+        s.push_str(&format!(
+            r##"<text x="{tx}" y="{y}" font-family="Dela Gothic One" font-size="52" fill="{PURPLE}">{}</text><text x="{tx}" y="{}" font-size="20" font-weight="700" letter-spacing="1" fill="{INK}">{}</text>
+"##,
+            slot(&stat.value, 10),
+            y + 30,
+            slot(&stat.label, 34),
+        ));
+    }
+
+    // Tracklist.
+    let ly = my + ms + 64;
+    s.push_str(&format!(
+        r##"<text x="{MARGIN}" y="{ly}" font-family="Dela Gothic One" font-size="22" letter-spacing="2" fill="{VERMILION}">{}</text><rect x="{MARGIN}" y="{}" width="{}" height="{LINE}" fill="{INK}"/>
+"##,
+        slot(&c.tracks_label, 30),
+        ly + 16,
+        w - 2 * MARGIN,
+    ));
+    let row = 54;
+    for (i, t) in r.top_tracks.iter().take(PLAYLIST_TRACKS).enumerate() {
+        let top = ly + 24 + i * row;
+        let base = top + row / 2 + 10;
+        if i % 2 == 1 {
+            s.push_str(&format!(
+                r##"<rect x="{MARGIN}" y="{top}" width="{}" height="{row}" fill="{GOLD}" fill-opacity="0.18"/>"##,
+                w - 2 * MARGIN
+            ));
+        }
+        s.push_str(&format!(
+            r##"
+<text x="{}" y="{base}" font-family="Dela Gothic One" font-size="30" text-anchor="end" fill="{PURPLE}">{}</text>
+<text x="{}" y="{base}" font-size="28" font-weight="700" fill="{INK}">{}<tspan dx="14" font-size="24" font-weight="600" fill="{PURPLE}">{}</tspan></text>
+"##,
+            MARGIN + 52, i + 1,
+            MARGIN + 72, slot(&t.title, 34), slot(&t.author, 20),
+        ));
+        // Two right-hand columns: times asked for, then 👍.
+        if t.plays > 0 {
+            s.push_str(&format!(
+                r##"<text x="{}" y="{base}" font-family="Dela Gothic One" font-size="24" text-anchor="end" fill="{INK}">×{}</text>"##,
+                right - 110,
+                t.plays
+            ));
+        }
+        if t.likes > 0 {
+            s.push_str(&format!(
+                r##"<text x="{}" y="{base}" font-size="26" font-weight="800" text-anchor="end" fill="{VERMILION}">{}<tspan dx="8" font-family="Noto Emoji" font-size="22">👍</tspan></text>"##,
+                right - 12,
+                t.likes
+            ));
+        }
+    }
+
+    let foot_y = 1404;
+    s.push_str(&format!(
+        r##"<circle cx="{}" cy="{}" r="9" fill="{GOLD}" stroke="{INK}" stroke-width="{LINE}"/><text x="{}" y="{}" font-family="Dela Gothic One" font-size="28" text-anchor="middle" fill="{PURPLE}">lucky.lucassantana.tech</text><circle cx="{}" cy="{}" r="9" fill="{GOLD}" stroke="{INK}" stroke-width="{LINE}"/>
+</svg>"##,
+        w / 2 - 270, foot_y,
+        w / 2, foot_y + 10,
+        w / 2 + 270, foot_y,
+    ));
+    (s, dropped)
+}
+
 /// Line `n` (0 or 1) of a title wrapped at a word boundary near 18 columns;
 /// what does not fit on two lines is cut by the slot.
 fn line(title: &str, n: usize) -> String {
@@ -888,6 +1040,7 @@ mod tests {
             heading: None,
             hero: None,
             sound: None,
+            playlist: None,
             top_artists: vec![],
             top_tracks: covers
                 .into_iter()
@@ -896,6 +1049,7 @@ mod tests {
                     author: "a".into(),
                     plays: 1,
                     cover,
+                    likes: 0,
                 })
                 .collect(),
         }

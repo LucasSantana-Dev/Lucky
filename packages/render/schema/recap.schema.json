@@ -41,6 +41,17 @@
       "maximum": 18446744073709551615,
       "minimum": 0
     },
+    "playlist": {
+      "description": "Optional playlist card: when set (and `hero` and `sound` are not), the\ncard is the server playlist's cover: a 2x2 mosaic of the first four\ncovers, the server's name, a few numbers and the numbered tracklist.\nThe tracks are `topTracks`, `plays` being how many times each was asked\nfor and `likes` its 👍.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlaylistCard"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "plays": {
       "type": "integer",
       "format": "uint32",
@@ -161,6 +172,37 @@
       "required": [
         "value",
         "label"
+      ]
+    },
+    "PlaylistCard": {
+      "description": "Text of the playlist card, already localized by the bot.",
+      "type": "object",
+      "properties": {
+        "kicker": {
+          "description": "Small label over the name, such as \"THE SERVER'S FAVORITES\".",
+          "type": "string"
+        },
+        "name": {
+          "description": "The server's name.",
+          "type": "string"
+        },
+        "stats": {
+          "description": "Up to three numbers beside the mosaic.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HeroStat"
+          }
+        },
+        "tracksLabel": {
+          "description": "Label over the tracklist.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kicker",
+        "tracksLabel"
       ]
     },
     "SoundAlbum": {
@@ -295,6 +337,14 @@
             "null"
           ],
           "default": null
+        },
+        "likes": {
+          "description": "👍 the track got; only the playlist card shows it.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "maximum": 4294967295,
+          "minimum": 0
         },
         "plays": {
           "type": "integer",

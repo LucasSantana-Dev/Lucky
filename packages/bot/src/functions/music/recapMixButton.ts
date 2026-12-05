@@ -136,9 +136,12 @@ async function weekTopTracks(
 }
 
 // Search each top track concurrently, keep first search hit per track.
+/** What a mix needs from whoever started it: a button or a /play. */
+export type MixStarter = Pick<ButtonInteraction, 'guildId' | 'channel' | 'user'>
+
 export async function findMixTracks(
     client: CustomClient,
-    interaction: ButtonInteraction,
+    interaction: Pick<MixStarter, 'user'>,
     topTracks: { title: string; author: string }[],
     max = MAX_MIX_TRACKS,
 ): Promise<Track[]> {
@@ -162,7 +165,7 @@ export async function findMixTracks(
 // actually accepted (a missing queue means only the first one is playing).
 export async function playMix(
     client: CustomClient,
-    interaction: ButtonInteraction,
+    interaction: MixStarter,
     voiceChannel: VoiceBasedChannel,
     found: Track[],
 ): Promise<number> {

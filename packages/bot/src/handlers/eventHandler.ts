@@ -56,9 +56,11 @@ import { handlePortraitShareButton } from '../functions/music/portraitShareButto
 import { PORTRAIT_SHARE_BUTTON_ID } from '../functions/music/commands/portrait'
 import {
     SERVER_PLAYLIST_BUTTON_ID,
+    SERVER_PLAYLIST_SHUFFLE_BUTTON_ID,
     setupServerPlaylistOffer,
 } from '../services/serverPlaylist/serverPlaylistOffer'
 import { handleServerPlaylistButton } from '../functions/music/serverPlaylistButton'
+import { serverPlaylistChoice } from '../functions/music/commands/play/serverPlaylistPlay'
 import { executeCommand, executeContextMenu } from './commandsHandler'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
 import {
@@ -484,7 +486,20 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
             (command === 'search' || command === 'play') &&
             focusedOption.name === 'query'
         ) {
-            await interaction.respond(await suggestTracks(focusedOption.value))
+            // /play also offers the server playlist, first, as a way to start.
+            const [playlist, tracks] = await Promise.all([
+                command === 'play'
+                    ? translatorForInteraction(interaction).then((t) =>
+                          serverPlaylistChoice(
+                              interaction.guildId as string,
+                              focusedOption.value,
+                              t,
+                          ),
+                      )
+                    : [],
+                suggestTracks(focusedOption.value),
+            ])
+            await interaction.respond([...playlist, ...tracks].slice(0, 25))
             return
         }
 
@@ -567,7 +582,12 @@ function buttonFamily(id: string): string | null {
     if (id === SESSION_RESUME_BUTTON_ID) return 'session_resume_button'
     if (id === RECAP_OFF_BUTTON_ID) return 'recap_off_button'
     if (id === RECAP_MIX_BUTTON_ID) return 'recap_mix_button'
-    if (id === SERVER_PLAYLIST_BUTTON_ID) return 'server_playlist_button'
+    if (
+        id === SERVER_PLAYLIST_BUTTON_ID ||
+        id === SERVER_PLAYLIST_SHUFFLE_BUTTON_ID
+    ) {
+        return 'server_playlist_button'
+    }
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
     if (id === RECAP_YEAR_HOW_BUTTON_ID) return 'recap_year_how_button'
     if (id === PORTRAIT_SHARE_BUTTON_ID) return 'portrait_share_button'
@@ -716,7 +736,10 @@ async function routeButtonInteraction(
         return
     }
     // "Play the server playlist" on the offer posted when someone joins voice.
-    if (id === SERVER_PLAYLIST_BUTTON_ID) {
+    if (
+        id === SERVER_PLAYLIST_BUTTON_ID ||
+        id === SERVER_PLAYLIST_SHUFFLE_BUTTON_ID
+    ) {
         await handleServerPlaylistButton(interaction)
         return
     }

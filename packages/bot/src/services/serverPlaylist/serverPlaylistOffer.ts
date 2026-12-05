@@ -1,5 +1,6 @@
 import {
     ActionRowBuilder,
+    AttachmentBuilder,
     ButtonBuilder,
     ButtonStyle,
     escapeMarkdown,
@@ -21,8 +22,15 @@ import { hasPendingPlayInGuild } from '../onboarding/playOnVoiceJoin'
 import { sanitizeCardText } from '../recap/recapCovers'
 import type { CustomClient } from '../../types'
 import { getServerPlaylist, type ServerPlaylistTrack } from './serverPlaylist'
+import {
+    renderServerPlaylistCard,
+    SERVER_PLAYLIST_FILE_NAME,
+} from './serverPlaylistCard'
 
+/** Plays the playlist in its ranked order, the one the card lists. */
 export const SERVER_PLAYLIST_BUTTON_ID = 'server_playlist'
+/** Plays the same songs shuffled. */
+export const SERVER_PLAYLIST_SHUFFLE_BUTTON_ID = 'server_playlist:shuffle'
 
 const MINUTE_MS = 60 * 1000
 const DAY_MS = 24 * 60 * MINUTE_MS
@@ -43,7 +51,6 @@ export const MIN_PLAYLIST_TRACKS = 5
 const NOT_ENOUGH_RECHECK_MS = 60 * MINUTE_MS
 const REDIS_PREFIX = 'server_playlist_offer:'
 const NAME_LIMIT = 60
-const PREVIEW_TRACKS = 3
 
 export type OfferOutcome =
     | 'sent'
@@ -125,25 +132,41 @@ function safeName(name: string): string {
     return escapeMarkdown(clipped)
 }
 
+/** "01", "02"…: the list lines up in Discord's proportional font. */
+function rank(i: number): string {
+    return String(i + 1).padStart(2, '0')
+}
+
+/**
+ * The playlist as a numbered tracklist, in the order the ▶️ button plays it,
+ * with each song's 👍. The card image, when it rendered, is the embed's image.
+ */
 export function buildServerPlaylistEmbed(
     tracks: ServerPlaylistTrack[],
     t: TFunction,
+    guild?: { name: string; iconURL?: () => string | null },
+    withCard = false,
 ): EmbedBuilder {
-    const preview = tracks
-        .slice(0, PREVIEW_TRACKS)
-        .map(
-            (track) =>
-                `• **${safeName(track.title)}** · ${safeName(track.author)}`,
-        )
-        .join('\n')
-    const more = tracks.length - PREVIEW_TRACKS
-    const lines = [t('music.serverPlaylist.body'), '', preview]
-    if (more > 0) lines.push(t('music.serverPlaylist.more', { count: more }))
-    return new EmbedBuilder()
+    const list = tracks.map((track, i) => {
+        const likes = track.likes > 0 ? ` · 👍 ${track.likes}` : ''
+        return `\`${rank(i)}\` **${safeName(track.title)}** · ${safeName(track.author)}${likes}`
+    })
+    const embed = new EmbedBuilder()
         .setColor(COLOR.LUCKY_PURPLE)
         .setTitle(t('music.serverPlaylist.title'))
-        .setDescription(lines.join('\n'))
+        .setDescription(
+            [t('music.serverPlaylist.body'), '', ...list].join('\n'),
+        )
         .setFooter({ text: `Lucky · ${t('music.serverPlaylist.footer')}` })
+    if (guild) {
+        const icon = guild.iconURL?.() ?? undefined
+        embed.setAuthor({
+            name: sanitizeCardText(guild.name, 256),
+            ...(icon ? { iconURL: icon } : {}),
+        })
+    }
+    if (withCard) embed.setImage(`attachment://${SERVER_PLAYLIST_FILE_NAME}`)
+    return embed
 }
 
 export function buildServerPlaylistRow(
@@ -155,7 +178,43 @@ export function buildServerPlaylistRow(
             .setLabel(t('music.serverPlaylist.button'))
             .setEmoji('▶️')
             .setStyle(ButtonStyle.Primary),
+        new ButtonBuilder()
+            .setCustomId(SERVER_PLAYLIST_SHUFFLE_BUTTON_ID)
+            .setLabel(t('music.serverPlaylist.shuffleButton'))
+            .setEmoji('🔀')
+            .setStyle(ButtonStyle.Secondary),
     )
+}
+
+type PlaylistGuild = {
+    id: string
+    name: string
+    iconURL?: () => string | null
+}
+
+/**
+ * The playlist message: the card image (when the render sidecar answers),
+ * the numbered tracklist and, for the offer, the play buttons.
+ */
+export async function buildServerPlaylistMessage(
+    guild: PlaylistGuild,
+    tracks: ServerPlaylistTrack[],
+    t: TFunction,
+    { buttons }: { buttons: boolean },
+    render: typeof renderServerPlaylistCard = renderServerPlaylistCard,
+): Promise<{
+    embeds: EmbedBuilder[]
+    components: ActionRowBuilder<ButtonBuilder>[]
+    files: AttachmentBuilder[]
+}> {
+    const card = await render(guild, tracks, t)
+    return {
+        embeds: [buildServerPlaylistEmbed(tracks, t, guild, card !== null)],
+        components: buttons ? [buildServerPlaylistRow(t)] : [],
+        files: card
+            ? [new AttachmentBuilder(card, { name: SERVER_PLAYLIST_FILE_NAME })]
+            : [],
+    }
 }
 
 function botIsIdle(client: Client, guild: Guild): boolean {
@@ -246,8 +305,9 @@ export async function offerServerPlaylist(
         let message: Message
         try {
             message = await channel.send({
-                embeds: [buildServerPlaylistEmbed(tracks, t)],
-                components: [buildServerPlaylistRow(t)],
+                ...(await buildServerPlaylistMessage(guild, tracks, t, {
+                    buttons: true,
+                })),
                 allowedMentions: { parse: [] },
             })
         } catch (error) {

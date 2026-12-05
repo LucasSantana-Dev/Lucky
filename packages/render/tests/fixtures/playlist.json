@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "guildId": "golden",
+  "from": "2026-11-05T16:00:00.000Z",
+  "to": "2026-12-05T16:00:00.000Z",
+  "plays": 0,
+  "skips": 0,
+  "autoplayPlays": 0,
+  "listenedSeconds": 0,
+  "heading": "PLAYLIST DO SERVIDOR",
+  "topTracks": [
+    {
+      "title": "Lux Aeterna",
+      "author": "ROSALÍA",
+      "plays": 6,
+      "likes": 3,
+      "cover": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPY4fsBK2IYWhIA4ph9QRrlge0AAAAASUVORK5CYII="
+    },
+    {
+      "title": "Sexo, Violencia y Llantas",
+      "author": "ROSALÍA",
+      "plays": 4,
+      "likes": 2
+    },
+    {
+      "title": "All The Small Things",
+      "author": "blink-182",
+      "plays": 5,
+      "likes": 0,
+      "cover": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4X/MNK2IYWhIAU1CQQZUKojEAAAAASUVORK5CYII="
+    },
+    {
+      "title": "Helena",
+      "author": "My Chemical Romance",
+      "plays": 2,
+      "likes": 1,
+      "cover": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPY4fsBK2IYWhIA4ph9QRrlge0AAAAASUVORK5CYII="
+    },
+    {
+      "title": "Vampiro",
+      "author": "Pabllo Vittar & Anitta",
+      "plays": 3,
+      "likes": 0
+    },
+    {
+      "title": "Mr. Brightside",
+      "author": "The Killers",
+      "plays": 0,
+      "likes": 2
+    },
+    {
+      "title": "Ojitos Lindos",
+      "author": "Bad Bunny, Bomba Estéreo",
+      "plays": 3,
+      "likes": 0
+    },
+    {
+      "title": "夜に駆ける",
+      "author": "YOASOBI",
+      "plays": 2,
+      "likes": 0
+    },
+    {
+      "title": "Fat Lip <&>",
+      "author": "Sum 41",
+      "plays": 2,
+      "likes": 0
+    },
+    {
+      "title": "A Very Long Song Title That Does Not Fit On One Line At All (Remastered 2024)",
+      "author": "Somebody With A Long Name",
+      "plays": 1,
+      "likes": 1
+    }
+  ],
+  "topArtists": [],
+  "playlist": {
+    "name": "Palácio do Loló",
+    "kicker": "AS FAVORITAS DA CASA",
+    "stats": [
+      {
+        "value": "10",
+        "label": "MÚSICAS"
+      },
+      {
+        "value": "28",
+        "label": "PEDIDOS"
+      },
+      {
+        "value": "9",
+        "label": "CURTIDAS 👍"
+      }
+    ],
+    "tracksLabel": "TRACKLIST · ÚLTIMOS 30 DIAS"
+  }
+}

@@ -5,6 +5,8 @@ const telemetryLogMock = jest.fn()
 const getServerPlaylistMock = jest.fn()
 const findMixTracksMock = jest.fn()
 const playMixMock = jest.fn()
+const addTrackMock = jest.fn()
+const resolveGuildQueueMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: (...a: unknown[]) => errorLogMock(...a),
@@ -19,6 +21,10 @@ jest.mock('../../services/serverPlaylist/serverPlaylist', () => ({
 }))
 jest.mock('../../services/serverPlaylist/serverPlaylistOffer', () => ({
     OFFER_TTL_MS: 15 * 60 * 1000,
+    SERVER_PLAYLIST_SHUFFLE_BUTTON_ID: 'server_playlist:shuffle',
+}))
+jest.mock('../../services/musicManagement/queueResolver', () => ({
+    resolveGuildQueue: (...a: unknown[]) => resolveGuildQueueMock(...a),
 }))
 jest.mock('./recapMixButton', () => ({
     findMixTracks: (...a: unknown[]) => findMixTracksMock(...a),
@@ -32,11 +38,14 @@ function interactionFor({
     botChannel = null as string | null,
     ageMs = 1000,
     messageId = 'm1',
+    customId = 'server_playlist',
 } = {}) {
     const followUp = jest.fn().mockResolvedValue(undefined)
     const edit = jest.fn().mockResolvedValue(undefined)
     const interaction = {
         guildId: 'g1',
+        customId,
+        user: { id: 'u1' },
         client: {},
         guild: { members: { me: { voice: { channelId: botChannel } } } },
         deferUpdate: jest.fn().mockResolvedValue(undefined),
@@ -50,35 +59,79 @@ function interactionFor({
 const PLAYLIST = [
     { title: 'A', author: 'x', requests: 3, likes: 0, score: 3 },
     { title: 'B', author: 'y', requests: 2, likes: 1, score: 4 },
+    { title: 'C', author: 'z', requests: 2, likes: 0, score: 2 },
 ]
+
+/** One search hit per song, named after it; `missing` titles find nothing. */
+function searchFinds(...missing: string[]) {
+    findMixTracksMock.mockImplementation(
+        async (_c: unknown, _i: unknown, songs: { title: string }[]) =>
+            songs
+                .filter((song) => !missing.includes(song.title))
+                .map((song) => ({ id: song.title })),
+    )
+}
 
 describe('handleServerPlaylistButton', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         getServerPlaylistMock.mockResolvedValue(PLAYLIST)
-        findMixTracksMock.mockResolvedValue([{ id: 't1' }, { id: 't2' }])
-        playMixMock.mockResolvedValue(2)
+        searchFinds()
+        playMixMock.mockResolvedValue(1)
+        resolveGuildQueueMock.mockReturnValue({
+            queue: { addTrack: addTrackMock },
+        })
     })
 
-    it('plays every favorite, removes the button and confirms privately', async () => {
+    it('starts the first song at once, then queues the rest in the listed order', async () => {
         const { interaction, followUp, edit } = interactionFor()
 
         await handleServerPlaylistButton(interaction)
 
-        const [, , searched, max] = findMixTracksMock.mock.calls[0]
-        expect(searched).toEqual(expect.arrayContaining(PLAYLIST))
-        expect(searched).toHaveLength(PLAYLIST.length)
-        expect(max).toBe(2)
         expect(getServerPlaylistMock).toHaveBeenCalledWith('g1')
+        const [, , , played] = playMixMock.mock.calls[0]
+        expect(played).toEqual([{ id: 'A' }])
+        expect(addTrackMock.mock.calls.map((c) => c[0].id)).toEqual(['B', 'C'])
+        expect(addTrackMock.mock.calls[0][0].requestedBy).toEqual({ id: 'u1' })
         expect(edit).toHaveBeenCalledWith({ components: [] })
         expect(followUp).toHaveBeenCalledWith({
-            content: 'music.serverPlaylist.queued {"count":2}',
+            content: 'music.serverPlaylist.queued {"count":3}',
             flags: MessageFlags.Ephemeral,
         })
         expect(telemetryLogMock).toHaveBeenCalledWith('server_playlist', {
             guildId: 'g1',
             kind: 'played',
+            order: 'ranked',
+            queued: '3',
         })
+    })
+
+    it('starts with the next song when the first one is not found', async () => {
+        searchFinds('A')
+        const { interaction } = interactionFor()
+
+        await handleServerPlaylistButton(interaction)
+
+        expect(playMixMock.mock.calls[0][3]).toEqual([{ id: 'B' }])
+        expect(addTrackMock.mock.calls.map((c) => c[0].id)).toEqual(['C'])
+    })
+
+    it('plays the same songs shuffled from the shuffle button', async () => {
+        const { interaction } = interactionFor({
+            customId: 'server_playlist:shuffle',
+        })
+
+        await handleServerPlaylistButton(interaction)
+
+        const ids = [
+            ...playMixMock.mock.calls[0][3],
+            ...addTrackMock.mock.calls.map((c) => c[0]),
+        ].map((t: { id: string }) => t.id)
+        expect(ids.sort()).toEqual(['A', 'B', 'C'])
+        expect(telemetryLogMock).toHaveBeenCalledWith(
+            'server_playlist',
+            expect.objectContaining({ order: 'shuffled' }),
+        )
     })
 
     it('asks the clicker to join voice first', async () => {
@@ -125,8 +178,11 @@ describe('handleServerPlaylistButton guards', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         getServerPlaylistMock.mockResolvedValue(PLAYLIST)
-        findMixTracksMock.mockResolvedValue([{ id: 't1' }])
+        searchFinds()
         playMixMock.mockResolvedValue(1)
+        resolveGuildQueueMock.mockReturnValue({
+            queue: { addTrack: addTrackMock },
+        })
     })
 
     it('expires an offer older than 15 minutes, even after a restart', async () => {
