@@ -104,6 +104,7 @@ jest.mock('./artistTagCache', () => ({
 
 jest.mock('./lastFmSeeder', () => ({
     collectLastFmCandidates: jest.fn(),
+    searchLastFmQuery: jest.fn(),
     spotifySearchBudgetFor: (ctx: { spotifySearchBudget?: unknown }) =>
         (ctx.spotifySearchBudget ??= { remaining: 5 }),
 }))
@@ -224,6 +225,9 @@ describe('replenishQueue', () => {
             collectSeedSimilarCandidates,
         } = require('./seedSimilarityCollector')
         collectSeedSimilarCandidates.mockResolvedValue(undefined)
+
+        const { searchLastFmQuery } = require('./lastFmSeeder')
+        searchLastFmQuery.mockResolvedValue([])
     })
 
     it('should be exported and callable', async () => {
@@ -605,6 +609,84 @@ describe('replenishQueue', () => {
             autoplayHistoryReplayTracksTotal,
         } = require('../../../utils/monitoring/prometheus')
         expect(autoplayHistoryReplayTracksTotal.inc).not.toHaveBeenCalled()
+    })
+
+    // Prod 2026-12-02: a new guild's first track had no Last.fm or Deezer
+    // match and no history to replay, so the queue ended seconds later.
+    it('enqueues station picks when every source and every replay is empty', async () => {
+        const { warnLog } = require('@lucky/shared/utils')
+        const { searchLastFmQuery } = require('./lastFmSeeder')
+        const { addSelectedTracks } = require('./diversitySelector')
+        const {
+            autoplayHistoryReplayTracksTotal,
+        } = require('../../../utils/monitoring/prometheus')
+        mockProductionExclusions([])
+        const stationSong = createTrack({
+            id: 'st1',
+            url: 'https://soundcloud.com/a/station-song',
+            title: 'Station Song',
+            author: 'Station Artist',
+        })
+        searchLastFmQuery.mockResolvedValue([stationSong])
+        const queue = createGuildQueue()
+
+        await replenishQueue(queue)
+
+        expect(queue.addTrack).toHaveBeenCalledWith(stationSong)
+        // Not a history replay: own basis flag, own log line, no replay count.
+        const [, selected] = addSelectedTracks.mock.calls[0]
+        expect(selected[0].basis).toEqual({
+            source: 'artist-fallback',
+            signals: [],
+            station: true,
+        })
+        expect(autoplayHistoryReplayTracksTotal.inc).not.toHaveBeenCalled()
+        const messages = warnLog.mock.calls.map(
+            ([arg]: [{ message: string }]) => arg.message,
+        )
+        expect(messages).toContain(
+            'Autoplay: queued station picks, all collectors and history empty',
+        )
+        expect(messages).not.toContain(
+            'Autoplay: replaying history tracks, all collectors empty',
+        )
+    })
+
+    it('does not search a station when candidates existed but were all vetoed', async () => {
+        const { searchLastFmQuery } = require('./lastFmSeeder')
+        const {
+            collectRecommendationCandidates,
+        } = require('./candidateCollector')
+        const vetoed = createTrack({ id: 'v', url: 'https://x/vetoed' })
+        collectRecommendationCandidates.mockResolvedValue(
+            new Map([['v', { track: vetoed, score: -Infinity }]]),
+        )
+        const queue = createGuildQueue()
+
+        await replenishQueue(queue)
+
+        expect(searchLastFmQuery).not.toHaveBeenCalled()
+        expect(queue.addTrack).not.toHaveBeenCalled()
+    })
+
+    it('adds nothing when a stop lands while the station is searching', async () => {
+        const { searchLastFmQuery } = require('./lastFmSeeder')
+        mockProductionExclusions([])
+        let stopped = false
+        searchLastFmQuery.mockImplementation(async () => {
+            stopped = true
+            return [createTrack({ id: 'late', url: 'https://x/late' })]
+        })
+        const queue = createGuildQueue()
+
+        const result = await replenishQueue(queue, undefined, undefined, {
+            shouldEnqueue: () => !stopped,
+        })
+
+        expect(searchLastFmQuery).toHaveBeenCalled()
+        expect(queue.addTrack).not.toHaveBeenCalled()
+        // Not a failure: no retry should follow.
+        expect(result).toBe(true)
     })
 
     it('should serialize concurrent calls with locks', async () => {

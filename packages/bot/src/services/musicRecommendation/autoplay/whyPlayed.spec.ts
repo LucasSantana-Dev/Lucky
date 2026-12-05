@@ -1,9 +1,5 @@
 import { translatorFor } from '../../../i18n'
-import {
-    buildWhyPlayed,
-    describeWhyPlayed,
-    readWhyPlayed,
-} from './whyPlayed'
+import { buildWhyPlayed, describeWhyPlayed, readWhyPlayed } from './whyPlayed'
 
 describe('buildWhyPlayed', () => {
     it('prefers "more of the artist" over every other reason', () => {
@@ -22,7 +18,10 @@ describe('buildWhyPlayed', () => {
     it('then a liked song, then a liked artist', () => {
         expect(
             buildWhyPlayed(
-                { source: 'seed-similar', signals: ['liked artist track', 'liked track'] },
+                {
+                    source: 'seed-similar',
+                    signals: ['liked artist track', 'liked track'],
+                },
                 'SZA',
             ),
         ).toEqual({ kind: 'likedTrack' })
@@ -57,6 +56,16 @@ describe('buildWhyPlayed', () => {
         ).toEqual({ kind: 'autoplay' })
     })
 
+    it('does not call a station pick similar to the previous song', () => {
+        expect(
+            buildWhyPlayed(
+                { source: 'artist-fallback', signals: [], station: true },
+                'SZA',
+                { seedTitle: 'Ivy' },
+            ),
+        ).toEqual({ kind: 'autoplay' })
+    })
+
     it('names the person only for their own Last.fm or Spotify', () => {
         expect(
             buildWhyPlayed({ source: 'lastfm-loved', signals: [] }, 'SZA', {
@@ -76,12 +85,19 @@ describe('buildWhyPlayed', () => {
     it('names the server genre, and never a negative signal', () => {
         expect(
             buildWhyPlayed(
-                { source: 'genre-tag', signals: ['disliked artist'], genre: 'jazz' },
+                {
+                    source: 'genre-tag',
+                    signals: ['disliked artist'],
+                    genre: 'jazz',
+                },
                 'SZA',
             ),
         ).toEqual({ kind: 'genre', genre: 'jazz' })
         expect(
-            buildWhyPlayed({ source: 'genre-tag', signals: ['skipped before'] }, 'SZA'),
+            buildWhyPlayed(
+                { source: 'genre-tag', signals: ['skipped before'] },
+                'SZA',
+            ),
         ).toEqual({ kind: 'autoplay' })
     })
 
@@ -118,11 +134,14 @@ describe('describeWhyPlayed', () => {
             }),
         ).toBe('🎧 Porque alguém na call pediu mais de SZA')
         expect(
-            describeWhyPlayed(translatorFor('es'), { kind: 'lastfm', name: 'Luk' }),
+            describeWhyPlayed(translatorFor('es'), {
+                kind: 'lastfm',
+                name: 'Luk',
+            }),
         ).toBe('📻 Del Last.fm de Luk')
-        expect(describeWhyPlayed(translatorFor('en'), { kind: 'autoplay' })).toBe(
-            '🔄 Picked by autoplay',
-        )
+        expect(
+            describeWhyPlayed(translatorFor('en'), { kind: 'autoplay' }),
+        ).toBe('🔄 Picked by autoplay')
     })
 
     it('has every sentence in every language', () => {
@@ -140,7 +159,9 @@ describe('describeWhyPlayed', () => {
         for (const locale of ['en', 'pt-BR', 'es'] as const) {
             const t = translatorFor(locale)
             for (const why of kinds) {
-                expect(describeWhyPlayed(t, why)).not.toContain('music.whyPlayed')
+                expect(describeWhyPlayed(t, why)).not.toContain(
+                    'music.whyPlayed',
+                )
             }
         }
     })

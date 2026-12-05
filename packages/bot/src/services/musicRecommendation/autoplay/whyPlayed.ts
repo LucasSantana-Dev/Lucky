@@ -69,7 +69,12 @@ function whyFromSource(
     const { source } = basis
     if (source === 'taste-artist') return { kind: 'taste' }
     const seed = ctx.seedTitle ? short(ctx.seedTitle) : ''
-    if (seed && !basis.replay && SIMILAR_SOURCES.has(source)) {
+    if (
+        seed &&
+        !basis.replay &&
+        !basis.station &&
+        SIMILAR_SOURCES.has(source)
+    ) {
         return { kind: 'similar', song: seed }
     }
     const name = ctx.requesterName ? short(ctx.requesterName) : ''

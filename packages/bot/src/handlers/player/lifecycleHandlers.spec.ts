@@ -107,6 +107,7 @@ jest.mock('../../utils/general/embeds', () => ({
 
 import { setReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
 import {
+    EMPTY_QUEUE_REFILL_RETRY_MS,
     setupLifecycleHandlers,
     setupStageSpeaker,
     setupVoiceKickDetection,
@@ -773,6 +774,186 @@ describe('setupLifecycleHandlers', () => {
             await emptyQueueHandler()(queue)
 
             expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
+        })
+
+        // Skip burst: the skip handler's refill had not started when the
+        // queue ended, so there was nothing to wait for and the stop mark
+        // made that handler bail out. The session went silent.
+        it('refills from the last song when no refill was in flight, then plays', async () => {
+            const tracks = { size: 0 }
+            const lastPlayed = { id: 'last', title: 'Last' }
+            replenishQueueMock.mockImplementationOnce(async () => {
+                tracks.size = 2
+                return true
+            })
+            const play = jest.fn()
+            const queue = {
+                guild: { id: 'guild-burst', name: 'Guild Burst' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks,
+                history: { tracks: { toArray: () => [lastPlayed] } },
+                node: { isPlaying: () => false, play },
+            } as unknown as GuildQueue
+
+            await emptyQueueHandler()(queue)
+
+            expect(replenishQueueMock).toHaveBeenCalledWith(
+                queue,
+                lastPlayed,
+                expect.any(Function),
+                expect.objectContaining({
+                    shouldEnqueue: expect.any(Function),
+                }),
+            )
+            expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
+            expect(play).toHaveBeenCalled()
+        })
+
+        it('passes the skip state like the other refill call sites', async () => {
+            replenishQueueMock.mockResolvedValueOnce(true)
+            const queue = {
+                guild: { id: 'guild-skips', name: 'Guild Skips' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks: { size: 0 },
+                history: { tracks: { toArray: () => [{ id: 'last' }] } },
+            } as unknown as GuildQueue
+
+            await emptyQueueHandler()(queue)
+
+            const skipState = replenishQueueMock.mock
+                .calls[0][2] as () => number
+            expect(skipState()).toBe(0)
+        })
+
+        it('tells the refill not to enqueue once a stop lands mid-search', async () => {
+            replenishQueueMock.mockResolvedValueOnce(true)
+            const queue = {
+                guild: { id: 'guild-mid', name: 'Guild Mid' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks: { size: 0 },
+                history: { tracks: { toArray: () => [{ id: 'last' }] } },
+            } as unknown as GuildQueue
+
+            await emptyQueueHandler()(queue)
+
+            const { shouldEnqueue } = replenishQueueMock.mock.calls[0][3] as {
+                shouldEnqueue: () => boolean
+            }
+            expect(shouldEnqueue()).toBe(true)
+            watchdogIsIntentionalStopMock.mockReturnValue(true)
+            expect(shouldEnqueue()).toBe(false)
+        })
+
+        it('tells the refill not to enqueue once /repeat off lands mid-search', async () => {
+            replenishQueueMock.mockResolvedValueOnce(true)
+            const queue = {
+                guild: { id: 'guild-repeat', name: 'Guild Repeat' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks: { size: 0 },
+                history: { tracks: { toArray: () => [{ id: 'last' }] } },
+            } as unknown as GuildQueue & { repeatMode: number }
+
+            await emptyQueueHandler()(queue)
+
+            const { shouldEnqueue } = replenishQueueMock.mock.calls[0][3] as {
+                shouldEnqueue: () => boolean
+            }
+            expect(shouldEnqueue()).toBe(true)
+            queue.repeatMode = 0
+            expect(shouldEnqueue()).toBe(false)
+        })
+
+        it('does not restart playback when a stop landed during the refill', async () => {
+            const tracks = { size: 0 }
+            replenishQueueMock.mockImplementationOnce(async () => {
+                tracks.size = 1
+                watchdogIsIntentionalStopMock.mockReturnValue(true)
+                return true
+            })
+            const play = jest.fn()
+            const queue = {
+                guild: { id: 'guild-stop-mid', name: 'Guild Stop Mid' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks,
+                history: { tracks: { toArray: () => [{ id: 'last' }] } },
+                node: { isPlaying: () => false, play },
+            } as unknown as GuildQueue
+
+            await emptyQueueHandler()(queue)
+
+            expect(play).not.toHaveBeenCalled()
+        })
+
+        it('retries a failed refill once instead of marking a stop', async () => {
+            jest.useFakeTimers()
+            try {
+                replenishQueueMock
+                    .mockResolvedValueOnce(false)
+                    .mockResolvedValueOnce(false)
+                const queue = {
+                    guild: { id: 'guild-fail', name: 'Guild Fail' },
+                    repeatMode: 3,
+                    currentTrack: null,
+                    tracks: { size: 0 },
+                    history: { tracks: { toArray: () => [{ id: 'last' }] } },
+                } as unknown as GuildQueue
+
+                await emptyQueueHandler()(queue)
+                expect(replenishQueueMock).toHaveBeenCalledTimes(1)
+                expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
+
+                await jest.advanceTimersByTimeAsync(EMPTY_QUEUE_REFILL_RETRY_MS)
+                expect(replenishQueueMock).toHaveBeenCalledTimes(2)
+
+                await jest.advanceTimersByTimeAsync(EMPTY_QUEUE_REFILL_RETRY_MS)
+                expect(replenishQueueMock).toHaveBeenCalledTimes(2)
+                expect(errorLogMock).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        data: { guildId: 'guild-fail' },
+                    }),
+                )
+                expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('marks intentional stop when its own refill also found nothing', async () => {
+            replenishQueueMock.mockResolvedValueOnce(true)
+            const queue = {
+                guild: { id: 'guild-dry', name: 'Guild Dry' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks: { size: 0 },
+                history: { tracks: { toArray: () => [{ id: 'last' }] } },
+            } as unknown as GuildQueue
+
+            await emptyQueueHandler()(queue)
+
+            expect(replenishQueueMock).toHaveBeenCalledTimes(1)
+            expect(watchdogMarkIntentionalStopMock).toHaveBeenCalledWith(
+                'guild-dry',
+            )
+        })
+
+        it('does not refill after a stop or clear', async () => {
+            watchdogIsIntentionalStopMock.mockReturnValue(true)
+            const queue = {
+                guild: { id: 'guild-stopped-3', name: 'Guild Stopped' },
+                repeatMode: 3,
+                currentTrack: null,
+                tracks: { size: 0 },
+                history: { tracks: { toArray: () => [{ id: 'last' }] } },
+            } as unknown as GuildQueue
+
+            await emptyQueueHandler()(queue)
+
+            expect(replenishQueueMock).not.toHaveBeenCalled()
         })
 
         it('marks intentional stop when the refill added nothing', async () => {

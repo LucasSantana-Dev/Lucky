@@ -79,6 +79,7 @@ import {
 } from './persistentHistoryReplay'
 import { spotifyTasteOfMembers } from '../../../spotify/spotifyListeningTaste'
 import { artistRoomInWindow } from './artistShare'
+import { resolveStationFallback } from './stationFallback'
 
 // Autoplay backfill target. Reduced from 8→2 to prevent over-queueing: when
 // too many songs are queued ahead, most get evicted before playerStart without
@@ -188,6 +189,14 @@ export function replenishQueue(
     queue: GuildQueue,
     finishedTrack?: Track,
     skipStateProvider?: SkipStateProvider,
+    options: {
+        /**
+         * Checked again right before tracks are added: false when a /stop or
+         * /clear landed while the refill was searching. Such a run adds
+         * nothing and resolves true, since it did not fail.
+         */
+        shouldEnqueue?: () => boolean
+    } = {},
 ): Promise<boolean> {
     const guildId = queue.guild.id
     const prev = replenishLocks.get(guildId) ?? Promise.resolve()
@@ -197,7 +206,10 @@ export function replenishQueue(
     const next = prev.then(() => {
         // Flipped on timeout so the orphaned run skips its queue write and
         // cannot enqueue against stale state next to the retry.
-        const run = { cancelled: false }
+        const run: ReplenishRun = {
+            cancelled: false,
+            shouldEnqueue: options.shouldEnqueue,
+        }
         return withTimeout(
             _replenishQueue(queue, finishedTrack, skipStateProvider, run),
             REPLENISH_DEADLINE_MS,
@@ -232,11 +244,20 @@ export async function waitForReplenish(guildId: string): Promise<boolean> {
     return succeeded
 }
 
+type ReplenishRun = {
+    cancelled: boolean
+    shouldEnqueue?: () => boolean
+}
+
+function isWanted(run: ReplenishRun): boolean {
+    return run.shouldEnqueue?.() !== false
+}
+
 async function _replenishQueue(
     queue: GuildQueue,
     finishedTrack?: Track,
     skipStateProvider?: SkipStateProvider,
-    run: { cancelled: boolean } = { cancelled: false },
+    run: ReplenishRun = { cancelled: false },
 ): Promise<boolean> {
     const startTime = Date.now()
     const guildId = queue.guild.id
@@ -422,6 +443,13 @@ async function _replenishQueue(
             })
             return false
         }
+        if (!isWanted(run)) {
+            debugLog({
+                message: 'Autoplay: refill no longer wanted, not enqueueing',
+                data: { guildId },
+            })
+            return true
+        }
 
         await enqueueAndFinalize(
             autoplayContext,
@@ -433,7 +461,7 @@ async function _replenishQueue(
             {
                 session: allHistoryTracks,
                 persisted: persistentHistory,
-                isCancelled: () => run.cancelled,
+                isCancelled: () => run.cancelled || !isWanted(run),
             },
         )
         return true
@@ -1576,6 +1604,24 @@ export async function enqueueAndFinalize(
             return
         }
 
+        // No history at all (a new guild's first track had no Last.fm or
+        // Deezer match): search a station instead of letting the queue end.
+        // Only for an empty pool: vetoed candidates mean the room's filters
+        // ruled them out, and a station pick would skip those filters.
+        if (candidates.size === 0 && currentTrack) {
+            const handled = await enqueueStationFallback(
+                autoplayContext,
+                requestedBy,
+                sessionHistory,
+                replenishCount,
+                replayHistory.isCancelled,
+            )
+            if (handled) {
+                replenishCounters.set(guildId, replenishCount + 1)
+                return
+            }
+        }
+
         replenishCounters.set(guildId, replenishCount + 1)
         debugLog({
             message:
@@ -1630,6 +1676,59 @@ export async function enqueueAndFinalize(
             sources: sourcesCounts,
         },
     })
+}
+
+/**
+ * Queues station picks (stationFallback.ts) when the pool and every history
+ * replay came back empty. Kept apart from history replays: their own log
+ * line, no replay counter, and a `station` basis instead of `replay`.
+ * Resolves true when the pass is done (picks queued, or the run was
+ * cancelled while searching), false when the station found nothing.
+ */
+async function enqueueStationFallback(
+    ctx: AutoplayContext,
+    requestedBy: User | null,
+    sessionHistory: Track[],
+    attempt: number,
+    isCancelled?: () => boolean,
+): Promise<boolean> {
+    const { queue, currentTrack } = ctx
+    const guildId = queue.guild.id
+    const picks = await resolveStationFallback(queue, currentTrack, {
+        sessionHistory,
+        limit: HISTORY_REPLAY_LIMIT,
+        requestedBy,
+        attempt,
+        spotifyBudget: spotifySearchBudgetFor(ctx),
+        blockedArtistKeys: ctx.blockedArtistKeys,
+        implicitDislikeKeys: ctx.implicitDislikeKeys,
+    })
+    if (isCancelled?.()) {
+        debugLog({
+            message: 'Autoplay: refill cancelled, not enqueueing station picks',
+            data: { guildId },
+        })
+        return true
+    }
+    if (picks.length === 0) return false
+    await addSelectedTracks(
+        queue,
+        picks.map((track) => ({
+            track,
+            score: 0,
+            basis: { source: 'artist-fallback', signals: [], station: true },
+        })),
+        ctx.excludedUrls,
+        ctx.excludedKeys,
+        requestedBy?.id,
+        ctx.autoplayMode,
+    )
+    warnLog({
+        message:
+            'Autoplay: queued station picks, all collectors and history empty',
+        data: { guildId, queued: picks.map((t) => t.title) },
+    })
+    return true
 }
 
 function getRequestedBy(queue: GuildQueue, currentTrack: Track): User | null {
