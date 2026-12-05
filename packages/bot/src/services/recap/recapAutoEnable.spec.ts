@@ -8,6 +8,12 @@ const infoLogMock = jest.fn()
 jest.mock('./recapScheduler', () => ({
     resolveRecapChannel: (...a: unknown[]) => resolveRecapChannelMock(...a),
 }))
+const findOnboardingChannelMock = jest.fn(
+    (..._args: unknown[]): unknown => null,
+)
+jest.mock('../../handlers/onboardingChannel', () => ({
+    findOnboardingChannel: (...a: unknown[]) => findOnboardingChannelMock(...a),
+}))
 jest.mock('./recapStore', () => ({
     autoEnableRecap: (...a: unknown[]) => autoEnableRecapMock(...a),
 }))
@@ -110,6 +116,49 @@ describe('maybeAutoEnableRecap (#2738)', () => {
         expect(autoEnableRecapMock).not.toHaveBeenCalled()
 
         await maybeAutoEnableRecap(guild, 'c-1', NOW)
+        expect(autoEnableRecapMock).toHaveBeenCalledWith('g-1', 'c-1', NOW)
+    })
+
+    it('falls back to the welcome channel when the play channel is unusable', async () => {
+        resolveRecapChannelMock.mockImplementation(
+            async (_g: unknown, id: string) =>
+                id === 'c-voice'
+                    ? { reason: 'missing_permissions' }
+                    : { channel: { id }, canAttach: true },
+        )
+        findOnboardingChannelMock.mockReturnValueOnce({ id: 'c-general' })
+
+        await maybeAutoEnableRecap(guild, 'c-voice', NOW)
+
+        expect(findOnboardingChannelMock).toHaveBeenCalledWith(guild)
+        expect(autoEnableRecapMock).toHaveBeenCalledWith(
+            'g-1',
+            'c-general',
+            NOW,
+        )
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'recap: play channel unusable, using fallback',
+            }),
+        )
+    })
+
+    it('skips when the fallback channel is unusable too', async () => {
+        resolveRecapChannelMock.mockResolvedValue({
+            reason: 'missing_permissions',
+        })
+        findOnboardingChannelMock.mockReturnValueOnce({ id: 'c-general' })
+
+        await maybeAutoEnableRecap(guild, 'c-voice', NOW)
+
+        expect(resolveRecapChannelMock).toHaveBeenCalledTimes(2)
+        expect(autoEnableRecapMock).not.toHaveBeenCalled()
+    })
+
+    it('does not use a usable play channel twice as its own fallback', async () => {
+        await maybeAutoEnableRecap(guild, 'c-1', NOW)
+
+        expect(findOnboardingChannelMock).not.toHaveBeenCalled()
         expect(autoEnableRecapMock).toHaveBeenCalledWith('g-1', 'c-1', NOW)
     })
 
