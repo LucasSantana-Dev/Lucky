@@ -79,6 +79,24 @@ export const RECAP_MIN_PLAYS = 5
  * did come back and the card's "quiet week" title would not fit it.
  */
 export const COMEBACK_MIN_PLAYS_AFTER_SILENT_WEEK = 1
+/**
+ * A guild the bot joined in the week before the boundary gets its first
+ * recap from one play. With RECAP_MIN_PLAYS, a server that tried 1 to 4
+ * songs heard nothing on its first Sunday, and the comeback card only came
+ * a week later if it stayed fully silent (7 of 22 new guilds, 5/12).
+ */
+export const FIRST_WEEK_MIN_PLAYS = 1
+const FIRST_WEEK_MS = 8 * 24 * HOUR_MS
+
+export function recapMinPlaysFor(
+    joinedTimestamp: number | null | undefined,
+    boundary: Date,
+): number {
+    return joinedTimestamp &&
+        boundary.getTime() - joinedTimestamp <= FIRST_WEEK_MS
+        ? FIRST_WEEK_MIN_PLAYS
+        : RECAP_MIN_PLAYS
+}
 
 type FallbackReason = RenderFailureReason | 'disabled' | 'no_attach_permission'
 
@@ -639,11 +657,12 @@ export class RecapScheduler extends IntervalScheduler {
 
             const { from, to } = recapWindow(boundary)
             const recap = await getWeeklyRecap(guildId, from, to, recapIdentity)
+            const minPlays = recapMinPlaysFor(guild.joinedTimestamp, boundary)
             // The card is built before the claim: a crash in the slow render
             // window then leaves the week unclaimed to retry, and a lost claim
             // only wastes the render. A render failure is never a send failure.
             const card =
-                recap.plays >= RECAP_MIN_PLAYS
+                recap.plays >= minPlays
                     ? await this.renderCard(recap, guildId, target.canAttach)
                     : null
             const month = await this.renderMonth(
@@ -678,7 +697,7 @@ export class RecapScheduler extends IntervalScheduler {
                 target.canAttach,
             )
             if (yearOutcome) return yearOutcome
-            if (recap.plays < RECAP_MIN_PLAYS) {
+            if (recap.plays < minPlays) {
                 debugLog({
                     message: 'recap: too few plays, skipped',
                     data: { guildId, plays: recap.plays },
