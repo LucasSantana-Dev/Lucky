@@ -102,6 +102,28 @@ describe('scopeQueueEventLogs', () => {
         expect(calls).toBe(0)
     })
 
+    it.each(['once', 'prependOnceListener'] as const)(
+        'removes a %s handler turned off before it fires, and drops it after it fires',
+        (method) => {
+            const { emitter } = setup()
+            let calls = 0
+            const handler = () => {
+                calls += 1
+            }
+            emitter[method]('playerSkip', handler)
+            emitter.off('playerSkip', handler)
+            expect(emitter.listenerCount('playerSkip')).toBe(0)
+            emitter.emit('playerSkip', queueOf('g1'))
+            expect(calls).toBe(0)
+
+            emitter[method]('playerSkip', handler)
+            emitter.emit('playerSkip', queueOf('g1'))
+            emitter.emit('playerSkip', queueOf('g1'))
+            expect(calls).toBe(1)
+            expect(emitter.listenerCount('playerSkip')).toBe(0)
+        },
+    )
+
     it("logs two guilds' interleaved events, across awaits, under their own guild", async () => {
         const { emitter, scoped } = setup()
         const lines: { event: string; ctx: unknown }[] = []

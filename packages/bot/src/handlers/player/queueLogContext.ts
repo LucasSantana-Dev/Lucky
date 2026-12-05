@@ -124,6 +124,8 @@ export function scopeQueueEventLogs(player: { events: EventsLike }): void {
     if (events[SCOPED]) return
     // handler -> event -> wrappers (a handler may be added more than once)
     const wrappers = new WeakMap<Function, Map<string, Listener[]>>()
+    // wrapper -> the per-handler maps it is listed in
+    const keysOf = new WeakMap<Listener, Map<string, Listener[]>[]>()
     const wrap = (event: string, handler: Function): Listener => {
         const wrapped: Listener = (...args) => {
             const run = handler as Listener
@@ -131,10 +133,29 @@ export function scopeQueueEventLogs(player: { events: EventsLike }): void {
                 run(...args),
             )
         }
-        const byEvent = wrappers.get(handler) ?? new Map<string, Listener[]>()
-        byEvent.set(event, [...(byEvent.get(event) ?? []), wrapped])
-        wrappers.set(handler, byEvent)
+        // `once` hands node's own once-wrapper to the add method, with the
+        // caller's callback on `.listener`. Index the wrapper under both, so
+        // `off(event, callback)` before the first emit and the once-wrapper's
+        // own removal after it both find it.
+        const inner = (handler as { listener?: unknown }).listener
+        const maps: Map<string, Listener[]>[] = []
+        for (const key of typeof inner === 'function'
+            ? [handler, inner]
+            : [handler]) {
+            const byEvent = wrappers.get(key) ?? new Map<string, Listener[]>()
+            byEvent.set(event, [...(byEvent.get(event) ?? []), wrapped])
+            wrappers.set(key, byEvent)
+            maps.push(byEvent)
+        }
+        keysOf.set(wrapped, maps)
         return wrapped
+    }
+    const forget = (event: string, wrapped: Listener): void => {
+        for (const byEvent of keysOf.get(wrapped) ?? []) {
+            const list = byEvent.get(event)
+            const at = list?.indexOf(wrapped) ?? -1
+            if (list && at >= 0) list.splice(at, 1)
+        }
     }
     for (const name of ADD_METHODS) {
         const original = events[name]?.bind(events)
@@ -145,9 +166,10 @@ export function scopeQueueEventLogs(player: { events: EventsLike }): void {
             original(event, wrap(event, handler))
     }
     const unwrap = (event: string, handler: Function): Function => {
-        const list = wrappers.get(handler)?.get(event)
-        const wrapped = list?.pop()
-        return wrapped ?? handler
+        const wrapped = wrappers.get(handler)?.get(event)?.at(-1)
+        if (!wrapped) return handler
+        forget(event, wrapped)
+        return wrapped
     }
     for (const name of ['off', 'removeListener'] as const) {
         const original = events[name]?.bind(events)
