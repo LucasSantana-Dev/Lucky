@@ -359,6 +359,49 @@ describe('pickYouTubeCandidate', () => {
         expect(pick?.id).toBe('idol')
     })
 
+    it('matches a Japanese title glued to the artist or brackets', () => {
+        const { pick, rejected } = pickYouTubeCandidate(
+            target({
+                title: '酸欠少女',
+                sourceTitle: '酸欠少女',
+                author: 'Sayuri',
+                duration: '3:38',
+            }),
+            [
+                candidate('cover', '酸欠少女 歌ってみた', 'someone', 300),
+                candidate('glued', 'さユり酸欠少女MV', 'SAYURI', 220),
+            ],
+        )
+        expect(pick?.id).toBe('glued')
+        expect(rejected.map((r) => r.reason)).toEqual(['duration'])
+    })
+
+    it('does not match a single Japanese character inside another title', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: '雨',
+                sourceTitle: '雨',
+                author: 'Someone',
+                duration: '4:00',
+            }),
+            [candidate('x', '雨上がりの夜空に', 'someone', 240)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('still needs a Latin token as a whole word', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Halo',
+                sourceTitle: 'Halo',
+                author: 'Beyoncé',
+                duration: '4:21',
+            }),
+            [candidate('x', 'Halogen Lights', 'someone', 261)],
+        )
+        expect(pick).toBeNull()
+    })
+
     it('skips the duration gate when the Spotify duration is unknown', () => {
         const { pick } = pickYouTubeCandidate(target({ duration: '0:00' }), [
             candidate(
