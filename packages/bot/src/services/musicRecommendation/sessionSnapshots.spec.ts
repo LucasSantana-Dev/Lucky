@@ -1229,7 +1229,7 @@ describe('MusicSessionSnapshotService', () => {
             })
         })
 
-        it('waits for a restore a caller stopped waiting for', async () => {
+        it('waits until a running restore settles, then resolves at once', async () => {
             const service = new MusicSessionSnapshotService()
             let finish = (_value: unknown) => {}
             const pending = new Promise((resolve) => {
