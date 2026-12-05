@@ -2,7 +2,11 @@ import type { CustomClient } from '../../types'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
-import { queueLeaveOptionsFor } from './queueLeaveOptions'
+import {
+    isStayConnected,
+    leaveOptionsForStayConnected,
+    pauseInEmptyChannel,
+} from './queueLeaveOptions'
 import { musicWatchdogService } from './watchdog'
 import {
     restartNoticeFrom,
@@ -92,7 +96,11 @@ export async function restoreSessionsOnStartup(
             const humansPresent = channel.members.filter(
                 (member) => !member.user.bot,
             ).size
-            if (humansPresent === 0) {
+            // 24/7 means the bot waits in the call: rejoin an empty channel
+            // too, and hold the session the way discord-player does when
+            // everyone leaves at runtime (see pauseInEmptyChannel below).
+            const stayConnected = await isStayConnected(guildId)
+            if (humansPresent === 0 && !stayConnected) {
                 infoLog({
                     message:
                         'Startup session sweep: no humans in channel, skipping restore',
@@ -118,7 +126,7 @@ export async function restoreSessionsOnStartup(
             }
             const queue = client.player.nodes.create(guild, {
                 metadata: { channel: panelChannel ?? null, requestedBy: null },
-                ...(await queueLeaveOptionsFor(guildId)),
+                ...leaveOptionsForStayConnected(stayConnected),
             })
             // Same as /play: without it the queue runs with repeat mode OFF
             // and stops after the restored track (#3061).
@@ -147,6 +155,16 @@ export async function restoreSessionsOnStartup(
                 )
             } finally {
                 release()
+            }
+
+            // Either restore (this one or the connection handler's) may have
+            // started the track; nobody is there to hear it yet.
+            if (stayConnected && pauseInEmptyChannel(queue)) {
+                infoLog({
+                    message:
+                        'Startup session sweep: 24/7 channel is empty, holding the session paused',
+                    data: { guildId, voiceChannelId: snapshot.voiceChannelId },
+                })
             }
 
             restored = result.restoredCount > 0
