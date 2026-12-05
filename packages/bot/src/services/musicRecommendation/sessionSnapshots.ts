@@ -664,16 +664,27 @@ export class MusicSessionSnapshotService {
                 currentPlan.restore && snapshot.currentTrack
                     ? snapshot.currentTrack
                     : null
+            // After a restart, queued autoplay picks are dropped: the
+            // recommender that chose them ran before it (often an older
+            // build), and autoplay refills the queue from the restored
+            // track anyway. Replaying them looked like random songs.
+            const droppedAutoplay = options.keepAutoplay
+                ? []
+                : snapshot.upcomingTracks.filter((t) => t.isAutoplay)
             const tracksToRestore: SnapshotTrack[] = [
                 ...(currentEntry ? [currentEntry] : []),
-                // After a restart, queued autoplay picks are dropped: the
-                // recommender that chose them ran before it (often an older
-                // build), and autoplay refills the queue from the restored
-                // track anyway. Replaying them looked like random songs.
                 ...snapshot.upcomingTracks.filter(
                     (t) => options.keepAutoplay || !t.isAutoplay,
                 ),
+                // ...unless nothing else comes back (the current track was
+                // nearly over or did not resolve, and nobody queued a song):
+                // then the picks are all that is left of the session, and
+                // dropping them ended it at the restart. They are tried last
+                // and skipped once anything before them was restored.
+                ...droppedAutoplay,
             ]
+            const fallbackEntries = new Set<SnapshotTrack>(droppedAutoplay)
+            let primaryRestoredCount = 0
 
             let restoredCount = 0
             let skippedYoutubeCount = 0
@@ -707,6 +718,8 @@ export class MusicSessionSnapshotService {
                             skippedYoutubeCount: 0,
                         }
                     }
+                    const isFallback = fallbackEntries.has(entry)
+                    if (isFallback && primaryRestoredCount > 0) break
                     // HOSTED_YOUTUBE_ENABLED (decisions/2026-09-27-music-first-positioning.md
                     // point 3): no YouTube extractor is registered, so AUTO is a
                     // guaranteed miss for a youtube.com/youtu.be entry. Skip the
@@ -756,6 +769,7 @@ export class MusicSessionSnapshotService {
                     }
                     restoredTracks.push(track as Track)
                     restoredCount += 1
+                    if (!isFallback) primaryRestoredCount += 1
                 }
             } catch (loopError) {
                 // Rollback: clear partial queue state on any search/add failure

@@ -483,7 +483,15 @@ export class MusicWatchdogService {
                         queue,
                         undefined,
                         {
-                            skipCurrentTrack: true,
+                            // A live queue's current track is the one that
+                            // just stalled or ended, so it is not replayed. A
+                            // queue created here has no current track: the
+                            // snapshot's is where the session was cut (a
+                            // restart, a dropped connection) and is the
+                            // session's anchor, as in the startup restore.
+                            // Skipping it here left nothing to restore and
+                            // the snapshot was then deleted.
+                            skipCurrentTrack: Boolean(existingQueue),
                             // A live queue's autoplay picks come from this
                             // process, and with the current track skipped
                             // they may be all that is left to resume. A queue
@@ -515,7 +523,26 @@ export class MusicWatchdogService {
                     return
                 }
 
+                // restoreSnapshot() returns 0 without reading the snapshot when
+                // the queue already has tracks: the connection handler's own
+                // restore, started by connect() above, filled it first. That
+                // is a recovered session, not an empty snapshot.
+                if (isLiveQueue(queue)) {
+                    const state = this.ensureState(guildId)
+                    state.lastRecoveryAction = 'rejoin'
+                    state.lastRecoveryAt = Date.now()
+                    infoLog({
+                        message: 'Watchdog orphan session recovered',
+                        data: { guildId },
+                    })
+                    return
+                }
+
                 await musicSessionSnapshotService.deleteSnapshot(guildId)
+                // Nothing to play: a queue this scan connected would otherwise
+                // sit silent in the channel, and nothing ends it (leaveOnEnd
+                // needs a track to have ended).
+                discardCreatedQueue()
 
                 const state = this.ensureState(guildId)
                 state.lastRecoveryAction = 'failed'

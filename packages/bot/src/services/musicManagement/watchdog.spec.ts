@@ -360,8 +360,10 @@ describe('MusicWatchdogService — orphan session monitor', () => {
             expect.objectContaining({ leaveOnEndCooldown: 300_000 }),
         )
         expect(queue.connect).toHaveBeenCalledWith(voiceChannel)
+        // A queue created here has no current track of its own: the
+        // snapshot's is where the session was cut, so it is restored.
         expect(restoreSnapshotMock).toHaveBeenCalledWith(queue, undefined, {
-            skipCurrentTrack: true,
+            skipCurrentTrack: false,
             keepAutoplay: false,
             signal: expect.any(AbortSignal),
         })
@@ -437,6 +439,11 @@ describe('MusicWatchdogService — orphan session monitor', () => {
         const queue = {
             setRepeatMode: jest.fn(),
             connect: jest.fn().mockResolvedValue(undefined),
+            delete: jest.fn(),
+            connection: {},
+            currentTrack: null,
+            tracks: { size: 0 },
+            node: { isPlaying: () => false },
         }
         const guild = {
             channels: {
@@ -456,11 +463,68 @@ describe('MusicWatchdogService — orphan session monitor', () => {
         await service.scanOrphanSessions(player)
 
         expect(deleteSnapshotMock).toHaveBeenCalledWith('guild-empty-restore')
+        // The queue this scan connected has nothing to play: it leaves
+        // instead of sitting silent in the channel.
+        expect(queue.delete).toHaveBeenCalled()
         expect(service.getGuildState('guild-empty-restore')).toEqual(
             expect.objectContaining({
                 lastRecoveryAction: 'failed',
                 lastRecoveryDetail: 'snapshot_restore_empty',
             }),
+        )
+    })
+
+    it('keeps the snapshot when the connection handler restored the session first', async () => {
+        // connect() fires the connection handler's own restore. When it fills
+        // the queue first, this scan's restore finds tracks and returns 0:
+        // that is a recovered session, not an empty snapshot.
+        listGuildIdsMock.mockResolvedValue(['guild-raced'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 60_000,
+            voiceChannelId: 'vc-active',
+        })
+        const queue = {
+            setRepeatMode: jest.fn(),
+            connect: jest.fn().mockResolvedValue(undefined),
+            delete: jest.fn(),
+            connection: {},
+            currentTrack: null as unknown,
+            tracks: { size: 0 },
+            node: { isPlaying: () => false },
+        }
+        restoreSnapshotMock.mockImplementation(async () => {
+            queue.currentTrack = { title: 'Restored by the handler' }
+            return { restoredCount: 0, sessionSnapshotId: null }
+        })
+        const voiceChannel = {
+            type: ChannelType.GuildVoice,
+            members: { filter: jest.fn().mockReturnValue({ size: 2 }) },
+        }
+        const guild = {
+            channels: {
+                cache: { get: jest.fn().mockReturnValue(voiceChannel) },
+            },
+        }
+        const nodes = {
+            get: jest.fn().mockReturnValue(null),
+            create: jest.fn().mockReturnValue(queue),
+        }
+        const client = {
+            guilds: { cache: { get: jest.fn().mockReturnValue(guild) } },
+        }
+        const player = { nodes, client } as unknown as Player
+
+        const service = new MusicWatchdogService()
+        try {
+            await service.scanOrphanSessions(player)
+        } finally {
+            restoreSnapshotMock.mockReset()
+        }
+
+        expect(deleteSnapshotMock).not.toHaveBeenCalledWith('guild-raced')
+        expect(queue.delete).not.toHaveBeenCalled()
+        expect(service.getGuildState('guild-raced')).toEqual(
+            expect.objectContaining({ lastRecoveryAction: 'rejoin' }),
         )
     })
 
