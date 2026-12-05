@@ -281,6 +281,36 @@ describe('extractSongCore', () => {
             'someuploader123',
             'Live Forever',
         ],
+        [
+            'keeps the song before a Japanese "ver." suffix',
+            '丸ノ内サディスティック - EXPO Ver.',
+            'Sheena Ringo',
+            '丸ノ内サディスティック',
+        ],
+        [
+            'keeps the song before an "album ver." suffix',
+            'Shogeki - album ver.',
+            'Yuko Ando',
+            'Shogeki',
+        ],
+        [
+            'keeps the song before a "TV Size" suffix',
+            'Yuugure no Tori - TV Size',
+            'Shinsei Kamattechan',
+            'Yuugure no Tori',
+        ],
+        [
+            'keeps the song before a "self cover" suffix',
+            'Blacked out 2020 - self cover',
+            'Some Artist',
+            'Blacked out 2020',
+        ],
+        [
+            'a song called "Cover Me" stays on the right',
+            'Bruce Springsteen - Cover Me',
+            'someuploader123',
+            'Cover Me',
+        ],
     ])('%s', (_, input, author, expected) => {
         if (author === undefined) {
             expect(extractSongCore(input)).toBe(expected)

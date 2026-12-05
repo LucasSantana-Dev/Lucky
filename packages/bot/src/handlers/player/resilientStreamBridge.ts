@@ -303,6 +303,20 @@ async function streamValidatedSearchHit(
     return { stream, pick, searchMs, searchVia }
 }
 
+// Sentry log attributes drop arrays, so `rejected` never reached the log
+// search; this flat string is what explains a failed request there (4/12).
+function summarizeRejected(
+    rejected: readonly RejectedYouTubeCandidate[],
+): string {
+    return rejected
+        .map(
+            (r) =>
+                `${r.reason}: ${r.title} [${r.channel}, ${r.durationSec ?? '?'}s]`,
+        )
+        .join(' | ')
+        .slice(0, 800)
+}
+
 function describePick(pick: ScoredYouTubeCandidate) {
     return {
         videoId: pick.id,
@@ -349,6 +363,7 @@ async function attemptYtDlpSearch(
                     cleanedTitle,
                     trackDuration: track.duration,
                     rejected: outcome.rejected,
+                    rejectedSummary: summarizeRejected(outcome.rejected),
                     durationMs,
                 },
             })
@@ -469,6 +484,7 @@ async function attemptBroadYtDlpSearch(
                     cleanedTitle,
                     trackDuration: track.duration,
                     rejected: outcome.rejected,
+                    rejectedSummary: summarizeRejected(outcome.rejected),
                     durationMs,
                 },
             })

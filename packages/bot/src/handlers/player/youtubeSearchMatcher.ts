@@ -114,9 +114,20 @@ function parseDurationSec(duration?: string): number | null {
     return total > 0 ? total : null
 }
 
-function tokenScore(tokens: string[], candidateWords: Set<string>): number {
+// Scripts written without spaces between words: a YouTube title glues the
+// song to the artist or to brackets ("さユり酸欠少女", "x平凡な僕"), so a
+// token in one of them counts when it appears anywhere in the title.
+const UNSPACED_SCRIPT_RE =
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+
+function tokenScore(tokens: string[], candidateNorm: string): number {
     if (tokens.length === 0) return 0
-    return tokens.filter((t) => candidateWords.has(t)).length / tokens.length
+    const candidateWords = new Set(candidateNorm.split(' '))
+    const compact = candidateNorm.replaceAll(' ', '')
+    const hit = (t: string) =>
+        candidateWords.has(t) ||
+        (UNSPACED_SCRIPT_RE.test(t) && compact.includes(t))
+    return tokens.filter(hit).length / tokens.length
 }
 
 // Not split on "&": it is part of duo names such as "Simon & Garfunkel".
@@ -231,10 +242,7 @@ function rejectionReason(
     const channelNorm = normalize(candidate.channel)
     const isUnrequested = (marker: string) => !hasPhrase(ctx.requested, marker)
 
-    if (
-        tokenScore(ctx.gateTokens, new Set(titleNorm.split(' '))) <
-        TITLE_MATCH_THRESHOLD
-    ) {
+    if (tokenScore(ctx.gateTokens, titleNorm) < TITLE_MATCH_THRESHOLD) {
         return 'title'
     }
     if (
@@ -286,7 +294,7 @@ function scoreCandidate(
         artistChannel || ctx.artists.some((a) => hasPhrase(titleNorm, a))
     const delta = durationDelta(ctx, candidate)
     return (
-        tokenScore(ctx.fullTokens, new Set(titleNorm.split(' '))) +
+        tokenScore(ctx.fullTokens, titleNorm) +
         (isTopic ? 0.5 : 0) +
         (artistChannel ? 0.3 : 0) +
         (artistMentioned ? 0.2 : 0) +

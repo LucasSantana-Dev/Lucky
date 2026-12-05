@@ -295,6 +295,12 @@ const RELEASE_TAG_PATTERNS: readonly RegExp[] = [
     /^(?:bonus track|radio edit)\b/i,
     /\bversion$/i,
     /\bremaster(?:ed)?(?: \d{4})?$/i,
+    // Japanese releases tag the take as "Piano ver.", "EXPO Ver.", "album
+    // ver.", "TV Size" or "self cover" (Wiggler, 4/12): without these the
+    // broad query searched "TV Size <artist>" instead of the song.
+    /\bver\.?$/i,
+    /\b(?:tv|full|short|movie|game) size$/i,
+    /\bcover$/i,
 ]
 
 function isReleaseSuffix(text: string): boolean {
