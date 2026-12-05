@@ -541,8 +541,9 @@ export class MusicWatchdogService {
                 await musicSessionSnapshotService.deleteSnapshot(guildId)
                 // Nothing to play: a queue this scan connected would otherwise
                 // sit silent in the channel, and nothing ends it (leaveOnEnd
-                // needs a track to have ended).
-                discardCreatedQueue()
+                // needs a track to have ended). Re-checked after the await:
+                // a /play during the delete may have filled it meanwhile.
+                if (!isLiveQueue(queue)) discardCreatedQueue()
 
                 const state = this.ensureState(guildId)
                 state.lastRecoveryAction = 'failed'
