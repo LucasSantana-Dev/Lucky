@@ -205,7 +205,8 @@ export function portraitWindow(
 
 /**
  * The member's portrait card: the story card of the yearly retrospective
- * filled with their own requests of the last 30 days, in every server.
+ * filled with their own requests of the last 30 days, in every server, or
+ * with `options.year` only those in that server during that year.
  * `label` only names the render request in the caller's logs (a guild id
  * from the bot, "panel" from the backend). Never throws.
  */

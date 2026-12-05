@@ -58,7 +58,7 @@ import {
     handleYearMineButton,
     handleYearMineShareButton,
     RECAP_YEAR_MINE_BUTTON_ID,
-    RECAP_YEAR_MINE_SHARE_ID,
+    isYearMineShareId,
 } from '../functions/music/recapYearMine'
 import {
     SERVER_PLAYLIST_BUTTON_ID,
@@ -577,7 +577,7 @@ function buttonFamily(id: string): string | null {
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
     if (id === RECAP_YEAR_HOW_BUTTON_ID) return 'recap_year_how_button'
     if (id === RECAP_YEAR_MINE_BUTTON_ID) return 'recap_year_mine_button'
-    if (id === RECAP_YEAR_MINE_SHARE_ID) return 'recap_year_mine_share_button'
+    if (isYearMineShareId(id)) return 'recap_year_mine_share_button'
     if (id === PORTRAIT_SHARE_BUTTON_ID) return 'portrait_share_button'
     return 'reaction_role_button'
 }
@@ -738,7 +738,7 @@ async function routeButtonInteraction(
         await handleYearMineButton(interaction)
         return
     }
-    if (id === RECAP_YEAR_MINE_SHARE_ID) {
+    if (isYearMineShareId(id)) {
         await handleYearMineShareButton(interaction)
         return
     }

@@ -557,16 +557,22 @@ describe('member scope (personal portrait)', () => {
 
         await getMemberRecap('user-1', FROM, TO, undefined, 5, 'g-9')
 
+        const where = {
+            playedBy: 'user-1',
+            isAutoplay: false,
+            playedAt: { gte: FROM, lt: TO },
+            guildId: 'g-9',
+        }
         expect(mockAggregate).toHaveBeenCalledWith(
-            expect.objectContaining({
-                where: {
-                    playedBy: 'user-1',
-                    isAutoplay: false,
-                    playedAt: { gte: FROM, lt: TO },
-                    guildId: 'g-9',
-                },
-            }),
+            expect.objectContaining({ where }),
         )
+        expect(mockCount).toHaveBeenCalledWith({
+            where: { ...where, skipped: true },
+        })
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
+        for (const [args] of mockGroupBy.mock.calls) {
+            expect(args.where).toEqual({ ...where, skipped: false })
+        }
     })
 
     it('ranks card tracks over the member requests only', async () => {

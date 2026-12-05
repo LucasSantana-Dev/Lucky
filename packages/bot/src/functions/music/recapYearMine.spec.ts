@@ -34,13 +34,17 @@ jest.mock('../../services/portrait/portraitCache', () => ({
 import {
     handleYearMineButton,
     handleYearMineShareButton,
-    RECAP_YEAR_MINE_SHARE_ID,
+    isYearMineShareId,
+    resetYearMineShares,
 } from './recapYearMine'
 
 const JPEG = Buffer.from('jpeg')
 const POSTED = new Date('2026-12-13T18:00:00.000Z')
 
-function interaction(sendable = true) {
+function interaction(
+    sendable = true,
+    overrides: Record<string, unknown> = {},
+) {
     const send = jest.fn().mockResolvedValue(undefined)
     const followUp = jest.fn().mockResolvedValue(undefined)
     const editReply = jest.fn().mockResolvedValue(undefined)
@@ -55,6 +59,8 @@ function interaction(sendable = true) {
         deferUpdate: jest.fn().mockResolvedValue(undefined),
         followUp,
         editReply,
+        customId: 'recap_year_mine_share:2026',
+        ...overrides,
     }
     return {
         interaction: value as never,
@@ -95,7 +101,7 @@ describe('my retrospective button', () => {
         expect(reply.content).toBe('music.recap.yearMineReady {"year":2026}')
         expect(reply.files).toHaveLength(1)
         expect(reply.components[0].toJSON().components[0].custom_id).toBe(
-            RECAP_YEAR_MINE_SHARE_ID,
+            'recap_year_mine_share:2026',
         )
         expect(telemetryLogMock).toHaveBeenCalledWith('recap_year_mine', {
             guildId: 'g1',
@@ -137,6 +143,7 @@ describe('my retrospective button', () => {
 describe('my retrospective share button', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        resetYearMineShares()
         recallPortraitMock.mockReturnValue(JPEG)
         renderPortraitMock.mockResolvedValue({ ok: true, jpeg: JPEG, plays: 9 })
     })
@@ -177,6 +184,37 @@ describe('my retrospective share button', () => {
         expect(editReply).not.toHaveBeenCalled()
     })
 
+    it('keeps the retrospective year when the card is shared in January', async () => {
+        recallPortraitMock.mockReturnValue(null)
+        const { interaction: i, send } = interaction(true, {
+            message: {
+                id: 'm-jan',
+                createdAt: new Date('2027-01-03T10:00:00.000Z'),
+            },
+        })
+
+        await handleYearMineShareButton(i)
+
+        expect(recallPortraitMock).toHaveBeenCalledWith('u1', 'year2026:g1')
+        expect(renderPortraitMock.mock.calls[0][4]).toEqual({
+            renderEnabled: true,
+            year: { year: 2026, guildId: 'g1' },
+        })
+        expect(send.mock.calls[0][0].content).toContain('"year":2026')
+    })
+
+    it('does not post again when removing the button failed', async () => {
+        const { interaction: i, send, editReply } = interaction(true, {
+            message: { id: 'm-again', createdAt: POSTED },
+        })
+        editReply.mockRejectedValue(new Error('gone'))
+
+        await handleYearMineShareButton(i)
+        await handleYearMineShareButton(i)
+
+        expect(send).toHaveBeenCalledTimes(1)
+    })
+
     it('posts once on a double click', async () => {
         const { interaction: i, send } = interaction()
 
@@ -186,5 +224,13 @@ describe('my retrospective share button', () => {
         ])
 
         expect(send).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('isYearMineShareId', () => {
+    it('matches the share button of any year only', () => {
+        expect(isYearMineShareId('recap_year_mine_share:2026')).toBe(true)
+        expect(isYearMineShareId('recap_year_mine_share')).toBe(true)
+        expect(isYearMineShareId('recap_year_mine')).toBe(false)
     })
 })

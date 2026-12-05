@@ -137,7 +137,8 @@ export async function getWeeklyRecap(
 
 /**
  * Who a scope's plays belong to: one guild, or one member's own requests in
- * every guild (the personal portrait). A member scope never includes autoplay
+ * every guild (the personal portrait) or, with `inGuild`, in one guild (the
+ * yearly retrospective's personal card). A member scope never includes autoplay
  * picks: those were not asked for by anyone.
  */
 type HistoryScope =
@@ -157,7 +158,8 @@ function scopeWhere(scope: HistoryScope, from: Date, to: Date) {
 }
 
 /**
- * One member's own requests over `[from, to)`, in every guild, ranked like a
+ * One member's own requests over `[from, to)`, in every guild or only in
+ * `inGuild`, ranked like a
  * guild recap. `autoplayPlays` is always 0. No guild id: the caller adds the
  * one it renders for.
  */
