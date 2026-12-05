@@ -17,6 +17,7 @@ import { registerNowPlayingMessage } from '../../handlers/player/nowPlayingDispl
 import type { SnapshotTrack } from '../musicRecommendation/sessionSnapshots'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import type { Guild, VoiceBasedChannel } from 'discord.js'
+import type { GuildQueue } from 'discord-player'
 import { applyStoredAutoplayPreference } from '../../functions/music/commands/play/handlers/autoplayPreference'
 
 const STARTUP_MAX_AGE_MS = 30 * 60 * 1_000
@@ -47,6 +48,7 @@ export async function restoreSessionsOnStartup(
         let notice: RestartNoticeLocation | null = null
         let noticeGuild: Guild | undefined
         let restored = false
+        let liveQueue: GuildQueue | undefined
         try {
             const guild = client.guilds.cache.get(guildId)
             if (!guild) {
@@ -128,6 +130,7 @@ export async function restoreSessionsOnStartup(
                 metadata: { channel: panelChannel ?? null, requestedBy: null },
                 ...leaveOptionsForStayConnected(stayConnected),
             })
+            liveQueue = queue
             // Same as /play: without it the queue runs with repeat mode OFF
             // and stops after the restored track (#3061).
             await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, guilds restore one at a time and the mode must be set before the restore
@@ -157,15 +160,7 @@ export async function restoreSessionsOnStartup(
                 release()
             }
 
-            // Either restore (this one or the connection handler's) may have
-            // started the track; nobody is there to hear it yet.
-            if (stayConnected && pauseInEmptyChannel(queue)) {
-                infoLog({
-                    message:
-                        'Startup session sweep: 24/7 channel is empty, holding the session paused',
-                    data: { guildId, voiceChannelId: snapshot.voiceChannelId },
-                })
-            }
+            if (stayConnected) holdEmptyChannel(guildId, queue)
 
             restored = result.restoredCount > 0
             if (result.restoredCount > 0) {
@@ -187,10 +182,55 @@ export async function restoreSessionsOnStartup(
             })
         } finally {
             if (notice && noticeGuild) {
-                void settleRestartNotice(noticeGuild, notice, restored)
+                void settleNoticeFromLiveQueue(
+                    guildId,
+                    noticeGuild,
+                    notice,
+                    restored,
+                    liveQueue,
+                )
             }
         }
     }
+}
+
+/**
+ * 24/7 queue: either restore (the sweep's or the connection handler's) may
+ * have started the track, and nobody is there to hear it yet. The connection
+ * handler's restore can outlive the sweep's wait and call play() later, so
+ * hold the channel again once every restore for the guild is done.
+ */
+function holdEmptyChannel(guildId: string, queue: GuildQueue): void {
+    if (pauseInEmptyChannel(queue)) {
+        infoLog({
+            message:
+                'Startup session sweep: 24/7 channel is empty, holding the session paused',
+            data: { guildId },
+        })
+    }
+    void musicSessionSnapshotService
+        .restoresSettled(guildId)
+        .then(() => pauseInEmptyChannel(queue))
+}
+
+/**
+ * Settles the restart note once every restore for the guild is done, by what
+ * the queue holds then: the connection handler's restore can bring the
+ * session back while this sweep's own restore found nothing left to add.
+ */
+async function settleNoticeFromLiveQueue(
+    guildId: string,
+    guild: Guild,
+    notice: RestartNoticeLocation,
+    restored: boolean,
+    queue: GuildQueue | undefined,
+): Promise<void> {
+    if (queue) await musicSessionSnapshotService.restoresSettled(guildId)
+    const live =
+        !!queue &&
+        !queue.deleted &&
+        (Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0)
+    await settleRestartNotice(guild, notice, restored || live)
 }
 
 /**

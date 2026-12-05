@@ -138,10 +138,23 @@ describe('pauseInEmptyChannel', () => {
         expect(queue.node.setPaused).not.toHaveBeenCalled()
     })
 
-    it('leaves a track the user paused as their pause', () => {
-        const queue = queueIn({ paused: true })
+    // A snapshot from before the fix stored an empty-channel pause as a plain
+    // pause; without the flag nobody joining would ever resume it.
+    it('takes over a track restored paused so the next join resumes it', () => {
+        const queue = queueIn({ playing: false, paused: true })
+
+        expect(pauseInEmptyChannel(queue)).toBe(true)
+
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBe(true)
+    })
+
+    it('does nothing when the queue has no channel', () => {
+        const queue = queueIn()
+        queue.channel = null
 
         expect(pauseInEmptyChannel(queue)).toBe(false)
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
         expect(Reflect.get(queue, '__pausedOnEmpty')).toBeUndefined()
     })
 

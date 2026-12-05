@@ -20,6 +20,7 @@ const listGuildIdsMock = jest.fn()
 const getSnapshotMock = jest.fn()
 const deleteSnapshotMock = jest.fn()
 const restoreSnapshotMock = jest.fn()
+const restoresSettledMock = jest.fn(async (_guildId: string) => undefined)
 
 jest.mock('../musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
@@ -27,6 +28,7 @@ jest.mock('../musicRecommendation/sessionSnapshots', () => ({
         getSnapshot: (...a: unknown[]) => getSnapshotMock(...a),
         deleteSnapshot: (...a: unknown[]) => deleteSnapshotMock(...a),
         restoreSnapshot: (...a: unknown[]) => restoreSnapshotMock(...a),
+        restoresSettled: (guildId: string) => restoresSettledMock(guildId),
     },
 }))
 
@@ -62,6 +64,9 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 jest.mock('../../bot/clientStore', () => ({ getStoredClient: () => null }))
 
 import { restoreSessionsOnStartup } from './sessionStartupRestore'
+
+// The restart note and the late re-hold settle off the sweep's own await.
+const flushPromises = () => new Promise((resolve) => setImmediate(resolve))
 
 // The real module reads guild settings from Postgres.
 const isStayConnectedMock = jest.fn(async (_guildId: string) => false)
@@ -132,6 +137,7 @@ describe('restoreSessionsOnStartup', () => {
         })
         isStayConnectedMock.mockResolvedValue(false)
         pauseInEmptyChannelMock.mockReturnValue(false)
+        restoresSettledMock.mockResolvedValue(undefined)
     })
 
     it('discovers guilds via Postgres listGuildIds, not Redis', async () => {
@@ -309,8 +315,11 @@ describe('restoreSessionsOnStartup', () => {
 
             const queue = (client.player.nodes.create as jest.Mock).mock
                 .results[0].value
+            await flushPromises()
+
             expect(pauseInEmptyChannelMock).toHaveBeenCalledWith(queue)
-            expect(order).toEqual(['restore', 'pause'])
+            // Once after this restore, once after every restore settled.
+            expect(order).toEqual(['restore', 'pause', 'pause'])
         })
 
         it('settles the restart note as back, posting nothing new', async () => {
@@ -324,6 +333,58 @@ describe('restoreSessionsOnStartup', () => {
             })
 
             await restoreSessionsOnStartup(clientWith('g1', true, 0))
+
+            await flushPromises()
+            expect(settleRestartNoticeMock).toHaveBeenCalledTimes(1)
+            expect(settleRestartNoticeMock.mock.calls[0][2]).toBe(true)
+        })
+
+        // The connection handler's restore can call play() after this sweep
+        // stopped waiting for it.
+        it('holds the channel again once a late restore finishes', async () => {
+            let finishLateRestore = () => {}
+            restoresSettledMock.mockReturnValue(
+                new Promise<undefined>((resolve) => {
+                    finishLateRestore = () => resolve(undefined)
+                }),
+            )
+            const client = clientWith('g1', true, 0)
+
+            await restoreSessionsOnStartup(client)
+            await flushPromises()
+            expect(pauseInEmptyChannelMock).toHaveBeenCalledTimes(1)
+
+            finishLateRestore()
+            await flushPromises()
+
+            const queue = (client.player.nodes.create as jest.Mock).mock
+                .results[0].value
+            expect(restoresSettledMock).toHaveBeenCalledWith('g1')
+            expect(pauseInEmptyChannelMock).toHaveBeenCalledTimes(2)
+            expect(pauseInEmptyChannelMock).toHaveBeenLastCalledWith(queue)
+        })
+
+        it('settles the restart note as back when the connection handler restored it', async () => {
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 60_000,
+                voiceChannelId: 'vc-1',
+                currentTrack: {
+                    restartNoticeMessageId: 'note-1',
+                    restartNoticeChannelId: 'text-1',
+                },
+            })
+            // This sweep's own restore found the queue already filled.
+            restoreSnapshotMock.mockResolvedValue({
+                restoredCount: 0,
+                sessionSnapshotId: null,
+            })
+            const client = clientWith('g1', true, 0)
+            const create = client.player.nodes.create as jest.Mock
+            const queue = create.getMockImplementation()!()
+            queue.currentTrack = { title: 'restored' }
+
+            await restoreSessionsOnStartup(client)
+            await flushPromises()
 
             expect(settleRestartNoticeMock).toHaveBeenCalledTimes(1)
             expect(settleRestartNoticeMock.mock.calls[0][2]).toBe(true)
@@ -363,6 +424,7 @@ describe('restoreSessionsOnStartup', () => {
 
             await restoreSessionsOnStartup(clientWith('g1'))
 
+            await flushPromises()
             expect(settleRestartNoticeMock).toHaveBeenCalledWith(
                 expect.anything(),
                 notice,
@@ -376,6 +438,7 @@ describe('restoreSessionsOnStartup', () => {
 
             await restoreSessionsOnStartup(clientWith('g1', true, 0))
 
+            await flushPromises()
             expect(settleRestartNoticeMock).toHaveBeenCalledWith(
                 expect.anything(),
                 notice,
@@ -392,6 +455,7 @@ describe('restoreSessionsOnStartup', () => {
 
             await restoreSessionsOnStartup(clientWith('g1'))
 
+            await flushPromises()
             expect(settleRestartNoticeMock).not.toHaveBeenCalled()
         })
     })

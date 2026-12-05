@@ -1,5 +1,6 @@
 import type { GuildQueue } from 'discord-player'
 import { guildSettingsService } from '@lucky/shared/services'
+import { markPausedOnEmpty } from './pausedOnEmpty'
 
 /**
  * How long a queue stays connected after its track list is empty or the
@@ -68,21 +69,17 @@ export function applyLeaveOptionsToQueue(
 }
 
 /**
- * The flag discord-player's voice state handler sets when `pauseOnEmpty`
- * pauses a queue, and reads to resume it once someone joins again.
- */
-const PAUSED_ON_EMPTY = '__pausedOnEmpty'
-
-/**
  * Holds a 24/7 queue in a voice channel with no listeners exactly the way
  * discord-player does when everyone leaves at runtime: paused, and marked as
  * paused-on-empty so the first person to join resumes it. Needed after a
  * restart, where the bot joins an already empty channel and nobody leaves,
  * so discord-player never pauses the restored track itself.
  *
- * Leaves the queue alone when someone is listening, nothing is playing, or
- * it is already paused (a track paused before the restart stays the user's
- * pause). Returns whether it paused.
+ * A track that is already paused is taken over too, as discord-player does
+ * when listeners leave: a snapshot written before the restart can hold an
+ * empty-channel pause as a plain pause, and nobody joining would resume it.
+ * Leaves the queue alone when someone is listening or nothing is loaded.
+ * Returns whether it holds the queue.
  */
 export function pauseInEmptyChannel(queue: GuildQueue): boolean {
     if (!queue.options.pauseOnEmpty) return false
@@ -90,8 +87,8 @@ export function pauseInEmptyChannel(queue: GuildQueue): boolean {
     if (!channel) return false
     const listeners = channel.members.filter((member) => !member.user.bot)
     if (listeners.size > 0) return false
-    if (!queue.node.isPlaying() || queue.node.isPaused()) return false
-    queue.node.setPaused(true)
-    Reflect.set(queue, PAUSED_ON_EMPTY, true)
+    if (!queue.node.isPlaying() && !queue.node.isPaused()) return false
+    if (!queue.node.isPaused()) queue.node.setPaused(true)
+    markPausedOnEmpty(queue)
     return true
 }
