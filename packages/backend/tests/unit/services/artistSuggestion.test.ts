@@ -24,6 +24,8 @@ jest.mock('@lucky/shared/utils', () => {
         ...actual,
         getPrismaClient: jest.fn(),
         searchSpotifyArtists: jest.fn(),
+        findDeezerArtistPicture: jest.fn(async () => null),
+        isSpotifyBlocked: jest.fn(() => false),
         getSpotifyRelatedArtists: jest.fn(),
         getSimilarArtistsByName: jest.fn(),
         errorLog: jest.fn(),
@@ -1170,6 +1172,52 @@ describe('ArtistSuggestionService', () => {
             } finally {
                 global.fetch = originalFetch
             }
+        })
+    })
+
+    describe('handleGetArtistPhotos', () => {
+        test('takes Deezer first and asks Spotify only for what it lacks', async () => {
+            const utils = await import('@lucky/shared/utils')
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
+            jest.mocked(utils.findDeezerArtistPicture).mockImplementation(
+                async (name: string) =>
+                    name === 'Matuê' ? 'https://deezer/matue.jpg' : null,
+            )
+            jest.mocked(utils.searchSpotifyArtists).mockImplementation(
+                echoSearch(),
+            )
+
+            const photos = await service.handleGetArtistPhotos([
+                'Matuê',
+                'Teto',
+                'Matuê',
+            ])
+
+            expect(photos).toEqual([
+                { name: 'Matuê', imageUrl: 'https://deezer/matue.jpg' },
+                { name: 'Teto', imageUrl: mockSpotifyArtist.imageUrl },
+            ])
+            expect(utils.searchSpotifyArtists).toHaveBeenCalledTimes(1)
+            expect(
+                jest.mocked(utils.searchSpotifyArtists).mock.calls[0]?.[1],
+            ).toBe('Teto')
+        })
+
+        test('skips Spotify while it is blocked and caches Deezer answers', async () => {
+            const utils = await import('@lucky/shared/utils')
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
+            jest.mocked(utils.isSpotifyBlocked).mockReturnValue(true)
+            jest.mocked(utils.findDeezerArtistPicture).mockResolvedValue(null)
+
+            await expect(
+                service.handleGetArtistPhotos(['Teto']),
+            ).resolves.toEqual([{ name: 'Teto', imageUrl: null }])
+            await service.handleGetArtistPhotos(['Teto'])
+
+            expect(utils.searchSpotifyArtists).not.toHaveBeenCalled()
+            expect(utils.findDeezerArtistPicture).toHaveBeenCalledTimes(1)
+            jest.mocked(utils.isSpotifyBlocked).mockReturnValue(false)
         })
     })
 })

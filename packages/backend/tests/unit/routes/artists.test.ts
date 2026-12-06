@@ -27,6 +27,9 @@ jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
     getPrismaClient: jest.fn(),
     searchSpotifyArtists: jest.fn(),
+    // Deezer has no picture here, so these cases exercise the Spotify fill.
+    findDeezerArtistPicture: jest.fn(async () => null),
+    isSpotifyBlocked: jest.fn(() => false),
     getSpotifyRelatedArtists: jest.fn(),
     getSimilarArtistsByName: jest.fn(),
     pickArtistMatch: jest.requireActual<{ pickArtistMatch: unknown }>(
