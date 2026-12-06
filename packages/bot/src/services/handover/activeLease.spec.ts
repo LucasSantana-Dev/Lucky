@@ -232,10 +232,10 @@ describe('activeLease', () => {
         resetActiveLeaseForTests(redis)
         await claimActiveLease()
         redis.store.delete(ACTIVE_LEASE_KEY)
-        let finishRenewal: (value: number) => void = () => {}
+        let finishRenewal: (value: 0 | 1) => void = () => {}
         redis.eval.mockImplementationOnce(
             () =>
-                new Promise((resolve) => {
+                new Promise<0 | 1>((resolve) => {
                     finishRenewal = resolve
                 }),
         )
