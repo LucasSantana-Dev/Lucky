@@ -112,7 +112,10 @@ export function docsCanonicalUrl(slug: string): string {
 }
 
 /** Title and description of a docs page; unknown slugs read as a generic page. */
-export function docsMetaFor(slug: string): { title: string; description: string } {
+export function docsMetaFor(slug: string): {
+    title: string
+    description: string
+} {
     const d = DOCS_META_BY_SLUG.get(slug)
     if (!d) {
         return {

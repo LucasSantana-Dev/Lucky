@@ -105,9 +105,9 @@ describe('routeMeta', () => {
     })
 
     it('has one docs entry per docs page, same slug and title', () => {
-        expect(
-            DOCS_PAGES_META.map((d) => [d.slug, d.title]),
-        ).toEqual(PAGES.map((p) => [p.slug, p.title]))
+        expect(DOCS_PAGES_META.map((d) => [d.slug, d.title])).toEqual(
+            PAGES.map((p) => [p.slug, p.title]),
+        )
     })
 
     it('prerenders every docs page at /docs/<slug> and lists it in the sitemap', () => {

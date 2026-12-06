@@ -16,7 +16,9 @@ export function usePageMetadata({
         document.title = title
 
         if (description) {
-            let metaDescription = document.querySelector('meta[name="description"]')
+            let metaDescription = document.querySelector(
+                'meta[name="description"]',
+            )
             if (!metaDescription) {
                 metaDescription = document.createElement('meta')
                 metaDescription.setAttribute('name', 'description')

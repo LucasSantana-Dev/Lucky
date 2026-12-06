@@ -58,7 +58,9 @@ describe('usePageMetadata', () => {
 
     describe('canonical', () => {
         const canonicalHref = () =>
-            document.querySelector('link[rel="canonical"]')?.getAttribute('href')
+            document
+                .querySelector('link[rel="canonical"]')
+                ?.getAttribute('href')
 
         afterEach(() => {
             document
@@ -80,10 +82,15 @@ describe('usePageMetadata', () => {
             document.head.appendChild(link)
 
             renderHook(() =>
-                usePageMetadata({ title: 'T', canonical: 'https://x.test/docs/faq' }),
+                usePageMetadata({
+                    title: 'T',
+                    canonical: 'https://x.test/docs/faq',
+                }),
             )
             expect(canonicalHref()).toBe('https://x.test/docs/faq')
-            expect(document.querySelectorAll('link[rel="canonical"]')).toHaveLength(1)
+            expect(
+                document.querySelectorAll('link[rel="canonical"]'),
+            ).toHaveLength(1)
         })
 
         test('leaves the canonical alone when none is given', () => {
