@@ -28,6 +28,7 @@ import { channelPurgeScheduler } from '../../utils/general/channelPurgeScheduler
 import { dataRetentionScheduler } from '../../utils/general/dataRetentionScheduler'
 import { criativariaLiveNotificationService } from '../../services/CriativariaLiveNotificationService'
 import { restoreSessionsOnStartup } from '../../services/musicManagement/sessionStartupRestore'
+import { isStandby, whenActive } from '../../services/handover/activeLease'
 
 let presenceControls: {
     stop: () => void
@@ -88,7 +89,7 @@ export async function startClient({
     }
 
     const readyPromise = new Promise<void>((resolve) => {
-        client.once('clientReady', async () => {
+        const runReady = async (): Promise<void> => {
             // Restore music sessions first, in the background. On a deploy
             // the listeners hear nothing until this runs, and the command
             // registration, Twitch and RSS below took about 3.7 s in front
@@ -316,7 +317,24 @@ export async function startClient({
                     error,
                 })
             }
+        }
 
+        client.once('clientReady', async () => {
+            if (isStandby()) {
+                // Deploy handover: logged in and warm, but another bot is
+                // still the active one. Everything above (restore, command
+                // registration, schedulers) waits for the deploy to hand
+                // over, so the standby has no side effects until then.
+                infoLog({
+                    message:
+                        'Handover: standby logged in, waiting to take over',
+                })
+                resolve()
+                await whenActive()
+                await runReady()
+                return
+            }
+            await runReady()
             resolve()
         })
     })

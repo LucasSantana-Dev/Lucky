@@ -139,56 +139,65 @@ import {
 import { noteReplyActivity } from './player/replyCleanup'
 
 function handleClientReady(client: Client): void {
-    client.once('clientReady', () => {
-        infoLog({ message: `Logged in as ${client.user?.tag}!` })
-        debugLog({
-            message: `Bot is ready with ${(client as CustomClient).commands.size} commands loaded`,
+    // A standby bot registers its events only when it takes over, after
+    // the gateway's ready already fired (deploy handover): run the ready
+    // work at once then.
+    if (client.isReady()) {
+        runReadyTasks(client)
+        return
+    }
+    client.once('clientReady', () => runReadyTasks(client))
+}
+
+function runReadyTasks(client: Client): void {
+    infoLog({ message: `Logged in as ${client.user?.tag}!` })
+    debugLog({
+        message: `Bot is ready with ${(client as CustomClient).commands.size} commands loaded`,
+    })
+    syncGuildsOnReady(client).catch((error) => {
+        errorLog({
+            message: 'guildMembershipService: on-ready sync failed',
+            error,
         })
-        syncGuildsOnReady(client).catch((error) => {
+    })
+    // "Ask for help" panel pinned in the support server's help channel.
+    void ensureHelpPanel(client)
+    // Tells feedback authors who opted in that their report's fix shipped,
+    // once per report, on the first boot of the release carrying it.
+    notifyFixedFeedbackAuthors(client).catch((error) => {
+        errorLog({
+            message: 'feedback fix notice: on-ready run failed',
+            error,
+        })
+    })
+    // Product update for this release in the support server's
+    // announcements channel, published to every server that follows it.
+    void postReleaseUpdate(client)
+    if (process.env.AI_DEV_TOOLKIT_BOARD_ENABLED === 'true') {
+        aiDevToolkitService.start(client).catch((error) => {
             errorLog({
-                message: 'guildMembershipService: on-ready sync failed',
+                message: 'AiDevToolkitService: failed to start',
                 error,
             })
         })
-        // "Ask for help" panel pinned in the support server's help channel.
-        void ensureHelpPanel(client)
-        // Tells feedback authors who opted in that their report's fix shipped,
-        // once per report, on the first boot of the release carrying it.
-        notifyFixedFeedbackAuthors(client).catch((error) => {
-            errorLog({
-                message: 'feedback fix notice: on-ready run failed',
-                error,
-            })
+    }
+    startBatchJobWorker().catch((error) => {
+        errorLog({
+            message: 'Failed to start batch job worker',
+            error,
         })
-        // Product update for this release in the support server's
-        // announcements channel, published to every server that follows it.
-        void postReleaseUpdate(client)
-        if (process.env.AI_DEV_TOOLKIT_BOARD_ENABLED === 'true') {
-            aiDevToolkitService.start(client).catch((error) => {
+    })
+    setInterval(
+        () => {
+            syncAllGuildFollowerRoles(client).catch((error) => {
                 errorLog({
-                    message: 'AiDevToolkitService: failed to start',
+                    message: 'Periodic followerRoleSync failed',
                     error,
                 })
             })
-        }
-        startBatchJobWorker().catch((error) => {
-            errorLog({
-                message: 'Failed to start batch job worker',
-                error,
-            })
-        })
-        setInterval(
-            () => {
-                syncAllGuildFollowerRoles(client).catch((error) => {
-                    errorLog({
-                        message: 'Periodic followerRoleSync failed',
-                        error,
-                    })
-                })
-            },
-            60 * 60 * 1000,
-        )
-    })
+        },
+        60 * 60 * 1000,
+    )
 }
 
 // Short, bounded reason for the funnel: Discord's missing-permission codes get

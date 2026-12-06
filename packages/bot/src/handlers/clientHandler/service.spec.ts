@@ -72,6 +72,16 @@ jest.mock('../../services/recap/recapScheduler', () => ({
     recapScheduler: { start: jest.fn(), stop: jest.fn() },
 }))
 
+const handoverMock = {
+    standby: false,
+    activate: () => undefined as void,
+    active: Promise.resolve(),
+}
+jest.mock('../../services/handover/activeLease', () => ({
+    isStandby: () => handoverMock.standby,
+    whenActive: () => handoverMock.active,
+}))
+
 jest.mock('../../services/musicManagement/sessionStartupRestore', () => ({
     restoreSessionsOnStartup: jest.fn().mockResolvedValue(undefined),
 }))
@@ -489,6 +499,47 @@ describe('service', () => {
                 message: 'Error in ready handler:',
                 error: expect.any(Error),
             })
+        })
+
+        it('resolves at login as a deploy standby and runs the ready work only once it takes over', async () => {
+            const { restoreSessionsOnStartup } =
+                await import('../../services/musicManagement/sessionStartupRestore')
+            ;(restoreSessionsOnStartup as jest.Mock).mockClear()
+            handoverMock.standby = true
+            handoverMock.active = new Promise<void>((resolve) => {
+                handoverMock.activate = () => {
+                    handoverMock.standby = false
+                    resolve()
+                }
+            })
+
+            const mockClient = {
+                login: jest.fn().mockResolvedValue('client'),
+                once: jest.fn((event, handler) => {
+                    if (event === 'clientReady') {
+                        Promise.resolve().then(() => handler())
+                    }
+                }),
+                user: null,
+                commands: { map: jest.fn().mockReturnValue([]) },
+                contextMenus: { map: jest.fn().mockReturnValue([]) },
+                guilds: { cache: { values: jest.fn().mockReturnValue([]) } },
+            }
+
+            try {
+                await startClient({ client: mockClient as any })
+                await new Promise((resolve) => setImmediate(resolve))
+                expect(restoreSessionsOnStartup).not.toHaveBeenCalled()
+
+                handoverMock.activate()
+                await new Promise((resolve) => setImmediate(resolve))
+                expect(restoreSessionsOnStartup).toHaveBeenCalledWith(
+                    mockClient,
+                )
+            } finally {
+                handoverMock.standby = false
+                handoverMock.active = Promise.resolve()
+            }
         })
 
         // Regression guard for #1983: restoreSessionsOnStartup was fully

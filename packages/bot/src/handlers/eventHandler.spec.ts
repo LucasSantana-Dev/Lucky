@@ -253,6 +253,7 @@ function createMockClient() {
     const client = {
         on: onMock,
         once: onceMock,
+        isReady: () => false,
         commands: new Map<
             string,
             { execute: (...args: unknown[]) => Promise<void> }
@@ -1416,6 +1417,26 @@ describe('eventHandler', () => {
 
             await new Promise<void>((resolve) => setImmediate(resolve))
 
+            expect(aiDevToolkitStartMock).toHaveBeenCalled()
+
+            delete process.env.AI_DEV_TOOLKIT_BOARD_ENABLED
+        })
+
+        it('runs the ready work at once when registered after ready (deploy standby taking over)', async () => {
+            process.env.AI_DEV_TOOLKIT_BOARD_ENABLED = 'true'
+            aiDevToolkitStartMock.mockResolvedValue(undefined)
+
+            const { client, onceMock } = createMockClient()
+            const mockClient = {
+                ...client,
+                isReady: () => true,
+                user: { tag: 'TestBot#0001' },
+            }
+
+            handleEvents(asClient(mockClient))
+            await new Promise<void>((resolve) => setImmediate(resolve))
+
+            expect(getClientReadyHandler(onceMock)).toBeUndefined()
             expect(aiDevToolkitStartMock).toHaveBeenCalled()
 
             delete process.env.AI_DEV_TOOLKIT_BOARD_ENABLED

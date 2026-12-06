@@ -13,10 +13,25 @@ import { setupVoiceAudibilityCheck } from './voiceAudibility'
 
 type CreatePlayerParams = {
     client: CustomClient
+    /**
+     * false for a standby bot (deploy handover): these listen to the bot
+     * user's own voice state on the client, so in a standby they would see
+     * the old bot leave and wipe the snapshots about to be restored. The
+     * standby registers them when it takes over (setupClientVoiceHandlers).
+     */
+    clientVoiceHandlers?: boolean
+}
+
+/** Handlers on the client that react to the bot's own voice state. */
+export function setupClientVoiceHandlers(client: CustomClient): void {
+    setupVoiceKickDetection(client)
+    setupStageSpeaker(client)
+    setupVoiceAudibilityCheck(client)
 }
 
 export const createPlayerWithHandlers = ({
     client,
+    clientVoiceHandlers = true,
 }: CreatePlayerParams): Player => {
     const player = createPlayer({ client })
 
@@ -31,9 +46,7 @@ export const createPlayerWithHandlers = ({
     setupErrorHandlers(handlerTarget)
     setupLifecycleHandlers(handlerTarget)
     setupTrackHandlers({ player: handlerTarget, client })
-    setupVoiceKickDetection(client)
-    setupStageSpeaker(client)
-    setupVoiceAudibilityCheck(client)
+    if (clientVoiceHandlers) setupClientVoiceHandlers(client)
 
     return player
 }
