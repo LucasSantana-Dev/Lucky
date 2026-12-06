@@ -32,6 +32,7 @@ export type FeatureToggleName =
     | 'EMBED_BUILDER'
     | 'COLLABORATIVE_PLAYLIST'
     | 'RSS_BRIDGE'
+    | 'MANAGEMENT_SUITE'
 
 export type FeatureToggleState = Record<FeatureToggleName, boolean>
 

@@ -15,6 +15,7 @@ export type FeatureToggleName =
     | 'EMBED_BUILDER'
     | 'COLLABORATIVE_PLAYLIST'
     | 'RSS_BRIDGE'
+    | 'MANAGEMENT_SUITE'
 
 /** Kind of feature a flag controls, used to group flags in the admin panel. */
 export type FeatureToggleCategory =

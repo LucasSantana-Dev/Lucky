@@ -2109,6 +2109,10 @@
                     "name": "Collaborative queue",
                     "description": "Lets a server turn on collaborative mode (/playlist collaborative), with a song limit per person. Switching it off only blocks turning it on."
                 },
+                "MANAGEMENT_SUITE": {
+                    "name": "Server management tools",
+                    "description": "Moderation, automod, logs, roles, levels, giveaways, reminders, birthdays, tickets, Twitch, auto messages, embeds and batch actions. Off: hidden from the bot, the dashboard and the API, and their scheduled jobs stop. Applies after a bot restart. Being retired: 0 uses in 30 days."
+                },
                 "LASTFM_INTEGRATION": {
                     "name": "Last.fm",
                     "description": "The /lastfm command and saving songs to the Last.fm of listeners who linked it."

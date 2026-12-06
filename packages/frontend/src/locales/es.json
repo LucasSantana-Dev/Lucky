@@ -2109,6 +2109,10 @@
                     "name": "Cola colaborativa",
                     "description": "Permite que un servidor active el modo colaborativo (/playlist collaborative), con límite de canciones por persona. Desactivarlo aquí solo impide activarlo."
                 },
+                "MANAGEMENT_SUITE": {
+                    "name": "Herramientas de gestión del servidor",
+                    "description": "Moderación, automod, registros, roles, niveles, sorteos, recordatorios, cumpleaños, tickets, Twitch, mensajes automáticos, embeds y acciones en lote. Apagado: desaparece del bot, del panel y de la API, y sus tareas programadas se detienen. Se aplica tras reiniciar el bot. En retirada: 0 usos en 30 días."
+                },
                 "LASTFM_INTEGRATION": {
                     "name": "Last.fm",
                     "description": "El comando /lastfm y el registro de canciones en el Last.fm de quien vinculó la cuenta."

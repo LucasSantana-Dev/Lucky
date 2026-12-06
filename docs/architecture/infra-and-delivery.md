@@ -53,9 +53,7 @@ flowchart LR
 | `cloudflared`                                                                                | profile `tunnel`          | Config `config-lucky.yml` lives on the host, not in the repo.                                        |
 | Prometheus, Grafana, Loki, Alloy, Alertmanager, node-exporter, cAdvisor, docker-socket-proxy | profile `observability`   | No host ports.                                                                                       |
 
-Other compose files: `docker-compose.staging.yml` (own stack with blue/green
-backend and frontend, label `staging` on a PR deploys it) and
-`docker-compose.dev.yml` (local).
+Other compose file: `docker-compose.dev.yml` (local).
 
 ## Delivery pipeline
 
@@ -95,8 +93,9 @@ Details:
 - PR checks (`ci.yml`): lint, type-check, shared exports, nginx route parity,
   locale parity, docs coverage, tests for shared (with a DB), backend, bot,
   frontend, YouTube smoke, madge on the bot, Rust fmt/clippy/test, Docker
-  build matrix. Plus `ai-footer.yml`, `migration-gate.yml`,
-  `destructive-interaction-gate.yml`, path-filtered e2e and bundle size.
+  build matrix, doc links and promtool rules (path-filtered). Plus
+  `migration-gate.yml`, `ai-footer.yml`, `destructive-interaction-gate.yml`,
+  path-filtered e2e and bundle size.
 - `deploy.yml` also runs on manual dispatch with `rollback_sha`,
   `force_bot_restart` and `allow_deploy_unverified_oauth`.
 - `deploy-frontend-cf.yml` publishes the frontend to Cloudflare Pages after a
@@ -154,14 +153,14 @@ Key definitions: `packages/shared/src/services/music/types.ts`,
 
 ## Observability
 
-| Signal          | Source                                                                      | Where to read                                                                                                               |
-| --------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Errors and logs | Sentry SDK, shared init in `packages/shared/src/utils/monitoring/sentry.ts` | Sentry issues and logs (`message:"*...*"` queries).                                                                         |
-| Metrics         | bot `:9091/metrics`, backend `:3000/metrics`, render                        | Prometheus (`observability/prometheus/prometheus.yml`, 30 s). A homelab Prometheus also scrapes through `lucky-monitoring`. |
-| Alerts          | `observability/prometheus/rules/` (validated by `promtool.yml`)             | Alertmanager: email; Watchdog to an off-box dead man's switch.                                                              |
-| Container logs  | Alloy (allowlist: bot, backend, render)                                     | Loki, 30 days.                                                                                                              |
-| Dashboards      | `observability/grafana/dashboards/`                                         | inicio, erros, logs, negocio, produto, sistema.                                                                             |
-| Uptime          | `packages/shared/src/utils/monitoring/heartbeat.ts`                         | healthchecks.io; the bot pings only while ready.                                                                            |
+| Signal          | Source                                                                          | Where to read                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Errors and logs | Sentry SDK, shared init in `packages/shared/src/utils/monitoring/sentry.ts`     | Sentry issues and logs (`message:"*...*"` queries).                                                                         |
+| Metrics         | bot `:9091/metrics`, backend `:3000/metrics`, render                            | Prometheus (`observability/prometheus/prometheus.yml`, 30 s). A homelab Prometheus also scrapes through `lucky-monitoring`. |
+| Alerts          | `observability/prometheus/rules/` (validated by the `promtool` job in `ci.yml`) | Alertmanager: email; Watchdog to an off-box dead man's switch.                                                              |
+| Container logs  | Alloy (allowlist: bot, backend, render)                                         | Loki, 30 days.                                                                                                              |
+| Dashboards      | `observability/grafana/dashboards/`                                             | inicio, erros, logs, negocio, produto, sistema.                                                                             |
+| Uptime          | `packages/shared/src/utils/monitoring/heartbeat.ts`                             | healthchecks.io; the bot pings only while ready.                                                                            |
 
 Bot metrics used by the deploy: `lucky_bot_active_listener_sessions`,
 `lucky_bot_restart_drain_supported`, `lucky_bot_handover_supported`,

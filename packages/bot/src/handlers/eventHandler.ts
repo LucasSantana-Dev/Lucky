@@ -33,6 +33,7 @@ import { interactionReply } from '../utils/general/interactionReply'
 import { translatedUserFriendlyError } from '../utils/general/friendlyError'
 import { mintCorrelationId } from '@lucky/shared/utils/support/correlationId'
 import { handleMessageCreate } from './messageHandler'
+import { whenManagementSuiteRead } from '../config/managementSuite'
 import { handleMemberEvents } from './memberHandler'
 import { handleAuditEvents } from './auditHandler'
 import { handleReactionEvents } from './reactionHandler'
@@ -205,23 +206,29 @@ function runReadyTasks(client: Client): void {
             })
         })
     }
-    startBatchJobWorker().catch((error) => {
-        errorLog({
-            message: 'Failed to start batch job worker',
-            error,
-        })
-    })
-    setInterval(
-        () => {
-            syncAllGuildFollowerRoles(client).catch((error) => {
-                errorLog({
-                    message: 'Periodic followerRoleSync failed',
-                    error,
-                })
+    // Server management tools (being retired): batch jobs and the Twitch
+    // follower role sync only run while MANAGEMENT_SUITE is on. The flag is
+    // read at ready too (clientHandler/service.ts), so wait for it.
+    void whenManagementSuiteRead().then((managementOn) => {
+        if (!managementOn) return
+        startBatchJobWorker().catch((error) => {
+            errorLog({
+                message: 'Failed to start batch job worker',
+                error,
             })
-        },
-        60 * 60 * 1000,
-    )
+        })
+        setInterval(
+            () => {
+                syncAllGuildFollowerRoles(client).catch((error) => {
+                    errorLog({
+                        message: 'Periodic followerRoleSync failed',
+                        error,
+                    })
+                })
+            },
+            60 * 60 * 1000,
+        )
+    })
 }
 
 // Short, bounded reason for the funnel: Discord's missing-permission codes get

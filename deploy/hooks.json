@@ -17,23 +17,5 @@
                 "envname": "DEPLOY_FORCE_BOT_RESTART"
             }
         ]
-    },
-    {
-        "id": "deploy-staging",
-        "execute-command": "/home/luk-server/Lucky/scripts/deploy-staging-wrapper.sh",
-        "command-working-directory": "/home/luk-server/Lucky",
-        "response-message": "Staging deploy triggered",
-        "include-command-output-in-response": true,
-        "include-command-output-in-response-on-error": true,
-        "pass-arguments-to-command": [
-            { "source": "header", "name": "X-Deploy-Ref" }
-        ],
-        "pass-environment-to-command": [
-            {
-                "source": "header",
-                "name": "X-Webhook-Secret",
-                "envname": "DEPLOY_RECEIVED_SECRET"
-            }
-        ]
     }
 ]

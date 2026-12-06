@@ -438,6 +438,7 @@ jobs:
             frontend: ${{ steps.filter.outputs.frontend }}
             nginx: ${{ steps.filter.outputs.nginx }}
             render: ${{ steps.filter.outputs.render }}
+            prometheus: ${{ steps.filter.outputs.prometheus }}
             services: ${{ steps.filter.outputs.services }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -550,6 +551,14 @@ jobs:
                       echo "nginx=$nginx"
                       echo "render=$render"
                   } >> "$GITHUB_OUTPUT"
+
+                  # `prometheus`: gates the promtool job (moved here from
+                  # promtool.yml, same path filter). pull_request only.
+                  prometheus=false
+                  if [ "$EVENT" = "pull_request" ] && echo "$CHANGED" | grep -qE '^(observability/prometheus/|docker-compose\.yml$|\.github/workflows/ci\.yml$)'; then
+                      prometheus=true
+                  fi
+                  echo "prometheus=$prometheus" >> "$GITHUB_OUTPUT"
 
                   FULL_MATRIX='[{"service":"bot","file":"Dockerfile","target":"production-bot"},{"service":"backend","file":"Dockerfile","target":"production-backend"},{"service":"frontend","file":"Dockerfile","target":"production-frontend"},{"service":"nginx","file":"nginx/Dockerfile","target":""},{"service":"render","file":"packages/render/Dockerfile","target":"","context":"packages/render"}]'
                   SERVICES=$(echo "$FULL_MATRIX" | jq -c \
@@ -1010,3 +1019,46 @@ jobs:
               run: npm run audit:high
             - name: Secrets scan
               run: npx secretlint "**/*"
+
+    # Moved from doc-links.yml. Relative Markdown links must resolve and every
+    # page under docs/ must be reachable from docs/README.md. Plain node, no
+    # install. No paths filter on purpose so it can become required.
+    doc-links:
+        name: Doc links
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        if: github.event_name != 'push'
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+              with:
+                  node-version: '24'
+            - name: Check Markdown links and the docs index
+              run: node scripts/verify-doc-links.mjs
+
+    # Moved from promtool.yml. `promtool check/test rules` over
+    # observability/prometheus/rules/ (#3219); image tag matches the Prometheus
+    # pin in docker-compose.yml. Path-filtered via `changes.prometheus`, so it
+    # must stay OUT of branch protection (it does not report on other PRs).
+    promtool:
+        name: promtool check and test rules
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        needs: changes
+        if: needs.changes.outputs.prometheus == 'true'
+        env:
+            PROMETHEUS_IMAGE: prom/prometheus:v3.9.0
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+              with:
+                  persist-credentials: false
+
+            - name: promtool check rules
+              run: |
+                  docker run --rm -v "$PWD/observability/prometheus/rules:/r:ro" -w /r \
+                      --entrypoint sh "$PROMETHEUS_IMAGE" -c 'promtool check rules *.yml'
+
+            - name: promtool test rules
+              run: |
+                  docker run --rm -v "$PWD/observability/prometheus/rules:/r:ro" -w /r/tests \
+                      --entrypoint sh "$PROMETHEUS_IMAGE" -c 'promtool test rules *.test.yml'

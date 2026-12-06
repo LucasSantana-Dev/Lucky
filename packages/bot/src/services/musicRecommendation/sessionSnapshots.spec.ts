@@ -1,4 +1,4 @@
-import type { GuildQueue } from 'discord-player'
+import type { GuildQueue, Track } from 'discord-player'
 import { getPrismaClient } from '@lucky/shared/utils'
 import {
     MusicSessionSnapshotService,
@@ -15,6 +15,11 @@ import {
     markGuildPausedForHandover,
     resetGuildHandoverStateForTests,
 } from '../handover/guildHandoverState'
+import {
+    noteSessionTrackStart,
+    takeSession,
+} from '../musicManagement/activeSessions'
+import { exportSessionTally } from '../musicManagement/sessionTally'
 
 jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
     getSongInfoMessage: jest.fn(() => undefined),
@@ -1491,6 +1496,136 @@ describe('MusicSessionSnapshotService', () => {
             expect(queue.node.play).toHaveBeenCalledWith(undefined, {
                 seek: 95_000,
             })
+        })
+
+        it('goes on with the session the old bot started (deploy) and marks the resumed track', async () => {
+            const startedAt = Date.now() - 80 * MINUTE
+            mockFindUnique.mockResolvedValueOnce(
+                currentTrackRow({
+                    positionMs: 95_000,
+                    durationMs: 300_000,
+                    sessionTally: {
+                        bootId: 'old-bot',
+                        startedAt,
+                        tracks: 18,
+                        autoplayTracks: 6,
+                        skips: 2,
+                        errors: 0,
+                        peakListeners: 4,
+                        sourceTracks: 18,
+                        youtubeTracks: 10,
+                        streakSkips: 0,
+                        streakAutoplaySkips: 0,
+                        currentTrackCounted: true,
+                    },
+                }),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-carried')
+
+            await service.restoreSnapshot(queue)
+
+            const resumed = (queue.addTrack as jest.Mock).mock.calls[0][0]
+            expect(resumed.metadata).toMatchObject({
+                resumedFromMs: 95_000,
+                sessionCounted: true,
+            })
+            expect(exportSessionTally('guild-carried')).toMatchObject({
+                startedAt,
+                tracks: 18,
+                peakListeners: 4,
+            })
+            takeSession('guild-carried')
+        })
+
+        it('starts a new session from a snapshot older than a deploy (outage)', async () => {
+            mockFindUnique.mockResolvedValueOnce(
+                currentTrackRow(
+                    {
+                        positionMs: 95_000,
+                        durationMs: 3_600_000,
+                        sessionTally: {
+                            bootId: 'crashed-bot',
+                            startedAt: Date.now() - 60 * MINUTE,
+                            tracks: 9,
+                            autoplayTracks: 0,
+                            skips: 0,
+                            errors: 0,
+                            peakListeners: 2,
+                            sourceTracks: 9,
+                            youtubeTracks: 9,
+                            streakSkips: 0,
+                            streakAutoplaySkips: 0,
+                            currentTrackCounted: true,
+                        },
+                    },
+                    10 * MINUTE,
+                ),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-outage')
+
+            await service.restoreSnapshot(queue)
+
+            const resumed = (queue.addTrack as jest.Mock).mock.calls[0][0]
+            expect(resumed.metadata).not.toHaveProperty('sessionCounted')
+            expect(exportSessionTally('guild-outage')).toBeUndefined()
+        })
+
+        it('knows which sessions shutdown left for the next bot', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-left' },
+                currentTrack: {
+                    title: 'Now Song',
+                    author: 'Now Artist',
+                    url: 'https://example.com/now',
+                    duration: '5:00',
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 1_000, isPaused: () => false },
+            } as unknown as GuildQueue
+            await service.saveSnapshot(queue)
+            expect(service.isLeftForNextBot('guild-left')).toBe(false)
+
+            service.freeze()
+
+            expect(service.isLeftForNextBot('guild-left')).toBe(true)
+            // Never saved: its teardown is a real end.
+            expect(service.isLeftForNextBot('guild-unsaved')).toBe(false)
+        })
+
+        it('saves the session tally with the current track', async () => {
+            noteSessionTrackStart(
+                'guild-tally',
+                { id: 'now', metadata: {} } as unknown as Track,
+                3,
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-tally' },
+                currentTrack: {
+                    id: 'now',
+                    title: 'Now Song',
+                    author: 'Now Artist',
+                    url: 'https://example.com/now',
+                    duration: '5:00',
+                    durationMS: 300_000,
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 95_400, isPaused: () => false },
+            } as unknown as GuildQueue
+
+            const result = await service.saveSnapshot(queue)
+
+            expect(result?.currentTrack?.sessionTally).toMatchObject({
+                tracks: 1,
+                peakListeners: 3,
+                currentTrackCounted: true,
+            })
+            takeSession('guild-tally')
         })
 
         it('starts from the top when the saved position is only a few seconds in', async () => {

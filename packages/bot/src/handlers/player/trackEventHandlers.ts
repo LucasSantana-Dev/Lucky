@@ -90,6 +90,8 @@ import {
     getPausedMs,
     guildRecentSkipCounts,
     OUTCOME_ACCEPT_PLAY_RATIO,
+    takeResumeMarkers,
+    type ResumeMarkers,
 } from './autoplayOutcomeTracking'
 
 // A manual skip emits playerSkip and then, once the voice player has played
@@ -98,6 +100,10 @@ import {
 // the finish path leaves it alone instead of writing a second history row and
 // a second scrobble (#2652). playerStart clears a mark whose finish never came.
 const recordedBySkip = new WeakSet<Track>()
+
+// How far into the track this play resumed after a deploy, so the collapsed
+// stream check measures from this process's own start of the stream.
+const resumeOffsets = new WeakMap<Track, number>()
 
 type PlayerEvents = {
     events: { on: (event: string, handler: Function) => void }
@@ -117,7 +123,15 @@ export const setupTrackHandlers = ({
         // history or scrobble: the standby plays the track and does those.
         // A session created after the migration started moves here too.
         if (handOverAtTrackStart(queue)) return
-        noteSessionTrackStart(queue.guild.id, track, listenerIds(queue).length)
+        // Read once: they describe this play of a restored track only.
+        const resume = takeResumeMarkers(track)
+        noteSessionTrackStart(
+            queue.guild.id,
+            track,
+            listenerIds(queue).length,
+            Date.now(),
+            resume.sessionCounted,
+        )
         // A teardown mark nothing consumed must not name this session's end.
         clearSessionEndMark(queue.guild.id)
         clearIdleTimer(queue.guild.id)
@@ -125,7 +139,7 @@ export const setupTrackHandlers = ({
         clearLeaveNotice(queue.guild.id)
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
-        await handlePlayerStart(queue, track, client)
+        await handlePlayerStart(queue, track, client, resume)
         // A deploy asked for a restart between songs: hold this session at
         // the start of its new track and save it, so the next bot plays the
         // song from the top (restartDrain.ts).
@@ -292,9 +306,14 @@ const handlePlayerStart = async (
     queue: GuildQueue,
     track: Track,
     client: { user?: { id: string } | null },
+    resume: ResumeMarkers = { resumedFromMs: 0, sessionCounted: false },
 ): Promise<void> => {
     try {
-        setTrackPlayStart(track, Date.now())
+        // A track resumed after a deploy started, for this play, when the
+        // old bot started it: what that bot played counts here, so the
+        // history row, the skip rule and the autoplay outcome see one play.
+        setTrackPlayStart(track, Date.now() - resume.resumedFromMs)
+        resumeOffsets.set(track, resume.resumedFromMs)
         setGuildLastStartedTrack(queue.guild.id, track)
         recordedBySkip.delete(track)
         resetPausedTime(queue.guild.id)
@@ -313,10 +332,9 @@ const handlePlayerStart = async (
             guildId: queue.guild.id,
             source: streamSource,
         })
-        noteSessionTrackSource(
-            queue.guild.id,
-            streamSource === 'youtube' || streamSource === 'youtubei-native',
-        )
+        if (!resume.sessionCounted) {
+            noteSessionTrackSource(queue.guild.id, streamSource === 'youtube')
+        }
         if (queue.node.volume !== constants.VOLUME)
             queue.node.setVolume(constants.VOLUME)
         // After the reset above, which would otherwise overwrite the fade's
@@ -484,7 +502,12 @@ const handlePlayerFinish = async (
         // A stream that died right after it started was never heard: it is
         // not a play, not a skip and not a rejection of an autoplay pick. A
         // requested one is found again and played before the autoplay.
-        if (!recordedOnSkip && isCollapsedStream(track, startTime)) {
+        // Measured from this process's own start of the stream.
+        const streamStart =
+            startTime === undefined
+                ? undefined
+                : startTime + (track ? (resumeOffsets.get(track) ?? 0) : 0)
+        if (!recordedOnSkip && isCollapsedStream(track, streamStart)) {
             await handleCollapsedFinish(queue, track)
             return
         }
@@ -612,13 +635,21 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
     // Refill counter and mood cache belong to the session that just ended
     // (#3280); /leave and the idle disconnect both land here via delete().
     void clearAutoplayGuildState(queue.guild.id)
-    if (isGuildHandedOut(queue.guild.id)) {
-        // Handed to the standby (deploy): the session goes on there. Not an
-        // end, and the track it was paused on was not stopped by anyone.
+    if (
+        isGuildHandedOut(queue.guild.id) ||
+        musicSessionSnapshotService.isLeftForNextBot(queue.guild.id)
+    ) {
+        // Handed to the standby (deploy), or torn down by this process's
+        // own shutdown after it saved the session: the session goes on in
+        // the next bot, which carries its tally over (sessionTally.ts). Not
+        // an end, and the track it was on was not stopped by anyone, so no
+        // "Session ended" and no history row for it here.
         takeGuildLastStartedTrack(queue.guild.id)
         if (queue.currentTrack) takeTrackPlayStart(queue.currentTrack)
         infoLog({
-            message: 'Session handed over to the standby',
+            message: isGuildHandedOut(queue.guild.id)
+                ? 'Session handed over to the standby'
+                : 'Session left for the next bot (shutdown)',
             data: { guildId: queue.guild.id },
         })
         return

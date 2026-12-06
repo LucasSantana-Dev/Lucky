@@ -316,47 +316,87 @@ function AuthenticatedRoutes() {
             />
             <Route
                 path='/moderation'
-                element={guardedRoute('moderation', <ModerationPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('moderation', <ModerationPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/automod'
-                element={guardedRoute('moderation', <AutoModPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('moderation', <AutoModPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/logs'
-                element={guardedRoute('moderation', <ServerLogsPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('moderation', <ServerLogsPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/automessages'
-                element={guardedRoute('automation', <AutoMessagesPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('automation', <AutoMessagesPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/embed-builder'
-                element={guardedRoute('automation', <EmbedBuilderPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('automation', <EmbedBuilderPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/reaction-roles'
-                element={guardedRoute('automation', <ReactionRolesPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('automation', <ReactionRolesPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/role-groups'
-                element={guardedRoute('automation', <RoleGroupsPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('automation', <RoleGroupsPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/roles'
-                element={guardedRoute('settings', <RolesPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('settings', <RolesPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/guild-automation'
-                element={guardedRoute(
-                    'settings',
-                    <GuildAutomationPage />,
-                    'manage',
-                )}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute(
+                            'settings',
+                            <GuildAutomationPage />,
+                            'manage',
+                        )}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/levels'
-                element={guardedRoute('settings', <LevelsPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('settings', <LevelsPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/music'
@@ -384,10 +424,14 @@ function AuthenticatedRoutes() {
             />
             <Route
                 path='/twitch'
-                element={guardedRoute(
-                    'integrations',
-                    <TwitchNotificationsPage />,
-                )}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute(
+                            'integrations',
+                            <TwitchNotificationsPage />,
+                        )}
+                    </FeatureFlagGuard>
+                }
             />
             <Route
                 path='/lastfm'
@@ -403,7 +447,11 @@ function AuthenticatedRoutes() {
             />
             <Route
                 path='/batch-jobs'
-                element={guardedRoute('moderation', <BatchJobsPage />)}
+                element={
+                    <FeatureFlagGuard flag='MANAGEMENT_SUITE'>
+                        {guardedRoute('moderation', <BatchJobsPage />)}
+                    </FeatureFlagGuard>
+                }
             />
             <Route path='/login' element={<Navigate to='/' replace />} />
             <Route path='*' element={<NotFoundPage />} />

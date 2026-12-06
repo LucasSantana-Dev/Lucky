@@ -1,7 +1,4 @@
-import { join } from 'node:path'
-import { mkdirSync } from 'node:fs'
 import session from 'express-session'
-import sessionFileStoreFactory from 'session-file-store'
 import { debugLog, errorLog, warnLog } from '@lucky/shared/utils'
 import type { Express } from 'express'
 import { PrismaSessionStore } from './prismaSessionStore'
@@ -27,7 +24,7 @@ export class ResilientSessionStore extends session.Store {
         this.fallbackActive = true
         errorLog({
             message:
-                'Primary session store unavailable. Switching to local fallback store.',
+                'Primary session store unavailable. Switching to in-memory fallback store.',
             error,
         })
     }
@@ -131,35 +128,11 @@ function createPrimaryStore(): session.Store | undefined {
     } catch (error) {
         warnLog({
             message:
-                'Postgres session store initialization failed. Using local session store.',
+                'Postgres session store initialization failed. Using in-memory session store.',
             error,
         })
         return undefined
     }
-}
-
-function createFileStore(sessionPath: string): session.Store | undefined {
-    try {
-        mkdirSync(sessionPath, { recursive: true })
-        const FileStore = sessionFileStoreFactory(session)
-        return new FileStore({
-            path: sessionPath,
-            ttl: 7 * 24 * 60 * 60,
-            retries: 1,
-            logFn: () => {},
-        })
-    } catch {
-        return undefined
-    }
-}
-
-function createLocalFallbackStore(sessionPath: string): session.Store {
-    const fileStore = createFileStore(sessionPath)
-    if (fileStore) {
-        return fileStore
-    }
-
-    return new session.MemoryStore()
 }
 
 export function setupSessionMiddleware(app: Express): void {
@@ -172,16 +145,13 @@ export function setupSessionMiddleware(app: Express): void {
     }
 
     const isProduction = process.env.NODE_ENV === 'production'
-    const sessionPath = join(process.cwd(), '.data', 'sessions')
-    const fallbackStore = createLocalFallbackStore(sessionPath)
+    const fallbackStore = new session.MemoryStore()
     const primaryStore = createPrimaryStore()
     const store = primaryStore
         ? new ResilientSessionStore(primaryStore, fallbackStore)
         : fallbackStore
 
-    const isMemoryFallback = fallbackStore.constructor.name === 'MemoryStore'
-
-    if (isProduction && !primaryStore && isMemoryFallback) {
+    if (isProduction && !primaryStore) {
         errorLog({
             message:
                 'Session store falling back to in-memory storage in production. Sessions will not persist across restarts or scale past one instance.',
@@ -217,12 +187,7 @@ export function setupSessionMiddleware(app: Express): void {
     debugLog({
         message: 'Session middleware configured',
         data: {
-            sessionPath,
-            store: primaryStore
-                ? `postgres+fallback:${isMemoryFallback ? 'memory' : 'file'}`
-                : isMemoryFallback
-                  ? 'memory'
-                  : 'file',
+            store: primaryStore ? 'postgres+fallback:memory' : 'memory',
         },
     })
 }

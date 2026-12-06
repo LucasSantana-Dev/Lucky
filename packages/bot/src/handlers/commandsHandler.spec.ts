@@ -84,6 +84,7 @@ import { interactionReply } from '../utils/general/interactionReply'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
 import { createUserFriendlyError } from '@lucky/shared/utils/general/errorSanitizer'
 import { markCommandOutcome } from '../utils/monitoring/commandOutcome'
+import { __setManagementSuiteForTests } from '../config/managementSuite'
 
 function commandData(name: string): Command['data'] {
     return { name } as unknown as Command['data']
@@ -121,6 +122,7 @@ function createMockClient(overrides?: Partial<CustomClient>): CustomClient {
 
 describe('commandsHandler', () => {
     beforeEach(() => {
+        __setManagementSuiteForTests(true)
         jest.clearAllMocks()
         ;(featureToggleService.isEnabled as jest.Mock).mockResolvedValue(true)
         ;(recordWithCooldown as jest.Mock).mockReturnValue(false)
@@ -162,6 +164,30 @@ describe('commandsHandler', () => {
             })
             expect(command.execute).not.toHaveBeenCalled()
         })
+
+        it.each(['ban', 'giveaway', 'vaga'])(
+            'answers /%s as turned off while the management suite is off',
+            async (name) => {
+                __setManagementSuiteForTests(false)
+                const command = createMockCommand({ category: 'moderation' })
+                const interaction = createMockInteraction({
+                    commandName: name,
+                } as never)
+                const client = createMockClient()
+                client.commands.set(name, command)
+
+                await executeCommand({ interaction, client })
+
+                expect(interactionReply).toHaveBeenCalledWith({
+                    interaction,
+                    content: {
+                        content: 'This feature is turned off right now.',
+                        ephemeral: true,
+                    },
+                })
+                expect(command.execute).not.toHaveBeenCalled()
+            },
+        )
 
         it('does not gate management commands behind AUTO_MESSAGES', async () => {
             const command = createMockCommand({ category: 'management' })

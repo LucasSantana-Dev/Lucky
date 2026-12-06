@@ -32,6 +32,14 @@ import { buildFeedbackReportCustomId } from '../services/feedbackService'
 import { maybeAskAdminForFeedback } from '../services/onboarding/adminFeedbackPrompt'
 import { maybeSendTasteTip } from '../services/onboarding/tasteTip'
 import { scheduleMusicReplyCleanup } from './player/replyCleanup'
+import {
+    isManagementSuiteEnabled,
+    MANAGEMENT_COMMAND_NAMES,
+} from '../config/managementSuite'
+
+const MANAGEMENT_COMMANDS: ReadonlySet<string> = new Set(
+    MANAGEMENT_COMMAND_NAMES,
+)
 
 const CATEGORY_FLAG_MAP: Partial<Record<CommandCategory, FeatureToggleName>> = {
     moderation: 'MODERATION',
@@ -151,6 +159,19 @@ const isFeatureEnabledOrReply = async (
         ChatInputCommandInteraction | MessageContextMenuCommandInteraction,
 ): Promise<boolean> => {
     const name = interaction.commandName
+    // A retired server management command can still arrive until Discord
+    // drops its stale registration: answer that it is off.
+    if (MANAGEMENT_COMMANDS.has(name) && !isManagementSuiteEnabled()) {
+        const t = await translatorForInteraction(interaction)
+        await interactionReply({
+            interaction,
+            content: {
+                content: t('general.errors.featureDisabled'),
+                ephemeral: true,
+            },
+        })
+        return false
+    }
     if (
         Object.hasOwn(COMMAND_FLAG_MAP, name) &&
         isUngatedSubcommand(interaction)

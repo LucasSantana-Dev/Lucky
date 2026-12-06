@@ -137,11 +137,13 @@ const createDefaultToggles = (): FeatureToggleState => {
         'EMBED_BUILDER',
         'COLLABORATIVE_PLAYLIST',
         'RSS_BRIDGE',
+        'MANAGEMENT_SUITE',
     ]
     const disabledByDefault: FeatureToggleName[] = [
         'LYRICS',
         'SPOTIFY_INTEGRATION',
         'SERVER_LOGS',
+        'MANAGEMENT_SUITE',
     ]
     return toggleNames.reduce((acc, name) => {
         acc[name] = !disabledByDefault.includes(name)

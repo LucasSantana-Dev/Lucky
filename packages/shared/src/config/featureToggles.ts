@@ -124,6 +124,14 @@ const defaultToggles: Record<FeatureToggleName, FeatureToggleConfig> = {
         category: 'integrations',
         appliesOn: 'restart',
     },
+    MANAGEMENT_SUITE: {
+        name: 'MANAGEMENT_SUITE',
+        enabled: false,
+        description:
+            'Server management tools (moderation, automod, server logs, roles, levels, giveaways, reminders, birthdays, tickets, Twitch, welcome and auto messages, embeds, batch jobs). Off: hidden from the bot, the dashboard and the API, and their scheduled jobs stop. Being retired: 0 uses in 30 days (decision of 2026-12-06)',
+        category: 'community',
+        appliesOn: 'restart',
+    },
 }
 
 function parseEnvironmentToggle(

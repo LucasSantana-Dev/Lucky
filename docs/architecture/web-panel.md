@@ -71,7 +71,7 @@ sequenceDiagram
 
 - Cookie `sessionId`: httpOnly, `secure` and `sameSite=none` in production,
   7 days, rolling. Store: `PrismaSessionStore` inside `ResilientSessionStore`
-  (falls back to a file store, then memory).
+  (falls back to the in-memory store if Postgres fails).
 - Tokens: `services/SessionService.ts`, cipher `sessionTokenCipher.ts`
   (`SESSION_TOKEN_KEY`); falls back to `.data/sessions.json` if Redis is down.
 - `requireAuth` (`middleware/auth.ts`) loads the session and sets `req.user`.

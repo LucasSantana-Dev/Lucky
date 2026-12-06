@@ -41,6 +41,7 @@ const resetAutoplayCountMock = jest.fn()
 const watchdogArmMock = jest.fn()
 const watchdogClearMock = jest.fn()
 const saveSnapshotMock = jest.fn()
+const isLeftForNextBotMock = jest.fn((_guildId: string) => false)
 const clearStatusMock = jest.fn()
 const infoLogMock = jest.fn()
 const debugLogMock = jest.fn()
@@ -127,6 +128,7 @@ jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
         saveSnapshot: (...args: unknown[]) => saveSnapshotMock(...args),
         clearSnapshotIfStale: jest.fn().mockResolvedValue(undefined),
+        isLeftForNextBot: (guildId: string) => isLeftForNextBotMock(guildId),
     },
 }))
 
@@ -1495,6 +1497,65 @@ describe('track history when a queue is deleted mid-play', () => {
         )
     })
 
+    it('a queue torn down by the shutdown after its save is not a session end', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('guild-shutdown')
+        const track = { ...createTrack('shutdown-0'), durationMS: 200_000 }
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(60_000)
+        isLeftForNextBotMock.mockReturnValueOnce(true)
+        await handlers.queueDelete(queue)
+
+        expect(sessionEnd('guild-shutdown')).toBeUndefined()
+        // The next bot resumes the track and records the whole play.
+        expect(addTrackToHistoryMock).not.toHaveBeenCalled()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Session left for the next bot (shutdown)',
+            }),
+        )
+    })
+
+    it('a track resumed after a deploy counts what the old bot played, once', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('guild-resumed')
+        const track = {
+            ...createTrack('resumed-0'),
+            durationMS: 200_000,
+            metadata: {
+                resumedFromMs: 120_000,
+                sessionCounted: true,
+            } as Record<string, unknown>,
+            setMetadata(m: Record<string, unknown>) {
+                this.metadata = m
+            },
+        }
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(79_600)
+        await handlers.playerFinish(queue, asTrack(track))
+
+        // One play of the whole track, not 80 s of a skipped one.
+        expect(addTrackToHistoryMock).toHaveBeenCalledWith(
+            track,
+            'guild-resumed',
+            { playDuration: 200 },
+        )
+
+        // A repeat of the same Track object is a new play, in full.
+        expect(track.metadata).toEqual({})
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(10_000)
+        await handlers.playerFinish(queue, asTrack(track))
+        expect(addTrackToHistoryMock).toHaveBeenLastCalledWith(
+            track,
+            'guild-resumed',
+            expect.objectContaining({ playDuration: 10 }),
+        )
+        await handlers.queueDelete(queue)
+        // The old bot counted the first start; the repeat counts here.
+        expect(sessionEnd('guild-resumed')).toMatchObject({ tracks: 1 })
+    })
+
     it('marks a session whose audio never came from YouTube', async () => {
         const handlers = setupHandlers()
         const queue = makeQueue()
@@ -1515,7 +1576,7 @@ describe('track history when a queue is deleted mid-play', () => {
         const handlers = setupHandlers()
         const queue = makeQueue()
         const fromYoutube = { ...createTrack('yt-0'), durationMS: 200_000 }
-        resolveActualStreamSourceMock.mockReturnValueOnce('youtubei-native')
+        resolveActualStreamSourceMock.mockReturnValueOnce('youtube')
 
         await handlers.playerStart(queue, asTrack(fromYoutube))
         await handlers.queueDelete(queue)
