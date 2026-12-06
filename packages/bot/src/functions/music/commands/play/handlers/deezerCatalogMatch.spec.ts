@@ -1,0 +1,150 @@
+const searchMock = jest.fn()
+
+jest.mock('@lucky/shared/utils/deezer/deezerCatalog', () => ({
+    searchDeezerCatalogTracks: (...args: unknown[]) => searchMock(...args),
+}))
+
+jest.mock('@lucky/shared/utils/general/log', () => ({
+    debugLog: jest.fn(),
+}))
+
+import {
+    deezerSearchText,
+    dressWithDeezer,
+    findDeezerMatch,
+    matchesQuery,
+    type DeezerMatch,
+} from './deezerCatalogMatch'
+
+function hit(title: string, artist: string): DeezerMatch {
+    return {
+        title,
+        artist,
+        album: 'Album',
+        durationMs: 180_000,
+        imageUrl: 'https://cdn/250.jpg',
+        coverUrl: 'https://cdn/500.jpg',
+    }
+}
+
+function track(title: string, author = 'Some Channel') {
+    const t: any = {
+        title,
+        author,
+        thumbnail: 'https://yt/thumb.jpg',
+        metadata: { requestedQuery: 'q' },
+    }
+    t.setMetadata = jest.fn((m: unknown) => {
+        t.metadata = m
+    })
+    return t
+}
+
+describe('matchesQuery', () => {
+    it('takes a hit typed by title alone or with its artist', () => {
+        const vampira = hit('Vampira', 'Matuê')
+        expect(matchesQuery(vampira, 'vampira')).toBe(true)
+        expect(matchesQuery(vampira, 'vampira matue')).toBe(true)
+        expect(matchesQuery(vampira, 'matue vampira')).toBe(true)
+    })
+
+    it('forgives a typing error in a long word', () => {
+        expect(matchesQuery(hit('Esquinas', 'Djavan'), 'esquians djavan')).toBe(
+            true,
+        )
+    })
+
+    it('refuses a query with words that are not the title or the artist', () => {
+        expect(
+            matchesQuery(
+                hit('Música Triste', 'Someone'),
+                'musica triste pra chorar',
+            ),
+        ).toBe(false)
+    })
+
+    it('refuses a hit whose title is not in the query', () => {
+        expect(matchesQuery(hit('Other Song', 'Matuê'), 'matue')).toBe(false)
+    })
+
+    it('counts each featured artist as the artist', () => {
+        expect(
+            matchesQuery(hit('Kenny G', 'Matuê feat. Teto'), 'kenny g teto'),
+        ).toBe(true)
+    })
+
+    it('refuses an empty query', () => {
+        expect(matchesQuery(hit('Vampira', 'Matuê'), '  ')).toBe(false)
+    })
+})
+
+describe('findDeezerMatch', () => {
+    beforeEach(() => searchMock.mockReset())
+
+    it('returns the first hit that is what was typed', async () => {
+        searchMock.mockResolvedValue([
+            hit('Vampira (Remix)', 'DJ X'),
+            hit('Vampira', 'Matuê'),
+        ])
+        const match = await findDeezerMatch('vampira matue')
+        expect(match?.artist).toBe('Matuê')
+        expect(searchMock).toHaveBeenCalledWith(
+            'vampira matue',
+            5,
+            expect.any(AbortSignal),
+        )
+    })
+
+    it('is null for links and empty text without asking Deezer', async () => {
+        expect(await findDeezerMatch('https://youtu.be/abc')).toBeNull()
+        expect(await findDeezerMatch('   ')).toBeNull()
+        expect(searchMock).not.toHaveBeenCalled()
+    })
+
+    it('is null when Deezer fails or has no match', async () => {
+        searchMock.mockRejectedValueOnce(new Error('down'))
+        expect(await findDeezerMatch('vampira')).toBeNull()
+        searchMock.mockResolvedValueOnce([hit('Other', 'Someone')])
+        expect(await findDeezerMatch('vampira')).toBeNull()
+    })
+})
+
+describe('deezerSearchText', () => {
+    it('is the artist then the title', () => {
+        expect(deezerSearchText(hit('Vampira', 'Matuê'))).toBe('Matuê Vampira')
+    })
+})
+
+describe('dressWithDeezer', () => {
+    it('shows the found upload under Deezer name and cover', () => {
+        const t = track('Matuê - Vampira (Clipe Oficial)', 'Matuê')
+        expect(dressWithDeezer(t, hit('Vampira', 'Matuê'))).toBe(true)
+        expect(t.title).toBe('Vampira')
+        expect(t.author).toBe('Matuê')
+        expect(t.thumbnail).toBe('https://cdn/500.jpg')
+        expect(t.metadata).toEqual({ requestedQuery: 'q', catalog: 'deezer' })
+    })
+
+    it('falls back to the small cover when there is no big one', () => {
+        const t = track('Vampira')
+        dressWithDeezer(t, { ...hit('Vampira', 'Matuê'), coverUrl: null })
+        expect(t.thumbnail).toBe('https://cdn/250.jpg')
+    })
+
+    it('leaves a different song alone', () => {
+        const t = track('Kenny G', 'Matuê')
+        expect(dressWithDeezer(t, hit('Vampira', 'Matuê'))).toBe(false)
+        expect(t.title).toBe('Kenny G')
+        expect(t.setMetadata).not.toHaveBeenCalled()
+    })
+
+    it('leaves a remix alone when Deezer named the original', () => {
+        const t = track('Vampira (Slowed + Reverb)')
+        expect(dressWithDeezer(t, hit('Vampira', 'Matuê'))).toBe(false)
+        expect(t.title).toBe('Vampira (Slowed + Reverb)')
+    })
+
+    it('does nothing without a track', () => {
+        expect(dressWithDeezer(undefined, hit('Vampira', 'Matuê'))).toBe(false)
+    })
+})

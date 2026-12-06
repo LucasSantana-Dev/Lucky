@@ -4,7 +4,6 @@ import type {
     PlayerNodeInitializerOptions,
     PlayerNodeInitializationResult,
     SearchResult,
-    Track,
 } from 'discord-player'
 import type { VoiceBasedChannel } from 'discord.js'
 import { infoLog, warnLog } from '@lucky/shared/utils'
@@ -37,6 +36,14 @@ import {
     assertNotAsmr,
     assertQueryNotAsmr,
 } from '../../../../../utils/music/asmrFilter'
+
+import { trackTypoCost, wordsOf } from './queryMatch'
+import {
+    deezerSearchText,
+    dressWithDeezer,
+    findDeezerMatch,
+    type DeezerMatch,
+} from './deezerCatalogMatch'
 
 export { YoutubePlaylistUnavailableError, YoutubeVideoUnavailableError }
 
@@ -83,116 +90,6 @@ export function textSearchBlockOptions(query: string): {
     return /^https?:\/\//i.test(query.trim())
         ? {}
         : { blockExtractors: TEXT_SEARCH_BLOCKED_EXTRACTORS }
-}
-
-// Folds Latin accents ("Beyoncé" -> "beyonce") but keeps combining marks in
-// other scripts, where a vowel sign changes the word (Devanagari "कु" vs "क").
-function wordsOf(value: string): string[] {
-    return value
-        .normalize('NFD')
-        .replaceAll(/(\p{Script=Latin})\p{M}+/gu, '$1')
-        .toLowerCase()
-        .split(/[^\p{L}\p{M}\p{N}]+/u)
-        .filter(Boolean)
-}
-
-// Typing errors between two words: a letter added, dropped or replaced
-// anywhere, or two neighbours swapped ("esquians"), each count as one.
-function typoDistance(a: string, b: string): number {
-    const x = Array.from(a)
-    const y = Array.from(b)
-    const d = x.map((_, i) => [i + 1, ...y.map(() => 0)])
-    d.unshift(y.map((_, j) => j + 1))
-    d[0].unshift(0)
-    for (let i = 1; i <= x.length; i++) {
-        for (let j = 1; j <= y.length; j++) {
-            const same = x[i - 1] === y[j - 1] ? 0 : 1
-            d[i][j] = Math.min(
-                d[i - 1][j] + 1,
-                d[i][j - 1] + 1,
-                d[i - 1][j - 1] + same,
-            )
-            if (
-                i > 1 &&
-                j > 1 &&
-                x[i - 1] === y[j - 2] &&
-                x[i - 2] === y[j - 1]
-            ) {
-                d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
-            }
-        }
-    }
-    return d[x.length][y.length]
-}
-
-// About one error per four letters. Words under five characters must match
-// exactly: one character is a different word there ("halo"/"hale", and a
-// vowel sign in non-Latin scripts).
-function allowedTypos(word: string): number {
-    const length = Array.from(word).length
-    return length < 5 ? 0 : Math.floor(length / 4)
-}
-
-function typoCost(word: string, typed: string): number | null {
-    const cost = typoDistance(word, typed)
-    return cost <= allowedTypos(word) ? cost : null
-}
-
-// Errors needed to read `field` in the query, or null when it is not there.
-// Word by word first; failing that, the field with its spaces removed
-// against any run of consecutive query words joined together, so "ana
-// vitoria" finds "Anavitória" and "anavitoria" finds "Ana Vitória".
-function fieldTypoCost(field: string, queryWords: string[]): number | null {
-    const words = wordsOf(field)
-    if (words.length === 0) return null
-    let total = 0
-    for (const word of words) {
-        const costs = queryWords
-            .map((q) => (q === word ? 0 : typoCost(word, q)))
-            .filter((c): c is number => c !== null)
-        if (costs.length === 0) {
-            total = Number.NaN
-            break
-        }
-        total += Math.min(...costs)
-    }
-    if (!Number.isNaN(total)) return total
-
-    const joined = words.join('')
-    let best: number | null = null
-    for (let start = 0; start < queryWords.length; start++) {
-        for (let end = start + 1; end <= queryWords.length; end++) {
-            const typed = queryWords.slice(start, end).join('')
-            // Joining or splitting words is not dropping one: "ftisland"
-            // is not "island" with two typos.
-            if (
-                Math.abs(Array.from(typed).length - Array.from(joined).length) >
-                1
-            )
-                continue
-            const cost = typoCost(joined, typed)
-            if (cost !== null && (best === null || cost < best)) best = cost
-        }
-    }
-    return best
-}
-
-// A track's title plus its closest credited artist ("ANAVITÓRIA, Lenine"
-// is found by "anavitoria" alone), or null when either is missing.
-function trackTypoCost(track: Track, queryWords: string[]): number | null {
-    const title = fieldTypoCost(track.title ?? '', queryWords)
-    if (title === null) return null
-    const author = track.author ?? ''
-    const artists = [
-        author,
-        // Commas, semicolons and spaced feature credits only: "&" and "x"
-        // are part of names ("Simon & Garfunkel") and "FT Island" is a band.
-        ...author.split(/\s*[,;]\s*|\s+(?:feat\.?|ft\.?|featuring)\s+/i),
-    ].filter((a) => a.trim())
-    const costs = artists
-        .map((artist) => fieldTypoCost(artist, queryWords))
-        .filter((c): c is number => c !== null)
-    return costs.length > 0 ? title + Math.min(...costs) : null
 }
 
 /**
@@ -331,6 +228,8 @@ interface ResolutionTelemetry {
     errorClass?: string
     /** Which arm served the text search behind 'youtube-title-fallback'. */
     titleFallbackVia?: PlayResolutionArm
+    /** Set when the song was named by the Deezer catalog first. */
+    catalog?: 'deezer'
 }
 
 type Resolution = {
@@ -375,6 +274,7 @@ export async function youtubeTitleQuery(
 function rerankThenNotify(
     query: string,
     onSearchResolved?: (result: SearchResult) => void,
+    deezer?: DeezerMatch,
 ): (result: SearchResult) => Promise<SearchResult> {
     const rerank = preferExactMatch(query)
     return async (result) => {
@@ -384,6 +284,18 @@ function rerankThenNotify(
         const ranked = await ensureTrackMetadata(await rerank(result))
         // After the metadata: a bare link has no title until it is hydrated.
         assertNotAsmr(query, ranked)
+        // Before the notify too: the early reply shows Deezer's name and cover.
+        if (deezer && !ranked.hasPlaylist()) {
+            const dressed = dressWithDeezer(ranked.tracks[0], deezer)
+            infoLog({
+                message: 'Play: resolved through the Deezer catalog',
+                data: {
+                    match: `${deezer.artist} - ${deezer.title}`,
+                    found: ranked.tracks[0]?.url,
+                    dressed,
+                },
+            })
+        }
         if (onSearchResolved && ranked.tracks.length > 0) {
             try {
                 onSearchResolved(ranked)
@@ -447,6 +359,7 @@ async function resolveQuery({
         chainQuery: string,
         engine: QueryType,
         youtubeArm: boolean,
+        deezer?: DeezerMatch,
     ): Promise<Resolution> =>
         resolveWithChain({
             player,
@@ -454,14 +367,29 @@ async function resolveQuery({
             query: chainQuery,
             requestedProvider,
             searchEngine: engine,
-            playOptions: { ...playOptions, searchEngine: engine },
+            playOptions: {
+                ...playOptions,
+                searchEngine: engine,
+                // A YouTube primary arm must not be claimed by a catch-all
+                // extractor (see TEXT_SEARCH_BLOCKED_EXTRACTORS).
+                ...(engine === QueryType.YOUTUBE_SEARCH
+                    ? textSearchBlockOptions(chainQuery)
+                    : {}),
+            },
             onSearchResolved,
             youtubeArm,
+            deezer,
         })
 
     const youtubeLink =
         searchEngine === QueryType.AUTO ? parseYoutubeLink(query) : null
     if (!youtubeLink) {
+        const viaDeezer = await resolveViaDeezer(
+            query,
+            requestedProvider,
+            chain,
+        )
+        if (viaDeezer) return viaDeezer
         return chain(query, searchEngine, isHostedYoutubeEnabled())
     }
 
@@ -487,6 +415,58 @@ async function resolveQuery({
         startTime,
         (text) => chain(text, QueryType.SPOTIFY_SEARCH, false),
     )
+}
+
+type ChainRunner = (
+    chainQuery: string,
+    engine: QueryType,
+    youtubeArm: boolean,
+    deezer?: DeezerMatch,
+) => Promise<Resolution>
+
+/**
+ * Deezer is the catalog of record (Luk, 2026-12-06). A plain /play text with
+ * no provider is named on Deezer first; when Deezer has the song, the stream
+ * sources are searched with its exact "Artist Title" and the card shows
+ * Deezer's title, artist and cover. Spotify is not asked, so its
+ * development-mode quota is kept for links and the reserve. Null when the
+ * query is not for this path, Deezer has no match, or the whole Deezer path
+ * found nothing (the caller then runs the old Spotify-first chain).
+ */
+async function resolveViaDeezer(
+    query: string,
+    requestedProvider: string,
+    chain: ChainRunner,
+): Promise<Resolution | null> {
+    if (requestedProvider !== 'default' || !isHostedYoutubeEnabled()) {
+        return null
+    }
+    if (/^https?:\/\//i.test(query.trim())) return null
+    const match = await findDeezerMatch(query)
+    if (!match) return null
+    try {
+        const resolution = await chain(
+            deezerSearchText(match),
+            QueryType.YOUTUBE_SEARCH,
+            true,
+            match,
+        )
+        resolution.telemetry.catalog = 'deezer'
+        return resolution
+    } catch (error) {
+        if (error instanceof AsmrBlockedError) throw error
+        if (!isLinkUnresolvedError(error)) throw error
+        warnLog({
+            message:
+                'Play: Deezer match found nothing to stream, using the old search',
+            data: {
+                query,
+                match: deezerSearchText(match),
+                error: String(error),
+            },
+        })
+        return null
+    }
 }
 
 async function resolveYoutubeLinkByTitle(
@@ -550,6 +530,8 @@ type ChainInput = {
     onSearchResolved: ((result: SearchResult) => void) | undefined
     /** False skips the YouTube text-search arm (YouTube off, or it just failed). */
     youtubeArm: boolean
+    /** Deezer's name for the song: the found track is shown under it. */
+    deezer?: DeezerMatch
 }
 
 type ChainContext = ChainInput & {
@@ -725,7 +707,11 @@ async function resolveWithChain(input: ChainInput): Promise<Resolution> {
         telemetry: { resolvedVia: 'primary', latencyMs: 0, requestedProvider },
         resolvedPlayOptions: {
             ...playOptions,
-            afterSearch: rerankThenNotify(query, input.onSearchResolved),
+            afterSearch: rerankThenNotify(
+                query,
+                input.onSearchResolved,
+                input.deezer,
+            ),
         },
         spotifyBlocked: await detectSpotifyBlock(query, searchEngine),
     }
@@ -764,6 +750,7 @@ export function emitPlayResolutionTelemetry(
                 ...(telemetry.titleFallbackVia
                     ? { titleFallbackVia: telemetry.titleFallbackVia }
                     : {}),
+                ...(telemetry.catalog ? { catalog: telemetry.catalog } : {}),
             },
         )
         infoLog({
@@ -778,6 +765,7 @@ export function emitPlayResolutionTelemetry(
                 ...(telemetry.titleFallbackVia
                     ? { titleFallbackVia: telemetry.titleFallbackVia }
                     : {}),
+                ...(telemetry.catalog ? { catalog: telemetry.catalog } : {}),
             },
         })
     } catch {
