@@ -167,7 +167,7 @@ describe('commandsHandler', () => {
             const command = createMockCommand({ category: 'management' })
             const interaction = createMockInteraction({
                 commandName: 'settings',
-            })
+            } as never)
             const client = createMockClient()
             client.commands.set('settings', command)
 
@@ -186,7 +186,9 @@ describe('commandsHandler', () => {
                 false,
             )
             const command = createMockCommand({ category: 'management' })
-            const interaction = createMockInteraction({ commandName: name })
+            const interaction = createMockInteraction({
+                commandName: name,
+            } as never)
             const client = createMockClient()
             client.commands.set(name, command)
 
