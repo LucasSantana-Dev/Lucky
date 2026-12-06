@@ -36,6 +36,9 @@ describe('isManagementSuitePath', () => {
         '/api/guilds/123/batch-jobs',
         '/api/guilds/123/automation/status',
         '/api/twitch/status',
+        '/api/guilds/123/Moderation/cases',
+        '/API/guilds/123/automod',
+        '/api//guilds/123//logs',
     ])('%s is a management route', (path) => {
         expect(isManagementSuitePath(path)).toBe(true)
     })

@@ -27,10 +27,13 @@ const MANAGEMENT_GUILD_SEGMENTS = [
 
 const MANAGEMENT_PATH = new RegExp(
     `^/api/(?:guilds/[^/]+/(?:${MANAGEMENT_GUILD_SEGMENTS.join('|')})|twitch)(?:/|$)`,
+    // Express routing is case-insensitive by default, so the gate must be too.
+    'i',
 )
 
 export function isManagementSuitePath(path: string): boolean {
-    return MANAGEMENT_PATH.test(path)
+    // Collapse repeated slashes so `//api//guilds/1/logs` cannot slip past.
+    return MANAGEMENT_PATH.test(path.replace(/\/{2,}/g, '/'))
 }
 
 async function isManagementSuiteOn(): Promise<boolean> {
