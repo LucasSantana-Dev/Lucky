@@ -90,7 +90,7 @@ export default function SupportPage() {
 
     if (state === 'success') {
         return (
-            <div className='min-h-screen bg-lucky-bg-primary flex items-center justify-center px-4 py-12'>
+            <main className='min-h-screen bg-lucky-bg-primary flex items-center justify-center px-4 py-12'>
                 <div className='max-w-md w-full text-center space-y-4'>
                     <CheckCircle2
                         className='h-12 w-12 text-lucky-success mx-auto'
@@ -111,12 +111,12 @@ export default function SupportPage() {
                         </p>
                     )}
                 </div>
-            </div>
+            </main>
         )
     }
 
     return (
-        <div className='min-h-screen bg-lucky-bg-primary flex items-center justify-center px-4 py-12'>
+        <main className='min-h-screen bg-lucky-bg-primary flex items-center justify-center px-4 py-12'>
             <div className='max-w-lg w-full space-y-6'>
                 <header className='flex items-center gap-3'>
                     <LifeBuoy
@@ -208,6 +208,6 @@ export default function SupportPage() {
                     </Button>
                 </form>
             </div>
-        </div>
+        </main>
     )
 }

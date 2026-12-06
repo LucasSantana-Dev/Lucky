@@ -103,7 +103,7 @@ function renderInlineMd(text: string, keyPrefix = 'm'): React.ReactNode {
                     href={link[2]}
                     target='_blank'
                     rel='noreferrer'
-                    className='text-lucky-brand-text hover:underline'
+                    className='text-lucky-brand-text underline decoration-lucky-brand-text/40 underline-offset-2 hover:decoration-current'
                 >
                     {link[1]}
                 </a>
@@ -117,7 +117,7 @@ function renderInlineMd(text: string, keyPrefix = 'm'): React.ReactNode {
                     href={`https://github.com/LucasSantana-Dev/Lucky/pull/${pr[1]}`}
                     target='_blank'
                     rel='noreferrer'
-                    className='font-mono text-lucky-brand-text hover:underline'
+                    className='font-mono text-lucky-brand-text underline decoration-lucky-brand-text/40 underline-offset-2 hover:decoration-current'
                 >
                     #{pr[1]}
                 </a>
@@ -220,7 +220,7 @@ export default function ChangelogPage() {
                             <p className='mt-3 text-sm text-lucky-text-body'>
                                 Notable changes per release. Source of truth:{' '}
                                 <a
-                                    className='text-lucky-brand-text hover:underline'
+                                    className='text-lucky-brand-text underline decoration-lucky-brand-text/40 underline-offset-2 hover:decoration-current'
                                     href='https://github.com/LucasSantana-Dev/Lucky/blob/main/CHANGELOG.md'
                                     target='_blank'
                                     rel='noreferrer'

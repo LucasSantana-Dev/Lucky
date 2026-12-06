@@ -82,7 +82,10 @@ export default function PublicHeader({
                         {breadcrumb}
                     </span>
                 </div>
-                <nav className='flex items-center gap-1 font-mono text-xs text-lucky-text-muted'>
+                <nav
+                    className='flex items-center gap-1 font-mono text-xs text-lucky-text-muted'
+                    aria-label='Site'
+                >
                     <Link
                         to='/docs'
                         className={`${linkBase} ${current === 'docs' ? linkActive : linkInactive}`}
