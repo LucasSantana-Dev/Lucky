@@ -164,8 +164,15 @@ function startRenewing(): void {
                     }
                     return
                 }
-                setLeaseHeld(taken === 'OK')
-                if (taken !== 'OK') {
+                // Renewals pile up while Redis stalls: an older one can take
+                // the key back just before this one tries. Holding it is not
+                // "another bot" (prod 6/12, one bot, 5 such warnings).
+                const ownsIt =
+                    taken === 'OK' ||
+                    (await redis.get(ACTIVE_LEASE_KEY)) === holderId
+                if (gen !== generation) return
+                setLeaseHeld(ownsIt)
+                if (!ownsIt) {
                     warnLog({
                         message:
                             'Handover: another bot holds the active lease; staying active',

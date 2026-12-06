@@ -228,6 +228,52 @@ describe('activeLease', () => {
         expect(holdsActiveLease()).toBe(true)
     })
 
+    it('a renewal that lost the race to an older one of its own still holds the lease', async () => {
+        const { warnLog } = jest.requireMock('@lucky/shared/utils') as {
+            warnLog: jest.Mock
+        }
+        const redis = fakeRedis()
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        warnLog.mockClear()
+
+        // The key expired during a Redis stall; the queued renewal reads it
+        // gone, then an older queued one takes it back before this one's SET.
+        redis.store.delete(ACTIVE_LEASE_KEY)
+        redis.set.mockImplementationOnce(async (key: string, value: string) => {
+            redis.store.set(key, value)
+            return null
+        })
+        await jest.advanceTimersByTimeAsync(5_000)
+
+        expect(holdsActiveLease()).toBe(true)
+        expect(warnLog).not.toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: expect.stringContaining('another bot holds'),
+            }),
+        )
+    })
+
+    it('still warns when another bot really holds the lease', async () => {
+        const { warnLog } = jest.requireMock('@lucky/shared/utils') as {
+            warnLog: jest.Mock
+        }
+        const redis = fakeRedis()
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        warnLog.mockClear()
+
+        redis.store.set(ACTIVE_LEASE_KEY, 'other-container:1:abcd')
+        await jest.advanceTimersByTimeAsync(5_000)
+
+        expect(holdsActiveLease()).toBe(false)
+        expect(warnLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: expect.stringContaining('another bot holds'),
+            }),
+        )
+    })
+
     it('does not take the lease back when a renewal finishes after the release', async () => {
         const redis = fakeRedis()
         resetActiveLeaseForTests(redis)
