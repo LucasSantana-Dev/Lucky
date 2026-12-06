@@ -315,12 +315,26 @@ describe('restoreSessionsOnStartup', () => {
                 voiceChannelId: 'vc-1',
                 currentTrack: playing,
             })
-            lastSessionEndAtMock.mockReturnValueOnce(Date.now() + 1_000)
+            restoreSnapshotMock.mockResolvedValue({ restoredCount: 0 })
+            let settle: () => void = () => undefined
+            restoresSettledMock.mockReturnValueOnce(
+                new Promise<undefined>((resolve) => {
+                    settle = () => resolve(undefined)
+                }),
+            )
 
-            await restoreSessionsOnStartup(clientWith('g1', true, 0))
+            await restoreSessionsOnStartup(clientWith('g1', true, 2))
+            await flush()
+            expect(restoresSettledMock).toHaveBeenCalledWith('g1')
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+
+            // A /stop lands while the restores settle.
+            lastSessionEndAtMock.mockReturnValue(Date.now() + 1_000)
+            settle()
             await flush()
 
             expect(recordSessionEndMock).not.toHaveBeenCalled()
+            lastSessionEndAtMock.mockReturnValue(undefined)
         })
 
         it('is recorded as a restart end with the cause (nobody in the call)', async () => {
