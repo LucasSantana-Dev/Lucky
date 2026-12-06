@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.105.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.104.0...v2.105.0) (2026-12-06)
+
+
+### Features
+
+* **admin:** own sidebar under /admin and tables that fit the screen ([#3612](https://github.com/LucasSantana-Dev/Lucky/issues/3612)) ([5a6997f](https://github.com/LucasSantana-Dev/Lucky/commit/5a6997f34c83998c45d5c0c54a88c75f649ff4a3))
+* **bot:** ask the owner why when a server removes the bot ([#3611](https://github.com/LucasSantana-Dev/Lucky/issues/3611)) ([029c913](https://github.com/LucasSantana-Dev/Lucky/commit/029c9139a7a1d888451edc47bbaea39f3ca64e03))
+* **bot:** name /play searches on the Deezer catalog first ([#3613](https://github.com/LucasSantana-Dev/Lucky/issues/3613)) ([07fc64c](https://github.com/LucasSantana-Dev/Lucky/commit/07fc64c5d6aebf9b2958f12cbafeaa560a567ca7))
+* **bot:** resolve Last.fm autoplay picks through the Deezer catalog ([#3615](https://github.com/LucasSantana-Dev/Lucky/issues/3615)) ([0d2e316](https://github.com/LucasSantana-Dev/Lucky/commit/0d2e31640d62727e3a2f2a55064a8303f036dd54))
+* **bot:** take /play typing suggestions from Deezer first ([#3609](https://github.com/LucasSantana-Dev/Lucky/issues/3609)) ([7b53e3b](https://github.com/LucasSantana-Dev/Lucky/commit/7b53e3b44a241788145d282dc9f90e46af3112e6))
+* **deploy:** hand each server to the standby at its own track end ([#3616](https://github.com/LucasSantana-Dev/Lucky/issues/3616)) ([ead7772](https://github.com/LucasSantana-Dev/Lucky/commit/ead7772e9617c3fdba95159801d729be3f057dc4))
+* **frontend:** give each docs page its own indexable URL ([#3599](https://github.com/LucasSantana-Dev/Lucky/issues/3599)) ([84b9788](https://github.com/LucasSantana-Dev/Lucky/commit/84b978826037885eefa1bda484d0caca54ab2bfc))
+* **i18n:** reply in the user's Discord language when the server has not chosen one ([#3601](https://github.com/LucasSantana-Dev/Lucky/issues/3601)) ([f404f24](https://github.com/LucasSantana-Dev/Lucky/commit/f404f24f90f69146b1c45da586cf6ddf40577611))
+* **panel:** take dashboard search and artist photos from Deezer first ([#3608](https://github.com/LucasSantana-Dev/Lucky/issues/3608)) ([3de628d](https://github.com/LucasSantana-Dev/Lucky/commit/3de628d1e6686638ce14a7e387dae43e07c1a00a))
+
+
+### Bug Fixes
+
+* **autoplay:** cap autoplay Spotify searches per hour so the quota stays for requests ([#3606](https://github.com/LucasSantana-Dev/Lucky/issues/3606)) ([e54ebfe](https://github.com/LucasSantana-Dev/Lucky/commit/e54ebfe85dd01ac4e01e691adf21b1b1b5afc6ab))
+* **bot:** fall back to YouTube and SoundCloud when the server playlist search misses ([#3604](https://github.com/LucasSantana-Dev/Lucky/issues/3604)) ([f29e9eb](https://github.com/LucasSantana-Dev/Lucky/commit/f29e9eb0ce32341d3fdbab40d2c27c88f6b6e651))
+* **bot:** keep /play typing suggestions working while Spotify is blocked ([#3607](https://github.com/LucasSantana-Dev/Lucky/issues/3607)) ([12684db](https://github.com/LucasSantana-Dev/Lucky/commit/12684db1bca434c445c552b1b5b68fa5c4b3ba4e))
+* **bot:** keep a requester for autoplay after a restart or bot handover ([#3602](https://github.com/LucasSantana-Dev/Lucky/issues/3602)) ([6fa8084](https://github.com/LucasSantana-Dev/Lucky/commit/6fa8084e9507312e396ea67f1fcfdb9d9453cad6))
+* **bot:** keep the track position saved at shutdown ([#3595](https://github.com/LucasSantana-Dev/Lucky/issues/3595)) ([88b037e](https://github.com/LucasSantana-Dev/Lucky/commit/88b037e1aa3d882c3511b5fdab0faaf2fba06ef0))
+* **bot:** play the artist's own upload when only its length differs ([#3603](https://github.com/LucasSantana-Dev/Lucky/issues/3603)) ([c3bd09b](https://github.com/LucasSantana-Dev/Lucky/commit/c3bd09b0822516ceea86236172769323fa88603c))
+* **bot:** stop false handover and startup sweep warnings ([#3605](https://github.com/LucasSantana-Dev/Lucky/issues/3605)) ([0365c06](https://github.com/LucasSantana-Dev/Lucky/commit/0365c0633410b9807bc0fc5e17a2adde4a490cad))
+* **frontend:** add main landmarks, fix heading order and underline changelog links ([#3600](https://github.com/LucasSantana-Dev/Lucky/issues/3600)) ([2c72f2f](https://github.com/LucasSantana-Dev/Lucky/commit/2c72f2f80a1f480d03b78ee8344974d9bf3f35ff))
+
+
+### Performance Improvements
+
+* **frontend:** load non-English locales on demand and keep forms off the first load ([#3597](https://github.com/LucasSantana-Dev/Lucky/issues/3597)) ([e688c55](https://github.com/LucasSantana-Dev/Lucky/commit/e688c55052882f4ab3e0356b325dce6a9d46bacf))
+* **frontend:** serve the landing demo and the logo as WebP ([#3598](https://github.com/LucasSantana-Dev/Lucky/issues/3598)) ([1bd7b96](https://github.com/LucasSantana-Dev/Lucky/commit/1bd7b9634c41e939375540b3a9ac7c43f0c9b5b3))
+
 ## [2.104.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.103.0...v2.104.0) (2026-12-06)
 
 
