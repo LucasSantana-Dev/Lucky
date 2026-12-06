@@ -53,9 +53,7 @@ flowchart LR
 | `cloudflared`                                                                                | profile `tunnel`          | Config `config-lucky.yml` lives on the host, not in the repo.                                        |
 | Prometheus, Grafana, Loki, Alloy, Alertmanager, node-exporter, cAdvisor, docker-socket-proxy | profile `observability`   | No host ports.                                                                                       |
 
-Other compose files: `docker-compose.staging.yml` (own stack with blue/green
-backend and frontend, label `staging` on a PR deploys it) and
-`docker-compose.dev.yml` (local).
+Other compose file: `docker-compose.dev.yml` (local).
 
 ## Delivery pipeline
 

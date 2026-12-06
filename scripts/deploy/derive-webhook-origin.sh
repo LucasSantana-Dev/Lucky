@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Print the origin (protocol//host) of the URL passed as $1.
-# Shared by deploy.yml and deploy-staging.yml so every step derives the same
+# Shared by the deploy.yml steps so every step derives the same
 # homelab base URL from DEPLOY_WEBHOOK_URL.
 url="${1:-}"
 if [ -z "$url" ]; then
