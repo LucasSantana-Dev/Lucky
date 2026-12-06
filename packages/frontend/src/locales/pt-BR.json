@@ -2093,10 +2093,6 @@
                 }
             },
             "flags": {
-                "AUTOPLAY": {
-                    "name": "Autoplay",
-                    "description": "Quando a fila acaba, o bot continua tocando músicas parecidas."
-                },
                 "LYRICS": {
                     "name": "Letras",
                     "description": "O comando /lyrics, que mostra a letra da música tocando."
@@ -2112,10 +2108,6 @@
                 "COLLABORATIVE_PLAYLIST": {
                     "name": "Fila colaborativa",
                     "description": "Deixa o servidor ligar o modo colaborativo (/playlist collaborative), com limite de músicas por pessoa. Desligar aqui só impede de ligar."
-                },
-                "SONG_DNA": {
-                    "name": "DNA da música",
-                    "description": "Mostra o que a música sampleia, regrava ou remixa (Genius). Só ligar com licença do Genius."
                 },
                 "LASTFM_INTEGRATION": {
                     "name": "Last.fm",

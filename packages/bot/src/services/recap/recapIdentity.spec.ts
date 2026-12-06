@@ -1,4 +1,7 @@
-import { rankArtists, recapIdentity } from './recapIdentity'
+import {
+    rankArtists,
+    recapIdentity,
+} from '@lucky/shared/services/render/recapIdentity'
 
 describe('recapIdentity', () => {
     it('gives the uploads of one song the same key and a clean label', () => {

@@ -73,11 +73,3 @@ export async function enqueueBatchJob(jobId: string): Promise<Job | null> {
         return null
     }
 }
-
-/**
- * Returns the batch job queue instance (or null if unavailable).
- * Used by the worker to consume jobs.
- */
-export function getBatchQueue(): Queue | null {
-    return getQueue()
-}

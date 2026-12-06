@@ -33,8 +33,8 @@ jest.mock('../utils/database/prismaClient', () => ({
 
 jest.mock('../config/featureToggles', () => ({
     getFeatureToggleConfig: () => ({
-        AUTOPLAY: {
-            name: 'AUTOPLAY',
+        COLLABORATIVE_PLAYLIST: {
+            name: 'COLLABORATIVE_PLAYLIST',
             description: 'test',
             enabled: true,
         },
@@ -136,11 +136,11 @@ describe('FeatureToggleService', () => {
     describe('setGlobalFeatureToggle', () => {
         it('upserts the toggle with correct args', async () => {
             mockUpsert.mockResolvedValue({})
-            await service.setGlobalFeatureToggle('AUTOPLAY', true)
+            await service.setGlobalFeatureToggle('COLLABORATIVE_PLAYLIST', true)
             expect(mockUpsert).toHaveBeenCalledWith({
-                where: { name: 'AUTOPLAY' },
+                where: { name: 'COLLABORATIVE_PLAYLIST' },
                 update: { enabled: true },
-                create: { name: 'AUTOPLAY', enabled: true },
+                create: { name: 'COLLABORATIVE_PLAYLIST', enabled: true },
             })
         })
 
@@ -158,7 +158,7 @@ describe('FeatureToggleService', () => {
         it('propagates db errors', async () => {
             mockUpsert.mockRejectedValue(new Error('DB write failed'))
             await expect(
-                service.setGlobalFeatureToggle('AUTOPLAY', true),
+                service.setGlobalFeatureToggle('COLLABORATIVE_PLAYLIST', true),
             ).rejects.toThrow('DB write failed')
         })
     })
@@ -166,7 +166,7 @@ describe('FeatureToggleService', () => {
     describe('isEnabled', () => {
         it('delegates to isEnabledGlobal', async () => {
             mockFindUnique.mockResolvedValue(null)
-            const result = await service.isEnabled('AUTOPLAY')
+            const result = await service.isEnabled('COLLABORATIVE_PLAYLIST')
             expect(result).toBe(true)
             expect(mockGuildFindUnique).not.toHaveBeenCalled()
         })
@@ -193,9 +193,11 @@ describe('FeatureToggleService', () => {
 
         it('lets a guild opt out of a feature that is on by default', async () => {
             mockGuildFindUnique.mockResolvedValue({ enabled: false })
-            expect(await service.isEnabled('AUTOPLAY', { guildId: 'g1' })).toBe(
-                false,
-            )
+            expect(
+                await service.isEnabled('COLLABORATIVE_PLAYLIST', {
+                    guildId: 'g1',
+                }),
+            ).toBe(false)
         })
 
         it('treats an explicit global false as a kill switch over a guild opt-in', async () => {
@@ -218,9 +220,11 @@ describe('FeatureToggleService', () => {
         it('fails closed when the kill switch is unreadable for an opted-in guild', async () => {
             mockGuildFindUnique.mockResolvedValue({ enabled: true })
             mockFindUnique.mockRejectedValue(new Error('DB error'))
-            expect(await service.isEnabled('AUTOPLAY', { guildId: 'g1' })).toBe(
-                false,
-            )
+            expect(
+                await service.isEnabled('COLLABORATIVE_PLAYLIST', {
+                    guildId: 'g1',
+                }),
+            ).toBe(false)
             expect(mockWarnLog).toHaveBeenCalled()
         })
     })
@@ -241,14 +245,14 @@ describe('FeatureToggleService', () => {
         it('returns a Map of all fallback toggles', () => {
             const toggles = service.getAllToggles()
             expect(toggles).toBeInstanceOf(Map)
-            expect(toggles.get('AUTOPLAY')).toBe(true)
+            expect(toggles.get('COLLABORATIVE_PLAYLIST')).toBe(true)
             expect(toggles.get('LYRICS')).toBe(false)
         })
     })
 
     describe('getToggle', () => {
         it('returns the fallback value for a toggle', () => {
-            expect(service.getToggle('AUTOPLAY')).toBe(true)
+            expect(service.getToggle('COLLABORATIVE_PLAYLIST')).toBe(true)
             expect(service.getToggle('LYRICS')).toBe(false)
         })
     })
@@ -262,19 +266,25 @@ describe('FeatureToggleService', () => {
 
         it('returns db override (false)', async () => {
             mockFindUnique.mockResolvedValue({ enabled: false })
-            const result = await service.isEnabledGlobal('AUTOPLAY')
+            const result = await service.isEnabledGlobal(
+                'COLLABORATIVE_PLAYLIST',
+            )
             expect(result).toBe(false)
         })
 
         it('falls back to fallback toggle when no db override', async () => {
             mockFindUnique.mockResolvedValue(null)
-            const result = await service.isEnabledGlobal('AUTOPLAY')
+            const result = await service.isEnabledGlobal(
+                'COLLABORATIVE_PLAYLIST',
+            )
             expect(result).toBe(true)
         })
 
         it('falls back to fallback toggle when db throws', async () => {
             mockFindUnique.mockRejectedValue(new Error('DB error'))
-            const result = await service.isEnabledGlobal('AUTOPLAY')
+            const result = await service.isEnabledGlobal(
+                'COLLABORATIVE_PLAYLIST',
+            )
             expect(result).toBe(true)
         })
     })
@@ -282,18 +292,24 @@ describe('FeatureToggleService', () => {
     describe('getGlobalStatesStrict', () => {
         it('reads every flag at once, overrides first', async () => {
             mockFindMany.mockResolvedValue([
-                { name: 'AUTOPLAY', enabled: false },
+                { name: 'COLLABORATIVE_PLAYLIST', enabled: false },
             ])
             await expect(
-                service.getGlobalStatesStrict(['AUTOPLAY', 'MODERATION']),
-            ).resolves.toEqual({ AUTOPLAY: false, MODERATION: true })
+                service.getGlobalStatesStrict([
+                    'COLLABORATIVE_PLAYLIST',
+                    'MODERATION',
+                ]),
+            ).resolves.toEqual({
+                COLLABORATIVE_PLAYLIST: false,
+                MODERATION: true,
+            })
             expect(mockFindMany).toHaveBeenCalledTimes(1)
         })
 
         it('throws when the db cannot be read', async () => {
             mockFindMany.mockRejectedValue(new Error('DB error'))
             await expect(
-                service.getGlobalStatesStrict(['AUTOPLAY']),
+                service.getGlobalStatesStrict(['COLLABORATIVE_PLAYLIST']),
             ).rejects.toThrow('DB error')
         })
     })
@@ -302,18 +318,18 @@ describe('FeatureToggleService', () => {
         it('returns the db override, else the fallback', async () => {
             mockFindUnique.mockResolvedValue({ enabled: false })
             await expect(
-                service.isEnabledGlobalStrict('AUTOPLAY'),
+                service.isEnabledGlobalStrict('COLLABORATIVE_PLAYLIST'),
             ).resolves.toBe(false)
             mockFindUnique.mockResolvedValue(null)
             await expect(
-                service.isEnabledGlobalStrict('AUTOPLAY'),
+                service.isEnabledGlobalStrict('COLLABORATIVE_PLAYLIST'),
             ).resolves.toBe(true)
         })
 
         it('throws when the db cannot be read instead of using the fallback', async () => {
             mockFindUnique.mockRejectedValue(new Error('DB error'))
             await expect(
-                service.isEnabledGlobalStrict('AUTOPLAY'),
+                service.isEnabledGlobalStrict('COLLABORATIVE_PLAYLIST'),
             ).rejects.toThrow('DB error')
         })
     })
@@ -321,7 +337,9 @@ describe('FeatureToggleService', () => {
     describe('getGlobalToggleStatus', () => {
         it('returns provider as database when db override exists', async () => {
             mockFindUnique.mockResolvedValue({ enabled: true })
-            const status = await service.getGlobalToggleStatus('AUTOPLAY')
+            const status = await service.getGlobalToggleStatus(
+                'COLLABORATIVE_PLAYLIST',
+            )
             expect(status).toEqual({
                 enabled: true,
                 provider: 'database',
@@ -331,7 +349,9 @@ describe('FeatureToggleService', () => {
 
         it('returns provider as environment when no db override', async () => {
             mockFindUnique.mockResolvedValue(null)
-            const status = await service.getGlobalToggleStatus('AUTOPLAY')
+            const status = await service.getGlobalToggleStatus(
+                'COLLABORATIVE_PLAYLIST',
+            )
             expect(status).toEqual({
                 enabled: true,
                 provider: 'environment',

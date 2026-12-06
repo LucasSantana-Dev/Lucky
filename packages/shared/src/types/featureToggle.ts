@@ -1,5 +1,4 @@
 export type FeatureToggleName =
-    | 'AUTOPLAY'
     | 'LYRICS'
     | 'REACTION_ROLES'
     | 'ROLE_MANAGEMENT'
@@ -16,7 +15,6 @@ export type FeatureToggleName =
     | 'EMBED_BUILDER'
     | 'COLLABORATIVE_PLAYLIST'
     | 'RSS_BRIDGE'
-    | 'SONG_DNA'
 
 /** Kind of feature a flag controls, used to group flags in the admin panel. */
 export type FeatureToggleCategory =

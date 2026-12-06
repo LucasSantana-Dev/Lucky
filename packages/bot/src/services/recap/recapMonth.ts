@@ -10,10 +10,13 @@ import {
 import { getPrismaClient, warnLog } from '@lucky/shared/utils'
 import { cardHours } from '@lucky/shared/services/render/cardHours'
 import { RECAP_WEEK_MS } from '@lucky/shared/services/recapTiming'
-import { recapIdentity } from './recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 import { normalizeTrackKey } from '../../utils/music/trackNormalization'
-import { fetchCovers, sanitizeCardText } from './recapCovers'
-import { requestRecapCard } from './recapRenderClient'
+import {
+    fetchCovers,
+    sanitizeCardText,
+} from '@lucky/shared/services/render/recapCovers'
+import { requestRecapCard } from '@lucky/shared/services/render/recapRenderClient'
 import type { YearHero } from './recapYearCards'
 
 /** Below this many plays in the month the server portrait is left out. */

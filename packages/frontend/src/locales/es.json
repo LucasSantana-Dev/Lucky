@@ -2093,10 +2093,6 @@
                 }
             },
             "flags": {
-                "AUTOPLAY": {
-                    "name": "Autoplay",
-                    "description": "Cuando la cola termina, el bot sigue con canciones parecidas."
-                },
                 "LYRICS": {
                     "name": "Letras",
                     "description": "El comando /lyrics, que muestra la letra de la canción que suena."
@@ -2112,10 +2108,6 @@
                 "COLLABORATIVE_PLAYLIST": {
                     "name": "Cola colaborativa",
                     "description": "Permite que un servidor active el modo colaborativo (/playlist collaborative), con límite de canciones por persona. Desactivarlo aquí solo impide activarlo."
-                },
-                "SONG_DNA": {
-                    "name": "ADN de la canción",
-                    "description": "Muestra qué samplea, versiona o remezcla la canción (Genius). Solo activar con licencia de Genius."
                 },
                 "LASTFM_INTEGRATION": {
                     "name": "Last.fm",

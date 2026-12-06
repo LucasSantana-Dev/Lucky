@@ -2093,10 +2093,6 @@
                 }
             },
             "flags": {
-                "AUTOPLAY": {
-                    "name": "Autoplay",
-                    "description": "When the queue ends, the bot keeps playing similar songs."
-                },
                 "LYRICS": {
                     "name": "Lyrics",
                     "description": "The /lyrics command, which shows the lyrics of the song playing."
@@ -2112,10 +2108,6 @@
                 "COLLABORATIVE_PLAYLIST": {
                     "name": "Collaborative queue",
                     "description": "Lets a server turn on collaborative mode (/playlist collaborative), with a song limit per person. Switching it off only blocks turning it on."
-                },
-                "SONG_DNA": {
-                    "name": "Song DNA",
-                    "description": "Shows what the song samples, covers or remixes (Genius). Only turn on with a Genius license."
                 },
                 "LASTFM_INTEGRATION": {
                     "name": "Last.fm",

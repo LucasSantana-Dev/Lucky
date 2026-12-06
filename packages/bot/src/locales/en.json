@@ -712,12 +712,6 @@
             "genre": "🏷️ From the {{genre}} genre this server picked",
             "autoplay": "🔄 Picked by autoplay"
         },
-        "songDna": {
-            "samples": "Samples {{song}}",
-            "interpolates": "Interpolates {{song}}",
-            "cover_of": "Cover of {{song}}",
-            "remix_of": "Remix of {{song}}"
-        },
         "serverPlaylist": {
             "title": "🎶 Server playlist",
             "body": "The most requested and most liked (👍) songs here in the last 30 days, in the listed order. Start the call with it:",

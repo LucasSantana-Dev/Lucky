@@ -179,7 +179,6 @@ flowchart TD
 | Last.fm    | read pause on 429 (2 min) and 403 (15 min)                             | Scrobbles for the requester and every linked listener in the call; requires Pro since 2026-12-01.                                                                                                                 |
 | Deezer     | in-memory cache, kill switch                                           | Artist radio tops up autoplay. Terms forbid monetizing without an agreement.                                                                                                                                      |
 | Lyrics     | LRCLIB, then lyrics.ovh                                                | `shared/services/LyricsService.ts`.                                                                                                                                                                               |
-| Genius     | flag `SONG_DNA` (off)                                                  | Song DNA line only.                                                                                                                                                                                               |
 
 ## History and stats
 

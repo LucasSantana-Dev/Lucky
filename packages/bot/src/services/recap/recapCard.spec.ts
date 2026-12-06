@@ -16,7 +16,7 @@ jest.mock('@lucky/shared/services', () => ({
 }))
 
 import { buildRecapCardPayload, renderRecapCard } from './recapCard'
-import { recapIdentity } from './recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 
 const asFetch = (fn: AnyFn) => fn as unknown as typeof fetch
 

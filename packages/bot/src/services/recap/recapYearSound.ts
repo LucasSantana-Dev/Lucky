@@ -8,7 +8,7 @@ import {
 import type { YearRecapPayload } from '@lucky/shared/services'
 import { warnLog } from '@lucky/shared/utils'
 import { getArtistTopTags } from '../../lastfm'
-import { recapIdentity } from './recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 
 /** Artists whose tags decide the server's genres. */
 const GENRE_ARTISTS = 15
