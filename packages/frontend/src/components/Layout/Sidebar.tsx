@@ -12,6 +12,7 @@ import {
 import { UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAuthStore } from '@/stores/authStore'
+import { selectAdminRole } from '@/lib/adminRole'
 import { cn } from '@/lib/utils'
 import type { AccessMode, ModuleKey } from '@/types'
 import { ADMIN_PATHS, navSections, type NavSection } from './navConfig'
@@ -262,7 +263,9 @@ function SidebarUpdatesLink() {
 function Sidebar() {
     const { t } = useTranslation()
     const location = useLocation()
-    const { isDeveloper } = useAuthStore()
+    const auth = useAuthStore()
+    // Any admin role (developer, maintainer, support) sees the admin links.
+    const isDeveloper = selectAdminRole(auth) !== null
     const { isActive, canViewModule } = useNavigation()
     const [mobileOpen, setMobileOpen] = useState(false)
     const prefersReducedMotion = useReducedMotion()

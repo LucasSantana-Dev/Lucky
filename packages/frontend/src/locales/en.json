@@ -435,15 +435,6 @@
         "accessDeniedDesc": "This page is restricted to bot administrators.",
         "globalFeatureToggles": "Global Feature Toggles",
         "manageFeatureFlags": "Manage feature flags across all servers",
-        "serverManagement": "Server Management",
-        "viewAndManageBotActivity": "View and manage bot activity across all servers",
-        "tabs": {
-            "label": "Admin sections",
-            "operations": "Operations",
-            "servers": "Servers",
-            "flags": "Flags",
-            "support": "Support"
-        },
         "operations": {
             "title": "Operations",
             "subtitle": "What is happening right now. Read only, refreshes every minute.",
@@ -489,6 +480,564 @@
             "errorLastSeen": "last at {{time}}",
             "loadFailed": "Could not load operations right now.",
             "refreshFailed": "The last refresh failed. Showing the previous one."
+        },
+        "access": {
+            "pageDenied": "Your access does not include this page. Ask the owner if you need it.",
+            "badge": {
+                "maintainer": "Maintainer (read only)",
+                "support": "Support (read only)"
+            },
+            "flagsReadOnly": "Read only: only the owner changes the switches."
+        },
+        "nav": {
+            "label": "Admin sections",
+            "groups": {
+                "monitor": "Monitor",
+                "analyze": "Analyze",
+                "manage": "Manage"
+            },
+            "overview": "Overview",
+            "live": "Live",
+            "servers": "Servers",
+            "commands": "Commands",
+            "acquisition": "Acquisition",
+            "support": "Support",
+            "flags": "Flags",
+            "system": "System"
+        },
+        "toolbar": {
+            "label": "Filters",
+            "periods": {
+                "24h": "24 h",
+                "7d": "7 days",
+                "14d": "14 days",
+                "30d": "30 days"
+            },
+            "externalOnly": "External only",
+            "updatedAt": "Updated at {{time}}",
+            "refresh": "Refresh"
+        },
+        "hint": {
+            "explain": "What is {{name}}?"
+        },
+        "delta": {
+            "new": "new",
+            "flat": "no change",
+            "vsPrevious": "compared with the previous period",
+            "good": "good",
+            "bad": "bad",
+            "none": "no comparison",
+            "noneHelp": "Song history keeps 30 days, so there is no previous period to compare with."
+        },
+        "state": {
+            "loadFailed": "Could not load this data.",
+            "retry": "Try again"
+        },
+        "table": {
+            "search": "Search",
+            "count_one": "{{shown}} of {{total}} row",
+            "count_other": "{{shown}} of {{total}} rows",
+            "exportCsv": "Export CSV",
+            "empty": "Nothing matches these filters.",
+            "pagination": "Pages",
+            "previous": "Previous page",
+            "next": "Next page",
+            "page": "Page {{page}} of {{pages}}"
+        },
+        "overview": {
+            "title": "Overview",
+            "subtitle": "How Lucky is doing in the chosen period, compared with the period before.",
+            "liveNow": "Live now",
+            "liveUnavailable": "No reading from the bot right now.",
+            "openLive": "Open Live",
+            "allClear": "Nothing needs attention right now.",
+            "supportTitle": "Support",
+            "supportNew_one": "{{count}} new report",
+            "supportNew_other": "{{count}} new reports",
+            "recentLeaves": "Recently left",
+            "none": "None",
+            "leftDetail": "{{when}}, {{plays}} songs",
+            "lastPlayed": "last song {{when}}",
+            "failingCommands": "Failing commands",
+            "commandFailing_one": "{{count}} failure, {{rate}}",
+            "commandFailing_other": "{{count}} failures, {{rate}}",
+            "playsSummary": "Songs played per period bucket, {{total}} in total.",
+            "activeSummary": "Active servers per period bucket, peak of {{max}}.",
+            "joinsSummary": "{{joins}} servers added Lucky and {{leaves}} removed it.",
+            "joined": "Added",
+            "left": "Removed"
+        },
+        "live": {
+            "title": "Live",
+            "subtitle": "What is playing right now and the errors of the last 24 h. Refreshes every minute.",
+            "origin": "Servers",
+            "origins": {
+                "all": "All servers",
+                "external": "External servers",
+                "internal": "Owner servers"
+            },
+            "statusLabel": "Status",
+            "statuses": {
+                "all": "Any status",
+                "playing": "Playing now",
+                "paused": "On pause",
+                "idle": "Waiting"
+            },
+            "sortLabel": "Sort by",
+            "sorts": {
+                "listeners": "Most listeners",
+                "duration": "Longest",
+                "tracks": "Most songs"
+            },
+            "noMatch": "No session matches these filters."
+        },
+        "servers": {
+            "title": "Servers",
+            "subtitle": "Every server with Lucky, with usage in the chosen period. Click a row for details.",
+            "search": "Search by name or id",
+            "empty": "No server matches these filters.",
+            "never": "never",
+            "unknownSource": "unknown",
+            "copyId": "Copy id",
+            "filters": {
+                "presence": "Lucky is",
+                "presenceOptions": {
+                    "all": "In or out",
+                    "in": "In the server",
+                    "left": "Out (left)"
+                },
+                "any": "Any",
+                "played": "Ever played",
+                "playedOptions": {
+                    "all": "Any",
+                    "yes": "Yes",
+                    "no": "No"
+                },
+                "clear": "Clear filters"
+            }
+        },
+        "detail": {
+            "title": "Server",
+            "back": "Back to servers",
+            "internal": "Owner server",
+            "leftOn": "Left on {{date}}",
+            "noTimeline": "No events yet.",
+            "noTracks": "No songs in this period.",
+            "noRequesters": "Nobody asked for music in this period.",
+            "plays_one": "{{n}} song",
+            "plays_other": "{{n}} songs",
+            "commandsTitle": "Commands in this server",
+            "noCommands": "No commands in this period.",
+            "noSettings": "No settings saved.",
+            "unset": "not set",
+            "on": "on",
+            "off": "off",
+            "events": {
+                "joined": "Lucky was added",
+                "left": "Lucky was removed",
+                "first_play": "First song",
+                "support_report": "Support report"
+            }
+        },
+        "commands": {
+            "title": "Commands",
+            "subtitle": "How each command is used and how often it fails.",
+            "search": "Search a command or error",
+            "empty": "No command matches these filters.",
+            "onlyErrors": "Only commands with failures",
+            "errorClassesTitle": "Failures by kind",
+            "noErrorClasses": "No failures in this period."
+        },
+        "acquisition": {
+            "title": "Acquisition",
+            "subtitle": "How servers find Lucky, start using it and why some leave.",
+            "funnelTitle": "From invite to regular use",
+            "fromPrevious": "{{pct}} of the step before",
+            "noBase": "no base",
+            "noSources": "No invite sources in this period.",
+            "noLeaves": "No servers left in this period.",
+            "noSessions": "No sessions ended in this period.",
+            "reasons": {
+                "queue_end": "Queue ran out",
+                "empty_channel": "Everyone left the channel",
+                "stop_command": "Someone used /stop",
+                "kicked": "Lucky was removed",
+                "idle": "Nobody used it for a while",
+                "error": "An error",
+                "unknown": "Unknown"
+            }
+        },
+        "system": {
+            "title": "System",
+            "subtitle": "Is everything working? Refreshes every minute.",
+            "ok": "ok",
+            "fail": "failing",
+            "allOk": "All working",
+            "failing_one": "{{count}} failing",
+            "failing_other": "{{count}} failing",
+            "noChecks": "No checks reported.",
+            "uptimeDays": "{{days}} d {{hours}} h",
+            "uptimeHours": "{{hours}} h {{minutes}} min",
+            "noSnapshot": "no reading",
+            "seconds_one": "{{n}} s ago",
+            "seconds_other": "{{n}} s ago",
+            "toggles": "{{enabled}} of {{total}} on",
+            "runtime": "Runtime"
+        },
+        "support": {
+            "search": "Search reports"
+        },
+        "glossary": {
+            "open": "Glossary",
+            "title": "Glossary",
+            "intro": "What each number, column and label of the admin panel means, in plain words. Song history covers the last 30 days.",
+            "groups": {
+                "health": "Server health",
+                "servers": "Servers",
+                "music": "Music",
+                "commands": "Commands",
+                "charts": "Charts and panels",
+                "acquisition": "Acquisition",
+                "live": "Live",
+                "system": "System",
+                "filters": "Filters"
+            },
+            "metrics": {
+                "totalServers": {
+                    "label": "Servers with Lucky",
+                    "short": "Servers Lucky is in right now",
+                    "help": "How many servers have Lucky installed today. It is a total, so it has no comparison with the previous period."
+                },
+                "activeServers": {
+                    "label": "Active servers",
+                    "short": "Played music or used a command in the period",
+                    "help": "Servers that played music or used any command in the period. This is the main growth number: higher is better."
+                },
+                "playingServers": {
+                    "label": "Servers playing music",
+                    "short": "Played at least one song in the period",
+                    "help": "Servers that played at least one song in the period, counting autoplay. Higher is better."
+                },
+                "newServers": {
+                    "label": "New servers",
+                    "short": "Added Lucky in the period",
+                    "help": "Servers that added Lucky in the period. Higher is better."
+                },
+                "leftServers": {
+                    "label": "Servers that left",
+                    "short": "Removed Lucky in the period",
+                    "help": "Servers that removed Lucky (or were deleted) in the period. Lower is better."
+                },
+                "server": {
+                    "label": "Server",
+                    "short": "Name and Discord id",
+                    "help": "The Discord server: its name and its id. Click the row to open the server page; the copy button copies the id."
+                },
+                "health": {
+                    "label": "Health",
+                    "short": "How the server uses Lucky lately",
+                    "help": "A label for how much the server has used Lucky lately, from active to left. Open the glossary to see the rule of each one."
+                },
+                "members": {
+                    "label": "Members",
+                    "short": "People in the server",
+                    "help": "How many people are in the server, according to Discord."
+                },
+                "joinedAt": {
+                    "label": "Added on",
+                    "short": "When Lucky joined",
+                    "help": "The day Lucky was added to the server."
+                },
+                "joinSource": {
+                    "label": "Came from",
+                    "short": "Where the invite came from",
+                    "help": "Where the person who added Lucky found the invite (site, top.gg, a shared link). Empty when it is unknown."
+                },
+                "lastPlay": {
+                    "label": "Last song",
+                    "short": "When it last played music",
+                    "help": "How long ago the server last played a song. The more recent, the better."
+                },
+                "plays": {
+                    "label": "Songs played",
+                    "short": "Every song played, autoplay included",
+                    "help": "Every song that started playing in the period, counting the ones autoplay picked. Higher is better."
+                },
+                "requestedPlays": {
+                    "label": "Songs people asked for",
+                    "short": "Played because someone asked",
+                    "help": "Songs that played because a person asked for them, without autoplay. Shows real use: higher is better."
+                },
+                "requesters": {
+                    "label": "People asking for music",
+                    "short": "Different people who asked",
+                    "help": "How many different people asked Lucky for a song in the period. Higher is better."
+                },
+                "skipRate": {
+                    "label": "Skipped songs",
+                    "short": "Share of songs skipped",
+                    "help": "Out of every 100 songs played, how many were skipped before the end. Lower is better: a high number means people did not like what played."
+                },
+                "autoplayShare": {
+                    "label": "Autoplay share",
+                    "short": "Songs chosen by autoplay",
+                    "help": "Out of every 100 songs played, how many autoplay chose on its own. Neither good nor bad: it shows how much people lean on autoplay."
+                },
+                "topTracks": {
+                    "label": "Most played songs",
+                    "short": "The songs played most",
+                    "help": "The songs this server played the most in the period, with how many times."
+                },
+                "topRequesters": {
+                    "label": "Who asks for most music",
+                    "short": "People who asked most",
+                    "help": "The Discord ids of the people who asked for the most songs in this server, with how many."
+                },
+                "commands": {
+                    "label": "Commands used",
+                    "short": "Every command run",
+                    "help": "How many times people ran a Lucky command (like /play) in the period. Higher means more use."
+                },
+                "command": {
+                    "label": "Command",
+                    "short": "Command name",
+                    "help": "The name of the command, as people type it in Discord."
+                },
+                "commandUsers": {
+                    "label": "People",
+                    "short": "Different people who used it",
+                    "help": "How many different people used this command."
+                },
+                "commandServers": {
+                    "label": "Servers",
+                    "short": "Servers where it was used",
+                    "help": "In how many different servers this command was used."
+                },
+                "commandErrors": {
+                    "label": "Failures",
+                    "short": "Times it broke on our side",
+                    "help": "How many times the command failed because of a problem in Lucky. Lower is better."
+                },
+                "userErrors": {
+                    "label": "Wrong use",
+                    "short": "Stopped by a user mistake",
+                    "help": "Times the command stopped because of how it was used (for example, nobody in a voice channel). Not a bug, but a high number may mean the command is confusing."
+                },
+                "denied": {
+                    "label": "Blocked",
+                    "short": "Stopped by missing permission",
+                    "help": "Times the command was blocked because the person or Lucky lacked a permission in the server."
+                },
+                "commandErrorRate": {
+                    "label": "Error rate",
+                    "short": "Share of commands that failed",
+                    "help": "Out of every 100 commands run, how many failed because of a problem in Lucky. Lower is better; above 5 out of 100 deserves a look."
+                },
+                "commandP50Ms": {
+                    "label": "Usual response time",
+                    "short": "Half of the commands answer faster",
+                    "help": "Time Lucky usually takes to answer: half of the commands answer faster than this. Lower is better."
+                },
+                "commandP95Ms": {
+                    "label": "Slow response time",
+                    "short": "95% of commands answer faster",
+                    "help": "Response time of the slowest cases: 95 out of 100 commands answer faster than this. Lower is better; it shows when Lucky feels slow."
+                },
+                "lastErrorClass": {
+                    "label": "Last error",
+                    "short": "Kind of the latest failure",
+                    "help": "The technical name of the last failure of this command. Useful to tell the team what broke."
+                },
+                "lastErrorAt": {
+                    "label": "Last failure",
+                    "short": "When it last failed",
+                    "help": "How long ago this command last failed."
+                },
+                "errorClass": {
+                    "label": "Kind of error",
+                    "short": "Failures grouped by kind",
+                    "help": "Failures grouped by their technical name, with the command where they happened. The top of the list is what breaks most."
+                },
+                "chartPlays": {
+                    "label": "Songs played over time",
+                    "short": "One bar per hour (24 h) or per day",
+                    "help": "How many songs played in each hour (24 h view) or each day. Taller bars mean more music."
+                },
+                "chartActive": {
+                    "label": "Active servers over time",
+                    "short": "Active servers, and the ones that played music",
+                    "help": "For each hour or day: the wide bar is active servers (music or a command), the thin bar inside is servers that played music. Taller is better."
+                },
+                "chartJoinsLeaves": {
+                    "label": "Servers joining and leaving",
+                    "short": "Green up: added Lucky. Red down: removed it",
+                    "help": "For each hour or day, green bars above the line are servers that added Lucky and red bars below are servers that removed it. More green than red means growth."
+                },
+                "healthDistribution": {
+                    "label": "Servers by health",
+                    "short": "Click a state to see those servers",
+                    "help": "How many servers are in each health state right now. Click a state to open the servers list filtered by it."
+                },
+                "attention": {
+                    "label": "Needs attention",
+                    "short": "What to look at first",
+                    "help": "Things worth a look today: new support reports, servers that left, servers at risk of leaving and commands that are failing."
+                },
+                "timeline": {
+                    "label": "History",
+                    "short": "What happened in this server",
+                    "help": "Events of this server in order: when Lucky joined or left, first song, reports and similar."
+                },
+                "settings": {
+                    "label": "Settings",
+                    "short": "How the server set Lucky up",
+                    "help": "The settings this server chose for Lucky, as stored. Read only."
+                },
+                "clicks": {
+                    "label": "Invite clicks",
+                    "short": "Clicks on an invite link",
+                    "help": "How many times someone clicked a Lucky invite link. It is the start of the funnel."
+                },
+                "joins": {
+                    "label": "Servers added",
+                    "short": "Lucky was added to the server",
+                    "help": "Servers that added Lucky in the period. Higher is better."
+                },
+                "firstPlay": {
+                    "label": "Played a first song",
+                    "short": "New servers that played music",
+                    "help": "New servers that went on to play at least one song. Shows if people understand how to start."
+                },
+                "returned": {
+                    "label": "Came back",
+                    "short": "Played again on another day",
+                    "help": "New servers that played music again on a later day after the first one. The best sign that Lucky was useful."
+                },
+                "conversion": {
+                    "label": "Conversion",
+                    "short": "Share that reached the next step",
+                    "help": "Out of every 100 that reached one step, how many reached the next one. Higher is better."
+                },
+                "source": {
+                    "label": "Invite sources",
+                    "short": "Where invites came from",
+                    "help": "Each place an invite link was shared, with its clicks, servers added and first songs. Shows which channels bring servers that really use Lucky."
+                },
+                "leaveReasons": {
+                    "label": "Why servers left",
+                    "short": "Reasons given when Lucky was removed",
+                    "help": "When Lucky is removed we record a reason when we can. The longest bar is the most common reason."
+                },
+                "sessionEndReasons": {
+                    "label": "Why music stopped",
+                    "short": "How listening sessions ended",
+                    "help": "How each listening session ended: the queue ran out, everyone left the channel, someone used /stop, and so on."
+                },
+                "sessionsNow": {
+                    "label": "sessions now",
+                    "short": "Servers playing right now",
+                    "help": "Servers where Lucky is in a voice channel right now."
+                },
+                "listenersNow": {
+                    "label": "listeners now",
+                    "short": "People in voice with Lucky",
+                    "help": "People in a voice channel with Lucky right now, without counting bots."
+                },
+                "sessionDuration": {
+                    "label": "Duration",
+                    "short": "Time since the session started",
+                    "help": "How long Lucky has been in the voice channel in this session."
+                },
+                "sessionTracks": {
+                    "label": "Songs",
+                    "short": "Songs played in the session",
+                    "help": "How many songs played in this session so far."
+                },
+                "sessionListeners": {
+                    "label": "Listeners",
+                    "short": "People listening now",
+                    "help": "People in the voice channel now, without counting bots."
+                },
+                "checks": {
+                    "label": "Health checks",
+                    "short": "Each part of the system, ok or failing",
+                    "help": "Lucky tests each part it depends on (database, cache, Discord and others). Green is working; red needs someone from the team."
+                },
+                "checkLatency": {
+                    "label": "Response time",
+                    "short": "How long the check took",
+                    "help": "How long that part took to answer the test. Lower is better."
+                },
+                "version": {
+                    "label": "Version",
+                    "short": "Version of the panel server",
+                    "help": "Which version of the panel server is running, with the release code next to it."
+                },
+                "uptime": {
+                    "label": "Running for",
+                    "short": "Time since the last restart",
+                    "help": "How long the panel server has been running without a restart. A very short time may mean it restarted because of a problem."
+                },
+                "snapshotAge": {
+                    "label": "Last bot reading",
+                    "short": "How old the live data is",
+                    "help": "The bot sends what is playing every minute. Over 3 minutes old means the bot may be restarting or stuck."
+                },
+                "errorSource": {
+                    "label": "Error source",
+                    "short": "Where errors are read from",
+                    "help": "The service the panel reads errors from (for example Sentry). \"none\" means errors are not being collected."
+                },
+                "toggles": {
+                    "label": "Global switches",
+                    "short": "Features turned on for everyone",
+                    "help": "How many global feature switches are on, out of the total. Open Flags to see them."
+                },
+                "period": {
+                    "label": "Period",
+                    "short": "Time window of the numbers",
+                    "help": "The time window of every number on the page. The arrows compare it with the window of the same size right before. Song history keeps the last 30 days, so 30 days has no comparison for music numbers."
+                },
+                "scope": {
+                    "label": "Which servers",
+                    "short": "External only or all",
+                    "help": "On: only real user servers. Without the servers of the owner (Luk), the support server, bot listing servers and test servers. Off: every server."
+                }
+            },
+            "health": {
+                "new": {
+                    "label": "New",
+                    "rule": "Added Lucky less than 7 days ago and has not played music yet."
+                },
+                "testing": {
+                    "label": "Testing",
+                    "rule": "Played music in the last 7 days, but on fewer than 3 days in the last 30."
+                },
+                "active": {
+                    "label": "Active",
+                    "rule": "Played music in the last 7 days, on 3 or more days in the last 30."
+                },
+                "at_risk": {
+                    "label": "At risk",
+                    "rule": "Last song was 7 to 14 days ago."
+                },
+                "dormant": {
+                    "label": "Dormant",
+                    "rule": "Last song was 14 to 30 days ago."
+                },
+                "inactive": {
+                    "label": "Inactive",
+                    "rule": "Last song was more than 30 days ago."
+                },
+                "never_played": {
+                    "label": "Never played",
+                    "rule": "Added Lucky 7 or more days ago and never played music."
+                },
+                "left": {
+                    "label": "Left",
+                    "rule": "Lucky is no longer in this server."
+                }
+            }
         }
     },
     "autoMessages": {
