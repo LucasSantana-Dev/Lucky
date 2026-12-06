@@ -487,7 +487,8 @@ describe('handleIdeaVoteButton', () => {
 })
 
 describe('ideaLabel', () => {
-    const { translatorFor } = jest.requireActual('../../i18n')
+    const { translatorFor } =
+        jest.requireActual<typeof import('../../i18n')>('../../i18n')
     it('translates the team ideas and keeps their emoji', () => {
         const pt = translatorFor('pt-BR')
         expect(ideaLabel('🔁 Repeat button', pt)).toBe('🔁 Botão de repetir')
