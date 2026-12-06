@@ -5,12 +5,14 @@ import type { AuthenticatedRequest } from './auth'
 import { getBotToken } from '../utils/discordClientAccessor'
 
 const DISCORD_API_BASE_URL = 'https://discord.com/api/v10'
-const STAFF_CACHE_MS = 5 * 60_000
+const MEMBER_CACHE_MS = 5 * 60_000
+const ROLES_CACHE_MS = 10 * 60_000
 // A Discord outage must not lock staff out for minutes, nor be retried on
 // every request: a short negative entry covers both.
-const STAFF_FAILURE_CACHE_MS = 30_000
+const FAILURE_CACHE_MS = 30_000
 
-export type AdminRole = 'developer' | 'staff'
+/** developer: writes and everything. maintainer and support: read-only tiers. */
+export type AdminRole = 'developer' | 'maintainer' | 'support'
 
 let developerUserIds: Set<string> | null = null
 let cachedEnvValue: string | undefined = undefined
@@ -59,60 +61,101 @@ export function requireAdmin(
     next()
 }
 
-function getStaffRoleIds(): Set<string> {
-    return new Set(
-        (process.env.ADMIN_STAFF_ROLE_IDS ?? '')
-            .split(',')
-            .map((id) => id.trim())
-            .filter((id) => /^\d{17,20}$/.test(id)),
+const SNOWFLAKE = /^\d{17,20}$/
+
+/**
+ * Entries of ADMIN_MAINTAINER_ROLES / ADMIN_SUPPORT_ROLES: a role id or a
+ * role name (matched case-insensitively against the support server's roles).
+ */
+function roleEntries(envKey: string, fallback: string): string[] {
+    const raw = process.env[envKey]
+    return (raw === undefined || raw.trim() === '' ? fallback : raw)
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.length > 0)
+}
+
+type Cached<T> = { until: number; value: T }
+
+const memberCache = new Map<string, Cached<string[]>>()
+let rolesCache: Cached<Map<string, string>> | null = null
+
+export function resetAdminRoleCacheForTests(): void {
+    memberCache.clear()
+    rolesCache = null
+}
+
+async function discordGet(path: string): ReturnType<typeof fetch> {
+    const token = getBotToken()
+    if (!token) throw new Error('no bot token')
+    return fetch(`${DISCORD_API_BASE_URL}${path}`, {
+        headers: { Authorization: `Bot ${token}` },
+        signal: AbortSignal.timeout(5_000),
+    })
+}
+
+/** role id -> lowercase name, for the support server. Empty on failure. */
+async function loadGuildRoleNames(now: number): Promise<Map<string, string>> {
+    if (rolesCache && rolesCache.until > now) return rolesCache.value
+    try {
+        const response = await discordGet(`/guilds/${SUPPORT_GUILD_ID}/roles`)
+        if (!response.ok) throw new Error(`roles ${response.status}`)
+        const roles = (await response.json()) as Array<{
+            id: string
+            name: string
+        }>
+        const value = new Map(roles.map((r) => [r.id, r.name.toLowerCase()]))
+        rolesCache = { until: now + ROLES_CACHE_MS, value }
+        return value
+    } catch (error) {
+        errorLog({ message: 'Support server role list failed', error })
+        rolesCache = { until: now + FAILURE_CACHE_MS, value: new Map() }
+        return rolesCache.value
+    }
+}
+
+/** Role ids of the user in the support server; [] when not a member or on failure. */
+async function loadMemberRoleIds(
+    userId: string,
+    now: number,
+): Promise<string[]> {
+    const cached = memberCache.get(userId)
+    if (cached && cached.until > now) return cached.value
+    const remember = (value: string[], ttl: number): string[] => {
+        memberCache.set(userId, { until: now + ttl, value })
+        return value
+    }
+    try {
+        const response = await discordGet(
+            `/guilds/${SUPPORT_GUILD_ID}/members/${userId}`,
+        )
+        if (response.status === 404) return remember([], MEMBER_CACHE_MS)
+        if (!response.ok) return remember([], FAILURE_CACHE_MS)
+        const payload = (await response.json()) as { roles?: string[] }
+        return remember(payload.roles ?? [], MEMBER_CACHE_MS)
+    } catch (error) {
+        errorLog({ message: 'Support server member lookup failed', error })
+        return remember([], FAILURE_CACHE_MS)
+    }
+}
+
+function holdsAny(
+    memberRoleIds: string[],
+    entries: string[],
+    roleNames: Map<string, string>,
+): boolean {
+    const names = new Set(
+        entries.filter((e) => !SNOWFLAKE.test(e)).map((e) => e.toLowerCase()),
+    )
+    const ids = new Set(entries.filter((e) => SNOWFLAKE.test(e)))
+    return memberRoleIds.some(
+        (id) => ids.has(id) || names.has(roleNames.get(id) ?? '\u0000'),
     )
 }
 
-const staffCache = new Map<string, { until: number; isStaff: boolean }>()
-
-export function resetAdminRoleCacheForTests(): void {
-    staffCache.clear()
-}
-
-async function isStaffUser(userId: string, now: number): Promise<boolean> {
-    if (getStaffRoleIds().size === 0) return false
-
-    const cached = staffCache.get(userId)
-    if (cached && cached.until > now) return cached.isStaff
-
-    const token = getBotToken()
-    if (!token) return false
-
-    const remember = (isStaff: boolean, ttl: number): boolean => {
-        staffCache.set(userId, { until: now + ttl, isStaff })
-        return isStaff
-    }
-
-    try {
-        const response = await fetch(
-            `${DISCORD_API_BASE_URL}/guilds/${SUPPORT_GUILD_ID}/members/${userId}`,
-            {
-                headers: { Authorization: `Bot ${token}` },
-                signal: AbortSignal.timeout(5_000),
-            },
-        )
-        if (response.status === 404) return remember(false, STAFF_CACHE_MS)
-        if (!response.ok) return remember(false, STAFF_FAILURE_CACHE_MS)
-        const payload = (await response.json()) as { roles?: string[] }
-        const roles = getStaffRoleIds()
-        return remember(
-            (payload.roles ?? []).some((id) => roles.has(id)),
-            STAFF_CACHE_MS,
-        )
-    } catch (error) {
-        errorLog({ message: 'Staff role lookup failed', error })
-        return remember(false, STAFF_FAILURE_CACHE_MS)
-    }
-}
-
 /**
- * developer: listed in DEVELOPER_USER_IDS. staff: holds a role from
- * ADMIN_STAFF_ROLE_IDS in the support server. Fails closed (null).
+ * Highest role wins: developer (DEVELOPER_USER_IDS), then maintainer, then
+ * support (Discord roles in the support server). Fails closed (null).
  */
 export async function resolveAdminRole(
     userId?: string,
@@ -120,37 +163,61 @@ export async function resolveAdminRole(
 ): Promise<AdminRole | null> {
     if (!userId) return null
     if (isDeveloperUser(userId)) return 'developer'
-    return (await isStaffUser(userId, now)) ? 'staff' : null
+
+    const maintainer = roleEntries('ADMIN_MAINTAINER_ROLES', 'Maintainer')
+    const support = roleEntries('ADMIN_SUPPORT_ROLES', 'Support')
+    if (!getBotToken()) return null
+
+    const memberRoleIds = await loadMemberRoleIds(userId, now)
+    if (memberRoleIds.length === 0) return null
+
+    const needsNames = [...maintainer, ...support].some(
+        (e) => !SNOWFLAKE.test(e),
+    )
+    const roleNames = needsNames ? await loadGuildRoleNames(now) : new Map()
+    if (holdsAny(memberRoleIds, maintainer, roleNames)) return 'maintainer'
+    if (holdsAny(memberRoleIds, support, roleNames)) return 'support'
+    return null
 }
 
 const READ_METHODS = new Set(['GET', 'HEAD'])
 
 /**
- * Read-only panel access: developers fully, staff for GET/HEAD only. The
- * method check keeps a future write route from being open to staff by
- * accident; write routes also carry requireAdmin explicitly.
+ * Per-route gate. Developers always pass; maintainers and support only for
+ * the tiers listed, and only on GET/HEAD so a write route can never be
+ * reached by a read-only tier even if it is listed by mistake.
  */
-export async function requireAdminViewer(
-    req: AuthenticatedRequest,
-    res: Response,
-    next: NextFunction,
-): Promise<void> {
-    if (!req.userId) {
-        res.status(401).json({ error: 'Not authenticated' })
-        return
-    }
-    try {
-        const role = await resolveAdminRole(req.userId)
-        const allowed =
-            role === 'developer' ||
-            (role === 'staff' && READ_METHODS.has(req.method))
-        if (allowed) {
-            next()
+export function requireAdminRole(...allowed: AdminRole[]) {
+    return async (
+        req: AuthenticatedRequest,
+        res: Response,
+        next: NextFunction,
+    ): Promise<void> => {
+        if (!req.userId) {
+            res.status(401).json({ error: 'Not authenticated' })
             return
         }
-    } catch (error) {
-        next(error)
-        return
+        try {
+            const role = await resolveAdminRole(req.userId)
+            const pass =
+                role === 'developer' ||
+                (role !== null &&
+                    allowed.includes(role) &&
+                    READ_METHODS.has(req.method))
+            if (pass) {
+                next()
+                return
+            }
+        } catch (error) {
+            next(error)
+            return
+        }
+        res.status(403).json({ error: 'Admin access required' })
     }
-    res.status(403).json({ error: 'Admin access required' })
 }
+
+/** Any admin role, read-only for the non-developers. */
+export const requireAdminViewer = requireAdminRole('maintainer', 'support')
+
+/** Maintainers and developers only (support is excluded). */
+export const requireMaintainer = requireAdminRole('maintainer')

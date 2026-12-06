@@ -73,6 +73,8 @@ jest.mock('../../../src/middleware/auth', () => ({
 
 jest.mock('../../../src/middleware/requireAdmin', () => ({
     requireAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
+    requireAdminViewer: (_req: unknown, _res: unknown, next: () => void) =>
+        next(),
 }))
 
 import { setupSupportRoutes } from '../../../src/routes/support'
