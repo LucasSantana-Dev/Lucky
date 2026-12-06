@@ -1,6 +1,6 @@
 -- One-time DM to the top requester of a guild that went quiet (dormantDm.ts),
 -- keyed by user so a person is never written to twice.
-CREATE TABLE "dormant_dms" (
+CREATE TABLE IF NOT EXISTS "dormant_dms" (
     "userId" TEXT NOT NULL,
     "guildId" TEXT NOT NULL,
     "status" TEXT NOT NULL,
@@ -8,7 +8,7 @@ CREATE TABLE "dormant_dms" (
     "optedOutAt" TIMESTAMP(3),
     CONSTRAINT "dormant_dms_pkey" PRIMARY KEY ("userId")
 );
-CREATE INDEX "dormant_dms_guildId_sentAt_idx" ON "dormant_dms"("guildId", "sentAt");
+CREATE INDEX IF NOT EXISTS "dormant_dms_guildId_sentAt_idx" ON "dormant_dms"("guildId", "sentAt");
 
 -- The DM and what the person did with it, per guild.
 ALTER TABLE "activation_events" DROP CONSTRAINT IF EXISTS "activation_events_kind_check";
