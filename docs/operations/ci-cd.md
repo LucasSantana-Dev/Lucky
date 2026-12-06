@@ -9,24 +9,11 @@ This document describes the continuous integration and deployment setup for Luck
 
 ## External contributors
 
-Two workflows keep fork PRs moving without manual babysitting:
-
-- **External PR Notify** (`external-pr-notify.yml`): posts a Discord alert to
-  `DISCORD_DEPLOY_ALERT_WEBHOOK` when an external author opens/reopens/marks a PR
-  ready, plus a daily digest (12:07 UTC) of all open external PRs. Runs on
-  `pull_request_target` / `schedule`, reads PR metadata only, never checks out code.
-- **Fork CI Auto-Approve** (`fork-ci-autoapprove.yml`): the repo requires
-  maintainer approval for outside-contributor runs (GitHub policy, no API to
-  change). This workflow auto-approves pending runs when the author is a returning
-  contributor (`CONTRIBUTOR` association or better) or is listed in the repo
-  variable `CI_AUTO_APPROVE_AUTHORS` (comma-separated logins; edit with
-  `gh variable set CI_AUTO_APPROVE_AUTHORS --body "login1,login2"`). True
-  first-timers get a PR comment and the Discord ping brings a maintainer in to
-  approve manually. Approved runs still execute under `pull_request` semantics
-  (no secrets, read-only token).
-
-Safety rule for both: never add a `checkout` step or any step that executes
-PR code to a `pull_request_target` workflow.
+Fork PRs need a maintainer to approve the first workflow run (GitHub policy for
+outside contributors). The external-PR Discord notifier and the auto-approve
+workflow were removed: the repo has a single owner, so approval is manual.
+Never add a `checkout` step or any step that executes PR code to a
+`pull_request_target` workflow.
 
 **Claude Review** (`claude-review.yml`) runs on every non-draft PR when it is
 opened, reopened or marked ready for review, through `anthropics/claude-code-action`
