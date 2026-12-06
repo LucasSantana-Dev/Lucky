@@ -13,7 +13,7 @@
 | Backend (production)  | `docker build --target production-backend -t lucky-backend:latest .`   |
 | Bot (development)     | `docker build --target development -t lucky-bot:dev .`                 |
 | Frontend (production) | `docker build --target production-frontend -t lucky-frontend:latest .` |
-| Nginx                 | `docker build -f Dockerfile.nginx -t lucky-nginx:latest .`             |
+| Nginx                 | `docker build -f nginx/Dockerfile -t lucky-nginx:latest .`             |
 
 Compose builds these when you run `docker compose up -d` or `docker compose -f docker-compose.dev.yml up -d`.
 

@@ -502,7 +502,7 @@ jobs:
                   #     backend and frontend all COPY from build-shared /
                   #     installed-deps / deps-production-base.
                   #   - nginx/nginx.conf, nginx/upstream-active.conf, and
-                  #     Dockerfile.nginx affect only the standalone nginx
+                  #     nginx/Dockerfile affect only the standalone nginx
                   #     image. nginx/frontend.conf is COPY'd into
                   #     production-frontend instead (Dockerfile, production-
                   #     frontend stage), so it affects frontend, not nginx.
@@ -535,7 +535,7 @@ jobs:
                           echo "$CHANGED" | grep -qE '^packages/bot/' && bot=true
                           echo "$CHANGED" | grep -qE '^packages/backend/' && backend=true
                           echo "$CHANGED" | grep -qE '^(packages/frontend/|CHANGELOG\.md$|nginx/frontend\.conf$)' && frontend=true
-                          echo "$CHANGED" | grep -qE '^(nginx/nginx\.conf$|nginx/upstream-active\.conf$|Dockerfile\.nginx$)' && nginx=true
+                          echo "$CHANGED" | grep -qE '^(nginx/nginx\.conf$|nginx/upstream-active\.conf$|nginx/Dockerfile$)' && nginx=true
                           echo "$CHANGED" | grep -qE '^packages/render/' && render=true
                       fi
                   else
@@ -551,7 +551,7 @@ jobs:
                       echo "render=$render"
                   } >> "$GITHUB_OUTPUT"
 
-                  FULL_MATRIX='[{"service":"bot","file":"Dockerfile","target":"production-bot"},{"service":"backend","file":"Dockerfile","target":"production-backend"},{"service":"frontend","file":"Dockerfile","target":"production-frontend"},{"service":"nginx","file":"Dockerfile.nginx","target":""},{"service":"render","file":"packages/render/Dockerfile","target":"","context":"packages/render"}]'
+                  FULL_MATRIX='[{"service":"bot","file":"Dockerfile","target":"production-bot"},{"service":"backend","file":"Dockerfile","target":"production-backend"},{"service":"frontend","file":"Dockerfile","target":"production-frontend"},{"service":"nginx","file":"nginx/Dockerfile","target":""},{"service":"render","file":"packages/render/Dockerfile","target":"","context":"packages/render"}]'
                   SERVICES=$(echo "$FULL_MATRIX" | jq -c \
                       --argjson bot "$bot" --argjson backend "$backend" \
                       --argjson frontend "$frontend" --argjson nginx "$nginx" \
