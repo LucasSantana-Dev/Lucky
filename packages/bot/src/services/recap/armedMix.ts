@@ -34,20 +34,24 @@ export function resetArmedMixState(): void {
     armed.clear()
 }
 
-/** Arms (or re-arms) the member's mix; returns when it expires. */
+/**
+ * Arms (or re-arms) the member's mix; returns when it expires. Passing the
+ * original `armedAt` puts a mix back without extending its 48 h.
+ */
 export async function armMix(
     guildId: string,
     userId: string,
-    mix: Omit<ArmedMix, 'armedAt'>,
+    mix: Omit<ArmedMix, 'armedAt'> & { armedAt?: number },
     now = Date.now(),
 ): Promise<number> {
-    const entry: ArmedMix = { ...mix, armedAt: now }
-    const expiresAt = now + ARMED_MIX_TTL_MS
+    const entry: ArmedMix = { ...mix, armedAt: mix.armedAt ?? now }
+    const expiresAt = entry.armedAt + ARMED_MIX_TTL_MS
+    if (expiresAt <= now) return expiresAt
     const stored =
         redisClient.isHealthy() &&
         (await redisClient.setex(
             `${REDIS_PREFIX}${keyOf(guildId, userId)}`,
-            Math.ceil(ARMED_MIX_TTL_MS / 1000),
+            Math.ceil((expiresAt - now) / 1000),
             JSON.stringify(entry),
         ))
     armed.set(keyOf(guildId, userId), { ...entry, expiresAt, stored })

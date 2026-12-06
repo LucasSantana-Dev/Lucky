@@ -571,9 +571,46 @@ describe('armed mix on voice join', () => {
         expect(playMock).not.toHaveBeenCalled()
     })
 
+    it('puts the mix back, with its original arm time, when the play fails', async () => {
+        const mix = { scope: 'week', channelId: 'text-1', armedAt: 123 }
+        takeArmedMixMock.mockResolvedValue(mix)
+        playMock.mockRejectedValue(new Error('connection failed'))
+        await expect(join()).resolves.toBe(false)
+        expect(armMixMock).toHaveBeenCalledWith('g-1', 'u-1', mix)
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'armed_failed',
+        )
+    })
+
+    it('starts one mix when two armed members join in the same tick', async () => {
+        let release: () => void = () => {}
+        getWeeklyRecapMock.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    release = () => resolve({ topTracks: TOP_TRACKS })
+                }),
+        )
+        const first = join()
+        await new Promise((r) => setImmediate(r))
+        const second = join(
+            joinState({
+                id: 'u-2',
+                member: { user: { id: 'u-2', bot: false } },
+            }),
+        )
+        await expect(second).resolves.toBe(false)
+        release()
+        await expect(first).resolves.toBe(true)
+        expect(takeArmedMixMock).toHaveBeenCalledTimes(1)
+        expect(playMock).toHaveBeenCalledTimes(1)
+    })
+
     it('counts a join that found no songs', async () => {
         getWeeklyRecapMock.mockResolvedValue({ topTracks: [] })
         await expect(join()).resolves.toBe(false)
+        expect(armMixMock).toHaveBeenCalled()
         expect(recordActivationEventMock).toHaveBeenCalledWith(
             'g-1',
             'recap_mix',

@@ -200,6 +200,10 @@ function botIsIdle(client: CustomClient, guildId: string, botInVoice: boolean) {
     return !queue || queue.deleted || (!queue.currentTrack && queue.isEmpty())
 }
 
+// Guilds where an armed mix is starting: two armed members joining in the
+// same tick would both see an idle bot and start two mixes in one queue.
+const startingGuilds = new Set<string>()
+
 type JoinState = Pick<VoiceState, 'channelId' | 'id'> & {
     guild: VoiceState['guild']
     channel: VoiceState['channel']
@@ -227,6 +231,22 @@ export async function handleArmedMixVoiceJoin(
     const voiceChannel = newState.channel
     if (!voiceChannel) return false
 
+    if (startingGuilds.has(guildId)) return false
+    startingGuilds.add(guildId)
+    try {
+        return await startArmedMix(client, newState, voiceChannel)
+    } finally {
+        startingGuilds.delete(guildId)
+    }
+}
+
+async function startArmedMix(
+    client: CustomClient,
+    newState: JoinState,
+    voiceChannel: VoiceBasedChannel,
+): Promise<boolean> {
+    const guildId = newState.guild.id
+    const user = newState.member?.user as MixStarter['user']
     const mix = await takeArmedMix(guildId, newState.id)
     if (!mix) return false
 
@@ -253,6 +273,9 @@ export async function handleArmedMixVoiceJoin(
         countMix(guildId, 'armed_played')
         return true
     }
+    // A search or connection hiccup must not spend the member's click: the
+    // mix goes back, with what is left of its 48 h, for the next join.
+    await armMix(guildId, newState.id, mix).catch(() => 0)
     countMix(guildId, `armed_${outcome}`)
     return false
 }

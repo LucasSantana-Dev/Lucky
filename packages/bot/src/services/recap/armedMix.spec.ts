@@ -85,6 +85,35 @@ describe('armed recap mix', () => {
         await expect(takeArmedMix('g1', 'u1', NOW)).resolves.toBeNull()
     })
 
+    it('puts a mix back without extending its 48 h', async () => {
+        const later = NOW + 10 * 60 * 60 * 1000
+        const until = await armMix(
+            'g1',
+            'u1',
+            { scope: 'week', channelId: 'c1', armedAt: NOW },
+            later,
+        )
+        expect(until).toBe(NOW + ARMED_MIX_TTL_MS)
+        expect(redis.setex).toHaveBeenCalledWith(
+            KEY,
+            38 * 60 * 60,
+            JSON.stringify({ scope: 'week', channelId: 'c1', armedAt: NOW }),
+        )
+    })
+
+    it('does not put back a mix whose 48 h are over', async () => {
+        await armMix(
+            'g1',
+            'u1',
+            { scope: 'week', channelId: 'c1', armedAt: NOW },
+            NOW + ARMED_MIX_TTL_MS,
+        )
+        expect(redis.setex).not.toHaveBeenCalled()
+        await expect(
+            hasArmedMix('g1', 'u1', NOW + ARMED_MIX_TTL_MS),
+        ).resolves.toBe(false)
+    })
+
     it('cancels the arm', async () => {
         await armMix('g1', 'u1', { scope: 'week', channelId: 'c1' }, NOW)
         await expect(cancelArmedMix('g1', 'u1', NOW)).resolves.toBe(true)
