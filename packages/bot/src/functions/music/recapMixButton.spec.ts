@@ -266,6 +266,22 @@ describe('handleRecapMixButton (#2739)', () => {
         expect(recapMixPlayedTotalIncMock).not.toHaveBeenCalled()
     })
 
+    it('finds the songs on YouTube when the Spotify search throws', async () => {
+        // Spotify 429: AUTO throws for every song, the YouTube arm finds them.
+        searchMock.mockReset()
+        searchMock.mockImplementation(
+            async (query: string, opts: { searchEngine?: string }) => {
+                if (!opts?.searchEngine) throw new Error('Spotify 429')
+                return hit(query.startsWith('Track A') ? TRACK_A : TRACK_B)
+            },
+        )
+        const interaction = makeInteraction()
+        await handleRecapMixButton(interaction as unknown as ButtonInteraction)
+        expect(playMock).toHaveBeenCalledTimes(1)
+        expect(playMock.mock.calls[0][1]).toBe(TRACK_A)
+        expect(addTrackMock).toHaveBeenCalledWith(TRACK_B)
+    })
+
     it('skips tracks where search returns no results', async () => {
         searchMock.mockReset()
         searchMock
