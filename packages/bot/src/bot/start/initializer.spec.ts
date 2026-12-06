@@ -22,6 +22,7 @@ const initProviderHealthMock = jest.fn()
 const redisClientConnectMock = jest.fn()
 const redisClientDisconnectMock = jest.fn()
 const musicWatchdogStartMock = jest.fn()
+const musicWatchdogStartPeriodicScanMock = jest.fn()
 const musicWatchdogStopMock = jest.fn()
 const musicWatchdogStopPeriodicScanMock = jest.fn()
 const startMetricsServerMock = jest.fn()
@@ -132,6 +133,8 @@ jest.mock('../../services/musicManagement/watchdog', () => ({
             musicWatchdogStartMock(...args),
         stopOrphanSessionMonitor: (...args: unknown[]) =>
             musicWatchdogStopMock(...args),
+        startPeriodicScan: (...args: unknown[]) =>
+            musicWatchdogStartPeriodicScanMock(...args),
         stopPeriodicScan: (...args: unknown[]) =>
             musicWatchdogStopPeriodicScanMock(...args),
     },
@@ -281,6 +284,15 @@ describe('BotInitializer', () => {
 
             isReadyMock.mockReturnValue(false)
             expect(options.isReady()).toBe(false)
+        })
+
+        it('starts the watchdog scan that re-arms a session stalled mid-track', async () => {
+            await initializer.initializeBot()
+
+            expect(musicWatchdogStartPeriodicScanMock).toHaveBeenCalledTimes(1)
+            const getQueue = musicWatchdogStartPeriodicScanMock.mock
+                .calls[0][0] as (guildId: string) => unknown
+            expect(typeof getQueue).toBe('function')
         })
 
         it('starts the live sessions log and the panel snapshot with the same sources', async () => {

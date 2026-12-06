@@ -1444,4 +1444,40 @@ describe('MusicWatchdogService — startPeriodicScan', () => {
 
         expect(recovered).toContain('guild-orphan')
     })
+
+    it('leaves a queue that ran dry, a paused one and a deleted one alone', async () => {
+        listGuildIdsMock.mockResolvedValue(['dry', 'paused', 'gone'])
+        const base = {
+            currentTrack: null,
+            connection: { state: { status: 'ready' } },
+            node: {
+                isPlaying: () => false,
+                isPaused: () => false,
+                play: jest.fn(),
+            },
+            tracks: { size: 0 },
+        }
+        const queues: Record<string, unknown> = {
+            dry: { ...base, guild: { id: 'dry' } },
+            paused: {
+                ...base,
+                guild: { id: 'paused' },
+                tracks: { size: 2 },
+                node: { ...base.node, isPaused: () => true },
+            },
+            gone: {
+                ...base,
+                guild: { id: 'gone' },
+                tracks: { size: 2 },
+                deleted: true,
+            },
+        }
+
+        const service = new MusicWatchdogService({ scanIntervalMs: 60_000 })
+        const recovered = await service.scanOrphanedSessions(
+            (guildId) => queues[guildId] as GuildQueue,
+        )
+
+        expect(recovered).toEqual([])
+    })
 })

@@ -351,7 +351,9 @@ export class MusicWatchdogService {
         state.lastRecoveryDetail = detail
         state.lastRecoveryAt = Date.now()
 
-        debugLog({
+        // Info when it acted, so recoveries can be counted in the logs.
+        const logResult = action === 'none' ? debugLog : infoLog
+        logResult({
             message: 'Music watchdog recovery result',
             data: { guildId, action, detail },
         })
@@ -591,9 +593,13 @@ export class MusicWatchdogService {
             const guildIds = await musicSessionSnapshotService.listGuildIds()
             for (const guildId of guildIds) {
                 const queue = getQueue(guildId)
-                if (!queue) continue
-                if (queue.node.isPlaying()) continue
+                if (!queue || queue.deleted) continue
+                if (queue.node.isPlaying() || queue.node.isPaused()) continue
                 if (this.timers.has(guildId)) continue
+                if (this.intentionalStops.has(guildId)) continue
+                // A queue that ran dry is waiting for discord-player's leave,
+                // not stalled: nothing to bring back.
+                if (!queue.currentTrack && queue.tracks.size === 0) continue
 
                 debugLog({
                     message: 'Watchdog scan: arming orphaned session',
