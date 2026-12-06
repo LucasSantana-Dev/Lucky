@@ -97,7 +97,7 @@ GLOSSARY = (
     "**Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n"
     "**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os "
     "números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n"
-    "**Sessão de música**: do momento em que o Lucky entra na call até sair. **Deploy/restart**: quando uma versão nova "
+    "**Sessão de música**: o Lucky numa call com uma música tocando ou pausada e pelo menos uma pessoa ouvindo. **Deploy/restart**: quando uma versão nova "
     "sobe e o bot reinicia.\n\n"
     "**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
 )
@@ -107,13 +107,13 @@ GLOSSARY = (
 PLAIN = {
     "Bot": "Verde (OK) = o bot está ligado. Vermelho (FORA) = o bot caiu e ninguém consegue tocar música.",
     "Discord conectado": "Verde = o bot está conectado ao Discord e recebe comandos. Vermelho com o Bot verde = ligado, mas surdo.",
-    "Backend": "Servidor do painel web e do site. Vermelho = o painel e o login não funcionam; o bot no Discord segue tocando.",
+    "Painel web (servidor)": "O servidor do painel web e do site está respondendo. Vermelho = ele caiu; o bot no Discord segue tocando. Verde não garante que o login funciona: se alguém não consegue entrar, veja 'Erros do painel web (5xx)' no dashboard de erros.",
     "Render (cards)": "Serviço que desenha as imagens dos cards (recap, retrato). Vermelho = os cards saem só em texto.",
     "Servidores com o Lucky": "Todos os servidores onde o Lucky está agora, incluindo os do Luk e os de listagem.",
     "Faixas tocadas (período)": "Músicas tocadas no período escolhido no topo, sem contar os servidores do Luk e de teste.",
     "Comandos (período)": "Comandos usados (/play, /skip...) no período, sem contar os servidores do Luk e de teste.",
     "Memória do host": "Quanto da memória da máquina física está em uso. Acima de 90% tudo fica lento e serviços podem cair.",
-    "Saíram (período)": "Servidores que removeram o Lucky no período (sem os do Luk e de teste).",
+    "Saíram (período)": "Servidores que removeram o Lucky no período, sem os do Luk, os de listagem (top.gg, Discord Bots) e os de teste.",
     "Servidores novos por semana de entrada (28 dias)": "Servidores que entraram em cada semana e quantos tocaram música.",
     "Faixas tocadas por dia": "Músicas tocadas por dia, separando as pedidas por alguém das escolhidas pelo autoplay.",
     "Servidores tocando por dia": "Quantos servidores diferentes tocaram pelo menos uma música em cada dia.",
@@ -128,7 +128,7 @@ PLAIN = {
     "Issues abertas no Sentry": "Problemas agrupados pelo Sentry e ainda não resolvidos, do mais frequente ao menos.",
     "Erros do painel web (5xx) por rota": "Em qual endereço do painel web as falhas aconteceram.",
     "Linhas de erro (mais recentes primeiro)": "As últimas linhas de erro dos logs. Clique numa linha para ver servidor, usuário e detalhe.",
-    "Disco livre (pior partição)": "Espaço livre no disco mais cheio da máquina. Abaixo de 10% (laranja) é hora de limpar; sem espaço, serviços param.",
+    "Disco livre (pior partição)": "Espaço livre no disco mais cheio da máquina. Verde acima de 20%; laranja entre 10% e 20% (hora de limpar); vermelho abaixo de 10%. Sem espaço, serviços param. Uma limpeza automática roda todo dia às 04:30.",
     "/play e outros comandos: tempo de resposta": "Tempo de cada comando, do clique à resposta: mediana e casos lentos (p95).",
     "Painel web: tempo de resposta (mediana, p95, p99)": "Quanto o painel web demora para responder. Acima de 1 s o painel parece travado.",
     "Painel web: pedidos por rota": "Pedidos por segundo em cada endereço do painel web.",
@@ -309,7 +309,7 @@ def inicio():
         "Veja o glossário no fim desta página; passe o mouse no **i** de cada painel para a explicação dele."), h=7)
     b.stat("Bot", prom('max(up{job="lucky-bot"})', instant=True), mappings=UP_MAP, th=thresholds((RED, 0), (GREEN, 1)), w=3)
     b.stat("Discord conectado", prom("max(lucky_bot_gateway_connected)", instant=True), mappings=UP_MAP, th=thresholds((RED, 0), (GREEN, 1)), w=3)
-    b.stat("Backend", prom('max(up{job="lucky-backend"})', instant=True), mappings=UP_MAP, th=thresholds((RED, 0), (GREEN, 1)), w=3)
+    b.stat("Painel web (servidor)", prom('max(up{job="lucky-backend"})', instant=True), mappings=UP_MAP, th=thresholds((RED, 0), (GREEN, 1)), w=3)
     b.stat("Render (cards)", prom('max(up{job="lucky-render"})', instant=True), mappings=UP_MAP, th=thresholds((RED, 0), (GREEN, 1)), w=3,
            desc="Sidecar que desenha o card do recap semanal.")
     b.stat("Alertas disparando", prom(FIRING, instant=True), th=thresholds((GREEN, 0), (RED, 1)), w=4,
@@ -744,7 +744,7 @@ def produto():
 
     b.row("Sessões de música (desde a 2.102.0)")
     b.stat("Sessões tocando agora", prom("max(lucky_bot_active_listener_sessions) or vector(0)", instant=True), w=6, decimals=0,
-           desc="Calls com o Lucky tocando para alguém neste momento, em todos os servidores (inclui os do Luk). "
+           desc="Calls com uma música tocando ou pausada e pelo menos uma pessoa (não bot) na call, neste momento, em todos os servidores (inclui os do Luk). "
                 "É o número que o deploy espera zerar antes de reiniciar o bot.")
     b.add("table", "Por que as sessões de música acabaram", [loki(
         'sum by (motivo) (count_over_time({container_name="lucky-bot"} |= `"msg":"Session ended"` '
@@ -759,12 +759,14 @@ def produto():
         desc="Só servidores externos. Cada vez que o Lucky saiu de uma call, por quê. Parar de propósito (/stop, /leave, todo mundo "
              "saiu) é uso normal. Fique de olho em 'travou e não voltou', 'caiu num restart', 'não conseguiu conectar' e "
              "'o autoplay não achou mais músicas': são falhas nossas que fazem o servidor desistir.")
-    b.add("timeseries", "Depois de um restart: as músicas voltaram?", [prom(
-        "sum by (outcome) (increase(lucky_bot_session_restore_total[1d]))", "{{outcome}}")],
-        w=9, h=9, custom=BARS, options=TS_OPTS, decimals=0, no_value="nenhum restart no período",
-        overrides=[{"matcher": {"id": "byName", "options": "restored"}, "properties": [{"id": "displayName", "value": "Voltou a tocar"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]}, {"matcher": {"id": "byName", "options": "late_restored"}, "properties": [{"id": "displayName", "value": "Voltou a tocar, com atraso"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]}, {"matcher": {"id": "byName", "options": "empty"}, "properties": [{"id": "displayName", "value": "Não tinha nada tocando"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "gray"}}]}, {"matcher": {"id": "byName", "options": "late_empty"}, "properties": [{"id": "displayName", "value": "Não tinha nada tocando (tarde)"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "gray"}}]}, {"matcher": {"id": "byName", "options": "failed"}, "properties": [{"id": "displayName", "value": "Tentou e falhou"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}, {"matcher": {"id": "byName", "options": "late_failed"}, "properties": [{"id": "displayName", "value": "Tentou e falhou (tarde)"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}],
-        desc="Quando o bot reinicia (deploy ou queda), ele tenta voltar a tocar em cada call que estava tocando. Verde = voltou; "
-             "vermelho = tentou e falhou; cinza = não havia nada tocando. Vermelho é o que o ouvinte sente como 'o bot parou'.")
+    b.add("timeseries", "Ao entrar na call: a fila salva voltou?", [prom(
+        "sum by (outcome) (increase(lucky_bot_session_restore_total[$__interval]))", "{{outcome}}")],
+        w=9, h=9, custom=BARS, options=TS_OPTS, decimals=0, no_value="nenhuma conexão no período",
+        overrides=[{"matcher": {"id": "byName", "options": "restored"}, "properties": [{"id": "displayName", "value": "Retomou a fila salva"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]}, {"matcher": {"id": "byName", "options": "late_restored"}, "properties": [{"id": "displayName", "value": "Retomou a fila salva, com atraso"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]}, {"matcher": {"id": "byName", "options": "empty"}, "properties": [{"id": "displayName", "value": "Nada foi retomado"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "gray"}}]}, {"matcher": {"id": "byName", "options": "late_empty"}, "properties": [{"id": "displayName", "value": "Nada foi retomado (tarde)"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "gray"}}]}, {"matcher": {"id": "byName", "options": "failed"}, "properties": [{"id": "displayName", "value": "Tentou e falhou"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}, {"matcher": {"id": "byName", "options": "late_failed"}, "properties": [{"id": "displayName", "value": "Tentou e falhou (tarde)"}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}],
+        desc="Toda vez que o Lucky conecta numa call (um /play novo ou a volta depois de um restart), ele procura uma fila salva "
+             "daquele servidor para retomar. Verde = retomou a fila salva (é o que segura a música depois de um deploy); vermelho = "
+             "tentou e falhou; cinza = nada foi retomado, o que inclui o /play normal sem fila salva e erros que o bot tratou sozinho. "
+             "Vermelho é o que o ouvinte sente como 'o bot parou'.")
 
     b.row("Comandos (filtros Guilda e Comando)")
     b.add("timeseries", "Comandos por dia", [sql(
@@ -884,7 +886,7 @@ def sistema():
     b = Board("lucky-sistema", "Lucky: sistema",
               "Saúde técnica: serviços no ar, latência, memória, CPU e disco.", "now-24h", ("sistema",))
     for title, expr in [("Bot", 'max(up{job="lucky-bot"})'), ("Discord conectado", "max(lucky_bot_gateway_connected)"),
-                        ("Backend", 'max(up{job="lucky-backend"})'), ("Render (cards)", 'max(up{job="lucky-render"})')]:
+                        ("Painel web (servidor)", 'max(up{job="lucky-backend"})'), ("Render (cards)", 'max(up{job="lucky-render"})')]:
         b.stat(title, prom(expr, instant=True), mappings=UP_MAP, th=thresholds((RED, 0), (GREEN, 1)), w=4)
     b.stat("Ligado há", prom('min(time() - container_start_time_seconds{name="lucky-bot"})', instant=True), unit="s", w=4,
            th=thresholds(("text", 0)),

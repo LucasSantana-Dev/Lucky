@@ -586,7 +586,7 @@
         {
             "type": "stat",
             "title": "Sessões tocando agora",
-            "description": "Calls com o Lucky tocando para alguém neste momento, em todos os servidores (inclui os do Luk). É o número que o deploy espera zerar antes de reiniciar o bot.",
+            "description": "Calls com uma música tocando ou pausada e pelo menos uma pessoa (não bot) na call, neste momento, em todos os servidores (inclui os do Luk). É o número que o deploy espera zerar antes de reiniciar o bot.",
             "gridPos": {
                 "x": 0,
                 "y": 45,
@@ -751,8 +751,8 @@
         },
         {
             "type": "timeseries",
-            "title": "Depois de um restart: as músicas voltaram?",
-            "description": "Quando o bot reinicia (deploy ou queda), ele tenta voltar a tocar em cada call que estava tocando. Verde = voltou; vermelho = tentou e falhou; cinza = não havia nada tocando. Vermelho é o que o ouvinte sente como 'o bot parou'.",
+            "title": "Ao entrar na call: a fila salva voltou?",
+            "description": "Toda vez que o Lucky conecta numa call (um /play novo ou a volta depois de um restart), ele procura uma fila salva daquele servidor para retomar. Verde = retomou a fila salva (é o que segura a música depois de um deploy); vermelho = tentou e falhou; cinza = nada foi retomado, o que inclui o /play normal sem fila salva e erros que o bot tratou sozinho. Vermelho é o que o ouvinte sente como 'o bot parou'.",
             "gridPos": {
                 "x": 15,
                 "y": 45,
@@ -769,7 +769,7 @@
                         "type": "prometheus",
                         "uid": "${ds_prometheus}"
                     },
-                    "expr": "sum by (outcome) (increase(lucky_bot_session_restore_total[1d]))",
+                    "expr": "sum by (outcome) (increase(lucky_bot_session_restore_total[$__interval]))",
                     "legendFormat": "{{outcome}}",
                     "instant": false,
                     "range": true,
@@ -778,7 +778,7 @@
             ],
             "fieldConfig": {
                 "defaults": {
-                    "noValue": "nenhum restart no período",
+                    "noValue": "nenhuma conexão no período",
                     "decimals": 0,
                     "custom": {
                         "drawStyle": "bars",
@@ -799,7 +799,7 @@
                         "properties": [
                             {
                                 "id": "displayName",
-                                "value": "Voltou a tocar"
+                                "value": "Retomou a fila salva"
                             },
                             {
                                 "id": "color",
@@ -818,7 +818,7 @@
                         "properties": [
                             {
                                 "id": "displayName",
-                                "value": "Voltou a tocar, com atraso"
+                                "value": "Retomou a fila salva, com atraso"
                             },
                             {
                                 "id": "color",
@@ -837,7 +837,7 @@
                         "properties": [
                             {
                                 "id": "displayName",
-                                "value": "Não tinha nada tocando"
+                                "value": "Nada foi retomado"
                             },
                             {
                                 "id": "color",
@@ -856,7 +856,7 @@
                         "properties": [
                             {
                                 "id": "displayName",
-                                "value": "Não tinha nada tocando (tarde)"
+                                "value": "Nada foi retomado (tarde)"
                             },
                             {
                                 "id": "color",
@@ -1098,7 +1098,7 @@
                     },
                     "options": {
                         "mode": "markdown",
-                        "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: do momento em que o Lucky entra na call até sair. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
+                        "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: o Lucky numa call com uma música tocando ou pausada e pelo menos uma pessoa ouvindo. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
                     },
                     "id": 21
                 }
