@@ -83,7 +83,7 @@
         {
             "type": "stat",
             "title": "Bot",
-            "description": "",
+            "description": "Verde (OK) = o bot está ligado. Vermelho (FORA) = o bot caiu e ninguém consegue tocar música.",
             "gridPos": {
                 "x": 0,
                 "y": 0,
@@ -158,7 +158,7 @@
         {
             "type": "stat",
             "title": "Discord conectado",
-            "description": "",
+            "description": "Verde = o bot está conectado ao Discord e recebe comandos. Vermelho com o Bot verde = ligado, mas surdo.",
             "gridPos": {
                 "x": 4,
                 "y": 0,
@@ -232,8 +232,8 @@
         },
         {
             "type": "stat",
-            "title": "Backend",
-            "description": "",
+            "title": "Painel web (servidor)",
+            "description": "O servidor do painel web e do site está respondendo. Vermelho = ele caiu; o bot no Discord segue tocando. Verde não garante que o login funciona: se alguém não consegue entrar, veja 'Erros do painel web (5xx)' no dashboard de erros.",
             "gridPos": {
                 "x": 8,
                 "y": 0,
@@ -308,7 +308,7 @@
         {
             "type": "stat",
             "title": "Render (cards)",
-            "description": "",
+            "description": "Serviço que desenha as imagens dos cards (recap, retrato). Vermelho = os cards saem só em texto.",
             "gridPos": {
                 "x": 12,
                 "y": 0,
@@ -440,7 +440,7 @@
         {
             "type": "stat",
             "title": "Disco livre (pior partição)",
-            "description": "",
+            "description": "Espaço livre no disco mais cheio da máquina. Verde acima de 20%; laranja entre 10% e 20% (hora de limpar); vermelho abaixo de 10%. Sem espaço, serviços param. Uma limpeza automática roda todo dia às 04:30.",
             "gridPos": {
                 "x": 20,
                 "y": 0,
@@ -518,7 +518,7 @@
         },
         {
             "type": "timeseries",
-            "title": "Tempo de resposta dos comandos (p50 e p95)",
+            "title": "Tempo de resposta dos comandos (mediana e casos lentos)",
             "description": "Do comando até a resposta, por dia. Poucas amostras por dia deixam a linha instável.",
             "gridPos": {
                 "x": 0,
@@ -571,7 +571,7 @@
         {
             "type": "table",
             "title": "/play e outros comandos: tempo de resposta",
-            "description": "",
+            "description": "Tempo de cada comando, do clique à resposta: mediana e casos lentos (p95).",
             "gridPos": {
                 "x": 12,
                 "y": 5,
@@ -639,8 +639,8 @@
         },
         {
             "type": "timeseries",
-            "title": "Backend: tempo de resposta (p50, p95, p99)",
-            "description": "",
+            "title": "Painel web: tempo de resposta (mediana, p95, p99)",
+            "description": "Quanto o painel web demora para responder. Acima de 1 s o painel parece travado.",
             "gridPos": {
                 "x": 0,
                 "y": 13,
@@ -713,8 +713,8 @@
         },
         {
             "type": "timeseries",
-            "title": "Backend: requisições por rota",
-            "description": "",
+            "title": "Painel web: pedidos por rota",
+            "description": "Pedidos por segundo em cada endereço do painel web.",
             "gridPos": {
                 "x": 12,
                 "y": 13,
@@ -765,7 +765,7 @@
         },
         {
             "type": "timeseries",
-            "title": "/play por etapa (p50 e p95)",
+            "title": "/play por etapa (mediana e casos lentos)",
             "description": "Onde o /play gasta tempo: yt-dlp por URL, yt-dlp por busca, SoundCloud (cada tentativa) e o total da ponte. Etapas que falham também contam.",
             "gridPos": {
                 "x": 0,
@@ -968,7 +968,7 @@
         },
         {
             "type": "timeseries",
-            "title": "Node.js: atraso do event loop (p99)",
+            "title": "Node.js: atraso do bot para responder (event loop, p99)",
             "description": "Acima de 100 ms o bot começa a responder devagar.",
             "gridPos": {
                 "x": 0,
@@ -1020,8 +1020,8 @@
         },
         {
             "type": "timeseries",
-            "title": "Node.js: heap usado",
-            "description": "",
+            "title": "Node.js: memória do bot e do painel (heap)",
+            "description": "Memória usada pelo código do bot e do painel. Subindo sem parar = vazamento de memória.",
             "gridPos": {
                 "x": 8,
                 "y": 38,
@@ -1073,7 +1073,7 @@
         {
             "type": "timeseries",
             "title": "Memória do host",
-            "description": "",
+            "description": "Quanto da memória da máquina física está em uso. Acima de 90% tudo fica lento e serviços podem cair.",
             "gridPos": {
                 "x": 16,
                 "y": 38,
@@ -1332,6 +1332,35 @@
                 }
             },
             "id": 23
+        },
+        {
+            "type": "row",
+            "title": "Glossário: o que cada termo quer dizer",
+            "collapsed": true,
+            "gridPos": {
+                "x": 0,
+                "y": 62,
+                "w": 24,
+                "h": 1
+            },
+            "panels": [
+                {
+                    "type": "text",
+                    "title": "Glossário",
+                    "gridPos": {
+                        "x": 0,
+                        "y": 63,
+                        "w": 24,
+                        "h": 16
+                    },
+                    "options": {
+                        "mode": "markdown",
+                        "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: o Lucky numa call com uma música tocando ou pausada e pelo menos uma pessoa ouvindo. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
+                    },
+                    "id": 25
+                }
+            ],
+            "id": 24
         }
     ]
 }
