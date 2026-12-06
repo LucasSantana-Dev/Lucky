@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.104.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.103.0...v2.104.0) (2026-12-06)
+
+
+### Features
+
+* **bot:** one-time DM to the top requester of a quiet guild ([#3593](https://github.com/LucasSantana-Dev/Lucky/issues/3593)) ([f948b88](https://github.com/LucasSantana-Dev/Lucky/commit/f948b88cf63e7bcb3332ea4621b90167cf8bac06))
+
 ## [2.103.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.102.0...v2.103.0) (2026-12-06)
 
 
