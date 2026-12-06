@@ -3,9 +3,15 @@ import { useEffect } from 'react'
 interface PageMetadataOptions {
     title: string
     description?: string
+    /** Absolute canonical URL; replaces the one the served HTML shipped with. */
+    canonical?: string
 }
 
-export function usePageMetadata({ title, description }: PageMetadataOptions) {
+export function usePageMetadata({
+    title,
+    description,
+    canonical,
+}: PageMetadataOptions) {
     useEffect(() => {
         document.title = title
 
@@ -18,5 +24,15 @@ export function usePageMetadata({ title, description }: PageMetadataOptions) {
             }
             metaDescription.setAttribute('content', description)
         }
-    }, [title, description])
+
+        if (canonical) {
+            let link = document.querySelector('link[rel="canonical"]')
+            if (!link) {
+                link = document.createElement('link')
+                link.setAttribute('rel', 'canonical')
+                document.head.appendChild(link)
+            }
+            link.setAttribute('href', canonical)
+        }
+    }, [title, description, canonical])
 }

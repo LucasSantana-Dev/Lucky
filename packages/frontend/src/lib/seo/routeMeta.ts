@@ -33,7 +33,7 @@ export interface RouteMeta {
  * `guardedRoute('automation', …)`) and redirects logged-out visitors to `/`, so it is
  * intentionally NOT prerendered despite issue #1131 listing it.
  */
-export const PUBLIC_ROUTES: RouteMeta[] = [
+const CORE_ROUTES: RouteMeta[] = [
     {
         path: '/',
         title: 'Lucky — Free Discord music bot with autoplay & dashboard',
@@ -86,6 +86,67 @@ export const PUBLIC_ROUTES: RouteMeta[] = [
         sitemap: false,
     },
 ]
+
+/**
+ * Docs pages (`/docs/<slug>`), one indexable URL each. Slugs and titles must
+ * match `PAGES` in `src/data/docsContent.tsx` (checked by routeMeta.test.ts);
+ * this list stays free of React so the build-time prerender can import it.
+ * `overview` is what `/docs` renders, so its canonical is `/docs`.
+ */
+export const DOCS_PAGES_META: Array<{
+    slug: string
+    title: string
+    description: string
+}> = [
+    { slug: 'overview', title: 'Overview', description: 'What Lucky is: a free Discord music bot with autoplay that learns your server\'s taste, plus a web dashboard.' },
+    { slug: 'quickstart', title: 'Quick start', description: 'Add Lucky to your Discord server and play your first song in under a minute.' },
+    { slug: 'architecture', title: 'Architecture', description: 'How the Lucky Discord bot, API, dashboard, database and cache fit together.' },
+    { slug: 'self-host', title: 'Self-host setup', description: 'Run your own Lucky instance with Docker Compose: requirements, Discord app setup and first boot.' },
+    { slug: 'configuration', title: 'Configuration', description: 'Configure a self-hosted Lucky instance: services, ports, feature flags and defaults.' },
+    { slug: 'updating', title: 'Updating & deploys', description: 'Update a self-hosted Lucky instance and roll deploys out safely.' },
+    { slug: 'backups', title: 'Backups', description: 'Back up and restore the Lucky database and settings.' },
+    { slug: 'troubleshooting', title: 'Troubleshooting', description: 'Fix common Lucky problems: no sound, bot not joining the voice channel, commands missing.' },
+    { slug: 'music', title: 'Music & autoplay', description: 'Play music from YouTube, Spotify and SoundCloud in Discord, control the queue, and let autoplay keep the call going.' },
+    { slug: 'moderation', title: 'Moderation', description: 'Moderation commands and auto-moderation in Lucky for Discord servers.' },
+    { slug: 'engagement', title: 'Reaction roles & levels', description: 'Set up reaction roles and XP levels for your Discord server with Lucky.' },
+    { slug: 'dashboard', title: 'Web dashboard', description: 'Control music and server settings from the Lucky web dashboard, from any browser.' },
+    { slug: 'commands', title: 'Command list', description: 'Every Lucky slash command for Discord, with what it does and its options.' },
+    { slug: 'permissions', title: 'Permissions', description: 'The Discord permissions Lucky needs and how dashboard access is granted.' },
+    { slug: 'env', title: 'Environment variables', description: 'Environment variables for a self-hosted Lucky instance.' },
+    { slug: 'integrations', title: 'Integrations', description: 'Connect Lucky to Spotify, Last.fm and Twitch.' },
+    { slug: 'faq', title: 'FAQ', description: 'Answers to common questions about Lucky, the free Discord music bot.' },
+]
+
+const DOCS_META_BY_SLUG = new Map(DOCS_PAGES_META.map((d) => [d.slug, d]))
+
+export function docsPath(slug: string): string {
+    return slug === 'overview' ? '/docs' : `/docs/${slug}`
+}
+
+export function docsCanonicalUrl(slug: string): string {
+    return SITE_ORIGIN + docsPath(slug)
+}
+
+/** Title and description of a docs page; unknown slugs read as a generic page. */
+export function docsMetaFor(slug: string): { title: string; description: string } {
+    const d = DOCS_META_BY_SLUG.get(slug)
+    if (!d) {
+        return {
+            title: 'Documentation — Lucky',
+            description: 'Documentation for Lucky, the free Discord music bot.',
+        }
+    }
+    return { title: `${d.title} — Lucky docs`, description: d.description }
+}
+
+/** Prerendered `/docs/<slug>` routes; `/docs/overview` is an alias of `/docs`. */
+export const DOCS_ROUTES: RouteMeta[] = DOCS_PAGES_META.map((d) => ({
+    path: `/docs/${d.slug}`,
+    ...docsMetaFor(d.slug),
+    ...(d.slug === 'overview' ? { canonical: '/docs', sitemap: false } : {}),
+}))
+
+export const PUBLIC_ROUTES: RouteMeta[] = [...CORE_ROUTES, ...DOCS_ROUTES]
 
 /** Path → metadata lookup for the runtime hook. */
 export const ROUTE_META_BY_PATH: Record<string, RouteMeta> = Object.fromEntries(

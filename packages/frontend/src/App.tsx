@@ -419,6 +419,7 @@ function PublicRoutes() {
             <Route path='/privacy-policy' element={<PrivacyPolicyPage />} />
             <Route path='/privacy' element={<PrivacyPolicyPage />} />
             <Route path='/docs' element={<DocsPage />} />
+            <Route path='/docs/:slug' element={<DocsPage />} />
             <Route path='/changelog' element={<ChangelogPage />} />
             <Route path='/support' element={<SupportPage />} />
             <Route path='/add' element={<AddLandingPage />} />
