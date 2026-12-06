@@ -4,7 +4,9 @@ import { recordActivationEvent } from '@lucky/shared/services'
 import { getInternalGuildIds } from './musicManagement/internalGuilds'
 import { lastSessionEndReason } from './musicManagement/sessionEndReason'
 
-type LeaveGuild = Pick<Guild, 'id' | 'name' | 'joinedTimestamp'>
+type LeaveGuild = Pick<Guild, 'id' | 'name'> & {
+    joinedTimestamp: number | null
+}
 
 export type GuildLeaveContext = {
     /** Hours between the bot joining and leaving, null when unknown. */
