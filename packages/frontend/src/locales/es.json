@@ -218,13 +218,13 @@
     "landing": {
         "meta": {
             "title": "Lucky: bot de música gratis para Discord con autoplay y resumen semanal",
-            "description": "Lucky aprende el gusto de tu servidor y mantiene la música sonando con autoplay, sin necesidad de DJ. Gratis para usar."
+            "description": "Lucky aprende el gusto de tu servidor y mantiene la música sonando con autoplay, sin necesidad de DJ. De uso gratuito."
         },
         "hero": {
             "eyebrow": "Bot de música gratis para Discord",
             "headlineLine1": "Aprende el gusto de tu servidor.",
             "headlineLine2": "Mantiene la música sonando.",
-            "subtitle": "Sin necesidad de DJ. Busca por nombre o pega un enlace de Spotify y el autoplay sigue desde ahí. Gratis para usar.",
+            "subtitle": "Sin necesidad de DJ. Busca por nombre o pega un enlace de Spotify y el autoplay sigue desde ahí. De uso gratuito.",
             "ctaPrimary": "Añadir a Discord",
             "ctaDashboard": "Abrir el panel",
             "dashboardHint": "¿Ya tienes a Lucky en tu servidor? Entra con Discord para controlar la música, vincular Last.fm y ver tu semana desde el navegador."

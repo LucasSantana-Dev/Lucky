@@ -85,7 +85,7 @@ export const PAGES: DocsPage[] = [
             <>
                 <p>
                     Lucky is an open-source Discord bot. Music, moderation,
-                    automation, and a web dashboard, free to use.
+                    automation, and a web dashboard, all free to use.
                 </p>
                 <h2 id='what-is-lucky'>What is Lucky</h2>
                 <p>

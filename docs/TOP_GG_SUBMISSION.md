@@ -118,7 +118,7 @@ A Lucky mantém a call tocando com um autoplay que aprende com o que o seu servi
 - 🖥️ Painel web com controles de música e configurações do servidor
 
 **Grátis de verdade**
-Tudo é grátis. Sem plano premium, sem paywall em volume, filtros ou playlists.
+Tudo é grátis para usar: volume, filtros e playlists incluídos.
 
 **Poucas permissões**
 A Lucky nunca pede Administrador. O convite usa uma lista curta e escolhida de permissões.

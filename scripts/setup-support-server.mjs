@@ -402,7 +402,11 @@ async function main() {
         )
         const already = items
             .map((m) => m.message ?? m)
-            .find((m) => m.embeds?.some((e) => e.title === embed.title))
+            .find(
+                (m) =>
+                    m.author?.id === me.id &&
+                    m.embeds?.some((e) => e.title === embed.title),
+            )
         if (already) {
             // Copy changes reach the live pin: edit it in place when the text
             // drifted, so a re-run does not leave old wording pinned.
@@ -415,7 +419,9 @@ async function main() {
                 'PATCH',
                 `/channels/${channel.id}/messages/${already.id}`,
                 {
-                    embeds: [{ ...current, description }],
+                    embeds: already.embeds.map((e) =>
+                        e === current ? { ...e, description } : e,
+                    ),
                 },
             )
             console.log(`    ~ ${channelName} pinned text updated`)
