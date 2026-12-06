@@ -164,6 +164,15 @@ timeout, 3 MB cap). Used by the bot (weekly recap, monthly and yearly cards,
 server playlist cover) and the backend (portrait). Payload schema:
 `packages/render/schema/recap.schema.json`.
 
+## Admin panel endpoints
+
+`/api/admin/*` (`routes/admin.ts`, `services/adminMetrics/`) serves read-only
+metrics built from Postgres (overview, servers, server detail, commands,
+acquisition, system) next to the live operations view. Access has three tiers
+resolved from Discord roles in the support server (developer, maintainer,
+support); only developers can write. Definitions and the access table are in
+[admin-metrics.md](../admin-metrics.md).
+
 ## Frontend
 
 - Vite, React 19, react-router 7, TanStack Query 5, zustand 5, axios,
