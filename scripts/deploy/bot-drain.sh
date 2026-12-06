@@ -124,7 +124,8 @@ bot_force_restart_requested() {
 }
 
 bot_drain_clear() {
-    rm -f "$BOT_DEFERRED_SINCE_FILE" "$BOT_BOUNDARY_SIGNALED_FILE" 2>/dev/null || true
+    rm -f "$BOT_DEFERRED_SINCE_FILE" "$BOT_BOUNDARY_SIGNALED_FILE" \
+        "$BOT_SWAP_PROTECTED_SINCE_FILE" 2>/dev/null || true
 }
 
 # Sets BOT_DRAIN_DECISION to "recreate" or "defer" and logs why.
@@ -139,9 +140,18 @@ bot_drain_decide() {
     local mode="${1:-}" now since
     BOT_DRAIN_LISTENERS=""
     BOT_DRAIN_DECISION=recreate
+    BOT_DRAIN_SWAP=false
+    BOT_DRAIN_WAITING="session(s) listening"
+    BOT_DRAIN_CAP_MINUTES=$(( BOT_DRAIN_TIMEOUT_SECONDS / 60 ))
     if bot_force_restart_requested; then
         log "Bot drain: DEPLOY_FORCE_BOT_RESTART set; recreating without waiting"
         BOT_DRAIN_DECISION=recreate
+        return 0
+    fi
+    # A bot that hands over to a standby waits by the swap priority rule
+    # instead of for empty rooms. A schema change still swaps right away.
+    if [[ "$mode" != "schema_changed" ]] && bot_handover_supported \
+        && bot_swap_decide "$mode"; then
         return 0
     fi
     if ! BOT_DRAIN_LISTENERS=$(bot_active_listeners); then
@@ -209,12 +219,277 @@ bot_drain_wait_healthy() {
     return 1
 }
 
+# Standby handover (2026-12-06). A bot that exposes
+# lucky_bot_handover_supported is not recreated in place: a second replica
+# boots next to it on the new image as a standby (logged in, player loaded,
+# nothing registered), the old one is stopped (SIGTERM: it saves the sessions,
+# closes the gateway and releases its Redis lease last), and the standby is
+# asked to take over (SIGWINCH) and restores the sessions. Listeners hear a
+# voice join instead of a whole boot. The new container is then renamed to
+# lucky-bot, the name every check and dashboard uses.
+#
+# Knobs (environment):
+#   BOT_HANDOVER_ENABLED=false       always recreate in place
+#   BOT_HANDOVER_READY_SECONDS       how long the standby gets to be healthy and waiting (150s)
+#   BOT_HANDOVER_TAKEOVER_SECONDS    how long it gets to take over once asked (40s)
+#   BOT_HANDOVER_POLL_SECONDS        poll interval (2s)
+#   BOT_GAUGE_CMD                    test seam: "<cmd> <container> <gauge>" prints the value
+BOT_HANDOVER_READY_SECONDS="${BOT_HANDOVER_READY_SECONDS:-150}"
+BOT_HANDOVER_TAKEOVER_SECONDS="${BOT_HANDOVER_TAKEOVER_SECONDS:-40}"
+BOT_HANDOVER_POLL_SECONDS="${BOT_HANDOVER_POLL_SECONDS:-2}"
+
+# Swap priority (2026-12-06, Luk's rule; bot swapPlan.ts). With a bot that
+# hands over, the drain no longer waits for empty rooms nor holds sessions
+# (SIGUSR2): it reads two gauges of the running bot.
+#   lucky_bot_swap_blocking_sessions: external servers in their first
+#     session with someone in the call. The swap waits for them to end, up
+#     to BOT_SWAP_BLOCKING_WAIT_SECONDS (45 min) from the first deferral.
+#   lucky_bot_swap_protected_mid_track_sessions: servers in their 2nd or 3rd
+#     session (or back after 30 days) on a requested track, more than a
+#     minute from its end. The standby boots first, then the old bot is
+#     stopped once none is mid-track, up to BOT_SWAP_PROTECTED_WAIT_SECONDS
+#     (30 min).
+# Everything else is swapped right away. DEPLOY_FORCE_BOT_RESTART (the
+# deploy workflow's force_bot_restart, used for hotfixes) skips both waits.
+# A bot that cannot read its sessions (-1) falls back to the listener wait.
+#   BOT_SWAP_POLL_SECONDS            watcher poll while waiting by this rule (15s)
+#   BOT_SWAP_GATE_POLL_SECONDS       poll while the standby waits for a track end (5s)
+BOT_SWAP_BLOCKING_WAIT_SECONDS="${BOT_SWAP_BLOCKING_WAIT_SECONDS:-2700}"
+BOT_SWAP_PROTECTED_WAIT_SECONDS="${BOT_SWAP_PROTECTED_WAIT_SECONDS:-1800}"
+BOT_SWAP_POLL_SECONDS="${BOT_SWAP_POLL_SECONDS:-15}"
+BOT_SWAP_GATE_POLL_SECONDS="${BOT_SWAP_GATE_POLL_SECONDS:-5}"
+BOT_SWAP_PROTECTED_SINCE_FILE="${BOT_SWAP_PROTECTED_SINCE_FILE:-${DEPLOY_DIR:-/repo}/.deploy-bot-protected-since}"
+
+# Prints one gauge of a bot container's /metrics; fails when unreadable.
+bot_gauge() {
+    local container="$1" gauge="$2" out
+    if [[ -n "${BOT_GAUGE_CMD:-}" ]]; then
+        out=$($BOT_GAUGE_CMD "$container" "$gauge" 2>/dev/null) || return 1
+    else
+        out=$(docker exec "$container" node -e '
+            const name = process.argv[1]
+            const port = process.env.METRICS_PORT || 9091
+            fetch(`http://127.0.0.1:${port}/metrics`, { signal: AbortSignal.timeout(5000) })
+                .then((r) => r.text())
+                .then((t) => {
+                    const line = t.split("\n").find((l) => l === name || l.startsWith(name + " ") || l.startsWith(name + "{"))
+                    if (!line) process.exit(3)
+                    console.log(line.trim().split(/\s+/).pop())
+                })
+                .catch(() => process.exit(2))
+        ' "$gauge" 2>/dev/null) || return 1
+    fi
+    [[ "$out" =~ ^-?[0-9]+$ ]] || return 1
+    printf '%s\n' "$out"
+}
+
+# True when the running bot can hand over to a standby.
+bot_handover_supported() {
+    [[ "${BOT_HANDOVER_ENABLED:-true}" =~ ^(0|false|no)$ ]] && return 1
+    [[ "$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_handover_supported)" == "1" ]]
+}
+
+# Gives the single running bot replica the canonical name. Compose names a
+# recreated bot lucky-bot-N (the service has no container_name, so a standby
+# can run next to it); health checks, alerts and dashboards use lucky-bot.
+# Leaves things alone while two replicas run (a handover in progress).
+bot_settle_name() {
+    local ids id name
+    ids=$(docker_compose ps -q bot 2>/dev/null) || return 0
+    [[ -n "$ids" ]] || return 0
+    [[ "$(printf '%s\n' "$ids" | grep -c .)" == "1" ]] || return 0
+    id=$(printf '%s\n' "$ids" | head -1)
+    name=$(docker inspect "$id" --format '{{.Name}}' 2>/dev/null) || return 0
+    name="${name#/}"
+    [[ "$name" == "$BOT_DRAIN_CONTAINER" ]] && return 0
+    # A stopped container left with the canonical name blocks the rename.
+    if docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.State.Running}}' 2>/dev/null | grep -qx false; then
+        docker rm "$BOT_DRAIN_CONTAINER" >/dev/null 2>&1 || true
+    fi
+    if docker rename "$id" "$BOT_DRAIN_CONTAINER" >/dev/null 2>&1; then
+        log "Bot container ${name} renamed to ${BOT_DRAIN_CONTAINER}"
+    else
+        log "WARN: could not rename bot container ${name} to ${BOT_DRAIN_CONTAINER}; checks by name will miss it"
+        notify 16753920 "Bot Rename Failed" "The bot runs as ${name}; rename it to ${BOT_DRAIN_CONTAINER} by hand"
+    fi
+}
+
+# The swap priority half of bot_drain_decide. Returns 1, deciding nothing,
+# when the bot cannot read its sessions; the caller then waits for listeners.
+bot_swap_decide() {
+    local mode="$1" blocking protected now since
+    blocking=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_swap_blocking_sessions) || return 1
+    protected=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_swap_protected_mid_track_sessions) || return 1
+    (( blocking >= 0 && protected >= 0 )) || return 1
+    BOT_DRAIN_SWAP=true
+    if (( blocking == 0 && protected == 0 )); then
+        log "Bot drain: no first or protected session mid-track; swapping"
+        BOT_DRAIN_DECISION=recreate
+        return 0
+    fi
+    if (( blocking == 0 )) && [[ "$mode" == "watch" ]]; then
+        # The handover boots the standby, then waits for the track end.
+        log "Bot drain: ${protected} protected session(s) mid-track; swapping at the end of the track"
+        BOT_DRAIN_DECISION=recreate
+        return 0
+    fi
+    if (( blocking == 0 )); then
+        # The deploy itself does not hold for a track: the watcher does.
+        BOT_DRAIN_LISTENERS="$protected"
+        BOT_DRAIN_WAITING="protected session(s) mid-track"
+        BOT_DRAIN_CAP_MINUTES=$(( BOT_SWAP_PROTECTED_WAIT_SECONDS / 60 ))
+    else
+        BOT_DRAIN_LISTENERS="$blocking"
+        BOT_DRAIN_WAITING="first session(s) in a call"
+        BOT_DRAIN_CAP_MINUTES=$(( BOT_SWAP_BLOCKING_WAIT_SECONDS / 60 ))
+    fi
+    now=$(date +%s)
+    since=$(cat "$BOT_DEFERRED_SINCE_FILE" 2>/dev/null || true)
+    if ! [[ "$since" =~ ^[0-9]+$ ]]; then
+        since="$now"
+        if ! printf '%s\n' "$since" >"$BOT_DEFERRED_SINCE_FILE" 2>/dev/null; then
+            log "WARN: could not record bot deferral start to $BOT_DEFERRED_SINCE_FILE; swapping instead"
+            BOT_DRAIN_DECISION=recreate
+            return 0
+        fi
+    fi
+    if (( blocking > 0 && now - since >= BOT_SWAP_BLOCKING_WAIT_SECONDS )); then
+        log "Bot drain: ${blocking} first session(s) in a call, but waited $(( (now - since) / 60 )) min (cap ${BOT_DRAIN_CAP_MINUTES} min); swapping"
+        BOT_DRAIN_DECISION=recreate
+        return 0
+    fi
+    log "Bot drain: ${BOT_DRAIN_LISTENERS} ${BOT_DRAIN_WAITING}; deferring the swap"
+    BOT_DRAIN_DECISION=defer
+    return 0
+}
+
+# Holds a ready standby until no protected session of the old bot is far
+# from its track end. Returns 1 when the standby stopped meanwhile. A count
+# the old bot cannot give (unreadable, -1) is waited on like a protected
+# track, up to the same cap; a stopped old bot has nothing to protect.
+bot_handover_wait_protected() {
+    local id="$1" n now since
+    bot_force_restart_requested && return 0
+    while :; do
+        [[ "$(docker inspect "$id" --format '{{.State.Running}}' 2>/dev/null)" == "false" ]] && return 1
+        if ! n=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_swap_protected_mid_track_sessions) || (( n < 0 )); then
+            bot_drain_running || return 0
+            n="an unknown number of"
+        elif (( n == 0 )); then
+            return 0
+        fi
+        now=$(date +%s)
+        since=$(cat "$BOT_SWAP_PROTECTED_SINCE_FILE" 2>/dev/null || true)
+        if ! [[ "$since" =~ ^[0-9]+$ ]]; then
+            since="$now"
+            printf '%s\n' "$since" >"$BOT_SWAP_PROTECTED_SINCE_FILE" 2>/dev/null || return 0
+            log "Bot handover: ${n} protected session(s) mid-track; swapping when the track is about to end (up to $(( BOT_SWAP_PROTECTED_WAIT_SECONDS / 60 )) min)"
+        fi
+        if (( now - since >= BOT_SWAP_PROTECTED_WAIT_SECONDS )); then
+            log "Bot handover: ${n} protected session(s) still mid-track after $(( (now - since) / 60 )) min; swapping"
+            return 0
+        fi
+        sleep "$BOT_SWAP_GATE_POLL_SECONDS"
+    done
+}
+
+bot_handover_wait_standby() {
+    local id="$1" deadline=$(( SECONDS + BOT_HANDOVER_READY_SECONDS )) health
+    while (( SECONDS < deadline )); do
+        health=$(docker inspect "$id" --format '{{.State.Health.Status}}' 2>/dev/null || true)
+        if [[ "$health" == "healthy" && "$(bot_gauge "$id" lucky_bot_standby)" == "1" ]]; then
+            return 0
+        fi
+        [[ "$(docker inspect "$id" --format '{{.State.Running}}' 2>/dev/null)" == "false" ]] && return 1
+        sleep "$BOT_HANDOVER_POLL_SECONDS"
+    done
+    return 1
+}
+
+bot_handover_wait_active() {
+    local id="$1" deadline=$(( SECONDS + BOT_HANDOVER_TAKEOVER_SECONDS ))
+    while (( SECONDS < deadline )); do
+        [[ "$(bot_gauge "$id" lucky_bot_standby)" == "0" ]] && return 0
+        sleep "$BOT_HANDOVER_POLL_SECONDS"
+    done
+    return 1
+}
+
+# Swaps the running bot for one on IMAGE_TAG through a standby.
+# Returns 0 when the new bot took over, 1 when it failed after the old bot
+# stopped (the old one was started again), 2 when nothing changed (the
+# caller recreates in place as before).
+bot_handover() {
+    local rc=0
+    bot_handover_run || rc=$?
+    # The protected wait belongs to this swap only, whatever its outcome.
+    rm -f "$BOT_SWAP_PROTECTED_SINCE_FILE" 2>/dev/null || true
+    return "$rc"
+}
+
+bot_handover_run() {
+    local old_id new_id
+    old_id=$(docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.Id}}' 2>/dev/null) || return 2
+    [[ -n "$old_id" ]] || return 2
+    if ! docker_compose up -d --no-deps --no-recreate --scale bot=2 bot; then
+        log "Bot handover: could not start a standby; recreating in place"
+        return 2
+    fi
+    new_id=$(docker_compose ps -q bot 2>/dev/null | grep -v "^${old_id}" | head -1)
+    if [[ -z "$new_id" ]]; then
+        log "Bot handover: no standby replica found; recreating in place"
+        return 2
+    fi
+    log "Bot handover: standby ${new_id:0:12} starting on ${IMAGE_TAG}"
+    if ! bot_handover_wait_standby "$new_id"; then
+        log "Bot handover: standby not ready after ${BOT_HANDOVER_READY_SECONDS}s; removing it and recreating in place"
+        docker rm -f "$new_id" >/dev/null 2>&1 || true
+        return 2
+    fi
+    if ! bot_handover_wait_protected "$new_id"; then
+        log "Bot handover: standby stopped while waiting for a track end; recreating in place"
+        docker rm -f "$new_id" >/dev/null 2>&1 || true
+        return 2
+    fi
+    log "Bot handover: standby ready; stopping the old bot"
+    docker stop -t 30 "$old_id" >/dev/null 2>&1 || true
+    if [[ "$(docker inspect "$old_id" --format '{{.State.Running}}' 2>/dev/null)" != "false" ]]; then
+        # Waking the standby now would make two active bots.
+        log "Bot handover ERROR: the old bot did not stop; removing the standby"
+        docker rm -f "$new_id" >/dev/null 2>&1 || true
+        notify 16711680 "Bot Handover Failed" "The old bot did not stop; the standby on ${IMAGE_TAG} was removed"
+        return 1
+    fi
+    docker kill -s WINCH "$new_id" >/dev/null 2>&1 || true
+    if bot_handover_wait_active "$new_id"; then
+        docker rm "$old_id" >/dev/null 2>&1 || true
+        bot_settle_name
+        log "Bot handover: new bot on ${IMAGE_TAG} took over"
+        return 0
+    fi
+    log "Bot handover ERROR: standby did not take over in ${BOT_HANDOVER_TAKEOVER_SECONDS}s; starting the old bot again"
+    docker rm -f "$new_id" >/dev/null 2>&1 || true
+    if docker start "$old_id" >/dev/null 2>&1; then
+        notify 16711680 "Bot Handover Failed" "The new bot on ${IMAGE_TAG} did not take over; the previous bot was started again"
+    else
+        notify 16711680 "Bot Handover Failed" "The new bot on ${IMAGE_TAG} did not take over and the previous bot could not be started"
+    fi
+    return 1
+}
+
 # Recreates the bot from the current IMAGE_TAG under the deploy lock. If the
 # new bot never turns healthy, puts the previous image back by its image ID
 # (re-tagged), since the tag may now point at the new image (e.g. latest).
 # Returns 2 when compose could not even start the recreate (nothing changed).
 bot_drain_recreate() {
-    local previous_id previous_ref rollback_tag="drain-rollback"
+    local previous_id previous_ref rollback_tag="drain-rollback" handover_rc
+    if bot_handover_supported; then
+        handover_rc=0
+        bot_handover || handover_rc=$?
+        # 0: swapped; 1: failed, old bot running again (the next deploy or
+        # watcher poll retries). 2: nothing changed, recreate in place.
+        [[ $handover_rc -ne 2 ]] && return "$handover_rc"
+    fi
     previous_id=$(docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.Image}}' 2>/dev/null || true)
     previous_ref=$(docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.Config.Image}}' 2>/dev/null || true)
     if ! docker_compose up -d --no-deps bot; then
@@ -223,6 +498,7 @@ bot_drain_recreate() {
         log "Bot drain ERROR: docker compose up for the bot failed"
         return 2
     fi
+    bot_settle_name
     if bot_drain_wait_healthy; then
         log "Bot drain: bot recreated on ${IMAGE_TAG} and healthy"
         return 0
@@ -230,7 +506,8 @@ bot_drain_recreate() {
     log "Bot drain ERROR: bot on ${IMAGE_TAG} not healthy after ${BOT_DRAIN_HEALTH_SECONDS}s"
     if [[ -n "$previous_id" && "$previous_ref" == *:* ]] \
         && docker tag "$previous_id" "${previous_ref%:*}:${rollback_tag}" \
-        && IMAGE_TAG="$rollback_tag" docker_compose up -d --no-deps bot; then
+        && IMAGE_TAG="$rollback_tag" docker_compose up -d --no-deps bot \
+        && bot_settle_name; then
         log "Bot drain: put the bot back on its previous image ${previous_id}"
         notify 16711680 "Bot Restart Failed" "Bot on ${IMAGE_TAG} was unhealthy; back on the previous image"
     else
@@ -251,7 +528,9 @@ bot_drain_watch() {
     while :; do
         # Once the bot holds sessions at song boundaries, the count can reach
         # 0 any second: poll fast so a held room is not left silent.
-        if bot_boundary_signaled; then
+        if [[ "${BOT_DRAIN_SWAP:-false}" == "true" ]]; then
+            sleep "$BOT_SWAP_POLL_SECONDS"
+        elif bot_boundary_signaled; then
             sleep "$BOT_DRAIN_BOUNDARY_POLL_SECONDS"
         else
             sleep "$BOT_DRAIN_POLL_SECONDS"
@@ -269,7 +548,7 @@ bot_drain_watch() {
         mkdir "$LOCK_DIR" 2>/dev/null || continue
         printf '%s\n' "$me" >"$LOCK_PID_FILE"
         if [[ -n "$BOT_DRAIN_LISTENERS" && "$BOT_DRAIN_LISTENERS" != "0" ]]; then
-            notify 16753920 "Bot Restart" "Restarting the bot with ${BOT_DRAIN_LISTENERS} session(s) listening: waited the full $(( BOT_DRAIN_TIMEOUT_SECONDS / 60 )) min"
+            notify 16753920 "Bot Restart" "Restarting the bot with ${BOT_DRAIN_LISTENERS} ${BOT_DRAIN_WAITING}: waited the full ${BOT_DRAIN_CAP_MINUTES} min"
         fi
         bot_drain_recreate
         if [[ $? -eq 2 ]]; then

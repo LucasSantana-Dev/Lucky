@@ -469,6 +469,12 @@ post_deploy_status() {
 # failure (no `exit`, so the caller can decide to roll back). A slow/absent bot
 # gateway after the timeout is a non-fatal WARN, matching prior behavior.
 run_health_checks() {
+    # A bot recreated by compose is named lucky-bot-N (the service has no
+    # container_name, so a deploy standby can run next to it); every check
+    # below looks for lucky-bot.
+    if declare -F bot_settle_name >/dev/null; then
+        bot_settle_name
+    fi
     # Test affordance (NOT for normal use): a one-shot sentinel forces a single
     # health-check failure so the auto-rollback path can be validated against a
     # real deploy. Lives in /tmp so the deploy's `git clean` can't remove it, and
@@ -1044,11 +1050,11 @@ if [[ "$_bot_drain_available" == "true" ]]; then
         if [[ "$BOT_DRAIN_DECISION" == "defer" ]]; then
             _bot_skip_recreate=true
             _bot_deferred=true
-            notify 16776960 "Bot Restart Deferred" "${BOT_DRAIN_LISTENERS} session(s) listening; the bot restarts when they finish (up to $(( BOT_DRAIN_TIMEOUT_SECONDS / 60 )) min)"
+            notify 16776960 "Bot Restart Deferred" "${BOT_DRAIN_LISTENERS} ${BOT_DRAIN_WAITING}; the bot restarts when they finish (up to ${BOT_DRAIN_CAP_MINUTES} min)"
         else
             bot_drain_clear
             if [[ -n "$BOT_DRAIN_LISTENERS" && "$BOT_DRAIN_LISTENERS" != "0" ]]; then
-                notify 16753920 "Bot Restart" "Restarting the bot with ${BOT_DRAIN_LISTENERS} session(s) listening"
+                notify 16753920 "Bot Restart" "Restarting the bot with ${BOT_DRAIN_LISTENERS} ${BOT_DRAIN_WAITING}"
             fi
         fi
     else
@@ -1058,16 +1064,42 @@ fi
 
 log "Rolling out services..."
 phase_start rollout
+# A running bot that supports it hands over to a standby on the new image
+# instead of being recreated in place (bot-drain.sh bot_handover): the
+# listeners hear a voice join instead of a whole boot.
+_bot_via_handover=false
+if [[ "$_bot_skip_recreate" != "true" && "$_bot_drain_available" == "true" ]] \
+    && [[ "$(docker inspect lucky-bot --format '{{.State.Health.Status}}' 2>/dev/null || true)" == "healthy" ]] \
+    && bot_handover_supported; then
+    _bot_via_handover=true
+fi
 _rollout_services=""
 for _svc in $_app_services; do
     if [[ "$_svc" == "bot" && "$_bot_skip_recreate" == "true" ]]; then
         log "Rollout: skipping bot container (bot unchanged)"
         continue
     fi
+    if [[ "$_svc" == "bot" && "$_bot_via_handover" == "true" ]]; then
+        continue
+    fi
     _rollout_services="${_rollout_services:+$_rollout_services }$_svc"
 done
 # shellcheck disable=SC2086  # intentional word splitting of the service list
 docker_compose up -d --remove-orphans --no-deps $_rollout_services postgres redis
+if [[ "$_bot_via_handover" == "true" ]]; then
+    phase_start bot_handover
+    _handover_rc=0
+    bot_handover || _handover_rc=$?
+    phase_end bot_handover
+    # 1: the standby failed and the old bot runs again on the old image. The
+    # deploy must not pass its health checks on that bot: recreate in place.
+    if [[ $_handover_rc -eq 1 ]]; then
+        log "Bot handover failed; recreating the bot in place"
+    fi
+    if [[ $_handover_rc -ne 0 ]]; then
+        docker_compose up -d --no-deps bot
+    fi
+fi
 phase_end rollout
 
 # po_token sidecar (ADR 2026-06-18, amendment 2026-11-20). Best-effort and

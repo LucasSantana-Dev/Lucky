@@ -44,6 +44,7 @@ function run(body, { listeners = ['0'], env = {}, since } = {}) {
             LOCK_DIR: `${d}/lock`,
             LOCK_PID_FILE: `${d}/lock/pid`,
             BOT_DRAIN_POLL_SECONDS: '0',
+            BOT_SWAP_PROTECTED_SINCE_FILE: `${d}/protected-since`,
             IMAGE_TAG: 'new1234',
             ...env,
         },
@@ -263,14 +264,20 @@ test('recreates instead of deferring when the deferral start cannot be recorded'
 // and printed at the end of the body.
 const killStub =
     'docker() { [ "$1" = kill ] && { echo "KILL ${*:2}" >>"$BOT_DRAIN_PID_FILE.kills"; return 0; }; return 1; }'
-const boundary = (body, { supported = true, env = {}, listeners = ['2'] } = {}) =>
-    run(`${killStub}\n${body}\ncat "$BOT_DRAIN_PID_FILE.kills" 2>/dev/null; true`, {
-        listeners,
-        env: {
-            BOT_DRAIN_SUPPORTED_CMD: supported ? 'true' : 'false',
-            ...env,
+const boundary = (
+    body,
+    { supported = true, env = {}, listeners = ['2'] } = {},
+) =>
+    run(
+        `${killStub}\n${body}\ncat "$BOT_DRAIN_PID_FILE.kills" 2>/dev/null; true`,
+        {
+            listeners,
+            env: {
+                BOT_DRAIN_SUPPORTED_CMD: supported ? 'true' : 'false',
+                ...env,
+            },
         },
-    })
+    )
 
 test('a deferral asks a bot that supports it to restart between songs, once', () => {
     const r = boundary(
@@ -284,9 +291,12 @@ test('a deferral asks a bot that supports it to restart between songs, once', ()
 })
 
 test('a bot without the handler is never signaled', () => {
-    const r = boundary('bot_drain_decide; echo "DECISION $BOT_DRAIN_DECISION"', {
-        supported: false,
-    })
+    const r = boundary(
+        'bot_drain_decide; echo "DECISION $BOT_DRAIN_DECISION"',
+        {
+            supported: false,
+        },
+    )
     assert.equal(r.status, 0, r.err)
     assert.doesNotMatch(r.out, /KILL/)
     assert.match(r.out, /predates restart between songs/)
@@ -318,4 +328,321 @@ test('nobody listening recreates without signaling, and clear drops the signal m
     assert.doesNotMatch(r.out, /KILL/)
     assert.match(r.out, /DECISION recreate/)
     assert.match(r.out, /CLEARED/)
+})
+
+// Standby handover: a stateful fake docker. The old bot is "old1", the
+// standby compose starts is "new1". $D/standby holds the standby gauge
+// values, one line per read, the last one repeating.
+function handover(
+    body,
+    {
+        standby = ['1', '0'],
+        health = 'healthy',
+        supported = '1',
+        blocking,
+        protectedMid = ['0'],
+        listeners,
+        env = {},
+    } = {},
+) {
+    const lines = (name, values) =>
+        values
+            ? `printf '%s\\n' ${values.map((v) => `'${v}'`).join(' ')} >"$D/${name}"`
+            : ':'
+    const prelude = [
+        'D="$(dirname "$BOT_DRAIN_PID_FILE")"',
+        lines('standby', standby),
+        lines('lucky_bot_swap_blocking_sessions', blocking),
+        lines('lucky_bot_swap_protected_mid_track_sessions', protectedMid),
+        'echo old1 >"$D/ids"',
+        `gauge() { case "$2" in lucky_bot_handover_supported) echo ${supported};; lucky_bot_standby|lucky_bot_swap_*) f="$D/$2"; [ "$2" = lucky_bot_standby ] && f="$D/standby"; [ -f "$f" ] || return 1; line=$(head -1 "$f"); [ "$(wc -l <"$f")" -gt 1 ] && sed -i 1d "$f"; echo "$line";; *) return 1;; esac; }`,
+        'docker_compose() { echo "COMPOSE $*" >>"$D/calls"; case "$*" in *"--scale bot=2"*) echo new1 >>"$D/ids";; "ps -q bot") cat "$D/ids";; esac; }',
+        `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; "inspect old1 --format {{.State.Running}}") [ -f "$D/stopped" ] && echo false || echo true;; *State.Running*) echo true;; "stop -t 30 old1") [ -n "$FAKE_STOP_FAILS" ] || touch "$D/stopped";; "start old1") rm -f "$D/stopped";; rm*) sed -i "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
+    ].join('\n')
+    return run(`${prelude}\n${body}\ncat "$D/calls" 2>/dev/null || true`, {
+        listeners,
+        env: {
+            BOT_GAUGE_CMD: 'gauge',
+            BOT_HANDOVER_POLL_SECONDS: '0.2',
+            BOT_HANDOVER_READY_SECONDS: '2',
+            BOT_HANDOVER_TAKEOVER_SECONDS: '2',
+            ...env,
+        },
+    })
+}
+
+test('a handover starts a standby, stops the old bot, asks the standby to take over and renames it', () => {
+    // BOT_GAUGE_CMD runs as a command, so export the function to it.
+    const r = handover('export -f gauge; export D; bot_handover; echo "RC $?"')
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(
+            r.out,
+            /COMPOSE up -d --no-deps --no-recreate --scale bot=2 bot/,
+        )
+        const stop = r.out.indexOf('DOCKER stop -t 30 old1')
+        const wake = r.out.indexOf('DOCKER kill -s WINCH new1')
+        assert.ok(
+            stop > 0 && wake > stop,
+            'stops the old bot before waking the standby',
+        )
+        assert.match(r.out, /DOCKER rm old1/)
+        assert.match(r.out, /DOCKER rename new1 lucky-bot/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('a standby that never gets ready is removed and the old bot is left alone', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_handover; echo "RC $?"',
+        {
+            health: 'starting',
+        },
+    )
+    try {
+        assert.match(r.out, /DOCKER rm -f new1/)
+        assert.doesNotMatch(r.out, /DOCKER stop/)
+        assert.match(r.out, /RC 2/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('a standby that does not take over is removed and the old bot started again', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_handover; echo "RC $?"',
+        {
+            standby: ['1'],
+        },
+    )
+    try {
+        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /DOCKER rm -f new1/)
+        assert.match(r.out, /DOCKER start old1/)
+        assert.match(r.out, /NOTIFY Bot Handover Failed/)
+        assert.match(r.out, /RC 1/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('the drain recreate hands over instead of recreating in place when the bot supports it', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_drain_recreate; echo "RC $?"',
+    )
+    try {
+        assert.match(r.out, /--scale bot=2/)
+        assert.doesNotMatch(r.out, /COMPOSE up -d --no-deps bot\n/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('a bot without handover support is recreated in place and renamed to lucky-bot', () => {
+    const r = handover(
+        'export -f gauge; export D; echo new1 >"$D/ids"; bot_drain_recreate; echo "RC $?"',
+        { supported: '0' },
+    )
+    try {
+        assert.doesNotMatch(r.out, /--scale bot=2/)
+        assert.match(r.out, /COMPOSE up -d --no-deps bot/)
+        assert.match(r.out, /DOCKER rename new1 lucky-bot/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('BOT_HANDOVER_ENABLED=false keeps the in-place recreate', () => {
+    const r = handover(
+        'export -f gauge; export D; echo new1 >"$D/ids"; bot_handover_supported && echo YES || echo NO; bot_drain_recreate; echo "RC $?"',
+        { env: { BOT_HANDOVER_ENABLED: 'false' } },
+    )
+    try {
+        assert.match(r.out, /NO/)
+        assert.doesNotMatch(r.out, /--scale bot=2/)
+        assert.match(r.out, /COMPOSE up -d --no-deps bot/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('an old bot that does not stop is left running and the standby removed, never woken', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_handover; echo "RC $?"',
+        {
+            env: { FAKE_STOP_FAILS: '1' },
+        },
+    )
+    try {
+        assert.match(r.out, /the old bot did not stop/)
+        assert.doesNotMatch(r.out, /DOCKER kill -s WINCH/)
+        assert.match(r.out, /DOCKER rm -f new1/)
+        assert.match(r.out, /RC 1/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+// Swap priority: with a bot that hands over, the drain waits by the rule in
+// swapPlan.ts (first sessions, protected tracks) instead of for empty rooms.
+const swapDecide = (opts, arg = '') =>
+    handover(
+        `export -f gauge; export D; bot_drain_decide ${arg}; echo "DECISION $BOT_DRAIN_DECISION $BOT_DRAIN_LISTENERS $BOT_DRAIN_SWAP"`,
+        opts,
+    )
+const cleanup = (r) => rmSync(r.dir, { recursive: true, force: true })
+
+test('a first session in a call defers the swap without holding anyone', () => {
+    const r = swapDecide({
+        blocking: ['1'],
+        protectedMid: ['0'],
+        listeners: ['3'],
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(r.out, /DECISION defer 1 true/)
+        assert.match(r.out, /first session\(s\) in a call; deferring the swap/)
+        assert.doesNotMatch(r.out, /USR2/)
+        assert.ok(existsSync(join(r.dir, 'since')))
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('only cuttable sessions swap right away, whoever is listening', () => {
+    const r = swapDecide({
+        blocking: ['0'],
+        protectedMid: ['0'],
+        listeners: ['3'],
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(r.out, /DECISION recreate {2}true/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('a protected track defers the deploy to the watcher, which then swaps', () => {
+    const deploy = swapDecide({ blocking: ['0'], protectedMid: ['2'] })
+    try {
+        assert.equal(deploy.status, 0, deploy.err)
+        assert.match(deploy.out, /DECISION defer 2 true/)
+    } finally {
+        cleanup(deploy)
+    }
+    const watch = swapDecide({ blocking: ['0'], protectedMid: ['2'] }, 'watch')
+    try {
+        assert.equal(watch.status, 0, watch.err)
+        assert.match(watch.out, /DECISION recreate {2}true/)
+    } finally {
+        cleanup(watch)
+    }
+})
+
+test('a first session past 45 min is swapped anyway', () => {
+    const r = handover(
+        'export -f gauge; export D; echo $(( $(date +%s) - 2700 )) >"$D/since"; bot_drain_decide watch; echo "DECISION $BOT_DRAIN_DECISION $BOT_DRAIN_LISTENERS"',
+        { blocking: ['2'], protectedMid: ['0'] },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(r.out, /waited 45 min \(cap 45 min\); swapping/)
+        assert.match(r.out, /DECISION recreate 2/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('a bot that cannot read its sessions falls back to the listener wait', () => {
+    const r = swapDecide({
+        blocking: ['-1'],
+        protectedMid: ['-1'],
+        listeners: ['2'],
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(r.out, /DECISION defer 2 false/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('a hotfix (forced restart) skips the swap waits', () => {
+    const r = swapDecide({
+        blocking: ['1'],
+        protectedMid: ['1'],
+        env: { DEPLOY_FORCE_BOT_RESTART: 'true' },
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(r.out, /DECISION recreate /)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('a ready standby waits for the protected track to near its end before the old bot stops', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_handover; echo "RC $?"',
+        {
+            protectedMid: ['2', '1', '0'],
+            env: { BOT_SWAP_GATE_POLL_SECONDS: '0.1' },
+        },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        const wait = r.out.indexOf(
+            '2 protected session(s) mid-track; swapping when the track is about to end',
+        )
+        const stop = r.out.indexOf('DOCKER stop -t 30 old1')
+        assert.ok(wait >= 0, r.out)
+        assert.ok(stop > wait, r.out)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('the protected wait gives up after its cap', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_handover; echo "RC $?"',
+        {
+            protectedMid: ['1'],
+            env: { BOT_SWAP_PROTECTED_WAIT_SECONDS: '0' },
+        },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(r.out, /still mid-track after 0 min; swapping/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('an unreadable protected count is waited on like a protected track, and the wait mark is cleared after', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_handover; echo "RC $?"; [ -f "$BOT_SWAP_PROTECTED_SINCE_FILE" ] && echo MARK_LEFT || echo MARK_CLEARED',
+        {
+            protectedMid: ['-1'],
+            env: { BOT_SWAP_PROTECTED_WAIT_SECONDS: '0' },
+        },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(
+            r.out,
+            /an unknown number of protected session\(s\) still mid-track/,
+        )
+        assert.match(r.out, /RC 0/)
+        assert.match(r.out, /MARK_CLEARED/)
+    } finally {
+        cleanup(r)
+    }
 })
