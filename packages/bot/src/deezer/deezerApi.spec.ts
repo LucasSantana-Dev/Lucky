@@ -4,6 +4,7 @@ import {
     findDeezerArtistId,
     getDeezerArtistRadio,
     resetDeezerForTests,
+    searchDeezerTracks,
 } from './deezerApi'
 
 const fetchMock = jest.fn()
@@ -104,5 +105,47 @@ describe('getDeezerArtistRadio', () => {
         process.env.DEEZER_DISABLED = 'true'
         expect(await getDeezerArtistRadio('C')).toEqual([])
         expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('searchDeezerTracks', () => {
+    it('maps matches to title and artist, skipping incomplete ones', async () => {
+        fetchMock.mockResolvedValueOnce(
+            json({
+                data: [
+                    { title: 'Vampira', artist: { name: 'Matuê' } },
+                    { title: 'No artist' },
+                    { title: 'Kenny G', artist: { name: 'Matuê' } },
+                ],
+            }),
+        )
+
+        await expect(searchDeezerTracks(' vampira ', 5)).resolves.toEqual([
+            { title: 'Vampira', artist: 'Matuê' },
+            { title: 'Kenny G', artist: 'Matuê' },
+        ])
+        expect(String(fetchMock.mock.calls[0][0])).toBe(
+            'https://api.deezer.com/search/track?q=vampira&limit=5',
+        )
+    })
+
+    it('answers empty without a request for blank text or an aborted caller', async () => {
+        const aborted = new AbortController()
+        aborted.abort()
+
+        await expect(searchDeezerTracks('   ')).resolves.toEqual([])
+        await expect(
+            searchDeezerTracks('song', 10, aborted.signal),
+        ).resolves.toEqual([])
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('answers empty on an error body or a network failure', async () => {
+        fetchMock.mockResolvedValueOnce(json({ error: { code: 4 } }))
+        await expect(searchDeezerTracks('song')).resolves.toEqual([])
+
+        resetDeezerForTests()
+        fetchMock.mockRejectedValueOnce(new Error('offline'))
+        await expect(searchDeezerTracks('song')).resolves.toEqual([])
     })
 })
