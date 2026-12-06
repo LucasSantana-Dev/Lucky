@@ -1,0 +1,308 @@
+const publishMock = jest.fn()
+jest.mock('@lucky/shared/services', () => ({
+    redisClient: {
+        isHealthy: () => true,
+        getClient: () => ({
+            publish: (...a: unknown[]) => publishMock(...a),
+        }),
+    },
+}))
+jest.mock('@lucky/shared/utils', () => ({
+    infoLog: jest.fn(),
+    warnLog: jest.fn(),
+    errorLog: jest.fn(),
+}))
+let storedClient: unknown = null
+jest.mock('../../bot/clientStore', () => ({
+    getStoredClient: () => storedClient,
+}))
+const saveSnapshotMock = jest.fn()
+const deleteSnapshotMock = jest.fn()
+jest.mock('../musicRecommendation/sessionSnapshots', () => ({
+    musicSessionSnapshotService: {
+        saveSnapshot: (...a: unknown[]) => saveSnapshotMock(...a),
+        deleteSnapshot: (...a: unknown[]) => deleteSnapshotMock(...a),
+    },
+}))
+const watchdogClearMock = jest.fn()
+jest.mock('../musicManagement/watchdog', () => ({
+    musicWatchdogService: {
+        clear: (...a: unknown[]) => watchdogClearMock(...a),
+    },
+}))
+const disarmMock = jest.fn()
+jest.mock('../musicManagement/leaveNotice', () => ({
+    disarmEndLeaveNotice: (...a: unknown[]) => disarmMock(...a),
+}))
+const heldMock = jest.fn((_g: string) => false)
+jest.mock('../musicManagement/restartDrain', () => ({
+    isHeldForRestart: (g: string) => heldMock(g),
+}))
+const restoreGuildSessionMock = jest.fn()
+jest.mock('../musicManagement/sessionStartupRestore', () => ({
+    restoreGuildSession: (...a: unknown[]) => restoreGuildSessionMock(...a),
+}))
+const presentMock = jest.fn()
+jest.mock('./standbyPresence', () => ({
+    isStandbyPresent: () => presentMock(),
+}))
+
+import { setStandby } from './handoverState'
+import {
+    GUILD_HANDOVER_CHANNEL,
+    isGuildHandedOut,
+    isGuildMigrationActive,
+    isGuildPausedForHandover,
+    resetGuildHandoverStateForTests,
+} from './guildHandoverState'
+import {
+    IDLE_SWEEP_MS,
+    handOverAtTrackStart,
+    handOverGuild,
+    resetGuildHandoverForTests,
+    startGuildMigration,
+    sweepIdleQueues,
+} from './guildHandover'
+
+type FakeQueue = ReturnType<typeof fakeQueue>
+
+function fakeQueue(
+    guildId: string,
+    {
+        playing = true,
+        paused = false,
+        track = true,
+        upcoming = 0,
+        humans = true,
+    } = {},
+) {
+    const queue = {
+        guild: {
+            id: guildId,
+            members: { me: { voice: { channelId: null as string | null } } },
+        },
+        deleted: false,
+        currentTrack: track ? { title: 't' } : null,
+        tracks: { size: upcoming },
+        channel: {
+            members: {
+                some: (fn: (m: { user: { bot: boolean } }) => boolean) =>
+                    fn({ user: { bot: !humans } }),
+            },
+        },
+        node: {
+            pausedFlag: paused,
+            isPlaying: () => playing && !queue.node.pausedFlag,
+            isPaused: () => queue.node.pausedFlag,
+            pause: jest.fn(() => {
+                queue.node.pausedFlag = true
+                return true
+            }),
+            resume: jest.fn(() => {
+                queue.node.pausedFlag = false
+                return true
+            }),
+        },
+        delete: jest.fn(() => {
+            queue.deleted = true
+        }),
+    }
+    return queue
+}
+
+function useQueues(...queues: FakeQueue[]) {
+    storedClient = {
+        player: {
+            nodes: { cache: new Map(queues.map((q) => [q.guild.id, q])) },
+        },
+    }
+}
+
+const settle = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r))
+}
+
+describe('guildHandover', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        presentMock.mockResolvedValue(true)
+        saveSnapshotMock.mockResolvedValue({ sessionSnapshotId: 's' })
+        publishMock.mockResolvedValue(1)
+        heldMock.mockReturnValue(false)
+        useQueues()
+    })
+    afterEach(() => {
+        resetGuildHandoverForTests()
+        resetGuildHandoverStateForTests()
+        setStandby(false)
+        jest.useRealTimers()
+    })
+
+    describe('startGuildMigration', () => {
+        it('stays out of the migration without a standby (classic hold)', async () => {
+            presentMock.mockResolvedValue(false)
+            await expect(startGuildMigration()).resolves.toBe(false)
+            expect(isGuildMigrationActive()).toBe(false)
+        })
+
+        it('a standby never migrates', async () => {
+            setStandby(true)
+            await expect(startGuildMigration()).resolves.toBe(false)
+            expect(presentMock).not.toHaveBeenCalled()
+        })
+
+        it('enters the migration with a standby present, once', async () => {
+            await expect(startGuildMigration()).resolves.toBe(true)
+            expect(isGuildMigrationActive()).toBe(true)
+            await expect(startGuildMigration()).resolves.toBe(true)
+            expect(presentMock).toHaveBeenCalledTimes(1)
+        })
+
+        it('hands over a paused queue and an empty call at once, and leaves a playing one', async () => {
+            const playing = fakeQueue('g-play')
+            const paused = fakeQueue('g-paused', { paused: true })
+            const alone = fakeQueue('g-alone', { humans: false })
+            useQueues(playing, paused, alone)
+
+            await startGuildMigration()
+            await settle()
+
+            expect(paused.delete).toHaveBeenCalled()
+            expect(alone.delete).toHaveBeenCalled()
+            expect(playing.delete).not.toHaveBeenCalled()
+            expect(isGuildHandedOut('g-paused')).toBe(true)
+            expect(isGuildHandedOut('g-play')).toBe(false)
+            expect(publishMock).toHaveBeenCalledWith(
+                GUILD_HANDOVER_CHANNEL,
+                'g-paused',
+            )
+        })
+
+        it('hands over a queue held by an earlier restart request at once', async () => {
+            const held = fakeQueue('g-held')
+            heldMock.mockImplementation((g) => g === 'g-held')
+            useQueues(held)
+            await startGuildMigration()
+            await settle()
+            expect(held.delete).toHaveBeenCalled()
+        })
+
+        it('waits one more sweep before handing over a queue with nothing in it', async () => {
+            jest.useFakeTimers()
+            const empty = fakeQueue('g-empty', { track: false })
+            useQueues(empty)
+            await startGuildMigration()
+            expect(empty.delete).not.toHaveBeenCalled()
+
+            jest.advanceTimersByTime(IDLE_SWEEP_MS)
+            jest.useRealTimers()
+            await settle()
+            expect(empty.delete).toHaveBeenCalled()
+            // Nothing to save: still handed over, nobody needs it here.
+            expect(isGuildHandedOut('g-empty')).toBe(true)
+        })
+    })
+
+    describe('handOverAtTrackStart', () => {
+        it('does nothing outside the migration', () => {
+            const queue = fakeQueue('g1')
+            expect(handOverAtTrackStart(queue as never)).toBe(false)
+            expect(queue.node.pause).not.toHaveBeenCalled()
+        })
+
+        it('pauses, saves as playing, marks, deletes, then publishes', async () => {
+            await startGuildMigration()
+            const queue = fakeQueue('g1')
+            let pausedMarkAtSave: boolean | null = null
+            let handedOutAtSave: boolean | null = null
+            saveSnapshotMock.mockImplementation(async () => {
+                pausedMarkAtSave = isGuildPausedForHandover('g1')
+                handedOutAtSave = isGuildHandedOut('g1')
+                return { sessionSnapshotId: 's' }
+            })
+            let handedOutAtDelete: boolean | null = null
+            queue.delete.mockImplementation(() => {
+                handedOutAtDelete = isGuildHandedOut('g1')
+                queue.deleted = true
+            })
+
+            expect(handOverAtTrackStart(queue as never)).toBe(true)
+            expect(queue.node.pause).toHaveBeenCalled()
+            await settle()
+
+            // The snapshot must say playing, and be written before the mark
+            // that makes this process ignore later saves.
+            expect(pausedMarkAtSave).toBe(true)
+            expect(handedOutAtSave).toBe(false)
+            expect(handedOutAtDelete).toBe(true)
+            expect(disarmMock).toHaveBeenCalledWith('g1')
+            expect(watchdogClearMock).toHaveBeenCalledWith('g1')
+            expect(publishMock).toHaveBeenCalledWith(
+                GUILD_HANDOVER_CHANNEL,
+                'g1',
+            )
+            const deletedAt = queue.delete.mock.invocationCallOrder[0]
+            const publishedAt = publishMock.mock.invocationCallOrder[0]
+            expect(publishedAt).toBeGreaterThan(deletedAt)
+            expect(isGuildPausedForHandover('g1')).toBe(false)
+            // A second track start of the same guild is not handed again.
+            expect(handOverAtTrackStart(queue as never)).toBe(false)
+        })
+
+        it('keeps the guild and resumes it when the save fails', async () => {
+            await startGuildMigration()
+            const queue = fakeQueue('g1')
+            saveSnapshotMock.mockResolvedValue(null)
+
+            handOverAtTrackStart(queue as never)
+            await settle()
+
+            expect(queue.delete).not.toHaveBeenCalled()
+            expect(queue.node.resume).toHaveBeenCalled()
+            expect(isGuildHandedOut('g1')).toBe(false)
+            expect(publishMock).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('handOverGuild', () => {
+        it('takes the guild back and leaves the migration when no standby got it', async () => {
+            await startGuildMigration()
+            publishMock.mockResolvedValue(0)
+            storedClient = { player: { nodes: { cache: new Map() } } }
+            const queue = fakeQueue('g1')
+
+            await expect(handOverGuild(queue as never, true)).resolves.toBe(
+                false,
+            )
+
+            expect(isGuildHandedOut('g1')).toBe(false)
+            expect(isGuildMigrationActive()).toBe(false)
+            expect(restoreGuildSessionMock).toHaveBeenCalledWith(
+                storedClient,
+                'g1',
+            )
+        })
+
+        it('drops the snapshot it saved when the queue was stopped meanwhile', async () => {
+            await startGuildMigration()
+            const queue = fakeQueue('g1')
+            saveSnapshotMock.mockImplementation(async () => {
+                queue.deleted = true
+                return { sessionSnapshotId: 's' }
+            })
+            await expect(handOverGuild(queue as never, true)).resolves.toBe(
+                false,
+            )
+            expect(deleteSnapshotMock).toHaveBeenCalledWith('g1')
+            expect(publishMock).not.toHaveBeenCalled()
+            expect(isGuildHandedOut('g1')).toBe(false)
+        })
+    })
+
+    it('sweepIdleQueues does nothing outside the migration', () => {
+        const paused = fakeQueue('g1', { paused: true })
+        useQueues(paused)
+        sweepIdleQueues()
+        expect(paused.delete).not.toHaveBeenCalled()
+    })
+})

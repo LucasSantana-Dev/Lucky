@@ -13,6 +13,7 @@ import {
 } from './services/musicManagement/swapPlanFacts'
 import { suppressLeaveNotices } from './services/musicManagement/leaveNotice'
 import { requestActivation } from './services/handover/activeLease'
+import { startGuildMigration } from './services/handover/guildHandover'
 import {
     setupErrorHandlers,
     flushSentry,
@@ -63,6 +64,18 @@ async function gracefulShutdown(signal: string): Promise<void> {
     process.exit(0)
 }
 
+async function onRestartSignal(): Promise<void> {
+    try {
+        if (await startGuildMigration()) return
+    } catch (error) {
+        errorLog({ message: 'Guild handover: could not start', error })
+    }
+    if (requestRestartAtBoundary()) {
+        void announceRestartToListeners()
+        startSwapPlanLog()
+    }
+}
+
 async function main(): Promise<void> {
     // Every request to api.spotify.com goes through one gate that shares the
     // 429 block with the backend and caps bursts (spotifyGate.ts).
@@ -75,11 +88,10 @@ async function main(): Promise<void> {
     // exit, which would turn the request into an abrupt restart.
     // Listeners get a short note in the panel's chat, so the pause before
     // their next song does not look like a bug (restartNotice.ts).
+    // With a deploy standby ready, each guild moves to it at its own next
+    // track instead (guildHandover.ts); without one, the hold as before.
     process.on('SIGUSR2', () => {
-        if (requestRestartAtBoundary()) {
-            void announceRestartToListeners()
-            startSwapPlanLog()
-        }
+        void onRestartSignal()
     })
     onRestartReleased(() => {
         void clearRestartNotices()

@@ -89,3 +89,31 @@ export async function prewarmSnapshotStreams(
     }
     return started
 }
+
+/**
+ * The same prewarm for one guild the old bot just handed over (per-guild
+ * deploy handover): its snapshot was saved at the start of a track a moment
+ * ago, so the stream starts while the standby rejoins the call.
+ */
+export async function prewarmGuildSnapshotStream(
+    guildId: string,
+    now = Date.now(),
+): Promise<boolean> {
+    if (!ENVIRONMENT_CONFIG.MUSIC.SESSION_RESTORE_ENABLED) return false
+    try {
+        const snapshot = await musicSessionSnapshotService.getSnapshot(guildId)
+        const track = snapshot?.currentTrack
+        if (!snapshot || !track || track.paused) return false
+        if (now - snapshot.savedAt > STARTUP_PREWARM_MAX_AGE_MS) return false
+        if (!planCurrentTrack(track, snapshot.savedAt, now).restore)
+            return false
+        return await prewarmTrackStream(guildId, track)
+    } catch (error) {
+        warnLog({
+            message: 'Handover prewarm: could not read the saved session',
+            error,
+            data: { guildId },
+        })
+        return false
+    }
+}

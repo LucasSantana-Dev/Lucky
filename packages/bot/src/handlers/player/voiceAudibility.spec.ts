@@ -15,6 +15,10 @@ jest.mock('../../utils/general/embeds', () => ({
 }))
 
 import { ensureAudible, setupVoiceAudibilityCheck } from './voiceAudibility'
+import {
+    markGuildHandedOut,
+    resetGuildHandoverStateForTests,
+} from '../../services/handover/guildHandoverState'
 
 type StateOptions = {
     channelType?: ChannelType | null
@@ -131,6 +135,18 @@ describe('setupVoiceAudibilityCheck', () => {
         const { listeners, send } = buildClient()
         const { state } = buildState({ memberId: 'someone', permissions: [] })
         await listeners[0]({ channelId: null, serverMute: false }, state)
+        expect(send).not.toHaveBeenCalled()
+    })
+
+    it('leaves a guild handed to the deploy standby to the standby', async () => {
+        const { listeners, send } = buildClient()
+        const { state } = buildState({ permissions: [] })
+        markGuildHandedOut('guild-1')
+        try {
+            await listeners[0]({ channelId: null, serverMute: false }, state)
+        } finally {
+            resetGuildHandoverStateForTests()
+        }
         expect(send).not.toHaveBeenCalled()
     })
 

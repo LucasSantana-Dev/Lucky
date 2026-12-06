@@ -15,6 +15,7 @@ import {
     setupClientVoiceHandlers,
 } from '../../handlers/player'
 import {
+    activeLeaseHolderId,
     claimActiveLease,
     onActivation,
     releaseActiveLease,
@@ -22,7 +23,13 @@ import {
 } from '../../services/handover/activeLease'
 import { setCommands, setContextMenus } from '../../handlers/commandsHandler'
 import { getCommands, getContextMenus } from '../../register'
-import handleEvents from '../../handlers/eventHandler'
+import handleEvents, {
+    registerInteractionHandler,
+} from '../../handlers/eventHandler'
+import {
+    startGuildReceiver,
+    stopGuildReceiver,
+} from '../../services/handover/guildReceiver'
 import {
     startMetricsServer,
     stopMetricsServer,
@@ -179,6 +186,47 @@ export class BotInitializer {
         }
     }
 
+    /** What a standby registers before it logs in. */
+    private prepareStandby(options: BotInitializationOptions): void {
+        // Per-guild handover: the standby answers the guilds handed to it
+        // before it takes over whole (registered once, the full event setup
+        // at the activation skips it).
+        if (options.skipEvents !== true && this.client) {
+            registerInteractionHandler(this.client)
+        }
+        // Runs inside the activation, before the ready work (session
+        // restore) starts, so the restored sessions have their handlers
+        // from the first event.
+        onActivation(() => {
+            // Active now: the old bot is gone, no guild comes one by one.
+            void stopGuildReceiver()
+            if (!this.client) return
+            // The old bot saved its sessions before it let the lease go:
+            // warm their streams while the restore rejoins.
+            if (options.skipPlayer !== true) {
+                void prewarmSnapshotStreams()
+            }
+            if (this.client.player) {
+                setupClientVoiceHandlers(this.client)
+                this.startPlayerServices()
+            }
+            this.setupEventHandlers(options)
+        })
+    }
+
+    /**
+     * Logged in and warm: takes guilds one by one from the old bot at their
+     * track boundaries (guildReceiver.ts) until the deploy wakes this standby.
+     */
+    private async waitAsStandby(
+        options: BotInitializationOptions,
+    ): Promise<void> {
+        if (options.skipPlayer !== true && this.client?.player) {
+            await startGuildReceiver(this.client, activeLeaseHolderId())
+        }
+        await whenActive()
+    }
+
     private setInitializationState(): void {
         this.isInitialized = true
         this.state = {
@@ -222,29 +270,14 @@ export class BotInitializer {
             await this.initializePlayer(options, standby)
             await this.setupCommands(options)
             if (standby) {
-                // Runs inside the activation, before the ready work (session
-                // restore) starts, so the restored sessions have their
-                // handlers from the first event.
-                onActivation(() => {
-                    if (!this.client) return
-                    // The old bot saved its sessions before it let the lease
-                    // go: warm their streams while the restore rejoins.
-                    if (options.skipPlayer !== true) {
-                        void prewarmSnapshotStreams()
-                    }
-                    if (this.client.player) {
-                        setupClientVoiceHandlers(this.client)
-                        this.startPlayerServices()
-                    }
-                    this.setupEventHandlers(options)
-                })
+                this.prepareStandby(options)
             } else {
                 this.setupEventHandlers(options)
             }
             if (this.client) {
                 await startClient({ client: this.client })
                 startMetricsServer(this.client)
-                if (standby) await whenActive()
+                if (standby) await this.waitAsStandby(options)
                 await setupWebMusicHandler(this.client)
                 weeklyDigestService.start(this.client)
                 startHeartbeat({
@@ -474,6 +507,13 @@ export class BotInitializer {
                     isReady: false,
                 }
             }
+        }
+        // A standby removed by the deploy stops announcing itself, so the
+        // old bot stops handing guilds to it.
+        try {
+            await stopGuildReceiver()
+        } catch (error) {
+            errorLog({ message: 'Error stopping guild receiver:', error })
         }
         // Last, after the sessions were saved and the gateway closed: a
         // standby waiting on the lease must not join a call this bot is

@@ -8,6 +8,7 @@ import { musicSessionSnapshotService } from '../../services/musicRecommendation/
 import { isReplenishSuppressed } from './replenishSuppressionStore'
 import { queueLeaveOptionsFor } from './queueLeaveOptions'
 import { isBridgeStreamInFlight } from '../../handlers/player/bridgeStreamsInFlight'
+import { isGuildHandedOut } from '../handover/guildHandoverState'
 
 export type RecoveryAction =
     'none' | 'rejoin' | 'requeue_current' | 'play_next' | 'failed'
@@ -271,6 +272,13 @@ export class MusicWatchdogService {
             return 'none'
         }
 
+        // Handed to the standby (deploy): the standby plays it now.
+        if (isGuildHandedOut(guildId)) {
+            state.lastRecoveryAction = 'none'
+            state.lastRecoveryDetail = 'handed_over'
+            return 'none'
+        }
+
         if (queue.node.isPlaying() || queue.node.isPaused()) {
             state.lastRecoveryAction = 'none'
             state.lastRecoveryDetail = 'queue_playing'
@@ -422,6 +430,9 @@ export class MusicWatchdogService {
         player: Player,
         guildId: string,
     ): Promise<void> {
+        // Handed to the standby (deploy): its snapshot is the standby's to
+        // restore, not an orphan to rejoin from here.
+        if (isGuildHandedOut(guildId)) return
         const existingQueue = player.nodes.get(guildId)
         if (existingQueue && isLiveQueue(existingQueue)) return
         if (this.intentionalStops.has(guildId)) return
@@ -610,6 +621,7 @@ export class MusicWatchdogService {
                 if (this.scanStopped) break
                 const queue = getQueue(guildId)
                 if (!queue || queue.deleted) continue
+                if (isGuildHandedOut(guildId)) continue
                 if (queue.node.isPlaying() || queue.node.isPaused()) continue
                 if (this.timers.has(guildId)) continue
                 if (this.intentionalStops.has(guildId)) continue

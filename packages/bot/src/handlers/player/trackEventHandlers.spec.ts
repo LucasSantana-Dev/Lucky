@@ -9,6 +9,10 @@ import {
     resetRestartDrainForTests,
 } from '../../services/musicManagement/restartDrain'
 import {
+    markGuildHandedOut,
+    resetGuildHandoverStateForTests,
+} from '../../services/handover/guildHandoverState'
+import {
     asGuildQueue,
     asParam,
     asTrack,
@@ -76,6 +80,11 @@ jest.mock('discord-player', () => ({
 }))
 
 const postRestartNoticeMock = jest.fn(async (..._a: unknown[]) => undefined)
+const handOverAtTrackStartMock = jest.fn((_queue: unknown) => false)
+jest.mock('../../services/handover/guildHandover', () => ({
+    handOverAtTrackStart: (queue: unknown) => handOverAtTrackStartMock(queue),
+}))
+
 jest.mock('../../services/musicManagement/restartNotice', () => ({
     postRestartNotice: (...a: unknown[]) => postRestartNoticeMock(...a),
 }))
@@ -337,6 +346,23 @@ describe('trackHandlers autoplay replenishment', () => {
             expect(pause).toHaveBeenCalledTimes(1)
             expect(postRestartNoticeMock).toHaveBeenCalledWith(queue)
             expect(saveSnapshotMock).toHaveBeenCalledWith(queue)
+        })
+
+        it('a guild handed to the standby at this track start is not also held', async () => {
+            const handlers = setupHandlers()
+            const queue = createQueue(QueueRepeatMode.OFF) as unknown as {
+                node: Record<string, unknown>
+            }
+            const pause = jest.fn(() => true)
+            queue.node.pause = pause
+            requestRestartAtBoundary()
+            handOverAtTrackStartMock.mockReturnValueOnce(true)
+
+            await handlers.playerStart(queue as never, createTrack())
+
+            expect(handOverAtTrackStartMock).toHaveBeenCalledWith(queue)
+            expect(pause).not.toHaveBeenCalled()
+            expect(postRestartNoticeMock).not.toHaveBeenCalled()
         })
 
         it('does not pause anything without a request', async () => {
@@ -1445,6 +1471,26 @@ describe('track history when a queue is deleted mid-play', () => {
             skipsBeforeEnd: 2,
             autoplaySkipsBeforeEnd: 1,
         })
+    })
+
+    it('a queue deleted to hand it to the standby is not a session end', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('guild-moved')
+        const track = { ...createTrack('moved-0'), durationMS: 200_000 }
+        await handlers.playerStart(queue, asTrack(track))
+        markGuildHandedOut('guild-moved')
+        try {
+            await handlers.queueDelete(queue)
+        } finally {
+            resetGuildHandoverStateForTests()
+        }
+
+        expect(sessionEnd('guild-moved')).toBeUndefined()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Session handed over to the standby',
+            }),
+        )
     })
 
     it('marks a session whose audio never came from YouTube', async () => {

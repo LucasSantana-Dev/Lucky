@@ -99,6 +99,14 @@ jest.mock('../../services/handover/activeLease', () => ({
     releaseActiveLease: () => releaseActiveLeaseMock(),
     onActivation: (hook: () => void) => activationHooks.push(hook),
     whenActive: () => activePromise,
+    activeLeaseHolderId: () => 'holder-1',
+}))
+
+const startGuildReceiverMock = jest.fn()
+const stopGuildReceiverMock = jest.fn()
+jest.mock('../../services/handover/guildReceiver', () => ({
+    startGuildReceiver: (...args: unknown[]) => startGuildReceiverMock(...args),
+    stopGuildReceiver: () => stopGuildReceiverMock(),
 }))
 
 jest.mock('../../handlers/commandsHandler', () => ({
@@ -122,9 +130,12 @@ jest.mock('../../workers/batchJobWorker', () => ({
     },
 }))
 
+const registerInteractionHandlerMock = jest.fn()
 jest.mock('../../handlers/eventHandler', () => ({
     __esModule: true,
     default: (...args: unknown[]) => handleEventsMock(...args),
+    registerInteractionHandler: (...args: unknown[]) =>
+        registerInteractionHandlerMock(...args),
 }))
 
 jest.mock('../../services/musicManagement/search/providerHealth', () => ({
@@ -261,6 +272,8 @@ describe('BotInitializer', () => {
         initProviderHealthMock.mockResolvedValue(undefined)
         startClientMock.mockResolvedValue(undefined)
         claimActiveLeaseMock.mockResolvedValue('active')
+        startGuildReceiverMock.mockResolvedValue(true)
+        stopGuildReceiverMock.mockResolvedValue(undefined)
         activationHooks = []
         activePromise = Promise.resolve()
     })
@@ -306,6 +319,40 @@ describe('BotInitializer', () => {
             expect(musicWatchdogStartMock).toHaveBeenCalled()
             expect(setupWebMusicHandlerMock).toHaveBeenCalled()
             expect(heartbeatServiceStartMock).toHaveBeenCalled()
+        })
+
+        it('answers handed-over guilds and takes them one by one before it takes over', async () => {
+            const init = initializer.initializeBot()
+            await new Promise((resolve) => setImmediate(resolve))
+
+            const client = initializer.getClient()
+            expect(registerInteractionHandlerMock).toHaveBeenCalledWith(client)
+            expect(startGuildReceiverMock).toHaveBeenCalledWith(
+                client,
+                'holder-1',
+            )
+            expect(stopGuildReceiverMock).not.toHaveBeenCalled()
+
+            activate()
+            await init
+            // Active now: the old bot is gone, nothing comes one by one.
+            expect(stopGuildReceiverMock).toHaveBeenCalledTimes(1)
+        })
+
+        it('a standby shut down by the deploy stops announcing itself', async () => {
+            const init = initializer.initializeBot()
+            await new Promise((resolve) => setImmediate(resolve))
+            await initializer.shutdown()
+            expect(stopGuildReceiverMock).toHaveBeenCalled()
+            activate()
+            await init
+        })
+
+        it('an active bot never starts the guild receiver', async () => {
+            claimActiveLeaseMock.mockResolvedValue('active')
+            await initializer.initializeBot()
+            expect(startGuildReceiverMock).not.toHaveBeenCalled()
+            expect(registerInteractionHandlerMock).not.toHaveBeenCalled()
         })
     })
 

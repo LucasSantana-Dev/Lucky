@@ -117,6 +117,10 @@ import {
     asClient,
     asParam,
 } from '../../../tests/utils/handlers/handlerFixtures'
+import {
+    markGuildHandedOut,
+    resetGuildHandoverStateForTests,
+} from '../../services/handover/guildHandoverState'
 
 type LifecyclePlayer = Parameters<typeof setupLifecycleHandlers>[0]
 
@@ -1107,6 +1111,32 @@ describe('setupVoiceKickDetection', () => {
         )
     })
 
+    it('leaves a guild handed to the standby alone: no stop mark, no snapshot delete', async () => {
+        const listeners: Array<(o: any, n: any) => Promise<void>> = []
+        const client = {
+            user: { id: 'bot-user-id' },
+            on: jest.fn((event: string, handler: any) => {
+                if (event === 'voiceStateUpdate') listeners.push(handler)
+            }),
+        }
+        setupVoiceKickDetection(asClient(client))
+        markGuildHandedOut('guild-1')
+        try {
+            await listeners[0](
+                {
+                    member: { id: 'bot-user-id' },
+                    channelId: 'voice-channel-1',
+                    guild: { id: 'guild-1', name: 'Test Guild' },
+                },
+                { member: { id: 'bot-user-id' }, channelId: null },
+            )
+        } finally {
+            resetGuildHandoverStateForTests()
+        }
+        expect(deleteSnapshotMock).not.toHaveBeenCalled()
+        expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
+    })
+
     it('deletes the queue when the bot is kicked, so a new /play starts clean (prod 2026-11-15)', async () => {
         // Kicked at 21:35:38; the next /play reused the old queue and its
         // earlier requests and autoplay picks kept playing.
@@ -1300,6 +1330,21 @@ describe('setupStageSpeaker', () => {
             stageState({ member: { id: 'someone-else' } }),
         )
 
+        expect(ensureStageSpeakerMock).not.toHaveBeenCalled()
+    })
+
+    it('leaves a guild handed to the deploy standby to the standby', async () => {
+        const { client, listeners } = buildClient(buildQueue())
+        setupStageSpeaker(client as any)
+        markGuildHandedOut('guild-1')
+        try {
+            await listeners[0](
+                { channelId: null, suppress: true },
+                stageState(),
+            )
+        } finally {
+            resetGuildHandoverStateForTests()
+        }
         expect(ensureStageSpeakerMock).not.toHaveBeenCalled()
     })
 

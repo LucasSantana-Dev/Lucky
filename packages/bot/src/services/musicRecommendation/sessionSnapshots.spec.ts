@@ -9,6 +9,12 @@ import {
     requestRestartAtBoundary,
     resetRestartDrainForTests,
 } from '../musicManagement/restartDrain'
+import {
+    clearGuildPausedForHandover,
+    markGuildHandedOut,
+    markGuildPausedForHandover,
+    resetGuildHandoverStateForTests,
+} from '../handover/guildHandoverState'
 
 jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
     getSongInfoMessage: jest.fn(() => undefined),
@@ -1183,6 +1189,19 @@ describe('MusicSessionSnapshotService', () => {
     })
 
     describe('deleteSnapshot / clearSnapshotIfStale', () => {
+        it('never deletes the snapshot of a guild handed to the standby', async () => {
+            const service = new MusicSessionSnapshotService()
+            markGuildHandedOut('g-gone')
+            try {
+                await service.deleteSnapshot('g-gone')
+                expect(mockDeleteMany).not.toHaveBeenCalled()
+                await service.deleteSnapshot('g-here')
+                expect(mockDeleteMany).toHaveBeenCalledTimes(1)
+            } finally {
+                resetGuildHandoverStateForTests()
+            }
+        })
+
         it('swallows delete errors', async () => {
             mockDeleteMany.mockRejectedValueOnce(new Error('db down'))
             const service = new MusicSessionSnapshotService()
@@ -1300,6 +1319,49 @@ describe('MusicSessionSnapshotService', () => {
                 })
             } finally {
                 resetRestartDrainForTests()
+            }
+        })
+
+        it('saves a session paused to be handed to the standby as playing', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-move' },
+                currentTrack: {
+                    title: 'Next Song',
+                    author: 'Artist',
+                    url: 'https://example.com/next',
+                    duration: '3:00',
+                    durationMS: 180_000,
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 150, isPaused: () => true },
+            } as unknown as GuildQueue
+            markGuildPausedForHandover('guild-move')
+            try {
+                const result = await service.saveSnapshot(queue)
+                expect(result?.currentTrack).toMatchObject({ paused: false })
+            } finally {
+                clearGuildPausedForHandover('guild-move')
+            }
+        })
+
+        it('ignores every save for a guild handed to the standby', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-gone' },
+                currentTrack: null,
+                tracks: { toArray: () => [{ title: 'x', url: 'u' }] },
+                channel: null,
+                node: { playbackTime: 0, isPaused: () => false },
+            } as unknown as GuildQueue
+            markGuildHandedOut('guild-gone')
+            try {
+                const result = await service.saveSnapshot(queue)
+                expect(result).toBeNull()
+                expect(mockUpsert).not.toHaveBeenCalled()
+            } finally {
+                resetGuildHandoverStateForTests()
             }
         })
 

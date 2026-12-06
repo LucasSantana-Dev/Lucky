@@ -32,6 +32,7 @@ import { scopeVoiceStateLogs } from './queueLogContext'
 import { collaborativePlaylistService } from '../../services/musicRecommendation/collaborativePlaylist'
 import { getAllHistoryTracks } from '../../utils/music/historyTracks'
 import { getRecentSkipCount } from './autoplayOutcomeTracking'
+import { isGuildHandedOut } from '../../services/handover/guildHandoverState'
 import {
     disarmEndLeaveNotice,
     isEmptyLeave,
@@ -47,6 +48,10 @@ export const setupVoiceKickDetection = (client: Client): void => {
                 if (newState.member?.id !== client.user?.id) return
                 const wasInChannel = Boolean(oldState.channelId)
                 const nowDisconnected = !newState.channelId
+                // Handed to the standby at a track boundary (deploy): this
+                // leave is the handover's, not a kick. Deleting the snapshot
+                // here would lose the session the standby is restoring.
+                if (isGuildHandedOut(oldState.guild?.id)) return
                 if (wasInChannel && nowDisconnected && oldState.guild) {
                     musicWatchdogService.markIntentionalStop(oldState.guild.id)
                     // A kick ends the session: drop the queue too, like /leave does.
@@ -171,12 +176,21 @@ function resumeIfStagePaused(guildId: string, queue?: GuildQueue): boolean {
     return true
 }
 
+/**
+ * The bot's own voice state, in a guild this process still plays. A guild
+ * handed to the deploy standby is the standby's to keep on stage.
+ */
+function isOwnLiveVoiceState(client: CustomClient, state: VoiceState): boolean {
+    if (state.member?.id !== client.user?.id) return false
+    return !isGuildHandedOut(state.guild?.id)
+}
+
 export const setupStageSpeaker = (client: CustomClient): void => {
     client.on(
         'voiceStateUpdate',
         scopeVoiceStateLogs(
             async (oldState: VoiceState, newState: VoiceState) => {
-                if (newState.member?.id !== client.user?.id) return
+                if (!isOwnLiveVoiceState(client, newState)) return
 
                 const guildId = newState.guild.id
                 const queue = client.player.nodes.get(guildId) ?? undefined

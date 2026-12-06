@@ -1,0 +1,162 @@
+import { redisClient } from '@lucky/shared/services'
+import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
+import type { CustomClient } from '../../types'
+import { restoreGuildSession } from '../musicManagement/sessionStartupRestore'
+import { prewarmGuildSnapshotStream } from '../musicManagement/startupStreamPrewarm'
+import { whenExtractorsReady } from '../../handlers/player/extractorReadiness'
+import { GUILD_HANDOVER_CHANNEL, markGuildReceived } from './guildHandoverState'
+import { startStandbyPresence, stopStandbyPresence } from './standbyPresence'
+import { isStandby } from './handoverState'
+
+/**
+ * Standby side of the per-guild deploy handover (2026-12-06).
+ *
+ * The old bot publishes each guild it hands over on GUILD_HANDOVER_CHANNEL,
+ * at that guild's track boundary, after it saved the snapshot and left the
+ * call. This standby takes the guild as its own and restores it by the
+ * startup restore's path, while it stays a standby for every other guild.
+ * A restore that fails leaves the snapshot in place: the startup sweep tries
+ * it again once this bot is fully active.
+ */
+const EXTRACTOR_WAIT_MS = 8_000
+
+type Subscriber = {
+    subscribe(channel: string): Promise<unknown>
+    on(
+        event: 'message',
+        listener: (channel: string, message: string) => void,
+    ): unknown
+    unsubscribe(channel?: string): Promise<unknown>
+    disconnect(): void
+}
+
+type ReceiverDeps = {
+    createSubscriber: () => Subscriber | null
+    restore: (client: CustomClient, guildId: string) => Promise<boolean>
+    prewarm: (guildId: string) => Promise<boolean>
+}
+
+const defaultDeps: ReceiverDeps = {
+    createSubscriber: () =>
+        (redisClient.getClient()?.duplicate() as unknown as Subscriber) ?? null,
+    restore: restoreGuildSession,
+    prewarm: (guildId) => prewarmGuildSnapshotStream(guildId),
+}
+
+let subscriber: Subscriber | null = null
+const restoring = new Map<string, Promise<boolean>>()
+
+/** Takes one handed-over guild and restores it. Never throws. */
+export async function receiveGuild(
+    client: CustomClient,
+    guildId: string,
+    deps: Pick<ReceiverDeps, 'restore' | 'prewarm'> = defaultDeps,
+): Promise<boolean> {
+    if (!/^\d{5,25}$/.test(guildId)) {
+        warnLog({
+            message: 'Handover: ignored a malformed guild id',
+            data: { guildId },
+        })
+        return false
+    }
+    const running = restoring.get(guildId)
+    if (running) return running
+    markGuildReceived(guildId)
+    const task = (async () => {
+        infoLog({ message: 'Handover: guild received', data: { guildId } })
+        try {
+            void deps.prewarm(guildId)
+            if (client.player) {
+                await whenExtractorsReady(client.player, EXTRACTOR_WAIT_MS)
+            }
+            const restored = await deps.restore(client, guildId)
+            infoLog({
+                message: restored
+                    ? 'Handover: guild restored'
+                    : 'Handover: guild received with nothing to restore',
+                data: { guildId },
+            })
+            return restored
+        } catch (error) {
+            errorLog({
+                message: 'Handover: could not restore a received guild',
+                error,
+                data: { guildId },
+            })
+            return false
+        }
+    })()
+    restoring.set(guildId, task)
+    try {
+        return await task
+    } finally {
+        restoring.delete(guildId)
+    }
+}
+
+/**
+ * Subscribes to the handover channel, then announces this standby (the old
+ * bot only migrates guild by guild when it sees the announcement). Returns
+ * false when Redis is unavailable: the standby then only takes over whole.
+ */
+export async function startGuildReceiver(
+    client: CustomClient,
+    holderId: string,
+    deps: ReceiverDeps = defaultDeps,
+): Promise<boolean> {
+    if (subscriber) return true
+    if (!isStandby()) return false
+    const sub = deps.createSubscriber()
+    if (!sub) return false
+    try {
+        sub.on('message', (channel, message) => {
+            if (channel !== GUILD_HANDOVER_CHANNEL) return
+            void receiveGuild(client, message.trim(), deps)
+        })
+        await sub.subscribe(GUILD_HANDOVER_CHANNEL)
+    } catch (error) {
+        warnLog({
+            message: 'Handover: could not subscribe to guild handovers',
+            error,
+        })
+        try {
+            sub.disconnect()
+        } catch {
+            // Nothing to close.
+        }
+        return false
+    }
+    subscriber = sub
+    // Took over meanwhile (the old bot vanished): nothing comes one by one.
+    if (!isStandby()) {
+        await stopGuildReceiver()
+        return false
+    }
+    await startStandbyPresence(holderId)
+    infoLog({ message: 'Handover: standby ready to take guilds one by one' })
+    return true
+}
+
+/** Stops taking guilds: this bot is now the active one. */
+export async function stopGuildReceiver(): Promise<void> {
+    await stopStandbyPresence()
+    const sub = subscriber
+    subscriber = null
+    if (!sub) return
+    try {
+        await sub.unsubscribe(GUILD_HANDOVER_CHANNEL)
+    } catch {
+        // Closed below anyway.
+    }
+    try {
+        sub.disconnect()
+    } catch {
+        // Already closed.
+    }
+}
+
+/** Test seam. */
+export function resetGuildReceiverForTests(): void {
+    subscriber = null
+    restoring.clear()
+}

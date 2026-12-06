@@ -1,6 +1,10 @@
 import type { GuildQueue, Track } from 'discord-player'
 import { isHeldForRestart } from '../musicManagement/restartDrain'
 import { isPausedOnEmpty } from '../musicManagement/pausedOnEmpty'
+import {
+    isGuildHandedOut,
+    isGuildPausedForHandover,
+} from '../handover/guildHandoverState'
 import { restartNoticeLocation } from '../musicManagement/restartNotice'
 import { QueryType } from 'discord-player'
 import type { User } from 'discord.js'
@@ -160,12 +164,14 @@ function playbackState(
         state.durationMs = track.durationMS
     }
     if (typeof queue.node?.isPaused === 'function') {
-        // A session paused only to wait for a restart between songs, or by
-        // discord-player because its channel emptied, must come back
-        // playing, not paused: neither is a user's pause.
+        // A session paused only to wait for a restart between songs, to be
+        // handed to the standby at a track start, or by discord-player
+        // because its channel emptied, must come back playing, not paused:
+        // none is a user's pause.
         state.paused =
             queue.node.isPaused() &&
             !isHeldForRestart(queue.guild?.id ?? '') &&
+            !isGuildPausedForHandover(queue.guild?.id) &&
             !isPausedOnEmpty(queue)
     }
     return state
@@ -266,6 +272,10 @@ export class MusicSessionSnapshotService {
         queue: GuildQueue,
     ): Promise<QueueSessionSnapshot | null> {
         if (this.frozen) return null
+        // Handed to the standby (per-guild deploy handover): the standby owns
+        // the snapshot now. The voice teardown here would overwrite it with
+        // no track or position 0.
+        if (isGuildHandedOut(queue.guild?.id)) return null
         try {
             const guildId = queue.guild.id
             const currentTrack = queue.currentTrack
@@ -459,6 +469,8 @@ export class MusicSessionSnapshotService {
      * on subsequent connections.
      */
     async deleteSnapshot(guildId: string): Promise<void> {
+        // Handed to the standby: this process must not drop what it restores.
+        if (isGuildHandedOut(guildId)) return
         try {
             const prisma = getPrismaClient()
             await prisma.musicSessionSnapshot.deleteMany({ where: { guildId } })
