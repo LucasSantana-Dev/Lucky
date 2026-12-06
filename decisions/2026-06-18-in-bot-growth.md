@@ -92,8 +92,8 @@ the last 7 (`packages/bot/src/services/dormantDm/dormantDm.ts`). It narrows
 item 4's "unsolicited DMs" rejection instead of dropping it:
 
 - One DM per person, ever (the user id is the table key), at most one per guild
-  every 30 days, 5 a day, 30 in total for the pilot. Off unless
-  `DORMANT_DM_ENABLED=true`.
+  every 30 days, 5 a day, 30 in total for the pilot. On by default (owner's call);
+  `DORMANT_DM_ENABLED=false` turns it off.
 - Signed by the owner, asks how it went (feedback to improve the app, the use the
   Developer Policy allows), invites to the support server through a button, a
   short form instead, and an opt-out. No invite link in the message body.

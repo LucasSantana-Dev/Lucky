@@ -43,8 +43,8 @@ import { deliverFeedback, type FeedbackCategoryValue } from '../feedbackService'
  * for no unsolicited DMs beyond improving the app, so the rules here stay
  * narrow: one DM per person forever (the user id is the table's key), at
  * most one per guild every 30 days, a pilot cap, a daily cap, both people
- * still in the guild, and nothing retried after a failure. Off unless
- * DORMANT_DM_ENABLED=true.
+ * still in the guild, and nothing retried after a failure. On by default
+ * (owner, 2026-12-06); DORMANT_DM_ENABLED=false turns it off.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -78,7 +78,8 @@ const REASON_CATEGORY: Record<Reason, FeedbackCategoryValue> = {
 }
 
 export function isDormantDmEnabled(): boolean {
-    return process.env.DORMANT_DM_ENABLED === 'true'
+    const value = process.env.DORMANT_DM_ENABLED?.trim().toLowerCase()
+    return value !== 'false' && value !== '0'
 }
 
 export type DormantCandidate = { guildId: string; userId: string }

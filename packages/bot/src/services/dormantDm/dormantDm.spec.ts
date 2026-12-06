@@ -69,6 +69,7 @@ import {
     DormantDmScheduler,
     handleDormantDmButton,
     handleDormantDmReply,
+    isDormantDmEnabled,
     sendDormantDm,
 } from './dormantDm'
 
@@ -194,10 +195,23 @@ describe('sendDormantDm', () => {
     })
 })
 
+describe('isDormantDmEnabled', () => {
+    it('is on by default and off only for false or 0', () => {
+        expect(isDormantDmEnabled()).toBe(true)
+        process.env.DORMANT_DM_ENABLED = 'false'
+        expect(isDormantDmEnabled()).toBe(false)
+        process.env.DORMANT_DM_ENABLED = '0'
+        expect(isDormantDmEnabled()).toBe(false)
+        process.env.DORMANT_DM_ENABLED = 'true'
+        expect(isDormantDmEnabled()).toBe(true)
+    })
+})
+
 describe('DormantDmScheduler', () => {
     const at = (iso: string) => new Date(iso)
 
-    it('does nothing unless DORMANT_DM_ENABLED is true', async () => {
+    it('does nothing when DORMANT_DM_ENABLED is false', async () => {
+        process.env.DORMANT_DM_ENABLED = 'false'
         const scheduler = new DormantDmScheduler({
             clock: () => at('2026-12-07T21:00:00Z'),
         })
