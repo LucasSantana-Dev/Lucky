@@ -36,9 +36,13 @@ export async function prewarmSnapshotStreams(
             savedAt: number
             track: SnapshotTrack
         }> = []
-        for (const guildId of guildIds) {
-            const snapshot =
-                await musicSessionSnapshotService.getSnapshot(guildId)
+        // Read in parallel: the boot window is a few seconds.
+        const snapshots = await Promise.all(
+            guildIds.map((guildId) =>
+                musicSessionSnapshotService.getSnapshot(guildId),
+            ),
+        )
+        for (const snapshot of snapshots) {
             const track = snapshot?.currentTrack
             if (!snapshot || !track || track.paused) continue
             if (now - snapshot.savedAt > STARTUP_PREWARM_MAX_AGE_MS) continue
@@ -46,7 +50,11 @@ export async function prewarmSnapshotStreams(
             // or would already have ended, does not come back.
             if (!planCurrentTrack(track, snapshot.savedAt, now).restore)
                 continue
-            candidates.push({ guildId, savedAt: snapshot.savedAt, track })
+            candidates.push({
+                guildId: snapshot.guildId,
+                savedAt: snapshot.savedAt,
+                track,
+            })
         }
         // The most recent saves first: those are the sessions a deploy held.
         candidates.sort((a, b) => b.savedAt - a.savedAt)

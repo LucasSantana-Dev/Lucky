@@ -102,20 +102,26 @@ describe('prewarmSnapshotStreams', () => {
         expect(prewarmTrackStream).toHaveBeenCalledWith('ok', track())
     })
 
-    it('fills the cap with the most recently saved sessions', async () => {
-        const ids = ['old1', 'old2', 'new1', 'new2', 'new3']
-        listGuildIds.mockResolvedValue(ids)
+    it('fills the cap with the most recently saved sessions, newest first', async () => {
+        const ageById: Record<string, number> = {
+            old1: 600_000,
+            new1: 3_000,
+            old2: 500_000,
+            new2: 2_000,
+            new3: 1_000,
+        }
+        listGuildIds.mockResolvedValue(Object.keys(ageById))
         getSnapshot.mockImplementation(async (id: string) =>
-            snapshot(id, {
-                savedAt: id.startsWith('new') ? NOW - 1_000 : NOW - 600_000,
-            }),
+            snapshot(id, { savedAt: NOW - ageById[id] }),
         )
 
         await prewarmSnapshotStreams(NOW)
 
-        expect(
-            prewarmTrackStream.mock.calls.map((call) => call[0]).sort(),
-        ).toEqual(['new1', 'new2', 'new3'])
+        expect(prewarmTrackStream.mock.calls.map((call) => call[0])).toEqual([
+            'new3',
+            'new2',
+            'new1',
+        ])
     })
 
     it('does not count a track it could not start a stream for', async () => {
