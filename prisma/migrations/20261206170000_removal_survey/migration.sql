@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS "removal_surveys" (
     "userId" TEXT NOT NULL,
     "guildId" TEXT NOT NULL,
     "guildName" TEXT NOT NULL,
+    "language" TEXT NOT NULL DEFAULT 'en',
     "status" TEXT NOT NULL,
     "reason" TEXT,
     "comment" TEXT,

@@ -34,12 +34,23 @@ jest.mock('@lucky/shared/services', () => ({
 
 jest.mock('@lucky/shared/constants', () => ({
     SUPPORT_GUILD_ID: '1541452011466268704',
+    coerceBotLanguage: (v: unknown) => (v === 'pt-BR' || v === 'es' ? v : 'en'),
     buildBotInviteUrl: () => 'https://discord.com/oauth2/authorize?x',
 }))
 
+const languageForInteraction = jest.fn(
+    async (_a: unknown): Promise<string> => 'pt-BR',
+)
 jest.mock('../../i18n/translatorForInteraction', () => ({
-    translatorForInteraction: async () => (key: string, vars?: object) =>
+    languageForInteraction: (a: unknown) => languageForInteraction(a),
+}))
+
+const translatorFor = jest.fn(
+    (_lang: string) => (key: string, vars?: object) =>
         vars ? `${key} ${JSON.stringify(vars)}` : key,
+)
+jest.mock('../../i18n', () => ({
+    translatorFor: (lang: string) => translatorFor(lang),
 }))
 
 jest.mock('../../utils/general/trackedInviteUrl', () => ({
@@ -151,9 +162,16 @@ describe('sendRemovalSurvey', () => {
             data: expect.objectContaining({
                 userId: OWNER,
                 guildId: GUILD,
+                language: 'pt-BR',
                 status: 'claimed',
             }),
         })
+        // The guild's language, not the owner's own Discord language.
+        expect(languageForInteraction).toHaveBeenCalledWith({
+            guildId: GUILD,
+            guild: expect.objectContaining({ preferredLocale: 'pt-BR' }),
+        })
+        expect(translatorFor).toHaveBeenCalledWith('pt-BR')
         expect(usersSend).toHaveBeenCalledWith(
             OWNER,
             expect.objectContaining({ allowedMentions: { parse: [] } }),
@@ -285,7 +303,23 @@ function makeSelect(
 
 describe('handleRemovalSurveySelect', () => {
     beforeEach(() => {
-        surveyFindUnique.mockResolvedValue({ answeredAt: null })
+        surveyFindUnique.mockResolvedValue({
+            answeredAt: null,
+            language: 'es',
+        })
+    })
+
+    it("answers in the guild's language saved with the DM", async () => {
+        const { interaction } = makeSelect('testing')
+        await handleRemovalSurveySelect(interaction)
+        expect(translatorFor).toHaveBeenCalledWith('es')
+    })
+
+    it('falls back to English when there is no row', async () => {
+        surveyFindUnique.mockResolvedValue(null)
+        const { interaction } = makeSelect('testing')
+        await handleRemovalSurveySelect(interaction)
+        expect(translatorFor).toHaveBeenCalledWith('en')
     })
 
     it('saves a fixed reason, removes the menu and forwards it', async () => {

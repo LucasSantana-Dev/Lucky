@@ -220,6 +220,8 @@ model RemovalSurvey {
   userId     String
   guildId    String
   guildName  String
+  /// Bot language of the guild (en, pt-BR, es): the DM and its replies use it.
+  language   String    @default("en")
   /// claimed, sent, undeliverable (50007: DMs closed or no shared server)
   /// or failed. None is retried.
   status     String

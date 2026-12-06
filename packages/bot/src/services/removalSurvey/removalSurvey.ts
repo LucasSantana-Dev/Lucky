@@ -13,10 +13,15 @@ import {
     type StringSelectMenuInteraction,
 } from 'discord.js'
 import type { TFunction } from 'i18next'
-import { SUPPORT_GUILD_ID, buildBotInviteUrl } from '@lucky/shared/constants'
+import {
+    SUPPORT_GUILD_ID,
+    buildBotInviteUrl,
+    coerceBotLanguage,
+} from '@lucky/shared/constants'
 import { recordActivationEvent } from '@lucky/shared/services'
 import { getPrismaClient, infoLog, warnLog } from '@lucky/shared/utils'
-import { translatorForInteraction } from '../../i18n/translatorForInteraction'
+import { translatorFor } from '../../i18n'
+import { languageForInteraction } from '../../i18n/translatorForInteraction'
 import { buildTrackedInviteUrl } from '../../utils/general/trackedInviteUrl'
 import { getInternalGuildIds } from '../musicManagement/internalGuilds'
 import { deliverFeedback, type FeedbackCategoryValue } from '../feedbackService'
@@ -148,6 +153,14 @@ export async function sendRemovalSurvey(
         if (guild.id === SUPPORT_GUILD_ID) return 'skipped'
 
         const prisma = getPrismaClient()
+        // The language of the guild that removed the bot (its saved choice,
+        // else its Discord locale, else English), kept on the row so the
+        // replies to the menu use it too. Read before the leave bookkeeping
+        // clears the guild's settings.
+        const language = await languageForInteraction({
+            guildId: guild.id,
+            guild,
+        })
         const since = new Date(
             now.getTime() - REMOVAL_SURVEY_COOLDOWN_DAYS * DAY_MS,
         )
@@ -162,6 +175,7 @@ export async function sendRemovalSurvey(
                     userId,
                     guildId: guild.id,
                     guildName: guild.name.slice(0, 100),
+                    language,
                     status: 'claimed',
                 },
             })
@@ -169,9 +183,7 @@ export async function sendRemovalSurvey(
             return 'claimed'
         }
 
-        // The guild is gone from the cache: its saved language or Discord
-        // locale comes from the object the leave event carried.
-        const t = await translatorForInteraction({ guildId: guild.id, guild })
+        const t = translatorFor(language)
         let status: 'sent' | 'undeliverable' | 'failed' = 'sent'
         try {
             await client.users.send(userId, {
@@ -295,10 +307,6 @@ export async function handleRemovalSurveySelect(
     if (!guildId) return
     const reason = interaction.values[0]
     if (!isRemovalReason(reason)) return
-    const t = await translatorForInteraction({
-        guildId,
-        locale: interaction.locale,
-    })
     const userId = interaction.user.id
 
     const row = await getPrismaClient()
@@ -306,6 +314,8 @@ export async function handleRemovalSurveySelect(
             where: { userId_guildId: { userId, guildId } },
         })
         .catch(() => null)
+    // Same language as the DM: the guild's, English when unknown.
+    const t = translatorFor(coerceBotLanguage(row?.language))
     if (!row || row.answeredAt) {
         await interaction.reply({
             content: t('removalSurvey.alreadyAnswered'),
