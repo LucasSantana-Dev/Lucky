@@ -114,6 +114,20 @@ describe('armed recap mix', () => {
         ).resolves.toBe(false)
     })
 
+    it('drops expired arms from memory on the next arm', async () => {
+        redis.healthy = false
+        await armMix('g1', 'u1', { scope: 'week', channelId: 'c1' }, NOW)
+        await armMix(
+            'g1',
+            'u2',
+            { scope: 'week', channelId: 'c1' },
+            NOW + ARMED_MIX_TTL_MS,
+        )
+        redis.healthy = true
+        // u1 expired and was pruned, so nothing is left to fall back on.
+        await expect(takeArmedMix('g1', 'u1', NOW + 1)).resolves.toBeNull()
+    })
+
     it('cancels the arm', async () => {
         await armMix('g1', 'u1', { scope: 'week', channelId: 'c1' }, NOW)
         await expect(cancelArmedMix('g1', 'u1', NOW)).resolves.toBe(true)

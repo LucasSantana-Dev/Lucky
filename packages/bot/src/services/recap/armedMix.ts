@@ -44,6 +44,10 @@ export async function armMix(
     mix: Omit<ArmedMix, 'armedAt'> & { armedAt?: number },
     now = Date.now(),
 ): Promise<number> {
+    // Arms nobody came back for would otherwise stay in memory for good.
+    for (const [key, value] of armed) {
+        if (value.expiresAt <= now) armed.delete(key)
+    }
     const entry: ArmedMix = { ...mix, armedAt: mix.armedAt ?? now }
     const expiresAt = entry.armedAt + ARMED_MIX_TTL_MS
     if (expiresAt <= now) return expiresAt

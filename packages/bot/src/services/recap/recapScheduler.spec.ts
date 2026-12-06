@@ -743,6 +743,21 @@ describe('RecapScheduler (#2678)', () => {
         ).toBe(false)
     })
 
+    it('retries the second message once, since it holds the off switch', async () => {
+        getWeeklyRecapMock.mockResolvedValue(recap(12))
+        const { client, send } = makeClient('text')
+        send.mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new Error('discord 500'))
+            .mockResolvedValueOnce(undefined)
+
+        await runTick(client)
+
+        expect(send).toHaveBeenCalledTimes(3)
+        expect(buttonsOf(send.mock.calls[2][0]).at(-1)).toEqual(
+            expect.objectContaining({ custom_id: 'recap_off' }),
+        )
+    })
+
     it('claims a quiet week without posting, so it is not re-read hourly', async () => {
         getWeeklyRecapMock.mockResolvedValue(recap(4))
         const { client, send } = makeClient('text')

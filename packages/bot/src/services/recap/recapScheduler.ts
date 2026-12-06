@@ -777,16 +777,19 @@ export class RecapScheduler extends IntervalScheduler {
             }
             // The second message (ideas, top.gg, off switch). The mix is out
             // already, so a failure here is logged and the week still counts.
-            let extrasSent = true
-            try {
-                await target.channel.send(extras())
-            } catch (error) {
-                extrasSent = false
-                warnLog({
-                    message: 'recap: extras message failed',
-                    error,
-                    data: { guildId },
-                })
+            // It carries the only off switch, so a failed send is retried once.
+            let extrasSent = false
+            for (let attempt = 1; attempt <= 2 && !extrasSent; attempt++) {
+                try {
+                    await target.channel.send(extras())
+                    extrasSent = true
+                } catch (error) {
+                    warnLog({
+                        message: 'recap: extras message failed',
+                        error,
+                        data: { guildId, attempt },
+                    })
+                }
             }
             infoLog({
                 message: 'recap: posted',
