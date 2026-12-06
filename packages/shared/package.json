@@ -89,9 +89,9 @@
         "lint:fix": "npm run lint -- --fix"
     },
     "dependencies": {
+        "@prisma/adapter-pg": "^7.10.1",
         "@prisma/client": "^7.10.1",
         "@sentry/node": "^11.7.0",
-        "axios": "^1.21.1",
         "chalk": "^6.0.1",
         "dotenv": "^18.0.10",
         "ioredis": "^6.0.0",

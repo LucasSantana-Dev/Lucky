@@ -21,7 +21,7 @@ This document summarizes the project’s NPM dependencies: what is used where, w
 ### Root (`package.json`)
 
 - **dependencies**: `@prisma/client` only – used by shared (workspace). `cors` lives in `packages/backend` only so root stays minimal.
-- **devDependencies**: ESLint, Prettier, TypeScript tooling, Jest, `unfetch` (Jest/polyfill if needed). Keep one source of truth for lint/format/TS versions at root when possible.
+- **devDependencies**: ESLint, Prettier, TypeScript tooling, Jest. Keep one source of truth for lint/format/TS versions at root when possible.
 - **Voice runtime**: `opusscript` – pure-JS Opus codec path to avoid native optional dependency issues.
 
 ### `packages/shared`
@@ -71,7 +71,7 @@ This document summarizes the project’s NPM dependencies: what is used where, w
 
 1. **Low risk**: Patch/minor updates – Prisma 7.2 → 7.3, Sentry 10.34 → 10.37, ioredis, ws, etc. Run tests and typecheck.
 2. **Backend types**: `@types/cors`, `@types/express`, `@types/express-session` are in backend devDependencies. Root has no `cors` or `@types/cors` (backend-only).
-3. **Bot cleanup**: `module-alias` removed from bot. Keep `unfetch`/`isomorphic-unfetch` in tsup `external` so a transitive dependency resolves at build time.
+3. **Bot cleanup**: `module-alias` removed from bot.
 4. **Major upgrades**: Tailwind 4, React 19, and Vite 7 are done. Future upgrades: Zod 4 when @hookform/resolvers supports it.
 
 ## Scripts and tooling
