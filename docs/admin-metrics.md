@@ -3,7 +3,7 @@
 Read-only endpoints behind the admin panel (`/api/admin/*`). Wire types:
 `packages/shared/src/constants/adminMetrics.ts`. Code:
 `packages/backend/src/services/adminMetrics/`. The shared definitions (what is
-an active server, which guilds are excluded, how joins are counted) come from
+an active guild, which guilds are excluded, how joins are counted) come from
 `scripts/music-first-gates.sql` and the Grafana dashboards
 (`observability/grafana/build_dashboards.py`); change them there first.
 
@@ -27,7 +27,7 @@ an active server, which guilds are excluded, how joins are counted) come from
 ## Scope
 
 `external` drops: `INTERNAL_GUILD_IDS` (default Job and Palacio do Lolo), the
-support server (`SUPPORT_GUILD_ID`), Top.gg Verification Center, Discord Bots,
+support guild (`SUPPORT_GUILD_ID`), Top.gg Verification Center, Discord Bots,
 Anotacoes, and any guild whose name contains "test" (case-insensitive, from
 `guilds.name` or `guild_membership_events.guildName`), exactly as the gates SQL.
 `command_events` rows without a guild count only in `all`. Rows in `/servers`
@@ -39,7 +39,7 @@ carry `internal: true` for these guilds.
 |---|---|---|
 | plays | rows in the window (autoplay included) | `track_history` |
 | requestedPlays | plays with `isAutoplay = false` | `track_history` |
-| requesters | distinct `playedBy` | `track_history` |
+| requesters | distinct `playedBy` of non-autoplay plays | `track_history` |
 | skipRate | skipped plays / plays | `track_history.skipped` |
 | autoplayShare | autoplay plays / plays | `track_history.isAutoplay` |
 | playingServers | distinct guilds with a play | `track_history` |
@@ -55,13 +55,14 @@ carry `internal: true` for these guilds.
 | totalServers | in-scope guilds with `leftAt` null | `guilds` |
 | supportNew | reports with status `new` (not scoped) | `support_reports` |
 | recentLeaves | last 5 leaves in the window, with plays still on record | `guild_membership_events`, `track_history` |
-| atRisk | up to 5 `at_risk` servers, oldest last play first | see health |
+| atRisk | up to 5 `at_risk` guilds, oldest last play first | see health |
 | failingCommands | top 5 commands by `error` count in the window | `command_events` |
 
 `previous` for every KPI is computed on the previous window. Rates are 0..1,
-durations ms, times ISO.
+durations ms, times ISO. A rate is 0 when its denominator is 0, so an empty
+window reads 0%, not missing.
 
-### Server health
+### Guild health
 
 Relative to now, not to the window; the same states as the Grafana panel
 "Adocao por servidor". `last play` and play days come from `track_history`.
@@ -70,14 +71,17 @@ Relative to now, not to the window; the same states as the Grafana panel
 |---|---|
 | left | `guilds.leftAt` is set |
 | new | joined less than 7 days ago and never played |
-| never_played | joined 7 or more days ago (or unknown) and never played |
+| never_played | joined 7 to 30 days ago and never played |
 | testing | last play under 7 days ago, on fewer than 3 distinct days in the last 30 |
 | active | last play under 7 days ago, on 3 or more distinct days in the last 30 |
 | at_risk | last play 7 to 14 days ago |
 | dormant | last play 14 to 30 days ago |
-| inactive | last play 30 or more days ago |
+| inactive | last play 30 or more days ago, or no play on record for a guild that joined 30 or more days ago (or with an unknown join date) |
 
 Boundaries are exclusive on the older side (exactly 7 days is `at_risk`).
+`track_history` keeps 30 days, so "no play on record" only proves "never
+played" for a guild younger than 30 days. An older one may have played before
+the cut and reads `inactive`, as Grafana's `inativo` does.
 
 ### Acquisition
 
@@ -85,15 +89,17 @@ Boundaries are exclusive on the older side (exactly 7 days is `at_risk`).
   `direct` when null.
 - joins: counted JOIN events in the window, scoped. Source from
   `guild_join_sources.source`, `unknown` when missing.
-- firstPlay: joins whose guild played within 7 days of the join.
+- firstPlay: joins whose guild played within 7 days of the join. Recent joins
+  have had less time to convert, so the ratio to `joins` reads low for short
+  periods.
 - returned: joins whose guild played on 2 or more distinct days since the join.
 - leaveReasons: `activation_events` kind `guild_left`, bucketed by the
   `last=<reason>` part of `h=..;plays=..;last=..` (how the last session ended).
 - sessionEndReasons: kind `session_ended`, bucketed by the prefix before `:`.
 
-### Server detail
+### Guild detail
 
-Top 10 tracks (title, author) and requesters, the server's command rows, a
+In `external` scope an excluded guild is a 404. Top 10 tracks (title, author) and requesters, the guild's command rows, a
 timeline of up to 50 events (membership, activation, support reports; newest
 first) and a flat subset of `guild_settings` (no secrets; role and channel ids
 are reduced to flags).
@@ -108,14 +114,15 @@ counts. No secrets or other env values.
 
 ## Access
 
-Roles come from the Lucky support server (`SUPPORT_GUILD_ID`); the highest
+Maintainer and support come from roles in the Lucky support guild
+(`SUPPORT_GUILD_ID`), developer from user ids; the highest
 wins. A "Contributor" role gives no access.
 
 | Role | Source | Access |
 |---|---|---|
 | developer | `DEVELOPER_USER_IDS` | everything, including writes |
-| maintainer | role in `ADMIN_MAINTAINER_ROLES` (default `Maintainer`) | read-only: overview, operations, servers and detail, commands, acquisition, system, support reports, global toggles (GET) |
-| support | role in `ADMIN_SUPPORT_ROLES` (default `Support`) | read-only: overview, operations, servers and detail, support reports |
+| maintainer | role in `ADMIN_MAINTAINER_ROLES` (default `Maintainer`) | read-only: overview, operations, guilds and detail, commands, acquisition, system, support reports, global toggles (GET) |
+| support | role in `ADMIN_SUPPORT_ROLES` (default `Support`) | read-only: overview, operations, guilds and detail, support reports |
 
 - Each env entry is a role id or a role name (case-insensitive exact match,
   comma separated). Names are resolved from `GET /guilds/:id/roles` (cached 10

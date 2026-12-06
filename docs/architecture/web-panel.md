@@ -1,6 +1,6 @@
 # Backend and web panel: requests, auth, live music control
 
-**Status:** describes `main` at `e0a415a` (2026-12-06). Paths are relative to
+**Status:** describes `main` at `8b7f995` (2026-12-06). Paths are relative to
 `packages/` unless noted.
 
 ## TL;DR
@@ -27,7 +27,7 @@ flowchart TD
     PUB -- yes --> P1["/invite, /api/add, health, /metrics, stats, /webhooks/topgg-votes, /api/internal/*, /api/service/*"]
     PUB -- no --> AL[apiLimiter on /api/]
     AL --> ADM{/api/admin?}
-    ADM -- yes --> RA[requireAuth plus requireAdmin by DEVELOPER_USER_IDS]
+    ADM -- yes --> RA[requireAuth plus requireAdminViewer: developer, maintainer or support]
     ADM -- no --> GG{guild module route?}
     GG -- yes --> GA[requireAuth plus requireGuildModuleAccess module, mode]
     GG -- no --> RS[route modules: auth, music, lastfm, spotify, recap, portrait, lyrics, ...]
@@ -168,9 +168,9 @@ server playlist cover) and the backend (portrait). Payload schema:
 
 `/api/admin/*` (`routes/admin.ts`, `services/adminMetrics/`) serves read-only
 metrics built from Postgres (overview, servers, server detail, commands,
-acquisition, system) next to the live operations view. Access has three tiers
-resolved from Discord roles in the support server (developer, maintainer,
-support); only developers can write. Definitions and the access table are in
+acquisition, system) next to the live operations view. Access has three tiers:
+developer (user ids in `DEVELOPER_USER_IDS`), and maintainer and support
+(roles in the support server); only developers can write. Definitions and the access table are in
 [admin-metrics.md](../admin-metrics.md).
 
 ## Frontend
