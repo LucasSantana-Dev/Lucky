@@ -26,7 +26,6 @@ jest.mock('./recapCovers', () => ({
 
 import { translatorFor } from '../../i18n'
 import {
-    buildMonthEmbed,
     buildMonthHero,
     findMostLiked,
     loadMonthCardData,
@@ -352,24 +351,5 @@ describe('renderMonthCard', () => {
                 render: async () => ({ ok: false, reason: 'timeout' }),
             }),
         ).toBeNull()
-    })
-})
-
-describe('buildMonthEmbed', () => {
-    it('titles the portrait and links the invite when a backend is set', () => {
-        process.env.WEBAPP_BACKEND_URL = 'https://lucky.example'
-
-        const embed = buildMonthEmbed(t, 'dezembro').toJSON()
-
-        expect(embed.title).toBe('O retrato de dezembro do servidor')
-        expect(embed.description).toContain(
-            'https://lucky.example/invite?utm_source=recap&utm_medium=month',
-        )
-    })
-
-    it('leaves the invite out without a backend', () => {
-        expect(buildMonthEmbed(t, 'dezembro').toJSON().description).toBe(
-            t('music.recap.month.embedBody'),
-        )
     })
 })

@@ -1,6 +1,5 @@
-import { ButtonStyle, MessageFlags, PermissionFlagsBits } from 'discord.js'
+import { ComponentType, MessageFlags, PermissionFlagsBits } from 'discord.js'
 import type { ButtonInteraction } from 'discord.js'
-import type { TFunction } from 'i18next'
 
 type AnyFn = (...args: any[]) => any
 const disableRecapMock = jest.fn()
@@ -39,13 +38,20 @@ jest.mock('../../utils/monitoring/prometheus', () => ({
 }))
 
 import {
-    buildRecapOffRow,
     handleRecapOffButton,
+    recapComponentsWithoutButtons,
     RECAP_OFF_BUTTON_ID,
 } from './recapOffButton'
 
-function makeInteraction(canManage: boolean) {
+function makeInteraction(
+    canManage: boolean,
+    message: {
+        flags: { has: (f: number) => boolean }
+        components: Array<{ toJSON(): unknown }>
+    } = { flags: { has: () => false }, components: [] },
+) {
     return {
+        message,
         customId: RECAP_OFF_BUTTON_ID,
         guildId: 'g-1',
         memberPermissions: {
@@ -68,64 +74,6 @@ describe('recap off button (#2738)', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         disableRecapMock.mockResolvedValue(true)
-    })
-
-    it('builds a row with mix, off and feedback buttons in order', () => {
-        const t = ((key: string) => key) as unknown as TFunction
-        const saved = process.env.WEBAPP_BACKEND_URL
-        delete process.env.WEBAPP_BACKEND_URL
-        const components = buildRecapOffRow(t).toJSON().components
-        if (saved === undefined) delete process.env.WEBAPP_BACKEND_URL
-        else process.env.WEBAPP_BACKEND_URL = saved
-        expect(components).toHaveLength(4)
-        expect(components[2]).toEqual(
-            expect.objectContaining({
-                custom_id: 'feedback_report:recap:',
-                label: 'music.recap.feedbackButton',
-                style: ButtonStyle.Secondary,
-            }),
-        )
-        expect(components[3]).toEqual(
-            expect.objectContaining({
-                style: ButtonStyle.Link,
-                label: 'general.links.vote',
-                url: 'https://top.gg/bot/962198089161134131/vote',
-            }),
-        )
-        expect(components[0]).toEqual(
-            expect.objectContaining({
-                custom_id: 'recap_mix',
-                label: 'music.recap.mixButton',
-                style: ButtonStyle.Primary,
-                emoji: expect.objectContaining({ name: '▶️' }),
-            }),
-        )
-        expect(components[1]).toEqual(
-            expect.objectContaining({
-                custom_id: RECAP_OFF_BUTTON_ID,
-                label: 'music.recap.offButton',
-            }),
-        )
-    })
-
-    it('adds a tracked invite link when a backend is configured', () => {
-        const t = ((key: string) => key) as unknown as TFunction
-        const saved = process.env.WEBAPP_BACKEND_URL
-        process.env.WEBAPP_BACKEND_URL = 'https://api.example.com/some/path'
-        const components = buildRecapOffRow(t).toJSON().components
-        if (saved === undefined) delete process.env.WEBAPP_BACKEND_URL
-        else process.env.WEBAPP_BACKEND_URL = saved
-        expect(components).toHaveLength(5)
-        expect(components[4]).toEqual(
-            expect.objectContaining({ label: 'general.links.vote' }),
-        )
-        expect(components[3]).toEqual(
-            expect.objectContaining({
-                style: ButtonStyle.Link,
-                label: 'music.recap.inviteButton',
-                url: 'https://api.example.com/invite?utm_source=recap&utm_medium=card',
-            }),
-        )
     })
 
     it('turns the recap off and removes the button', async () => {
@@ -186,5 +134,77 @@ describe('recap off button (#2738)', () => {
         expect(interaction.followUp).toHaveBeenCalledWith(
             ephemeral('music.recap.failed'),
         )
+    })
+})
+
+describe('recap off button on a Components V2 recap', () => {
+    const container = {
+        type: ComponentType.Container,
+        components: [
+            { type: ComponentType.TextDisplay, content: '## week' },
+            { type: ComponentType.MediaGallery, items: [] },
+            { type: ComponentType.ActionRow, components: [] },
+            {
+                type: ComponentType.Section,
+                components: [{ type: ComponentType.TextDisplay, content: 'x' }],
+                accessory: { type: ComponentType.Button },
+            },
+        ],
+    }
+
+    it('keeps the text and cards, drops the buttons, marks it off', () => {
+        const out = recapComponentsWithoutButtons(
+            [{ toJSON: () => container }],
+            'off',
+        )
+        expect(out).toEqual([
+            {
+                type: ComponentType.Container,
+                components: [
+                    { type: ComponentType.TextDisplay, content: '## week' },
+                    { type: ComponentType.MediaGallery, items: [] },
+                    { type: ComponentType.TextDisplay, content: '-# off' },
+                ],
+            },
+        ])
+    })
+
+    it('edits the V2 message instead of clearing it', async () => {
+        disableRecapMock.mockResolvedValue(true)
+        const i = makeInteraction(true, {
+            flags: { has: (f) => f === MessageFlags.IsComponentsV2 },
+            components: [{ toJSON: () => container }],
+        })
+        await handleRecapOffButton(i as unknown as ButtonInteraction)
+        const edited = i.editReply.mock.calls[0][0].components
+        expect(edited).toHaveLength(1)
+        expect(edited[0].components.at(-1)).toEqual({
+            type: ComponentType.TextDisplay,
+            content: '-# music.recap.offDone',
+        })
+    })
+
+    it('marks the second message off when its row held the switch', () => {
+        const out = recapComponentsWithoutButtons(
+            [
+                {
+                    toJSON: () => ({
+                        type: ComponentType.TextDisplay,
+                        content: 'vote',
+                    }),
+                },
+                {
+                    toJSON: () => ({
+                        type: ComponentType.ActionRow,
+                        components: [],
+                    }),
+                },
+            ],
+            'off',
+        )
+        expect(out).toEqual([
+            { type: ComponentType.TextDisplay, content: 'vote' },
+            { type: ComponentType.TextDisplay, content: '-# off' },
+        ])
     })
 })

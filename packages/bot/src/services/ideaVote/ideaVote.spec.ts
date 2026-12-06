@@ -20,6 +20,7 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 import { SUPPORT_GUILD_ID } from '@lucky/shared/constants'
 import {
     buildIdeaVoteRow,
+    ideaLabel,
     clipLabel,
     communityUrl,
     handleIdeaVoteButton,
@@ -482,5 +483,25 @@ describe('handleIdeaVoteButton', () => {
         expect(interaction.reply).toHaveBeenCalledWith(
             expect.objectContaining({ content: 'ideas.failed' }),
         )
+    })
+})
+
+describe('ideaLabel', () => {
+    const { translatorFor } =
+        jest.requireActual<typeof import('../../i18n')>('../../i18n')
+    it('translates the team ideas and keeps their emoji', () => {
+        const pt = translatorFor('pt-BR')
+        expect(ideaLabel('🔁 Repeat button', pt)).toBe('🔁 Botão de repetir')
+        expect(ideaLabel('⏮️ Go back or jump to any queued song', pt)).toBe(
+            '⏮️ Voltar ou pular pra qualquer música da fila',
+        )
+    })
+
+    it('keeps a suggested idea in its own words', () => {
+        const pt = translatorFor('pt-BR')
+        expect(ideaLabel('🎚️ Equalizer presets', pt)).toBe(
+            '🎚️ Equalizer presets',
+        )
+        expect(ideaLabel('🔁 Repeat button')).toBe('🔁 Repeat button')
     })
 })

@@ -320,6 +320,19 @@ export const recapMixPlayedTotal = new Counter({
 })
 
 /**
+ * Counter: the recap mix by step. `armed` is a click outside voice,
+ * `armed_played` the join that started it, `played` a click inside voice,
+ * `cancelled` the Cancel on the note, `armed_no_tracks`/`armed_failed` a join
+ * that could not start it.
+ */
+export const recapMixArmedTotal = new Counter({
+    name: 'lucky_bot_recap_mix_steps_total',
+    help: 'Recap mix steps: armed outside voice, started on join, played on click, cancelled.',
+    labelNames: ['stage'],
+    registers: [registry],
+})
+
+/**
  * Counter: "did that autoplay song fit you?" prompts sent after a user skipped,
  * stopped or paused an autoplay track. Unlabelled: guild and user ids stay out
  * of labels.

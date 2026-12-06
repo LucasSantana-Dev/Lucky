@@ -1,6 +1,4 @@
 import type { Client, Guild, TextChannel, VoiceChannel } from 'discord.js'
-import type { EmbedBuilder } from '@discordjs/builders'
-import type { TFunction } from 'i18next'
 import { AttachmentBuilder, ChannelType, PermissionFlagsBits } from 'discord.js'
 import {
     countWeekVotes,
@@ -28,14 +26,8 @@ import { renderRecapCard } from './recapCard'
 import { recapIdentity } from './recapIdentity'
 import { archiveRecapWeeks } from './recapArchive'
 import { sweepAchievements } from '../achievements/achievementSweep'
-import { buildRecapEmbed } from './recapEmbed'
-import {
-    buildIdeaVoteRow,
-    loadRecapIdeas,
-    recapIdeasField,
-    type RecapIdea,
-} from '../ideaVote/ideaVote'
-import { buildRecapOffRow } from '../../functions/music/recapOffButton'
+import { buildRecapMessage, type RecapMessageInput } from './recapMessage'
+import { loadRecapIdeas } from '../ideaVote/ideaVote'
 import type { RenderFailureReason } from './recapRenderClient'
 import {
     COMEBACK_WEEKS,
@@ -48,12 +40,7 @@ import {
 import { buildYearRecapMessage, YEAR_RECAP_MIN_PLAYS } from './recapYear'
 import { renderYearCards } from './recapYearCards'
 import { buildComebackEmbed, buildComebackRow } from './recapComeback'
-import {
-    buildMonthEmbed,
-    MONTH_CARD_FILE,
-    monthCardDue,
-    renderMonthCard,
-} from './recapMonth'
+import { MONTH_CARD_FILE, monthCardDue, renderMonthCard } from './recapMonth'
 import { scheduledRecapSend } from './recapSendTime'
 import {
     claimRecapComeback,
@@ -64,6 +51,11 @@ import {
     releaseRecapWeek,
     releaseRecapYear,
 } from './recapStore'
+import {
+    isOldLayoutRecap,
+    refreshOldLayout,
+    type RefreshOutcome,
+} from './recapRefresh'
 
 const HOUR_MS = 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * HOUR_MS
@@ -135,34 +127,25 @@ const OUTCOME_EVENTS: Partial<
 type MonthPortrait = { jpeg: Buffer; plays: number; name: string }
 
 /**
- * The weekly recap message, with its cards or as text only. On the month's
- * last Sunday the server portrait rides in the same message as a second
- * embed, so a guild still gets one post a week. Every recap carries the off
- * button (#2738): the recap is on by default, so turning it off must be one
- * click away. Each call builds new embeds, since setImage mutates and the
- * text retry must not carry an attachment reference.
+ * The weekly recap, with its cards or as text only (recapMessage.ts builds
+ * the layout): the mix message, then `extras` with the ideas, top.gg and the
+ * off button (#2738: the recap is on by default, so turning it off must be
+ * one click away). On the month's last Sunday the server portrait rides in
+ * the mix message. The text retry drops both attachments, so it never
+ * references a file it does not send.
  */
 function recapPost(
-    t: TFunction,
-    weeklyEmbed: () => EmbedBuilder,
+    input: Omit<RecapMessageInput, 'cardFile' | 'month' | 'inviteMedium'>,
     card: Buffer | null,
     month: MonthPortrait | null,
-    ideas: RecapIdea[] = [],
 ) {
-    const ideaRow = buildIdeaVoteRow(ideas, t('ideas.form.button'))
-    const components = ideaRow
-        ? [buildRecapOffRow(t, month ? 'month' : 'card'), ideaRow]
-        : [buildRecapOffRow(t, month ? 'month' : 'card')]
-    const textOnly = () => ({
-        embeds: [weeklyEmbed()],
-        components,
-        allowedMentions: { parse: [] },
-    })
+    const { t } = input
+    const inviteMedium = month ? 'month' : 'card'
+    const textOnly = () =>
+        buildRecapMessage({ ...input, cardFile: null, inviteMedium }).main
     const withCards = () => {
-        const embeds = [weeklyEmbed()]
         const files: AttachmentBuilder[] = []
         if (card) {
-            embeds[0].setImage(`attachment://${CARD_FILE}`)
             files.push(
                 new AttachmentBuilder(card, {
                     name: CARD_FILE,
@@ -171,11 +154,6 @@ function recapPost(
             )
         }
         if (month) {
-            embeds.push(
-                buildMonthEmbed(t, month.name).setImage(
-                    `attachment://${MONTH_CARD_FILE}`,
-                ),
-            )
             files.push(
                 new AttachmentBuilder(month.jpeg, {
                     name: MONTH_CARD_FILE,
@@ -183,9 +161,27 @@ function recapPost(
                 }),
             )
         }
-        return { embeds, files, components, allowedMentions: { parse: [] } }
+        return {
+            ...buildRecapMessage({
+                ...input,
+                cardFile: card ? CARD_FILE : null,
+                month: month
+                    ? {
+                          file: MONTH_CARD_FILE,
+                          title: t('music.recap.month.embedTitle', {
+                              month: month.name,
+                          }),
+                          alt: t('music.recap.month.cardAlt'),
+                      }
+                    : null,
+                inviteMedium,
+            }).main,
+            files,
+        }
     }
-    return { hasCards: Boolean(card || month), withCards, textOnly }
+    const extras = () =>
+        buildRecapMessage({ ...input, cardFile: null, inviteMedium }).extras
+    return { hasCards: Boolean(card || month), withCards, textOnly, extras }
 }
 
 /**
@@ -323,6 +319,7 @@ export class RecapScheduler extends IntervalScheduler {
     private archivedBoundary: number | undefined
     private votesLoggedBoundary: number | undefined
     private achievementsBoundary: number | undefined
+    private refreshedBoundary: number | undefined
     /** Send time per guild for `sendAtBoundary`, read once per week. */
     private sendAt = new Map<string, Date>()
     private sendAtBoundary: number | undefined
@@ -373,6 +370,87 @@ export class RecapScheduler extends IntervalScheduler {
         await this.archiveWeeks(boundary)
         await this.sweepAchievements(boundary)
         await this.logWeekVotes(boundary)
+        await this.refreshOldLayout(boundary)
+    }
+
+    /** Once per boundary per process; retried next tick without Redis. */
+    private async refreshOldLayout(boundary: Date): Promise<void> {
+        if (this.refreshedBoundary === boundary.getTime()) return
+        try {
+            const done = await refreshOldLayout(
+                boundary,
+                this.clock(),
+                (guildId, channelId) =>
+                    this.rebuildPosted(guildId, channelId, boundary),
+            )
+            if (done) this.refreshedBoundary = boundary.getTime()
+        } catch (error) {
+            errorLog({ message: 'recap: refresh pass failed', error })
+        }
+    }
+
+    /**
+     * Rewrites a recap already posted in the old layout: the same week, built
+     * again, edited in place (the edit turns it into Components V2, which
+     * needs the embeds cleared), then the second message under it.
+     */
+    async rebuildPosted(
+        guildId: string,
+        channelId: string,
+        boundary: Date,
+    ): Promise<RefreshOutcome> {
+        const guild = this.client?.guilds.cache.get(guildId)
+        const botId = this.client?.user?.id
+        if (!guild || !botId) return 'not_in_cache'
+        const target = await resolveRecapChannel(guild, channelId)
+        if ('reason' in target) return 'channel_unusable'
+        const recent = await target.channel.messages.fetch({ limit: 100 })
+        const old = [...recent.values()].find((m) =>
+            isOldLayoutRecap(m, botId, boundary),
+        )
+        if (!old) return 'not_found'
+
+        const { from, to } = recapWindow(boundary)
+        const recap = await getWeeklyRecap(guildId, from, to, recapIdentity)
+        const card = await this.renderCard(recap, guildId, target.canAttach)
+        const previous = await getPreviousRecap(
+            guildId,
+            { from, to },
+            guild.joinedTimestamp,
+        )
+        const highlights = await loadRecapHighlights(
+            guildId,
+            { from, to },
+            recap.plays,
+        )
+        const t = await translatorForInteraction({ guildId, guild })
+        const ideas = this.client ? await loadRecapIdeas(this.client) : []
+        const post = recapPost(
+            {
+                recap,
+                t,
+                guildName: guild.name,
+                previous,
+                highlights,
+                ideas,
+                joinedAt: guild.joinedTimestamp,
+            },
+            card,
+            null,
+        )
+        const cleared = { content: '', embeds: [], attachments: [] }
+        try {
+            await old.edit({
+                ...(post.hasCards ? post.withCards() : post.textOnly()),
+                ...cleared,
+            })
+        } catch (error) {
+            if (!post.hasCards) throw error
+            await old.edit({ ...post.textOnly(), ...cleared, files: [] })
+        }
+        await target.channel.send(post.extras())
+        infoLog({ message: 'recap: refreshed', data: { guildId } })
+        return 'refreshed'
     }
 
     /**
@@ -733,25 +811,18 @@ export class RecapScheduler extends IntervalScheduler {
             )
             const t = await translatorForInteraction({ guildId, guild })
             const ideas = this.client ? await loadRecapIdeas(this.client) : []
-            const { hasCards, withCards, textOnly } = recapPost(
-                t,
-                () => {
-                    const embed = buildRecapEmbed(
-                        recap,
-                        t,
-                        previous,
-                        highlights,
-                    )
-                    return ideas.length > 0
-                        ? embed.addFields({
-                              ...recapIdeasField(t),
-                              inline: false,
-                          })
-                        : embed
+            const { hasCards, withCards, textOnly, extras } = recapPost(
+                {
+                    recap,
+                    t,
+                    guildName: guild.name,
+                    previous,
+                    highlights,
+                    ideas,
+                    joinedAt: guild.joinedTimestamp,
                 },
                 card,
                 month,
-                ideas,
             )
             let monthSent = Boolean(month)
             try {
@@ -792,12 +863,29 @@ export class RecapScheduler extends IntervalScheduler {
                 await releaseRecapWeek(guildId, claimedAt)
                 throw error
             }
+            // The second message (ideas, top.gg, off switch). The mix is out
+            // already, so a failure here is logged and the week still counts.
+            // It carries the only off switch, so a failed send is retried once.
+            let extrasSent = false
+            for (let attempt = 1; attempt <= 2 && !extrasSent; attempt++) {
+                try {
+                    await target.channel.send(extras())
+                    extrasSent = true
+                } catch (error) {
+                    warnLog({
+                        message: 'recap: extras message failed',
+                        error,
+                        data: { guildId, attempt },
+                    })
+                }
+            }
             infoLog({
                 message: 'recap: posted',
                 data: {
                     guildId,
                     plays: recap.plays,
                     monthCard: monthSent,
+                    extras: extrasSent,
                     ...(month ? { monthPlays: month.plays } : {}),
                 },
             })

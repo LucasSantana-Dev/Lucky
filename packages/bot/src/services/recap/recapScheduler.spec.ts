@@ -1,5 +1,9 @@
 import {
+    ButtonStyle,
     ChannelType,
+    ComponentType,
+    MessageFlags,
+    MessageFlagsBitField,
     PermissionFlagsBits,
     PermissionsBitField,
 } from 'discord.js'
@@ -93,6 +97,13 @@ jest.mock('../ideaVote/ideaVote', () => ({
     loadRecapIdeas: () => loadRecapIdeasMock(),
 }))
 
+const refreshOldLayoutMock = jest.fn(async (): Promise<boolean> => true)
+jest.mock('./recapRefresh', () => ({
+    ...jest.requireActual('./recapRefresh'),
+    refreshOldLayout: (...a: unknown[]) =>
+        (refreshOldLayoutMock as (...b: unknown[]) => unknown)(...a),
+}))
+
 jest.mock('./recapMonth', () => ({
     ...jest.requireActual('./recapMonth'),
     renderMonthCard: (...a: unknown[]) => renderMonthCardMock(...a),
@@ -106,6 +117,30 @@ import {
 } from './recapScheduler'
 import { recapWindow } from './recapWindow'
 import { recapIdentity } from './recapIdentity'
+
+type Json = Record<string, any>
+/** Every component of a Components V2 message, nested ones included. */
+function parts(message: { components?: Array<{ toJSON(): Json }> }): Json[] {
+    const out: Json[] = []
+    const walk = (c: Json) => {
+        out.push(c)
+        for (const child of c.components ?? []) walk(child)
+        if (c.accessory) walk(c.accessory)
+    }
+    for (const c of message.components ?? []) walk(c.toJSON())
+    return out
+}
+const textOf = (m: any) =>
+    parts(m)
+        .filter((c) => c.type === ComponentType.TextDisplay)
+        .map((c) => c.content)
+        .join('\n')
+const imagesOf = (m: any) =>
+    parts(m)
+        .filter((c) => c.type === ComponentType.MediaGallery)
+        .flatMap((c) => c.items.map((i: Json) => i.media.url))
+const buttonsOf = (m: any) =>
+    parts(m).filter((c) => c.type === ComponentType.Button)
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1])
 const ATTACH_PERMS = ALL_RECAP_PERMS_FOR_CARD()
@@ -244,12 +279,13 @@ describe('RecapScheduler (#2678)', () => {
                 expect.any(Function),
                 'pt-BR',
             )
-            expect(send).toHaveBeenCalledTimes(1)
+            expect(send).toHaveBeenCalledTimes(2)
             const call = send.mock.calls[0][0]
-            expect(call.embeds).toHaveLength(2)
-            expect(call.embeds[1].toJSON().image).toEqual({
-                url: 'attachment://retrato-do-mes.jpg',
-            })
+            expect(call.flags).toBe(MessageFlags.IsComponentsV2)
+            expect(imagesOf(call)).toEqual([
+                'attachment://recap.jpg',
+                'attachment://retrato-do-mes.jpg',
+            ])
             expect(call.files.map((f: any) => f.name)).toEqual([
                 'recap.jpg',
                 'retrato-do-mes.jpg',
@@ -272,7 +308,7 @@ describe('RecapScheduler (#2678)', () => {
 
             await tickAt(client, LAST_SUNDAY)
 
-            expect(send).toHaveBeenCalledTimes(2)
+            expect(send).toHaveBeenCalledTimes(3)
             expect(send.mock.calls[1][0].files).toBeUndefined()
             expect(infoLogMock).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -290,7 +326,7 @@ describe('RecapScheduler (#2678)', () => {
             await tickAt(client, LAST_SUNDAY)
 
             const call = send.mock.calls[0][0]
-            expect(call.embeds).toHaveLength(1)
+            expect(imagesOf(call)).toEqual(['attachment://recap.jpg'])
             expect(call.files.map((f: any) => f.name)).toEqual(['recap.jpg'])
         })
 
@@ -301,7 +337,9 @@ describe('RecapScheduler (#2678)', () => {
             await runTick(client)
 
             expect(renderMonthCardMock).not.toHaveBeenCalled()
-            expect(send.mock.calls[0][0].embeds).toHaveLength(1)
+            expect(imagesOf(send.mock.calls[0][0])).toEqual([
+                'attachment://recap.jpg',
+            ])
         })
 
         it('is left out without Attach Files or on a quiet week', async () => {
@@ -348,7 +386,7 @@ describe('RecapScheduler (#2678)', () => {
 
             await runTick(client)
 
-            expect(send).toHaveBeenCalledTimes(1)
+            expect(send).toHaveBeenCalledTimes(2)
         })
 
         it('reads the hour once per guild per week', async () => {
@@ -369,7 +407,7 @@ describe('RecapScheduler (#2678)', () => {
             await scheduler.tick()
 
             expect(scheduledRecapSendMock).toHaveBeenCalledTimes(1)
-            expect(send).toHaveBeenCalledTimes(1)
+            expect(send).toHaveBeenCalledTimes(2)
         })
     })
 
@@ -462,7 +500,7 @@ describe('RecapScheduler (#2678)', () => {
 
             await scheduler.tick()
             // The failing tick still posted the recap.
-            expect(send).toHaveBeenCalledTimes(1)
+            expect(send).toHaveBeenCalledTimes(2)
             await scheduler.tick()
 
             expect(archiveRecapWeeksMock).toHaveBeenCalledTimes(2)
@@ -497,7 +535,7 @@ describe('RecapScheduler (#2678)', () => {
             BOUNDARY,
             NOW,
         )
-        expect(send).toHaveBeenCalledTimes(1)
+        expect(send).toHaveBeenCalledTimes(2)
         expect(send.mock.calls[0][0]).toEqual(
             expect.objectContaining({ allowedMentions: { parse: [] } }),
         )
@@ -518,15 +556,7 @@ describe('RecapScheduler (#2678)', () => {
             new Date('2026-10-04T18:00:00.000Z'),
             recapIdentity,
         )
-        const fields = send.mock.calls[0][0].embeds[0].toJSON().fields
-        expect(fields).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({
-                    name: 'music.recap.compareName',
-                    value: 'music.recap.compareUp',
-                }),
-            ]),
-        )
+        expect(textOf(send.mock.calls[0][0])).toContain('music.recap.trendUp')
     })
 
     it('still posts, without the comparison, when last week cannot be read', async () => {
@@ -537,11 +567,8 @@ describe('RecapScheduler (#2678)', () => {
 
         await runTick(client)
 
-        expect(send).toHaveBeenCalledTimes(1)
-        const names = send.mock.calls[0][0].embeds[0]
-            .toJSON()
-            .fields.map((f: { name: string }) => f.name)
-        expect(names).not.toContain('music.recap.compareName')
+        expect(send).toHaveBeenCalledTimes(2)
+        expect(textOf(send.mock.calls[0][0])).not.toMatch(/music\.recap\.trend/)
     })
 
     it('logs the top.gg votes of the week once per boundary', async () => {
@@ -613,15 +640,10 @@ describe('RecapScheduler (#2678)', () => {
             12,
         )
         const message = send.mock.calls[0][0]
-        const names = message.embeds[0]
-            .toJSON()
-            .fields.map((f: { name: string }) => f.name)
-        expect(names).toEqual(
-            expect.arrayContaining([
-                'music.recap.djName',
-                'music.recap.milestoneName',
-            ]),
-        )
+        const text = textOf(message)
+        expect(text).toContain('music.recap.djTop')
+        expect(text).toContain('music.recap.djChallenge')
+        expect(text).toContain('music.recap.milestoneShort')
         expect(message.allowedMentions).toEqual({ parse: [] })
     })
 
@@ -632,12 +654,11 @@ describe('RecapScheduler (#2678)', () => {
 
         await runTick(client)
 
-        expect(send).toHaveBeenCalledTimes(1)
-        const names = send.mock.calls[0][0].embeds[0]
-            .toJSON()
-            .fields.map((f: { name: string }) => f.name)
-        expect(names).not.toContain('music.recap.djName')
-        expect(names).not.toContain('music.recap.milestoneName')
+        expect(send).toHaveBeenCalledTimes(2)
+        const text = textOf(send.mock.calls[0][0])
+        expect(text).not.toContain('music.recap.djTop')
+        expect(text).toContain('music.recap.noDjChallenge')
+        expect(text).not.toContain('music.recap.milestoneShort')
         expect(warnLogMock).toHaveBeenCalledWith(
             expect.objectContaining({
                 message: 'recap: highlights unavailable, posting without them',
@@ -655,22 +676,31 @@ describe('RecapScheduler (#2678)', () => {
 
         await runTick(client)
 
-        const [row] = send.mock.calls[0][0].components
-        expect(row.toJSON().components).toEqual([
+        // The mix message has one button; the second message, with no open
+        // ideas, asks for the top.gg vote and ends with the off switch.
+        expect(buttonsOf(send.mock.calls[0][0])).toEqual([
             expect.objectContaining({
                 custom_id: 'recap_mix',
                 label: 'music.recap.mixButton',
+                style: ButtonStyle.Primary,
             }),
+        ])
+        const buttons = [
+            ...buttonsOf(send.mock.calls[0][0]),
+            ...buttonsOf(send.mock.calls[1][0]),
+        ]
+        expect(buttonsOf(send.mock.calls[1][0])).toEqual([
+            expect.objectContaining({ label: 'general.links.vote' }),
             expect.objectContaining({
                 custom_id: 'recap_off',
-                label: 'music.recap.offButton',
+                label: 'music.recap.offShort',
+                style: ButtonStyle.Secondary,
             }),
-            expect.objectContaining({
-                custom_id: 'feedback_report:recap:',
-                label: 'music.recap.feedbackButton',
-            }),
-            expect.objectContaining({ label: 'general.links.vote' }),
         ])
+        // The mix is the only coloured button.
+        expect(
+            buttons.filter((b) => b.style === ButtonStyle.Primary),
+        ).toHaveLength(1)
     })
 
     it('adds the open ideas as vote buttons and a line on the embed', async () => {
@@ -683,9 +713,12 @@ describe('RecapScheduler (#2678)', () => {
 
         await runTick(client)
 
-        const payload = send.mock.calls[0][0]
-        expect(payload.components).toHaveLength(2)
-        expect(payload.components[1].toJSON().components).toEqual([
+        const payload = send.mock.calls[1][0]
+        const ideaButtons = buttonsOf(payload).filter(
+            (b) =>
+                b.custom_id?.startsWith('idea_') || b.custom_id === 'idea_form',
+        )
+        expect(ideaButtons).toEqual([
             expect.objectContaining({
                 custom_id: 'idea_vote:111',
                 label: 'Lyrics in the player',
@@ -699,9 +732,9 @@ describe('RecapScheduler (#2678)', () => {
                 label: 'ideas.form.button',
             }),
         ])
-        const fields = payload.embeds[0].toJSON().fields ?? []
-        expect(fields.map((f: { name: string }) => f.name)).toContain(
-            'music.recap.ideasName',
+        expect(textOf(payload)).toContain('music.recap.ideasHeader')
+        expect(buttonsOf(payload).at(-1)).toEqual(
+            expect.objectContaining({ custom_id: 'recap_off' }),
         )
     })
 
@@ -712,10 +745,24 @@ describe('RecapScheduler (#2678)', () => {
         await runTick(client)
 
         const payload = send.mock.calls[0][0]
-        expect(payload.components).toHaveLength(1)
-        const fields = payload.embeds[0].toJSON().fields ?? []
-        expect(fields.map((f: { name: string }) => f.name)).not.toContain(
-            'music.recap.ideasName',
+        expect(textOf(payload)).not.toContain('music.recap.ideasHeader')
+        expect(
+            buttonsOf(payload).some((b) => b.custom_id?.startsWith('idea_')),
+        ).toBe(false)
+    })
+
+    it('retries the second message once, since it holds the off switch', async () => {
+        getWeeklyRecapMock.mockResolvedValue(recap(12))
+        const { client, send } = makeClient('text')
+        send.mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new Error('discord 500'))
+            .mockResolvedValueOnce(undefined)
+
+        await runTick(client)
+
+        expect(send).toHaveBeenCalledTimes(3)
+        expect(buttonsOf(send.mock.calls[2][0]).at(-1)).toEqual(
+            expect.objectContaining({ custom_id: 'recap_off' }),
         )
     })
 
@@ -741,15 +788,14 @@ describe('RecapScheduler (#2678)', () => {
 
             await runTick(client)
 
-            expect(send).toHaveBeenCalledTimes(1)
-            expect(send.mock.calls[0][0].embeds[0].toJSON().title).toBe(
-                '📅 music.recap.title',
+            expect(send).toHaveBeenCalledTimes(2)
+            expect(textOf(send.mock.calls[0][0])).toContain(
+                '## music.recap.headline',
             )
             expect(claimRecapComebackMock).not.toHaveBeenCalled()
             // No week before the join to compare with: no "music is back".
-            const fields = send.mock.calls[0][0].embeds[0].toJSON().fields
-            expect(fields.map((f: { name: string }) => f.name)).not.toContain(
-                'music.recap.compareName',
+            expect(textOf(send.mock.calls[0][0])).not.toContain(
+                'music.recap.trendBack',
             )
             expect(getWeeklyRecapMock).toHaveBeenCalledTimes(1)
         })
@@ -1019,7 +1065,7 @@ describe('RecapScheduler (#2678)', () => {
 
         await runTick(client)
 
-        expect(send).toHaveBeenCalledTimes(1)
+        expect(send).toHaveBeenCalledTimes(2)
     })
 
     it('a transient send failure hands the week back for the next tick', async () => {
@@ -1056,7 +1102,7 @@ describe('RecapScheduler (#2678)', () => {
 
         await runTick(client)
 
-        expect(send).toHaveBeenCalledTimes(1)
+        expect(send).toHaveBeenCalledTimes(2)
     })
 
     it('skips a guild the bot is no longer in, keeping the opt-in', async () => {
@@ -1186,7 +1232,7 @@ describe('RecapScheduler (#2678)', () => {
     describe('image card (#2693)', () => {
         const textOnly = (call: any) => {
             expect(call.files).toBeUndefined()
-            expect(call.embeds[0].toJSON().image).toBeUndefined()
+            expect(imagesOf(call)).toEqual([])
             expect(call.allowedMentions).toEqual({ parse: [] })
         }
 
@@ -1197,12 +1243,10 @@ describe('RecapScheduler (#2678)', () => {
             await runTick(client)
 
             expect(renderRecapCardMock).toHaveBeenCalledWith(recap(12))
-            expect(send).toHaveBeenCalledTimes(1)
+            expect(send).toHaveBeenCalledTimes(2)
             const call = send.mock.calls[0][0]
             expect(call.allowedMentions).toEqual({ parse: [] })
-            expect(call.embeds[0].toJSON().image).toEqual({
-                url: 'attachment://recap.jpg',
-            })
+            expect(imagesOf(call)).toEqual(['attachment://recap.jpg'])
             expect(call.files).toHaveLength(1)
             expect(call.files[0].name).toBe('recap.jpg')
             expect(call.files[0].description).toBe('music.recap.cardAlt')
@@ -1222,7 +1266,7 @@ describe('RecapScheduler (#2678)', () => {
 
                 await runTick(client)
 
-                expect(send).toHaveBeenCalledTimes(1)
+                expect(send).toHaveBeenCalledTimes(2)
                 textOnly(send.mock.calls[0][0])
                 expect(fallbackLabelsMock).toHaveBeenCalledWith(reason)
                 expect(fallbackIncMock).toHaveBeenCalledTimes(1)
@@ -1264,7 +1308,7 @@ describe('RecapScheduler (#2678)', () => {
             await runTick(client)
 
             expect(renderRecapCardMock).not.toHaveBeenCalled()
-            expect(send).toHaveBeenCalledTimes(1)
+            expect(send).toHaveBeenCalledTimes(2)
             textOnly(send.mock.calls[0][0])
             expect(fallbackLabelsMock).toHaveBeenCalledWith(
                 'no_attach_permission',
@@ -1293,7 +1337,7 @@ describe('RecapScheduler (#2678)', () => {
 
             await runTick(client)
 
-            expect(send).toHaveBeenCalledTimes(2)
+            expect(send).toHaveBeenCalledTimes(3)
             expect(send.mock.calls[0][0].files).toHaveLength(1)
             textOnly(send.mock.calls[1][0])
             expect(fallbackLabelsMock).toHaveBeenCalledWith(
@@ -1508,7 +1552,7 @@ describe('RecapScheduler yearly retrospective', () => {
         await tickAt(NOW, client)
 
         expect(getYearRecapMock).not.toHaveBeenCalled()
-        expect(send).toHaveBeenCalledTimes(1)
+        expect(send).toHaveBeenCalledTimes(2)
     })
 
     it('falls back to the weekly recap when the year is too quiet', async () => {
@@ -1518,10 +1562,8 @@ describe('RecapScheduler yearly retrospective', () => {
         await tickAt(DEC_NOW, client)
 
         expect(claimRecapYearMock).not.toHaveBeenCalled()
-        expect(send).toHaveBeenCalledTimes(1)
-        expect(send.mock.calls[0][0].embeds[0].toJSON().title).toContain(
-            'music.recap.title',
-        )
+        expect(send).toHaveBeenCalledTimes(2)
+        expect(textOf(send.mock.calls[0][0])).toContain('music.recap.headline')
     })
 
     it('falls back to the weekly recap once the year was posted', async () => {
@@ -1530,10 +1572,8 @@ describe('RecapScheduler yearly retrospective', () => {
 
         await tickAt(DEC_NOW, client)
 
-        expect(send).toHaveBeenCalledTimes(1)
-        expect(send.mock.calls[0][0].embeds[0].toJSON().title).toContain(
-            'music.recap.title',
-        )
+        expect(send).toHaveBeenCalledTimes(2)
+        expect(textOf(send.mock.calls[0][0])).toContain('music.recap.headline')
     })
 
     it('posts the year even on a quiet week', async () => {
@@ -1570,5 +1610,129 @@ describe('RecapScheduler yearly retrospective', () => {
 
         expect(disableRecapMock).toHaveBeenCalledWith('g-1', 'c-1')
         expect(releaseRecapYearMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('rewriting a recap posted in the old layout', () => {
+    const OLD_BOUNDARY = new Date('2026-12-06T18:00:00.000Z')
+
+    function oldMessage(overrides: Record<string, unknown> = {}) {
+        return {
+            id: 'm-1',
+            author: { id: 'bot-1' },
+            createdTimestamp: OLD_BOUNDARY.getTime() + 60 * 60 * 1000,
+            flags: new MessageFlagsBitField(0),
+            embeds: [{ title: 'old' }],
+            components: [{ components: [{ customId: 'recap_mix' }] }],
+            edit: jest.fn().mockResolvedValue(undefined),
+            ...overrides,
+        }
+    }
+
+    function setup(messages: unknown[]) {
+        const { client, send } = makeClient('text', {
+            me: {},
+        })
+        const channel = {
+            type: ChannelType.GuildText,
+            id: 'c-1',
+            send,
+            permissionsFor: () => new PermissionsBitField(ATTACH_PERMS),
+            messages: {
+                fetch: jest
+                    .fn()
+                    .mockResolvedValue(
+                        new Map(
+                            (messages as Array<{ id: string }>).map((m) => [
+                                m.id,
+                                m,
+                            ]),
+                        ),
+                    ),
+            },
+        }
+        const guild = client.guilds.cache.get('g-1') as any
+        guild.channels.fetch = jest.fn().mockResolvedValue(channel)
+        guild.name = 'G'
+        ;(client as any).user = { id: 'bot-1' }
+        const scheduler = new RecapScheduler({ clock: () => NOW })
+        ;(scheduler as unknown as { client: unknown }).client = client
+        return { scheduler, send }
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        delete process.env.RECAP_RENDER_ENABLED
+        renderRecapCardMock.mockResolvedValue({ ok: true, jpeg: JPEG })
+        getWeeklyRecapMock.mockResolvedValue(recap(40))
+        getRecapHighlightsMock.mockResolvedValue(undefined)
+    })
+
+    it('edits the old embed into the new layout, then sends the second message', async () => {
+        const old = oldMessage()
+        const { scheduler, send } = setup([old])
+
+        await expect(
+            scheduler.rebuildPosted('g-1', 'c-1', OLD_BOUNDARY),
+        ).resolves.toBe('refreshed')
+
+        const edit = old.edit.mock.calls[0][0]
+        expect(edit.flags).toBe(MessageFlags.IsComponentsV2)
+        expect(edit).toMatchObject({ content: '', embeds: [], attachments: [] })
+        expect(edit.files).toHaveLength(1)
+        expect(textOf(edit)).toContain('## music.recap.headline')
+        expect(imagesOf(edit)).toEqual(['attachment://recap.jpg'])
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(buttonsOf(send.mock.calls[0][0]).at(-1)).toEqual(
+            expect.objectContaining({ custom_id: 'recap_off' }),
+        )
+    })
+
+    it('leaves recaps already in the new layout and other messages alone', async () => {
+        const { scheduler, send } = setup([
+            oldMessage({
+                flags: new MessageFlagsBitField(MessageFlags.IsComponentsV2),
+            }),
+            oldMessage({ id: 'm-2', author: { id: 'someone' } }),
+            oldMessage({
+                id: 'm-3',
+                createdTimestamp: OLD_BOUNDARY.getTime() - 1,
+            }),
+            oldMessage({ id: 'm-4', components: [] }),
+        ])
+
+        await expect(
+            scheduler.rebuildPosted('g-1', 'c-1', OLD_BOUNDARY),
+        ).resolves.toBe('not_found')
+        expect(send).not.toHaveBeenCalled()
+    })
+
+    it('falls back to the text version when the card is refused', async () => {
+        const old = oldMessage()
+        old.edit
+            .mockRejectedValueOnce(
+                Object.assign(new Error('no'), { code: 50013 }),
+            )
+            .mockResolvedValueOnce(undefined)
+        const { scheduler, send } = setup([old])
+
+        await expect(
+            scheduler.rebuildPosted('g-1', 'c-1', OLD_BOUNDARY),
+        ).resolves.toBe('refreshed')
+        expect(old.edit.mock.calls[1][0].files).toEqual([])
+        expect(imagesOf(old.edit.mock.calls[1][0])).toEqual([])
+        expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    it('runs the rewrite pass on the tick', async () => {
+        listDueRecapsMock.mockResolvedValue([])
+        archiveRecapWeeksMock.mockResolvedValue({ written: 0, failed: 0 })
+        const { client } = makeClient('text')
+        await runTick(client)
+        expect(refreshOldLayoutMock).toHaveBeenCalledWith(
+            BOUNDARY,
+            NOW,
+            expect.any(Function),
+        )
     })
 })

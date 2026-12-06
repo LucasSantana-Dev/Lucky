@@ -149,6 +149,9 @@ import {
 import {
     handleRecapMixButton,
     RECAP_MIX_BUTTON_ID,
+    RECAP_MIX_CANCEL_BUTTON_ID,
+    handleRecapMixCancelButton,
+    setupArmedMixOnVoiceJoin,
 } from '../functions/music/recapMixButton'
 import {
     handleYearHowButton,
@@ -623,6 +626,7 @@ function buttonFamily(id: string): string | null {
     if (id === SESSION_RESUME_BUTTON_ID) return 'session_resume_button'
     if (id === RECAP_OFF_BUTTON_ID) return 'recap_off_button'
     if (id === RECAP_MIX_BUTTON_ID) return 'recap_mix_button'
+    if (id === RECAP_MIX_CANCEL_BUTTON_ID) return 'recap_mix_cancel_button'
     if (
         id === SERVER_PLAYLIST_BUTTON_ID ||
         id === SERVER_PLAYLIST_SHUFFLE_BUTTON_ID
@@ -781,6 +785,11 @@ async function routeButtonInteraction(
     // "Play this week's mix" button on every recap (#2739).
     if (id === RECAP_MIX_BUTTON_ID) {
         await handleRecapMixButton(interaction)
+        return
+    }
+    // "Cancel" on the private note of a mix armed outside voice.
+    if (id === RECAP_MIX_CANCEL_BUTTON_ID) {
+        await handleRecapMixCancelButton(interaction)
         return
     }
     // "Share in the channel" on the private /portrait card.
@@ -1041,6 +1050,8 @@ export default function handleEvents(client: Client) {
     handleDebug(client)
     handleGuildCreate(client)
     setupPendingPlayOnVoiceJoin(client)
+    // After the pending /play: a /play waiting for the same join goes first.
+    setupArmedMixOnVoiceJoin(client)
     setupServerPlaylistOffer(client)
     handleGuildDelete(client)
     handleChannelDelete(client)

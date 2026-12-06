@@ -165,24 +165,16 @@
             "noDupes": "La cola no tiene canciones repetidas."
         },
         "recap": {
-            "title": "La semana musical de tu servidor",
             "comebackTitle": "Semana sin música por aquí",
             "comebackBody": "En las últimas semanas este servidor escuchó {{artists}}. El mix con las más escuchadas está a un clic, o usa `/play` con lo que se te antoje hoy.",
             "comebackBodyNoArtists": "El mix con las más escuchadas del servidor está a un clic, o usa `/play` con lo que se te antoje hoy.",
-            "period": "{{from}} a {{to}} (UTC)",
-            "playsName": "Canciones",
-            "playsValue": "{{plays}} reproducidas · {{skips}} saltadas",
             "listenedName": "Tiempo escuchando",
-            "autoplayName": "Autoplay",
-            "autoplayValue": "{{percent}}% de las canciones",
             "topTracksName": "Más escuchadas",
             "cardAlt": "Resumen semanal: collage de las canciones más escuchadas",
             "topArtistsName": "Artistas más escuchados",
             "enabled": "📅 El resumen semanal se publicará en <#{{channel}}> una vez por semana, a la hora en que el servidor suele escuchar música.",
             "disabled": "🔕 Resumen semanal desactivado.",
             "offButton": "Desactivar resumen semanal",
-            "feedbackButton": "¿Qué falta?",
-            "inviteButton": "Añadir Lucky a tu servidor",
             "offHint": "Los administradores pueden desactivarlo con el botón de abajo o con /recap off",
             "alreadyOff": "El resumen semanal ya está desactivado.",
             "notTextChannel": "❌ Elige un canal de texto o el chat de un canal de voz para el resumen.",
@@ -190,7 +182,9 @@
             "failed": "❌ No pude actualizar el resumen semanal. Inténtalo de nuevo en un momento.",
             "needManageGuild": "Necesitas el permiso **Gestionar servidor** para configurar el resumen semanal.",
             "mixButton": "Reproducir el mix de la semana",
-            "mixNoVoice": "Únete a un canal de voz primero.",
+            "mixArmed": "⏳ Listo. El mix empieza solo cuando entres a un canal de voz de este servidor, hasta el {{until}}.",
+            "mixArmCancel": "Cancelar",
+            "mixArmCancelled": "Cancelado. El mix no va a sonar solo.",
             "mixNoTracks": "No se encontraron canciones para el resumen de esta semana.",
             "mixQueued_one": "▶️ Se añadió {{count}} canción del resumen semanal a la cola.",
             "mixQueued_other": "▶️ Se añadieron {{count}} canciones del resumen semanal a la cola.",
@@ -252,24 +246,6 @@
                     "line": "Al menos {{count}} artistas distintos sonaron aquí."
                 }
             },
-            "compareName": "Frente a la semana pasada",
-            "compareUp": "📈 **+{{percent}}%** de canciones reproducidas ({{previous}} → {{plays}})",
-            "compareDown": "📉 **-{{percent}}%** de canciones reproducidas ({{previous}} → {{plays}})",
-            "compareSame": "➡️ Las mismas canciones que la semana pasada ({{plays}})",
-            "compareBack": "🎉 Volvió la música después de una semana tranquila",
-            "compareArtistStays": "👑 {{artist}} sigue en lo más alto",
-            "compareArtistNew": "🆕 {{artist}} le quitó el primer puesto a {{previous}}",
-            "compareNewTracks_one": "🔥 {{count}} canción del top no estaba la semana pasada",
-            "compareNewTracks_other": "🔥 {{count}} canciones del top no estaban la semana pasada",
-            "newsName": "✨ Novedad de la semana",
-            "djName": "🎧 DJs de la semana",
-            "djLine": "**{{rank}}.** {{user}} · {{count}} pedidos",
-            "votersName": "💛 Gracias a quienes votaron esta semana",
-            "votersValue": "{{users}}",
-            "votersMore": "{{users}} y {{count}} más",
-            "milestoneName": "🎉 Hito del servidor",
-            "milestoneValue": "Este servidor llegó a {{count}} canciones reproducidas con Lucky.",
-            "newsPanel": "El panel tiene nueva cara: reproductor en el navegador, búsqueda con sugerencias que reproduce al momento, portadas, Gusto musical y la página Esta semana. [Abrir el reproductor]({{url}})",
             "previewIntro": "👀 Solo tú ves este avance de la semana hasta ahora. El resumen cierra {{date}} ({{relative}}); la comparación usa los mismos días de la semana pasada.",
             "previewNotEnough": "Hasta ahora esta semana: {{plays}} canciones. El resumen sale cuando la semana tiene al menos {{min}}, así que pon más con `/play` y vuelve a mirar.",
             "statusOff": "🔕 El resumen semanal está desactivado. Actívalo con `/recap channel`.",
@@ -304,8 +280,32 @@
                 "teamLine_one": "Nadie dominó la cola: {{count}} persona pidió canciones.",
                 "teamLine_other": "Nadie dominó la cola: {{count}} personas pidieron canciones."
             },
-            "ideasName": "💡 ¿Qué sigue en Lucky?",
-            "ideasValue": "Vota abajo por la idea que más quieres. Cuentan los votos de todos los servidores. Más ideas, o una tuya: [comunidad]({{url}})"
+            "headline": "🎧 El mix de la semana de {{guild}} está listo",
+            "shortDate": "{{day}}/{{month}}",
+            "summary": "{{from}} a {{to}} · {{plays}} canciones · {{listened}} escuchando",
+            "trendUp": "📈 {{percent}}% más que la semana pasada",
+            "trendDown": "📉 {{percent}}% menos que la semana pasada",
+            "trendBack": "🎉 volvió la música",
+            "djTop_one": "👑 DJ de la semana: {{user}}, con {{count}} pedido",
+            "djTop_other": "👑 DJ de la semana: {{user}}, con {{count}} pedidos",
+            "votersShort": "💛 Votaron en top.gg: {{users}}",
+            "votersShortMore": "💛 Votaron en top.gg: {{users}} y {{count}} más",
+            "milestoneShort": "🎉 {{count}} canciones reproducidas con Lucky en este servidor",
+            "inviteShort": "Llevar Lucky a otro servidor",
+            "ideasHeader": "**💡 ¿Qué sigue en Lucky?** Vota: cuentan los votos de todos los servidores.",
+            "offShort": "Desactivar",
+            "offHintShort": "Los administradores pueden desactivar el resumen semanal.",
+            "offDone": "🔕 Resumen semanal desactivado.",
+            "djChallenge": "¿Quién se lleva la corona? Basta un `/play`.",
+            "noDjChallenge": "¿Faltó tu canción en el top de la semana? Pídela con `/play`.",
+            "smallTop": "🎵 La más pedida de la semana fue {{track}}. ¿La escuchan otra vez?",
+            "voteAsk": "💛 ¿Te gusta Lucky? Un voto en top.gg ayuda a otros servidores a encontrarlo.",
+            "tip": {
+                "autoplay": "💡 **Consejo:** cuando la cola termina, Lucky sigue tocando a su gusto. Solo déjenlo sonar."
+            },
+            "news": {
+                "seamlessUpdates": "🔄 **Novedad:** cuando Lucky se actualiza, la canción sigue desde donde iba, sin volver al principio."
+            }
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 activado. Me quedaré en el canal de voz cuando la cola termine o todos se vayan, y pausaré mientras el canal esté vacío.",
@@ -819,6 +819,12 @@
             "unavailable": "Las ideas están cerradas ahora. Inténtalo más tarde.",
             "failed": "No pudimos publicar tu idea ahora. Inténtalo de nuevo en un momento.",
             "empty": "Tu idea llegó en blanco. Escribe un título y qué mejoraría, y vuelve a intentarlo."
+        },
+        "titles": {
+            "repeatButton": "Botón de repetir",
+            "ownPlaylists": "Tus playlists en cualquier servidor",
+            "queueJump": "Volver o saltar a cualquier canción de la cola",
+            "sleepTimer": "Temporizador para apagar la música"
         }
     },
     "dormantDm": {
