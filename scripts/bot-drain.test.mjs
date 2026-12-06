@@ -44,6 +44,7 @@ function run(body, { listeners = ['0'], env = {}, since } = {}) {
             LOCK_DIR: `${d}/lock`,
             LOCK_PID_FILE: `${d}/lock/pid`,
             BOT_DRAIN_POLL_SECONDS: '0',
+            BOT_SWAP_PROTECTED_SINCE_FILE: `${d}/protected-since`,
             IMAGE_TAG: 'new1234',
             ...env,
         },
@@ -323,16 +324,24 @@ test('nobody listening recreates without signaling, and clear drops the signal m
 // Standby handover: a stateful fake docker. The old bot is "old1", the
 // standby compose starts is "new1". $D/standby holds the standby gauge
 // values, one line per read, the last one repeating.
-function handover(body, { standby = ['1', '0'], health = 'healthy', supported = '1', env = {} } = {}) {
+function handover(
+    body,
+    { standby = ['1', '0'], health = 'healthy', supported = '1', blocking, protectedMid, listeners, env = {} } = {},
+) {
+    const lines = (name, values) =>
+        values ? `printf '%s\\n' ${values.map((v) => `'${v}'`).join(' ')} >"$D/${name}"` : ':'
     const prelude = [
         'D="$(dirname "$BOT_DRAIN_PID_FILE")"',
-        `printf '%s\\n' ${standby.map((v) => `'${v}'`).join(' ')} >"$D/standby"`,
+        lines('standby', standby),
+        lines('lucky_bot_swap_blocking_sessions', blocking),
+        lines('lucky_bot_swap_protected_mid_track_sessions', protectedMid),
         'echo old1 >"$D/ids"',
-        `gauge() { case "$2" in lucky_bot_handover_supported) echo ${supported};; lucky_bot_standby) f="$D/standby"; line=$(head -1 "$f"); [ "$(wc -l <"$f")" -gt 1 ] && sed -i 1d "$f"; echo "$line";; *) return 1;; esac; }`,
+        `gauge() { case "$2" in lucky_bot_handover_supported) echo ${supported};; lucky_bot_standby|lucky_bot_swap_*) f="$D/$2"; [ "$2" = lucky_bot_standby ] && f="$D/standby"; [ -f "$f" ] || return 1; line=$(head -1 "$f"); [ "$(wc -l <"$f")" -gt 1 ] && sed -i 1d "$f"; echo "$line";; *) return 1;; esac; }`,
         'docker_compose() { echo "COMPOSE $*" >>"$D/calls"; case "$*" in *"--scale bot=2"*) echo new1 >>"$D/ids";; "ps -q bot") cat "$D/ids";; esac; }',
         `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; *State.Running*) echo true;; rm*) sed -i "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
     ].join('\n')
-    return run(`${prelude}\n${body}\ncat "$D/calls"`, {
+    return run(`${prelude}\n${body}\ncat "$D/calls" 2>/dev/null`, {
+        listeners,
         env: {
             BOT_GAUGE_CMD: 'gauge',
             BOT_HANDOVER_POLL_SECONDS: '0.2',
@@ -423,4 +432,91 @@ test('BOT_HANDOVER_ENABLED=false keeps the in-place recreate', () => {
     } finally {
         rmSync(r.dir, { recursive: true, force: true })
     }
+})
+
+// Swap priority: with a bot that hands over, the drain waits by the rule in
+// swapPlan.ts (first sessions, protected tracks) instead of for empty rooms.
+const swapDecide = (opts, arg = '') =>
+    handover(
+        `export -f gauge; export D; bot_drain_decide ${arg}; echo "DECISION $BOT_DRAIN_DECISION $BOT_DRAIN_LISTENERS $BOT_DRAIN_SWAP"`,
+        opts,
+    )
+const withDir = (r, fn) => {
+    try {
+        fn()
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+}
+
+test('a first session in a call defers the swap without holding anyone', () => {
+    const r = swapDecide({ blocking: ['1'], protectedMid: ['0'], listeners: ['3'] })
+    withDir(r, () => {
+        assert.match(r.out, /DECISION defer 1 true/)
+        assert.match(r.out, /first session\(s\) in a call; deferring the swap/)
+        assert.doesNotMatch(r.out, /USR2/)
+        assert.ok(existsSync(join(r.dir, 'since')))
+    })
+})
+
+test('only cuttable sessions swap right away, whoever is listening', () => {
+    const r = swapDecide({ blocking: ['0'], protectedMid: ['0'], listeners: ['3'] })
+    withDir(r, () => assert.match(r.out, /DECISION recreate {2}true/))
+})
+
+test('a protected track defers the deploy to the watcher, which then swaps', () => {
+    const deploy = swapDecide({ blocking: ['0'], protectedMid: ['2'] })
+    withDir(deploy, () => assert.match(deploy.out, /DECISION defer 2 true/))
+    const watch = swapDecide({ blocking: ['0'], protectedMid: ['2'] }, 'watch')
+    withDir(watch, () => assert.match(watch.out, /DECISION recreate {2}true/))
+})
+
+test('a first session past 45 min is swapped anyway', () => {
+    const r = handover(
+        'export -f gauge; export D; echo $(( $(date +%s) - 2700 )) >"$D/since"; bot_drain_decide watch; echo "DECISION $BOT_DRAIN_DECISION $BOT_DRAIN_LISTENERS"',
+        { blocking: ['2'], protectedMid: ['0'] },
+    )
+    withDir(r, () => {
+        assert.match(r.out, /waited 45 min \(cap 45 min\); swapping/)
+        assert.match(r.out, /DECISION recreate 2/)
+    })
+})
+
+test('a bot that cannot read its sessions falls back to the listener wait', () => {
+    const r = swapDecide({ blocking: ['-1'], protectedMid: ['-1'], listeners: ['2'] })
+    withDir(r, () => assert.match(r.out, /DECISION defer 2 false/))
+})
+
+test('a hotfix (forced restart) skips the swap waits', () => {
+    const r = swapDecide({
+        blocking: ['1'],
+        protectedMid: ['1'],
+        env: { DEPLOY_FORCE_BOT_RESTART: 'true' },
+    })
+    withDir(r, () => assert.match(r.out, /DECISION recreate /))
+})
+
+test('a ready standby waits for the protected track to near its end before the old bot stops', () => {
+    const r = handover('export -f gauge; export D; bot_handover; echo "RC $?"', {
+        protectedMid: ['2', '1', '0'],
+        env: { BOT_SWAP_GATE_POLL_SECONDS: '0.1' },
+    })
+    withDir(r, () => {
+        const wait = r.out.indexOf('2 protected session(s) mid-track; swapping when the track is about to end')
+        const stop = r.out.indexOf('DOCKER stop -t 30 old1')
+        assert.ok(wait >= 0, r.out)
+        assert.ok(stop > 0)
+        assert.match(r.out, /RC 0/)
+    })
+})
+
+test('the protected wait gives up after its cap', () => {
+    const r = handover('export -f gauge; export D; bot_handover; echo "RC $?"', {
+        protectedMid: ['1'],
+        env: { BOT_SWAP_PROTECTED_WAIT_SECONDS: '0' },
+    })
+    withDir(r, () => {
+        assert.match(r.out, /still mid-track after 0 min; swapping/)
+        assert.match(r.out, /RC 0/)
+    })
 })

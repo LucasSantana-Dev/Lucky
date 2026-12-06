@@ -1050,11 +1050,11 @@ if [[ "$_bot_drain_available" == "true" ]]; then
         if [[ "$BOT_DRAIN_DECISION" == "defer" ]]; then
             _bot_skip_recreate=true
             _bot_deferred=true
-            notify 16776960 "Bot Restart Deferred" "${BOT_DRAIN_LISTENERS} session(s) listening; the bot restarts when they finish (up to $(( BOT_DRAIN_TIMEOUT_SECONDS / 60 )) min)"
+            notify 16776960 "Bot Restart Deferred" "${BOT_DRAIN_LISTENERS} ${BOT_DRAIN_WAITING}; the bot restarts when they finish (up to ${BOT_DRAIN_CAP_MINUTES} min)"
         else
             bot_drain_clear
             if [[ -n "$BOT_DRAIN_LISTENERS" && "$BOT_DRAIN_LISTENERS" != "0" ]]; then
-                notify 16753920 "Bot Restart" "Restarting the bot with ${BOT_DRAIN_LISTENERS} session(s) listening"
+                notify 16753920 "Bot Restart" "Restarting the bot with ${BOT_DRAIN_LISTENERS} ${BOT_DRAIN_WAITING}"
             fi
         fi
     else

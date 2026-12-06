@@ -124,7 +124,8 @@ bot_force_restart_requested() {
 }
 
 bot_drain_clear() {
-    rm -f "$BOT_DEFERRED_SINCE_FILE" "$BOT_BOUNDARY_SIGNALED_FILE" 2>/dev/null || true
+    rm -f "$BOT_DEFERRED_SINCE_FILE" "$BOT_BOUNDARY_SIGNALED_FILE" \
+        "$BOT_SWAP_PROTECTED_SINCE_FILE" 2>/dev/null || true
 }
 
 # Sets BOT_DRAIN_DECISION to "recreate" or "defer" and logs why.
@@ -139,9 +140,18 @@ bot_drain_decide() {
     local mode="${1:-}" now since
     BOT_DRAIN_LISTENERS=""
     BOT_DRAIN_DECISION=recreate
+    BOT_DRAIN_SWAP=false
+    BOT_DRAIN_WAITING="session(s) listening"
+    BOT_DRAIN_CAP_MINUTES=$(( BOT_DRAIN_TIMEOUT_SECONDS / 60 ))
     if bot_force_restart_requested; then
         log "Bot drain: DEPLOY_FORCE_BOT_RESTART set; recreating without waiting"
         BOT_DRAIN_DECISION=recreate
+        return 0
+    fi
+    # A bot that hands over to a standby waits by the swap priority rule
+    # instead of for empty rooms. A schema change still swaps right away.
+    if [[ "$mode" != "schema_changed" ]] && bot_handover_supported \
+        && bot_swap_decide "$mode"; then
         return 0
     fi
     if ! BOT_DRAIN_LISTENERS=$(bot_active_listeners); then
@@ -228,6 +238,28 @@ BOT_HANDOVER_READY_SECONDS="${BOT_HANDOVER_READY_SECONDS:-150}"
 BOT_HANDOVER_TAKEOVER_SECONDS="${BOT_HANDOVER_TAKEOVER_SECONDS:-40}"
 BOT_HANDOVER_POLL_SECONDS="${BOT_HANDOVER_POLL_SECONDS:-2}"
 
+# Swap priority (2026-12-06, Luk's rule; bot swapPlan.ts). With a bot that
+# hands over, the drain no longer waits for empty rooms nor holds sessions
+# (SIGUSR2): it reads two gauges of the running bot.
+#   lucky_bot_swap_blocking_sessions: external servers in their first
+#     session with someone in the call. The swap waits for them to end, up
+#     to BOT_SWAP_BLOCKING_WAIT_SECONDS (45 min) from the first deferral.
+#   lucky_bot_swap_protected_mid_track_sessions: servers in their 2nd or 3rd
+#     session (or back after 30 days) on a requested track, more than a
+#     minute from its end. The standby boots first, then the old bot is
+#     stopped once none is mid-track, up to BOT_SWAP_PROTECTED_WAIT_SECONDS
+#     (30 min).
+# Everything else is swapped right away. DEPLOY_FORCE_BOT_RESTART (the
+# deploy workflow's force_bot_restart, used for hotfixes) skips both waits.
+# A bot that cannot read its sessions (-1) falls back to the listener wait.
+#   BOT_SWAP_POLL_SECONDS            watcher poll while waiting by this rule (15s)
+#   BOT_SWAP_GATE_POLL_SECONDS       poll while the standby waits for a track end (5s)
+BOT_SWAP_BLOCKING_WAIT_SECONDS="${BOT_SWAP_BLOCKING_WAIT_SECONDS:-2700}"
+BOT_SWAP_PROTECTED_WAIT_SECONDS="${BOT_SWAP_PROTECTED_WAIT_SECONDS:-1800}"
+BOT_SWAP_POLL_SECONDS="${BOT_SWAP_POLL_SECONDS:-15}"
+BOT_SWAP_GATE_POLL_SECONDS="${BOT_SWAP_GATE_POLL_SECONDS:-5}"
+BOT_SWAP_PROTECTED_SINCE_FILE="${BOT_SWAP_PROTECTED_SINCE_FILE:-${DEPLOY_DIR:-/repo}/.deploy-bot-protected-since}"
+
 # Prints one gauge of a bot container's /metrics; fails when unreadable.
 bot_gauge() {
     local container="$1" gauge="$2" out
@@ -282,6 +314,79 @@ bot_settle_name() {
     fi
 }
 
+# The swap priority half of bot_drain_decide. Returns 1, deciding nothing,
+# when the bot cannot read its sessions; the caller then waits for listeners.
+bot_swap_decide() {
+    local mode="$1" blocking protected now since
+    blocking=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_swap_blocking_sessions) || return 1
+    protected=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_swap_protected_mid_track_sessions) || return 1
+    (( blocking >= 0 && protected >= 0 )) || return 1
+    BOT_DRAIN_SWAP=true
+    if (( blocking == 0 && protected == 0 )); then
+        log "Bot drain: no first or protected session mid-track; swapping"
+        BOT_DRAIN_DECISION=recreate
+        return 0
+    fi
+    if (( blocking == 0 )) && [[ "$mode" == "watch" ]]; then
+        # The handover boots the standby, then waits for the track end.
+        log "Bot drain: ${protected} protected session(s) mid-track; swapping at the end of the track"
+        BOT_DRAIN_DECISION=recreate
+        return 0
+    fi
+    if (( blocking == 0 )); then
+        # The deploy itself does not hold for a track: the watcher does.
+        BOT_DRAIN_LISTENERS="$protected"
+        BOT_DRAIN_WAITING="protected session(s) mid-track"
+        BOT_DRAIN_CAP_MINUTES=$(( BOT_SWAP_PROTECTED_WAIT_SECONDS / 60 ))
+    else
+        BOT_DRAIN_LISTENERS="$blocking"
+        BOT_DRAIN_WAITING="first session(s) in a call"
+        BOT_DRAIN_CAP_MINUTES=$(( BOT_SWAP_BLOCKING_WAIT_SECONDS / 60 ))
+    fi
+    now=$(date +%s)
+    since=$(cat "$BOT_DEFERRED_SINCE_FILE" 2>/dev/null || true)
+    if ! [[ "$since" =~ ^[0-9]+$ ]]; then
+        since="$now"
+        if ! printf '%s\n' "$since" >"$BOT_DEFERRED_SINCE_FILE" 2>/dev/null; then
+            log "WARN: could not record bot deferral start to $BOT_DEFERRED_SINCE_FILE; swapping instead"
+            BOT_DRAIN_DECISION=recreate
+            return 0
+        fi
+    fi
+    if (( blocking > 0 && now - since >= BOT_SWAP_BLOCKING_WAIT_SECONDS )); then
+        log "Bot drain: ${blocking} first session(s) in a call, but waited $(( (now - since) / 60 )) min (cap ${BOT_DRAIN_CAP_MINUTES} min); swapping"
+        BOT_DRAIN_DECISION=recreate
+        return 0
+    fi
+    log "Bot drain: ${BOT_DRAIN_LISTENERS} ${BOT_DRAIN_WAITING}; deferring the swap"
+    BOT_DRAIN_DECISION=defer
+    return 0
+}
+
+# Holds a ready standby until no protected session of the old bot is far
+# from its track end. Returns 1 when the standby stopped meanwhile.
+bot_handover_wait_protected() {
+    local id="$1" n now since
+    bot_force_restart_requested && return 0
+    while :; do
+        n=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_swap_protected_mid_track_sessions) || return 0
+        (( n > 0 )) || return 0
+        now=$(date +%s)
+        since=$(cat "$BOT_SWAP_PROTECTED_SINCE_FILE" 2>/dev/null || true)
+        if ! [[ "$since" =~ ^[0-9]+$ ]]; then
+            since="$now"
+            printf '%s\n' "$since" >"$BOT_SWAP_PROTECTED_SINCE_FILE" 2>/dev/null || return 0
+            log "Bot handover: ${n} protected session(s) mid-track; swapping when the track is about to end (up to $(( BOT_SWAP_PROTECTED_WAIT_SECONDS / 60 )) min)"
+        fi
+        if (( now - since >= BOT_SWAP_PROTECTED_WAIT_SECONDS )); then
+            log "Bot handover: ${n} protected session(s) still mid-track after $(( (now - since) / 60 )) min; swapping"
+            return 0
+        fi
+        [[ "$(docker inspect "$id" --format '{{.State.Running}}' 2>/dev/null)" == "false" ]] && return 1
+        sleep "$BOT_SWAP_GATE_POLL_SECONDS"
+    done
+}
+
 bot_handover_wait_standby() {
     local id="$1" deadline=$(( SECONDS + BOT_HANDOVER_READY_SECONDS )) health
     while (( SECONDS < deadline )); do
@@ -324,6 +429,11 @@ bot_handover() {
     log "Bot handover: standby ${new_id:0:12} starting on ${IMAGE_TAG}"
     if ! bot_handover_wait_standby "$new_id"; then
         log "Bot handover: standby not ready after ${BOT_HANDOVER_READY_SECONDS}s; removing it and recreating in place"
+        docker rm -f "$new_id" >/dev/null 2>&1 || true
+        return 2
+    fi
+    if ! bot_handover_wait_protected "$new_id"; then
+        log "Bot handover: standby stopped while waiting for a track end; recreating in place"
         docker rm -f "$new_id" >/dev/null 2>&1 || true
         return 2
     fi
@@ -397,7 +507,9 @@ bot_drain_watch() {
     while :; do
         # Once the bot holds sessions at song boundaries, the count can reach
         # 0 any second: poll fast so a held room is not left silent.
-        if bot_boundary_signaled; then
+        if [[ "${BOT_DRAIN_SWAP:-false}" == "true" ]]; then
+            sleep "$BOT_SWAP_POLL_SECONDS"
+        elif bot_boundary_signaled; then
             sleep "$BOT_DRAIN_BOUNDARY_POLL_SECONDS"
         else
             sleep "$BOT_DRAIN_POLL_SECONDS"
@@ -415,7 +527,7 @@ bot_drain_watch() {
         mkdir "$LOCK_DIR" 2>/dev/null || continue
         printf '%s\n' "$me" >"$LOCK_PID_FILE"
         if [[ -n "$BOT_DRAIN_LISTENERS" && "$BOT_DRAIN_LISTENERS" != "0" ]]; then
-            notify 16753920 "Bot Restart" "Restarting the bot with ${BOT_DRAIN_LISTENERS} session(s) listening: waited the full $(( BOT_DRAIN_TIMEOUT_SECONDS / 60 )) min"
+            notify 16753920 "Bot Restart" "Restarting the bot with ${BOT_DRAIN_LISTENERS} ${BOT_DRAIN_WAITING}: waited the full ${BOT_DRAIN_CAP_MINUTES} min"
         fi
         bot_drain_recreate
         if [[ $? -eq 2 ]]; then
