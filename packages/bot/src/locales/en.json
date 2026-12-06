@@ -301,6 +301,9 @@
             "noDjChallenge": "Your song missing from this week's top? Request it with `/play`.",
             "smallTop": "🎵 Your most played song this week was {{track}}. Want to hear it again?",
             "voteAsk": "💛 Enjoying Lucky? A vote on top.gg helps other servers find it.",
+            "tip": {
+                "autoplay": "💡 **Tip:** when the queue ends, Lucky keeps playing to your taste. Just let it roll."
+            },
             "news": {
                 "seamlessUpdates": "🔄 **New:** when Lucky updates, your song keeps going from where it was instead of starting over."
             }

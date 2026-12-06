@@ -732,6 +732,7 @@ export class RecapScheduler extends IntervalScheduler {
                     previous,
                     highlights,
                     ideas,
+                    joinedAt: guild.joinedTimestamp,
                 },
                 card,
                 month,

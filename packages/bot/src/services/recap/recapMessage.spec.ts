@@ -179,6 +179,38 @@ describe('recap message', () => {
         ).toEqual(['general.links.vote', 'music.recap.offShort'])
     })
 
+    it('picks the second message by the server’s moment', () => {
+        const to = '2027-01-24T18:00:00.000Z'
+        const lineFor = (
+            input: Partial<Parameters<typeof buildRecapMessage>[0]>,
+        ) =>
+            parts(
+                buildRecapMessage({
+                    recap: { ...recap, to, plays: 60 },
+                    t,
+                    guildName: 'G',
+                    cardFile: null,
+                    ideas: [{ id: '1', name: 'Idea' }],
+                    ...input,
+                }).extras,
+            )
+                .filter((c) => c.type === ComponentType.TextDisplay)
+                .map((c) => c.content)
+                .join('\n')
+        // The Lucky's first two weeks there: a tip.
+        expect(
+            lineFor({ joinedAt: Date.parse(to) - 5 * 24 * 60 * 60 * 1000 }),
+        ).toBe('music.recap.tip.autoplay')
+        // Growing: the vote.
+        expect(lineFor({ previous: { ...recap, plays: 40 } })).toContain(
+            'music.recap.voteAsk',
+        )
+        // Steady: the ideas.
+        expect(lineFor({ previous: { ...recap, plays: 58 } })).toBe(
+            'music.recap.ideasHeader',
+        )
+    })
+
     it('invites to take the crown, or names the top song on a small week', () => {
         const highlights = {
             djs: [{ userId: '111', requests: 118 }],

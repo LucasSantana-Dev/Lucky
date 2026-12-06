@@ -18,7 +18,7 @@ import { buildRecapMixButton } from '../../functions/music/recapMixButton'
 import { RECAP_OFF_BUTTON_ID } from '../../functions/music/recapOffButton'
 import { buildTrackedInviteUrl } from '../../utils/general/trackedInviteUrl'
 import { buildIdeaVoteRow, type RecapIdea } from '../ideaVote/ideaVote'
-import { recapTopic } from './recapAgenda'
+import { recapTopic, serverMoment } from './recapAgenda'
 
 /**
  * The weekly recap, built around one job: get someone in the server to press
@@ -61,6 +61,8 @@ export type RecapMessageInput = {
     ideas?: RecapIdea[]
     /** `month` on the recap that carries the server portrait. */
     inviteMedium?: 'card' | 'month'
+    /** When the Lucky joined the server (epoch ms): its first weeks get a tip. */
+    joinedAt?: number | null
 }
 
 function clip(text: string, max: number): string {
@@ -306,8 +308,8 @@ export const EXTRAS_IDEAS_LIMIT = 2
 /**
  * Message 2, right under the mix, with a fixed size so the mix does not
  * scroll away: one line and one row of buttons, no card around it. The line
- * is the topic of the week (recapAgenda.ts): news, the top.gg ask with the
- * vote and invite links, or the ideas to vote on. The row ends with the off
+ * is the topic for the server's moment (recapAgenda.ts): a tip, news, the
+ * top.gg ask with the vote and invite links, or the ideas to vote on. The row ends with the off
  * switch.
  */
 export function buildRecapExtras(
@@ -315,10 +317,19 @@ export function buildRecapExtras(
 ): [TextDisplayBuilder, ActionRowBuilder<ButtonBuilder>] {
     const { t, recap } = input
     const ideas = (input.ideas ?? []).slice(0, EXTRAS_IDEAS_LIMIT)
-    const { topic, newsKey } = recapTopic(recap.to, ideas.length > 0)
+    const moment = serverMoment({
+        to: recap.to,
+        plays: recap.plays,
+        previousPlays: input.previous?.plays,
+        joinedAt: input.joinedAt,
+    })
+    const { topic, newsKey } = recapTopic(recap.to, ideas.length > 0, moment)
     let line: string
     let buttons: ButtonBuilder[]
-    if (topic === 'news' && newsKey) {
+    if (topic === 'tip') {
+        line = t('music.recap.tip.autoplay')
+        buttons = []
+    } else if (topic === 'news' && newsKey) {
         line = t(`music.recap.news.${newsKey}`)
         buttons = []
     } else if (topic === 'ideas') {

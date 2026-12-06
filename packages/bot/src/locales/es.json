@@ -300,6 +300,9 @@
             "noDjChallenge": "¿Faltó tu canción en el top de la semana? Pídela con `/play`.",
             "smallTop": "🎵 La más pedida de la semana fue {{track}}. ¿La escuchan otra vez?",
             "voteAsk": "💛 ¿Te gusta Lucky? Un voto en top.gg ayuda a otros servidores a encontrarlo.",
+            "tip": {
+                "autoplay": "💡 **Consejo:** cuando la cola termina, Lucky sigue tocando a su gusto. Solo déjenlo sonar."
+            },
             "news": {
                 "seamlessUpdates": "🔄 **Novedad:** cuando Lucky se actualiza, la canción sigue desde donde iba, sin volver al principio."
             }
