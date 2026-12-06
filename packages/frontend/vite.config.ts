@@ -101,20 +101,18 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) {
-            return undefined
-          }
-
-          for (const group of manualChunkGroups) {
-            if (group.packages.some((pkg) => id.includes(`/node_modules/${pkg}/`))) {
-              return group.name
-            }
-          }
-
-          return undefined
+        // Named vendor chunks. Earlier groups get a higher priority, so React
+        // lands in vendor-react even though the other groups pull it in as a
+        // dependency (includeDependenciesRecursively is on by default).
+        codeSplitting: {
+          groups: manualChunkGroups.map((group, index) => ({
+            name: group.name,
+            priority: manualChunkGroups.length - index,
+            test: (id: string) =>
+              group.packages.some((pkg) => id.includes(`/node_modules/${pkg}/`)),
+          })),
         },
       },
     },
