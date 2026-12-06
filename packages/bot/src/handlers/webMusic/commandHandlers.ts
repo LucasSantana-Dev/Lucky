@@ -1,6 +1,5 @@
 import { markSessionEnd } from '../../services/musicManagement/sessionEndReason'
-import { QueryType, QueueRepeatMode } from 'discord-player'
-import { warnLog } from '@lucky/shared/utils'
+import { QueueRepeatMode } from 'discord-player'
 import type { CustomClient } from '../../types'
 import {
     musicControlService,
@@ -11,12 +10,7 @@ import { buildQueueState, repeatModeToEnum } from './mappers'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { setReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
 import { resumeAutoplay } from '../player/autoplayFailureStreak'
-import {
-    SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS,
-    TEXT_SEARCH_BLOCKED_EXTRACTORS,
-} from '../../functions/music/commands/play/handlers/resolveProvider'
-import { isUrl } from '../../functions/music/commands/play/queryUtils'
-import { isHostedYoutubeEnabled } from '../../config/featureFlags'
+import { searchTextWithFallbacks } from '../../utils/music/textSearchWithFallbacks'
 import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
 import type { GuildQueue, Track } from 'discord-player'
 import { dashboardVoiceChannel, startInVoiceChannel } from './voiceJoin'
@@ -45,37 +39,15 @@ async function publishAndOk(
     return ok(cmd.id, cmd.guildId)
 }
 
-// The dashboard searches with engine AUTO, so a plain text query lands on
-// SpotifyExtractor first (its validate() claims any text). When Spotify comes
-// back empty, discord-player does not try the next extractor, so retry the
-// text query on YouTube (when hosted) and SoundCloud with the same block list
-// as the /play fallback arms. URLs resolve to a known target and are not retried.
-async function searchDashboardQuery(client: CustomClient, query: string) {
-    const result = await client.player.search(query, { requestedBy: undefined })
-    if (result?.tracks.length || isUrl(query)) return result
-
-    const fallbackEngines = isHostedYoutubeEnabled()
-        ? [QueryType.YOUTUBE_SEARCH, QueryType.SOUNDCLOUD_SEARCH]
-        : [QueryType.SOUNDCLOUD_SEARCH]
-    for (const searchEngine of fallbackEngines) {
-        try {
-            const fallback = await client.player.search(query, {
-                requestedBy: undefined,
-                searchEngine,
-                blockExtractors:
-                    searchEngine === QueryType.SOUNDCLOUD_SEARCH
-                        ? SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS
-                        : TEXT_SEARCH_BLOCKED_EXTRACTORS,
-            })
-            if (fallback?.tracks.length) return fallback
-        } catch (error) {
-            warnLog({
-                message: 'Dashboard play fallback search failed',
-                data: { query, searchEngine, error: String(error) },
-            })
-        }
-    }
-    return result
+// The dashboard searches with engine AUTO: see searchTextWithFallbacks for
+// why plain text is retried on YouTube and SoundCloud.
+function searchDashboardQuery(client: CustomClient, query: string) {
+    return searchTextWithFallbacks(
+        client,
+        query,
+        undefined,
+        'Dashboard play fallback search failed',
+    )
 }
 
 function getQueue(client: CustomClient, guildId: string) {

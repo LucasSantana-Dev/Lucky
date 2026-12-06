@@ -26,6 +26,7 @@ import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { recapMixPlayedTotal } from '../../utils/monitoring/prometheus'
 import type { CustomClient } from '../../types'
 import { queueLeaveOptionsFor } from '../../services/musicManagement/queueLeaveOptions'
+import { searchTextWithFallbacks } from '../../utils/music/textSearchWithFallbacks'
 
 export const RECAP_MIX_BUTTON_ID = 'recap_mix'
 
@@ -148,11 +149,14 @@ export async function findMixTracks(
     const results = await Promise.all(
         topTracks.slice(0, max).map(async (track) => {
             try {
-                const result = await client.player.search(
+                // Same arms as /play: AUTO alone dies on a Spotify 429.
+                const result = await searchTextWithFallbacks(
+                    client,
                     `${track.title} ${track.author}`,
-                    { requestedBy: interaction.user },
+                    interaction.user,
+                    'Mix fallback search failed',
                 )
-                return result.hasTracks() ? result.tracks[0] : null
+                return result?.tracks?.[0] ?? null
             } catch {
                 return null
             }
