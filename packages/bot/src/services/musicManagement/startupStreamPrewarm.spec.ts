@@ -29,6 +29,7 @@ jest.mock('../../handlers/player/nextTrackPrewarm', () => ({
 import { warnLog } from '@lucky/shared/utils'
 import {
     prewarmSnapshotStreams,
+    STARTUP_PREWARM_MAX_READS,
     STARTUP_PREWARM_MAX_SESSIONS,
 } from './startupStreamPrewarm'
 
@@ -146,6 +147,20 @@ describe('prewarmSnapshotStreams', () => {
         expect(prewarmTrackStream).toHaveBeenCalledTimes(
             STARTUP_PREWARM_MAX_SESSIONS,
         )
+    })
+
+    it('reads at most STARTUP_PREWARM_MAX_READS saved sessions', async () => {
+        listGuildIds.mockResolvedValue(
+            Array.from(
+                { length: STARTUP_PREWARM_MAX_READS + 10 },
+                (_, i) => `g${i}`,
+            ),
+        )
+        getSnapshot.mockResolvedValue(null)
+
+        await prewarmSnapshotStreams(NOW)
+
+        expect(getSnapshot).toHaveBeenCalledTimes(STARTUP_PREWARM_MAX_READS)
     })
 
     it('does nothing when session restore is off', async () => {

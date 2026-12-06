@@ -21,6 +21,10 @@ import { planCurrentTrack } from '../musicRecommendation/currentTrackPlan'
  * Capped, because every yt-dlp competes with the boot for the bot's 2 CPUs.
  */
 export const STARTUP_PREWARM_MAX_SESSIONS = 3
+// Snapshots expire after 30 min, so a deploy sees a handful; these bound
+// the read if that ever stops being true.
+export const STARTUP_PREWARM_MAX_READS = 50
+const STARTUP_PREWARM_READ_BATCH = 5
 // Matches the startup restore: an older snapshot is not restored.
 const STARTUP_PREWARM_MAX_AGE_MS = 30 * 60 * 1_000
 
@@ -36,12 +40,22 @@ export async function prewarmSnapshotStreams(
             savedAt: number
             track: SnapshotTrack
         }> = []
-        // Read in parallel: the boot window is a few seconds.
-        const snapshots = await Promise.all(
-            guildIds.map((guildId) =>
-                musicSessionSnapshotService.getSnapshot(guildId),
-            ),
-        )
+        // Read in small parallel batches: the boot window is a few seconds,
+        // and the read is bounded so a large snapshot table cannot flood
+        // the database at boot.
+        const snapshots = []
+        const toRead = guildIds.slice(0, STARTUP_PREWARM_MAX_READS)
+        for (let i = 0; i < toRead.length; i += STARTUP_PREWARM_READ_BATCH) {
+            snapshots.push(
+                ...(await Promise.all(
+                    toRead
+                        .slice(i, i + STARTUP_PREWARM_READ_BATCH)
+                        .map((guildId) =>
+                            musicSessionSnapshotService.getSnapshot(guildId),
+                        ),
+                )),
+            )
+        }
         for (const snapshot of snapshots) {
             const track = snapshot?.currentTrack
             if (!snapshot || !track || track.paused) continue
