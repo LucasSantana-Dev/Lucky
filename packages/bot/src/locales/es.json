@@ -839,8 +839,8 @@
         "replyReceived": "Recibido, Luk lo va a leer."
     },
     "removalSurvey": {
-        "body": "¡Hola! Aquí Lucky. Vi que salí de **{{server}}**.\n\nSi fuiste tú o alguien de tu equipo, ¿me cuentas el motivo? Es solo un clic en el menú de abajo y me ayuda mucho a mejorar.\n\n-# Este es el único mensaje que te voy a enviar sobre esto.",
-        "placeholder": "¿Por qué salí?",
+        "body": "¡Hola! Aquí Lucky. Vi que salí de **{{server}}** y quería entender qué faltó.\n\nSi fuiste tú o alguien de tu equipo, elige el motivo en el menú de abajo. Es un clic y cada respuesta se convierte en una mejora del bot.\n\n-# Este es el único mensaje que te voy a enviar sobre esto.",
+        "placeholder": "Elige el motivo (1 clic)",
         "reasonAudio": "El sonido se trababa o fallaba",
         "reasonMissing": "Faltó una función o comando",
         "reasonOtherBot": "Vamos a usar otro bot",
@@ -850,8 +850,8 @@
         "reasonOther": "Otro (escribirlo)",
         "modalTitle": "¿Por qué salí?",
         "commentLabel": "Cuéntame el motivo",
-        "answered": "✅ Recibido: **{{reason}}**. Gracias, cada respuesta se lee. Si algún día quieres darme otra oportunidad, solo agrégame de nuevo: {{url}}",
-        "thanks": "¡Recibido, gracias! Cada respuesta se lee.",
+        "answered": "✅ Anotado: **{{reason}}**. Gracias por contármelo. Si quieres darme otra oportunidad, solo agrégame de nuevo: {{url}}",
+        "thanks": "Anotado. ¡Gracias por contármelo!",
         "alreadyAnswered": "Ya respondiste, ¡gracias!"
     }
 }

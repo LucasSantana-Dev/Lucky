@@ -840,8 +840,8 @@
         "replyReceived": "Got it, Luk will read it."
     },
     "removalSurvey": {
-        "body": "Hey! Lucky here. I saw that I left **{{server}}**.\n\nIf it was you or someone on your team, could you tell me why? It's just one click in the menu below and it really helps me get better.\n\n-# This is the only message I'll send you about it.",
-        "placeholder": "Why did I leave?",
+        "body": "Hey! Lucky here. I saw that I left **{{server}}** and I'd like to understand what was missing.\n\nIf it was you or someone on your team, pick the reason in the menu below. It's one click, and every answer turns into an improvement to the bot.\n\n-# This is the only message I'll send you about it.",
+        "placeholder": "Pick the reason (1 click)",
         "reasonAudio": "The sound stuttered or failed",
         "reasonMissing": "A feature or command was missing",
         "reasonOtherBot": "We're using another bot",
@@ -851,8 +851,8 @@
         "reasonOther": "Other (write it)",
         "modalTitle": "Why did I leave?",
         "commentLabel": "Tell me the reason",
-        "answered": "✅ Got it: **{{reason}}**. Thanks, every answer gets read. If you ever want to give me another try, just add me again: {{url}}",
-        "thanks": "Got it, thanks! Every answer gets read.",
+        "answered": "✅ Noted: **{{reason}}**. Thanks for telling me. If you want to give me another try, just add me again: {{url}}",
+        "thanks": "Noted. Thanks for telling me!",
         "alreadyAnswered": "You already answered, thanks!"
     }
 }
