@@ -1,0 +1,180 @@
+# Backend and web panel: requests, auth, live music control
+
+**Status:** describes `main` at `e0a415a` (2026-12-06). Paths are relative to
+`packages/` unless noted.
+
+## TL;DR
+
+- `backend` is an Express API behind nginx. It serves `/api`, `/invite`,
+  `/webhooks` and, in production, can also serve the built SPA.
+- Login is Discord OAuth2. The cookie session is stored in Postgres; the
+  Discord tokens live in Redis (`webapp:session:<sid>`), encrypted.
+- Guild pages are authorized per module (`none`, `view`, `manage`) from the
+  member's Discord permissions and the guild's RBAC.
+- The panel controls music through the backend, which talks to the bot over
+  Redis pub/sub. Live state reaches the browser through SSE.
+
+## Request pipeline
+
+```mermaid
+flowchart TD
+    REQ[request from nginx] --> HM[helmet with CSP, report to /api/security/csp-report]
+    HM --> CO[CORS with credentials, allowlisted origins]
+    CO --> RL[requestId, request logger, metrics]
+    RL --> JS[express.json, raw body kept for /webhooks/topgg-votes]
+    JS --> CK[cookieParser, express-session]
+    CK --> PUB{public route?}
+    PUB -- yes --> P1["/invite, /api/add, health, /metrics, stats, /webhooks/topgg-votes, /api/internal/*, /api/service/*"]
+    PUB -- no --> AL[apiLimiter on /api/]
+    AL --> ADM{/api/admin?}
+    ADM -- yes --> RA[requireAuth plus requireAdmin by DEVELOPER_USER_IDS]
+    ADM -- no --> GG{guild module route?}
+    GG -- yes --> GA[requireAuth plus requireGuildModuleAccess module, mode]
+    GG -- no --> RS[route modules: auth, music, lastfm, spotify, recap, portrait, lyrics, ...]
+    GA --> RS
+    RS --> EH[errorHandler]
+```
+
+- Entry: `backend/src/index.ts` → `bootstrap.ts` (env, error handlers,
+  Spotify gate at low priority, Sentry, heartbeat, required relation check,
+  Redis connect that only warns on failure) → `server.ts`.
+- Middleware: `backend/src/middleware/index.ts`. Routes:
+  `backend/src/routes/index.ts`.
+- No CSRF token: protection is the CORS origin check, JSON-only bodies,
+  POST-only logout and state cookies on OAuth links (ADR
+  `decisions/2026-06-05-csrf-posture.md`).
+- Limiters (`middleware/rateLimit.ts`): `apiLimiter` (1 min window),
+  `authLimiter` (15 min), `writeLimiter` (30 per min), `supportLimiter` (1 h).
+
+## Login
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant BE as backend
+    participant D as Discord OAuth
+    participant PG as Postgres
+    participant RD as Redis
+    B->>BE: GET /api/auth/discord
+    BE->>BE: oauthState (32 random bytes) in the session
+    BE-->>B: 302 to Discord, scope identify guilds
+    B->>D: authorize
+    D-->>B: 302 /api/auth/callback?code&state
+    B->>BE: callback
+    BE->>BE: timing-safe state check
+    BE->>D: exchange code for tokens
+    BE->>RD: webapp:session:sid, encrypted tokens and user
+    BE->>PG: express-session row, cookie sessionId
+    BE-->>B: 302 /?authenticated=true
+```
+
+- Cookie `sessionId`: httpOnly, `secure` and `sameSite=none` in production,
+  7 days, rolling. Store: `PrismaSessionStore` inside `ResilientSessionStore`
+  (falls back to a file store, then memory).
+- Tokens: `services/SessionService.ts`, cipher `sessionTokenCipher.ts`
+  (`SESSION_TOKEN_KEY`); falls back to `.data/sessions.json` if Redis is down.
+- `requireAuth` (`middleware/auth.ts`) loads the session and sets `req.user`.
+- Guild access (`middleware/guildAccess.ts`, `GuildAccessService`): owner,
+  ADMINISTRATOR or MANAGE_GUILD is admin. Others need the bot in the guild,
+  then `GuildRoleAccessService.resolveEffectiveAccess` maps roles to module
+  access. Mode `auto`: GET needs `view`, writes need `manage`.
+
+## Bot invite and join attribution
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant BE as backend
+    participant D as Discord
+    participant PG as Postgres
+    B->>BE: GET /invite?utm_source=topgg
+    BE->>BE: clickId (9 random bytes)
+    BE-->>B: 302 to Discord bot add URL, state src.source.clickId
+    BE-->>PG: insert invite_clicks (not awaited)
+    B->>D: add the bot to a server
+    D-->>B: 302 /api/auth/callback with add state
+    B->>BE: callback (add flow, no session)
+    BE->>D: exchange code, guild id from the token response
+    BE->>PG: upsert guildJoinSource (first source wins)
+    BE->>PG: link invite_clicks.guildDiscordId if not linked yet
+    BE->>BE: log Guild join source
+    BE-->>B: 302 /?added=1
+```
+
+Code: `backend/src/routes/invite.ts`, `routes/authCallback.ts`,
+`services/guildJoinSourceService.ts`. `/api/add` is a second entry point.
+
+## Live music control
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as Panel (useMusicPlayer)
+    participant BE as backend routes/music
+    participant RD as Redis
+    participant BOT as bot handlers/webMusic
+    UI->>BE: GET /api/guilds/:id/music/stream (EventSource, SSE)
+    BE->>RD: subscribe music:state (once, initMusicSSEBridge)
+    UI->>BE: POST play / skip / vote / import
+    BE->>BE: requireGuildModuleAccess, 503 if the bridge is unhealthy
+    BE->>RD: publish music:command with a command id
+    RD->>BOT: command
+    BOT->>BOT: djGate.mayControlMusic, dispatch handler
+    BOT->>RD: publish music:result (same id)
+    RD->>BE: result resolves the waiting request (import waits 30 s)
+    BE-->>UI: HTTP response
+    BOT->>RD: publish music:state and setex music:state:guildId
+    Note over BOT: on playerStart, playerFinish, audioTracksAdd, and every 30 s while active
+    RD->>BE: state
+    BE-->>UI: SSE event
+```
+
+- Channel constants and the service: `shared/src/services/music/types.ts`,
+  `MusicControlService.ts`.
+- Command types: play, pause, resume, skip, previous, stop, volume, shuffle,
+  repeat, queue_move, queue_remove, queue_clear, import_playlist, seek,
+  get_state, stay_connected, recap_channel, recap_off, track_vote.
+- Backend: `backend/src/routes/music/` (`playbackRoutes`, `queueRoutes`,
+  `voteRoutes`, `stateRoutes` with a per-user SSE cap, `autoplayRoutes`).
+- Bot: `bot/src/handlers/webMusic/` (`commandHandlers`, `queueHandlers`,
+  `settingsHandlers`, `tasteHandlers`, `mappers.buildQueueState`).
+- Frontend: `frontend/src/services/musicApi.ts`, `hooks/useMusicPlayer.ts`
+  (stops reconnecting after repeated failures, treated as an expired session).
+
+## Integrations owned by the backend
+
+| Integration   | Entry                               | Notes                                                                                                                                                   |
+| ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| top.gg votes  | `POST /webhooks/topgg-votes`        | v1 HMAC over the raw body or legacy token; writes `topggVote` and `topggVoteEvent`. The bot asks `GET /api/internal/votes/:userId` with `x-notify-key`. |
+| Twitch        | `routes/twitch.ts`                  | CRUD for notifications; publishes `twitch:refresh`. The bot owns the EventSub WebSocket (`bot/src/twitch/`).                                            |
+| Last.fm link  | `/api/lastfm/connect`, `/callback`  | State cookie bound to the Discord id, constant-time check.                                                                                              |
+| Spotify link  | `/api/spotify/connect`, `/callback` | Same pattern.                                                                                                                                           |
+| Lyrics        | `GET /api/lyrics`                   | `shared/src/services/LyricsService.ts`: LRCLIB, then lyrics.ovh.                                                                                        |
+| Artist photos | `GET /api/artists/photos`           | Spotify API through the gate, cached; null without Spotify.                                                                                             |
+| Portrait      | `GET /api/me/portrait`              | Render sidecar; header `X-Portrait-Unlocked-Until`.                                                                                                     |
+
+### Render sidecar
+
+`packages/render` (Rust, axum): `POST /render/recap` returns a JPEG for a
+recap card or a `hero`, `sound` or `playlist` variant. Client:
+`shared/src/services/render/recapRenderClient.ts` (`RENDER_URL`, 2 s
+timeout, 3 MB cap). Used by the bot (weekly recap, monthly and yearly cards,
+server playlist cover) and the backend (portrait). Payload schema:
+`packages/render/schema/recap.schema.json`.
+
+## Frontend
+
+- Vite, React 19, react-router 7, TanStack Query 5, zustand 5, axios,
+  i18next (en, pt-BR, es; fallback en; `lucky-language` in localStorage).
+- `App.tsx`: lazy pages. Public: terms, privacy, docs, changelog, support,
+  add, `/l/:source`. Signed in: overview, servers, music (player, week,
+  history, artists, portrait), lyrics, integrations, moderation and server
+  management modules, admin.
+- Module routes sit behind `RouteModuleGuard` (`lib/rbac.ts`).
+- State: zustand stores for auth, guild and feature flags; server data via
+  react-query hooks over `services/*Api.ts` and the axios client
+  `services/api.ts` (`withCredentials`).
+- More: [FRONTEND.md](../FRONTEND.md), [WEBAPP_SETUP.md](../WEBAPP_SETUP.md),
+  [DISCORD_OAUTH2_SETUP.md](../DISCORD_OAUTH2_SETUP.md).
