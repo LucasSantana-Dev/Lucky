@@ -20,9 +20,13 @@ import type { SnapshotTrack } from '../musicRecommendation/sessionSnapshots'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import type { Guild, VoiceBasedChannel } from 'discord.js'
 import type { GuildQueue } from 'discord-player'
+import { whenExtractorsReady } from '../../handlers/player/extractorReadiness'
 import { applyStoredAutoplayPreference } from '../../functions/music/commands/play/handlers/autoplayPreference'
 
 const STARTUP_MAX_AGE_MS = 30 * 60 * 1_000
+// Long enough for a normal registration (about 4 s at boot), short enough
+// that a stuck one cannot hold every listener in silence.
+const STARTUP_EXTRACTOR_WAIT_MS = 8_000
 
 /**
  * Restores guild session snapshots (now stored in Postgres) on startup by
@@ -43,6 +47,23 @@ export async function restoreSessionsOnStartup(
     infoLog({
         message: `Startup session sweep: found ${guildIds.length} snapshot(s)`,
     })
+
+    // The sweep starts at ready, while the extractors may still be
+    // registering in the background: wait for them, bounded, so the first
+    // track resolves through the full extractor set.
+    if (client.player) {
+        const ready = await whenExtractorsReady(
+            client.player,
+            STARTUP_EXTRACTOR_WAIT_MS,
+        )
+        if (!ready) {
+            warnLog({
+                message:
+                    'Startup session sweep: extractors still registering, restoring anyway',
+                data: { waitedMs: STARTUP_EXTRACTOR_WAIT_MS },
+            })
+        }
+    }
 
     for (const guildId of guildIds) {
         // The "new version rolling out" note the old bot posted: edited into
