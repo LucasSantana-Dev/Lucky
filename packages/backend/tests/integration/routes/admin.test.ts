@@ -6,7 +6,7 @@ import { setupSessionMiddleware } from '../../../src/middleware/session'
 import { errorHandler } from '../../../src/middleware/errorHandler'
 import { sessionService } from '../../../src/services/SessionService'
 import { requireAuth } from '../../../src/middleware/auth'
-import { requireAdmin } from '../../../src/middleware/requireAdmin'
+import { requireAdminViewer } from '../../../src/middleware/requireAdmin'
 import { MOCK_SESSION_DATA } from '../../fixtures/mock-data'
 import type { AsyncMockFn } from '../../fixtures/mock-types'
 
@@ -30,13 +30,6 @@ const mockReadRecentErrors = jest.fn<AsyncMockFn>()
 jest.mock('../../../src/services/operations', () => ({
     readLiveSessions: (...args: any[]) => mockReadLiveSessions(...args),
     readRecentErrors: (...args: any[]) => mockReadRecentErrors(...args),
-}))
-
-jest.mock('../../../src/middleware/requireAdmin', () => ({
-    isDeveloperUser: (userId?: string) => userId === '123456789',
-    requireAdmin: jest.requireActual<
-        typeof import('../../../src/middleware/requireAdmin')
-    >('../../../src/middleware/requireAdmin').requireAdmin,
 }))
 
 const ADMIN_SESSION = { ...MOCK_SESSION_DATA, userId: '123456789' }
@@ -72,7 +65,7 @@ describe('Admin Routes Integration', () => {
         app = express()
         app.use(express.json())
         setupSessionMiddleware(app)
-        app.use('/api/admin', requireAuth, requireAdmin)
+        app.use('/api/admin', requireAuth, requireAdminViewer)
         setupAdminRoutes(app)
         app.use(errorHandler)
     })

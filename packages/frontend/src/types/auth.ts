@@ -6,6 +6,7 @@ export interface User {
     avatar: string | null
     email?: string
     isDeveloper?: boolean
+    adminRole?: 'developer' | 'maintainer' | 'support' | null
 }
 
 export interface AuthStatus {

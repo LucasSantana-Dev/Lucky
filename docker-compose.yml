@@ -239,6 +239,8 @@ services:
             CLIENT_SECRET: ${CLIENT_SECRET}
             WEBAPP_PORT: 3000
             DEVELOPER_USER_IDS: ${DEVELOPER_USER_IDS:-}
+            ADMIN_MAINTAINER_ROLES: ${ADMIN_MAINTAINER_ROLES:-}
+            ADMIN_SUPPORT_ROLES: ${ADMIN_SUPPORT_ROLES:-}
             # Admin panel > Operations reads recent errors from Sentry once
             # SENTRY_API_TOKEN (scope event:read) is in .env.
             SENTRY_ORG: ${SENTRY_ORG:-lucas-santana-gm}

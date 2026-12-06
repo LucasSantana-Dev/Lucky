@@ -9,7 +9,8 @@ import { validateBody, validateParams } from '../middleware/validate'
 import { togglesSchemas as s } from '../schemas/toggles'
 
 export function setupToggleRoutes(app: Express): void {
-    // All /api/toggles/global routes are pre-guarded by requireAdmin in index.ts
+    // All /api/toggles/global routes are pre-guarded by requireMaintainer in index.ts
+    // (maintainers read; writes need a developer, enforced by the GET/HEAD gate)
     app.get(
         '/api/toggles/global',
         asyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
