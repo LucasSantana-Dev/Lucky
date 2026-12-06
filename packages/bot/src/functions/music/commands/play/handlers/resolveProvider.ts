@@ -438,6 +438,9 @@ async function resolveViaDeezer(
     requestedProvider: string,
     chain: ChainRunner,
 ): Promise<Resolution | null> {
+    // 'default' is the plain /play: resolveSearchEngine gives it
+    // SPOTIFY_SEARCH, so the engine says nothing here. A provider the person
+    // chose ('spotify', 'youtube', 'soundcloud') keeps its own engine.
     if (requestedProvider !== 'default' || !isHostedYoutubeEnabled()) {
         return null
     }

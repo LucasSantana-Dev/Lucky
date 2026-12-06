@@ -126,7 +126,7 @@ describe('dressWithDeezer', () => {
     })
 
     it('falls back to the small cover when there is no big one', () => {
-        const t = track('Vampira')
+        const t = track('Vampira', 'Matuê')
         dressWithDeezer(t, { ...hit('Vampira', 'Matuê'), coverUrl: null })
         expect(t.thumbnail).toBe('https://cdn/250.jpg')
     })
@@ -142,6 +142,17 @@ describe('dressWithDeezer', () => {
         const t = track('Vampira (Slowed + Reverb)')
         expect(dressWithDeezer(t, hit('Vampira', 'Matuê'))).toBe(false)
         expect(t.title).toBe('Vampira (Slowed + Reverb)')
+    })
+
+    it('leaves another artist song with the same title alone', () => {
+        const t = track('Vampira (Official Audio)', 'Banda Qualquer')
+        expect(dressWithDeezer(t, hit('Vampira', 'Matuê'))).toBe(false)
+        expect(t.author).toBe('Banda Qualquer')
+    })
+
+    it('takes the artist credited in the title of a channel upload', () => {
+        const t = track('Matuê - Vampira', 'Lyrics Hub')
+        expect(dressWithDeezer(t, hit('Vampira', 'Matuê'))).toBe(true)
     })
 
     it('does nothing without a track', () => {

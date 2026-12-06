@@ -86,8 +86,8 @@ export function deezerSearchText(match: DeezerMatch): string {
 
 /**
  * Shows the found track under Deezer's title, artist and cover when it is
- * the same song (its title has every word of Deezer's, and no remix or live
- * marker Deezer's title lacks). Otherwise the track keeps its own metadata.
+ * the same song (its title has every word of Deezer's, no remix or live
+ * marker Deezer's title lacks, and the artist is credited). Otherwise the track keeps its own metadata.
  * Returns whether it was dressed.
  */
 export function dressWithDeezer(
@@ -101,6 +101,14 @@ export function dressWithDeezer(
     if (hasVersionMarker(track.title) && !hasVersionMarker(match.title)) {
         return false
     }
+    // The artist must be credited too, on the channel ("Matuê - Topic") or
+    // in the title ("Matuê - Vampira"): a short title like "Vampira" is
+    // also another artist's song, a cover or a lyric upload.
+    const creditWords = [...wordsOf(track.author ?? ''), ...foundWords]
+    const credited = artistsOf(match.artist).some(
+        (artist) => fieldTypoCost(artist, creditWords) !== null,
+    )
+    if (!credited) return false
     // Same escaping the Track constructor applies to extractor titles.
     track.title = escapeMarkdown(match.title)
     track.cleanTitle = match.title
