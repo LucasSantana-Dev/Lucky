@@ -253,27 +253,37 @@ export function buildRemovalCommentModal(
         )
 }
 
-/** Stores the answer, sends it to the feedback channel and logs it. */
-async function saveAnswer(
-    client: StringSelectMenuInteraction['client'],
+/**
+ * Claims the answer: only the first one per survey wins (a double click, or
+ * a second pick while the "Other" form is open, finds answeredAt set).
+ * Resolves to false when the survey was already answered or is missing.
+ */
+async function claimAnswer(
     userId: string,
+    guildId: string,
+    reason: RemovalReason,
+    comment: string,
+): Promise<boolean> {
+    try {
+        const { count } = await getPrismaClient().removalSurvey.updateMany({
+            where: { userId, guildId, answeredAt: null },
+            data: { reason, comment: comment || null, answeredAt: new Date() },
+        })
+        return count === 1
+    } catch (error) {
+        warnLog({ message: 'removal survey: answer not saved', error })
+        return false
+    }
+}
+
+/** Sends a claimed answer to the feedback channel and logs it. */
+async function forwardAnswer(
+    client: StringSelectMenuInteraction['client'],
     guildId: string,
     reason: RemovalReason,
     comment: string,
     locale: string,
 ): Promise<void> {
-    await getPrismaClient()
-        .removalSurvey.update({
-            where: { userId_guildId: { userId, guildId } },
-            data: {
-                reason,
-                comment: comment || null,
-                answeredAt: new Date(),
-            },
-        })
-        .catch((error: unknown) =>
-            warnLog({ message: 'removal survey: answer not saved', error }),
-        )
     await deliverFeedback(client, {
         guildId,
         category: REASON_CATEGORY[reason],
@@ -325,13 +335,19 @@ export async function handleRemovalSurveySelect(
     }
 
     if (reason !== 'other') {
+        if (!(await claimAnswer(userId, guildId, reason, ''))) {
+            await interaction.reply({
+                content: t('removalSurvey.alreadyAnswered'),
+                flags: MessageFlags.Ephemeral,
+            })
+            return
+        }
         await interaction.update({
             content: answeredContent(t, interaction.message.content, reason),
             components: [],
         })
-        await saveAnswer(
+        await forwardAnswer(
             interaction.client,
-            userId,
             guildId,
             reason,
             '',
@@ -340,6 +356,8 @@ export async function handleRemovalSurveySelect(
         return
     }
 
+    // "Other" is claimed only when the form is sent, so closing the form
+    // leaves the menu usable.
     const customId = `removal_survey_modal_${interaction.id}`
     await interaction.showModal(buildRemovalCommentModal(customId, t))
     const submit: ModalSubmitInteraction | null = await interaction
@@ -353,6 +371,13 @@ export async function handleRemovalSurveySelect(
         .getTextInputValue(COMMENT_FIELD_ID)
         .trim()
         .slice(0, COMMENT_MAX_LENGTH)
+    if (!(await claimAnswer(userId, guildId, reason, comment))) {
+        await submit.reply({
+            content: t('removalSurvey.alreadyAnswered'),
+            flags: MessageFlags.Ephemeral,
+        })
+        return
+    }
     if (submit.isFromMessage()) {
         await submit.update({
             content: answeredContent(t, interaction.message.content, reason),
@@ -364,9 +389,8 @@ export async function handleRemovalSurveySelect(
             flags: MessageFlags.Ephemeral,
         })
     }
-    await saveAnswer(
+    await forwardAnswer(
         interaction.client,
-        userId,
         guildId,
         reason,
         comment,

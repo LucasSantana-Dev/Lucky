@@ -11,6 +11,7 @@ const surveyFindFirst = jest.fn<(a: unknown) => Promise<unknown>>()
 const surveyFindUnique = jest.fn<(a: unknown) => Promise<unknown>>()
 const surveyCreate = jest.fn<(a: unknown) => Promise<unknown>>()
 const surveyUpdate = jest.fn<(a: unknown) => Promise<unknown>>()
+const surveyUpdateMany = jest.fn<(a: unknown) => Promise<{ count: number }>>()
 
 jest.mock('@lucky/shared/utils', () => ({
     infoLog: jest.fn(),
@@ -21,6 +22,7 @@ jest.mock('@lucky/shared/utils', () => ({
             findUnique: (a: unknown) => surveyFindUnique(a),
             create: (a: unknown) => surveyCreate(a),
             update: (a: unknown) => surveyUpdate(a),
+            updateMany: (a: unknown) => surveyUpdateMany(a),
         },
     }),
 }))
@@ -121,6 +123,7 @@ beforeEach(() => {
     surveyFindFirst.mockResolvedValue(null)
     surveyCreate.mockResolvedValue({})
     surveyUpdate.mockResolvedValue({})
+    surveyUpdateMany.mockResolvedValue({ count: 1 })
     recordActivationEvent.mockResolvedValue(true)
     deliverFeedback.mockResolvedValue(true)
 })
@@ -332,8 +335,9 @@ describe('handleRemovalSurveySelect', () => {
         const content = (update.mock.calls[0][0] as { content: string }).content
         expect(content).toContain('question')
         expect(content).toContain('removalSurvey.answered')
-        expect(surveyUpdate).toHaveBeenCalledWith(
+        expect(surveyUpdateMany).toHaveBeenCalledWith(
             expect.objectContaining({
+                where: { userId: OWNER, guildId: GUILD, answeredAt: null },
                 data: expect.objectContaining({
                     reason: 'audio',
                     comment: null,
@@ -366,7 +370,7 @@ describe('handleRemovalSurveySelect', () => {
         expect(submitUpdate).toHaveBeenCalledWith(
             expect.objectContaining({ components: [] }),
         )
-        expect(surveyUpdate).toHaveBeenCalledWith(
+        expect(surveyUpdateMany).toHaveBeenCalledWith(
             expect.objectContaining({
                 data: expect.objectContaining({
                     reason: 'other',
@@ -385,7 +389,40 @@ describe('handleRemovalSurveySelect', () => {
     it('saves nothing when the form is closed', async () => {
         const { interaction } = makeSelect('other', { modalComment: null })
         await handleRemovalSurveySelect(interaction)
-        expect(surveyUpdate).not.toHaveBeenCalled()
+        expect(surveyUpdateMany).not.toHaveBeenCalled()
+        expect(deliverFeedback).not.toHaveBeenCalled()
+    })
+
+    it('forwards a double click only once', async () => {
+        surveyUpdateMany
+            .mockResolvedValueOnce({ count: 1 })
+            .mockResolvedValueOnce({ count: 0 })
+        const first = makeSelect('audio')
+        const second = makeSelect('audio')
+        await Promise.all([
+            handleRemovalSurveySelect(first.interaction),
+            handleRemovalSurveySelect(second.interaction),
+        ])
+        expect(deliverFeedback).toHaveBeenCalledTimes(1)
+        expect(second.reply).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: 'removalSurvey.alreadyAnswered',
+            }),
+        )
+    })
+
+    it('does not forward an "Other" sent after another answer', async () => {
+        surveyUpdateMany.mockResolvedValue({ count: 0 })
+        const { interaction, submitReply, submitUpdate } = makeSelect('other', {
+            modalComment: 'late',
+        })
+        await handleRemovalSurveySelect(interaction)
+        expect(submitUpdate).not.toHaveBeenCalled()
+        expect(submitReply).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: 'removalSurvey.alreadyAnswered',
+            }),
+        )
         expect(deliverFeedback).not.toHaveBeenCalled()
     })
 
