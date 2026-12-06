@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { useAdminFormat } from './useAdminFormat'
+import { axisTicks } from './chartTicks'
 
 /**
  * Hand-drawn charts for the admin panel (no chart dependency). Each one has
@@ -35,6 +36,33 @@ function Legend({ series }: Readonly<{ series: ChartSeries[] }>) {
     )
 }
 
+/** Bucket labels, each centred under its own bar. */
+function AxisLabels({
+    labels,
+    className,
+}: Readonly<{ labels: string[]; className?: string }>) {
+    const n = labels.length
+    return (
+        <div
+            className={cn(
+                'relative h-3.5 text-[10px] tabular-nums text-lucky-text-tertiary',
+                className,
+            )}
+            aria-hidden='true'
+        >
+            {axisTicks(n).map((i) => (
+                <span
+                    key={i}
+                    className='absolute top-0 -translate-x-1/2 whitespace-nowrap'
+                    style={{ left: `${((i + 0.5) / n) * 100}%` }}
+                >
+                    {labels[i]}
+                </span>
+            ))}
+        </div>
+    )
+}
+
 /**
  * Bars per bucket. With two series the second is drawn inside the first,
  * which suits a subset (servers that played inside active servers).
@@ -58,7 +86,6 @@ export function BarChart({
     const plotH = height - pad.top - pad.bottom
     const slot = n > 0 ? width / n : width
     const barW = Math.max(1, slot * 0.72)
-    const tickEvery = Math.max(1, Math.ceil(n / 7))
 
     return (
         <figure className='space-y-2'>
@@ -120,13 +147,7 @@ export function BarChart({
                     })}
                 </svg>
             </div>
-            <div className='ml-10 flex justify-between text-[10px] tabular-nums text-lucky-text-tertiary'>
-                {labels
-                    .filter((_, i) => i % tickEvery === 0)
-                    .map((label, i) => (
-                        <span key={`${label}-${i}`}>{label}</span>
-                    ))}
-            </div>
+            <AxisLabels labels={labels} className='ml-10' />
             {series.length > 1 && (
                 <figcaption className='ml-10'>
                     <Legend series={series} />
@@ -205,6 +226,7 @@ export function DivergingBars({
                     )
                 })}
             </svg>
+            <AxisLabels labels={labels} />
             <figcaption>
                 <Legend
                     series={[
