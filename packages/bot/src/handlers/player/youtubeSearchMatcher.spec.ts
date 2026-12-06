@@ -653,6 +653,35 @@ describe('pickYouTubeCandidate: romanized titles (Palácio do Loló and Wiggler,
         expect(pick?.id).toBe('c2')
     })
 
+    it('folds a doubled vowel in romanized titles', () => {
+        const { pick } = pickYouTubeCandidate(
+            kon('Ohayo, Mata Ashita', '04:55'),
+            [candidate('o2', 'Ohayoo Mata Ashita', 'Someone', 296)],
+        )
+        expect(pick?.id).toBe('o2')
+    })
+
+    it('does not fold vowels across a word boundary', () => {
+        const { pick } = pickYouTubeCandidate(
+            kon('Ohayo, Mata Ashita', '04:55'),
+            [candidate('o3', 'Ohayo Matashita', 'Someone', 296)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('compares a short artist unfolded with the channel', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Blue Hour',
+                sourceTitle: 'Blue Hour',
+                author: 'Lou',
+                duration: '3:30',
+            }),
+            [candidate('l1', 'ブルーアワー', 'Lofi Room', 210)],
+        )
+        expect(pick).toBeNull()
+    })
+
     it('does not join words into a longer word', () => {
         const { pick } = pickYouTubeCandidate(
             target({

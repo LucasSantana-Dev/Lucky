@@ -245,7 +245,7 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
         gateTokens: words(coreTitle),
         gateCompact: hasNonLatinLetter(coreTitle)
             ? ''
-            : foldRomaji(words(coreTitle).join('')),
+            : foldWords(normalize(coreTitle)).join(''),
         fullTokens: words(target.title),
         requested: normalize(
             `${target.sourceTitle} ${target.title} ${target.author}`,
@@ -271,17 +271,34 @@ function durationDelta(
 // Romanized Japanese is spelled many ways for the same word: long vowels
 // ("Ohayou" / "Ohayo", "Houkago" / "Ho-kago") and doubled vowels ("Mata
 // Ashita"). Folding both sides the same way lets them compare equal.
-function foldRomaji(compact: string): string {
-    return compact.replaceAll('ou', 'o').replace(/([aeiou])\1+/g, '$1')
+// Fold one word at a time: across a word boundary "Mata Ashita" and "Mata
+// Shita" would fold to the same letters.
+function foldRomaji(word: string): string {
+    return word.replaceAll('ou', 'o').replace(/([aeiou])\1+/g, '$1')
 }
+
+function foldWords(normalized: string): string[] {
+    return normalized.split(' ').filter(Boolean).map(foldRomaji)
+}
+
+// Below this many letters an artist is compared unfolded only: "Lou" would
+// fold to "lo" and match far too many channels.
+const FOLDED_ARTIST_MIN_LENGTH = 5
 
 function isArtistChannel(ctx: MatchContext, channel: string): boolean {
     // Compared without spaces so "LeciBrandaoVEVO" counts as the artist,
     // and folded so "Houkago Teatime - Topic" counts as "Ho-kago Tea Time".
-    const channelCompact = foldRomaji(normalize(channel).replaceAll(' ', ''))
+    const channelNorm = normalize(channel)
+    const channelCompact = channelNorm.replaceAll(' ', '')
+    const channelFolded = foldWords(channelNorm).join('')
     return ctx.artists.some((a) => {
-        const artist = foldRomaji(a.replaceAll(' ', ''))
-        return artist.length >= 2 && channelCompact.includes(artist)
+        const artist = a.replaceAll(' ', '')
+        if (artist.length >= 2 && channelCompact.includes(artist)) return true
+        const folded = foldWords(a).join('')
+        return (
+            folded.length >= FOLDED_ARTIST_MIN_LENGTH &&
+            channelFolded.includes(folded)
+        )
     })
 }
 
@@ -297,14 +314,13 @@ const RESPACED_TITLE_MIN_LENGTH = 6
 function isRespacedTitle(ctx: MatchContext, titleNorm: string): boolean {
     const target = ctx.gateCompact
     if (target.length < RESPACED_TITLE_MIN_LENGTH) return false
-    const candidateWords = titleNorm.split(' ').filter(Boolean)
+    const candidateWords = foldWords(titleNorm)
     for (let start = 0; start < candidateWords.length; start++) {
         let joined = ''
         for (let end = start; end < candidateWords.length; end++) {
             joined += candidateWords[end]
-            const folded = foldRomaji(joined)
-            if (folded === target) return true
-            if (folded.length >= target.length) break
+            if (joined === target) return true
+            if (joined.length >= target.length) break
         }
     }
     return false
