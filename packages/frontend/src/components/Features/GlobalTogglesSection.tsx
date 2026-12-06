@@ -12,7 +12,10 @@ import type {
 interface GlobalTogglesSectionProps {
     toggles: FeatureToggleState
     provider: GlobalFeatureToggleProvider
+    /** The provider accepts changes (database, not environment). */
     writable: boolean
+    /** The viewer may change them; read-only admin roles may not. */
+    canEdit?: boolean
     onToggle: (name: FeatureToggleName, enabled: boolean) => void
 }
 
@@ -25,8 +28,9 @@ export default function GlobalTogglesSection({
     toggles,
     provider,
     writable,
+    canEdit = true,
     onToggle,
-}: GlobalTogglesSectionProps) {
+}: Readonly<GlobalTogglesSectionProps>) {
     const { t } = useTranslation()
     const features = useFeaturesStore((state) => state.features)
 
@@ -47,11 +51,15 @@ export default function GlobalTogglesSection({
                     {providerLabel[provider]}
                 </Badge>
             </div>
-            <p className='text-sm text-lucky-text-secondary mb-4'>
-                {writable
-                    ? 'Toggle features on or off globally. Changes take effect immediately for all servers.'
-                    : 'These toggles are managed externally and cannot be changed here.'}
-            </p>
+            {/* A viewer without edit rights gets the page's own read-only
+                note, not a claim that the toggles are managed elsewhere. */}
+            {(canEdit || !writable) && (
+                <p className='text-sm text-lucky-text-secondary mb-4'>
+                    {writable
+                        ? 'Toggle features on or off globally. Changes take effect immediately for all servers.'
+                        : 'These toggles are managed externally and cannot be changed here.'}
+                </p>
+            )}
             <div className='grid gap-4'>
                 {features.map((feature) => (
                     <FeatureCard
@@ -60,7 +68,7 @@ export default function GlobalTogglesSection({
                         enabled={toggles[feature.name] ?? false}
                         onToggle={(enabled) => onToggle(feature.name, enabled)}
                         isGlobal
-                        readOnly={!writable}
+                        readOnly={!writable || !canEdit}
                     />
                 ))}
             </div>

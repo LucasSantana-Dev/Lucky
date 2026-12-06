@@ -487,7 +487,7 @@
                 "maintainer": "Maintainer (read only)",
                 "support": "Support (read only)"
             },
-            "flagsReadOnly": "Read only: only the owner changes the switches."
+            "flagsReadOnly": "Read only: only developers change the switches."
         },
         "nav": {
             "label": "Admin sections",
@@ -557,14 +557,14 @@
             "supportNew_other": "{{count}} new reports",
             "recentLeaves": "Recently left",
             "none": "None",
-            "leftDetail": "{{when}}, {{plays}} songs",
+            "leftDetail": "{{when}}, songs played: {{plays}}",
             "lastPlayed": "last song {{when}}",
             "failingCommands": "Failing commands",
             "commandFailing_one": "{{count}} failure, {{rate}}",
             "commandFailing_other": "{{count}} failures, {{rate}}",
             "playsSummary": "Songs played per period bucket, {{total}} in total.",
             "activeSummary": "Active servers per period bucket, peak of {{max}}.",
-            "joinsSummary": "{{joins}} servers added Lucky and {{leaves}} removed it.",
+            "joinsSummary": "Servers added: {{joins}}; removed: {{leaves}}.",
             "joined": "Added",
             "left": "Removed"
         },

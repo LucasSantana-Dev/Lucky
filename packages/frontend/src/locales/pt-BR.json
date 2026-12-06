@@ -487,7 +487,7 @@
                 "maintainer": "Maintainer (somente leitura)",
                 "support": "Suporte (somente leitura)"
             },
-            "flagsReadOnly": "Somente leitura: só o dono altera as chaves."
+            "flagsReadOnly": "Somente leitura: só desenvolvedores alteram as chaves."
         },
         "nav": {
             "label": "Seções do admin",
@@ -557,14 +557,14 @@
             "supportNew_other": "{{count}} relatos novos",
             "recentLeaves": "Saíram há pouco",
             "none": "Nenhum",
-            "leftDetail": "{{when}}, {{plays}} músicas",
+            "leftDetail": "{{when}}, músicas tocadas: {{plays}}",
             "lastPlayed": "última música {{when}}",
             "failingCommands": "Comandos falhando",
             "commandFailing_one": "{{count}} falha, {{rate}}",
             "commandFailing_other": "{{count}} falhas, {{rate}}",
             "playsSummary": "Músicas tocadas por intervalo do período, {{total}} no total.",
             "activeSummary": "Servidores ativos por intervalo do período, pico de {{max}}.",
-            "joinsSummary": "{{joins}} servidores adicionaram o Lucky e {{leaves}} removeram.",
+            "joinsSummary": "Servidores adicionados: {{joins}}; removidos: {{leaves}}.",
             "joined": "Adicionaram",
             "left": "Removeram"
         },

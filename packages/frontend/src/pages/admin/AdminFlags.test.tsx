@@ -9,8 +9,18 @@ import { useAuthStore } from '@/stores/authStore'
 
 vi.mock('@/hooks/useFeatures')
 vi.mock('@/components/Features/GlobalTogglesSection', () => ({
-    default: ({ writable }: { writable: boolean }) => (
-        <div data-testid='global-toggles' data-writable={String(writable)} />
+    default: ({
+        writable,
+        canEdit,
+    }: {
+        writable: boolean
+        canEdit?: boolean
+    }) => (
+        <div
+            data-testid='global-toggles'
+            data-writable={String(writable)}
+            data-can-edit={String(canEdit)}
+        />
     ),
 }))
 
@@ -100,6 +110,10 @@ describe('AdminFlagsPage', () => {
             'data-writable',
             'true',
         )
+        expect(screen.getByTestId('global-toggles')).toHaveAttribute(
+            'data-can-edit',
+            'true',
+        )
         expect(screen.queryByTestId('flags-readonly')).not.toBeInTheDocument()
     })
 
@@ -107,12 +121,18 @@ describe('AdminFlagsPage', () => {
         useAuthStore.setState({ adminRole: 'maintainer', isDeveloper: false })
         mockFeatures({ globalTogglesWritable: true })
         render(<AdminFlagsPage />, { wrapper: MemoryRouter })
+        // The provider is writable; only the viewer's role blocks edits, so
+        // the section must not call the toggles externally managed.
         expect(screen.getByTestId('global-toggles')).toHaveAttribute(
             'data-writable',
+            'true',
+        )
+        expect(screen.getByTestId('global-toggles')).toHaveAttribute(
+            'data-can-edit',
             'false',
         )
         expect(screen.getByTestId('flags-readonly')).toHaveTextContent(
-            'only the owner changes the switches',
+            'only developers change the switches',
         )
         useAuthStore.setState({ adminRole: null })
     })

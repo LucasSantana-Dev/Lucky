@@ -68,7 +68,8 @@ export default function AdminFlagsPage() {
                 <GlobalTogglesSection
                     toggles={globalToggles}
                     provider={globalToggleProvider}
-                    writable={globalTogglesWritable && canWrite}
+                    writable={globalTogglesWritable}
+                    canEdit={canWrite}
                     onToggle={handleGlobalToggle}
                 />
             )}

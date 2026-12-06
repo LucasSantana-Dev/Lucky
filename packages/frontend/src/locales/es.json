@@ -487,7 +487,7 @@
                 "maintainer": "Maintainer (solo lectura)",
                 "support": "Soporte (solo lectura)"
             },
-            "flagsReadOnly": "Solo lectura: solo el dueño cambia los interruptores."
+            "flagsReadOnly": "Solo lectura: solo los desarrolladores cambian los interruptores."
         },
         "nav": {
             "label": "Secciones de admin",
@@ -557,14 +557,14 @@
             "supportNew_other": "{{count}} reportes nuevos",
             "recentLeaves": "Se fueron hace poco",
             "none": "Ninguno",
-            "leftDetail": "{{when}}, {{plays}} canciones",
+            "leftDetail": "{{when}}, canciones reproducidas: {{plays}}",
             "lastPlayed": "última canción {{when}}",
             "failingCommands": "Comandos que fallan",
             "commandFailing_one": "{{count}} fallo, {{rate}}",
             "commandFailing_other": "{{count}} fallos, {{rate}}",
             "playsSummary": "Canciones puestas por intervalo del período, {{total}} en total.",
             "activeSummary": "Servidores activos por intervalo del período, pico de {{max}}.",
-            "joinsSummary": "{{joins}} servidores agregaron Lucky y {{leaves}} lo quitaron.",
+            "joinsSummary": "Servidores añadidos: {{joins}}; eliminados: {{leaves}}.",
             "joined": "Agregaron",
             "left": "Quitaron"
         },
