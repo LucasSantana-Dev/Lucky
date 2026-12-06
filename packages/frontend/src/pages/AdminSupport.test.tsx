@@ -140,7 +140,53 @@ describe('AdminSupportPage', () => {
         await screen.findByText('No reports')
         fireEvent.click(screen.getByRole('button', { name: 'Promoted' }))
         await waitFor(() =>
-            expect(listMock).toHaveBeenCalledWith({ status: 'promoted' }),
+            expect(listMock).toHaveBeenCalledWith({
+                status: 'promoted',
+                take: 100,
+            }),
         )
+    })
+
+    test('loads every page so the search reaches older reports', async () => {
+        const firstPage = Array.from({ length: 100 }, (_, i) => ({
+            ...row,
+            id: `rep_new_${i}`,
+            context: `recent ${i}`,
+        }))
+        listMock
+            .mockResolvedValueOnce(firstPage)
+            .mockResolvedValueOnce([
+                { ...row, id: 'rep_old', context: 'old lyrics bug' },
+            ])
+        renderPage()
+        fireEvent.change(await screen.findByRole('searchbox'), {
+            target: { value: 'lyrics' },
+        })
+        expect(await screen.findByText('old lyrics bug')).toBeInTheDocument()
+        expect(listMock).toHaveBeenLastCalledWith({
+            take: 100,
+            cursor: 'rep_new_99',
+        })
+    })
+
+    test('a search that hides the selected report hides its detail', async () => {
+        listMock.mockResolvedValue([
+            row,
+            { ...row, id: 'rep_2', context: 'queue stuck' },
+        ])
+        getMock.mockResolvedValue({
+            ...row,
+            hasImage: false,
+            rateLimitKey: null,
+        })
+        renderPage()
+        fireEvent.click(await screen.findByText('play crashed'))
+        await waitFor(() => expect(getMock).toHaveBeenCalledWith('rep_1'))
+        fireEvent.change(screen.getByRole('searchbox'), {
+            target: { value: 'queue' },
+        })
+        expect(
+            await screen.findByText('Select a report to view details.'),
+        ).toBeInTheDocument()
     })
 })

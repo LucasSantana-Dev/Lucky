@@ -12,6 +12,31 @@ import type { SupportReportListItem } from '@/services/supportApi'
 
 const STATUS_FILTERS = ['all', 'new', 'triaged', 'promoted', 'dismissed']
 
+/** The API pages by 100 at most; the search needs every report. */
+const REPORTS_PAGE = 100
+/** Stop after this many pages so a huge backlog cannot stall the page. */
+const MAX_REPORT_PAGES = 10
+
+/** Follows the cursor so the search covers more than the first page. */
+async function fetchAllReports(status?: string): Promise<{
+    reports: SupportReportListItem[]
+    complete: boolean
+}> {
+    const reports: SupportReportListItem[] = []
+    let cursor: string | undefined
+    for (let i = 0; i < MAX_REPORT_PAGES; i++) {
+        const page = await api.support.listAdmin({
+            ...(status ? { status } : {}),
+            take: REPORTS_PAGE,
+            ...(cursor ? { cursor } : {}),
+        })
+        reports.push(...page)
+        if (page.length < REPORTS_PAGE) return { reports, complete: true }
+        cursor = page[page.length - 1]?.id
+    }
+    return { reports, complete: false }
+}
+
 export default function AdminSupportPage() {
     const role = useAuthStore(selectAdminRole)
     if (!canViewAdminPage(role, 'support')) return <AdminSupportDenied />
@@ -33,25 +58,31 @@ function AdminSupportDenied() {
 function AdminSupportContent() {
     const { t } = useTranslation()
     const [status, setStatus] = useState('all')
-    const [selectedId, setSelectedId] = useState<string | null>(null)
+    const [pickedId, setSelectedId] = useState<string | null>(null)
     const [query, setQuery] = useState('')
 
     const list = useQuery({
         queryKey: ['admin-support', status],
-        queryFn: () =>
-            api.support.listAdmin(status === 'all' ? undefined : { status }),
+        queryFn: () => fetchAllReports(status === 'all' ? undefined : status),
     })
 
     const needle = query.trim().toLowerCase()
+    const loaded = list.data?.reports
     const reports = needle
-        ? (list.data ?? []).filter((r) =>
+        ? (loaded ?? []).filter((r) =>
               [r.context, r.correlationId, r.guildId, r.id, r.errorCategory]
                   .filter(Boolean)
                   .join(' ')
                   .toLowerCase()
                   .includes(needle),
           )
-        : list.data
+        : loaded
+    // A search or status change that hides the selected report also hides
+    // its detail, so the panel never describes a report not in the list.
+    const selectedId =
+        pickedId !== null && reports?.some((r) => r.id === pickedId)
+            ? pickedId
+            : null
 
     const detail = useQuery({
         queryKey: ['admin-support-detail', selectedId],
@@ -98,6 +129,14 @@ function AdminSupportContent() {
                     </button>
                 ))}
             </div>
+
+            {list.data && !list.data.complete && (
+                <p className='type-meta text-lucky-text-tertiary'>
+                    {t('admin.support.truncated', {
+                        count: list.data.reports.length,
+                    })}
+                </p>
+            )}
 
             {list.isError && (
                 <div
@@ -232,9 +271,9 @@ function reportSource(
 
 function SourceBadge({
     report,
-}: {
+}: Readonly<{
     report: Pick<SupportReportListItem, 'surface' | 'errorCategory'>
-}) {
+}>) {
     const { t } = useTranslation()
     return (
         <span className='inline-block px-2 py-0.5 rounded-sm type-meta uppercase font-semibold border border-lucky-border bg-lucky-bg-active text-lucky-text-secondary'>
@@ -243,7 +282,7 @@ function SourceBadge({
     )
 }
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({ status }: Readonly<{ status: string }>) {
     const { t } = useTranslation()
     const tone =
         status === 'new'
