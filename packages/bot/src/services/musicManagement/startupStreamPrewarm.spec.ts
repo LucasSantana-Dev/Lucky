@@ -85,6 +85,39 @@ describe('prewarmSnapshotStreams', () => {
         expect(prewarmTrackStream).toHaveBeenCalledWith('ok', track())
     })
 
+    it('skips a track the restore would drop because little of it is left', async () => {
+        listGuildIds.mockResolvedValue(['ending', 'ok'])
+        getSnapshot.mockImplementation(async (id: string) =>
+            id === 'ending'
+                ? snapshot(id, {
+                      currentTrack: track({
+                          positionMs: 178_000,
+                          durationMs: 180_000,
+                      }),
+                  })
+                : snapshot(id),
+        )
+
+        await expect(prewarmSnapshotStreams(NOW)).resolves.toBe(1)
+        expect(prewarmTrackStream).toHaveBeenCalledWith('ok', track())
+    })
+
+    it('fills the cap with the most recently saved sessions', async () => {
+        const ids = ['old1', 'old2', 'new1', 'new2', 'new3']
+        listGuildIds.mockResolvedValue(ids)
+        getSnapshot.mockImplementation(async (id: string) =>
+            snapshot(id, {
+                savedAt: id.startsWith('new') ? NOW - 1_000 : NOW - 600_000,
+            }),
+        )
+
+        await prewarmSnapshotStreams(NOW)
+
+        expect(
+            prewarmTrackStream.mock.calls.map((call) => call[0]).sort(),
+        ).toEqual(['new1', 'new2', 'new3'])
+    })
+
     it('does not count a track it could not start a stream for', async () => {
         listGuildIds.mockResolvedValue(['g1'])
         getSnapshot.mockResolvedValue(snapshot('g1'))

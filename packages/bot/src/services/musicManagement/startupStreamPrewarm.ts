@@ -1,7 +1,11 @@
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { infoLog, warnLog } from '@lucky/shared/utils'
 import { prewarmTrackStream } from '../../handlers/player/nextTrackPrewarm'
-import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
+import {
+    musicSessionSnapshotService,
+    type SnapshotTrack,
+} from '../musicRecommendation/sessionSnapshots'
+import { planCurrentTrack } from '../musicRecommendation/currentTrackPlan'
 
 /**
  * Starts the yt-dlp of each saved session's current track at boot, before
@@ -27,13 +31,27 @@ export async function prewarmSnapshotStreams(
     let started = 0
     try {
         const guildIds = await musicSessionSnapshotService.listGuildIds()
+        const candidates: Array<{
+            guildId: string
+            savedAt: number
+            track: SnapshotTrack
+        }> = []
         for (const guildId of guildIds) {
-            if (started >= STARTUP_PREWARM_MAX_SESSIONS) break
             const snapshot =
                 await musicSessionSnapshotService.getSnapshot(guildId)
             const track = snapshot?.currentTrack
             if (!snapshot || !track || track.paused) continue
             if (now - snapshot.savedAt > STARTUP_PREWARM_MAX_AGE_MS) continue
+            // Same rule the restore applies: a track that is almost over,
+            // or would already have ended, does not come back.
+            if (!planCurrentTrack(track, snapshot.savedAt, now).restore)
+                continue
+            candidates.push({ guildId, savedAt: snapshot.savedAt, track })
+        }
+        // The most recent saves first: those are the sessions a deploy held.
+        candidates.sort((a, b) => b.savedAt - a.savedAt)
+        for (const { guildId, track } of candidates) {
+            if (started >= STARTUP_PREWARM_MAX_SESSIONS) break
             if (await prewarmTrackStream(guildId, track)) started++
         }
     } catch (error) {
