@@ -34,7 +34,7 @@ flowchart LR
         BOT --> RN[render :8080]
         BE --> RN
         BOT --> POT[bgutil-pot :4416]
-        WH -- docker.sock --> host
+        WH -- "docker.sock: recreates containers" --> DE[Docker engine]
     end
     BOT <-- "music:* pub/sub" --> RD
 ```
