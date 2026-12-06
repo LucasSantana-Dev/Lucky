@@ -162,6 +162,12 @@ describe('buildIdeaVoteRow with the suggest button', () => {
             row!.toJSON().components as Array<{ custom_id: string }>
         ).map((c) => c.custom_id)
         expect(ids).toEqual([`${IDEA_VOTE_BUTTON_PREFIX}1`, 'idea_form'])
+        expect(row!.toJSON().components.at(-1)).toEqual(
+            expect.objectContaining({
+                custom_id: 'idea_form',
+                label: 'Suggest',
+            }),
+        )
     })
 
     it('stays hidden when there is no idea to vote on', () => {

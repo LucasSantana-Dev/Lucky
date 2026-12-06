@@ -816,7 +816,8 @@
             "posted": "Tu idea ya está publicada: {{url}}. Tu voto ya cuenta, y otros servidores pueden votarla en el resumen semanal.",
             "cooldown": "Acabas de enviar una idea. Puedes enviar otra en {{minutes}} min.",
             "unavailable": "Las ideas están cerradas ahora. Inténtalo más tarde.",
-            "failed": "No pudimos publicar tu idea ahora. Inténtalo de nuevo en un momento."
+            "failed": "No pudimos publicar tu idea ahora. Inténtalo de nuevo en un momento.",
+            "empty": "Tu idea llegó en blanco. Escribe un título y qué mejoraría, y vuelve a intentarlo."
         }
     }
 }

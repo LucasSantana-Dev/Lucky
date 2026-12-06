@@ -817,7 +817,8 @@
             "posted": "Your idea is up: {{url}}. Your vote is already counted, and other servers can vote on it in the weekly recap.",
             "cooldown": "You just sent an idea. You can send another in {{minutes}} min.",
             "unavailable": "Ideas are closed right now. Try again later.",
-            "failed": "Couldn't post your idea right now. Try again in a moment."
+            "failed": "Couldn't post your idea right now. Try again in a moment.",
+            "empty": "Your idea came in blank. Write a title and what it would make better, then try again."
         }
     }
 }

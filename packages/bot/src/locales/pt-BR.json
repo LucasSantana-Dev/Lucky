@@ -816,7 +816,8 @@
             "posted": "Sua ideia está no ar: {{url}}. Seu voto já foi contado, e outros servidores podem votar nela no recap semanal.",
             "cooldown": "Você acabou de enviar uma ideia. Dá pra enviar outra em {{minutes}} min.",
             "unavailable": "As ideias estão fechadas agora. Tente de novo mais tarde.",
-            "failed": "Não deu pra publicar sua ideia agora. Tente de novo daqui a pouco."
+            "failed": "Não deu pra publicar sua ideia agora. Tente de novo daqui a pouco.",
+            "empty": "Sua ideia chegou em branco. Escreva um título e o que ela melhoraria, e tente de novo."
         }
     }
 }

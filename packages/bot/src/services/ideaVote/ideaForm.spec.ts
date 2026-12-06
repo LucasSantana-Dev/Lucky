@@ -75,7 +75,14 @@ function makeForum(options: { active?: unknown[]; archived?: unknown[] } = {}) {
     return {
         id: 'forum-1',
         guildId: 'support-guild',
-        guild: { name: 'Lucky' },
+        guild: { name: 'Lucky', roles: { everyone: { id: 'everyone' } } },
+        permissionOverwrites: {
+            cache: new Map<string, { deny: { has: (p: bigint) => boolean } }>(),
+            edit: jest.fn(
+                async (_id: string, _perms: object, _opts?: object) =>
+                    undefined,
+            ),
+        },
         availableTags: TAGS,
         flags: { has: () => false },
         created,
@@ -183,6 +190,26 @@ describe('ensureIdeaPanel', () => {
         expect(forum.created.setLocked).toHaveBeenCalledWith(true)
     })
 
+    it('limits new posts to the form, keeping Lucky allowed first', async () => {
+        const forum = makeForum()
+        await ensureIdeaPanel(client(forum))
+        const calls = forum.permissionOverwrites.edit.mock.calls
+        expect(calls.map((c) => c[0])).toEqual(['bot-1', 'everyone'])
+        expect(calls[0][1]).toEqual(
+            expect.objectContaining({ SendMessages: true }),
+        )
+        expect(calls[1][1]).toEqual({ SendMessages: false })
+    })
+
+    it('leaves posting alone when @everyone is already denied', async () => {
+        const forum = makeForum()
+        forum.permissionOverwrites.cache.set('everyone', {
+            deny: { has: () => true },
+        })
+        await ensureIdeaPanel(client(forum))
+        expect(forum.permissionOverwrites.edit).not.toHaveBeenCalled()
+    })
+
     it('does nothing when the panel is already there', async () => {
         const panel = {
             parentId: 'forum-1',
@@ -197,6 +224,26 @@ describe('ensureIdeaPanel', () => {
         const forum = makeForum({ active: [panel] })
         await ensureIdeaPanel(client(forum))
         expect(forum.threads.create).not.toHaveBeenCalled()
+    })
+
+    it('finds an archived panel and pins it again when the pin was lost', async () => {
+        const panel = {
+            parentId: 'forum-1',
+            ownerId: 'bot-1',
+            locked: true,
+            flags: { has: () => false },
+            pin: jest.fn(async () => undefined),
+            fetchStarterMessage: async () => ({
+                components: [
+                    { components: [{ customId: IDEA_FORM_BUTTON_ID }] },
+                ],
+            }),
+        }
+        readArchived.mockResolvedValue([panel])
+        const forum = makeForum()
+        await ensureIdeaPanel(client(forum))
+        expect(forum.threads.create).not.toHaveBeenCalled()
+        expect(panel.pin).toHaveBeenCalledTimes(1)
     })
 
     it('ignores open idea posts made by the bot', async () => {
@@ -219,6 +266,7 @@ describe('handleIdeaFormButton', () => {
         how?: string
         guildId?: string
         guildName?: string
+        title?: string
     }) {
         const submit = {
             id: 'submit-1',
@@ -235,7 +283,7 @@ describe('handleIdeaFormButton', () => {
             fields: {
                 getTextInputValue: (id: string) =>
                     ({
-                        idea_form_title: ' Sleep timer ',
+                        idea_form_title: submitValues.title ?? ' Sleep timer ',
                         idea_form_problem: 'Music keeps going all night',
                         idea_form_how: submitValues.how ?? '',
                     })[id] ?? '',
@@ -302,18 +350,56 @@ describe('handleIdeaFormButton', () => {
         const first = interaction({})
         await handleIdeaFormButton(
             first.i as unknown as ButtonInteraction,
-            1_000,
+            () => 1_000,
         )
         const second = interaction({})
         await handleIdeaFormButton(
             second.i as unknown as ButtonInteraction,
-            1_000 + IDEA_COOLDOWN_MS - 1,
+            () => 1_000 + IDEA_COOLDOWN_MS - 1,
         )
         expect(second.i.showModal).not.toHaveBeenCalled()
         expect(
             (second.i.reply.mock.calls[0][0] as { content: string }).content,
         ).toContain('ideas.form.cooldown')
         expect(forum.threads.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('refuses a blank idea without posting', async () => {
+        const forum = makeForum()
+        resolveIdeasForum.mockReturnValue(forum)
+        const { i, submit } = interaction({ title: '     ' })
+        await handleIdeaFormButton(i as unknown as ButtonInteraction)
+        expect(submit.editReply).toHaveBeenCalledWith('ideas.form.empty')
+        expect(forum.threads.create).not.toHaveBeenCalled()
+    })
+
+    it('checks the cooldown again on submit, so two open forms post once', async () => {
+        const forum = makeForum()
+        resolveIdeasForum.mockReturnValue(forum)
+        const first = interaction({})
+        const second = interaction({})
+        // Both forms are opened before either is sent.
+        let releaseFirst: () => void = () => undefined
+        const firstSubmit = first.i.awaitModalSubmit.getMockImplementation()!
+        first.i.awaitModalSubmit.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    releaseFirst = () => resolve(firstSubmit() as never)
+                }) as never,
+        )
+        const running = handleIdeaFormButton(
+            first.i as unknown as ButtonInteraction,
+            () => 1_000,
+        )
+        await handleIdeaFormButton(
+            second.i as unknown as ButtonInteraction,
+            () => 1_000,
+        )
+        releaseFirst()
+        await running
+        expect(forum.threads.create).toHaveBeenCalledTimes(1)
+        expect(first.i.showModal).toHaveBeenCalled()
+        expect(second.i.showModal).toHaveBeenCalled()
     })
 
     it('tells the person when the forum cannot be reached', async () => {
@@ -331,12 +417,15 @@ describe('handleIdeaFormButton', () => {
         forum.threads.create.mockRejectedValueOnce(new Error('missing access'))
         resolveIdeasForum.mockReturnValue(forum)
         const { i, submit } = interaction({})
-        await handleIdeaFormButton(i as unknown as ButtonInteraction, 5)
+        await handleIdeaFormButton(i as unknown as ButtonInteraction, () => 5)
         expect(submit.editReply).toHaveBeenCalledWith('ideas.form.failed')
         expect(recordIdeaVote).not.toHaveBeenCalled()
 
         const retry = interaction({})
-        await handleIdeaFormButton(retry.i as unknown as ButtonInteraction, 6)
+        await handleIdeaFormButton(
+            retry.i as unknown as ButtonInteraction,
+            () => 6,
+        )
         expect(retry.i.showModal).toHaveBeenCalled()
     })
 })

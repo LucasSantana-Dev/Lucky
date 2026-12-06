@@ -7,6 +7,7 @@ import {
     LabelBuilder,
     MessageFlags,
     ModalBuilder,
+    PermissionFlagsBits,
     StringSelectMenuBuilder,
     TextInputBuilder,
     TextInputStyle,
@@ -60,10 +61,29 @@ const BRAND_COLOR = 0x8b5cf6
 const CONTEXT_MAX_LENGTH = 4000
 
 const lastIdeaAt = new Map<string, number>()
+/** People whose idea is being posted right now. Checked and set with no
+ * await in between, so two forms sent at once post one idea. */
+const posting = new Set<string>()
+
+/** Milliseconds left before this person can post again; 0 when free. */
+function cooldownLeft(userId: string, now: number): number {
+    const last = lastIdeaAt.get(userId)
+    return last === undefined ? 0 : Math.max(0, IDEA_COOLDOWN_MS - (now - last))
+}
+
+/** Records a posted idea and drops cooldowns that already ran out, so the
+ * map only holds people inside the window. */
+function markIdeaPosted(userId: string, at: number): void {
+    for (const [id, when] of lastIdeaAt) {
+        if (at - when >= IDEA_COOLDOWN_MS) lastIdeaAt.delete(id)
+    }
+    lastIdeaAt.set(userId, at)
+}
 
 /** Test helper: forget the cooldowns. */
 export function resetIdeaCooldowns(): void {
     lastIdeaAt.clear()
+    posting.clear()
 }
 
 let service: SupportReportService | null = null
@@ -262,6 +282,47 @@ async function hasPanelButton(thread: ThreadChannel): Promise<boolean> {
     )
 }
 
+/**
+ * Once the panel is up, new posts go through the form only: @everyone loses
+ * "Create Posts" (SendMessages on a forum), replies inside posts stay open.
+ * Lucky gets its own allow first, so it can still post ideas. Runs once:
+ * an @everyone overwrite that already denies posting is left alone.
+ */
+export async function restrictIdeaPosting(
+    forum: ForumChannel,
+    botId: string,
+): Promise<void> {
+    const everyoneId = forum.guild.roles.everyone.id
+    const current = forum.permissionOverwrites.cache.get(everyoneId)
+    if (current?.deny.has(PermissionFlagsBits.SendMessages)) return
+    try {
+        await forum.permissionOverwrites.edit(
+            botId,
+            {
+                SendMessages: true,
+                SendMessagesInThreads: true,
+                ManageThreads: true,
+            },
+            { reason: 'Ideas go through the Suggest an idea form' },
+        )
+        await forum.permissionOverwrites.edit(
+            everyoneId,
+            { SendMessages: false },
+            { reason: 'Ideas go through the Suggest an idea form' },
+        )
+        infoLog({
+            message: 'idea form: forum posting limited to the form',
+            data: { forumId: forum.id },
+        })
+    } catch (error) {
+        warnLog({
+            message: 'idea form: could not limit forum posting',
+            data: { forumId: forum.id },
+            error,
+        })
+    }
+}
+
 /** On boot, opens the pinned "Suggest an idea" post at the top of the ideas
  * forum unless it is already there. Best-effort: a failure only logs. */
 export async function ensureIdeaPanel(client: Client): Promise<void> {
@@ -281,7 +342,13 @@ export async function ensureIdeaPanel(client: Client): Promise<void> {
             (th) => th.parentId === forum.id && isPanelCandidate(th, botId),
         )
         for (const thread of candidates) {
-            if (await hasPanelButton(thread)) return
+            if (!(await hasPanelButton(thread))) continue
+            // A pin that failed on an earlier boot gets another try.
+            if (!thread.flags?.has(ChannelFlags.Pinned)) {
+                await thread.pin().catch(() => undefined)
+            }
+            await restrictIdeaPosting(forum, botId)
+            return
         }
 
         const t = await translatorForInteraction({
@@ -316,6 +383,7 @@ export async function ensureIdeaPanel(client: Client): Promise<void> {
             message: 'idea form: panel posted',
             data: { threadId: thread.id },
         })
+        await restrictIdeaPosting(forum, botId)
     } catch (error) {
         errorLog({ message: 'idea form: panel failed', error })
     }
@@ -385,7 +453,7 @@ async function postIdea(
  * author's credit, counts the author's vote and mirrors it to the inbox. */
 export async function handleIdeaFormButton(
     interaction: ButtonInteraction,
-    now = Date.now(),
+    clock: () => number = Date.now,
 ): Promise<void> {
     const t = await translatorForInteraction(interaction)
     const forum = resolveIdeasForum(interaction.client)
@@ -396,11 +464,13 @@ export async function handleIdeaFormButton(
         })
         return
     }
-    const last = lastIdeaAt.get(interaction.user.id)
-    if (last && now - last < IDEA_COOLDOWN_MS) {
-        const minutes = Math.ceil((IDEA_COOLDOWN_MS - (now - last)) / 60_000)
+    const userId = interaction.user.id
+    const wait = cooldownLeft(userId, clock())
+    if (wait > 0) {
         await interaction.reply({
-            content: t('ideas.form.cooldown', { minutes }),
+            content: t('ideas.form.cooldown', {
+                minutes: Math.ceil(wait / 60_000),
+            }),
             flags: MessageFlags.Ephemeral,
         })
         return
@@ -420,6 +490,37 @@ export async function handleIdeaFormButton(
 
     await submit.deferReply({ flags: MessageFlags.Ephemeral })
     const idea = readSubmission(submit, tags, forum.guildId)
+    // Discord's minimum length counts spaces; a blank idea is refused here.
+    if (!idea.title || !idea.problem) {
+        await submit.editReply(t('ideas.form.empty'))
+        return
+    }
+    // Checked again on submit: a second form opened meanwhile, or one left
+    // open past the window, must not post a second idea.
+    const waitNow = cooldownLeft(userId, clock())
+    if (waitNow > 0 || posting.has(userId)) {
+        await submit.editReply(
+            t('ideas.form.cooldown', {
+                minutes: Math.max(1, Math.ceil(waitNow / 60_000)),
+            }),
+        )
+        return
+    }
+    posting.add(userId)
+    try {
+        await publishIdea(submit, forum, idea, t, clock)
+    } finally {
+        posting.delete(userId)
+    }
+}
+
+async function publishIdea(
+    submit: ModalSubmitInteraction,
+    forum: ForumChannel,
+    idea: IdeaSubmission,
+    t: TFunction,
+    clock: () => number,
+): Promise<void> {
     let thread: ThreadChannel
     try {
         thread = await postIdea(forum, idea)
@@ -428,7 +529,7 @@ export async function handleIdeaFormButton(
         await submit.editReply(t('ideas.form.failed'))
         return
     }
-    lastIdeaAt.set(interaction.user.id, now)
+    markIdeaPosted(submit.user.id, clock())
     infoLog({
         message: 'idea form: idea posted',
         data: {
