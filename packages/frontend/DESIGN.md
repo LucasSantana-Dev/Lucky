@@ -1,7 +1,7 @@
 # DESIGN.md
 
 Decisions log for the dashboard shell + Music page pass. Tokens, type scale, and
-component rules live in `branding/DESIGN_SYSTEM.md`; this file records what was
+component rules live in the root [`DESIGN.md`](../../DESIGN.md); this file records what was
 done in this pass and why, not the tokens themselves.
 
 ## Scope
@@ -12,7 +12,7 @@ done in this pass and why, not the tokens themselves.
 
 ## Mode: redesign-preserve
 
-This is a **preserve** redesign, not a rebuild: `DESIGN_SYSTEM.md` and
+This is a **preserve** redesign, not a rebuild: the design system and
 `index.css` already own the tokens (OKLCH-equivalent HSL/hex bridge, Sora/
 Manrope/JetBrains Mono, pink accent with blurple focus rings, flat panels, fade-only
 motion). Nothing here invents a new palette, adds a font, or adds a

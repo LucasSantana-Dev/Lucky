@@ -185,5 +185,5 @@ developer (user ids in `DEVELOPER_USER_IDS`), and maintainer and support
 - State: zustand stores for auth, guild and feature flags; server data via
   react-query hooks over `services/*Api.ts` and the axios client
   `services/api.ts` (`withCredentials`).
-- More: [FRONTEND.md](../FRONTEND.md), [WEBAPP_SETUP.md](../WEBAPP_SETUP.md),
-  [DISCORD_OAUTH2_SETUP.md](../DISCORD_OAUTH2_SETUP.md).
+- More: [web-panel-setup.md](../guides/web-panel-setup.md),
+  [discord-oauth.md](../guides/discord-oauth.md).

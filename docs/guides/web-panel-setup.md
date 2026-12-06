@@ -234,7 +234,7 @@ For production, ensure:
 - `SESSION_TOKEN_KEY` is set (`openssl rand -base64 32`); the backend will not start without it
 - `NODE_ENV=production` for secure cookies
 
-To expose the web app at a custom domain over HTTPS without opening ports, use [Cloudflare Tunnel](CLOUDFLARE_TUNNEL_SETUP.md) (domain, DNS, and tunnel setup).
+To expose the web app at a custom domain over HTTPS without opening ports, use [Cloudflare Tunnel](cloudflare-tunnel.md) (domain, DNS, and tunnel setup).
 
 ## Docker Setup
 

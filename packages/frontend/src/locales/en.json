@@ -218,13 +218,13 @@
     "landing": {
         "meta": {
             "title": "Lucky: free Discord music bot with autoplay and weekly recap",
-            "description": "Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free, no paywall."
+            "description": "Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free to use."
         },
         "hero": {
-            "eyebrow": "Free music bot · no paywall",
+            "eyebrow": "Free Discord music bot",
             "headlineLine1": "Learns your server's taste.",
             "headlineLine2": "Keeps the call playing.",
-            "subtitle": "No DJ needed. Search by name or paste a Spotify link and autoplay picks up from there. Free, no paywall.",
+            "subtitle": "No DJ needed. Search by name or paste a Spotify link and autoplay picks up from there. Free to use.",
             "ctaPrimary": "Add to Discord",
             "ctaDashboard": "Open the dashboard",
             "dashboardHint": "Already have Lucky in your server? Sign in with Discord to control the music, link Last.fm and see your week from the browser."
@@ -286,7 +286,7 @@
         },
         "features": {
             "heading": "Everything a music bot should do, free",
-            "subheading": "What other bots put behind a subscription is free here. No premium tier hiding the good parts.",
+            "subheading": "Autoplay, effects, lyrics, 24/7 and a weekly recap, all free to use.",
             "items": {
                 "music": {
                     "title": "Music with smart autoplay",
@@ -297,7 +297,7 @@
                     "description": "Once a week, Lucky posts a digest of what the server listened to: top tracks, total plays, and listening time."
                 },
                 "free": {
-                    "title": "Effects, lyrics and 24/7, no subscription",
+                    "title": "Effects, lyrics and 24/7 included",
                     "description": "Bass boost, nightcore and other effects, lyrics for the current song, unlimited autoplay and a 24/7 mode that stays in the call."
                 },
                 "languages": {

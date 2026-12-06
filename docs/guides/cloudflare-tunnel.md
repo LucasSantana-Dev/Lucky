@@ -146,7 +146,7 @@ Discord OAuth2 redirect URI must match exactly:
    `https://app.yourdomain.com/api/auth/callback`
 2. Use the same value for `WEBAPP_REDIRECT_URI`.
 
-See [WEBAPP_SETUP.md](WEBAPP_SETUP.md) and [DISCORD_OAUTH2_SETUP.md](DISCORD_OAUTH2_SETUP.md) for full OAuth and session configuration.
+See [web-panel-setup.md](web-panel-setup.md) and [discord-oauth.md](discord-oauth.md) for full OAuth and session configuration.
 
 ## 6. Quick tunnel (development only)
 

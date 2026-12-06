@@ -218,13 +218,13 @@
     "landing": {
         "meta": {
             "title": "Lucky: bot de música grátis do Discord com autoplay e resumo semanal",
-            "description": "Lucky aprende o gosto musical do seu servidor e mantém a call tocando, sem precisar de DJ. Grátis, sem paywall."
+            "description": "Lucky aprende o gosto musical do seu servidor e mantém a call tocando, sem precisar de DJ. Grátis para usar."
         },
         "hero": {
-            "eyebrow": "Bot de música grátis · sem paywall",
+            "eyebrow": "Bot de música grátis para o Discord",
             "headlineLine1": "Aprende o gosto do seu servidor.",
             "headlineLine2": "Mantém a call tocando.",
-            "subtitle": "Sem precisar de DJ. Busque pelo nome ou cole um link do Spotify, e o autoplay continua a partir daí. Grátis, sem paywall.",
+            "subtitle": "Sem precisar de DJ. Busque pelo nome ou cole um link do Spotify, e o autoplay continua a partir daí. Grátis para usar.",
             "ctaPrimary": "Adicionar ao Discord",
             "ctaDashboard": "Abrir o painel",
             "dashboardHint": "Já tem o Lucky no servidor? Entre com o Discord para controlar a música, vincular o Last.fm e ver a sua semana pelo navegador."
@@ -286,7 +286,7 @@
         },
         "features": {
             "heading": "Tudo que um bot de música faz, de graça",
-            "subheading": "O que outros bots cobram em assinatura aqui é grátis. Sem tier premium escondendo o que importa.",
+            "subheading": "Autoplay, efeitos, letras, 24/7 e resumo semanal, tudo grátis para usar.",
             "items": {
                 "music": {
                     "title": "Música com autoplay inteligente",
@@ -297,7 +297,7 @@
                     "description": "Uma vez por semana, o Lucky posta um resumo do que o servidor ouviu: top músicas, total de plays e tempo de escuta."
                 },
                 "free": {
-                    "title": "Efeitos, letras e 24/7 sem assinatura",
+                    "title": "Efeitos, letras e 24/7 incluídos",
                     "description": "Bass boost, nightcore e outros efeitos, letra da música atual, autoplay sem limite e modo 24/7 que fica na call."
                 },
                 "languages": {

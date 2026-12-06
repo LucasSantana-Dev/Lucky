@@ -7,7 +7,7 @@ is not merged yet as **PLANNED**.
 
 **Status:** all pages describe `main` at `e0a415a` (2026-12-06). Package
 layout, conventions and command loading stay in
-[ARCHITECTURE.md](../ARCHITECTURE.md); vocabulary (Guild, Member, Session,
+[overview.md](overview.md); vocabulary (Guild, Member, Session,
 Recap) in [CONTEXT.md](../../CONTEXT.md); decisions in
 [decisions/](../../decisions/).
 

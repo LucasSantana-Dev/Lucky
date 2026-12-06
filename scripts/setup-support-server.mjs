@@ -186,7 +186,7 @@ const PINS = {
     '📌-start-here': {
         title: 'Welcome to Lucky',
         description: [
-            '**Lucky** is an open-source Discord music bot with genre-aware autoplay, moderation, and a web dashboard. Self-hostable, free, no paywall.',
+            '**Lucky** is an open-source Discord music bot with genre-aware autoplay, moderation, and a web dashboard. Self-hostable and free to use.',
             '',
             `**Add Lucky to your server** · ${SITE}/invite`,
             `**Dashboard** · ${SITE}`,
@@ -396,18 +396,38 @@ async function main() {
         }
         const pinned = await api('GET', `/channels/${channel.id}/pins`)
         const items = Array.isArray(pinned) ? pinned : (pinned?.items ?? [])
-        const already = items.some((m) =>
-            (m.message ?? m).embeds?.some((e) => e.title === embed.title),
-        )
-        if (already) {
-            console.log(`    = ${channelName} already pinned, skipping`)
-            continue
-        }
-
         const description = embed.description.replace(
             '<#HELP>',
             helpChannel ? `<#${helpChannel.id}>` : '#help',
         )
+        const already = items
+            .map((m) => m.message ?? m)
+            .find(
+                (m) =>
+                    m.author?.id === me.id &&
+                    m.embeds?.some((e) => e.title === embed.title),
+            )
+        if (already) {
+            // Copy changes reach the live pin: edit it in place when the text
+            // drifted, so a re-run does not leave old wording pinned.
+            const current = already.embeds.find((e) => e.title === embed.title)
+            if (current.description === description) {
+                console.log(`    = ${channelName} already pinned, skipping`)
+                continue
+            }
+            await api(
+                'PATCH',
+                `/channels/${channel.id}/messages/${already.id}`,
+                {
+                    embeds: already.embeds.map((e) =>
+                        e === current ? { ...e, description } : e,
+                    ),
+                },
+            )
+            console.log(`    ~ ${channelName} pinned text updated`)
+            continue
+        }
+
         const msg = await api('POST', `/channels/${channel.id}/messages`, {
             embeds: [
                 {

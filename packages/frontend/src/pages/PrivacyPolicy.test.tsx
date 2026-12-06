@@ -123,7 +123,7 @@ describe('PrivacyPolicy', () => {
             screen.getByRole('link', { name: /data deletion guide/i }),
         ).toHaveAttribute(
             'href',
-            'https://github.com/LucasSantana-Dev/Lucky/blob/main/docs/DATA_RETENTION.md',
+            'https://github.com/LucasSantana-Dev/Lucky/blob/main/docs/product/data-retention.md',
         )
         expect(
             screen.getByRole('link', { name: /Lucky support server/i }),

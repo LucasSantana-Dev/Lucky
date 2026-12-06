@@ -7,13 +7,13 @@
 
 <p align="center">
   <b>Free Discord music bot. Play from a song name or a Spotify link, let autoplay keep the call going, and get a recap of what your server listened to every Sunday.</b><br>
-  <strong>Audio effects, uninterrupted autoplay, 24/7 mode and lyrics included · English, Português and Español · No paywall, no premium tier</strong>
+  <strong>Audio effects, uninterrupted autoplay, 24/7 mode and lyrics included · English, Português and Español · Free to use</strong>
 </p>
 
 <p align="center">
   <a href="https://lucky.lucassantana.tech/invite?utm_source=github&utm_medium=readme&utm_campaign=readme-badge"><strong>→ Invite Lucky to Your Server</strong></a> · 
   <a href="https://lucky.lucassantana.tech"><strong>Dashboard</strong></a> · 
-  <a href="./docs/ARCHITECTURE.md"><strong>Architecture</strong></a> · 
+  <a href="./docs/architecture/overview.md"><strong>Architecture</strong></a> · 
   <a href="./CHANGELOG.md"><strong>Changelog</strong></a>
 </p>
 
@@ -31,7 +31,7 @@
 
 ## What is Lucky?
 
-Lucky is a **free Discord music bot** that keeps the call going and remembers what your server plays. It posts a Sunday recap of the week's most-played tracks in the text channel of the server's first play (an admin can turn it off; weeks with fewer than five plays are skipped). Search by name or paste a Spotify link; smart autoplay keeps the queue running from your listening history. Add it in one click. Every feature is included, with no paywall and no premium tier.
+Lucky is a **free Discord music bot** that keeps the call going and remembers what your server plays. It posts a Sunday recap of the week's most-played tracks in the text channel of the server's first play (an admin can turn it off; weeks with fewer than five plays are skipped). Search by name or paste a Spotify link; smart autoplay keeps the queue running from your listening history. Add it in one click. Every feature listed here is free to use.
 
 The code is open source (ISC): a TypeScript monorepo with a React 19 dashboard.
 
@@ -293,20 +293,22 @@ Follow [conventional commits](https://www.conventionalcommits.org/):
 
 ## Documentation
 
+Start at the **[documentation index](docs/README.md)**: every guide, runbook and architecture page is listed there.
+
 ### Core Docs
-- **[Architecture](docs/ARCHITECTURE.md)**: System design, data flow, API structure
-- **[CI/CD Pipeline](docs/CI_CD.md)**: GitHub Actions, testing, deployment
-- **[Testing Strategy](docs/TESTING.md)**: Unit, integration, e2e test patterns
-- **[Docker Setup](docs/DOCKER.md)**: Containerization, compose configuration
+- **[Architecture](docs/architecture/overview.md)**: System design, data flow, API structure
+- **[CI/CD Pipeline](docs/operations/ci-cd.md)**: GitHub Actions, testing, deployment
+- **[Testing Strategy](docs/guides/testing.md)**: Unit, integration, e2e test patterns
+- **[Docker Setup](docs/guides/docker.md)**: Containerization, compose configuration
 
 ### Deployment & Operations
-- **[Cloudflare Tunnel Setup](docs/CLOUDFLARE_TUNNEL_SETUP.md)**: Expose without port forwarding
-- **[Release Cadence](docs/RELEASE_CADENCE.md)**: Version strategy and process
+- **[Cloudflare Tunnel Setup](docs/guides/cloudflare-tunnel.md)**: Expose without port forwarding
+- **[Release Cadence](docs/operations/release-cadence.md)**: Version strategy and process
 - **[Environment Variables](.env.example)**: Full configuration reference
 
 ### Integrations
-- **[Twitch Integration](docs/TWITCH_SETUP.md)**: Stream notification setup
-- **[Last.fm Integration](docs/LASTFM_SETUP.md)**: Scrobbling configuration
+- **[Twitch Integration](docs/guides/twitch.md)**: Stream notification setup
+- **[Last.fm Integration](docs/guides/lastfm.md)**: Scrobbling configuration
 
 ### Architecture Decisions
 Every non-trivial technical choice is captured as an **Architecture Decision Record** in [`decisions/`](decisions/). 20+ ADRs cover:
@@ -360,7 +362,7 @@ Multiple admin IDs can be comma-separated: `DEVELOPER_USER_IDS=id1,id2,id3`
 
 CI runs the same gate on your PR, so a red check tells you what to fix. cubic reviews every PR, SonarCloud checks PRs that change code, and a maintainer can request a Claude review with `/claude-review`; treat their comments as suggestions to weigh.
 
-**What to expect.** This is maintained alongside a full-time job, so review latency varies. Every PR gets read and gets a real answer; if something cannot be merged you will get the reasoning. See [CONTRIBUTING.md](./CONTRIBUTING.md) for the repo-specific details that are easy to miss.
+**What to expect.** This is maintained alongside a full-time job, so review latency varies. Every PR gets read and gets a real answer; if something cannot be merged you will get the reasoning. See [CONTRIBUTING.md](CONTRIBUTING.md) for the repo-specific details that are easy to miss.
 
 ---
 
