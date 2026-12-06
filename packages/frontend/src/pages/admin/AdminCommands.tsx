@@ -45,6 +45,9 @@ function CommandsContent({ data }: Readonly<{ data: AdminCommandsResponse }>) {
                 header: t('admin.glossary.metrics.errorClass.label'),
                 hint: 'errorClass',
                 accessor: (r) => r.errorClass,
+                priority: 1,
+                width: 240,
+                truncate: true,
                 className: 'font-mono text-xs text-lucky-text-primary',
             },
             {
@@ -79,6 +82,7 @@ function CommandsContent({ data }: Readonly<{ data: AdminCommandsResponse }>) {
                 searchPlaceholder={t('admin.commands.search')}
                 emptyText={t('admin.commands.empty')}
                 csvFilename={`lucky-commands-${data.period}.csv`}
+                tableId='admin-commands'
                 state={state}
                 onStateChange={(next) =>
                     update({
@@ -114,6 +118,7 @@ function CommandsContent({ data }: Readonly<{ data: AdminCommandsResponse }>) {
                     rows={data.errorClasses}
                     columns={errorColumns}
                     getRowId={(r) => `${r.errorClass}-${r.command}`}
+                    tableId='admin-command-errors'
                     defaultSort={{ id: 'count', dir: 'desc' }}
                     emptyText={t('admin.commands.noErrorClasses')}
                 />

@@ -27,6 +27,9 @@ function AcquisitionContent({ data }: Readonly<{ data: AdminAcquisition }>) {
                 header: t('admin.glossary.metrics.source.label'),
                 hint: 'source',
                 accessor: (r) => r.source,
+                priority: 1,
+                width: 180,
+                truncate: true,
                 className: 'font-mono text-xs text-lucky-text-primary',
             },
             {
@@ -100,6 +103,7 @@ function AcquisitionContent({ data }: Readonly<{ data: AdminAcquisition }>) {
                     defaultSort={{ id: 'joins', dir: 'desc' }}
                     emptyText={t('admin.acquisition.noSources')}
                     csvFilename={`lucky-sources-${data.period}.csv`}
+                    tableId='admin-sources'
                 />
             </AdminPanel>
             <div className='grid gap-4 lg:grid-cols-2'>

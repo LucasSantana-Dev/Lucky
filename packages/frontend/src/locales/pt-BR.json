@@ -504,7 +504,9 @@
             "acquisition": "Aquisição",
             "support": "Suporte",
             "flags": "Flags",
-            "system": "Sistema"
+            "system": "Sistema",
+            "backToDashboard": "Voltar ao painel",
+            "badge": "Admin"
         },
         "toolbar": {
             "label": "Filtros",
@@ -544,7 +546,13 @@
             "pagination": "Páginas",
             "previous": "Página anterior",
             "next": "Próxima página",
-            "page": "Página {{page}} de {{pages}}"
+            "page": "Página {{page}} de {{pages}}",
+            "columns": "Colunas",
+            "columnsHint": "Escolha o que mostrar. Colunas que não cabem somem sozinhas. O CSV traz todas.",
+            "columnsReset": "Voltar ao padrão",
+            "sortBy": "Ordenar por",
+            "ascending": "Ordem crescente",
+            "descending": "Ordem decrescente"
         },
         "overview": {
             "title": "Visão geral",

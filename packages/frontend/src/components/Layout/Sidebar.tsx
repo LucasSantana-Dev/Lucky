@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
@@ -15,9 +15,17 @@ import { useAuthStore } from '@/stores/authStore'
 import { selectAdminRole } from '@/lib/adminRole'
 import { cn } from '@/lib/utils'
 import type { AccessMode, ModuleKey } from '@/types'
-import { ADMIN_PATHS, navSections, type NavSection } from './navConfig'
+import {
+    ADMIN_PATHS,
+    isAdminPath,
+    navSections,
+    type NavSection,
+} from './navConfig'
 import { useFeatureFlags } from '@/hooks/useFeatureFlag'
 import { useNavigation } from './useNavigation'
+
+// Only admins under /admin/* need it, so it is not in the main bundle.
+const AdminSidebar = lazy(() => import('@/components/Admin/AdminSidebar'))
 
 interface NavSectionsProps {
     isActive: (path: string) => boolean
@@ -274,7 +282,15 @@ function Sidebar() {
         setMobileOpen(false)
     }, [location.pathname])
 
-    const sidebarContent = (
+    // Under /admin/* the admin's own sidebar takes this place, so there is
+    // one level of navigation and the page keeps its full width.
+    const adminArea = hasAdminAccess && isAdminPath(location.pathname)
+
+    const sidebarContent = adminArea ? (
+        <Suspense fallback={<SidebarBrand />}>
+            <AdminSidebar />
+        </Suspense>
+    ) : (
         <div className='flex h-full flex-col'>
             <SidebarBrand />
             <NavSections

@@ -193,6 +193,64 @@ test.describe('Admin panel', () => {
         ).toBeVisible()
     })
 
+    test('the admin sidebar replaces the main one, with a way back', async ({
+        page,
+    }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/servers')
+        await expect(
+            page.getByRole('navigation', { name: 'Navegação principal' }),
+        ).toHaveCount(0)
+        const nav = page.getByRole('navigation', { name: 'Seções do admin' })
+        await expect(nav.getByRole('link')).toHaveCount(8)
+        await page.getByRole('link', { name: 'Voltar ao painel' }).click()
+        await expect(page).not.toHaveURL(/\/admin/)
+        await expect(
+            page.getByRole('navigation', { name: 'Navegação principal' }),
+        ).toBeVisible()
+    })
+
+    for (const width of [1280, 1024]) {
+        test(`tables fit without sideways scroll at ${width}px`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 800 })
+            await mockAdmin(page, 'developer')
+            for (const path of [
+                '/admin/servers',
+                '/admin/commands',
+                `/admin/servers/${adminServers(NOW)[0].guildId}`,
+            ]) {
+                await page.goto(path)
+                const table = page.getByRole('table').first()
+                await expect(table.getByRole('row').nth(1)).toBeVisible()
+                const overflow = await table.evaluate((el) => {
+                    const frame = el.parentElement as HTMLElement
+                    return frame.scrollWidth - frame.clientWidth
+                })
+                expect(overflow, path).toBeLessThanOrEqual(0)
+            }
+        })
+    }
+
+    test('the Columns menu brings back a hidden column and remembers it', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/servers')
+        const table = page.getByRole('table')
+        const joined = table.getByRole('columnheader', {
+            name: /Adicionado em/,
+        })
+        await expect(joined).toHaveCount(0)
+        await page.getByRole('button', { name: 'Colunas' }).click()
+        await page.getByRole('checkbox', { name: 'Adicionado em' }).check()
+        await expect(joined).toHaveCount(1)
+        await page.reload()
+        await expect(joined).toHaveCount(1)
+    })
+
     test('servers: all servers adds the internal ones', async ({ page }) => {
         await mockAdmin(page, 'developer')
         await page.goto('/admin/servers')
@@ -331,14 +389,27 @@ test.describe('Admin panel', () => {
 test.describe('Admin panel on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
 
-    test('overview scrolls the section nav sideways', async ({ page }) => {
+    test('the admin sidebar opens as a drawer and rows become cards', async ({
+        page,
+    }) => {
         await mockAdmin(page, 'developer')
-        await page.goto('/admin/overview')
-        await expect(page.locator('[data-metric]')).toHaveCount(13)
+        await page.goto('/admin/servers')
+        await expect(page.getByTestId('data-card')).toHaveCount(25)
+        await expect(page.getByRole('table')).toHaveCount(0)
         const nav = page.getByRole('navigation', { name: 'Seções do admin' })
+        await expect(nav).toHaveCount(0)
+        await shot(page, '08-mobile-servers.png')
+
+        await page.getByRole('button', { name: 'Abrir o menu' }).click()
         await expect(
-            nav.getByRole('link', { name: 'Visão geral' }),
+            nav.getByRole('link', { name: 'Servidores' }),
+        ).toHaveAttribute('aria-current', 'page')
+        await expect(
+            page.getByRole('link', { name: 'Voltar ao painel' }),
         ).toBeVisible()
-        await shot(page, '08-mobile-overview.png')
+        await nav.getByRole('link', { name: 'Comandos' }).click()
+        await expect(page).toHaveURL(/\/admin\/commands$/)
+        // Moving to another page closes the drawer.
+        await expect(nav).toHaveCount(0)
     })
 })

@@ -1,10 +1,15 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import DataTable from './DataTable'
 import {
     applyTableState,
+    cardColumns,
+    fitColumns,
+    loadColumnPrefs,
     PAGE_SIZE,
+    saveColumnPrefs,
     tableToCsv,
+    toggleColumn,
     type DataTableColumn,
     type DataTableState,
 } from './dataTableCore'
@@ -202,5 +207,298 @@ describe('DataTable', () => {
             dir: 'desc',
         })
         expect(bodyNames()[0]).toBe('alpha')
+    })
+})
+
+type Wide = {
+    id: string
+    name: string
+    health: string
+    plays: number
+    members: number
+    joined: string
+}
+
+const wideColumns: DataTableColumn<Wide>[] = [
+    {
+        id: 'name',
+        header: 'Name',
+        accessor: (r) => r.name,
+        priority: 1,
+        width: 200,
+        truncate: true,
+    },
+    { id: 'health', header: 'Health', accessor: (r) => r.health, priority: 1 },
+    { id: 'plays', header: 'Plays', accessor: (r) => r.plays, priority: 1 },
+    { id: 'members', header: 'Members', accessor: (r) => r.members },
+    {
+        id: 'joined',
+        header: 'Joined',
+        accessor: (r) => r.joined,
+        priority: 3,
+        width: 120,
+    },
+    { id: 'id', header: 'ID', accessor: (r) => r.id, csvOnly: true },
+]
+
+const wideRows: Wide[] = [
+    {
+        id: '1',
+        name: 'A very long server name that does not fit',
+        health: 'active',
+        plays: 12,
+        members: 300,
+        joined: '2026-01-02',
+    },
+    {
+        id: '2',
+        name: 'Beta',
+        health: 'at_risk',
+        plays: 40,
+        members: 50,
+        joined: '2026-02-03',
+    },
+]
+
+const ids = (cols: { id: string }[]) => cols.map((c) => c.id)
+
+describe('column priority', () => {
+    test('draws every column while the width is unknown', () => {
+        expect(ids(fitColumns(wideColumns, 0))).toEqual([
+            'name',
+            'health',
+            'plays',
+            'members',
+            'joined',
+        ])
+    })
+
+    test('drops the least important columns first and keeps the order', () => {
+        // 200 + 104 + 104 = 408 for priority 1, then members (104), then
+        // joined (120).
+        expect(ids(fitColumns(wideColumns, 640))).toEqual([
+            'name',
+            'health',
+            'plays',
+            'members',
+            'joined',
+        ])
+        expect(ids(fitColumns(wideColumns, 600))).toEqual([
+            'name',
+            'health',
+            'plays',
+            'members',
+        ])
+        expect(ids(fitColumns(wideColumns, 450))).toEqual([
+            'name',
+            'health',
+            'plays',
+        ])
+        // Priority 1 stays even when nothing fits.
+        expect(ids(fitColumns(wideColumns, 100))).toEqual([
+            'name',
+            'health',
+            'plays',
+        ])
+    })
+
+    test('a less important column never shows while a more important one is out', () => {
+        const cols: DataTableColumn<Wide>[] = [
+            wideColumns[0],
+            { ...wideColumns[3], width: 300 },
+            { ...wideColumns[4], width: 50 },
+        ]
+        // members (priority 2) does not fit, so joined (3) stays out too.
+        expect(ids(fitColumns(cols, 400))).toEqual(['name'])
+    })
+
+    test('the reader can force a column in or out', () => {
+        const prefs = toggleColumn(
+            toggleColumn({ shown: [], hidden: [] }, 'joined', true),
+            'health',
+            false,
+        )
+        expect(prefs).toEqual({ shown: ['joined'], hidden: ['health'] })
+        expect(ids(fitColumns(wideColumns, 450, prefs))).toEqual([
+            'name',
+            'plays',
+            'joined',
+        ])
+        // Turning it back on moves it from hidden to shown.
+        expect(toggleColumn(prefs, 'health', true)).toEqual({
+            shown: ['joined', 'health'],
+            hidden: [],
+        })
+    })
+
+    test('cards show priority 1 and 2 plus what the reader turned on', () => {
+        expect(ids(cardColumns(wideColumns))).toEqual([
+            'name',
+            'health',
+            'plays',
+            'members',
+        ])
+        expect(
+            ids(
+                cardColumns(wideColumns, {
+                    shown: ['joined'],
+                    hidden: ['plays'],
+                }),
+            ),
+        ).toEqual(['name', 'health', 'members', 'joined'])
+    })
+
+    test('prefs survive a reload and bad storage is ignored', () => {
+        saveColumnPrefs('t1', { shown: ['a'], hidden: ['b'] })
+        expect(loadColumnPrefs('t1')).toEqual({ shown: ['a'], hidden: ['b'] })
+        saveColumnPrefs('t1', { shown: [], hidden: [] })
+        expect(localStorage.getItem('lucky-admin-columns:t1')).toBeNull()
+        localStorage.setItem('lucky-admin-columns:t2', '{not json')
+        expect(loadColumnPrefs('t2')).toEqual({ shown: [], hidden: [] })
+        localStorage.setItem(
+            'lucky-admin-columns:t3',
+            JSON.stringify({ shown: [1, 'x'], hidden: 'y' }),
+        )
+        expect(loadColumnPrefs('t3')).toEqual({ shown: ['x'], hidden: [] })
+    })
+})
+
+describe('DataTable without horizontal scroll', () => {
+    let widthSpy: ReturnType<typeof vi.spyOn> | undefined
+    function setTableWidth(px: number) {
+        widthSpy = vi
+            .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+            .mockReturnValue(px)
+    }
+    function renderWide(
+        extra: Partial<Parameters<typeof DataTable<Wide>>[0]> = {},
+    ) {
+        return render(
+            <DataTable
+                label='Servers'
+                rows={wideRows}
+                columns={wideColumns}
+                getRowId={(r) => r.id}
+                {...extra}
+            />,
+        )
+    }
+    const headers = () =>
+        screen.getAllByRole('columnheader').map((h) => h.textContent)
+
+    beforeEach(() => localStorage.clear())
+    afterEach(() => {
+        widthSpy?.mockRestore()
+        widthSpy = undefined
+        vi.unstubAllGlobals()
+    })
+
+    test('hides lower priority columns when the table is narrow', () => {
+        setTableWidth(450)
+        renderWide()
+        expect(headers()).toEqual(['Name', 'Health', 'Plays'])
+    })
+
+    test('long text is cut with the full value on hover', () => {
+        renderWide()
+        const cell = screen.getByText(wideRows[0].name)
+        expect(cell).toHaveClass('truncate')
+        expect(cell).toHaveAttribute('title', wideRows[0].name)
+    })
+
+    test('the Columns menu shows a hidden column and remembers it', () => {
+        setTableWidth(450)
+        const { unmount } = renderWide({ tableId: 'servers' })
+        fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+        const menu = screen.getByRole('group', { name: 'Columns' })
+        const joined = within(menu).getByRole('checkbox', { name: 'Joined' })
+        expect(joined).not.toBeChecked()
+        expect(
+            within(menu).getByRole('checkbox', { name: 'Name' }),
+        ).toBeChecked()
+        // csv-only columns are not offered.
+        expect(
+            within(menu).queryByRole('checkbox', { name: 'ID' }),
+        ).not.toBeInTheDocument()
+
+        fireEvent.click(joined)
+        fireEvent.click(within(menu).getByRole('checkbox', { name: 'Health' }))
+        expect(headers()).toEqual(['Name', 'Plays', 'Joined'])
+        expect(
+            JSON.parse(
+                localStorage.getItem('lucky-admin-columns:servers') ?? '{}',
+            ),
+        ).toEqual({ shown: ['joined'], hidden: ['health'] })
+
+        // Escape closes the menu.
+        fireEvent.keyDown(document, { key: 'Escape' })
+        expect(
+            screen.queryByRole('group', { name: 'Columns' }),
+        ).not.toBeInTheDocument()
+
+        // A new visit keeps the choice; reset goes back to the priorities.
+        unmount()
+        renderWide({ tableId: 'servers' })
+        expect(headers()).toEqual(['Name', 'Plays', 'Joined'])
+        fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Back to the default' }),
+        )
+        expect(headers()).toEqual(['Name', 'Health', 'Plays'])
+        expect(localStorage.getItem('lucky-admin-columns:servers')).toBeNull()
+    })
+
+    test('the last column on screen cannot be turned off', () => {
+        setTableWidth(210)
+        renderWide({
+            columns: [wideColumns[0], { ...wideColumns[1], priority: 5 }],
+        })
+        fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+        expect(screen.getByRole('checkbox', { name: 'Name' })).toBeDisabled()
+    })
+
+    test('below md each row is a card of label: value lines', () => {
+        vi.stubGlobal(
+            'matchMedia',
+            vi.fn((query: string) => ({
+                matches: false,
+                media: query,
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+            })),
+        )
+        const clicked: string[] = []
+        renderWide({
+            defaultSort: { id: 'plays', dir: 'desc' },
+            onRowClick: (r) => clicked.push(r.id),
+        })
+        expect(screen.queryByRole('table')).not.toBeInTheDocument()
+        const cards = screen.getAllByTestId('data-card')
+        expect(cards).toHaveLength(2)
+        // Sorted by plays, most first; the name is the card title.
+        expect(cards[0]).toHaveTextContent('Beta')
+        const first = within(cards[0])
+        expect(first.getByText('Health')).toBeInTheDocument()
+        expect(first.getByText('at_risk')).toBeInTheDocument()
+        expect(first.getByText('Members')).toBeInTheDocument()
+        // Priority 3 stays off the card.
+        expect(first.queryByText('Joined')).not.toBeInTheDocument()
+
+        // Sort from the menu that replaces the headers.
+        fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), {
+            target: { value: 'members' },
+        })
+        expect(screen.getAllByTestId('data-card')[0]).toHaveTextContent(
+            wideRows[0].name,
+        )
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Descending order' }),
+        )
+        expect(screen.getAllByTestId('data-card')[0]).toHaveTextContent('Beta')
+
+        fireEvent.keyDown(screen.getAllByTestId('data-card')[0], {
+            key: 'Enter',
+        })
+        expect(clicked).toEqual(['2'])
     })
 })

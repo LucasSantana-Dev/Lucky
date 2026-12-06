@@ -1,10 +1,8 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import { Eye, ShieldCheck } from 'lucide-react'
-import { adminNavFor, canViewAdmin } from '@/components/Admin/adminAccess'
+import { canViewAdmin } from '@/components/Admin/adminAccess'
 import AdminGlossary from '@/components/Admin/AdminGlossary'
 import Button from '@/components/ui/Button'
-import { withAdminFilters } from '@/hooks/useAdminFilters'
-import { cn } from '@/lib/utils'
 import { selectAdminRole } from '@/lib/adminRole'
 import { useAuthStore } from '@/stores/authStore'
 import { usePageMetadata } from '@/hooks/usePageMetadata'
@@ -81,14 +79,16 @@ export default function AdminLayout() {
         )
     }
 
+    // The admin pages are grouped in the admin sidebar (AdminSidebar, in
+    // place of the app's own under /admin/*), so this is one compact row.
     return (
-        <main className='min-h-screen bg-lucky-bg-primary'>
-            <header className='flex flex-wrap items-center gap-3 border-b border-lucky-border bg-lucky-surface-sidebar px-4 py-3 md:px-6'>
+        <div className='space-y-4'>
+            <header className='flex flex-wrap items-center gap-2'>
                 <ShieldCheck
-                    className='h-5 w-5 shrink-0 text-lucky-brand-text'
+                    className='h-4 w-4 shrink-0 text-lucky-brand-text'
                     aria-hidden='true'
                 />
-                <h1 className='type-h2 text-lucky-text-primary'>
+                <h1 className='type-title text-lucky-text-primary'>
                     {t('admin.adminPanel')}
                 </h1>
                 {role !== 'developer' && (
@@ -104,62 +104,7 @@ export default function AdminLayout() {
                     <AdminGlossary />
                 </div>
             </header>
-            <div className='md:flex'>
-                <AdminNav />
-                <div className='min-w-0 flex-1 px-4 py-5 md:px-6'>
-                    <Outlet />
-                </div>
-            </div>
-        </main>
-    )
-}
-
-/**
- * Admin sections: a grouped sidebar from md up, one scrollable row on
- * phones. Links keep the period and scope the reader picked.
- */
-function AdminNav() {
-    const { t } = useTranslation()
-    const role = useAuthStore(selectAdminRole)
-    const location = useLocation()
-    const search = new URLSearchParams(location.search)
-    return (
-        <nav
-            aria-label={t('admin.nav.label')}
-            className='border-b border-lucky-border bg-lucky-surface-sidebar md:min-h-[calc(100vh-8rem)] md:w-52 md:shrink-0 md:border-b-0 md:border-r'
-        >
-            <div className='flex gap-1 overflow-x-auto px-2 py-2 md:flex-col md:gap-4 md:overflow-visible md:px-3 md:py-4'>
-                {adminNavFor(role).map((group) => (
-                    <div
-                        key={group.id}
-                        className='flex shrink-0 gap-1 md:flex-col md:gap-0.5'
-                    >
-                        <p className='hidden px-2 pb-1 type-meta text-lucky-text-tertiary md:block'>
-                            {t(group.labelKey)}
-                        </p>
-                        {group.items.map((item) => (
-                            <NavLink
-                                key={item.path}
-                                to={withAdminFilters(item.path, search)}
-                                className={({ isActive }) =>
-                                    cn(
-                                        'lucky-focus-visible flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors',
-                                        isActive
-                                            ? 'bg-lucky-bg-active font-semibold text-lucky-text-primary'
-                                            : 'text-lucky-text-secondary hover:bg-lucky-bg-tertiary hover:text-lucky-text-primary',
-                                    )
-                                }
-                            >
-                                <item.icon
-                                    className='h-4 w-4 shrink-0'
-                                    aria-hidden='true'
-                                />
-                                {t(item.labelKey)}
-                            </NavLink>
-                        ))}
-                    </div>
-                ))}
-            </div>
-        </nav>
+            <Outlet />
+        </div>
     )
 }
