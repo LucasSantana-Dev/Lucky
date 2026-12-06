@@ -1030,11 +1030,11 @@
                 },
                 "inactive": {
                     "label": "Inactive",
-                    "rule": "Last song was more than 30 days ago."
+                    "rule": "Has had Lucky for 30 days or more and played no music in the last 30 days."
                 },
                 "never_played": {
                     "label": "Never played",
-                    "rule": "Added Lucky 7 or more days ago and never played music."
+                    "rule": "Added Lucky 7 to 30 days ago and has not played music yet."
                 },
                 "left": {
                     "label": "Left",

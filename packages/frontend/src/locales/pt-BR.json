@@ -1030,11 +1030,11 @@
                 },
                 "inactive": {
                     "label": "Inativo",
-                    "rule": "A última música foi há mais de 30 dias."
+                    "rule": "Está com o Lucky há 30 dias ou mais e não tocou música nos últimos 30 dias."
                 },
                 "never_played": {
                     "label": "Nunca tocou",
-                    "rule": "Adicionou o Lucky há 7 dias ou mais e nunca tocou música."
+                    "rule": "Adicionou o Lucky entre 7 e 30 dias atrás e ainda não tocou música."
                 },
                 "left": {
                     "label": "Saiu",
