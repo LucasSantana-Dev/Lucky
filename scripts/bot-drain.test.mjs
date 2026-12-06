@@ -341,6 +341,8 @@ function handover(
         supported = '1',
         blocking,
         protectedMid = ['0'],
+        guildSupported,
+        pending,
         listeners,
         env = {},
     } = {},
@@ -354,10 +356,15 @@ function handover(
         lines('standby', standby),
         lines('lucky_bot_swap_blocking_sessions', blocking),
         lines('lucky_bot_swap_protected_mid_track_sessions', protectedMid),
+        lines(
+            'lucky_bot_guild_handover_supported',
+            guildSupported && [guildSupported],
+        ),
+        lines('lucky_bot_guild_handover_pending', pending),
         'echo old1 >"$D/ids"',
-        `gauge() { case "$2" in lucky_bot_handover_supported) echo ${supported};; lucky_bot_standby|lucky_bot_swap_*) f="$D/$2"; [ "$2" = lucky_bot_standby ] && f="$D/standby"; [ -f "$f" ] || return 1; line=$(head -1 "$f"); [ "$(wc -l <"$f")" -gt 1 ] && sed -i 1d "$f"; echo "$line";; *) return 1;; esac; }`,
+        `gauge() { case "$2" in lucky_bot_handover_supported) echo ${supported};; lucky_bot_standby|lucky_bot_swap_*|lucky_bot_guild_handover_*) f="$D/$2"; [ "$2" = lucky_bot_standby ] && f="$D/standby"; [ -f "$f" ] || return 1; line=$(head -1 "$f"); [ "$(wc -l <"$f")" -gt 1 ] && sed -i 1d "$f"; echo "$line";; *) return 1;; esac; }`,
         'docker_compose() { echo "COMPOSE $*" >>"$D/calls"; case "$*" in *"--scale bot=2"*) echo new1 >>"$D/ids";; "ps -q bot") cat "$D/ids";; esac; }',
-        `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; "inspect old1 --format {{.State.Running}}") [ -f "$D/stopped" ] && echo false || echo true;; *State.Running*) echo true;; "stop -t 30 old1") [ -n "$FAKE_STOP_FAILS" ] || touch "$D/stopped";; "start old1") rm -f "$D/stopped";; rm*) sed -i "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
+        `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; "inspect old1 --format {{.State.Running}}") [ -f "$D/stopped" ] && echo false || echo true;; "inspect new1 --format {{.State.Running}}") [ -f "$D/new-dies" ] && echo false || echo true;; *State.Running*) echo true;; "stop -t 30 old1") [ -n "$FAKE_STOP_FAILS" ] || touch "$D/stopped";; "start old1") rm -f "$D/stopped";; rm*) sed -i "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
     ].join('\n')
     return run(`${prelude}\n${body}\ncat "$D/calls" 2>/dev/null || true`, {
         listeners,
@@ -642,6 +649,224 @@ test('an unreadable protected count is waited on like a protected track, and the
         )
         assert.match(r.out, /RC 0/)
         assert.match(r.out, /MARK_CLEARED/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+// Per-guild handover: the old bot moves each server to the ready standby at
+// its next track (bot guildHandover.ts); the deploy waits for the pending
+// gauge before it stops the old bot.
+const guildHandover = (opts = {}) =>
+    handover('export -f gauge; export D; bot_handover; echo "RC $?"', {
+        guildSupported: '1',
+        ...opts,
+        env: {
+            BOT_GUILD_HANDOVER_POLL_SECONDS: '0.1',
+            ...(opts.env ?? {}),
+        },
+    })
+
+test('a bot that supports it moves each server at its track, then is stopped and the standby woken', () => {
+    const r = guildHandover({
+        pending: ['-1', '3', '1', '0'],
+        protectedMid: ['2'],
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        const usr2 = r.out.indexOf('DOCKER kill -s USR2 lucky-bot')
+        const moved = r.out.indexOf('every server moved to the standby')
+        const stop = r.out.indexOf('DOCKER stop -t 30 old1')
+        const wake = r.out.indexOf('DOCKER kill -s WINCH new1')
+        assert.ok(usr2 >= 0, r.out)
+        assert.ok(moved >= 0, r.out)
+        assert.ok(stop > usr2, r.out)
+        assert.ok(wake > stop, r.out)
+        // The protected-track gate is not used in this mode.
+        assert.doesNotMatch(r.out, /protected session/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('servers still on the old bot at the cap are cut at the stop', () => {
+    const r = guildHandover({
+        pending: ['2'],
+        env: { BOT_GUILD_HANDOVER_WAIT_SECONDS: '0' },
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(
+            r.out,
+            /2 server\(s\) still on the old bot after 0 min; stopping it/,
+        )
+        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /DOCKER kill -s WINCH new1/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('an old bot that never enters the per-server mode is stopped as before', () => {
+    const r = guildHandover({
+        pending: ['-1'],
+        env: { BOT_GUILD_HANDOVER_ENTER_SECONDS: '0' },
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(
+            r.out,
+            /did not start the per-server handover; stopping it as before/,
+        )
+        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('an old bot that leaves the per-server mode midway is stopped as before', () => {
+    const r = guildHandover({ pending: ['2', '-1'] })
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(
+            r.out,
+            /left the per-server handover; stopping it as before/,
+        )
+        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('an old bot without per-server support gets no SIGUSR2 and keeps the protected gate', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_handover; echo "RC $?"',
+        {
+            protectedMid: ['1', '0'],
+            env: { BOT_SWAP_GATE_POLL_SECONDS: '0.1' },
+        },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.doesNotMatch(r.out, /USR2/)
+        assert.match(r.out, /protected session\(s\) mid-track/)
+        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('BOT_GUILD_HANDOVER_ENABLED=false keeps the protected gate', () => {
+    const r = guildHandover({
+        pending: ['3'],
+        protectedMid: ['1', '0'],
+        env: {
+            BOT_GUILD_HANDOVER_ENABLED: 'false',
+            BOT_SWAP_GATE_POLL_SECONDS: '0.1',
+        },
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.doesNotMatch(r.out, /USR2/)
+        assert.match(r.out, /protected session\(s\) mid-track/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('a hotfix (forced restart) skips the per-server wait', () => {
+    const r = guildHandover({
+        pending: ['3'],
+        // Short caps, so a regression fails on the assertions, not a hang.
+        env: {
+            DEPLOY_FORCE_BOT_RESTART: 'true',
+            BOT_GUILD_HANDOVER_WAIT_SECONDS: '1',
+        },
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.doesNotMatch(r.out, /USR2/)
+        assert.match(r.out, /hotfix or schema change; swapping without waiting/)
+        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('a schema change swaps without the per-server or protected waits', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_drain_decide schema_changed; echo "DECISION $BOT_DRAIN_DECISION"; bot_handover; echo "RC $?"',
+        {
+            guildSupported: '1',
+            pending: ['3'],
+            protectedMid: ['2'],
+            listeners: ['2'],
+            env: {
+                BOT_GUILD_HANDOVER_WAIT_SECONDS: '1',
+                BOT_GUILD_HANDOVER_POLL_SECONDS: '0.1',
+                BOT_SWAP_PROTECTED_WAIT_SECONDS: '1',
+                BOT_SWAP_GATE_POLL_SECONDS: '0.1',
+            },
+        },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(r.out, /DECISION recreate/)
+        assert.doesNotMatch(r.out, /USR2/)
+        assert.doesNotMatch(r.out, /protected session/)
+        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('a schema change without per-server support skips the protected wait too', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_drain_decide schema_changed; bot_handover; echo "RC $?"',
+        {
+            protectedMid: ['2'],
+            listeners: ['2'],
+            env: {
+                BOT_GUILD_HANDOVER_WAIT_SECONDS: '1',
+                BOT_GUILD_HANDOVER_POLL_SECONDS: '0.1',
+                BOT_SWAP_PROTECTED_WAIT_SECONDS: '1',
+                BOT_SWAP_GATE_POLL_SECONDS: '0.1',
+            },
+        },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.doesNotMatch(r.out, /protected session/)
+        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('a standby that stops while servers move to it is removed and the bot recreated in place', () => {
+    const r = handover(
+        'export -f gauge; export D; touch "$D/new-dies"; bot_handover; echo "RC $?"',
+        {
+            guildSupported: '1',
+            pending: ['2'],
+            env: { BOT_GUILD_HANDOVER_POLL_SECONDS: '0.1' },
+        },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(r.out, /standby stopped while servers moved to it/)
+        assert.doesNotMatch(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /DOCKER rm -f new1/)
+        assert.match(r.out, /RC 2/)
     } finally {
         cleanup(r)
     }
