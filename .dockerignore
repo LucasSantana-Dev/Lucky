@@ -105,6 +105,7 @@ temp/
 
 # Docker files (don't copy Dockerfiles into themselves)
 Dockerfile*
+nginx/Dockerfile
 docker-compose*.yml
 .dockerignore
 

@@ -282,7 +282,7 @@ services:
         image: ${IMAGE_PREFIX:-ghcr.io/lucassantana-dev/lucky}-nginx:${IMAGE_TAG:?IMAGE_TAG is required. A bare compose run would use a stale latest image. On prod set it to the 7 char sha in .deploy-last-good-sha}
         build:
             context: .
-            dockerfile: Dockerfile.nginx
+            dockerfile: nginx/Dockerfile
         container_name: lucky-nginx
         depends_on:
             - backend

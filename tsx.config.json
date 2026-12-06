@@ -1,7 +1,0 @@
-{
-    "tsconfig": "tsconfig.json",
-    "experimentalSpecifierResolution": "node",
-    "resolve": {
-        "conditions": ["import", "require", "default"]
-    }
-}
