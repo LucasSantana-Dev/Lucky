@@ -23,6 +23,48 @@ const EXTERNAL = '1288739680602427445'
 const HOUR = 3_600_000
 
 describe('recordGuildLeaveContext', () => {
+    const savedInternalIds = process.env.INTERNAL_GUILD_IDS
+    beforeAll(() => {
+        // The assertions below rely on the default internal-guild list.
+        delete process.env.INTERNAL_GUILD_IDS
+    })
+    afterAll(() => {
+        if (savedInternalIds === undefined)
+            delete process.env.INTERNAL_GUILD_IDS
+        else process.env.INTERNAL_GUILD_IDS = savedInternalIds
+    })
+
+    it('counts only the plays inside the 30-day history window', async () => {
+        countMock.mockResolvedValue(3)
+        const now = 100 * 24 * HOUR
+
+        await recordGuildLeaveContext(
+            { id: EXTERNAL, name: 'Game Room', joinedTimestamp: 0 },
+            now,
+        )
+
+        expect(countMock).toHaveBeenCalledWith({
+            where: {
+                guildId: EXTERNAL,
+                playedAt: { gte: new Date(now - 30 * 24 * HOUR) },
+            },
+        })
+    })
+
+    it('still records the leave when the logger throws', async () => {
+        countMock.mockResolvedValue(1)
+        infoLogMock.mockImplementationOnce(() => {
+            throw new Error('sink down')
+        })
+
+        await recordGuildLeaveContext(
+            { id: EXTERNAL, name: 'Game Room', joinedTimestamp: 0 },
+            HOUR,
+        )
+
+        expect(recordActivationEventMock).toHaveBeenCalled()
+    })
+
     beforeEach(() => {
         jest.clearAllMocks()
         resetSessionEndReasonsForTests()

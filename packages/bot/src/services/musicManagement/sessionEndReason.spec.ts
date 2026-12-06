@@ -7,6 +7,10 @@ jest.mock('@lucky/shared/services', () => ({
 }))
 
 import {
+    clearSessionEndMark,
+    endLeaveReason,
+    endSession,
+    lastSessionEndAt,
     lastSessionEndReason,
     markSessionEnd,
     recordSessionEnd,
@@ -48,6 +52,59 @@ describe('sessionEndReason', () => {
         markSessionEnd(EXTERNAL, 'idle', 61_000)
 
         expect(takeSessionEndMark(EXTERNAL, 61_500)).toBe('idle')
+    })
+
+    it('drops a mark left over when a new session starts', () => {
+        markSessionEnd(EXTERNAL, 'idle', 0)
+        clearSessionEndMark(EXTERNAL)
+        expect(takeSessionEndMark(EXTERNAL, 1)).toBeUndefined()
+    })
+
+    it('marks and deletes a live queue', () => {
+        const queue = {
+            guild: { id: EXTERNAL },
+            deleted: false,
+            delete: jest.fn(),
+        }
+        endSession(queue, EXTERNAL, 'stop')
+        expect(queue.delete).toHaveBeenCalled()
+        expect(takeSessionEndMark(EXTERNAL)).toBe('stop')
+    })
+
+    it('leaves no mark for a queue already deleted', () => {
+        const queue = {
+            guild: { id: EXTERNAL },
+            deleted: true,
+            delete: jest.fn(),
+        }
+        endSession(queue, EXTERNAL, 'idle')
+        expect(queue.delete).not.toHaveBeenCalled()
+        expect(takeSessionEndMark(EXTERNAL)).toBeUndefined()
+    })
+
+    it('takes the mark back when the delete throws', () => {
+        const queue = {
+            guild: { id: EXTERNAL },
+            deleted: false,
+            delete: () => {
+                throw new Error('boom')
+            },
+        }
+        expect(() => endSession(queue, EXTERNAL, 'recovery_failed')).toThrow(
+            'boom',
+        )
+        expect(takeSessionEndMark(EXTERNAL)).toBeUndefined()
+    })
+
+    it('reads the leaveOnEnd disconnect as a queue end, anything else as a disconnect', () => {
+        expect(endLeaveReason(true, 3)).toBe('autoplay_ran_dry')
+        expect(endLeaveReason(true, 0)).toBe('queue_end')
+        expect(endLeaveReason(false, 3)).toBe('disconnected')
+    })
+
+    it('remembers when the last end was recorded', () => {
+        recordSessionEnd(INTERNAL, 'stop', undefined, 1234)
+        expect(lastSessionEndAt(INTERNAL)).toBe(1234)
     })
 
     it('prefers the mark over what the queue says', () => {

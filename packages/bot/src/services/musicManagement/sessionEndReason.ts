@@ -56,6 +56,36 @@ export function markSessionEnd(
     marks.set(guildId, { reason, at: now })
 }
 
+/**
+ * A new session started: a mark still pending belonged to a teardown that
+ * never reached the queue deletion, and must not name this session's end.
+ */
+export function clearSessionEndMark(guildId: string): void {
+    marks.delete(guildId)
+}
+
+type EndableQueue = { deleted: boolean; delete(): void }
+
+/**
+ * Marks why and deletes the guild's queue. An already deleted queue gets no
+ * mark (no queueDelete would read it), and a delete that throws takes its
+ * mark back, so a mark never outlives the teardown it describes.
+ */
+export function endSession(
+    queue: EndableQueue,
+    guildId: string,
+    reason: SessionEndReason,
+): void {
+    if (queue.deleted) return
+    markSessionEnd(guildId, reason)
+    try {
+        queue.delete()
+    } catch (error) {
+        marks.delete(guildId)
+        throw error
+    }
+}
+
 /** Reads and clears the mark; undefined when there is none or it expired. */
 export function takeSessionEndMark(
     guildId: string,
@@ -76,6 +106,24 @@ export type SessionEndSignals = {
     emptyLeave: boolean
 }
 
+// discord-player's QueueRepeatMode.AUTOPLAY, kept literal so this module
+// stays free of player imports.
+const AUTOPLAY_REPEAT_MODE = 3
+
+/**
+ * The bot left the call: the queue-end leave (autoplay on or off) when
+ * discord-player's leaveOnEnd timer did it, a disconnect otherwise.
+ */
+export function endLeaveReason(
+    endLeave: boolean,
+    repeatMode: number,
+): SessionEndReason {
+    if (!endLeave) return 'disconnected'
+    return repeatMode === AUTOPLAY_REPEAT_MODE
+        ? 'autoplay_ran_dry'
+        : 'queue_end'
+}
+
 /**
  * The cause of a queue deletion: an explicit mark first, then what the queue
  * itself says (discord-player's own leaves do not go through our code).
@@ -88,7 +136,7 @@ export function resolveSessionEndReason(
     const marked = takeSessionEndMark(guildId, now)
     if (marked) return marked
     if (signals.endLeave) {
-        return signals.autoplay ? 'autoplay_ran_dry' : 'queue_end'
+        return endLeaveReason(true, signals.autoplay ? AUTOPLAY_REPEAT_MODE : 0)
     }
     if (signals.emptyLeave) return 'empty_channel'
     return 'unknown'
@@ -96,12 +144,17 @@ export function resolveSessionEndReason(
 
 // The last cause per guild, so a guild leave can say how its last session
 // ended. In memory only: a restart in between leaves it unknown.
-const lastEnds = new Map<string, SessionEndReason>()
+const lastEnds = new Map<string, { reason: SessionEndReason; at: number }>()
 
 export function lastSessionEndReason(
     guildId: string,
 ): SessionEndReason | undefined {
-    return lastEnds.get(guildId)
+    return lastEnds.get(guildId)?.reason
+}
+
+/** When the guild's last session end was recorded, undefined if never. */
+export function lastSessionEndAt(guildId: string): number | undefined {
+    return lastEnds.get(guildId)?.at
 }
 
 /**
@@ -113,8 +166,9 @@ export function recordSessionEnd(
     guildId: string,
     reason: SessionEndReason,
     detail?: string,
+    now = Date.now(),
 ): void {
-    lastEnds.set(guildId, reason)
+    lastEnds.set(guildId, { reason, at: now })
     if (getInternalGuildIds().has(guildId)) return
     // Loaded on use: the shared services barrel pulls in Prisma, which the
     // player code paths importing this module do not otherwise need.

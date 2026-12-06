@@ -1,4 +1,7 @@
-import { markSessionEnd } from '../../services/musicManagement/sessionEndReason'
+import {
+    endLeaveReason,
+    markSessionEnd,
+} from '../../services/musicManagement/sessionEndReason'
 import type { GuildQueue } from 'discord-player'
 import type { Client, VoiceState } from 'discord.js'
 import { ChannelType } from 'discord.js'
@@ -56,10 +59,16 @@ export const setupVoiceKickDetection = (client: Client): void => {
                         client as CustomClient,
                         oldState.guild.id,
                     )
-                    // A kick is not the queue-end leave, even past the 5 min mark.
+                    // discord-player's leaveOnEnd timer only disconnects:
+                    // its queue is deleted here too, so read that leave
+                    // before disarming it. Anything else is a kick.
+                    const endLeave = queue ? isEndLeave(queue) : false
                     disarmEndLeaveNotice(oldState.guild.id)
                     if (queue && !queue.deleted) {
-                        markSessionEnd(oldState.guild.id, 'disconnected')
+                        markSessionEnd(
+                            oldState.guild.id,
+                            endLeaveReason(endLeave, queue.repeatMode),
+                        )
                         queue.delete()
                     }
                     // Same per-session state /leave and idle disconnect drop.

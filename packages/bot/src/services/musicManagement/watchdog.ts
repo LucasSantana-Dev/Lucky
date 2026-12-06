@@ -1,4 +1,4 @@
-import { markSessionEnd } from './sessionEndReason'
+import { endSession } from './sessionEndReason'
 import type { GuildQueue, Player } from 'discord-player'
 import type { VoiceChannel } from 'discord.js'
 import { ChannelType } from 'discord.js'
@@ -449,8 +449,7 @@ export class MusicWatchdogService {
             // which the next scan then reads as a live session.
             const discardCreatedQueue = (): void => {
                 if (existingQueue) return
-                markSessionEnd(guildId, 'recovery_failed')
-                queue.delete()
+                endSession(queue, guildId, 'recovery_failed')
             }
 
             if (!existingQueue) {

@@ -45,6 +45,7 @@ import {
     isEndLeave,
 } from '../../services/musicManagement/leaveNotice'
 import {
+    clearSessionEndMark,
     recordSessionEnd,
     resolveSessionEndReason,
 } from '../../services/musicManagement/sessionEndReason'
@@ -112,6 +113,8 @@ export const setupTrackHandlers = ({
 }: SetupTrackHandlersParams): void => {
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
         noteSessionTrackStart(queue.guild.id, track, listenerIds(queue).length)
+        // A teardown mark nothing consumed must not name this session's end.
+        clearSessionEndMark(queue.guild.id)
         clearIdleTimer(queue.guild.id)
         // Music is back: a "left the channel" line from earlier is stale.
         clearLeaveNotice(queue.guild.id)

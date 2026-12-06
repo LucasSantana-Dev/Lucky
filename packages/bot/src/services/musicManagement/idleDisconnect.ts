@@ -1,4 +1,4 @@
-import { markSessionEnd } from './sessionEndReason'
+import { endSession } from './sessionEndReason'
 import type { GuildQueue } from 'discord-player'
 import { guildSettingsService } from '@lucky/shared/services'
 import { debugLog, errorLog, warnLog } from '@lucky/shared/utils'
@@ -117,8 +117,7 @@ async function disconnectIdle(queue: GuildQueue): Promise<void> {
         musicWatchdogService.markIntentionalStop(guildId)
         // This leave posts its own farewell below: no second notice.
         disarmEndLeaveNotice(guildId)
-        markSessionEnd(guildId, 'idle')
-        queue.delete()
+        endSession(queue, guildId, 'idle')
         // Clear collaborative state only after the queue is actually torn
         // down, so a delete failure doesn't reset state for a live session.
         collaborativePlaylistService.clearGuildState(guildId)

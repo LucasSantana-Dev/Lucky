@@ -887,12 +887,13 @@ function handleGuildDelete(client: Client): void {
             duplicateDetection.clearAllGuildCaches(guild.id)
             void clearAutoplayGuildState(guild.id)
             cleanupGuildState(guild.id)
-            forgetGuildSessionEnds(guild.id)
         } catch (err) {
             errorLog({
                 message: 'Error clearing history on guild delete:',
                 error: err,
             })
+        } finally {
+            forgetGuildSessionEnds(guild.id)
         }
     })
 }

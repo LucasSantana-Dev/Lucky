@@ -24,17 +24,38 @@ export function formatLeaveReason(context: GuildLeaveContext): string {
     return `h=${hours};plays=${plays};last=${context.lastSessionEnd}`
 }
 
-async function countPlays(guildId: string): Promise<number | null> {
+const PLAYS_WINDOW_MS = 30 * 24 * 3_600_000
+
+// Diagnostics only: a logging failure must not cost the guild_left event.
+function safeLog(log: () => void): void {
     try {
+        log()
+    } catch {
+        // Nothing to do: the logger itself failed.
+    }
+}
+
+async function countPlays(
+    guildId: string,
+    now: number,
+): Promise<number | null> {
+    try {
+        // Retention trims track_history to 30 days on a schedule, so the
+        // window is applied here too.
         return await getPrismaClient().trackHistory.count({
-            where: { guildId },
+            where: {
+                guildId,
+                playedAt: { gte: new Date(now - PLAYS_WINDOW_MS) },
+            },
         })
     } catch (error) {
-        warnLog({
-            message: 'Guild leave: play count failed',
-            error,
-            data: { guildId },
-        })
+        safeLog(() =>
+            warnLog({
+                message: 'Guild leave: play count failed',
+                error,
+                data: { guildId },
+            }),
+        )
         return null
     }
 }
@@ -54,22 +75,22 @@ export async function recordGuildLeaveContext(
         typeof guild.joinedTimestamp === 'number'
             ? Math.max(0, Math.round((now - guild.joinedTimestamp) / 3_600_000))
             : null
-    const plays = await countPlays(guild.id)
-    const context: GuildLeaveContext = {
-        hoursInGuild,
-        plays,
-        lastSessionEnd: lastSessionEndReason(guild.id) ?? 'none',
-    }
+    // Read before the await: a quick re-add could start a new session.
+    const lastSessionEnd = lastSessionEndReason(guild.id) ?? 'none'
+    const plays = await countPlays(guild.id, now)
+    const context: GuildLeaveContext = { hoursInGuild, plays, lastSessionEnd }
     const external = !getInternalGuildIds().has(guild.id)
-    infoLog({
-        message: 'Guild left context',
-        data: {
-            guildId: guild.id,
-            guildName: guild.name,
-            external,
-            ...context,
-        },
-    })
+    safeLog(() =>
+        infoLog({
+            message: 'Guild left context',
+            data: {
+                guildId: guild.id,
+                guildName: guild.name,
+                external,
+                ...context,
+            },
+        }),
+    )
     if (external) {
         await recordActivationEvent(
             guild.id,

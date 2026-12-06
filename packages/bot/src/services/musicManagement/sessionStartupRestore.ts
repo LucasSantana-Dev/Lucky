@@ -1,4 +1,4 @@
-import { recordSessionEnd } from './sessionEndReason'
+import { lastSessionEndAt, recordSessionEnd } from './sessionEndReason'
 import { getInternalGuildIds } from './internalGuilds'
 import type { CustomClient } from '../../types'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
@@ -54,6 +54,9 @@ export async function restoreSessionsOnStartup(
         // Why this guild's session did not come back, when it did not. Set
         // once a snapshot exists: no snapshot means no session to lose.
         let lossDetail: string | null = null
+        // A snapshot with no current track held a queue nobody was hearing:
+        // not a session the restart could lose.
+        let hadPlayback = true
         try {
             const guild = client.guilds.cache.get(guildId)
             if (!guild) {
@@ -73,6 +76,7 @@ export async function restoreSessionsOnStartup(
                 continue
             }
             lossDetail = 'not_restored'
+            hadPlayback = Boolean(snapshot.currentTrack)
             notice = restartNoticeFrom(snapshot.currentTrack)
             noticeGuild = guild
 
@@ -196,7 +200,7 @@ export async function restoreSessionsOnStartup(
                 data: { guildId },
             })
         } finally {
-            if (!restored && lossDetail) {
+            if (!restored && lossDetail && hadPlayback) {
                 void recordRestartLoss(guildId, lossDetail, liveQueue)
             }
             if (notice && noticeGuild) {
@@ -223,8 +227,14 @@ async function recordRestartLoss(
     detail: string,
     queue: GuildQueue | undefined,
 ): Promise<void> {
+    const since = Date.now()
     try {
         if (queue) await musicSessionSnapshotService.restoresSettled(guildId)
+        // A /stop, /leave or kick during the wait already recorded how the
+        // session ended: that cause stands.
+        const endedMeanwhile = lastSessionEndAt(guildId)
+        if (endedMeanwhile !== undefined && endedMeanwhile >= since) return
+        if (musicWatchdogService.isIntentionalStop(guildId)) return
         const live =
             !!queue &&
             !queue.deleted &&
