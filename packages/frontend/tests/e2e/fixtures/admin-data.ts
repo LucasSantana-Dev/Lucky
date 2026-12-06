@@ -519,3 +519,54 @@ export function adminSupportList(now: number) {
         },
     ]
 }
+
+/** The real flag catalog (shared/config/featureToggles.ts), as /api/features sends it. */
+export function adminFlagCatalog() {
+    const flag = (
+        name: string,
+        category: string,
+        defaultEnabled: boolean,
+        appliesOn: 'immediately' | 'restart' = 'immediately',
+    ) => ({ name, description: name, category, appliesOn, defaultEnabled })
+    return {
+        features: [
+            flag('AUTOPLAY', 'music', true),
+            flag('LYRICS', 'music', false),
+            flag('ARTIST_COMMAND', 'music', true),
+            flag('ALBUM_COMMAND', 'music', true),
+            flag('COLLABORATIVE_PLAYLIST', 'music', true),
+            flag('SONG_DNA', 'music', false),
+            flag('LASTFM_INTEGRATION', 'integrations', true),
+            flag('SPOTIFY_INTEGRATION', 'integrations', false, 'restart'),
+            flag('TWITCH_NOTIFICATIONS', 'integrations', true, 'restart'),
+            flag('RSS_BRIDGE', 'integrations', true, 'restart'),
+            flag('MODERATION', 'moderation', true),
+            flag('AUTOMOD', 'moderation', true),
+            flag('SERVER_LOGS', 'moderation', false),
+            flag('REACTION_ROLES', 'community', true),
+            flag('ROLE_MANAGEMENT', 'community', true),
+            flag('AUTO_MESSAGES', 'community', true),
+            flag('WELCOME_MESSAGES', 'community', true),
+            flag('EMBED_BUILDER', 'community', true),
+        ],
+    }
+}
+
+/** Global state with LYRICS turned on in the panel (a saved override). */
+export function adminFlagStates() {
+    const catalog = adminFlagCatalog().features
+    const toggles = Object.fromEntries(
+        catalog.map((f) => [f.name, f.name === 'LYRICS' || f.defaultEnabled]),
+    )
+    return {
+        toggles,
+        provider: 'database',
+        writable: true,
+        sources: Object.fromEntries(
+            catalog.map((f) => [
+                f.name,
+                f.name === 'LYRICS' ? 'database' : 'environment',
+            ]),
+        ),
+    }
+}

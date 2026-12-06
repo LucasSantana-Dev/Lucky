@@ -163,6 +163,42 @@ describe('commandsHandler', () => {
             expect(command.execute).not.toHaveBeenCalled()
         })
 
+        it('does not gate management commands behind AUTO_MESSAGES', async () => {
+            const command = createMockCommand({ category: 'management' })
+            const interaction = createMockInteraction({
+                commandName: 'settings',
+            })
+            const client = createMockClient()
+            client.commands.set('settings', command)
+
+            await executeCommand({ interaction, client })
+
+            expect(featureToggleService.isEnabled).not.toHaveBeenCalled()
+            expect(command.execute).toHaveBeenCalled()
+        })
+
+        it.each([
+            ['automessage', 'AUTO_MESSAGES'],
+            ['embed', 'EMBED_BUILDER'],
+            ['lastfm', 'LASTFM_INTEGRATION'],
+        ])('gates /%s behind %s', async (name, flag) => {
+            ;(featureToggleService.isEnabled as jest.Mock).mockResolvedValue(
+                false,
+            )
+            const command = createMockCommand({ category: 'management' })
+            const interaction = createMockInteraction({ commandName: name })
+            const client = createMockClient()
+            client.commands.set(name, command)
+
+            await executeCommand({ interaction, client })
+
+            expect(featureToggleService.isEnabled).toHaveBeenCalledWith(
+                flag,
+                expect.objectContaining({ guildId: 'guild-1' }),
+            )
+            expect(command.execute).not.toHaveBeenCalled()
+        })
+
         it('should handle command execution errors', async () => {
             const command = createMockCommand()
             ;(command.execute as jest.Mock).mockRejectedValue(

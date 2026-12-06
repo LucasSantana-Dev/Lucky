@@ -1,15 +1,12 @@
 export type FeatureToggleName =
-    | 'MUSIC_RECOMMENDATIONS'
     | 'AUTOPLAY'
     | 'LYRICS'
-    | 'QUEUE_MANAGEMENT'
     | 'REACTION_ROLES'
     | 'ROLE_MANAGEMENT'
     | 'MODERATION'
     | 'AUTOMOD'
     | 'AUTO_MESSAGES'
     | 'SERVER_LOGS'
-    | 'WEBAPP'
     | 'TWITCH_NOTIFICATIONS'
     | 'LASTFM_INTEGRATION'
     | 'SPOTIFY_INTEGRATION'
@@ -21,10 +18,23 @@ export type FeatureToggleName =
     | 'RSS_BRIDGE'
     | 'SONG_DNA'
 
+/** Kind of feature a flag controls, used to group flags in the admin panel. */
+export type FeatureToggleCategory =
+    'music' | 'integrations' | 'moderation' | 'community'
+
+/**
+ * When a change takes effect. `restart`: part of the feature is read only
+ * when the bot starts (a background service or command registration), so a
+ * switch in the panel fully applies after the next bot restart.
+ */
+export type FeatureToggleApplies = 'immediately' | 'restart'
+
 export type FeatureToggleConfig = {
     name: FeatureToggleName
     enabled: boolean
     description: string
+    category: FeatureToggleCategory
+    appliesOn: FeatureToggleApplies
 }
 
 export type FeatureToggleSource = 'environment' | 'redis' | 'default'

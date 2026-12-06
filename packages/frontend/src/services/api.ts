@@ -340,6 +340,9 @@ export const api = {
                     name: string
                     description: string
                     enabled?: boolean
+                    category?: string
+                    appliesOn?: string
+                    defaultEnabled?: boolean
                 }>
             }>('/features')
             return {

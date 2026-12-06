@@ -36,7 +36,17 @@ import { scheduleMusicReplyCleanup } from './player/replyCleanup'
 const CATEGORY_FLAG_MAP: Partial<Record<CommandCategory, FeatureToggleName>> = {
     moderation: 'MODERATION',
     automod: 'AUTOMOD',
-    management: 'AUTO_MESSAGES',
+}
+
+/**
+ * Single commands behind a flag of their own. AUTO_MESSAGES used to gate the
+ * whole management category, so switching it off also took /settings,
+ * /serversetup, /cleanup and the rest down with it.
+ */
+export const COMMAND_FLAG_MAP: Readonly<Record<string, FeatureToggleName>> = {
+    automessage: 'AUTO_MESSAGES',
+    embed: 'EMBED_BUILDER',
+    lastfm: 'LASTFM_INTEGRATION',
 }
 
 type ExecuteCommandParams = {
@@ -106,19 +116,23 @@ const enforceBotPermissions = async (
 }
 
 /**
- * Resolve the feature toggle for a command category. Replies with an ephemeral
- * "disabled" notice and returns false when the category is gated off; returns
- * true when enabled or ungated. Shared by slash + context-menu execution.
+ * Resolve the feature toggle for a command (its own flag first, else its
+ * category's). Replies with an ephemeral "disabled" notice and returns false
+ * when it is gated off; returns true when enabled or ungated. Shared by
+ * slash + context-menu execution.
  */
 const isFeatureEnabledOrReply = async (
     category: CommandCategory,
     interaction:
         ChatInputCommandInteraction | MessageContextMenuCommandInteraction,
 ): Promise<boolean> => {
-    const categoryFlag = CATEGORY_FLAG_MAP[category]
-    if (!categoryFlag) return true
+    const name = interaction.commandName
+    const flag = Object.hasOwn(COMMAND_FLAG_MAP, name)
+        ? COMMAND_FLAG_MAP[name]
+        : CATEGORY_FLAG_MAP[category]
+    if (!flag) return true
 
-    const isEnabled = await featureToggleService.isEnabled(categoryFlag, {
+    const isEnabled = await featureToggleService.isEnabled(flag, {
         guildId: interaction.guild?.id ?? undefined,
         userId: interaction.user.id,
     })

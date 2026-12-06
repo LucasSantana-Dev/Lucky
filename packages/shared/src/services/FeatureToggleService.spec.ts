@@ -285,8 +285,8 @@ describe('FeatureToggleService', () => {
                 { name: 'AUTOPLAY', enabled: false },
             ])
             await expect(
-                service.getGlobalStatesStrict(['AUTOPLAY', 'WEBAPP']),
-            ).resolves.toEqual({ AUTOPLAY: false, WEBAPP: true })
+                service.getGlobalStatesStrict(['AUTOPLAY', 'MODERATION']),
+            ).resolves.toEqual({ AUTOPLAY: false, MODERATION: true })
             expect(mockFindMany).toHaveBeenCalledTimes(1)
         })
 

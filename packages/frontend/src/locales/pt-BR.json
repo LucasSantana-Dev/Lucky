@@ -434,8 +434,8 @@
         "signInWithDiscord": "Entre com Discord para acessar o painel de administrador.",
         "accessDenied": "Acesso Negado",
         "accessDeniedDesc": "Esta página é restrita aos administradores do bot.",
-        "globalFeatureToggles": "Alternância Global de Recursos",
-        "manageFeatureFlags": "Gerencie sinalizadores de recursos em todos os servidores",
+        "globalFeatureToggles": "Flags globais",
+        "manageFeatureFlags": "Ligue ou desligue funções do bot em todos os servidores, agrupadas por tipo",
         "operations": {
             "title": "Operação",
             "subtitle": "O que está acontecendo agora. Só leitura, atualiza a cada minuto.",
@@ -2054,7 +2054,118 @@
             "title": "Módulos",
             "availableDescription": "Módulos disponíveis neste bot. Fale com um administrador se precisar de um que está desligado.",
             "toggleFailed": "Não foi possível atualizar o módulo global",
-            "reauth": "Entrar de novo"
+            "reauth": "Entrar de novo",
+            "on": "Ligado",
+            "off": "Desligado",
+            "summary": "{{on}} de {{total}} ligadas",
+            "summaryChanged_one": "{{count}} mudada no painel",
+            "summaryChanged_other": "{{count}} mudadas no painel",
+            "writableNote": "Liga ou desliga funções em todos os servidores. A mudança vale na hora, menos onde estiver marcado.",
+            "externalNote": "Estas chaves são gerenciadas fora do painel e não podem ser mudadas aqui.",
+            "changedInPanel": "Salva no painel",
+            "changedFromDefault": "Mudada no painel (padrão: {{state}})",
+            "appliesOnRestart": "Vale por completo depois de reiniciar o bot",
+            "appliesOnRestartHint": "Parte desta função só lê a chave quando o bot liga, então a mudança vale por completo no próximo reinício (deploy).",
+            "toggleAria": "Ligar ou desligar {{name}}",
+            "toastOn": "{{name}} ligado",
+            "toastOff": "{{name}} desligado",
+            "toastFailed": "Não foi possível atualizar {{name}}",
+            "categories": {
+                "music": {
+                    "title": "Música",
+                    "description": "O que toca e como as músicas chegam na fila."
+                },
+                "integrations": {
+                    "title": "Integrações",
+                    "description": "Serviços de fora ligados ao bot."
+                },
+                "moderation": {
+                    "title": "Moderação",
+                    "description": "Manter os servidores seguros e registrar o que acontece."
+                },
+                "community": {
+                    "title": "Comunidade",
+                    "description": "Cargos, boas-vindas e mensagens do servidor."
+                },
+                "other": {
+                    "title": "Outras",
+                    "description": "Flags ainda sem categoria."
+                }
+            },
+            "flags": {
+                "AUTOPLAY": {
+                    "name": "Autoplay",
+                    "description": "Quando a fila acaba, o bot continua tocando músicas parecidas."
+                },
+                "LYRICS": {
+                    "name": "Letras",
+                    "description": "O comando /lyrics, que mostra a letra da música tocando."
+                },
+                "ARTIST_COMMAND": {
+                    "name": "Comando /artist",
+                    "description": "Coloca na fila as músicas mais tocadas de um artista."
+                },
+                "ALBUM_COMMAND": {
+                    "name": "Comando /album",
+                    "description": "Coloca um álbum inteiro na fila."
+                },
+                "COLLABORATIVE_PLAYLIST": {
+                    "name": "Fila colaborativa",
+                    "description": "Deixa o servidor ligar o modo colaborativo (/playlist collaborative), com limite de músicas por pessoa. Desligar aqui só impede de ligar."
+                },
+                "SONG_DNA": {
+                    "name": "DNA da música",
+                    "description": "Mostra o que a música sampleia, regrava ou remixa (Genius). Só ligar com licença do Genius."
+                },
+                "LASTFM_INTEGRATION": {
+                    "name": "Last.fm",
+                    "description": "O comando /lastfm e o registro das músicas no Last.fm de quem vinculou a conta."
+                },
+                "SPOTIFY_INTEGRATION": {
+                    "name": "Spotify",
+                    "description": "Vincular conta do Spotify, o comando /spotify e a página do Spotify no painel."
+                },
+                "TWITCH_NOTIFICATIONS": {
+                    "name": "Avisos da Twitch",
+                    "description": "Avisa no Discord quando um canal da Twitch entra ao vivo."
+                },
+                "RSS_BRIDGE": {
+                    "name": "Feeds RSS",
+                    "description": "Posta no Discord as novidades de feeds RSS (guias da Criativaria)."
+                },
+                "MODERATION": {
+                    "name": "Moderação",
+                    "description": "Comandos de banimento, expulsão, aviso e silenciamento."
+                },
+                "AUTOMOD": {
+                    "name": "Automod",
+                    "description": "Moderação automática de spam nas mensagens."
+                },
+                "SERVER_LOGS": {
+                    "name": "Registros do servidor",
+                    "description": "Registro de auditoria em um canal. Cada servidor liga o seu."
+                },
+                "REACTION_ROLES": {
+                    "name": "Cargos por reação",
+                    "description": "Mensagens com botões ou reações que dão cargos."
+                },
+                "ROLE_MANAGEMENT": {
+                    "name": "Cargos exclusivos",
+                    "description": "Grupos de cargos em que a pessoa só pode ter um por vez."
+                },
+                "AUTO_MESSAGES": {
+                    "name": "Comando /automessage",
+                    "description": "Configurar mensagens de boas-vindas e de saída pelo comando."
+                },
+                "WELCOME_MESSAGES": {
+                    "name": "Boas-vindas e saída",
+                    "description": "Envia as mensagens de boas-vindas e de saída quando alguém entra ou sai."
+                },
+                "EMBED_BUILDER": {
+                    "name": "Comando /embed",
+                    "description": "Monta mensagens formatadas (embeds) a partir de modelos."
+                }
+            }
         },
         "vote": {
             "title": "Vote no Lucky no top.gg para ganhar vantagens",

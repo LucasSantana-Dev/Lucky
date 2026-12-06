@@ -5,6 +5,8 @@ import { MOCK_DISCORD_USER } from './fixtures/test-data'
 import {
     adminAcquisition,
     adminCommands,
+    adminFlagCatalog,
+    adminFlagStates,
     adminOperations,
     adminOverview,
     adminServerDetail,
@@ -89,6 +91,12 @@ async function mockAdmin(page: Page, role: Role) {
         if (path === '/support') return json(route, adminSupportList(NOW))
         return route.fulfill({ status: 404, body: '{}' })
     })
+    await page.route('**/api/features', (route) =>
+        json(route, adminFlagCatalog()),
+    )
+    await page.route('**/api/toggles/global', (route) =>
+        json(route, adminFlagStates()),
+    )
     await page.addInitScript(() => {
         localStorage.setItem('lucky-language', 'pt-BR')
     })
@@ -371,6 +379,33 @@ test.describe('Admin panel', () => {
         await expect(
             page.getByRole('heading', { name: 'Acesso negado' }),
         ).toBeVisible()
+    })
+
+    test('developer sees the flags grouped by kind', async ({ page }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/flags')
+        await expect(
+            page.getByRole('heading', { name: 'Flags globais' }),
+        ).toBeVisible()
+        await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+            'Música',
+            'Integrações',
+            'Moderação',
+            'Comunidade',
+        ])
+        await expect(page.getByTestId('flags-summary')).toHaveText(
+            '15 de 18 ligadas · 1 mudada no painel',
+        )
+        await expect(page.getByTestId('flag-LYRICS')).toContainText(
+            'Mudada no painel (padrão: Desligado)',
+        )
+        await expect(page.getByTestId('flag-RSS_BRIDGE')).toContainText(
+            'Vale por completo depois de reiniciar o bot',
+        )
+        await expect(
+            page.getByRole('switch', { name: 'Ligar ou desligar Last.fm' }),
+        ).toBeEnabled()
+        await shot(page, '13-developer-flags.png')
     })
 
     test('maintainer sees flags read only', async ({ page }) => {

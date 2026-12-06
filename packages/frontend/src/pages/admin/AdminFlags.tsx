@@ -14,8 +14,8 @@ export default function AdminFlagsPage() {
     const { t } = useTranslation()
     const {
         globalToggles,
-        globalToggleProvider,
         globalTogglesWritable,
+        globalToggleSources,
         isLoading,
         loadError,
         retryLoad,
@@ -67,7 +67,7 @@ export default function AdminFlagsPage() {
             ) : (
                 <GlobalTogglesSection
                     toggles={globalToggles}
-                    provider={globalToggleProvider}
+                    sources={globalToggleSources}
                     writable={globalTogglesWritable}
                     canEdit={canWrite}
                     onToggle={handleGlobalToggle}

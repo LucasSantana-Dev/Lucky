@@ -4,13 +4,6 @@ import { navigateToFeatures, waitForFeatures } from './helpers/page-helpers'
 import { getFeatureCard } from './helpers/ui-helpers'
 import { MOCK_FEATURES } from './fixtures/test-data'
 
-const featureLabel = (name: string): string =>
-    name
-        .toLowerCase()
-        .split('_')
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ')
-
 test.describe('Feature Toggles', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockApiResponses(page)
@@ -27,24 +20,21 @@ test.describe('Feature Toggles', () => {
         for (const feature of MOCK_FEATURES) {
             const card = getFeatureCard(page, feature.name)
             await expect(card).toBeVisible()
-            await expect(card).toContainText(feature.description)
+            await expect(card).toContainText(feature.text)
         }
         await expect(page.getByRole('switch')).toHaveCount(MOCK_FEATURES.length)
     })
 
-    test('feature switches are read-only and marked as managed', async ({
-        page,
-    }) => {
+    test('feature switches are read-only', async ({ page }) => {
         await navigateToFeatures(page)
         await waitForFeatures(page)
 
         for (const feature of MOCK_FEATURES) {
             const card = getFeatureCard(page, feature.name)
             const toggle = card.getByRole('switch', {
-                name: `Toggle ${featureLabel(feature.name)}`,
+                name: `Switch ${feature.label} on or off`,
             })
             await expect(toggle).toBeDisabled()
-            await expect(card).toContainText('Managed')
         }
     })
 
@@ -61,7 +51,9 @@ test.describe('Feature Toggles', () => {
         await navigateToFeatures(page)
         await waitForFeatures(page)
 
-        const toggle = page.getByRole('switch', { name: 'Toggle Autoplay' })
+        const toggle = page.getByRole('switch', {
+            name: 'Switch Autoplay on or off',
+        })
         const before = await toggle.getAttribute('aria-checked')
         await expect(toggle).toBeDisabled()
 
