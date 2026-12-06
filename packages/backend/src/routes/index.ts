@@ -28,7 +28,7 @@ import { setupWebhookApiRoutes, setupWebhookPublicRoutes } from './webhooks'
 import { setupAdminRoutes } from './admin'
 import { apiLimiter, writeLimiter } from '../middleware/rateLimit'
 import { requireAuth } from '../middleware/auth'
-import { requireAdmin } from '../middleware/requireAdmin'
+import { requireAdmin, requireAdminViewer } from '../middleware/requireAdmin'
 import { requireGuildModuleAccess } from '../middleware/guildAccess'
 import { errorHandler } from '../middleware/errorHandler'
 import { setupHealthRoutes } from './health'
@@ -144,7 +144,7 @@ export function setupRoutes(app: Express): void {
     // /api limiter/guards so it uses its own strict limiter (#1283).
     setupSecurityRoutes(app)
     app.use('/api/', apiLimiter)
-    app.use('/api/admin', requireAuth, requireAdmin)
+    app.use('/api/admin', requireAuth, requireAdminViewer)
     app.use('/api/toggles/global', requireAuth, requireAdmin, writeLimiter)
     setupWebhookApiRoutes(app)
     setupAdminRoutes(app)

@@ -9,7 +9,7 @@ import { authLimiter } from '../middleware/rateLimit'
 import { handleOAuthCallback } from './authCallback'
 import { getPrimaryFrontendUrl } from '../utils/frontendOrigin'
 import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
-import { isDeveloperUser } from '../middleware/requireAdmin'
+import { isDeveloperUser, resolveAdminRole } from '../middleware/requireAdmin'
 
 const getFrontendUrl = (): string => {
     return getPrimaryFrontendUrl()
@@ -141,6 +141,7 @@ export function setupAuthRoutes(app: Express): void {
                 return res.json({ authenticated: false })
             }
 
+            const adminRole = await resolveAdminRole(sessionData.user.id)
             res.json({
                 authenticated: true,
                 user: {
@@ -150,6 +151,7 @@ export function setupAuthRoutes(app: Express): void {
                     globalName: sessionData.user.global_name,
                     avatar: sessionData.user.avatar,
                     isDeveloper: isDeveloperUser(sessionData.user.id),
+                    adminRole,
                 },
             })
         } catch (error) {
