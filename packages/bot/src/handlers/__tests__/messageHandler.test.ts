@@ -40,9 +40,11 @@ jest.mock('../message/xpHandler', () => ({
 import { featureToggleService } from '@lucky/shared/services'
 import { errorLog } from '@lucky/shared/utils'
 import { handleMessageCreate } from '../messageHandler'
+import { __setManagementSuiteForTests } from '../../config/managementSuite'
 
 describe('messageHandler', () => {
     beforeEach(() => {
+        __setManagementSuiteForTests(true)
         jest.clearAllMocks()
         mockExecute.mockClear()
         mockRegister.mockClear()
@@ -165,6 +167,26 @@ describe('messageHandler', () => {
                 'AUTOMOD',
                 { guildId: 'guild1' },
             )
+        })
+
+        it('skips automod, spam and XP while the management suite is off', async () => {
+            __setManagementSuiteForTests(false)
+            const mockClient = {
+                on: jest.fn(),
+            } as unknown as Client
+
+            handleMessageCreate(mockClient)
+
+            const callback = (mockClient.on as jest.Mock).mock.calls[0][1]
+
+            await callback({
+                guild: { id: 'guild1' },
+                member: { id: 'member1' },
+                author: { id: 'user1', bot: false },
+            } as unknown as Message)
+
+            expect(featureToggleService.isEnabled).not.toHaveBeenCalled()
+            expect(mockExecute).not.toHaveBeenCalled()
         })
 
         it('should handle featureToggleService failures gracefully', async () => {

@@ -21,6 +21,7 @@ import {
     featureToggleService,
     logSettingsService,
 } from '@lucky/shared/services'
+import { isManagementSuiteEnabled } from '../config/managementSuite'
 import { errorLog, debugLog } from '@lucky/shared/utils'
 import { postToModLog } from '../functions/moderation/helpers/modLogPoster.js'
 
@@ -486,6 +487,7 @@ export function handleAuditEvents(client: Client): void {
     client.on(
         Events.MessageDelete,
         async (message: Message<boolean> | PartialMessage<boolean>) => {
+            if (!isManagementSuiteEnabled()) return
             try {
                 await handleMessageDelete(message)
             } catch (error) {
@@ -498,6 +500,7 @@ export function handleAuditEvents(client: Client): void {
     )
 
     client.on(Events.GuildBanAdd, async (ban: GuildBan) => {
+        if (!isManagementSuiteEnabled()) return
         try {
             await handleGuildBanAdd(ban)
         } catch (error) {
@@ -509,6 +512,7 @@ export function handleAuditEvents(client: Client): void {
     })
 
     client.on(Events.GuildBanRemove, async (ban: GuildBan) => {
+        if (!isManagementSuiteEnabled()) return
         try {
             await handleGuildBanRemove(ban)
         } catch (error) {
@@ -522,6 +526,7 @@ export function handleAuditEvents(client: Client): void {
     client.on(
         Events.ChannelCreate,
         async (channel: DMChannel | NonThreadGuildBasedChannel) => {
+            if (!isManagementSuiteEnabled()) return
             try {
                 if ('guild' in channel) {
                     await handleChannelCreate(channel as GuildChannel)
@@ -538,6 +543,7 @@ export function handleAuditEvents(client: Client): void {
     client.on(
         Events.ChannelDelete,
         async (channel: DMChannel | NonThreadGuildBasedChannel) => {
+            if (!isManagementSuiteEnabled()) return
             try {
                 if ('guild' in channel) {
                     await handleChannelDelete(channel as GuildChannel)
@@ -552,6 +558,7 @@ export function handleAuditEvents(client: Client): void {
     )
 
     client.on(Events.GuildRoleCreate, async (role: Role) => {
+        if (!isManagementSuiteEnabled()) return
         try {
             await handleRoleCreate(role)
         } catch (error) {
@@ -563,6 +570,7 @@ export function handleAuditEvents(client: Client): void {
     })
 
     client.on(Events.GuildRoleDelete, async (role: Role) => {
+        if (!isManagementSuiteEnabled()) return
         try {
             await handleRoleDelete(role)
         } catch (error) {
@@ -574,6 +582,7 @@ export function handleAuditEvents(client: Client): void {
     })
 
     client.on(Events.GuildMemberAdd, async (member: GuildMember) => {
+        if (!isManagementSuiteEnabled()) return
         try {
             await handleGuildMemberAdd(member)
         } catch (error) {
@@ -587,6 +596,7 @@ export function handleAuditEvents(client: Client): void {
     client.on(
         Events.GuildMemberRemove,
         async (member: GuildMember | PartialGuildMember) => {
+            if (!isManagementSuiteEnabled()) return
             try {
                 await handleGuildMemberRemove(member)
             } catch (error) {

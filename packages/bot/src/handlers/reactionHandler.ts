@@ -12,6 +12,7 @@ import { getSongInfoMessage } from './player/nowPlayingDisplay'
 import { recordRecommendationSkipReason } from '../services/musicRecommendation/recommendationTelemetry'
 import { getPrismaClient } from '@lucky/shared/utils/database/prismaClient'
 import { SKIP_REASON_EMOJI_MAP } from '../utils/music/skipReasonMap'
+import { isManagementSuiteEnabled } from '../config/managementSuite'
 
 async function handleGiveawayReaction(
     reaction: MessageReaction | PartialMessageReaction,
@@ -139,7 +140,9 @@ export function handleReactionEvents(client: Client): void {
             user: User | PartialUser,
         ) => {
             try {
-                await handleGiveawayReaction(reaction, user)
+                if (isManagementSuiteEnabled()) {
+                    await handleGiveawayReaction(reaction, user)
+                }
                 await handleSkipReasonReaction(reaction, user)
             } catch (error) {
                 errorLog({ message: 'Error handling reaction:', error })

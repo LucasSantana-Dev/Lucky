@@ -7,6 +7,7 @@ import appSource from './App.tsx?raw'
 import { useAuthStore } from '@/stores/authStore'
 import { useGuildStore } from '@/stores/guildStore'
 import type { EffectiveAccessMap } from '@/types/rbac'
+import { useFeatureFlagsStore } from '@/stores/featureFlagsStore'
 
 vi.mock('@/stores/authStore')
 vi.mock('@/stores/guildStore')
@@ -133,6 +134,10 @@ describe('App authenticated routing', () => {
         vi.clearAllMocks()
         mockAuthStore()
         mockGuildStore()
+        useFeatureFlagsStore.setState({
+            flags: { MANAGEMENT_SUITE: true },
+            status: 'ready',
+        })
     })
 
     test('renders landing page for unauthenticated root route', async () => {
@@ -267,6 +272,36 @@ describe('App authenticated routing', () => {
         expect(
             await screen.findByRole('heading', { name: 'Moderation Page' }),
         ).toBeInTheDocument()
+    })
+
+    test('sends a retired management page to the overview while MANAGEMENT_SUITE is off', async () => {
+        useFeatureFlagsStore.setState({
+            flags: { MANAGEMENT_SUITE: false },
+            status: 'ready',
+        })
+        mockAuthStore({ isAuthenticated: true })
+        mockGuildStore({
+            selectedGuild: {
+                id: '123',
+                name: 'Guild',
+                effectiveAccess: {
+                    ...NONE_ACCESS,
+                    overview: 'manage',
+                    settings: 'manage',
+                    moderation: 'view',
+                },
+            },
+            memberContextLoading: false,
+        })
+
+        renderAt('/moderation')
+
+        expect(
+            await screen.findByRole('heading', { name: 'Dashboard Page' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.queryByRole('heading', { name: 'Moderation Page' }),
+        ).not.toBeInTheDocument()
     })
 
     test('renders forbidden state when authenticated user lacks module access', async () => {

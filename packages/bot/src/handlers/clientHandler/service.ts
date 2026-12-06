@@ -20,6 +20,7 @@ import {
     splitCommandsForRegistration,
 } from '../../config/hostedCommands'
 import { refreshFeatureHiddenCommands } from '../../config/commandFeatureFlags'
+import { refreshManagementSuite } from '../../config/managementSuite'
 import { localizeCommandPayload } from '../../config/commandLocalizations'
 import { modDigestSchedulerService } from '../../utils/moderation/modDigestScheduler'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
@@ -115,6 +116,12 @@ export async function startClient({
                 })
             })
 
+            // Server management tools (being retired): read once per boot,
+            // before their schedulers and Twitch below decide to start.
+            const managementOn = await refreshManagementSuite((flag) =>
+                featureToggleService.isEnabledGlobalStrict(flag),
+            )
+
             try {
                 if (client.user) {
                     infoLog({
@@ -192,9 +199,11 @@ export async function startClient({
                 // The one-off cleanup is `npm run commands:clear-guild` (#1886),
                 // run once global registration is confirmed live.
 
-                const { startTwitchService } =
-                    await import('../../twitch/index.js')
-                await startTwitchService(client)
+                if (managementOn) {
+                    const { startTwitchService } =
+                        await import('../../twitch/index.js')
+                    await startTwitchService(client)
+                }
 
                 const { startRssBridgeService } =
                     await import('../../services/RssBridgeService.js')
@@ -210,7 +219,7 @@ export async function startClient({
             // failure (command registration, twitch service) cannot suppress
             // weekly digests for the entire process.
             try {
-                modDigestSchedulerService.start(client)
+                if (managementOn) modDigestSchedulerService.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start mod digest scheduler',
@@ -219,7 +228,7 @@ export async function startClient({
             }
 
             try {
-                birthdayScheduler.start(client)
+                if (managementOn) birthdayScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start birthday scheduler',
@@ -268,7 +277,7 @@ export async function startClient({
             }
 
             try {
-                reminderScheduler.start(client)
+                if (managementOn) reminderScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start reminder scheduler',
@@ -277,7 +286,7 @@ export async function startClient({
             }
 
             try {
-                supportSessionScheduler.start(client)
+                if (managementOn) supportSessionScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start support session scheduler',
@@ -286,7 +295,7 @@ export async function startClient({
             }
 
             try {
-                giveawayScheduler.start(client)
+                if (managementOn) giveawayScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start giveaway scheduler',
@@ -313,7 +322,7 @@ export async function startClient({
             }
 
             try {
-                channelPurgeScheduler.start(client)
+                if (managementOn) channelPurgeScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start channel purge scheduler',

@@ -1,5 +1,6 @@
 import type { FeatureToggleName } from '@lucky/shared/types'
 import { warnLog } from '@lucky/shared/utils'
+import { MANAGEMENT_COMMAND_NAMES } from './managementSuite'
 
 /**
  * Commands that only exist while a feature flag is on. With the flag off
@@ -11,6 +12,9 @@ export const COMMAND_FEATURE_FLAGS: Readonly<
     Record<string, FeatureToggleName>
 > = {
     spotify: 'SPOTIFY_INTEGRATION',
+    ...Object.fromEntries(
+        MANAGEMENT_COMMAND_NAMES.map((name) => [name, 'MANAGEMENT_SUITE']),
+    ),
 }
 
 let hiddenCommands: ReadonlySet<string> = new Set(
