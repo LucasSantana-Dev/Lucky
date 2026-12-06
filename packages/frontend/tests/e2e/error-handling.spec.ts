@@ -81,7 +81,7 @@ test.describe('Error Handling', () => {
 
         await expect(banner).toHaveCount(0)
         await expect(
-            page.getByRole('switch', { name: 'Toggle Autoplay' }),
+            page.getByRole('switch', { name: 'Switch Autoplay on or off' }),
         ).toBeVisible()
     })
 

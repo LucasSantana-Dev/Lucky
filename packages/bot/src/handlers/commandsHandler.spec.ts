@@ -163,6 +163,86 @@ describe('commandsHandler', () => {
             expect(command.execute).not.toHaveBeenCalled()
         })
 
+        it('does not gate management commands behind AUTO_MESSAGES', async () => {
+            const command = createMockCommand({ category: 'management' })
+            const interaction = createMockInteraction({
+                commandName: 'settings',
+            } as never)
+            const client = createMockClient()
+            client.commands.set('settings', command)
+
+            await executeCommand({ interaction, client })
+
+            expect(featureToggleService.isEnabled).not.toHaveBeenCalled()
+            expect(command.execute).toHaveBeenCalled()
+        })
+
+        it.each([
+            ['automessage', 'AUTO_MESSAGES'],
+            ['embed', 'EMBED_BUILDER'],
+            ['lastfm', 'LASTFM_INTEGRATION'],
+        ])('gates /%s behind %s', async (name, flag) => {
+            ;(featureToggleService.isEnabled as jest.Mock).mockResolvedValue(
+                false,
+            )
+            const command = createMockCommand({ category: 'management' })
+            const interaction = createMockInteraction({
+                commandName: name,
+            } as never)
+            const client = createMockClient()
+            client.commands.set(name, command)
+
+            await executeCommand({ interaction, client })
+
+            expect(featureToggleService.isEnabled).toHaveBeenCalledWith(
+                flag,
+                expect.objectContaining({ guildId: 'guild-1' }),
+            )
+            expect(command.execute).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['embed', 'list'],
+            ['embed', 'delete'],
+            ['automessage', 'list'],
+            ['lastfm', 'status'],
+        ])('keeps /%s %s usable while its flag is off', async (name, sub) => {
+            ;(featureToggleService.isEnabled as jest.Mock).mockResolvedValue(
+                false,
+            )
+            const command = createMockCommand({ category: 'management' })
+            const interaction = createMockInteraction({
+                commandName: name,
+                isChatInputCommand: () => true,
+                options: { getSubcommand: () => sub },
+            } as never)
+            const client = createMockClient()
+            client.commands.set(name, command)
+
+            await executeCommand({ interaction, client })
+
+            expect(featureToggleService.isEnabled).not.toHaveBeenCalled()
+            expect(command.execute).toHaveBeenCalled()
+        })
+
+        it('still gates /embed create while EMBED_BUILDER is off', async () => {
+            ;(featureToggleService.isEnabled as jest.Mock).mockResolvedValue(
+                false,
+            )
+            const command = createMockCommand({ category: 'management' })
+            const interaction = createMockInteraction({
+                commandName: 'embed',
+                isChatInputCommand: () => true,
+                options: { getSubcommand: () => 'create' },
+            } as never)
+            const client = createMockClient()
+            client.commands.set('embed', command)
+
+            await executeCommand({ interaction, client })
+
+            expect(command.execute).not.toHaveBeenCalled()
+        })
+
         it('should handle command execution errors', async () => {
             const command = createMockCommand()
             ;(command.execute as jest.Mock).mockRejectedValue(

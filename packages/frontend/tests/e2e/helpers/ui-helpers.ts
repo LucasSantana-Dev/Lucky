@@ -5,11 +5,7 @@ export function getServerCard(page: Page, serverName: string): Locator {
 }
 
 export function getFeatureCard(page: Page, featureName: string): Locator {
-    const formattedName = featureName.replace(/_/g, ' ')
-    return page
-        .getByRole('article')
-        .filter({ hasText: new RegExp(formattedName, 'i') })
-        .first()
+    return page.getByTestId(`flag-${featureName}`)
 }
 
 // Header chip: "Active server: <name>. Click to switch." or "Select a server".

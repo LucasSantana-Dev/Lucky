@@ -101,6 +101,8 @@ interface FeaturesState {
     globalToggles: FeatureToggleState
     globalToggleProvider: GlobalFeatureToggleProvider
     globalTogglesWritable: boolean
+    /** Per flag: `database` when the panel saved a value, else the default. */
+    globalToggleSources: GlobalToggleSources
     /** True while the catalog or the global toggles are loading. */
     isLoading: boolean
     /** The global toggles error first, else the catalog one. */
@@ -119,26 +121,30 @@ interface FeaturesState {
 
 const createDefaultToggles = (): FeatureToggleState => {
     const toggleNames: FeatureToggleName[] = [
-        'MUSIC_RECOMMENDATIONS',
         'AUTOPLAY',
         'LYRICS',
-        'QUEUE_MANAGEMENT',
         'REACTION_ROLES',
         'ROLE_MANAGEMENT',
         'MODERATION',
         'AUTOMOD',
         'AUTO_MESSAGES',
         'SERVER_LOGS',
-        'WEBAPP',
         'TWITCH_NOTIFICATIONS',
         'LASTFM_INTEGRATION',
         'SPOTIFY_INTEGRATION',
         'WELCOME_MESSAGES',
+        'ARTIST_COMMAND',
+        'ALBUM_COMMAND',
+        'EMBED_BUILDER',
+        'COLLABORATIVE_PLAYLIST',
+        'RSS_BRIDGE',
+        'SONG_DNA',
     ]
     const disabledByDefault: FeatureToggleName[] = [
         'LYRICS',
         'SPOTIFY_INTEGRATION',
         'SERVER_LOGS',
+        'SONG_DNA',
     ]
     return toggleNames.reduce((acc, name) => {
         acc[name] = !disabledByDefault.includes(name)
@@ -148,11 +154,16 @@ const createDefaultToggles = (): FeatureToggleState => {
 
 const defaultToggles = createDefaultToggles()
 
+type GlobalToggleSources = Partial<
+    Record<FeatureToggleName, GlobalFeatureToggleProvider>
+>
+
 export const useFeaturesStore = create<FeaturesState>((set) => ({
     features: [],
     globalToggles: defaultToggles,
     globalToggleProvider: 'environment',
     globalTogglesWritable: false,
+    globalToggleSources: {},
     isLoading: false,
     loadError: null,
     loadingBy: { catalog: false, global: false },
@@ -202,6 +213,7 @@ export const useFeaturesStore = create<FeaturesState>((set) => ({
                 globalToggles: response.data.toggles,
                 globalToggleProvider: response.data.provider ?? 'environment',
                 globalTogglesWritable: response.data.writable ?? false,
+                globalToggleSources: response.data.sources ?? {},
                 ...loadPatch(state, 'global', false, null),
             }))
         } catch (error) {
@@ -210,6 +222,7 @@ export const useFeaturesStore = create<FeaturesState>((set) => ({
                 globalToggles: defaultToggles,
                 globalToggleProvider: 'environment',
                 globalTogglesWritable: false,
+                globalToggleSources: {},
                 ...loadPatch(
                     state,
                     'global',
@@ -229,6 +242,14 @@ export const useFeaturesStore = create<FeaturesState>((set) => ({
 
         try {
             await api.features.updateGlobalToggle(name, enabled)
+            // The backend saved an override: the flag no longer follows its
+            // default.
+            set((state) => ({
+                globalToggleSources: {
+                    ...state.globalToggleSources,
+                    [name]: 'database',
+                },
+            }))
             // The menu and route guards read featureFlagsStore: show or hide
             // the page right away, without a reload.
             useFeatureFlagsStore.getState().setFlag(name, enabled)

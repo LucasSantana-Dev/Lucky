@@ -107,6 +107,10 @@ export function setupToggleRoutes(app: Express): void {
             const features = Object.values(config).map((toggle) => ({
                 name: toggle.name,
                 description: toggle.description,
+                category: toggle.category,
+                appliesOn: toggle.appliesOn,
+                // Value with no override saved in the panel (config or env).
+                defaultEnabled: toggle.enabled,
                 ...(toggle.name in states
                     ? { enabled: states[toggle.name] }
                     : {}),

@@ -1,6 +1,7 @@
 import type { Track, GuildQueue } from 'discord-player'
 import { LRUCache } from 'lru-cache'
 import { debugLog, errorLog } from '@lucky/shared/utils'
+import { featureToggleService } from '@lucky/shared/services'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import {
     isLastFmConfigured,
@@ -201,6 +202,11 @@ async function handleTargetFailure(
     })
 }
 
+/** LASTFM_INTEGRATION switched off in the admin panel stops scrobbling. */
+function isLastFmEnabledFor(guildId: string): Promise<boolean> {
+    return featureToggleService.isEnabled('LASTFM_INTEGRATION', { guildId })
+}
+
 /**
  * Update Last.fm "now playing" for the requester and every linked listener.
  * Stores the track's start timestamp for later scrobbling.
@@ -213,6 +219,7 @@ export async function updateLastFmNowPlaying(
     // Capture the start time before any async call so it records when THIS
     // track started, not when the requests complete.
     const trackStartTime = Math.floor(Date.now() / 1000)
+    if (!(await isLastFmEnabledFor(queue.guild.id))) return
     const targets = await getLastFmTargets(queue, track)
     if (targets.length === 0) return
     const durationSec =
@@ -285,6 +292,7 @@ export async function scrobbleCurrentTrackIfLastFm(
 ): Promise<void> {
     const trackToScrobble = track ?? queue.currentTrack
     if (!trackToScrobble || !isLastFmConfigured()) return
+    if (!(await isLastFmEnabledFor(queue.guild.id))) return
     if (
         playedSeconds !== undefined &&
         !meetsScrobbleRule(trackToScrobble.durationMS, playedSeconds)

@@ -30,6 +30,9 @@ export function useFeatures() {
     const fetchGlobalToggles = useFeaturesStore(
         (state) => state.fetchGlobalToggles,
     )
+    const globalToggleSources = useFeaturesStore(
+        (state) => state.globalToggleSources,
+    )
     const updateGlobalToggle = useFeaturesStore(
         (state) => state.updateGlobalToggle,
     )
@@ -74,6 +77,7 @@ export function useFeatures() {
         globalToggles,
         globalToggleProvider,
         globalTogglesWritable,
+        globalToggleSources,
         isLoading,
         features,
         loadError,

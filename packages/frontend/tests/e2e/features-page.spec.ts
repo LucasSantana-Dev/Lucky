@@ -80,11 +80,11 @@ test.describe('Features Page', () => {
         await navigateToFeatures(page)
         await waitForFeatures(page)
 
-        // Global toggles moved to /admin; the features page marks them as
-        // managed globally on each card instead of rendering a section.
-        await expect(page.getByLabel('Global feature').first()).toBeVisible({
-            timeout: 5000,
-        })
+        // Global toggles moved to /admin; the features page lists the
+        // modules grouped by kind.
+        await expect(
+            page.getByRole('heading', { name: 'Music', exact: true }),
+        ).toBeVisible({ timeout: 5000 })
     })
 
     test('feature switches reflect server toggles and are read-only', async ({
@@ -94,9 +94,9 @@ test.describe('Features Page', () => {
         await waitForFeatures(page)
 
         const expected: Record<string, string> = {
-            'Toggle Music Recommendations': 'true',
-            'Toggle Autoplay': 'true',
-            'Toggle Lyrics': 'false',
+            'Switch /artist command on or off': 'true',
+            'Switch Autoplay on or off': 'true',
+            'Switch Lyrics on or off': 'false',
         }
         for (const [name, checked] of Object.entries(expected)) {
             const toggle = page.getByRole('switch', { name })
@@ -151,10 +151,10 @@ test.describe('Features Page', () => {
                     body: JSON.stringify({
                         guildId: '111111111111111111',
                         toggles: {
-                            MUSIC_RECOMMENDATIONS: true,
+                            ARTIST_COMMAND: true,
                             AUTOPLAY: true,
                             LYRICS: true,
-                            QUEUE_MANAGEMENT: true,
+                            ALBUM_COMMAND: true,
                             REACTION_ROLES: true,
                             ROLE_MANAGEMENT: true,
                         },
@@ -182,22 +182,25 @@ test.describe('Features Page', () => {
         const featureCard = getFeatureCard(page, firstFeature.name)
 
         await expect(
-            featureCard.getByRole('heading', {
-                name: new RegExp(firstFeature.name.replace(/_/g, ' '), 'i'),
-            }),
+            featureCard.getByRole('heading', { name: firstFeature.label }),
         ).toBeVisible()
     })
 
-    test('badge indicators show the managed state on each card', async ({
-        page,
-    }) => {
+    test('cards are grouped under their category', async ({ page }) => {
         await navigateToFeatures(page)
         await waitForFeatures(page)
 
+        const titles: Record<string, string> = {
+            music: 'Music',
+            community: 'Community',
+        }
         for (const feature of MOCK_FEATURES) {
-            await expect(getFeatureCard(page, feature.name)).toContainText(
-                'Managed',
-            )
+            const section = page.getByRole('region', {
+                name: titles[feature.category],
+            })
+            await expect(
+                section.getByTestId(`flag-${feature.name}`),
+            ).toBeVisible()
         }
     })
 

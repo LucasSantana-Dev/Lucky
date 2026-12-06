@@ -7,6 +7,11 @@ import type { Guild, Client } from 'discord.js'
 // consts are still in the temporal dead zone.
 const mockDebugLog = jest.fn()
 const mockErrorLog = jest.fn()
+const mockIsEnabled = jest.fn()
+
+jest.mock('@lucky/shared/services', () => ({
+    featureToggleService: { isEnabled: mockIsEnabled },
+}))
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: mockDebugLog,
@@ -41,6 +46,7 @@ describe('lastfmScrobbler', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
+        mockIsEnabled.mockResolvedValue(true)
 
         mockGuild = {
             id: 'guild-123',
@@ -108,6 +114,20 @@ describe('lastfmScrobbler', () => {
                 mockTrack as Track,
             )
 
+            expect(mockLastFm.updateNowPlaying).not.toHaveBeenCalled()
+        })
+
+        it('skips now playing while LASTFM_INTEGRATION is off', async () => {
+            mockIsEnabled.mockResolvedValue(false)
+
+            await updateLastFmNowPlaying(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+            )
+
+            expect(mockIsEnabled).toHaveBeenCalledWith('LASTFM_INTEGRATION', {
+                guildId: 'guild-123',
+            })
             expect(mockLastFm.updateNowPlaying).not.toHaveBeenCalled()
         })
 
@@ -310,6 +330,14 @@ describe('lastfmScrobbler', () => {
 
         it('returns early when Last.fm is not configured', async () => {
             mockLastFm.isLastFmConfigured.mockReturnValue(false)
+
+            await scrobbleCurrentTrackIfLastFm(mockQueue as GuildQueue)
+
+            expect(mockLastFm.scrobble).not.toHaveBeenCalled()
+        })
+
+        it('does not scrobble while LASTFM_INTEGRATION is off', async () => {
+            mockIsEnabled.mockResolvedValue(false)
 
             await scrobbleCurrentTrackIfLastFm(mockQueue as GuildQueue)
 

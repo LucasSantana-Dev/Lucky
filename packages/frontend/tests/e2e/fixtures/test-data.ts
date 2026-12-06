@@ -103,53 +103,69 @@ export const MOCK_GUILD_MEMBER_CONTEXT = {
     canManageRbac: true,
 }
 
+/**
+ * `label` and `text` are what the card shows: the English translation of the
+ * flag (locales/en.json ui.features.flags), not the backend description.
+ */
 export const MOCK_FEATURES = [
     {
-        name: 'MUSIC_RECOMMENDATIONS',
-        description: 'Enable music recommendations',
-        isGlobal: false,
+        name: 'ARTIST_COMMAND',
+        description: 'Enable /artist command',
+        category: 'music',
+        label: '/artist command',
+        text: 'Queues the most played songs of an artist.',
     },
     {
         name: 'AUTOPLAY',
         description: 'Enable autoplay for music queue',
-        isGlobal: false,
+        category: 'music',
+        label: 'Autoplay',
+        text: 'When the queue ends, the bot keeps playing similar songs.',
     },
     {
         name: 'LYRICS',
         description: 'Enable lyrics display',
-        isGlobal: false,
+        category: 'music',
+        label: 'Lyrics',
+        text: 'The /lyrics command, which shows the lyrics of the song playing.',
     },
     {
-        name: 'QUEUE_MANAGEMENT',
-        description: 'Enable advanced queue management',
-        isGlobal: false,
+        name: 'ALBUM_COMMAND',
+        description: 'Enable /album command',
+        category: 'music',
+        label: '/album command',
+        text: 'Queues a whole album.',
     },
     {
         name: 'REACTION_ROLES',
         description: 'Enable reaction roles feature',
-        isGlobal: false,
+        category: 'community',
+        label: 'Reaction roles',
+        text: 'Messages with buttons or reactions that give roles.',
     },
     {
         name: 'ROLE_MANAGEMENT',
         description: 'Enable role management features',
-        isGlobal: false,
+        category: 'community',
+        label: 'Exclusive roles',
+        text: 'Groups of roles where a member can only have one at a time.',
     },
 ]
 
 export const MOCK_GLOBAL_TOGGLES = {
-    MUSIC_RECOMMENDATIONS: false,
+    ARTIST_COMMAND: false,
     AUTOPLAY: true,
     LYRICS: true,
-    QUEUE_MANAGEMENT: true,
+    ALBUM_COMMAND: true,
     REACTION_ROLES: false,
     ROLE_MANAGEMENT: true,
 }
 
 export const MOCK_SERVER_TOGGLES = {
-    MUSIC_RECOMMENDATIONS: true,
+    ARTIST_COMMAND: true,
     AUTOPLAY: false,
     LYRICS: true,
-    QUEUE_MANAGEMENT: true,
+    ALBUM_COMMAND: true,
     REACTION_ROLES: true,
     ROLE_MANAGEMENT: false,
 }

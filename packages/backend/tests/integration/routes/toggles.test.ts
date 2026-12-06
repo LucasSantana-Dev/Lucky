@@ -51,10 +51,16 @@ jest.mock('@lucky/shared/config', () => ({
         AUTOPLAY: {
             name: 'AUTOPLAY',
             description: 'Autoplay feature',
+            enabled: true,
+            category: 'music',
+            appliesOn: 'immediately',
         },
         LYRICS: {
             name: 'LYRICS',
             description: 'Lyrics feature',
+            enabled: false,
+            category: 'music',
+            appliesOn: 'immediately',
         },
     })),
 }))
@@ -80,12 +86,18 @@ describe('Toggles Routes Integration', () => {
             AUTOPLAY: {
                 name: 'AUTOPLAY',
                 description: 'Autoplay feature',
+                enabled: true,
+                category: 'music',
+                appliesOn: 'immediately',
             },
             LYRICS: {
                 name: 'LYRICS',
                 description: 'Lyrics feature',
+                enabled: false,
+                category: 'music',
+                appliesOn: 'immediately',
             },
-        } as ReturnType<typeof getFeatureToggleConfig>)
+        } as unknown as ReturnType<typeof getFeatureToggleConfig>)
 
         const sharedServices = await import('@lucky/shared/services')
         featureToggleService = sharedServices.featureToggleService
@@ -171,8 +183,20 @@ describe('Toggles Routes Integration', () => {
                 .expect(200)
 
             expect(response.body.features).toEqual([
-                { name: 'AUTOPLAY', description: 'Autoplay feature' },
-                { name: 'LYRICS', description: 'Lyrics feature' },
+                {
+                    name: 'AUTOPLAY',
+                    description: 'Autoplay feature',
+                    category: 'music',
+                    appliesOn: 'immediately',
+                    defaultEnabled: true,
+                },
+                {
+                    name: 'LYRICS',
+                    description: 'Lyrics feature',
+                    category: 'music',
+                    appliesOn: 'immediately',
+                    defaultEnabled: false,
+                },
             ])
         })
 
@@ -375,11 +399,17 @@ describe('Toggles Routes Integration', () => {
                 {
                     name: 'AUTOPLAY',
                     description: 'Autoplay feature',
+                    category: 'music',
+                    appliesOn: 'immediately',
+                    defaultEnabled: true,
                     enabled: true,
                 },
                 {
                     name: 'LYRICS',
                     description: 'Lyrics feature',
+                    category: 'music',
+                    appliesOn: 'immediately',
+                    defaultEnabled: false,
                     enabled: false,
                 },
             ])

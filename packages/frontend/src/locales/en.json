@@ -435,7 +435,7 @@
         "accessDenied": "Access Denied",
         "accessDeniedDesc": "This page is restricted to bot administrators.",
         "globalFeatureToggles": "Global Feature Toggles",
-        "manageFeatureFlags": "Manage feature flags across all servers",
+        "manageFeatureFlags": "Switch bot features on or off across all servers, grouped by kind",
         "operations": {
             "title": "Operations",
             "subtitle": "What is happening right now. Read only, refreshes every minute.",
@@ -2054,7 +2054,118 @@
             "title": "Features",
             "availableDescription": "Features currently available on this bot. Contact an admin if a feature you need is disabled.",
             "toggleFailed": "Failed to update global toggle",
-            "reauth": "Re-authenticate"
+            "reauth": "Re-authenticate",
+            "on": "On",
+            "off": "Off",
+            "summary": "{{on}} of {{total}} on",
+            "summaryChanged_one": "{{count}} changed in the panel",
+            "summaryChanged_other": "{{count}} changed in the panel",
+            "writableNote": "Switch features on or off for every server. Changes apply right away, except where marked.",
+            "externalNote": "These switches are managed outside the panel and cannot be changed here.",
+            "changedInPanel": "Saved in the panel",
+            "changedFromDefault": "Changed in the panel (default: {{state}})",
+            "appliesOnRestart": "Fully applies after a bot restart",
+            "appliesOnRestartHint": "Part of this feature reads the switch only when the bot starts, so the change fully applies on the next restart (deploy).",
+            "toggleAria": "Switch {{name}} on or off",
+            "toastOn": "{{name}} on",
+            "toastOff": "{{name}} off",
+            "toastFailed": "Could not update {{name}}",
+            "categories": {
+                "music": {
+                    "title": "Music",
+                    "description": "What plays and how songs reach the queue."
+                },
+                "integrations": {
+                    "title": "Integrations",
+                    "description": "Outside services connected to the bot."
+                },
+                "moderation": {
+                    "title": "Moderation",
+                    "description": "Keeping servers safe and recording what happens."
+                },
+                "community": {
+                    "title": "Community",
+                    "description": "Roles, welcome messages and server messages."
+                },
+                "other": {
+                    "title": "Other",
+                    "description": "Flags without a category yet."
+                }
+            },
+            "flags": {
+                "AUTOPLAY": {
+                    "name": "Autoplay",
+                    "description": "When the queue ends, the bot keeps playing similar songs."
+                },
+                "LYRICS": {
+                    "name": "Lyrics",
+                    "description": "The /lyrics command, which shows the lyrics of the song playing."
+                },
+                "ARTIST_COMMAND": {
+                    "name": "/artist command",
+                    "description": "Queues the most played songs of an artist."
+                },
+                "ALBUM_COMMAND": {
+                    "name": "/album command",
+                    "description": "Queues a whole album."
+                },
+                "COLLABORATIVE_PLAYLIST": {
+                    "name": "Collaborative queue",
+                    "description": "Lets a server turn on collaborative mode (/playlist collaborative), with a song limit per person. Switching it off only blocks turning it on."
+                },
+                "SONG_DNA": {
+                    "name": "Song DNA",
+                    "description": "Shows what the song samples, covers or remixes (Genius). Only turn on with a Genius license."
+                },
+                "LASTFM_INTEGRATION": {
+                    "name": "Last.fm",
+                    "description": "The /lastfm command and saving songs to the Last.fm of listeners who linked it."
+                },
+                "SPOTIFY_INTEGRATION": {
+                    "name": "Spotify",
+                    "description": "Linking a Spotify account, the /spotify command and the Spotify page of the dashboard."
+                },
+                "TWITCH_NOTIFICATIONS": {
+                    "name": "Twitch alerts",
+                    "description": "Posts in Discord when a Twitch channel goes live."
+                },
+                "RSS_BRIDGE": {
+                    "name": "RSS feeds",
+                    "description": "Posts new items from RSS feeds in Discord (Criativaria guides)."
+                },
+                "MODERATION": {
+                    "name": "Moderation",
+                    "description": "Ban, kick, warn and mute commands."
+                },
+                "AUTOMOD": {
+                    "name": "Automod",
+                    "description": "Automatic spam moderation in messages."
+                },
+                "SERVER_LOGS": {
+                    "name": "Server logs",
+                    "description": "Audit log in a channel. Each server turns on its own."
+                },
+                "REACTION_ROLES": {
+                    "name": "Reaction roles",
+                    "description": "Messages with buttons or reactions that give roles."
+                },
+                "ROLE_MANAGEMENT": {
+                    "name": "Exclusive roles",
+                    "description": "Groups of roles where a member can only have one at a time."
+                },
+                "AUTO_MESSAGES": {
+                    "name": "/automessage command",
+                    "description": "Setting up welcome and leave messages with the command."
+                },
+                "WELCOME_MESSAGES": {
+                    "name": "Welcome and leave messages",
+                    "description": "Sends the welcome and leave messages when someone joins or leaves."
+                },
+                "EMBED_BUILDER": {
+                    "name": "/embed command",
+                    "description": "Builds formatted messages (embeds) from templates."
+                }
+            }
         },
         "vote": {
             "title": "Vote for Lucky on top.gg to unlock perks",
