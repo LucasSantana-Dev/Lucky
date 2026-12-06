@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.105.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.104.0...v2.105.0) (2026-12-06)
+
+
+### Features
+
+* **frontend:** give each docs page its own indexable URL ([#3599](https://github.com/LucasSantana-Dev/Lucky/issues/3599)) ([84b9788](https://github.com/LucasSantana-Dev/Lucky/commit/84b978826037885eefa1bda484d0caca54ab2bfc))
+
+
+### Bug Fixes
+
+* **bot:** keep the track position saved at shutdown ([#3595](https://github.com/LucasSantana-Dev/Lucky/issues/3595)) ([88b037e](https://github.com/LucasSantana-Dev/Lucky/commit/88b037e1aa3d882c3511b5fdab0faaf2fba06ef0))
+* **frontend:** add main landmarks, fix heading order and underline changelog links ([#3600](https://github.com/LucasSantana-Dev/Lucky/issues/3600)) ([2c72f2f](https://github.com/LucasSantana-Dev/Lucky/commit/2c72f2f80a1f480d03b78ee8344974d9bf3f35ff))
+
+
+### Performance Improvements
+
+* **frontend:** load non-English locales on demand and keep forms off the first load ([#3597](https://github.com/LucasSantana-Dev/Lucky/issues/3597)) ([e688c55](https://github.com/LucasSantana-Dev/Lucky/commit/e688c55052882f4ab3e0356b325dce6a9d46bacf))
+* **frontend:** serve the landing demo and the logo as WebP ([#3598](https://github.com/LucasSantana-Dev/Lucky/issues/3598)) ([1bd7b96](https://github.com/LucasSantana-Dev/Lucky/commit/1bd7b9634c41e939375540b3a9ac7c43f0c9b5b3))
+
 ## [2.104.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.103.0...v2.104.0) (2026-12-06)
 
 
