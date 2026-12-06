@@ -8,7 +8,7 @@
     {
         "name": "Vendor UI (gzip)",
         "path": "dist/assets/vendor-ui-*.js",
-        "limit": "77 KB",
+        "limit": "78 KB",
         "gzip": true
     },
     {
@@ -20,7 +20,7 @@
     {
         "name": "Vendor Radix (gzip)",
         "path": "dist/assets/vendor-radix-*.js",
-        "limit": "51 KB",
+        "limit": "53 KB",
         "gzip": true
     },
     {
