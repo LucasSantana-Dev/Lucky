@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.103.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.102.0...v2.103.0) (2026-12-06)
+
+
+### Features
+
+* **backend:** admin panel metrics API and role-based read access ([#3585](https://github.com/LucasSantana-Dev/Lucky/issues/3585)) ([a3e3244](https://github.com/LucasSantana-Dev/Lucky/commit/a3e32447ef9680d35920869594f350fd17ec59ac))
+* **bot:** boot as a standby next to a running bot and take over on request ([#3579](https://github.com/LucasSantana-Dev/Lucky/issues/3579)) ([f1009da](https://github.com/LucasSantana-Dev/Lucky/commit/f1009da194e712b1967af660fba2c7c7ebf5b83a))
+* **bot:** idea form for the ideas forum with credited embed posts ([#3591](https://github.com/LucasSantana-Dev/Lucky/issues/3591)) ([cf787fd](https://github.com/LucasSantana-Dev/Lucky/commit/cf787fd36e19c1126de97e74cda6401c1e73b883))
+* **deploy:** hand the bot over to a standby replica instead of recreating it ([#3580](https://github.com/LucasSantana-Dev/Lucky/issues/3580)) ([2fa2a72](https://github.com/LucasSantana-Dev/Lucky/commit/2fa2a721d6909ab56e2d10678be3dec8722b0b95))
+* **frontend:** admin panel with metrics, filters, legends and role-based views ([#3588](https://github.com/LucasSantana-Dev/Lucky/issues/3588)) ([b6c27ac](https://github.com/LucasSantana-Dev/Lucky/commit/b6c27ac95a45d9c2c7c63c68574cfe8352ad2c42))
+* **observability:** explain every Grafana panel in plain language and show why music sessions end ([#3584](https://github.com/LucasSantana-Dev/Lucky/issues/3584)) ([8b7f995](https://github.com/LucasSantana-Dev/Lucky/commit/8b7f99595d5863623ffe0a0c46cf28e91891d530))
+
+
+### Bug Fixes
+
+* **copy:** drop no-paywall promises and price comparisons ([#3586](https://github.com/LucasSantana-Dev/Lucky/issues/3586)) ([0da5748](https://github.com/LucasSantana-Dev/Lucky/commit/0da57485c65a2864a9e8c92ae2b383ed327ac89f))
+
 ## [2.102.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.101.0...v2.102.0) (2026-12-06)
 
 
