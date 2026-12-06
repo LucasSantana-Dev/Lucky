@@ -49,6 +49,30 @@ export const COMMAND_FLAG_MAP: Readonly<Record<string, FeatureToggleName>> = {
     lastfm: 'LASTFM_INTEGRATION',
 }
 
+/**
+ * Subcommands of a flagged command that stay usable with its flag off, so a
+ * server can still see and clean up what it set up before (as
+ * `/playlist collaborative disable` does).
+ */
+const UNGATED_SUBCOMMANDS: Readonly<Record<string, readonly string[]>> = {
+    automessage: ['list'],
+    embed: ['list', 'delete'],
+    lastfm: ['status'],
+}
+
+const isUngatedSubcommand = (
+    interaction:
+        ChatInputCommandInteraction | MessageContextMenuCommandInteraction,
+): boolean => {
+    if (!interaction.isChatInputCommand?.()) return false
+    const allowed = Object.hasOwn(UNGATED_SUBCOMMANDS, interaction.commandName)
+        ? UNGATED_SUBCOMMANDS[interaction.commandName]
+        : undefined
+    if (!allowed) return false
+    const sub = interaction.options.getSubcommand(false)
+    return sub !== null && allowed.includes(sub)
+}
+
 type ExecuteCommandParams = {
     interaction: ChatInputCommandInteraction
     client: CustomClient
@@ -127,6 +151,11 @@ const isFeatureEnabledOrReply = async (
         ChatInputCommandInteraction | MessageContextMenuCommandInteraction,
 ): Promise<boolean> => {
     const name = interaction.commandName
+    if (
+        Object.hasOwn(COMMAND_FLAG_MAP, name) &&
+        isUngatedSubcommand(interaction)
+    )
+        return true
     const flag = Object.hasOwn(COMMAND_FLAG_MAP, name)
         ? COMMAND_FLAG_MAP[name]
         : CATEGORY_FLAG_MAP[category]
