@@ -19,8 +19,10 @@ const CHOICE_NAME_LIMIT = 100
 const ARTIST_SHOWN_MAX = 40
 // Discord also caps a choice value at 100 characters.
 const CHOICE_VALUE_LIMIT = 100
-// Deezer needs about half a second; with less left it would only be cut off.
-const MIN_DEEZER_MS = 500
+// Deezer answers first and gets this much of the window; Spotify, the
+// reserve, only runs with at least MIN_SPOTIFY_MS left.
+const DEEZER_TIMEOUT_MS = 1500
+const MIN_SPOTIFY_MS = 500
 
 const cache = new Map<string, { tracks: TrackMatches; expiresAt: number }>()
 
@@ -61,8 +63,7 @@ async function spotifyMatches(
 
 /**
  * Deezer's matches, valued with "Artist - Title" text: /play searches that
- * text (Spotify first when it answers, else YouTube/SoundCloud), so a pick
- * works whether or not Spotify is blocked.
+ * text, so a pick works whether or not Spotify is blocked.
  */
 async function deezerMatches(
     search: string,
@@ -76,6 +77,11 @@ async function deezerMatches(
     }))
 }
 
+/**
+ * Deezer is the catalog of record (Luk, 2026-12-06): no per-account quota and
+ * better coverage of Brazilian artists. Spotify, the reserve, only answers
+ * when Deezer has nothing and it is not 429-blocked.
+ */
 async function lookup(search: string): Promise<TrackMatches> {
     // Aborting at the deadline stops the requests, so a burst of keystrokes
     // on a slow network does not pile up requests nobody reads.
@@ -83,17 +89,19 @@ async function lookup(search: string): Promise<TrackMatches> {
     const deadline = new AbortController()
     const timer = setTimeout(() => deadline.abort(), LOOKUP_TIMEOUT_MS)
     try {
-        // While Spotify is 429-blocked its search can only come back empty.
-        if (!isSpotifyBlocked()) {
-            const spotify = await spotifyMatches(search, deadline)
-            if (spotify.length > 0) return spotify
-        }
-        // Spotify blocked, failed or found nothing: Deezer has no
-        // per-account quota (deezerApi.ts), so suggestions keep working.
-        if (LOOKUP_TIMEOUT_MS - (Date.now() - startedAt) < MIN_DEEZER_MS) {
+        const deezer = await deezerMatches(
+            search,
+            AbortSignal.any([
+                deadline.signal,
+                AbortSignal.timeout(DEEZER_TIMEOUT_MS),
+            ]),
+        )
+        if (deezer.length > 0) return deezer
+        if (isSpotifyBlocked()) return []
+        if (LOOKUP_TIMEOUT_MS - (Date.now() - startedAt) < MIN_SPOTIFY_MS) {
             return []
         }
-        return await deezerMatches(search, deadline.signal)
+        return await spotifyMatches(search, deadline)
     } finally {
         clearTimeout(timer)
     }
@@ -109,12 +117,11 @@ function choiceName(name: string, artist: string): string {
 }
 
 /**
- * Choices for the `/play` and `/search` query options: Spotify tracks matching what was
- * typed, each valued with its track URL so the command plays exactly the one
- * picked. When Spotify is blocked or has no answer, Deezer's matches are
- * offered instead, valued with "Artist - Title" text. A pasted link or fewer
- * than three letters gets no choices, and so does a slow or failed lookup,
- * which leaves the typed text usable as is.
+ * Choices for the `/play` and `/search` query options: Deezer's matches for
+ * what was typed, valued with "Artist - Title" text that /play searches, or
+ * Spotify's (valued with the exact track URL) when Deezer has none. A pasted
+ * link or fewer than three letters gets no choices, and so does a slow or
+ * failed lookup, which leaves the typed text usable as is.
  */
 export async function suggestTracks(typed: string): Promise<TrackChoice[]> {
     const search = typed.trim()
