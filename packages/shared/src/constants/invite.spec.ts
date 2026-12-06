@@ -6,6 +6,7 @@ import {
     buildBotAddUrl,
     normalizeLandingSource,
     parseAddState,
+    parseAddStateDetails,
 } from './invite'
 
 // Discord permission bits, for readable assertions.
@@ -130,6 +131,7 @@ describe('landing source attribution (#2750)', () => {
 
     it('parses only add-flow states', () => {
         expect(parseAddState('src.meta')).toBe('meta')
+        expect(parseAddState('src.topgg.Ab3_x-9QzLmN')).toBe('topgg')
         expect(parseAddState('src.nope')).toBe('unknown')
         expect(parseAddState('a'.repeat(64))).toBeNull()
         expect(parseAddState(undefined)).toBeNull()
@@ -146,5 +148,52 @@ describe('landing source attribution (#2750)', () => {
             'https://x.test/api/auth/callback',
         )
         expect(url.searchParams.get('scope')).toBe('bot applications.commands')
+    })
+})
+
+describe('parseAddStateDetails', () => {
+    it('reads the source and the click id', () => {
+        expect(parseAddStateDetails('src.topgg.Ab3_x-9QzLmN')).toEqual({
+            source: 'topgg',
+            clickId: 'Ab3_x-9QzLmN',
+        })
+    })
+
+    it('has no click id for an add that did not go through /invite', () => {
+        expect(parseAddStateDetails('src.landing')).toEqual({
+            source: 'landing',
+            clickId: null,
+        })
+    })
+
+    it('drops a malformed click id', () => {
+        expect(parseAddStateDetails('src.topgg.<script>')?.clickId).toBeNull()
+        expect(parseAddStateDetails('src.topgg.ab')?.clickId).toBeNull()
+    })
+
+    it('is null for a state that is not an add', () => {
+        expect(parseAddStateDetails('a'.repeat(64))).toBeNull()
+    })
+
+    it('round-trips with buildBotAddUrl', () => {
+        const url = new URL(
+            buildBotAddUrl(
+                'topgg',
+                'https://x.test/cb',
+                undefined,
+                'Ab3_x-9QzLmN',
+            ),
+        )
+        expect(parseAddStateDetails(url.searchParams.get('state'))).toEqual({
+            source: 'topgg',
+            clickId: 'Ab3_x-9QzLmN',
+        })
+    })
+
+    it('leaves a malformed click id out of the URL', () => {
+        const url = new URL(
+            buildBotAddUrl('topgg', 'https://x.test/cb', undefined, 'a b'),
+        )
+        expect(url.searchParams.get('state')).toBe('src.topgg')
     })
 })

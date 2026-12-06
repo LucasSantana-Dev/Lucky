@@ -144,18 +144,22 @@ model GuildJoinSource {
 
 /// One row per GET /invite (obs P4, #2395). Written fire-and-forget by the
 /// backend route; the redirect never waits on it. No user or IP data: only the
-/// UTM fields and the referrer host. Joined to guild_membership_events by time
-/// window in the dashboards (approximate attribution). Retention 180d.
+/// UTM fields and the referrer host, and the guild it added once the OAuth
+/// callback comes back with its click id (exact attribution). Retention 180d.
 model InviteClick {
-  id           String   @id @default(cuid())
-  occurredAt   DateTime @default(now())
-  utmSource    String?
-  utmMedium    String?
-  utmCampaign  String?
-  utmContent   String?
-  referrerHost String?
+  id             String   @id @default(cuid())
+  occurredAt     DateTime @default(now())
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
+  utmContent     String?
+  referrerHost   String?
+  /// The guild this click ended up adding, set by the OAuth callback from the
+  /// click id carried in `state`. Null for a click that added nothing.
+  guildDiscordId String?
 
   @@index([occurredAt])
+  @@index([guildDiscordId])
   @@map("invite_clicks")
 }
 

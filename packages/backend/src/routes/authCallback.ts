@@ -1,9 +1,18 @@
 import type { Request, Response } from 'express'
 import { timingSafeEqual } from 'node:crypto'
-import { debugLog, errorLog, telemetryLog, warnLog } from '@lucky/shared/utils'
-import { parseAddState } from '@lucky/shared/constants'
+import {
+    debugLog,
+    errorLog,
+    infoLog,
+    telemetryLog,
+    warnLog,
+} from '@lucky/shared/utils'
+import { parseAddStateDetails } from '@lucky/shared/constants'
 import { discordOAuthService } from '../services/DiscordOAuthService'
-import { recordGuildJoinSource } from '../services/guildJoinSourceService'
+import {
+    linkInviteClickToGuild,
+    recordGuildJoinSource,
+} from '../services/guildJoinSourceService'
 import { sessionService } from '../services/SessionService'
 import { getPrimaryFrontendUrl } from '../utils/frontendOrigin'
 import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
@@ -36,8 +45,9 @@ export async function handleOAuthCallback(
         // attacker controlled, so the code is exchanged with Discord and the
         // guild id is taken from the token response; a forged request has no
         // valid code and records nothing.
-        const addSource = parseAddState(state)
-        if (addSource !== null) {
+        const addState = parseAddStateDetails(state)
+        if (addState !== null) {
+            const addSource = addState.source
             try {
                 if (!code || typeof code !== 'string') {
                     warnLog({
@@ -87,9 +97,25 @@ export async function handleOAuthCallback(
                                 data: { source: addSource },
                             })
                         }
-                        debugLog({
-                            message: 'Landing add callback',
-                            data: { source: addSource, recorded },
+                        const clickLinked =
+                            recorded && addState.clickId
+                                ? await linkInviteClickToGuild(
+                                      addState.clickId,
+                                      guildId,
+                                  ).catch(() => false)
+                                : false
+                        // Info, not debug: this line is what ties a guild
+                        // join to its channel in the logs (query by guildId
+                        // or clickId next to "[invite] click").
+                        infoLog({
+                            message: 'Guild join source',
+                            data: {
+                                guildId,
+                                source: addSource,
+                                clickId: addState.clickId,
+                                recorded,
+                                clickLinked,
+                            },
                         })
                     }
                 }
