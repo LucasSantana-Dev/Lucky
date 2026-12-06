@@ -139,6 +139,9 @@ bot_drain_clear() {
 bot_drain_decide() {
     local mode="${1:-}" now since
     BOT_DRAIN_LISTENERS=""
+    # Read by bot_handover_run: a schema change swaps without any wait.
+    BOT_DRAIN_SCHEMA_CHANGED=false
+    [[ "$mode" == "schema_changed" ]] && BOT_DRAIN_SCHEMA_CHANGED=true
     BOT_DRAIN_DECISION=recreate
     BOT_DRAIN_SWAP=false
     BOT_DRAIN_WAITING="session(s) listening"
@@ -260,6 +263,25 @@ BOT_SWAP_POLL_SECONDS="${BOT_SWAP_POLL_SECONDS:-15}"
 BOT_SWAP_GATE_POLL_SECONDS="${BOT_SWAP_GATE_POLL_SECONDS:-5}"
 BOT_SWAP_PROTECTED_SINCE_FILE="${BOT_SWAP_PROTECTED_SINCE_FILE:-${DEPLOY_DIR:-/repo}/.deploy-bot-protected-since}"
 
+# Per-guild handover (2026-12-06). When the old bot exposes
+# lucky_bot_guild_handover_supported, a ready standby is not woken by one cut:
+# the old bot gets SIGWINCH and, seeing the standby, moves each guild to it at
+# that guild's next track boundary (bot guildHandover.ts). The deploy waits
+# for lucky_bot_guild_handover_pending to read 0, then stops the old bot and
+# wakes the standby as before; the protected-track gate is not needed then.
+# An old bot that never enters the migration, or leaves it (pending -1: no
+# standby seen, or a handover that reached nobody), is swapped as before,
+# protected-track gate included. A long track
+# past the cap is cut at the stop and resumes from its position.
+# DEPLOY_FORCE_BOT_RESTART (hotfix) and a schema change skip the wait.
+#   BOT_GUILD_HANDOVER_ENABLED=false   always stop the old bot at once
+#   BOT_GUILD_HANDOVER_WAIT_SECONDS    longest wait for every guild to move (480s)
+#   BOT_GUILD_HANDOVER_POLL_SECONDS    poll interval (3s)
+#   BOT_GUILD_HANDOVER_ENTER_SECONDS   how long the old bot gets to enter the migration (15s)
+BOT_GUILD_HANDOVER_WAIT_SECONDS="${BOT_GUILD_HANDOVER_WAIT_SECONDS:-480}"
+BOT_GUILD_HANDOVER_POLL_SECONDS="${BOT_GUILD_HANDOVER_POLL_SECONDS:-3}"
+BOT_GUILD_HANDOVER_ENTER_SECONDS="${BOT_GUILD_HANDOVER_ENTER_SECONDS:-15}"
+
 # Prints one gauge of a bot container's /metrics; fails when unreadable.
 bot_gauge() {
     local container="$1" gauge="$2" out
@@ -363,13 +385,72 @@ bot_swap_decide() {
     return 0
 }
 
+# A hotfix (DEPLOY_FORCE_BOT_RESTART) or a schema change: swap at once. The
+# old bot must not keep running on the new schema.
+bot_handover_urgent() {
+    bot_force_restart_requested || [[ "${BOT_DRAIN_SCHEMA_CHANGED:-false}" == "true" ]]
+}
+
+# True when the running bot hands guilds over one by one on SIGWINCH.
+bot_guild_handover_supported() {
+    [[ "${BOT_GUILD_HANDOVER_ENABLED:-true}" =~ ^(0|false|no)$ ]] && return 1
+    [[ "$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_guild_handover_supported)" == "1" ]]
+}
+
+# Asks the old bot (SIGWINCH) to move each guild to the ready standby at its
+# next track and waits until none is left. SIGWINCH, not SIGUSR2: without a
+# standby the old bot then does nothing, instead of holding every session.
+# Returns 0 to go on with the stop (all moved, or the cap), 1 when the
+# standby stopped, 3 when the old bot is not migrating (could not be
+# signaled, did not start, or left the migration): the caller then takes the
+# classic path, protected-track gate included.
+bot_guild_handover_wait() {
+    local id="$1" n entered=false
+    local deadline=$(( SECONDS + BOT_GUILD_HANDOVER_WAIT_SECONDS ))
+    local enter_deadline=$(( SECONDS + BOT_GUILD_HANDOVER_ENTER_SECONDS ))
+    if ! docker kill -s WINCH "$BOT_DRAIN_CONTAINER" >/dev/null 2>&1; then
+        log "Bot handover: could not signal the old bot; swapping as before"
+        return 3
+    fi
+    log "Bot handover: asked the old bot to move each server at its next track (up to $(( BOT_GUILD_HANDOVER_WAIT_SECONDS / 60 )) min)"
+    while :; do
+        [[ "$(docker inspect "$id" --format '{{.State.Running}}' 2>/dev/null)" == "false" ]] && return 1
+        if n=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_guild_handover_pending); then
+            if (( n == 0 )); then
+                log "Bot handover: every server moved to the standby"
+                return 0
+            fi
+            if (( n == -1 )); then
+                if [[ "$entered" == "true" ]]; then
+                    log "Bot handover: the old bot left the per-server handover; swapping as before"
+                    return 3
+                fi
+                if (( SECONDS >= enter_deadline )); then
+                    log "Bot handover: the old bot did not start the per-server handover; swapping as before"
+                    return 3
+                fi
+            elif (( n > 0 )); then
+                entered=true
+            fi
+        else
+            # A stopped old bot has nothing left to move.
+            bot_drain_running || return 0
+        fi
+        if (( SECONDS >= deadline )); then
+            log "Bot handover: ${n:-an unknown number of} server(s) still on the old bot after $(( BOT_GUILD_HANDOVER_WAIT_SECONDS / 60 )) min; stopping it"
+            return 0
+        fi
+        sleep "$BOT_GUILD_HANDOVER_POLL_SECONDS"
+    done
+}
+
 # Holds a ready standby until no protected session of the old bot is far
 # from its track end. Returns 1 when the standby stopped meanwhile. A count
 # the old bot cannot give (unreadable, -1) is waited on like a protected
 # track, up to the same cap; a stopped old bot has nothing to protect.
 bot_handover_wait_protected() {
     local id="$1" n now since
-    bot_force_restart_requested && return 0
+    bot_handover_urgent && return 0
     while :; do
         [[ "$(docker inspect "$id" --format '{{.State.Running}}' 2>/dev/null)" == "false" ]] && return 1
         if ! n=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_swap_protected_mid_track_sessions) || (( n < 0 )); then
@@ -417,8 +498,9 @@ bot_handover_wait_active() {
 
 # Swaps the running bot for one on IMAGE_TAG through a standby.
 # Returns 0 when the new bot took over, 1 when it failed after the old bot
-# stopped (the old one was started again), 2 when nothing changed (the
-# caller recreates in place as before).
+# stopped (the old one was started again), 2 when the old bot was not
+# stopped (the caller recreates in place as before; servers a standby that
+# died had already taken come back from their snapshots at that boot).
 bot_handover() {
     local rc=0
     bot_handover_run || rc=$?
@@ -428,7 +510,7 @@ bot_handover() {
 }
 
 bot_handover_run() {
-    local old_id new_id
+    local old_id new_id guild_rc per_guild=false gate=true
     old_id=$(docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.Id}}' 2>/dev/null) || return 2
     [[ -n "$old_id" ]] || return 2
     if ! docker_compose up -d --no-deps --no-recreate --scale bot=2 bot; then
@@ -446,7 +528,24 @@ bot_handover_run() {
         docker rm -f "$new_id" >/dev/null 2>&1 || true
         return 2
     fi
-    if ! bot_handover_wait_protected "$new_id"; then
+    if bot_handover_urgent; then
+        log "Bot handover: hotfix or schema change; swapping without waiting for track ends"
+        gate=false
+    elif bot_guild_handover_supported; then
+        per_guild=true
+        guild_rc=0
+        bot_guild_handover_wait "$new_id" || guild_rc=$?
+        if (( guild_rc == 1 )); then
+            # Servers it already took come back through the snapshots the
+            # recreated bot restores at boot.
+            log "Bot handover: standby stopped while servers moved to it; recreating in place"
+            docker rm -f "$new_id" >/dev/null 2>&1 || true
+            return 2
+        fi
+        # 0: every server moved (or the cap): no track left to protect.
+        (( guild_rc == 0 )) && gate=false
+    fi
+    if [[ "$gate" == "true" ]] && ! bot_handover_wait_protected "$new_id"; then
         log "Bot handover: standby stopped while waiting for a track end; recreating in place"
         docker rm -f "$new_id" >/dev/null 2>&1 || true
         return 2
@@ -457,6 +556,16 @@ bot_handover_run() {
         # Waking the standby now would make two active bots.
         log "Bot handover ERROR: the old bot did not stop; removing the standby"
         docker rm -f "$new_id" >/dev/null 2>&1 || true
+        if [[ "$per_guild" == "true" ]]; then
+            # The old bot left alone the servers it handed to the removed
+            # standby. A restart makes it restore every saved session,
+            # those included.
+            if docker restart -t 30 "$old_id" >/dev/null 2>&1; then
+                log "Bot handover: restarted the old bot so it takes the moved servers back"
+            else
+                log "Bot handover ERROR: could not restart the old bot; the moved servers stay silent until the next restart"
+            fi
+        fi
         notify 16711680 "Bot Handover Failed" "The old bot did not stop; the standby on ${IMAGE_TAG} was removed"
         return 1
     fi

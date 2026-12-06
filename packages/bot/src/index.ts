@@ -13,6 +13,7 @@ import {
 } from './services/musicManagement/swapPlanFacts'
 import { suppressLeaveNotices } from './services/musicManagement/leaveNotice'
 import { requestActivation } from './services/handover/activeLease'
+import { startGuildMigration } from './services/handover/guildHandover'
 import {
     setupErrorHandlers,
     flushSentry,
@@ -63,6 +64,18 @@ async function gracefulShutdown(signal: string): Promise<void> {
     process.exit(0)
 }
 
+/**
+ * SIGWINCH. A standby: the deploy stopped the old bot, take over. The active
+ * bot: a standby is ready, move each guild to it at its next track
+ * (guildHandover.ts); without a standby nothing happens, the music goes on.
+ */
+function onHandoverSignal(): void {
+    if (requestActivation()) return
+    startGuildMigration().catch((error: unknown) => {
+        errorLog({ message: 'Guild handover: could not start', error })
+    })
+}
+
 async function main(): Promise<void> {
     // Every request to api.spotify.com goes through one gate that shares the
     // 429 block with the backend and caps bursts (spotifyGate.ts).
@@ -85,12 +98,10 @@ async function main(): Promise<void> {
         void clearRestartNotices()
         stopSwapPlanLog()
     })
-    // Deploy handover: the deploy stopped the old bot and asks this standby
-    // to take over (activeLease.ts). SIGWINCH because its default is to do
-    // nothing, so an older bot that gets it by mistake keeps playing.
-    process.on('SIGWINCH', () => {
-        requestActivation()
-    })
+    // Deploy handover (activeLease.ts, guildHandover.ts). SIGWINCH because
+    // its default is to do nothing, so an older bot that gets it keeps
+    // playing.
+    process.on('SIGWINCH', onHandoverSignal)
 
     await ensureEnvironment()
     // A signal during the await above already started the shutdown.

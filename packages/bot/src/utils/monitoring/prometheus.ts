@@ -17,6 +17,11 @@ import {
     isStandby,
 } from '../../services/handover/handoverState'
 import { currentSwapPlan } from '../../services/musicManagement/swapPlanFacts'
+import {
+    handoverInFlightGuildIds,
+    isGuildHandedOut,
+    isGuildMigrationActive,
+} from '../../services/handover/guildHandoverState'
 
 /**
  * Shared Prometheus registry for the bot. All metrics MUST be registered
@@ -181,6 +186,54 @@ export const standbyGauge = new Gauge({
     registers: [registry],
     collect(this: Gauge) {
         this.set(isStandby() ? 1 : 0)
+    },
+})
+
+/**
+ * Gauges: per-guild deploy handover (guildHandover.ts). The deploy sends
+ * SIGWINCH instead of stopping the old bot right away only when it exposes
+ * guild_handover_supported, then waits for guild_handover_pending to read 0:
+ * every queue moved to the standby at its own track boundary. Pending is -1
+ * outside the migration (no standby was found, or a handover reached
+ * nobody), so the deploy falls back to stopping the bot as before, and -2
+ * when the queues cannot be read.
+ */
+export const guildHandoverSupportedGauge = new Gauge({
+    name: 'lucky_bot_guild_handover_supported',
+    help: "Always 1: on SIGUSR2 with a standby present, the bot hands each guild over to it at that guild's next track.",
+    registers: [registry],
+    collect(this: Gauge) {
+        this.set(1)
+    },
+})
+
+export const guildHandoverPendingGauge = new Gauge({
+    name: 'lucky_bot_guild_handover_pending',
+    help: 'Queues not yet handed to the standby during a per-guild handover. -1 outside one, -2 when unreadable.',
+    registers: [registry],
+    collect(this: Gauge) {
+        if (!isGuildMigrationActive()) {
+            this.set(-1)
+            return
+        }
+        try {
+            const queues = getStoredClient()?.player?.nodes?.cache
+            // A guild whose handover is running counts until its id is
+            // published: its queue already left the player at the delete.
+            const pending = new Set(handoverInFlightGuildIds())
+            for (const queue of queues?.values() ?? []) {
+                if (!isGuildHandedOut(queue.guild.id))
+                    pending.add(queue.guild.id)
+            }
+            this.set(pending.size)
+        } catch (error) {
+            this.set(-2)
+            errorLog({
+                message:
+                    'prometheus: failed to collect lucky_bot_guild_handover_pending',
+                error,
+            })
+        }
     },
 })
 

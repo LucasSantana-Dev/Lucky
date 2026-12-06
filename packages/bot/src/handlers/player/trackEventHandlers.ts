@@ -6,6 +6,8 @@ import {
     takeSession,
 } from '../../services/musicManagement/activeSessions'
 import { holdAtTrackStart } from '../../services/musicManagement/restartDrain'
+import { handOverAtTrackStart } from '../../services/handover/guildHandover'
+import { isGuildHandedOut } from '../../services/handover/guildHandoverState'
 import { postRestartNotice } from '../../services/musicManagement/restartNotice'
 import { startTransitionFade, stopTransitionFade } from './transitionFade'
 import { QueueRepeatMode } from 'discord-player'
@@ -112,6 +114,11 @@ export const setupTrackHandlers = ({
     client,
 }: SetupTrackHandlersParams): void => {
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
+        // A deploy with a standby ready moves this guild to it now, at the
+        // first frames of the new track (guildHandover.ts), before any embed,
+        // history or scrobble: the standby plays the track and does those.
+        // A session created after the migration started moves here too.
+        if (handOverAtTrackStart(queue)) return
         noteSessionTrackStart(queue.guild.id, track, listenerIds(queue).length)
         // A teardown mark nothing consumed must not name this session's end.
         clearSessionEndMark(queue.guild.id)
@@ -612,6 +619,17 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
     // Refill counter and mood cache belong to the session that just ended
     // (#3280); /leave and the idle disconnect both land here via delete().
     void clearAutoplayGuildState(queue.guild.id)
+    if (isGuildHandedOut(queue.guild.id)) {
+        // Handed to the standby (deploy): the session goes on there. Not an
+        // end, and the track it was paused on was not stopped by anyone.
+        takeGuildLastStartedTrack(queue.guild.id)
+        if (queue.currentTrack) takeTrackPlayStart(queue.currentTrack)
+        infoLog({
+            message: 'Session handed over to the standby',
+            data: { guildId: queue.guild.id },
+        })
+        return
+    }
     logSessionEnd(queue)
     try {
         const lastStarted = takeGuildLastStartedTrack(queue.guild.id)

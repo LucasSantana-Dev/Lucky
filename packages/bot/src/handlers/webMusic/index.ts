@@ -12,6 +12,29 @@ import * as settings from './settingsHandlers'
 import { handleTrackVote } from './tasteHandlers'
 import { createGuildWarnThrottle } from '../../utils/misc/guildWarnThrottle'
 import { DJ_ONLY_ERROR, mayControlMusic } from './djGate'
+import { isStandby } from '../../services/handover/handoverState'
+import {
+    isGuildHandoverInFlight,
+    ownsGuild,
+} from '../../services/handover/guildHandoverState'
+
+export const HANDOVER_RETRY_ERROR =
+    'Lucky is moving this server to its new version. Try again in a few seconds.'
+
+/**
+ * Per-guild deploy handover: the old bot and the standby both get every web
+ * command. Only the process that plays the guild answers it (the standby
+ * the guilds handed to it, the old bot the rest), so the old bot never
+ * rejoins a guild the standby took. A guild in the middle of its move gets
+ * a retry answer from the old bot instead of no answer at all.
+ */
+export function webCommandOwnership(
+    guildId: string | null | undefined,
+): 'handle' | 'retry' | 'ignore' {
+    if (ownsGuild(guildId)) return 'handle'
+    if (!isStandby() && isGuildHandoverInFlight(guildId)) return 'retry'
+    return 'ignore'
+}
 
 // #2160: the periodic publish tick runs every 30s, so cap its failure warn to
 // once per minute per guild instead of every tick.
@@ -83,21 +106,43 @@ async function handleCommand(
 }
 
 let webMusicPublishInterval: ReturnType<typeof setInterval> | null = null
+// A deploy standby sets the handler up early for the guilds handed to it;
+// its activation then calls this again, which must not subscribe twice.
+let webMusicClient: CustomClient | null = null
+
+/** One web command: answered, answered with a retry, or left to the other bot. */
+export async function onWebMusicCommand(
+    client: CustomClient,
+    cmd: MusicCommand,
+): Promise<void> {
+    debugLog({
+        message: `Received web music command: ${cmd.type} for guild ${cmd.guildId}`,
+    })
+    const ownership = webCommandOwnership(cmd.guildId)
+    if (ownership === 'ignore') return
+    const result =
+        ownership === 'retry'
+            ? {
+                  id: cmd.id,
+                  guildId: cmd.guildId,
+                  success: false,
+                  error: HANDOVER_RETRY_ERROR,
+                  timestamp: Date.now(),
+              }
+            : await handleCommand(client, cmd)
+    await musicControlService.sendResult(result)
+}
 
 export async function setupWebMusicHandler(
     client: CustomClient,
 ): Promise<void> {
+    if (webMusicClient === client) return
+    webMusicClient = client
     try {
         await musicControlService.connect()
 
         await musicControlService.subscribeToCommands(
-            async (cmd: MusicCommand) => {
-                debugLog({
-                    message: `Received web music command: ${cmd.type} for guild ${cmd.guildId}`,
-                })
-                const result = await handleCommand(client, cmd)
-                await musicControlService.sendResult(result)
-            },
+            async (cmd: MusicCommand) => onWebMusicCommand(client, cmd),
         )
 
         client.player.events.on(
@@ -175,6 +220,7 @@ export async function setupWebMusicHandler(
 }
 
 export function stopWebMusicHandler(): void {
+    webMusicClient = null
     if (webMusicPublishInterval) {
         clearInterval(webMusicPublishInterval)
         webMusicPublishInterval = null

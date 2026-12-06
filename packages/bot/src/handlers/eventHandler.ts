@@ -1,4 +1,9 @@
 import { recordGuildLeaveContext } from '../services/guildLeaveContext'
+import { isStandby } from '../services/handover/handoverState'
+import {
+    isGuildHandoverInFlight,
+    shouldHandleGuildInteraction,
+} from '../services/handover/guildHandoverState'
 import { forgetGuildSessionEnds } from '../services/musicManagement/sessionEndReason'
 import { suggestTracks } from './trackSuggestions'
 import { withLowSpotifyPriority } from '@lucky/shared/utils/spotify/spotifyGate'
@@ -974,13 +979,59 @@ function handleGuildScheduledEventCreate(client: Client): void {
     })
 }
 
-export default function handleEvents(client: Client) {
-    handleClientReady(client)
+/** "Moving to the new version, try again in a few seconds", only to its author. */
+export async function replyGuildMoving(
+    interaction: Interaction,
+): Promise<void> {
+    try {
+        if (interaction.isAutocomplete()) {
+            await interaction.respond([])
+            return
+        }
+        if (!interaction.isRepliable()) return
+        const t = await translatorForInteraction(interaction)
+        await interaction.reply({
+            content: t('music.restartNotice.moving'),
+            ephemeral: true,
+        })
+    } catch (error) {
+        debugLog({
+            message: 'Could not answer an interaction for a guild mid-move',
+            error,
+        })
+    }
+}
+
+const interactionClients = new WeakSet<Client>()
+
+/**
+ * Registers the interaction handler once per client. A deploy standby
+ * registers it early, to answer the guilds handed to it one by one, and the
+ * full event setup at its activation must not add a second one. Each
+ * process answers only the guilds it plays (guildHandoverState.ts): a
+ * standby the guilds it received, the old bot all but those it handed over.
+ */
+export function registerInteractionHandler(client: Client): void {
+    if (interactionClients.has(client)) return
+    interactionClients.add(client)
     client.on(Events.InteractionCreate, (interaction: Interaction) => {
+        if (!shouldHandleGuildInteraction(interaction.guildId, isStandby())) {
+            // The old bot, mid-move of this guild: the standby does not
+            // answer it yet, so say why instead of leaving it unanswered.
+            if (!isStandby() && isGuildHandoverInFlight(interaction.guildId)) {
+                void replyGuildMoving(interaction)
+            }
+            return
+        }
         handleInteractionCreate(client, interaction).catch((error) => {
             errorLog({ message: 'Error handling interaction:', error })
         })
     })
+}
+
+export default function handleEvents(client: Client) {
+    handleClientReady(client)
+    registerInteractionHandler(client)
     handleMessageCreate(client)
     handleMemberEvents(client)
     handleAuditEvents(client)

@@ -45,6 +45,7 @@ describe('createPlayerWithHandlers', () => {
     })
 
     it('leaves the client voice handlers out for a deploy standby', () => {
+        const client = { user: { id: 'bot' } } as unknown as CustomClient
         createPlayerWithHandlers({ client, clientVoiceHandlers: false })
 
         expect(setupLifecycleHandlersMock).toHaveBeenCalledTimes(1)
@@ -56,5 +57,14 @@ describe('createPlayerWithHandlers', () => {
         expect(setupVoiceKickDetectionMock).toHaveBeenCalledWith(client)
         expect(setupStageSpeakerMock).toHaveBeenCalledWith(client)
         expect(setupVoiceAudibilityCheckMock).toHaveBeenCalledWith(client)
+    })
+
+    it('registers the client voice handlers once per client', () => {
+        const client = { user: { id: 'bot' } } as unknown as CustomClient
+        setupClientVoiceHandlers(client)
+        setupClientVoiceHandlers(client)
+        expect(setupVoiceKickDetectionMock).toHaveBeenCalledTimes(1)
+        expect(setupStageSpeakerMock).toHaveBeenCalledTimes(1)
+        expect(setupVoiceAudibilityCheckMock).toHaveBeenCalledTimes(1)
     })
 })

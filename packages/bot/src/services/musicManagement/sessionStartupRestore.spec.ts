@@ -74,7 +74,15 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 }))
 jest.mock('../../bot/clientStore', () => ({ getStoredClient: () => null }))
 
-import { restoreSessionsOnStartup } from './sessionStartupRestore'
+import {
+    restoreGuildSession,
+    restoreSessionsOnStartup,
+} from './sessionStartupRestore'
+import {
+    markGuildReceived,
+    resetGuildHandoverStateForTests,
+    setGuildReceiving,
+} from '../handover/guildHandoverState'
 
 // The restart note and the late re-hold settle off the sweep's own await.
 const flushPromises = () => new Promise((resolve) => setImmediate(resolve))
@@ -673,5 +681,121 @@ describe('restoreSessionsOnStartup', () => {
             await flushPromises()
             expect(settleRestartNoticeMock).not.toHaveBeenCalled()
         })
+    })
+})
+
+describe('restoreSessionsOnStartup after a per-guild handover', () => {
+    const fresh = { savedAt: Date.now() - 1_000, voiceChannelId: 'vc-1' }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        recoveryController.current = new AbortController()
+        isStayConnectedMock.mockResolvedValue(false)
+        restoresSettledMock.mockResolvedValue(undefined)
+        restoreSnapshotMock.mockResolvedValue({
+            restoredCount: 1,
+            sessionSnapshotId: 's1',
+        })
+    })
+    afterEach(() => resetGuildHandoverStateForTests())
+
+    function withLiveQueue(client: CustomClient, live: boolean): CustomClient {
+        const nodes = (client.player as unknown as { nodes: object }).nodes
+        Object.assign(nodes, {
+            get: () =>
+                live
+                    ? {
+                          deleted: false,
+                          currentTrack: { title: 't' },
+                          tracks: { size: 0 },
+                      }
+                    : undefined,
+        })
+        return client
+    }
+
+    it('does not restore again a received guild that already plays here', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue(fresh)
+        markGuildReceived('g1')
+
+        await restoreSessionsOnStartup(withLiveQueue(clientWith('g1'), true))
+
+        expect(getSnapshotMock).not.toHaveBeenCalled()
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
+    it('retries a received guild whose restore did not bring it back', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue(fresh)
+        markGuildReceived('g1')
+
+        await restoreSessionsOnStartup(withLiveQueue(clientWith('g1'), false))
+
+        expect(restoreSnapshotMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for a received guild still restoring, then leaves it alone', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue(fresh)
+        markGuildReceived('g1')
+        let live = false
+        const client = clientWith('g1')
+        Object.assign((client.player as unknown as { nodes: object }).nodes, {
+            get: () =>
+                live
+                    ? {
+                          deleted: false,
+                          currentTrack: { title: 't' },
+                          tracks: { size: 0 },
+                      }
+                    : undefined,
+        })
+        let finish: (v: boolean) => void = () => undefined
+        setGuildReceiving(
+            'g1',
+            new Promise<boolean>((resolve) => (finish = resolve)),
+        )
+
+        const sweep = restoreSessionsOnStartup(client)
+        await flushPromises()
+        expect(getSnapshotMock).not.toHaveBeenCalled()
+        live = true
+        finish(true)
+        await sweep
+
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
+    it('a retry of a received guild records no second loss', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue({
+            ...fresh,
+            currentTrack: { title: 'Song', author: 'Artist', url: 'https://x' },
+        })
+        restoreSnapshotMock.mockResolvedValue({
+            restoredCount: 0,
+            sessionSnapshotId: null,
+        })
+        markGuildReceived('g1')
+
+        await restoreSessionsOnStartup(
+            withLiveQueue(clientWith('g1', true, 2), false),
+        )
+        await flushPromises()
+
+        expect(restoreSnapshotMock).toHaveBeenCalledTimes(1)
+        expect(recordSessionEndMock).not.toHaveBeenCalled()
+    })
+
+    it('restoreGuildSession restores one guild and says so', async () => {
+        getSnapshotMock.mockResolvedValue(fresh)
+        await expect(restoreGuildSession(clientWith('g1'), 'g1')).resolves.toBe(
+            true,
+        )
+        getSnapshotMock.mockResolvedValue(null)
+        await expect(restoreGuildSession(clientWith('g1'), 'g1')).resolves.toBe(
+            false,
+        )
     })
 })

@@ -4,7 +4,14 @@ import {
     type ChatInputCommandInteraction,
     type Interaction,
 } from 'discord.js'
-import handleEvents from './eventHandler'
+import handleEvents, { registerInteractionHandler } from './eventHandler'
+import { setStandby } from '../services/handover/handoverState'
+import {
+    markGuildHandedOut,
+    markGuildHandoverInFlight,
+    markGuildReceived,
+    resetGuildHandoverStateForTests,
+} from '../services/handover/guildHandoverState'
 import { asClient } from '../../tests/utils/handlers/handlerFixtures'
 
 const interactionReplyMock = jest.fn()
@@ -1925,5 +1932,109 @@ describe('eventHandler', () => {
                 )
             })
         })
+    })
+})
+
+describe('interaction handler during a per-guild deploy handover', () => {
+    const unknownCommand = (guildId: string | null) =>
+        ({
+            guildId,
+            isAutocomplete: () => false,
+            isButton: () => false,
+            isMessageContextMenuCommand: () => false,
+            isChannelSelectMenu: () => false,
+            isStringSelectMenu: () => false,
+            isChatInputCommand: () => true,
+            commandName: 'unknown',
+            replied: false,
+            deferred: false,
+        }) as unknown as Interaction
+    const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+    beforeEach(() => jest.clearAllMocks())
+    afterEach(() => {
+        resetGuildHandoverStateForTests()
+        setStandby(false)
+    })
+
+    it('registers once per client, so the standby activation adds no second handler', () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        handleEvents(asClient(client))
+        const registrations = onMock.mock.calls.filter(
+            (args) => args[0] === Events.InteractionCreate,
+        )
+        expect(registrations).toHaveLength(1)
+    })
+
+    it('the old bot ignores a guild it handed over and answers the rest', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        markGuildHandedOut('g-moved')
+
+        handler?.(unknownCommand('g-moved'))
+        await flush()
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+
+        handler?.(unknownCommand('g-here'))
+        await flush()
+        expect(interactionReplyMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('the old bot tells the user to retry for a guild it is moving right now', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        markGuildHandedOut('g-moving')
+        markGuildHandoverInFlight('g-moving')
+        const reply = jest.fn(async () => undefined)
+        const interaction = Object.assign(unknownCommand('g-moving'), {
+            isRepliable: () => true,
+            reply,
+        })
+
+        handler?.(interaction as unknown as Interaction)
+        await flush()
+
+        expect(reply).toHaveBeenCalledWith({
+            content: 'music.restartNotice.moving',
+            ephemeral: true,
+        })
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+
+    it('the old bot stays silent for a guild already moved', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        markGuildHandedOut('g-moved')
+        const reply = jest.fn(async () => undefined)
+        const interaction = Object.assign(unknownCommand('g-moved'), {
+            isRepliable: () => true,
+            reply,
+        })
+
+        handler?.(interaction as unknown as Interaction)
+        await flush()
+
+        expect(reply).not.toHaveBeenCalled()
+    })
+
+    it('a standby answers only the guilds it received, and no DMs', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        setStandby(true)
+        markGuildReceived('g-moved')
+
+        handler?.(unknownCommand('g-other'))
+        handler?.(unknownCommand(null))
+        await flush()
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+
+        handler?.(unknownCommand('g-moved'))
+        await flush()
+        expect(interactionReplyMock).toHaveBeenCalledTimes(1)
     })
 })

@@ -28,6 +28,7 @@ jest.mock('../../handlers/player/nextTrackPrewarm', () => ({
 
 import { warnLog } from '@lucky/shared/utils'
 import {
+    prewarmGuildSnapshotStream,
     prewarmSnapshotStreams,
     STARTUP_PREWARM_MAX_READS,
     STARTUP_PREWARM_MAX_SESSIONS,
@@ -179,5 +180,35 @@ describe('prewarmSnapshotStreams', () => {
                 message: 'Startup prewarm: could not read the saved sessions',
             }),
         )
+    })
+})
+
+describe('prewarmGuildSnapshotStream', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        restoreEnabled.value = true
+        prewarmTrackStream.mockResolvedValue(true)
+    })
+
+    it('starts the current track of the guild just handed over', async () => {
+        getSnapshot.mockResolvedValue(snapshot('g1'))
+        await expect(prewarmGuildSnapshotStream('g1', NOW)).resolves.toBe(true)
+        expect(prewarmTrackStream).toHaveBeenCalledWith('g1', track())
+    })
+
+    it('skips a paused, missing or stale session, and a read error', async () => {
+        getSnapshot.mockResolvedValueOnce(
+            snapshot('g1', { currentTrack: track({ paused: true }) }),
+        )
+        await expect(prewarmGuildSnapshotStream('g1', NOW)).resolves.toBe(false)
+        getSnapshot.mockResolvedValueOnce(null)
+        await expect(prewarmGuildSnapshotStream('g1', NOW)).resolves.toBe(false)
+        getSnapshot.mockResolvedValueOnce(
+            snapshot('g1', { savedAt: NOW - 31 * 60_000 }),
+        )
+        await expect(prewarmGuildSnapshotStream('g1', NOW)).resolves.toBe(false)
+        getSnapshot.mockRejectedValueOnce(new Error('db'))
+        await expect(prewarmGuildSnapshotStream('g1', NOW)).resolves.toBe(false)
+        expect(prewarmTrackStream).not.toHaveBeenCalled()
     })
 })

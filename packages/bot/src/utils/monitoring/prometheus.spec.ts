@@ -381,3 +381,62 @@ describe('prometheus registry', () => {
         )
     })
 })
+
+describe('per-guild handover gauges', () => {
+    afterEach(async () => {
+        const { resetGuildHandoverStateForTests } =
+            await import('../../services/handover/guildHandoverState')
+        resetGuildHandoverStateForTests()
+    })
+
+    const pending = (text: string) =>
+        text.match(
+            /^lucky_bot_guild_handover_pending(?:\{[^}]*\})?\s+(-?\d+)$/m,
+        )?.[1]
+
+    it('always reports support, and -1 pending outside a migration', async () => {
+        getStoredClientMock.mockReturnValue(null)
+        const text = await renderMetrics()
+        expect(text).toMatch(
+            /^lucky_bot_guild_handover_supported(?:\{[^}]*\})?\s+1$/m,
+        )
+        expect(pending(text)).toBe('-1')
+    })
+
+    it('counts the queues not yet handed over during a migration', async () => {
+        const state = await import('../../services/handover/guildHandoverState')
+        state.setGuildMigrationActive(true)
+        state.markGuildHandedOut('g2')
+        const queues = new Map([
+            ['g1', { guild: { id: 'g1' } }],
+            ['g2', { guild: { id: 'g2' } }],
+            ['g3', { guild: { id: 'g3' } }],
+        ])
+        getStoredClientMock.mockReturnValue({
+            isReady: () => true,
+            guilds: { cache: new Map() },
+            player: { nodes: { cache: queues } },
+        })
+        expect(pending(await renderMetrics())).toBe('2')
+
+        queues.delete('g1')
+        queues.delete('g3')
+        expect(pending(await renderMetrics())).toBe('0')
+    })
+
+    it('counts a guild whose handover is still running after its queue left', async () => {
+        const state = await import('../../services/handover/guildHandoverState')
+        state.setGuildMigrationActive(true)
+        state.markGuildHandedOut('g1')
+        state.markGuildHandoverInFlight('g1')
+        getStoredClientMock.mockReturnValue({
+            isReady: () => true,
+            guilds: { cache: new Map() },
+            player: { nodes: { cache: new Map() } },
+        })
+        expect(pending(await renderMetrics())).toBe('1')
+
+        state.clearGuildHandoverInFlight('g1')
+        expect(pending(await renderMetrics())).toBe('0')
+    })
+})

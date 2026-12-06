@@ -33,11 +33,32 @@ import { collaborativePlaylistService } from '../../services/musicRecommendation
 import { getAllHistoryTracks } from '../../utils/music/historyTracks'
 import { getRecentSkipCount } from './autoplayOutcomeTracking'
 import {
+    guildReceivedAt,
+    guildReceiving,
+    ownsGuild,
+} from '../../services/handover/guildHandoverState'
+import { isStandby } from '../../services/handover/handoverState'
+import {
     disarmEndLeaveNotice,
     isEmptyLeave,
     isEndLeave,
     postLeaveNotice,
 } from '../../services/musicManagement/leaveNotice'
+
+/** How long after a standby received a guild a leave there is the old bot's. */
+export const RECEIVE_LEAVE_GRACE_MS = 15_000
+
+function isHandoverLeave(
+    guildId: string | undefined,
+    now = Date.now(),
+): boolean {
+    if (!guildId) return false
+    if (!ownsGuild(guildId)) return true
+    if (!isStandby()) return false
+    if (guildReceiving(guildId)) return true
+    const at = guildReceivedAt(guildId)
+    return at !== undefined && now - at < RECEIVE_LEAVE_GRACE_MS
+}
 
 export const setupVoiceKickDetection = (client: Client): void => {
     client.on(
@@ -47,6 +68,12 @@ export const setupVoiceKickDetection = (client: Client): void => {
                 if (newState.member?.id !== client.user?.id) return
                 const wasInChannel = Boolean(oldState.channelId)
                 const nowDisconnected = !newState.channelId
+                // Per-guild deploy handover: a leave in a guild this process
+                // does not play, or the old bot's session leaving a guild
+                // this standby just received, is the handover's, not a kick.
+                // Deleting the snapshot or the queue here would lose the
+                // session the standby is restoring.
+                if (isHandoverLeave(oldState.guild?.id)) return
                 if (wasInChannel && nowDisconnected && oldState.guild) {
                     musicWatchdogService.markIntentionalStop(oldState.guild.id)
                     // A kick ends the session: drop the queue too, like /leave does.
@@ -171,12 +198,22 @@ function resumeIfStagePaused(guildId: string, queue?: GuildQueue): boolean {
     return true
 }
 
+/**
+ * The bot's own voice state, in a guild this process plays. During a
+ * per-guild deploy handover each guild is kept on stage by the bot that
+ * plays it: the old bot the guilds it kept, the standby those it received.
+ */
+function isOwnLiveVoiceState(client: CustomClient, state: VoiceState): boolean {
+    if (state.member?.id !== client.user?.id) return false
+    return ownsGuild(state.guild?.id)
+}
+
 export const setupStageSpeaker = (client: CustomClient): void => {
     client.on(
         'voiceStateUpdate',
         scopeVoiceStateLogs(
             async (oldState: VoiceState, newState: VoiceState) => {
-                if (newState.member?.id !== client.user?.id) return
+                if (!isOwnLiveVoiceState(client, newState)) return
 
                 const guildId = newState.guild.id
                 const queue = client.player.nodes.get(guildId) ?? undefined
