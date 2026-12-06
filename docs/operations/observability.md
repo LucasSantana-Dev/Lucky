@@ -41,9 +41,9 @@ homelab (veja [`observability/README.md`](../../observability/README.md)).
   topo (serviço, nível, guildId, userId, correlationId e texto), erros por
   minuto por serviço e "Seguir uma requisição": cole um correlationId e veja
   tudo o que aquela requisição registrou, em ordem. Nada para digitar além
-  dos filtros. Usa o Loki do próprio Lucky (perfil `observability`); no
-  Grafana do homelab os painéis leem o Loki de lá até a troca descrita em
-  [`observability/README.md`](../../observability/README.md).
+  dos filtros. Lê o Loki do homelab, alimentado pelo promtail de lá (o
+  Lucky não tem Loki próprio desde 7/12; veja
+  [`observability/README.md`](../../observability/README.md)).
 - **Lucky: sistema**: serviços no ar, tempo de resposta dos comandos e do
   backend, memória e CPU por container, event loop, heap, disco e se o
   Prometheus consegue coletar cada serviço.
