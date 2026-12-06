@@ -1445,6 +1445,52 @@ describe('MusicWatchdogService — startPeriodicScan', () => {
         expect(recovered).toContain('guild-orphan')
     })
 
+    it('can arm a guild again once its watchdog timer has fired', async () => {
+        listGuildIdsMock.mockResolvedValue(['guild-stalled'])
+        const queue = {
+            guild: { id: 'guild-stalled' },
+            currentTrack: { title: 'Song' },
+            connection: { state: { status: 'ready' } },
+            node: {
+                isPlaying: () => true,
+                isPaused: () => false,
+                play: jest.fn().mockResolvedValue(undefined),
+            },
+            tracks: { size: 0 },
+        }
+        const service = new MusicWatchdogService({ timeoutMs: 1_000 })
+        service.arm(queue as unknown as GuildQueue)
+        // Playing when the timer fires: nothing to do, no re-arm.
+        await jest.advanceTimersByTimeAsync(1_000)
+
+        queue.node.isPlaying = () => false
+        const recovered = await service.scanOrphanedSessions(
+            () => queue as unknown as GuildQueue,
+        )
+
+        expect(recovered).toEqual(['guild-stalled'])
+        service.clear('guild-stalled')
+    })
+
+    it('stops arming queues once the scan is stopped', async () => {
+        listGuildIdsMock.mockResolvedValue(['guild-late'])
+        const queue = {
+            guild: { id: 'guild-late' },
+            currentTrack: { title: 'Song' },
+            connection: { state: { status: 'ready' } },
+            node: { isPlaying: () => false, isPaused: () => false },
+            tracks: { size: 0 },
+        }
+        const service = new MusicWatchdogService()
+        service.stopPeriodicScan()
+
+        const recovered = await service.scanOrphanedSessions(
+            () => queue as unknown as GuildQueue,
+        )
+
+        expect(recovered).toEqual([])
+    })
+
     it('leaves a queue that ran dry, a paused one and a deleted one alone', async () => {
         listGuildIdsMock.mockResolvedValue(['dry', 'paused', 'gone'])
         const base = {

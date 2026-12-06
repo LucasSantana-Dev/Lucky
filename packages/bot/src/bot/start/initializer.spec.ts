@@ -287,12 +287,20 @@ describe('BotInitializer', () => {
         })
 
         it('starts the watchdog scan that re-arms a session stalled mid-track', async () => {
+            const queueA = { guild: { id: 'a' } }
+            createPlayerMock.mockResolvedValue({
+                nodes: {
+                    get: (guildId: string) =>
+                        guildId === 'a' ? queueA : undefined,
+                },
+            })
             await initializer.initializeBot()
 
             expect(musicWatchdogStartPeriodicScanMock).toHaveBeenCalledTimes(1)
             const getQueue = musicWatchdogStartPeriodicScanMock.mock
                 .calls[0][0] as (guildId: string) => unknown
-            expect(typeof getQueue).toBe('function')
+            expect(getQueue('a')).toBe(queueA)
+            expect(getQueue('b')).toBeNull()
         })
 
         it('starts the live sessions log and the panel snapshot with the same sources', async () => {
