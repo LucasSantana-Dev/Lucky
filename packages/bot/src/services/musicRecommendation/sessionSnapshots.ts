@@ -250,9 +250,22 @@ export class MusicSessionSnapshotService {
         }
     }
 
+    // Set by the shutdown path once its own save has landed. Destroying the
+    // client then tears every voice connection down, and the player's
+    // connectionDestroyed/disconnect handlers would save each queue again
+    // with no audio resource left: position 0, so the next bot replays the
+    // track from the top instead of resuming it.
+    private frozen = false
+
+    /** Ignores every later save, keeping the snapshots shutdown just wrote. */
+    freeze(): void {
+        this.frozen = true
+    }
+
     async saveSnapshot(
         queue: GuildQueue,
     ): Promise<QueueSessionSnapshot | null> {
+        if (this.frozen) return null
         try {
             const guildId = queue.guild.id
             const currentTrack = queue.currentTrack

@@ -68,11 +68,13 @@ jest.mock('../../utils/monitoring/commandEventBuffer', () => ({
 const saveSnapshotMock = jest.fn()
 const startAutosaveMock = jest.fn()
 const stopAutosaveMock = jest.fn()
+const freezeSnapshotsMock = jest.fn()
 jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
         saveSnapshot: (...args: unknown[]) => saveSnapshotMock(...args),
         startAutosave: (...args: unknown[]) => startAutosaveMock(...args),
         stopAutosave: (...args: unknown[]) => stopAutosaveMock(...args),
+        freeze: (...args: unknown[]) => freezeSnapshotsMock(...args),
     },
 }))
 
@@ -634,9 +636,17 @@ describe('BotInitializer', () => {
             await new Promise((r) => setImmediate(r))
             expect(saveSnapshotMock).toHaveBeenCalledTimes(2)
             expect(client?.destroy).not.toHaveBeenCalled()
+            expect(freezeSnapshotsMock).not.toHaveBeenCalled()
             resolveB()
             await done
             expect(client?.destroy).toHaveBeenCalled()
+            // Frozen before the voice teardown, whose handlers would save
+            // every queue again at position 0.
+            expect(
+                freezeSnapshotsMock.mock.invocationCallOrder[0],
+            ).toBeLessThan(
+                (client?.destroy as jest.Mock).mock.invocationCallOrder[0],
+            )
         })
 
         it('does not hang shutdown when a snapshot save never settles', async () => {
