@@ -70,13 +70,44 @@ function classifyFeatureLoadError(
     }
 }
 
+type LoadScope = FeatureLoadErrorState['scope']
+
+/**
+ * Latest request per scope. A retry bumps it, so an older request that
+ * finishes later is ignored instead of overwriting newer data or ending the
+ * loading state early.
+ */
+const latestRequest: Record<LoadScope, number> = { catalog: 0, global: 0 }
+
+/** Records one request's state and derives the combined fields. */
+function loadPatch(
+    state: Pick<FeaturesState, 'loadingBy' | 'errorBy'>,
+    scope: LoadScope,
+    loading: boolean,
+    error: FeatureLoadErrorState | null,
+) {
+    const loadingBy = { ...state.loadingBy, [scope]: loading }
+    const errorBy = { ...state.errorBy, [scope]: error }
+    return {
+        loadingBy,
+        errorBy,
+        isLoading: loadingBy.catalog || loadingBy.global,
+        loadError: errorBy.global ?? errorBy.catalog,
+    }
+}
+
 interface FeaturesState {
     features: Feature[]
     globalToggles: FeatureToggleState
     globalToggleProvider: GlobalFeatureToggleProvider
     globalTogglesWritable: boolean
+    /** True while the catalog or the global toggles are loading. */
     isLoading: boolean
+    /** The global toggles error first, else the catalog one. */
     loadError: FeatureLoadErrorState | null
+    /** Each request on its own, so one finishing never hides the other. */
+    loadingBy: Record<LoadScope, boolean>
+    errorBy: Record<LoadScope, FeatureLoadErrorState | null>
     clearLoadError: () => void
     fetchFeatures: () => Promise<void>
     fetchGlobalToggles: () => Promise<void>
@@ -124,48 +155,68 @@ export const useFeaturesStore = create<FeaturesState>((set) => ({
     globalTogglesWritable: false,
     isLoading: false,
     loadError: null,
+    loadingBy: { catalog: false, global: false },
+    errorBy: { catalog: null, global: null },
 
     clearLoadError: () => {
-        set({ loadError: null })
+        set({ loadError: null, errorBy: { catalog: null, global: null } })
     },
 
     fetchFeatures: async () => {
-        set({ isLoading: true, loadError: null })
+        const request = ++latestRequest.catalog
+        const current = () => request === latestRequest.catalog
+        set((state) => loadPatch(state, 'catalog', true, null))
         try {
             const response = await api.features.list()
+            if (!current()) return
             const features = response.data.features.map((f) => ({
                 ...f,
                 isGlobal: false,
             }))
-            set({ features, isLoading: false, loadError: null })
+            set((state) => ({
+                features,
+                ...loadPatch(state, 'catalog', false, null),
+            }))
         } catch (error) {
-            set({
+            if (!current()) return
+            set((state) => ({
                 features: [],
-                isLoading: false,
-                loadError: classifyFeatureLoadError(error, 'catalog'),
-            })
+                ...loadPatch(
+                    state,
+                    'catalog',
+                    false,
+                    classifyFeatureLoadError(error, 'catalog'),
+                ),
+            }))
         }
     },
 
     fetchGlobalToggles: async () => {
-        set({ isLoading: true, loadError: null })
+        const request = ++latestRequest.global
+        const current = () => request === latestRequest.global
+        set((state) => loadPatch(state, 'global', true, null))
         try {
             const response = await api.features.getGlobalToggles()
-            set({
+            if (!current()) return
+            set((state) => ({
                 globalToggles: response.data.toggles,
                 globalToggleProvider: response.data.provider ?? 'environment',
                 globalTogglesWritable: response.data.writable ?? false,
-                isLoading: false,
-                loadError: null,
-            })
+                ...loadPatch(state, 'global', false, null),
+            }))
         } catch (error) {
-            set({
+            if (!current()) return
+            set((state) => ({
                 globalToggles: defaultToggles,
                 globalToggleProvider: 'environment',
                 globalTogglesWritable: false,
-                isLoading: false,
-                loadError: classifyFeatureLoadError(error, 'global'),
-            })
+                ...loadPatch(
+                    state,
+                    'global',
+                    false,
+                    classifyFeatureLoadError(error, 'global'),
+                ),
+            }))
         }
     },
 

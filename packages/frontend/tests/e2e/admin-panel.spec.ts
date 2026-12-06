@@ -1,0 +1,344 @@
+import { test, expect, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { setupMockApiResponses } from './helpers/api-helpers'
+import { MOCK_DISCORD_USER } from './fixtures/test-data'
+import {
+    adminAcquisition,
+    adminCommands,
+    adminOperations,
+    adminOverview,
+    adminServerDetail,
+    adminServers,
+    adminSupportList,
+    adminSystem,
+} from './fixtures/admin-data'
+
+/**
+ * Admin panel, end to end against mocked /api/admin/* (pt-BR UI). Each test
+ * also saves a full-page screenshot for review to SHOTS_DIR when it is set
+ * (ADMIN_SHOTS_DIR=/path npx playwright test admin-panel).
+ */
+const SHOTS_DIR = process.env.ADMIN_SHOTS_DIR
+// Machines with only the full Chromium build (no headless shell) can point
+// at it: PW_CHROMIUM_PATH=/path/to/chrome.
+if (process.env.PW_CHROMIUM_PATH) {
+    test.use({
+        launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH },
+        // The project records video, which needs Playwright's own ffmpeg.
+        contextOptions: {},
+        video: 'off',
+    })
+}
+const NOW = Date.now()
+
+type Role = 'developer' | 'maintainer' | 'support'
+
+async function json(
+    route: Parameters<Parameters<Page['route']>[1]>[0],
+    body: unknown,
+) {
+    await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(body),
+    })
+}
+
+async function mockAdmin(page: Page, role: Role) {
+    // Anything not mocked below answers 404 instead of hitting a backend.
+    await page.route('**/api/**', (route) =>
+        route.fulfill({
+            status: 404,
+            contentType: 'application/json',
+            body: '{}',
+        }),
+    )
+    await setupMockApiResponses(page)
+    await page.route('**/api/auth/status', (route) =>
+        json(route, {
+            authenticated: true,
+            user: { ...MOCK_DISCORD_USER, isDeveloper: role === 'developer' },
+            adminRole: role,
+        }),
+    )
+    await page.route('**/api/admin/**', (route) => {
+        const url = new URL(route.request().url())
+        const period = url.searchParams.get('period') ?? '7d'
+        const scope = url.searchParams.get('scope') ?? 'external'
+        const path = url.pathname.replace(/^.*\/api\/admin/, '')
+        const detail = path.match(/^\/servers\/([^/]+)$/)
+        if (path === '/overview')
+            return json(route, adminOverview(NOW, period, scope))
+        if (path === '/servers')
+            return json(route, {
+                ...adminOverview(NOW, period, scope),
+                servers: adminServers(NOW, scope),
+            })
+        if (detail) {
+            const body = adminServerDetail(NOW, detail[1], period, scope)
+            return body
+                ? json(route, body)
+                : route.fulfill({ status: 404, body: '{}' })
+        }
+        if (path === '/commands')
+            return json(route, adminCommands(NOW, period, scope))
+        if (path === '/acquisition')
+            return json(route, adminAcquisition(NOW, period, scope))
+        if (path === '/system') return json(route, adminSystem(NOW))
+        if (path === '/operations') return json(route, adminOperations(NOW))
+        if (path === '/support') return json(route, adminSupportList(NOW))
+        return route.fulfill({ status: 404, body: '{}' })
+    })
+    await page.addInitScript(() => {
+        localStorage.setItem('lucky-language', 'pt-BR')
+    })
+}
+
+async function shot(page: Page, name: string) {
+    if (!SHOTS_DIR) return
+    mkdirSync(SHOTS_DIR, { recursive: true })
+    // Let fonts settle so the capture matches what a person sees.
+    await page.evaluate(() => document.fonts.ready)
+    // No leftover focus ring or open tooltip in the capture.
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur())
+    await page.mouse.move(0, 0)
+    await page.screenshot({ path: `${SHOTS_DIR}/${name}`, fullPage: true })
+}
+
+test.describe('Admin panel', () => {
+    test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
+
+    test('overview: KPIs with legends, health links and live strip', async ({
+        page,
+    }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin')
+        await expect(page).toHaveURL(/\/admin\/overview$/)
+        await expect(
+            page.getByRole('heading', { name: 'Visão geral', level: 2 }),
+        ).toBeVisible()
+        await expect(page.locator('[data-metric]')).toHaveCount(13)
+        await expect(
+            page.locator('[data-metric="activeServers"]'),
+        ).toContainText('Tocaram música ou usaram algum comando no período')
+        // External only by default: 5 of the 6 sessions.
+        await expect(page.getByTestId('live-strip')).toContainText(
+            '5 sessões agora',
+        )
+
+        // Every KPI explains itself on keyboard focus.
+        await page
+            .locator('[data-metric="commandP95Ms"]')
+            .getByRole('button', { name: /^O que é/ })
+            .focus()
+        await expect(page.getByRole('tooltip')).toContainText(
+            '95 de cada 100 comandos',
+        )
+        await page.keyboard.press('Escape')
+        await page.mouse.move(0, 0)
+        await shot(page, '01-overview.png')
+
+        await page.getByRole('link', { name: /Em risco\s*5/ }).click()
+        await expect(page).toHaveURL(/\/admin\/servers\?health=at_risk$/)
+        await expect(page.getByRole('table').getByRole('row')).toHaveCount(6)
+    })
+
+    test('servers: filter, sort, search and open a server', async ({
+        page,
+    }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/servers?period=30d')
+        const table = page.getByRole('table')
+        await expect(table.getByRole('row')).toHaveCount(26)
+        await expect(page.getByText('40 de 40 linhas')).toBeVisible()
+
+        await page.getByRole('button', { name: 'Ativo', exact: true }).click()
+        await expect(page.getByText('12 de 40 linhas')).toBeVisible()
+        await expect(page).toHaveURL(/health=active/)
+
+        const header = table.getByRole('columnheader', {
+            name: /Músicas tocadas/,
+        })
+        await header.getByRole('button', { name: /^Músicas tocadas/ }).click()
+        await expect(header).toHaveAttribute('aria-sort', 'ascending')
+        const first = await table
+            .getByRole('row')
+            .nth(1)
+            .locator('td')
+            .nth(2)
+            .innerText()
+        await header.getByRole('button', { name: /^Músicas tocadas/ }).click()
+        await expect(header).toHaveAttribute('aria-sort', 'descending')
+        const top = await table
+            .getByRole('row')
+            .nth(1)
+            .locator('td')
+            .nth(2)
+            .innerText()
+        expect(Number(top.replace(/\D/g, ''))).toBeGreaterThan(
+            Number(first.replace(/\D/g, '')),
+        )
+
+        await page.getByRole('button', { name: 'Ativo', exact: true }).click()
+        await page.getByRole('searchbox').fill('Família')
+        await expect(table.getByRole('row')).toHaveCount(2)
+        await page.getByRole('searchbox').fill('')
+        await page.mouse.move(0, 0)
+        await shot(page, '02-servers.png')
+
+        await table.getByRole('link', { name: 'Resenha dos Amigos' }).click()
+        await expect(page).toHaveURL(/\/admin\/servers\/\d+\?period=30d$/)
+        await expect(
+            page.getByRole('heading', { name: 'Resenha dos Amigos' }),
+        ).toBeVisible()
+    })
+
+    test('servers: all servers adds the internal ones', async ({ page }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/servers')
+        await expect(page.getByText('40 de 40 linhas')).toBeVisible()
+        await expect(page.getByText('Palácio do Loló')).toHaveCount(0)
+        await page.getByRole('switch', { name: 'Só externos' }).click()
+        await expect(page).toHaveURL(/scope=all/)
+        await expect(page.getByText('42 de 42 linhas')).toBeVisible()
+        await page.getByRole('searchbox').fill('Loló')
+        await expect(
+            page
+                .getByRole('table')
+                .getByRole('link', { name: 'Palácio do Loló' }),
+        ).toBeVisible()
+    })
+
+    test('server detail: header, top tracks, requesters, settings', async ({
+        page,
+    }) => {
+        await mockAdmin(page, 'developer')
+        const server = adminServers(NOW)[0]
+        await page.goto(`/admin/servers/${server.guildId}`)
+        await expect(
+            page.getByRole('heading', { name: server.name }),
+        ).toBeVisible()
+        await expect(
+            page.getByText('Evidências · Chitãozinho & Xororó'),
+        ).toBeVisible()
+        await expect(page.getByText('284771931045380096')).toBeVisible()
+        await expect(page.getByText('voteSkipThreshold')).toBeVisible()
+        await expect(
+            page.getByText('O bot reiniciou (atualização)'),
+        ).toBeVisible()
+        await shot(page, '03-server-detail.png')
+        await page.getByRole('link', { name: 'Voltar para servidores' }).click()
+        await expect(page).toHaveURL(/\/admin\/servers$/)
+    })
+
+    test('commands: sort by error rate and only failures', async ({ page }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/commands')
+        const main = page.getByRole('table').first()
+        await expect(main.getByRole('row')).toHaveCount(21)
+        const onlyErrors = page.getByRole('checkbox', {
+            name: 'Só comandos com falhas',
+        })
+        await onlyErrors.click()
+        await expect(onlyErrors).toBeChecked()
+        await expect(page).toHaveURL(/errors=1/)
+        const rows = await main.getByRole('row').count()
+        expect(rows).toBeLessThan(21)
+        await main.getByRole('button', { name: /^Taxa de erro/ }).click()
+        await expect(
+            main.getByRole('columnheader', { name: /Taxa de erro/ }),
+        ).toHaveAttribute('aria-sort', 'descending')
+        await onlyErrors.click()
+        await expect(onlyErrors).not.toBeChecked()
+        await main.getByRole('button', { name: /^Comandos usados/ }).click()
+        await shot(page, '04-commands.png')
+    })
+
+    test('acquisition: funnel with conversion and reasons', async ({
+        page,
+    }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/acquisition')
+        await expect(page.locator('[data-step="joins"]')).toContainText(
+            '14,5% da etapa anterior',
+        )
+        await expect(page.getByText('A fila acabou')).toBeVisible()
+        await shot(page, '05-acquisition.png')
+    })
+
+    test('system: checks and backend facts', async ({ page }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/system')
+        await expect(page.getByText('1 falhando')).toBeVisible()
+        await expect(page.getByText('node eu-1 unreachable')).toBeVisible()
+        await expect(page.getByText('3 d 7 h')).toBeVisible()
+        await shot(page, '06-system.png')
+    })
+
+    test('live: sessions with filters and sort; old link redirects', async ({
+        page,
+    }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/operations')
+        await expect(page).toHaveURL(/\/admin\/live$/)
+        await expect(page.getByText('Agora: Evidências')).toBeVisible()
+        await page.getByLabel('Servidores').selectOption('internal')
+        await expect(
+            page.locator('main li').filter({ hasText: 'Agora:' }),
+        ).toHaveCount(1)
+        await page.getByLabel('Servidores').selectOption('all')
+        await page.getByLabel('Ordenar por').selectOption('tracks')
+        await shot(page, '07-live.png')
+    })
+
+    test('support sees a read-only subset and is blocked from system', async ({
+        page,
+    }) => {
+        await mockAdmin(page, 'support')
+        await page.goto('/admin/overview')
+        await expect(page.getByTestId('admin-readonly-badge')).toHaveText(
+            'Suporte (somente leitura)',
+        )
+        const nav = page.getByRole('navigation', { name: 'Seções do admin' })
+        await expect(nav.getByRole('link')).toHaveText([
+            'Visão geral',
+            'Ao vivo',
+            'Servidores',
+            'Suporte',
+        ])
+        await expect(page.getByText('Comandos falhando')).toHaveCount(0)
+        await expect(page.locator('[data-metric]')).toHaveCount(13)
+        await shot(page, '09-support-overview.png')
+        await page.goto('/admin/system')
+        await expect(
+            page.getByRole('heading', { name: 'Acesso negado' }),
+        ).toBeVisible()
+    })
+
+    test('maintainer sees flags read only', async ({ page }) => {
+        await mockAdmin(page, 'maintainer')
+        await page.goto('/admin/flags')
+        await expect(page.getByTestId('admin-readonly-badge')).toHaveText(
+            'Maintainer (somente leitura)',
+        )
+        await expect(page.getByTestId('flags-readonly')).toContainText(
+            'só desenvolvedores alteram',
+        )
+        await shot(page, '10-maintainer-flags.png')
+    })
+})
+
+test.describe('Admin panel on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+
+    test('overview scrolls the section nav sideways', async ({ page }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/overview')
+        await expect(page.locator('[data-metric]')).toHaveCount(13)
+        const nav = page.getByRole('navigation', { name: 'Seções do admin' })
+        await expect(
+            nav.getByRole('link', { name: 'Visão geral' }),
+        ).toBeVisible()
+        await shot(page, '08-mobile-overview.png')
+    })
+})

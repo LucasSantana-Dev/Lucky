@@ -17,6 +17,8 @@ import LinkResultToast from './components/LinkResultToast/LinkResultToast'
 import EmptyState from './components/ui/EmptyState'
 import { hasModuleAccess } from './lib/rbac'
 import FeatureFlagGuard from './components/FeatureFlagGuard'
+import AdminGuard from './components/Admin/AdminGuard'
+import type { AdminPageId } from './components/Admin/adminAccess'
 import {
     clearPostLoginPath,
     peekPostLoginPath,
@@ -49,8 +51,17 @@ const ServersPage = lazy(() => import('./pages/ServersPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardOverview'))
 const FeaturesPage = lazy(() => import('./pages/Features'))
 const AdminLayout = lazy(() => import('./pages/Admin'))
-const AdminOperationsPage = lazy(() => import('./pages/admin/AdminOperations'))
+const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverview'))
+const AdminLivePage = lazy(() => import('./pages/admin/AdminLive'))
 const AdminServersPage = lazy(() => import('./pages/admin/AdminServers'))
+const AdminServerDetailPage = lazy(
+    () => import('./pages/admin/AdminServerDetail'),
+)
+const AdminCommandsPage = lazy(() => import('./pages/admin/AdminCommands'))
+const AdminAcquisitionPage = lazy(
+    () => import('./pages/admin/AdminAcquisition'),
+)
+const AdminSystemPage = lazy(() => import('./pages/admin/AdminSystem'))
 const AdminFlagsPage = lazy(() => import('./pages/admin/AdminFlags'))
 const ConfigPage = lazy(() => import('./pages/Config'))
 const ModerationPage = lazy(() => import('./pages/Moderation'))
@@ -190,8 +201,14 @@ const AUTHENTICATED_PATHS = [
     '/servers',
     '/features',
     '/admin',
+    '/admin/overview',
+    '/admin/live',
     '/admin/operations',
     '/admin/servers',
+    '/admin/servers/:guildId',
+    '/admin/commands',
+    '/admin/acquisition',
+    '/admin/system',
     '/admin/flags',
     '/admin/support',
     '/config',
@@ -218,6 +235,17 @@ const AUTHENTICATED_PATHS = [
     '/batch-jobs',
 ]
 
+/** An admin page behind the role matrix (components/Admin/adminAccess.ts). */
+function adminRoute(page: AdminPageId, element: ReactNode) {
+    return <AdminGuard page={page}>{element}</AdminGuard>
+}
+
+/** Redirect inside /admin that keeps the query (period, scope). */
+function AdminRedirect({ to }: Readonly<{ to: string }>) {
+    const { search } = useLocation()
+    return <Navigate to={`${to}${search}`} replace />
+}
+
 function AuthenticatedRoutes() {
     return (
         <Routes>
@@ -233,14 +261,50 @@ function AuthenticatedRoutes() {
                 element={guardedRoute('automation', <FeaturesPage />)}
             />
             <Route path='/admin' element={<AdminLayout />}>
-                <Route index element={<Navigate to='operations' replace />} />
+                <Route index element={<AdminRedirect to='/admin/overview' />} />
                 <Route
                     path='/admin/operations'
-                    element={<AdminOperationsPage />}
+                    element={<AdminRedirect to='/admin/live' />}
                 />
-                <Route path='/admin/servers' element={<AdminServersPage />} />
-                <Route path='/admin/flags' element={<AdminFlagsPage />} />
-                <Route path='/admin/support' element={<AdminSupportPage />} />
+                <Route
+                    path='/admin/overview'
+                    element={adminRoute('overview', <AdminOverviewPage />)}
+                />
+                <Route
+                    path='/admin/live'
+                    element={adminRoute('live', <AdminLivePage />)}
+                />
+                <Route
+                    path='/admin/servers'
+                    element={adminRoute('servers', <AdminServersPage />)}
+                />
+                <Route
+                    path='/admin/servers/:guildId'
+                    element={adminRoute('servers', <AdminServerDetailPage />)}
+                />
+                <Route
+                    path='/admin/commands'
+                    element={adminRoute('commands', <AdminCommandsPage />)}
+                />
+                <Route
+                    path='/admin/acquisition'
+                    element={adminRoute(
+                        'acquisition',
+                        <AdminAcquisitionPage />,
+                    )}
+                />
+                <Route
+                    path='/admin/support'
+                    element={adminRoute('support', <AdminSupportPage />)}
+                />
+                <Route
+                    path='/admin/flags'
+                    element={adminRoute('flags', <AdminFlagsPage />)}
+                />
+                <Route
+                    path='/admin/system'
+                    element={adminRoute('system', <AdminSystemPage />)}
+                />
             </Route>
             <Route
                 path='/config'

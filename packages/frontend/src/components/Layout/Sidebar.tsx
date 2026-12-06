@@ -12,6 +12,7 @@ import {
 import { UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAuthStore } from '@/stores/authStore'
+import { selectAdminRole } from '@/lib/adminRole'
 import { cn } from '@/lib/utils'
 import type { AccessMode, ModuleKey } from '@/types'
 import { ADMIN_PATHS, navSections, type NavSection } from './navConfig'
@@ -21,7 +22,7 @@ import { useNavigation } from './useNavigation'
 interface NavSectionsProps {
     isActive: (path: string) => boolean
     canViewModule: (module: ModuleKey, requiredMode?: AccessMode) => boolean
-    isDeveloper: boolean
+    hasAdminAccess: boolean
 }
 
 interface NavLinkItemProps {
@@ -167,7 +168,7 @@ function NavSectionBlock({
 function NavSections({
     isActive,
     canViewModule,
-    isDeveloper,
+    hasAdminAccess,
 }: NavSectionsProps) {
     const { t } = useTranslation()
     const adminLinks = [
@@ -194,7 +195,7 @@ function NavSections({
                         bordered={index > 0}
                     />
                 ))}
-                {isDeveloper && (
+                {hasAdminAccess && (
                     <div className='border-t border-lucky-border/70 pt-4'>
                         <SectionTitle>{t('ui.nav.admin')}</SectionTitle>
                         <ul className='space-y-0.5' role='list'>
@@ -262,7 +263,9 @@ function SidebarUpdatesLink() {
 function Sidebar() {
     const { t } = useTranslation()
     const location = useLocation()
-    const { isDeveloper } = useAuthStore()
+    const auth = useAuthStore()
+    // Any admin role (developer, maintainer, support) sees the admin links.
+    const hasAdminAccess = selectAdminRole(auth) !== null
     const { isActive, canViewModule } = useNavigation()
     const [mobileOpen, setMobileOpen] = useState(false)
     const prefersReducedMotion = useReducedMotion()
@@ -277,7 +280,7 @@ function Sidebar() {
             <NavSections
                 isActive={isActive}
                 canViewModule={canViewModule}
-                isDeveloper={isDeveloper}
+                hasAdminAccess={hasAdminAccess}
             />
             <SidebarUpdatesLink />
         </div>

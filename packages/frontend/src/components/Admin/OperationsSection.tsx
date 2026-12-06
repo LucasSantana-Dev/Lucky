@@ -9,6 +9,12 @@ import type {
     OpsLiveSession,
     OpsReading,
 } from '@/types/operations'
+import {
+    filterSessions,
+    type Origin,
+    type SessionSort,
+    type StatusFilter,
+} from './liveSessions'
 
 // The bot refreshes its reading every minute; polling faster shows nothing new.
 const REFRESH_MS = 60_000
@@ -28,11 +34,11 @@ function Stat({
     label,
     value,
     detail,
-}: {
+}: Readonly<{
     label: string
     value: number
     detail: string
-}) {
+}>) {
     return (
         <div className='rounded-lg border border-lucky-border bg-lucky-bg-secondary/60 px-4 py-3'>
             <p className='text-xs text-lucky-text-tertiary'>{label}</p>
@@ -44,7 +50,7 @@ function Stat({
     )
 }
 
-function SessionRow({ session }: { session: OpsLiveSession }) {
+function SessionRow({ session }: Readonly<{ session: OpsLiveSession }>) {
     const { t } = useTranslation()
     const hours = Math.floor(session.minutesActive / 60)
     const minutes = session.minutesActive % 60
@@ -100,9 +106,81 @@ function SessionRow({ session }: { session: OpsLiveSession }) {
     )
 }
 
-function LivePanel({ live }: { live: OpsLiveReading }) {
+const selectClass =
+    'lucky-focus-visible h-8 rounded-md border border-lucky-border bg-lucky-bg-tertiary px-2 text-xs text-lucky-text-primary'
+
+function SessionControls({
+    origin,
+    status,
+    sort,
+    onOrigin,
+    onStatus,
+    onSort,
+}: Readonly<{
+    origin: Origin
+    status: StatusFilter
+    sort: SessionSort
+    onOrigin: (v: Origin) => void
+    onStatus: (v: StatusFilter) => void
+    onSort: (v: SessionSort) => void
+}>) {
+    const { t } = useTranslation()
+    return (
+        <div className='flex flex-wrap items-center gap-2'>
+            <label className='flex items-center gap-1.5 text-xs text-lucky-text-tertiary'>
+                {t('admin.live.origin')}
+                <select
+                    className={selectClass}
+                    value={origin}
+                    onChange={(e) => onOrigin(e.target.value as Origin)}
+                >
+                    {(['all', 'external', 'internal'] as const).map((o) => (
+                        <option key={o} value={o}>
+                            {t(`admin.live.origins.${o}`)}
+                        </option>
+                    ))}
+                </select>
+            </label>
+            <label className='flex items-center gap-1.5 text-xs text-lucky-text-tertiary'>
+                {t('admin.live.statusLabel')}
+                <select
+                    className={selectClass}
+                    value={status}
+                    onChange={(e) => onStatus(e.target.value as StatusFilter)}
+                >
+                    {(['all', 'playing', 'paused', 'idle'] as const).map(
+                        (o) => (
+                            <option key={o} value={o}>
+                                {t(`admin.live.statuses.${o}`)}
+                            </option>
+                        ),
+                    )}
+                </select>
+            </label>
+            <label className='flex items-center gap-1.5 text-xs text-lucky-text-tertiary'>
+                {t('admin.live.sortLabel')}
+                <select
+                    className={selectClass}
+                    value={sort}
+                    onChange={(e) => onSort(e.target.value as SessionSort)}
+                >
+                    {(['listeners', 'duration', 'tracks'] as const).map((o) => (
+                        <option key={o} value={o}>
+                            {t(`admin.live.sorts.${o}`)}
+                        </option>
+                    ))}
+                </select>
+            </label>
+        </div>
+    )
+}
+
+function LivePanel({ live }: Readonly<{ live: OpsLiveReading }>) {
     const { t } = useTranslation()
     const clock = useClock()
+    const [origin, setOrigin] = useState<Origin>('all')
+    const [status, setStatus] = useState<StatusFilter>('all')
+    const [sort, setSort] = useState<SessionSort>('listeners')
 
     if (!live.available) {
         return (
@@ -112,6 +190,7 @@ function LivePanel({ live }: { live: OpsLiveReading }) {
         )
     }
     const { snapshot } = live
+    const shown = filterSessions(snapshot.sessions, origin, status, sort)
     return (
         <div className='space-y-4'>
             <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
@@ -142,11 +221,30 @@ function LivePanel({ live }: { live: OpsLiveReading }) {
                     {t('admin.operations.noSessions')}
                 </p>
             ) : (
-                <ul className='space-y-2'>
-                    {snapshot.sessions.map((session) => (
-                        <SessionRow key={session.guildId} session={session} />
-                    ))}
-                </ul>
+                <>
+                    <SessionControls
+                        origin={origin}
+                        status={status}
+                        sort={sort}
+                        onOrigin={setOrigin}
+                        onStatus={setStatus}
+                        onSort={setSort}
+                    />
+                    {shown.length === 0 ? (
+                        <p className='text-sm text-lucky-text-secondary'>
+                            {t('admin.live.noMatch')}
+                        </p>
+                    ) : (
+                        <ul className='space-y-2'>
+                            {shown.map((session) => (
+                                <SessionRow
+                                    key={session.guildId}
+                                    session={session}
+                                />
+                            ))}
+                        </ul>
+                    )}
+                </>
             )}
             <p className='text-xs text-lucky-text-tertiary'>
                 {t('admin.operations.updatedAt', {
@@ -157,7 +255,7 @@ function LivePanel({ live }: { live: OpsLiveReading }) {
     )
 }
 
-function ErrorsPanel({ errors }: { errors: OpsErrorsReading }) {
+function ErrorsPanel({ errors }: Readonly<{ errors: OpsErrorsReading }>) {
     const { t } = useTranslation()
     const clock = useClock()
 

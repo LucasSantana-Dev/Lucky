@@ -210,4 +210,29 @@ describe('GlobalTogglesSection', () => {
         await user.click(screen.getByTestId('feature-card-AUTOPLAY'))
         expect(onToggle).toHaveBeenCalledWith('AUTOPLAY', true)
     })
+
+    test('a viewer who cannot edit gets read-only cards without the external note', () => {
+        mockStore([
+            {
+                name: 'AUTOPLAY' as FeatureToggleName,
+                description: 'A',
+                isGlobal: true,
+            },
+        ])
+        render(
+            <GlobalTogglesSection
+                {...baseProps}
+                writable={true}
+                canEdit={false}
+            />,
+        )
+        expect(screen.queryByText(/managed externally/)).not.toBeInTheDocument()
+        expect(
+            screen.queryByText(/Changes take effect/),
+        ).not.toBeInTheDocument()
+        expect(screen.getByTestId('feature-card-AUTOPLAY')).toHaveAttribute(
+            'data-readonly',
+            'true',
+        )
+    })
 })

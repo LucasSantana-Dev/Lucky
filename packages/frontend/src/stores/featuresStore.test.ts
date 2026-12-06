@@ -23,6 +23,8 @@ describe('featuresStore', () => {
             globalTogglesWritable: false,
             isLoading: false,
             loadError: null,
+            loadingBy: { catalog: false, global: false },
+            errorBy: { catalog: null, global: null },
         })
         vi.clearAllMocks()
     })
@@ -148,6 +150,53 @@ describe('featuresStore', () => {
                 true,
             )
         })
+    })
+
+    describe('catalog and global toggles load together', () => {
+        test('a late catalog success keeps the global toggles error', async () => {
+            let finishCatalog: (v: unknown) => void = () => undefined
+            vi.mocked(api.features.list).mockReturnValue(
+                new Promise((resolve) => {
+                    finishCatalog = resolve
+                }) as never,
+            )
+            vi.mocked(api.features.getGlobalToggles).mockRejectedValue(
+                new Error('boom'),
+            )
+            const store = useFeaturesStore.getState()
+            const catalog = store.fetchFeatures()
+            await store.fetchGlobalToggles()
+            // The catalog is still loading: the page keeps its spinner.
+            expect(useFeaturesStore.getState().isLoading).toBe(true)
+            finishCatalog({ data: { features: [] } })
+            await catalog
+            const state = useFeaturesStore.getState()
+            expect(state.isLoading).toBe(false)
+            expect(state.loadError?.scope).toBe('global')
+        })
+    })
+
+    test('a retry wins over the request it replaced', async () => {
+        let finishFirst: (v: unknown) => void = () => undefined
+        vi.mocked(api.features.list)
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    finishFirst = resolve
+                }) as never,
+            )
+            .mockResolvedValueOnce({
+                data: { features: [{ name: 'LYRICS', description: 'new' }] },
+            } as never)
+        const store = useFeaturesStore.getState()
+        const first = store.fetchFeatures()
+        await store.fetchFeatures()
+        finishFirst({
+            data: { features: [{ name: 'AUTOPLAY', description: 'old' }] },
+        })
+        await first
+        const state = useFeaturesStore.getState()
+        expect(state.features.map((f) => f.name)).toEqual(['LYRICS'])
+        expect(state.isLoading).toBe(false)
     })
 
     describe('clearLoadError', () => {

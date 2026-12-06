@@ -39,7 +39,6 @@ const manualChunkGroups: Array<{ name: string; packages: string[] }> = [
       '@radix-ui/react-dropdown-menu',
       '@radix-ui/react-tabs',
       '@radix-ui/react-toast',
-      '@radix-ui/react-tooltip',
       '@radix-ui/react-switch',
       '@radix-ui/react-checkbox',
       '@radix-ui/react-scroll-area',

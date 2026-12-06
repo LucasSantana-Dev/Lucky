@@ -72,10 +72,9 @@ describe('AdminPage', () => {
         ).toBeInTheDocument()
     })
 
-    test('draws one tab per admin page and renders the active one', () => {
-        mockAuthStore({ isAuthenticated: true, isDeveloper: true })
-        render(
-            <MemoryRouter initialEntries={['/admin/servers']}>
+    function renderAt(path: string) {
+        return render(
+            <MemoryRouter initialEntries={[path]}>
                 <Routes>
                     <Route path='/admin' element={<AdminPage />}>
                         <Route
@@ -86,25 +85,83 @@ describe('AdminPage', () => {
                 </Routes>
             </MemoryRouter>,
         )
+    }
+    const navHrefs = () =>
+        Array.from(
+            screen
+                .getByRole('navigation', { name: 'Admin sections' })
+                .querySelectorAll('a'),
+        ).map((a) => a.getAttribute('href'))
+
+    test('developer sees every section, grouped, and the active one', () => {
+        mockAuthStore({
+            isAuthenticated: true,
+            isDeveloper: true,
+            adminRole: 'developer',
+        })
+        renderAt('/admin/servers')
         expect(screen.getByText('Admin Panel')).toBeInTheDocument()
-        const tabs = screen.getByRole('navigation', { name: 'Admin sections' })
-        expect(
-            Array.from(tabs.querySelectorAll('a')).map((a) =>
-                a.getAttribute('href'),
-            ),
-        ).toEqual([
-            '/admin/operations',
+        expect(navHrefs()).toEqual([
+            '/admin/overview',
+            '/admin/live',
             '/admin/servers',
-            '/admin/flags',
+            '/admin/commands',
+            '/admin/acquisition',
             '/admin/support',
+            '/admin/flags',
+            '/admin/system',
         ])
+        expect(screen.getByText('Monitor')).toBeInTheDocument()
+        expect(screen.getByText('Analyze')).toBeInTheDocument()
+        expect(screen.getByText('Manage')).toBeInTheDocument()
         expect(screen.getByRole('link', { name: 'Servers' })).toHaveAttribute(
             'aria-current',
             'page',
         )
-        expect(
-            screen.getByRole('link', { name: 'Operations' }),
-        ).not.toHaveAttribute('aria-current')
         expect(screen.getByTestId('servers-page')).toBeInTheDocument()
+        expect(
+            screen.queryByTestId('admin-readonly-badge'),
+        ).not.toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Glossary' }),
+        ).toBeInTheDocument()
+    })
+
+    test('nav links carry period and scope, not page filters', () => {
+        mockAuthStore({ isAuthenticated: true, adminRole: 'developer' })
+        renderAt('/admin/servers?period=30d&scope=all&health=left')
+        expect(navHrefs()[0]).toBe('/admin/overview?period=30d&scope=all')
+    })
+
+    test('an old backend with only isDeveloper still gets the developer view', () => {
+        mockAuthStore({ isAuthenticated: true, isDeveloper: true })
+        renderAt('/admin/servers')
+        expect(navHrefs()).toHaveLength(8)
+        expect(
+            screen.queryByTestId('admin-readonly-badge'),
+        ).not.toBeInTheDocument()
+    })
+
+    test('maintainer sees every section with a read-only badge', () => {
+        mockAuthStore({ isAuthenticated: true, adminRole: 'maintainer' })
+        renderAt('/admin/servers')
+        expect(navHrefs()).toHaveLength(8)
+        expect(screen.getByTestId('admin-readonly-badge')).toHaveTextContent(
+            'Maintainer (read only)',
+        )
+    })
+
+    test('support sees overview, live, servers and support only', () => {
+        mockAuthStore({ isAuthenticated: true, adminRole: 'support' })
+        renderAt('/admin/servers')
+        expect(navHrefs()).toEqual([
+            '/admin/overview',
+            '/admin/live',
+            '/admin/servers',
+            '/admin/support',
+        ])
+        expect(screen.getByTestId('admin-readonly-badge')).toHaveTextContent(
+            'Support (read only)',
+        )
     })
 })
