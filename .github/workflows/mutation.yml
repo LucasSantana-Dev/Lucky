@@ -1,44 +1,17 @@
 name: Mutation Testing
 
-# Runs Stryker mutation testing on the shared and backend packages (#1426). Unlike
-# line coverage, mutation testing verifies that tests actually CATCH bugs. The
-# `thresholds.break` in each package's stryker.conf.json fails the job if the
-# score regresses, so weakened assertions can't land silently.
+# Runs Stryker mutation testing on the shared, backend and bot packages (#1426).
+# Unlike line coverage, mutation testing verifies that tests actually CATCH
+# bugs. `thresholds.break` in each package's stryker.conf.json fails the job if
+# the score regresses. Scope is the gated modules in stryker.conf.json `mutate`;
+# Stryker incremental mode (#1438) caches results so only changed files re-mutate.
 #
-# Scope is the gated shared modules listed in stryker.conf.json `mutate`. The run
-# uses Stryker incremental mode (#1438): the incremental cache is restored/saved
-# across runs so unchanged modules are skipped and only changed files re-mutate.
-# This is NOT a required status check yet; promote it in branch protection once
-# the score has stabilised, and widen `mutate` to more modules over time.
-#
-# The three near-identical per-package jobs were converted into a single matrix
-# job over shared/backend/bot (fail-fast: false, per-package cache keys and
-# artifact names preserved).
-#
-# Was pull_request: [opened, synchronize, reopened, ready_for_review], 3
-# jobs/135 job-min per PR push (issue #2402), most of it queuing behind the
-# 20-concurrent-job cap rather than running. Not a required status check, so
-# it doesn't gate merges; moved off the per-push path onto a nightly run
-# against main plus opt-in triggers (manual dispatch, or the `run-mutation`
-# label on a PR that specifically needs a mutation-score check before merge).
-#
-# Label check lives in the job `if`, not the trigger, and `synchronize` /
-# `reopened` / `ready_for_review` are all in `types` (the same
-# label pattern the removed staging workflow used): a label alone only fires once, but a
-# label PLUS these event types means every later push to an already-labeled
-# PR re-runs it too, and a labeled draft PR runs as soon as it's marked
-# ready (the `ready_for_review` event clears `draft`, and the label is still
-# there from before).
+# Manual only (workflow_dispatch). The nightly cron and the `run-mutation` PR
+# label trigger were removed to cut CI cost (per-push runs were 3 jobs/135
+# job-min, #2402). Not a required status check.
 
 on:
-  schedule:
-    - cron: '0 3 * * *' # nightly, main
   workflow_dispatch:
-  pull_request:
-    types: [labeled, synchronize, reopened, ready_for_review]
-    branches:
-      - main
-      - 'release/**'
 
 concurrency:
   group: mutation-${{ github.ref }}
@@ -52,13 +25,6 @@ jobs:
     name: Mutation (${{ matrix.package }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: >-
-      github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' &&
-       contains(github.event.pull_request.labels.*.name, 'run-mutation') &&
-       (github.event.action != 'labeled' || github.event.label.name == 'run-mutation') &&
-       !github.event.pull_request.draft)
     strategy:
       fail-fast: false
       matrix:
