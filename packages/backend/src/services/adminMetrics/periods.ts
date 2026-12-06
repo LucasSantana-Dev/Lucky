@@ -1,3 +1,4 @@
+import { TRACK_HISTORY_RETENTION_DAYS } from '@lucky/shared/services/database/DatabaseService'
 import type {
     AdminPeriod,
     AdminSeriesPoint,
@@ -22,8 +23,8 @@ export type TimeWindow = {
     previousTo: Date
 }
 
-// track_history is trimmed to 30 days (docs/DATA_RETENTION.md).
-export const TRACK_HISTORY_RETENTION_MS = 30 * DAY_MS
+// track_history is trimmed on a schedule (docs/DATA_RETENTION.md).
+export const TRACK_HISTORY_RETENTION_MS = TRACK_HISTORY_RETENTION_DAYS * DAY_MS
 
 /** True when the previous window reaches back past track_history's retention. */
 export function previousBeyondPlayRetention(
@@ -75,13 +76,13 @@ export function floorToBucket(date: Date, unit: BucketUnit): Date {
     return new Date(Math.floor(date.getTime() / size) * size)
 }
 
-/** Every bucket start from the one holding `from` to the one holding `to`. */
+/** Every bucket start from the one holding `from` up to, not including, `to`. */
 export function bucketStarts(from: Date, to: Date, unit: BucketUnit): Date[] {
     const size = unit === 'hour' ? HOUR_MS : DAY_MS
     const starts: Date[] = []
     for (
         let t = floorToBucket(from, unit).getTime();
-        t <= to.getTime();
+        t < to.getTime();
         t += size
     ) {
         starts.push(new Date(t))

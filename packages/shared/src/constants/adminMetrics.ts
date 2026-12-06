@@ -63,9 +63,11 @@ export type AdminSeriesPoint = {
  * - active: played in the last 7 days, on 3 or more days in the last 30
  * - at_risk: last track 7 to 14 days ago
  * - dormant: last track 14 to 30 days ago
- * - inactive: last track more than 30 days ago
- * - never_played: joined 7 or more days ago and never played
- * - left: the bot is no longer in the server
+ * - inactive: last track 30 or more days ago, or no track on record for a
+ *   server that joined 30 or more days ago (track_history keeps 30 days, so
+ *   it may have played before the cut; Grafana's inativo)
+ * - never_played: joined 7 to 30 days ago and never played
+ * - left: the bot is no longer in the guild
  */
 export type AdminServerHealth =
     | 'new'

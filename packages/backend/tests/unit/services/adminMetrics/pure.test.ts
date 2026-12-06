@@ -47,12 +47,17 @@ describe('classifyHealth', () => {
             classifyHealth({ ...base, leftAt: ago(1), lastPlayAt: ago(0.1) }),
         ).toBe('left')
     })
-    it('never played: new inside 7 days, never_played after', () => {
+    it('no play on record: new, never_played, then inactive past retention', () => {
         expect(classifyHealth({ ...base, joinedAt: ago(6.9) })).toBe('new')
         expect(classifyHealth({ ...base, joinedAt: ago(7) })).toBe(
             'never_played',
         )
-        expect(classifyHealth({ ...base, joinedAt: null })).toBe('never_played')
+        expect(classifyHealth({ ...base, joinedAt: ago(29.9) })).toBe(
+            'never_played',
+        )
+        // older than the 30-day history: it may have played before the cut
+        expect(classifyHealth({ ...base, joinedAt: ago(30) })).toBe('inactive')
+        expect(classifyHealth({ ...base, joinedAt: null })).toBe('inactive')
     })
     it('testing vs active on distinct play days', () => {
         const played = { ...base, lastPlayAt: ago(1) }
@@ -129,7 +134,9 @@ describe('series bucketing', () => {
         const w = resolveWindow('24h', NOW)
         const starts = bucketStarts(w.from, w.to, 'hour')
         expect(starts[0].toISOString()).toBe('2026-12-05T12:00:00.000Z')
-        expect(starts.at(-1)?.toISOString()).toBe('2026-12-06T12:00:00.000Z')
+        // half-open window: the bucket starting at `to` is not part of it
+        expect(starts).toHaveLength(24)
+        expect(starts.at(-1)?.toISOString()).toBe('2026-12-06T11:00:00.000Z')
         const series = fillSeries(
             starts,
             new Map([['2026-12-06T03:00:00.000Z', { plays: 4, joins: 1 }]]),
@@ -147,6 +154,12 @@ describe('series bucketing', () => {
             commands: 0,
             commandErrors: 0,
         })
+    })
+    it('keeps the partial last bucket when `to` is mid-bucket', () => {
+        const to = new Date('2026-12-06T12:30:00.000Z')
+        const starts = bucketStarts(new Date(to.getTime() - DAY), to, 'hour')
+        expect(starts).toHaveLength(25)
+        expect(starts.at(-1)?.toISOString()).toBe('2026-12-06T12:00:00.000Z')
     })
     it('counts JS-side events per bucket', () => {
         const counts = countByBucket(
@@ -216,6 +229,9 @@ describe('countedJoins', () => {
 
 describe('scope', () => {
     it('uses the default internal ids unless INTERNAL_GUILD_IDS is set', () => {
+        expect(getInternalGuildIds({ INTERNAL_GUILD_IDS: 'oops' })).toEqual(
+            getInternalGuildIds({}),
+        )
         expect(getInternalGuildIds({})).toEqual([
             '1091067952599674980',
             '436677047159619594',
@@ -276,7 +292,11 @@ describe('detail helpers', () => {
         })
         expect(JSON.stringify(picked)).not.toContain('123')
         expect(picked).not.toHaveProperty('birthdayChannelId')
-        expect(pickSettings(null)).toEqual({})
+        expect(pickSettings(null)).toMatchObject({
+            language: 'en',
+            djRoleSet: false,
+            recapEnabled: false,
+        })
     })
 })
 
@@ -290,6 +310,22 @@ describe('cache', () => {
         expect(await cached('k', load, 61_001)).toBe(2)
         expect(await cached('other', load, 61_001)).toBe(3)
     })
+    it('shares one load between concurrent misses', async () => {
+        resetAdminMetricsCacheForTests()
+        let calls = 0
+        const load = async () => {
+            calls += 1
+            await new Promise((r) => setTimeout(r, 5))
+            return calls
+        }
+        const results = await Promise.all([
+            cached('c', load, 1),
+            cached('c', load, 1),
+            cached('c', load, 1),
+        ])
+        expect(results).toEqual([1, 1, 1])
+        expect(calls).toBe(1)
+    })
 })
 
 describe('query schema', () => {
@@ -302,5 +338,8 @@ describe('query schema', () => {
             false,
         )
         expect(adminQuerySchema.safeParse({ scope: 'x' }).success).toBe(false)
+        expect(adminQuerySchema.safeParse({ peroid: '30d' }).success).toBe(
+            false,
+        )
     })
 })

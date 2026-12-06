@@ -73,8 +73,17 @@ jest.mock('../../../src/middleware/auth', () => ({
 
 jest.mock('../../../src/middleware/requireAdmin', () => ({
     requireAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
-    requireAdminViewer: (_req: unknown, _res: unknown, next: () => void) =>
-        next(),
+    // Role-aware stand-in: only the ADMIN test user holds an admin role.
+    requireAdminViewer: (
+        req: { user?: { id: string } },
+        res: { status: (n: number) => { json: (b: unknown) => void } },
+        next: () => void,
+    ) => {
+        if (req.user?.id !== 'admin-1') {
+            return res.status(403).json({ error: 'Admin access required' })
+        }
+        next()
+    },
 }))
 
 import { setupSupportRoutes } from '../../../src/routes/support'
@@ -411,6 +420,14 @@ describe('GET /api/admin/support', () => {
     it('requires auth', async () => {
         const res = await request(app).get('/api/admin/support')
         expect(res.status).toBe(401)
+    })
+
+    it('403s a signed-in user without an admin role', async () => {
+        const res = await request(app)
+            .get('/api/admin/support')
+            .set('x-test-user', 'someone-else')
+        expect(res.status).toBe(403)
+        expect(listMock).not.toHaveBeenCalled()
     })
 
     it('lists reports with filters', async () => {

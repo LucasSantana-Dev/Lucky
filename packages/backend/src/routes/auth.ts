@@ -9,7 +9,14 @@ import { authLimiter } from '../middleware/rateLimit'
 import { handleOAuthCallback } from './authCallback'
 import { getPrimaryFrontendUrl } from '../utils/frontendOrigin'
 import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
-import { isDeveloperUser, resolveAdminRole } from '../middleware/requireAdmin'
+import {
+    isDeveloperUser,
+    resolveAdminRoleWithin,
+} from '../middleware/requireAdmin'
+
+// The status call boots the SPA (10 s client timeout): a slow Discord must
+// not log anyone out, so the role is optional and bounded.
+const ADMIN_ROLE_WAIT_MS = 1_500
 
 const getFrontendUrl = (): string => {
     return getPrimaryFrontendUrl()
@@ -141,7 +148,10 @@ export function setupAuthRoutes(app: Express): void {
                 return res.json({ authenticated: false })
             }
 
-            const adminRole = await resolveAdminRole(sessionData.user.id)
+            const adminRole = await resolveAdminRoleWithin(
+                sessionData.user.id,
+                ADMIN_ROLE_WAIT_MS,
+            )
             res.json({
                 authenticated: true,
                 user: {

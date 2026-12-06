@@ -2,10 +2,12 @@ import { z } from 'zod'
 import { ADMIN_PERIODS, ADMIN_SCOPES } from '@lucky/shared/constants'
 import { AppError } from '../../errors/AppError'
 
-export const adminQuerySchema = z.object({
-    period: z.enum(ADMIN_PERIODS).default('7d'),
-    scope: z.enum(ADMIN_SCOPES).default('external'),
-})
+export const adminQuerySchema = z
+    .object({
+        period: z.enum(ADMIN_PERIODS).default('7d'),
+        scope: z.enum(ADMIN_SCOPES).default('external'),
+    })
+    .strict()
 
 export type AdminQuery = z.infer<typeof adminQuerySchema>
 

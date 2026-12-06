@@ -30,7 +30,7 @@ export async function loadPlayStats(
     const [row] = await db.$queryRaw<PlayStatsRow[]>`
         SELECT count(*) AS plays,
                count(*) FILTER (WHERE NOT "isAutoplay") AS requested,
-               count(DISTINCT "playedBy") AS requesters,
+               count(DISTINCT "playedBy") FILTER (WHERE NOT "isAutoplay") AS requesters,
                count(*) FILTER (WHERE skipped) AS skipped,
                count(*) FILTER (WHERE "isAutoplay") AS autoplay,
                count(DISTINCT "guildId") AS playing

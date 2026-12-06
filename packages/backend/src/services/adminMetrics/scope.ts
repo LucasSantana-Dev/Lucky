@@ -4,7 +4,7 @@ import type { Db } from './db'
 // Same rule as packages/bot/src/services/musicManagement/internalGuilds.ts.
 const DEFAULT_INTERNAL_GUILD_IDS = ['1091067952599674980', '436677047159619594']
 
-// Listing and operator test servers, as in scripts/music-first-gates.sql.
+// Listing and operator test guilds, as in scripts/music-first-gates.sql.
 // Top.gg Verification Center, Discord Bots, Anotacoes.
 const LISTING_AND_TEST_GUILD_IDS = [
     '333949691962195969',
@@ -19,10 +19,12 @@ export function getInternalGuildIds(
     if (raw === undefined || raw.trim() === '') {
         return [...DEFAULT_INTERNAL_GUILD_IDS]
     }
-    return raw
+    const ids = raw
         .split(',')
         .map((id) => id.trim())
         .filter((id) => /^\d{17,20}$/.test(id))
+    // A value with no valid id must not turn the owner's guilds into users.
+    return ids.length > 0 ? ids : [...DEFAULT_INTERNAL_GUILD_IDS]
 }
 
 /** Ids dropped from the external scope, before the name-based exclusion. */

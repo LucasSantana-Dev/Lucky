@@ -14,13 +14,24 @@ export function resolveBackendVersion(env: NodeJS.ProcessEnv): string {
     return sha ? `commit ${sha.slice(0, 7)}` : 'unknown'
 }
 
+const CHECK_TIMEOUT_MS = 3_000
+
 async function timed(
     name: string,
     run: () => Promise<string | null>,
 ): Promise<AdminCheck> {
     const started = Date.now()
+    let timer: NodeJS.Timeout | undefined
     try {
-        const detail = await run()
+        const detail = await Promise.race([
+            run(),
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(
+                    () => reject(new Error('timeout')),
+                    CHECK_TIMEOUT_MS,
+                )
+            }),
+        ])
         return { name, ok: true, detail, latencyMs: Date.now() - started }
     } catch (error) {
         return {
@@ -30,6 +41,8 @@ async function timed(
             detail: error instanceof Error ? error.name : 'error',
             latencyMs: Date.now() - started,
         }
+    } finally {
+        clearTimeout(timer)
     }
 }
 
@@ -61,11 +74,19 @@ export async function buildSystem(
             return null
         }),
         timed('redis', async () => {
-            if (!redisClient.isHealthy()) throw new Error('not connected')
-            await redisClient.get('admin:ping')
+            // A raw PING: the wrapper's get() hides failures as null and
+            // would count a miss in the cache metrics.
+            const client = redisClient.getClient()
+            if (!redisClient.isHealthy() || !client) {
+                throw new Error('not connected')
+            }
+            await client.ping()
             return null
         }),
-        db.globalFeatureToggle.findMany({ select: { enabled: true } }),
+        // Optional detail: a database outage must still return the checks.
+        db.globalFeatureToggle
+            .findMany({ select: { enabled: true } })
+            .catch(() => [] as Array<{ enabled: boolean }>),
     ])
     if (redis.ok) {
         try {

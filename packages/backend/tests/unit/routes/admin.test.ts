@@ -70,7 +70,11 @@ const MEMBERS: Record<string, string[]> = {
 }
 
 let fetchMock: jest.SpiedFunction<typeof fetch>
-const originalToken = process.env.DISCORD_TOKEN
+const originalEnv = {
+    token: process.env.DISCORD_TOKEN,
+    maintainer: process.env.ADMIN_MAINTAINER_ROLES,
+    support: process.env.ADMIN_SUPPORT_ROLES,
+}
 
 function buildApp() {
     const app = express()
@@ -84,6 +88,9 @@ function buildApp() {
 beforeEach(() => {
     jest.clearAllMocks()
     process.env.DISCORD_TOKEN = 'test-bot-token'
+    // the matrix assumes the default role names
+    delete process.env.ADMIN_MAINTAINER_ROLES
+    delete process.env.ADMIN_SUPPORT_ROLES
     resetAdminRoleCacheForTests()
     for (const fn of Object.values(metrics)) fn.mockResolvedValue({ ok: true })
     fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation((async (
@@ -109,8 +116,13 @@ beforeEach(() => {
 
 afterEach(() => {
     fetchMock.mockRestore()
-    if (originalToken === undefined) delete process.env.DISCORD_TOKEN
-    else process.env.DISCORD_TOKEN = originalToken
+    const restore = (key: string, value: string | undefined) => {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+    }
+    restore('DISCORD_TOKEN', originalEnv.token)
+    restore('ADMIN_MAINTAINER_ROLES', originalEnv.maintainer)
+    restore('ADMIN_SUPPORT_ROLES', originalEnv.support)
 })
 
 const get = (path: string, user?: string) => {
@@ -141,6 +153,19 @@ describe('access matrix', () => {
         expect((await get(path, USERS.contributor)).status).toBe(403)
         expect((await get(path, USERS.nobody)).status).toBe(403)
         expect((await get(path)).status).toBe(401)
+    })
+
+    it('read-only tiers may send HEAD where GET is allowed', async () => {
+        for (const user of [USERS.maintainer, USERS.support]) {
+            const res = await request(buildApp())
+                .head('/api/admin/overview')
+                .set('x-test-user', user)
+            expect(res.status).toBe(200)
+        }
+        const denied = await request(buildApp())
+            .head('/api/admin/commands')
+            .set('x-test-user', USERS.support)
+        expect(denied.status).toBe(403)
     })
 
     it.each(['post', 'put', 'patch', 'delete'] as const)(

@@ -4,7 +4,21 @@ const TTL_MS = 60_000
 const MAX_ENTRIES = 200
 
 const entries = new Map<string, { until: number; value: unknown }>()
+const inflight = new Map<string, Promise<unknown>>()
 
+function store(key: string, value: unknown, now: number): void {
+    if (!entries.has(key) && entries.size >= MAX_ENTRIES) {
+        // Drop what is already stale first; only then the oldest live entry.
+        for (const [k, e] of entries) if (e.until <= now) entries.delete(k)
+        if (entries.size >= MAX_ENTRIES) {
+            const oldest = entries.keys().next().value
+            if (oldest !== undefined) entries.delete(oldest)
+        }
+    }
+    entries.set(key, { until: now + TTL_MS, value })
+}
+
+/** Concurrent misses for one key share a single load. */
 export async function cached<T>(
     key: string,
     load: () => Promise<T>,
@@ -12,15 +26,19 @@ export async function cached<T>(
 ): Promise<T> {
     const hit = entries.get(key)
     if (hit && hit.until > now) return hit.value as T
-    const value = await load()
-    if (entries.size >= MAX_ENTRIES) {
-        const oldest = entries.keys().next().value
-        if (oldest !== undefined) entries.delete(oldest)
-    }
-    entries.set(key, { until: now + TTL_MS, value })
-    return value
+    const pending = inflight.get(key)
+    if (pending) return pending as Promise<T>
+    const run = load()
+        .then((value) => {
+            store(key, value, now)
+            return value
+        })
+        .finally(() => inflight.delete(key))
+    inflight.set(key, run)
+    return run
 }
 
 export function resetAdminMetricsCacheForTests(): void {
     entries.clear()
+    inflight.clear()
 }

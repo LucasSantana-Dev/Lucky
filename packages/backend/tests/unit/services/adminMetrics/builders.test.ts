@@ -4,9 +4,14 @@ const getAllBotGuilds = jest.fn<() => Promise<unknown[]>>()
 jest.mock('../../../../src/services/GuildService', () => ({
     guildService: { getAllBotGuilds: () => getAllBotGuilds() },
 }))
+const redisPing = jest.fn<() => Promise<string>>()
 const redisGet = jest.fn<(key: string) => Promise<string | null>>()
 jest.mock('@lucky/shared/services', () => ({
-    redisClient: { isHealthy: () => true, get: (k: string) => redisGet(k) },
+    redisClient: {
+        isHealthy: () => true,
+        getClient: () => ({ ping: () => redisPing() }),
+        get: (k: string) => redisGet(k),
+    },
 }))
 
 import { buildOverview } from '../../../../src/services/adminMetrics/overview'
@@ -130,6 +135,7 @@ const playStatsRow = (n: number) => [
 beforeEach(() => {
     jest.clearAllMocks()
     getAllBotGuilds.mockResolvedValue([])
+    redisPing.mockResolvedValue('PONG')
 })
 
 describe('buildOverview', () => {
@@ -251,7 +257,8 @@ describe('buildOverview', () => {
         const { db, calls } = fakeDb(routes)
         const overview = await buildOverview(db, '24h', 'all', NOW)
         expect(overview.kpis.newServers.value).toBe(2)
-        expect(overview.series).toHaveLength(25)
+        // NOW is on the hour: 24 hourly buckets, none starting at `to`
+        expect(overview.series).toHaveLength(24)
         const filterCall = calls.find((c) =>
             /FILTER \(WHERE NOT "isAutoplay"\)/.test(c.sql),
         )
@@ -353,6 +360,26 @@ describe('buildServers', () => {
 describe('buildServerDetail', () => {
     const routes: Array<[RegExp, unknown[]]> = [
         [/ILIKE/, []],
+        [
+            /count\(DISTINCT "userId"\)/,
+            [
+                {
+                    command: 'play',
+                    n: 3n,
+                    users: 2n,
+                    servers: 1n,
+                    errors: 1n,
+                    user_errors: 0n,
+                    denied: 0n,
+                    p50: 90.4,
+                    p95: 100.2,
+                },
+            ],
+        ],
+        [
+            /DISTINCT ON \(command\)/,
+            [{ command: 'play', error_class: 'TimeoutError', at: ago(1) }],
+        ],
         [/AS requested/, playStatsRow(5)],
         [
             /percentile_cont\(0.95\) WITHIN GROUP \(ORDER BY "latencyMs"\) AS p95 FROM command_events/,
@@ -390,7 +417,33 @@ describe('buildServerDetail', () => {
             djRoleSet: true,
             stayConnected: true,
         })
-        expect(Array.isArray(detail.commands)).toBe(true)
+        expect(detail.commands).toEqual([
+            {
+                command: 'play',
+                count: 3,
+                users: 2,
+                servers: 1,
+                errors: 1,
+                userErrors: 0,
+                denied: 0,
+                errorRate: 1 / 3,
+                p50Ms: 90,
+                p95Ms: 100,
+                lastErrorClass: 'TimeoutError',
+                lastErrorAt: ago(1).toISOString(),
+            },
+        ])
+    })
+
+    it('404s for an excluded guild in external scope but serves it in all', async () => {
+        const { db, raw } = fakeDb(routes)
+        raw.guild.findUnique.mockResolvedValue({ discordId: INTERNAL })
+        await expect(
+            buildServerDetail(db, INTERNAL, '7d', 'external', NOW),
+        ).rejects.toMatchObject({ statusCode: 404 })
+        await expect(
+            buildServerDetail(db, INTERNAL, '7d', 'all', NOW),
+        ).resolves.toBeDefined()
     })
 
     it('404s for an unknown guild', async () => {
@@ -576,6 +629,18 @@ describe('buildSystem', () => {
         expect(res.errorSource).toBe('sentry')
         expect(res.globalToggles).toEqual({ total: 2, enabled: 1 })
         expect(JSON.stringify(res)).not.toContain('secret-token')
+    })
+
+    it('reports redis down when PING fails, and survives a toggle query failure', async () => {
+        redisPing.mockRejectedValueOnce(new Error('ECONNRESET'))
+        redisGet.mockResolvedValue(null)
+        const { db, raw } = fakeDb([])
+        raw.globalFeatureToggle.findMany.mockRejectedValueOnce(
+            new Error('db down'),
+        )
+        const res = await buildSystem(db, NOW, {} as NodeJS.ProcessEnv)
+        expect(res.checks.find((c) => c.name === 'redis')?.ok).toBe(false)
+        expect(res.globalToggles).toEqual({ total: 0, enabled: 0 })
     })
 
     it('marks failing postgres and missing snapshot', async () => {

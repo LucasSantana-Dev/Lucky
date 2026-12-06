@@ -12,6 +12,7 @@ import {
     requireMaintainer,
     resetAdminRoleCacheForTests,
     resolveAdminRole,
+    resolveAdminRoleWithin,
 } from '../../../src/middleware/requireAdmin'
 
 const MAINTAINER_ROLE = '600000000000000001'
@@ -112,6 +113,23 @@ describe('resolveAdminRole', () => {
         expect(await resolveAdminRole('200000000000000009')).toBeNull()
     })
 
+    it('never calls Discord with an id that is not a snowflake', async () => {
+        expect(await resolveAdminRole('../guilds/1')).toBeNull()
+        expect(await resolveAdminRole('abc')).toBeNull()
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('concurrent cold lookups for one user share one request', async () => {
+        members[USER] = { roles: [SUPPORT_ROLE] }
+        const results = await Promise.all([
+            resolveAdminRole(USER),
+            resolveAdminRole(USER),
+            resolveAdminRole(USER),
+        ])
+        expect(results).toEqual(['support', 'support', 'support'])
+        expect(fetchMock).toHaveBeenCalledTimes(2) // member + roles, once
+    })
+
     it('is null without a bot token', async () => {
         delete process.env.DISCORD_TOKEN
         members[USER] = { roles: [SUPPORT_ROLE] }
@@ -144,6 +162,37 @@ describe('resolveAdminRole', () => {
         members[flaky] = { roles: [SUPPORT_ROLE] }
         expect(await resolveAdminRole(flaky, t0 + 10_000)).toBeNull()
         expect(await resolveAdminRole(flaky, t0 + 31_000)).toBe('support')
+    })
+})
+
+describe('resolveAdminRoleWithin', () => {
+    it('gives up after the timeout without remembering a negative', async () => {
+        members[USER] = { roles: [SUPPORT_ROLE] }
+        let release: () => void = () => undefined
+        const gate = new Promise<void>((resolve) => {
+            release = resolve
+        })
+        fetchMock.mockImplementation((async (url: unknown) => {
+            await gate
+            const target = String(url)
+            return target.endsWith('/roles')
+                ? new Response(
+                      JSON.stringify([{ id: SUPPORT_ROLE, name: 'Support' }]),
+                      { status: 200 },
+                  )
+                : new Response(JSON.stringify({ roles: [SUPPORT_ROLE] }), {
+                      status: 200,
+                  })
+        }) as typeof fetch)
+        expect(await resolveAdminRoleWithin(USER, 20)).toBeNull()
+        release()
+        // the lookup finished in the background and cached the real answer
+        expect(await resolveAdminRole(USER)).toBe('support')
+    })
+
+    it('returns the role when Discord answers in time', async () => {
+        members[USER] = { roles: [MAINTAINER_ROLE] }
+        expect(await resolveAdminRoleWithin(USER, 1_000)).toBe('maintainer')
     })
 })
 

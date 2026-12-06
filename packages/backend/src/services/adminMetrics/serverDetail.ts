@@ -23,7 +23,7 @@ import {
     loadPlaySeries,
     loadPlayStats,
 } from './playQueries'
-import { onlyGuild, resolveScope } from './scope'
+import { inScope, onlyGuild, resolveScope } from './scope'
 import {
     iconFromHash,
     loadBotGuilds,
@@ -39,7 +39,27 @@ type SettingValue = string | number | boolean | null
 export function pickSettings(
     settings: Record<string, unknown> | null,
 ): Record<string, SettingValue> {
-    if (!settings) return {}
+    // No row means the bot runs the guild on schema defaults.
+    if (!settings) {
+        return {
+            language: 'en',
+            defaultVolume: 50,
+            maxQueueSize: 100,
+            autoPlayEnabled: true,
+            autoplayMode: 'similar',
+            repeatMode: 0,
+            shuffleEnabled: false,
+            stayConnected: false,
+            transitionFade: true,
+            allowPlaylists: true,
+            allowSpotify: true,
+            commandCooldown: 3,
+            idleTimeoutMinutes: 0,
+            voteSkipThreshold: 50,
+            djRoleSet: false,
+            recapEnabled: false,
+        }
+    }
     const value = (key: string): SettingValue => {
         const v = settings[key]
         return v === undefined ||
@@ -88,11 +108,16 @@ export async function buildServerDetail(
         where: { discordId: guildId },
         select: { discordId: true },
     })
-    if (!guildRow) throw AppError.notFound('Server not found')
+    if (!guildRow) throw AppError.notFound('Guild not found')
 
     const w = resolveWindow(period, now)
     const unit = bucketUnit(period)
     const f = onlyGuild(guildId)
+    // external hides the excluded guilds here too, not just in the lists.
+    const scopeCtx = resolveScope(db, scope)
+    if (!inScope(await scopeCtx, guildId)) {
+        throw AppError.notFound('Guild not found')
+    }
 
     const [
         ctx,
@@ -112,7 +137,7 @@ export async function buildServerDetail(
         sources,
         bot,
     ] = await Promise.all([
-        resolveScope(db, scope),
+        scopeCtx,
         loadDirectory(db, now, guildId),
         loadPlayStats(db, w.from, w.to, f),
         loadCommandStats(db, w.from, w.to, f),

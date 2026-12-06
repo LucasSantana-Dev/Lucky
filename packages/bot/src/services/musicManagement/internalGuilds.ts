@@ -11,10 +11,10 @@ export function getInternalGuildIds(): Set<string> {
     if (raw === undefined || raw.trim() === '') {
         return new Set(DEFAULT_INTERNAL_GUILD_IDS)
     }
-    return new Set(
-        raw
-            .split(',')
-            .map((id) => id.trim())
-            .filter((id) => /^\d{17,20}$/.test(id)),
-    )
+    const ids = raw
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => /^\d{17,20}$/.test(id))
+    // A value with no valid id must not turn the owner's guilds into users.
+    return new Set(ids.length > 0 ? ids : DEFAULT_INTERNAL_GUILD_IDS)
 }

@@ -77,12 +77,15 @@ function roleEntries(envKey: string, fallback: string): string[] {
 
 type Cached<T> = { until: number; value: T }
 
+const MEMBER_CACHE_MAX = 1_000
 const memberCache = new Map<string, Cached<string[]>>()
 let rolesCache: Cached<Map<string, string>> | null = null
+const inflightRoles = new Map<string, Promise<AdminRole | null>>()
 
 export function resetAdminRoleCacheForTests(): void {
     memberCache.clear()
     rolesCache = null
+    inflightRoles.clear()
 }
 
 async function discordGet(path: string): ReturnType<typeof fetch> {
@@ -122,6 +125,15 @@ async function loadMemberRoleIds(
     const cached = memberCache.get(userId)
     if (cached && cached.until > now) return cached.value
     const remember = (value: string[], ttl: number): string[] => {
+        if (!memberCache.has(userId) && memberCache.size >= MEMBER_CACHE_MAX) {
+            for (const [id, entry] of memberCache) {
+                if (entry.until <= now) memberCache.delete(id)
+            }
+            if (memberCache.size >= MEMBER_CACHE_MAX) {
+                const oldest = memberCache.keys().next().value
+                if (oldest !== undefined) memberCache.delete(oldest)
+            }
+        }
         memberCache.set(userId, { until: now + ttl, value })
         return value
     }
@@ -163,7 +175,23 @@ export async function resolveAdminRole(
 ): Promise<AdminRole | null> {
     if (!userId) return null
     if (isDeveloperUser(userId)) return 'developer'
+    // The id goes into a Discord URL: only a real snowflake gets that far.
+    if (!SNOWFLAKE.test(userId)) return null
 
+    // Concurrent cold requests for one user share a single lookup.
+    const pending = inflightRoles.get(userId)
+    if (pending) return pending
+    const run = lookupRole(userId, now).finally(() =>
+        inflightRoles.delete(userId),
+    )
+    inflightRoles.set(userId, run)
+    return run
+}
+
+async function lookupRole(
+    userId: string,
+    now: number,
+): Promise<AdminRole | null> {
     const maintainer = roleEntries('ADMIN_MAINTAINER_ROLES', 'Maintainer')
     const support = roleEntries('ADMIN_SUPPORT_ROLES', 'Support')
     if (!getBotToken()) return null
@@ -178,6 +206,28 @@ export async function resolveAdminRole(
     if (holdsAny(memberRoleIds, maintainer, roleNames)) return 'maintainer'
     if (holdsAny(memberRoleIds, support, roleNames)) return 'support'
     return null
+}
+
+/**
+ * For callers that must not hang on Discord (the boot-time auth status):
+ * null once `timeoutMs` passes. The lookup keeps running and caches its own
+ * result, so a timeout is never remembered as "no role".
+ */
+export async function resolveAdminRoleWithin(
+    userId: string | undefined,
+    timeoutMs: number,
+): Promise<AdminRole | null> {
+    let timer: NodeJS.Timeout | undefined
+    try {
+        return await Promise.race([
+            resolveAdminRole(userId),
+            new Promise<null>((resolve) => {
+                timer = setTimeout(() => resolve(null), timeoutMs)
+            }),
+        ])
+    } finally {
+        clearTimeout(timer)
+    }
 }
 
 const READ_METHODS = new Set(['GET', 'HEAD'])
