@@ -177,28 +177,43 @@ export async function restoreSessionsOnStartup(
                 })
                 continue
             }
-            const queue = client.player.nodes.create(guild, {
-                metadata: { channel: panelChannel ?? null, requestedBy: null },
-                ...leaveOptionsForStayConnected(stayConnected),
-            })
-            liveQueue = queue
-            // Same as /play: without it the queue runs with repeat mode OFF
-            // and stops after the restored track (#3061).
-            await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, guilds restore one at a time and the mode must be set before the restore
-
-            if (!queue.connection) {
-                await queue.connect(channel)
-            }
-
-            // Registered with the watchdog so a /stop during startup aborts
-            // this restore too, including while it waits behind the
-            // connection handler's restore for the same guild (#3026).
+            // Registered with the watchdog before the rejoin, so a /stop from
+            // here on aborts this restore too: during the connect, and while
+            // it waits behind the connection handler's restore for the same
+            // guild (#3026).
             const { controller, release } =
                 musicWatchdogService.registerRecoveryController(guildId)
             let result: Awaited<
                 ReturnType<typeof musicSessionSnapshotService.restoreSnapshot>
             >
+            let queue: GuildQueue
             try {
+                queue = client.player.nodes.create(guild, {
+                    metadata: {
+                        channel: panelChannel ?? null,
+                        requestedBy: null,
+                    },
+                    ...leaveOptionsForStayConnected(stayConnected),
+                })
+                liveQueue = queue
+                // Same as /play: without it the queue runs with repeat mode
+                // OFF and stops after the restored track (#3061).
+                await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, guilds restore one at a time and the mode must be set before the restore
+
+                if (!queue.connection) {
+                    await queue.connect(channel)
+                }
+
+                if (controller.signal.aborted) {
+                    lossDetail = null
+                    infoLog({
+                        message:
+                            'Startup session sweep: stopped by a user during the rejoin, skipping',
+                        data: { guildId },
+                    })
+                    continue
+                }
+
                 result = await musicSessionSnapshotService.restoreSnapshot(
                     queue,
                     undefined,
