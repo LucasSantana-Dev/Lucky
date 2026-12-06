@@ -290,6 +290,9 @@ function subtitleWords(coreTitle: string): string[] {
 
 // Spotify censors some titles ("Bull***t", and the stored title may carry
 // Discord's escape as "Bull\*\*\*t"), while the upload spells the word.
+// Letters a masked title must keep for the mask to be trusted.
+const MASKED_TITLE_MIN_LETTERS = 3
+
 function maskedTitlePattern(coreTitle: string): RegExp | null {
     const unescaped = coreTitle.replaceAll('\\', '')
     if (!unescaped.includes('*')) return null
@@ -300,8 +303,13 @@ function maskedTitlePattern(coreTitle: string): RegExp | null {
         .replace(/[^\p{L}\p{N}*]+/gu, ' ')
         .trim()
     const tokens = masked.split(' ').filter((t) => t.replaceAll('*', ''))
-    if (tokens.length === 0) return null
-    const pattern = tokens.map((t) => t.replace(/\*+/g, '\\p{L}+')).join(' ')
+    // "S***" alone would match any word starting with "s": too loose.
+    const literal = tokens.join('').replaceAll('*', '').length
+    if (literal < MASKED_TITLE_MIN_LETTERS) return null
+    // One letter per "*", so "Bull***t" matches "bullshit" and not "bullet".
+    const pattern = tokens
+        .map((t) => t.replace(/\*+/g, (run) => `\\p{L}{${run.length}}`))
+        .join(' ')
     return new RegExp(`(?:^| )${pattern}(?: |$)`, 'u')
 }
 

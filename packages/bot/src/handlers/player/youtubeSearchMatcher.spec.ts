@@ -936,4 +936,30 @@ describe('pickYouTubeCandidate: title shapes the word overlap misses (Wiggler, 6
         )
         expect(pick).toBeNull()
     })
+
+    it('keeps one letter per mask character ("bullet" is not "Bull***t")', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Bull***t',
+                author: 'Mindless Self Indulgence',
+                sourceTitle: 'Bull***t',
+                duration: '02:42',
+            }),
+            [candidate('bullet', 'Bullet', 'Other Band', 161)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('ignores a mask that keeps too few letters ("S***")', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'S***',
+                author: 'Some Artist',
+                sourceTitle: 'S***',
+                duration: '03:00',
+            }),
+            [candidate('sun', 'Sunshine', 'Other Band', 180)],
+        )
+        expect(pick).toBeNull()
+    })
 })
