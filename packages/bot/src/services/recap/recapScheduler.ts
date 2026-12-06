@@ -51,6 +51,11 @@ import {
     releaseRecapWeek,
     releaseRecapYear,
 } from './recapStore'
+import {
+    isOldLayoutRecap,
+    refreshOldLayout,
+    type RefreshOutcome,
+} from './recapRefresh'
 
 const HOUR_MS = 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * HOUR_MS
@@ -314,6 +319,7 @@ export class RecapScheduler extends IntervalScheduler {
     private archivedBoundary: number | undefined
     private votesLoggedBoundary: number | undefined
     private achievementsBoundary: number | undefined
+    private refreshedBoundary: number | undefined
     /** Send time per guild for `sendAtBoundary`, read once per week. */
     private sendAt = new Map<string, Date>()
     private sendAtBoundary: number | undefined
@@ -364,6 +370,87 @@ export class RecapScheduler extends IntervalScheduler {
         await this.archiveWeeks(boundary)
         await this.sweepAchievements(boundary)
         await this.logWeekVotes(boundary)
+        await this.refreshOldLayout(boundary)
+    }
+
+    /** Once per boundary per process; retried next tick without Redis. */
+    private async refreshOldLayout(boundary: Date): Promise<void> {
+        if (this.refreshedBoundary === boundary.getTime()) return
+        try {
+            const done = await refreshOldLayout(
+                boundary,
+                this.clock(),
+                (guildId, channelId) =>
+                    this.rebuildPosted(guildId, channelId, boundary),
+            )
+            if (done) this.refreshedBoundary = boundary.getTime()
+        } catch (error) {
+            errorLog({ message: 'recap: refresh pass failed', error })
+        }
+    }
+
+    /**
+     * Rewrites a recap already posted in the old layout: the same week, built
+     * again, edited in place (the edit turns it into Components V2, which
+     * needs the embeds cleared), then the second message under it.
+     */
+    async rebuildPosted(
+        guildId: string,
+        channelId: string,
+        boundary: Date,
+    ): Promise<RefreshOutcome> {
+        const guild = this.client?.guilds.cache.get(guildId)
+        const botId = this.client?.user?.id
+        if (!guild || !botId) return 'not_in_cache'
+        const target = await resolveRecapChannel(guild, channelId)
+        if ('reason' in target) return 'channel_unusable'
+        const recent = await target.channel.messages.fetch({ limit: 100 })
+        const old = [...recent.values()].find((m) =>
+            isOldLayoutRecap(m, botId, boundary),
+        )
+        if (!old) return 'not_found'
+
+        const { from, to } = recapWindow(boundary)
+        const recap = await getWeeklyRecap(guildId, from, to, recapIdentity)
+        const card = await this.renderCard(recap, guildId, target.canAttach)
+        const previous = await getPreviousRecap(
+            guildId,
+            { from, to },
+            guild.joinedTimestamp,
+        )
+        const highlights = await loadRecapHighlights(
+            guildId,
+            { from, to },
+            recap.plays,
+        )
+        const t = await translatorForInteraction({ guildId, guild })
+        const ideas = this.client ? await loadRecapIdeas(this.client) : []
+        const post = recapPost(
+            {
+                recap,
+                t,
+                guildName: guild.name,
+                previous,
+                highlights,
+                ideas,
+                joinedAt: guild.joinedTimestamp,
+            },
+            card,
+            null,
+        )
+        const cleared = { content: '', embeds: [], attachments: [] }
+        try {
+            await old.edit({
+                ...(post.hasCards ? post.withCards() : post.textOnly()),
+                ...cleared,
+            })
+        } catch (error) {
+            if (!post.hasCards) throw error
+            await old.edit({ ...post.textOnly(), ...cleared, files: [] })
+        }
+        await target.channel.send(post.extras())
+        infoLog({ message: 'recap: refreshed', data: { guildId } })
+        return 'refreshed'
     }
 
     /**

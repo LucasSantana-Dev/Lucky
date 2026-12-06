@@ -3,6 +3,7 @@ import {
     ChannelType,
     ComponentType,
     MessageFlags,
+    MessageFlagsBitField,
     PermissionFlagsBits,
     PermissionsBitField,
 } from 'discord.js'
@@ -94,6 +95,13 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 jest.mock('../ideaVote/ideaVote', () => ({
     ...jest.requireActual('../ideaVote/ideaVote'),
     loadRecapIdeas: () => loadRecapIdeasMock(),
+}))
+
+const refreshOldLayoutMock = jest.fn(async (): Promise<boolean> => true)
+jest.mock('./recapRefresh', () => ({
+    ...jest.requireActual('./recapRefresh'),
+    refreshOldLayout: (...a: unknown[]) =>
+        (refreshOldLayoutMock as (...b: unknown[]) => unknown)(...a),
 }))
 
 jest.mock('./recapMonth', () => ({
@@ -1602,5 +1610,129 @@ describe('RecapScheduler yearly retrospective', () => {
 
         expect(disableRecapMock).toHaveBeenCalledWith('g-1', 'c-1')
         expect(releaseRecapYearMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('rewriting a recap posted in the old layout', () => {
+    const OLD_BOUNDARY = new Date('2026-12-06T18:00:00.000Z')
+
+    function oldMessage(overrides: Record<string, unknown> = {}) {
+        return {
+            id: 'm-1',
+            author: { id: 'bot-1' },
+            createdTimestamp: OLD_BOUNDARY.getTime() + 60 * 60 * 1000,
+            flags: new MessageFlagsBitField(0),
+            embeds: [{ title: 'old' }],
+            components: [{ components: [{ customId: 'recap_mix' }] }],
+            edit: jest.fn().mockResolvedValue(undefined),
+            ...overrides,
+        }
+    }
+
+    function setup(messages: unknown[]) {
+        const { client, send } = makeClient('text', {
+            me: {},
+        })
+        const channel = {
+            type: ChannelType.GuildText,
+            id: 'c-1',
+            send,
+            permissionsFor: () => new PermissionsBitField(ATTACH_PERMS),
+            messages: {
+                fetch: jest
+                    .fn()
+                    .mockResolvedValue(
+                        new Map(
+                            (messages as Array<{ id: string }>).map((m) => [
+                                m.id,
+                                m,
+                            ]),
+                        ),
+                    ),
+            },
+        }
+        const guild = client.guilds.cache.get('g-1') as any
+        guild.channels.fetch = jest.fn().mockResolvedValue(channel)
+        guild.name = 'G'
+        ;(client as any).user = { id: 'bot-1' }
+        const scheduler = new RecapScheduler({ clock: () => NOW })
+        ;(scheduler as unknown as { client: unknown }).client = client
+        return { scheduler, send }
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        delete process.env.RECAP_RENDER_ENABLED
+        renderRecapCardMock.mockResolvedValue({ ok: true, jpeg: JPEG })
+        getWeeklyRecapMock.mockResolvedValue(recap(40))
+        getRecapHighlightsMock.mockResolvedValue(undefined)
+    })
+
+    it('edits the old embed into the new layout, then sends the second message', async () => {
+        const old = oldMessage()
+        const { scheduler, send } = setup([old])
+
+        await expect(
+            scheduler.rebuildPosted('g-1', 'c-1', OLD_BOUNDARY),
+        ).resolves.toBe('refreshed')
+
+        const edit = old.edit.mock.calls[0][0]
+        expect(edit.flags).toBe(MessageFlags.IsComponentsV2)
+        expect(edit).toMatchObject({ content: '', embeds: [], attachments: [] })
+        expect(edit.files).toHaveLength(1)
+        expect(textOf(edit)).toContain('## music.recap.headline')
+        expect(imagesOf(edit)).toEqual(['attachment://recap.jpg'])
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(buttonsOf(send.mock.calls[0][0]).at(-1)).toEqual(
+            expect.objectContaining({ custom_id: 'recap_off' }),
+        )
+    })
+
+    it('leaves recaps already in the new layout and other messages alone', async () => {
+        const { scheduler, send } = setup([
+            oldMessage({
+                flags: new MessageFlagsBitField(MessageFlags.IsComponentsV2),
+            }),
+            oldMessage({ id: 'm-2', author: { id: 'someone' } }),
+            oldMessage({
+                id: 'm-3',
+                createdTimestamp: OLD_BOUNDARY.getTime() - 1,
+            }),
+            oldMessage({ id: 'm-4', components: [] }),
+        ])
+
+        await expect(
+            scheduler.rebuildPosted('g-1', 'c-1', OLD_BOUNDARY),
+        ).resolves.toBe('not_found')
+        expect(send).not.toHaveBeenCalled()
+    })
+
+    it('falls back to the text version when the card is refused', async () => {
+        const old = oldMessage()
+        old.edit
+            .mockRejectedValueOnce(
+                Object.assign(new Error('no'), { code: 50013 }),
+            )
+            .mockResolvedValueOnce(undefined)
+        const { scheduler, send } = setup([old])
+
+        await expect(
+            scheduler.rebuildPosted('g-1', 'c-1', OLD_BOUNDARY),
+        ).resolves.toBe('refreshed')
+        expect(old.edit.mock.calls[1][0].files).toEqual([])
+        expect(imagesOf(old.edit.mock.calls[1][0])).toEqual([])
+        expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    it('runs the rewrite pass on the tick', async () => {
+        listDueRecapsMock.mockResolvedValue([])
+        archiveRecapWeeksMock.mockResolvedValue({ written: 0, failed: 0 })
+        const { client } = makeClient('text')
+        await runTick(client)
+        expect(refreshOldLayoutMock).toHaveBeenCalledWith(
+            BOUNDARY,
+            NOW,
+            expect.any(Function),
+        )
     })
 })
