@@ -165,24 +165,16 @@
             "noDupes": "A fila não tem músicas repetidas."
         },
         "recap": {
-            "title": "A semana musical do seu servidor",
             "comebackTitle": "Semana sem música por aqui",
             "comebackBody": "Nas últimas semanas este servidor ouviu {{artists}}. O mix com as mais tocadas está a um clique, ou use `/play` com o que der vontade hoje.",
             "comebackBodyNoArtists": "O mix com as mais tocadas do servidor está a um clique, ou use `/play` com o que der vontade hoje.",
-            "period": "{{from}} a {{to}} (UTC)",
-            "playsName": "Músicas",
-            "playsValue": "{{plays}} tocadas · {{skips}} puladas",
             "listenedName": "Tempo ouvindo",
-            "autoplayName": "Autoplay",
-            "autoplayValue": "{{percent}}% das músicas",
             "topTracksName": "Mais tocadas",
             "cardAlt": "Resumo semanal: colagem das músicas mais tocadas",
             "topArtistsName": "Artistas mais tocados",
             "enabled": "📅 O resumo semanal vai sair em <#{{channel}}> uma vez por semana, no horário em que o servidor costuma ouvir música.",
             "disabled": "🔕 Resumo semanal desligado.",
             "offButton": "Desligar resumo semanal",
-            "feedbackButton": "O que falta?",
-            "inviteButton": "Adicionar o Lucky ao seu servidor",
             "offHint": "Administradores podem desligar pelo botão abaixo ou com /recap off",
             "alreadyOff": "O resumo semanal já está desligado.",
             "notTextChannel": "❌ Escolha um canal de texto ou o chat de um canal de voz para o resumo.",
@@ -190,7 +182,7 @@
             "failed": "❌ Não consegui atualizar o resumo semanal. Tente de novo daqui a pouco.",
             "needManageGuild": "Você precisa da permissão **Gerenciar servidor** para configurar o resumo semanal.",
             "mixButton": "Tocar o mix da semana",
-            "mixNoVoice": "Entre em um canal de voz primeiro.",
+            "mixNoVoice": "Entre num canal de voz e clique de novo: o mix começa na hora.",
             "mixNoTracks": "Nenhuma música encontrada para o resumo desta semana.",
             "mixQueued_one": "▶️ {{count}} música do resumo da semana foi adicionada à fila.",
             "mixQueued_other": "▶️ {{count}} músicas do resumo da semana foram adicionadas à fila.",
@@ -252,24 +244,6 @@
                     "line": "Pelo menos {{count}} artistas diferentes tocaram por aqui."
                 }
             },
-            "compareName": "Comparado à semana passada",
-            "compareUp": "📈 **+{{percent}}%** de músicas tocadas ({{previous}} → {{plays}})",
-            "compareDown": "📉 **-{{percent}}%** de músicas tocadas ({{previous}} → {{plays}})",
-            "compareSame": "➡️ Mesmo número de músicas da semana passada ({{plays}})",
-            "compareBack": "🎉 A música voltou depois de uma semana parada",
-            "compareArtistStays": "👑 {{artist}} continua no topo",
-            "compareArtistNew": "🆕 {{artist}} tomou o topo de {{previous}}",
-            "compareNewTracks_one": "🔥 {{count}} música do top não estava lá na semana passada",
-            "compareNewTracks_other": "🔥 {{count}} músicas do top não estavam lá na semana passada",
-            "newsName": "✨ Novidade da semana",
-            "djName": "🎧 DJs da semana",
-            "djLine": "**{{rank}}.** {{user}} · {{count}} pedidos",
-            "votersName": "💛 Obrigado a quem votou essa semana",
-            "votersValue": "{{users}}",
-            "votersMore": "{{users}} e mais {{count}}",
-            "milestoneName": "🎉 Marco do servidor",
-            "milestoneValue": "Este servidor chegou a {{count}} músicas tocadas com o Lucky.",
-            "newsPanel": "O painel ganhou cara nova: player no navegador, busca com sugestões que já toca na hora, capas, Gosto musical e a página Esta semana. [Abrir o player]({{url}})",
             "previewIntro": "👀 Só você vê esta prévia da semana até agora. O resumo fecha {{date}} ({{relative}}); a comparação usa os mesmos dias da semana passada.",
             "previewNotEnough": "Até agora nesta semana: {{plays}} músicas. O resumo sai quando a semana tem pelo menos {{min}}, então toque mais com `/play` e confira de novo.",
             "statusOff": "🔕 O resumo semanal está desligado. Ligue com `/recap channel`.",
@@ -304,8 +278,29 @@
                 "teamLine_one": "Ninguém dominou a fila: {{count}} pessoa pediu música.",
                 "teamLine_other": "Ninguém dominou a fila: {{count}} pessoas pediram música."
             },
-            "ideasName": "💡 O que o Lucky faz a seguir?",
-            "ideasValue": "Vote abaixo na ideia que você mais quer. Os votos de todos os servidores contam. Mais ideias, ou uma sua: [comunidade]({{url}})"
+            "headline": "🎧 O mix da semana do {{guild}} está pronto",
+            "shortDate": "{{day}}/{{month}}",
+            "summary": "{{from}} a {{to}} · {{plays}} músicas · {{listened}} ouvindo",
+            "trendUp": "📈 {{percent}}% a mais que a semana passada",
+            "trendDown": "📉 {{percent}}% a menos que a semana passada",
+            "trendBack": "🎉 a música voltou",
+            "djTop_one": "👑 DJ da semana: {{user}}, com {{count}} pedido",
+            "djTop_other": "👑 DJ da semana: {{user}}, com {{count}} pedidos",
+            "votersShort": "💛 Votaram no top.gg: {{users}}",
+            "votersShortMore": "💛 Votaram no top.gg: {{users}} e mais {{count}}",
+            "milestoneShort": "🎉 {{count}} músicas tocadas com o Lucky neste servidor",
+            "inviteShort": "Levar o Lucky pra outro servidor",
+            "ideasHeader": "**💡 O que o Lucky faz a seguir?** Vote: valem os votos de todos os servidores.",
+            "offShort": "Desligar",
+            "offHintShort": "Admins podem desligar o resumo semanal.",
+            "offDone": "🔕 Resumo semanal desligado.",
+            "djChallenge": "Quem tira a coroa? Basta um `/play`.",
+            "noDjChallenge": "Faltou a sua música no top da semana? Peça com `/play`.",
+            "smallTop": "🎵 A mais pedida de vocês na semana foi {{track}}. Quer ouvir de novo?",
+            "voteAsk": "💛 Curtindo o Lucky? Um voto no top.gg ajuda outros servidores a acharem ele.",
+            "news": {
+                "seamlessUpdates": "🔄 **Novidade:** quando o Lucky atualiza, a música continua de onde estava, sem voltar pro começo."
+            }
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 ativado. Vou ficar no canal de voz quando a fila acabar ou todos saírem, e pauso enquanto o canal estiver vazio.",
@@ -819,6 +814,12 @@
             "unavailable": "As ideias estão fechadas agora. Tente de novo mais tarde.",
             "failed": "Não deu pra publicar sua ideia agora. Tente de novo daqui a pouco.",
             "empty": "Sua ideia chegou em branco. Escreva um título e o que ela melhoraria, e tente de novo."
+        },
+        "titles": {
+            "repeatButton": "Botão de repetir",
+            "ownPlaylists": "Suas playlists em qualquer servidor",
+            "queueJump": "Voltar ou pular pra qualquer música da fila",
+            "sleepTimer": "Timer pra parar a música"
         }
     },
     "dormantDm": {

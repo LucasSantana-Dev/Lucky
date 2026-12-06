@@ -166,24 +166,16 @@
             "noDupes": "No repeated songs in the queue."
         },
         "recap": {
-            "title": "Your server's week in music",
             "comebackTitle": "Quiet week around here",
             "comebackBody": "Lately this server has been playing {{artists}}. The mix with your most played songs is one click away, or use `/play` with whatever you feel like today.",
             "comebackBodyNoArtists": "The mix with your most played songs is one click away, or use `/play` with whatever you feel like today.",
-            "period": "{{from}} to {{to}} (UTC)",
-            "playsName": "Plays",
-            "playsValue": "{{plays}} tracks · {{skips}} skipped",
             "listenedName": "Time listened",
-            "autoplayName": "Autoplay",
-            "autoplayValue": "{{percent}}% of the tracks",
             "topTracksName": "Top tracks",
             "cardAlt": "Weekly recap: top tracks collage",
             "topArtistsName": "Top artists",
             "enabled": "📅 The weekly recap will post in <#{{channel}}> once a week, at the hour this server usually listens to music.",
             "disabled": "🔕 Weekly recap turned off.",
             "offButton": "Turn off weekly recap",
-            "feedbackButton": "What's missing?",
-            "inviteButton": "Add Lucky to your server",
             "offHint": "Admins can turn this off with the button below or /recap off",
             "alreadyOff": "The weekly recap is already off.",
             "notTextChannel": "❌ Pick a text channel or a voice channel chat for the recap.",
@@ -191,7 +183,7 @@
             "failed": "❌ Couldn't update the weekly recap. Try again in a moment.",
             "needManageGuild": "You need the **Manage Server** permission to configure the weekly recap.",
             "mixButton": "Play this week's mix",
-            "mixNoVoice": "Join a voice channel first.",
+            "mixNoVoice": "Join a voice channel and click again: the mix starts right away.",
             "mixNoTracks": "No tracks found for this week's recap.",
             "mixQueued_one": "▶️ Queued {{count}} track from this week's recap.",
             "mixQueued_other": "▶️ Queued {{count}} tracks from this week's recap.",
@@ -253,24 +245,6 @@
                     "line": "At least {{count}} different artists played here."
                 }
             },
-            "compareName": "Compared with last week",
-            "compareUp": "📈 **+{{percent}}%** tracks played ({{previous}} → {{plays}})",
-            "compareDown": "📉 **-{{percent}}%** tracks played ({{previous}} → {{plays}})",
-            "compareSame": "➡️ Same number of tracks as last week ({{plays}})",
-            "compareBack": "🎉 Music is back after a quiet week",
-            "compareArtistStays": "👑 {{artist}} stays at the top",
-            "compareArtistNew": "🆕 {{artist}} took the top spot from {{previous}}",
-            "compareNewTracks_one": "🔥 {{count}} song in the top wasn't there last week",
-            "compareNewTracks_other": "🔥 {{count}} songs in the top weren't there last week",
-            "newsName": "✨ New this week",
-            "djName": "🎧 DJs of the week",
-            "djLine": "**{{rank}}.** {{user}} · {{count}} requests",
-            "votersName": "💛 Thanks to this week's voters",
-            "votersValue": "{{users}}",
-            "votersMore": "{{users}} and {{count}} more",
-            "milestoneName": "🎉 Server milestone",
-            "milestoneValue": "This server just reached {{count}} songs played with Lucky.",
-            "newsPanel": "The dashboard has a new look: a web player, search that suggests as you type and plays right away, album covers, Musical Taste and the This week page. [Open the player]({{url}})",
             "previewIntro": "👀 Only you can see this preview of the week so far. The recap closes {{date}} ({{relative}}); the comparison uses the same days of last week.",
             "previewNotEnough": "So far this week: {{plays}} tracks. The recap posts once the week has at least {{min}}, so play more with `/play` and check again.",
             "statusOff": "🔕 The weekly recap is off. Turn it on with `/recap channel`.",
@@ -305,8 +279,29 @@
                 "teamLine_one": "Nobody ruled the queue: {{count}} person requested songs.",
                 "teamLine_other": "Nobody ruled the queue: {{count}} people requested songs."
             },
-            "ideasName": "💡 What should Lucky do next?",
-            "ideasValue": "Vote below for the idea you want most. Votes from every server count. More ideas, or one of your own: [community]({{url}})"
+            "headline": "🎧 {{guild}}'s mix of the week is ready",
+            "shortDate": "{{month}}/{{day}}",
+            "summary": "{{from}} to {{to}} · {{plays}} songs · {{listened}} listened",
+            "trendUp": "📈 {{percent}}% more than last week",
+            "trendDown": "📉 {{percent}}% less than last week",
+            "trendBack": "🎉 music is back",
+            "djTop_one": "👑 DJ of the week: {{user}}, with {{count}} request",
+            "djTop_other": "👑 DJ of the week: {{user}}, with {{count}} requests",
+            "votersShort": "💛 Voted on top.gg: {{users}}",
+            "votersShortMore": "💛 Voted on top.gg: {{users}} and {{count}} more",
+            "milestoneShort": "🎉 {{count}} songs played with Lucky on this server",
+            "inviteShort": "Take Lucky to another server",
+            "ideasHeader": "**💡 What should Lucky do next?** Vote: votes from every server count.",
+            "offShort": "Turn off",
+            "offHintShort": "Admins can turn off the weekly recap.",
+            "offDone": "🔕 Weekly recap turned off.",
+            "djChallenge": "Who takes the crown? One `/play` is all it takes.",
+            "noDjChallenge": "Your song missing from this week's top? Request it with `/play`.",
+            "smallTop": "🎵 Your most played song this week was {{track}}. Want to hear it again?",
+            "voteAsk": "💛 Enjoying Lucky? A vote on top.gg helps other servers find it.",
+            "news": {
+                "seamlessUpdates": "🔄 **New:** when Lucky updates, your song keeps going from where it was instead of starting over."
+            }
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",
@@ -820,6 +815,12 @@
             "unavailable": "Ideas are closed right now. Try again later.",
             "failed": "Couldn't post your idea right now. Try again in a moment.",
             "empty": "Your idea came in blank. Write a title and what it would make better, then try again."
+        },
+        "titles": {
+            "repeatButton": "Repeat button",
+            "ownPlaylists": "Your own playlists, in every server",
+            "queueJump": "Go back or jump to any queued song",
+            "sleepTimer": "Sleep timer"
         }
     },
     "dormantDm": {
