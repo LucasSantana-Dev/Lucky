@@ -89,7 +89,10 @@ const OWNER = '300000000000000001'
 const BOT = '900000000000000009'
 
 function makeClient(send?: () => Promise<unknown>) {
-    const usersSend = jest.fn(send ?? (async () => ({})))
+    const usersSend = jest.fn(
+        async (_userId: string, _payload: unknown): Promise<unknown> =>
+            send ? send() : {},
+    )
     const client = {
         user: { id: BOT },
         users: { send: usersSend },
