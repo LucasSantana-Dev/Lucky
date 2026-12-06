@@ -1,8 +1,7 @@
 # Deploy without a pause: standby handover, drain and restore
 
-**Status:** describes `main` at `5a6997f` (2026-12-06). The section marked
-**PLANNED** describes work that is open or not started; treat it as design,
-not behavior.
+**Status:** describes `main` at `ead7772` (2026-12-06), which includes the
+per-guild handover (#3616).
 
 **Goal (owner, 2026-12-06):** the smallest possible silence for people
 listening when a new bot version rolls out. Target pause 7 to 8 s, 10 s at
@@ -32,28 +31,37 @@ most. Servers early in their experience must not hear the swap at all.
    `BOT_HANDOVER_ENABLED=false`, or swap gauges that read `-1`) keep the
    older path: defer while people listen, hold each session at its next track
    with SIGUSR2, then recreate in place ([Flow 5](#flow-5-fallback-restart-between-songs-sigusr2-hold)).
+6. With a ready standby and an old bot that reports
+   `lucky_bot_guild_handover_supported 1`, the deploy sends the old bot
+   SIGWINCH and each guild moves to the standby at **its own next track
+   boundary** (#3616, [Flow 2b](#flow-2b-per-guild-handover)). The deploy
+   waits for `lucky_bot_guild_handover_pending` to read 0 (480 s cap), then
+   stops the old bot. Effective from the deploy after release 2.105.0.
 
 ## Components
 
-| Piece               | File                                                                        | Role                                                                                                                     |
-| ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Deploy orchestrator | `scripts/deploy.sh`                                                         | Pull, migrate, guard, decide, roll out (handover or in place), health, rollback.                                         |
-| Drain and handover  | `scripts/deploy/bot-drain.sh`                                               | `bot_drain_decide`, `bot_swap_decide`, `bot_handover`, `bot_handover_run`, `bot_settle_name`, detached watcher.          |
-| Active lease        | `packages/bot/src/services/handover/activeLease.ts`                         | `claimActiveLease`, `requestActivation`, `whenActive`, `onActivation`, `releaseActiveLease`.                             |
-| Handover state      | `packages/bot/src/services/handover/handoverState.ts`                       | `isStandby`, `holdsActiveLease`; import-free so the metrics module can read them.                                        |
-| Signal handlers     | `packages/bot/src/index.ts`                                                 | SIGTERM/SIGINT shut down, SIGUSR2 holds at the next track, SIGWINCH asks a standby to take over. All before any `await`. |
-| Standby boot        | `packages/bot/src/bot/start/initializer.ts`                                 | Standby builds the Player without voice handlers, defers event handlers and player services to `onActivation`.           |
-| Standby ready gate  | `packages/bot/src/handlers/clientHandler/service.ts`                        | On `clientReady` a standby logs in, then waits for `whenActive()` before `runReady` (restore, commands, schedulers).     |
-| Handover metrics    | `packages/bot/src/utils/monitoring/prometheus.ts`                           | `lucky_bot_handover_supported`, `lucky_bot_standby`, swap gauges, listener gauge.                                        |
-| Swap plan           | `packages/bot/src/services/musicManagement/swapPlan.ts`, `swapPlanFacts.ts` | Pure tier rule plus facts from `track_history`; feeds the two swap gauges.                                               |
-| Snapshot            | `packages/bot/src/services/musicRecommendation/sessionSnapshots.ts`         | Postgres snapshot of each queue; `freeze()` ignores every save after the shutdown save.                                  |
-| Shutdown save       | `packages/bot/src/bot/start/initializer.ts` (`shutdown`)                    | `saveMusicSnapshots`, `freeze`, `client.destroy`, then `releaseActiveLease`.                                             |
-| Boot prewarm        | `packages/bot/src/services/musicManagement/startupStreamPrewarm.ts`         | Starts yt-dlp for up to 3 saved current tracks; on a standby it runs at activation.                                      |
-| Restore             | `packages/bot/src/services/musicManagement/sessionStartupRestore.ts`        | Rejoin voice, re-queue at the saved position. Snapshots older than 30 min are skipped.                                   |
-| Hold at boundary    | `packages/bot/src/services/musicManagement/restartDrain.ts`                 | Fallback path only: SIGUSR2 hold, `HOLD_GRACE_MS` (4 min), `RELEASE_MS` (10 min).                                        |
-| Notice              | `packages/bot/src/services/musicManagement/restartNotice.ts`                | Fallback path only: one "new version coming" note per listening session.                                                 |
-| Compose service     | `docker-compose.yml` (`bot`)                                                | No `container_name`, so a second replica can run; the deploy renames the survivor to `lucky-bot`.                        |
-| Log shipping        | `observability/alloy/config.alloy`                                          | Keeps `lucky-bot` and `lucky-bot-N`; a replica logs as service `bot`, its own name in the `replica` label.               |
+| Piece               | File                                                                        | Role                                                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Deploy orchestrator | `scripts/deploy.sh`                                                         | Pull, migrate, guard, decide, roll out (handover or in place), health, rollback.                                                           |
+| Drain and handover  | `scripts/deploy/bot-drain.sh`                                               | `bot_drain_decide`, `bot_swap_decide`, `bot_handover`, `bot_handover_run`, `bot_guild_handover_wait`, `bot_settle_name`, detached watcher. |
+| Active lease        | `packages/bot/src/services/handover/activeLease.ts`                         | `claimActiveLease`, `requestActivation`, `whenActive`, `onActivation`, `releaseActiveLease`.                                               |
+| Handover state      | `packages/bot/src/services/handover/handoverState.ts`                       | `isStandby`, `holdsActiveLease`; import-free so the metrics module can read them.                                                          |
+| Per-guild, old bot  | `packages/bot/src/services/handover/guildHandover.ts`                       | `startGuildMigration`, idle sweep, `handOverAtTrackStart`, `handOverGuild` (save, delete, leave, publish).                                 |
+| Per-guild, standby  | `packages/bot/src/services/handover/guildReceiver.ts`, `standbyPresence.ts` | Subscribes to the guild channel, writes the standby presence key, restores each received guild.                                            |
+| Per-guild state     | `packages/bot/src/services/handover/guildHandoverState.ts`                  | Handed-out, in-flight and received guilds; `ownsGuild` gates interactions, voice handlers, watchdog and snapshots.                         |
+| Signal handlers     | `packages/bot/src/index.ts`                                                 | SIGTERM/SIGINT shut down, SIGUSR2 holds at the next track, SIGWINCH: standby takes over, active bot moves guilds; all before any `await`.  |
+| Standby boot        | `packages/bot/src/bot/start/initializer.ts`                                 | Standby builds the Player without voice handlers, defers event handlers and player services to `onActivation`.                             |
+| Standby ready gate  | `packages/bot/src/handlers/clientHandler/service.ts`                        | On `clientReady` a standby logs in, then waits for `whenActive()` before `runReady` (restore, commands, schedulers).                       |
+| Handover metrics    | `packages/bot/src/utils/monitoring/prometheus.ts`                           | `lucky_bot_handover_supported`, `lucky_bot_standby`, swap gauges, listener gauge.                                                          |
+| Swap plan           | `packages/bot/src/services/musicManagement/swapPlan.ts`, `swapPlanFacts.ts` | Pure tier rule plus facts from `track_history`; feeds the two swap gauges.                                                                 |
+| Snapshot            | `packages/bot/src/services/musicRecommendation/sessionSnapshots.ts`         | Postgres snapshot of each queue; `freeze()` ignores every save after the shutdown save.                                                    |
+| Shutdown save       | `packages/bot/src/bot/start/initializer.ts` (`shutdown`)                    | `saveMusicSnapshots`, `freeze`, `client.destroy`, then `releaseActiveLease`.                                                               |
+| Boot prewarm        | `packages/bot/src/services/musicManagement/startupStreamPrewarm.ts`         | Starts yt-dlp for up to 3 saved current tracks; on a standby it runs at activation.                                                        |
+| Restore             | `packages/bot/src/services/musicManagement/sessionStartupRestore.ts`        | Rejoin voice, re-queue at the saved position. Snapshots older than 30 min are skipped.                                                     |
+| Hold at boundary    | `packages/bot/src/services/musicManagement/restartDrain.ts`                 | Fallback path only: SIGUSR2 hold, `HOLD_GRACE_MS` (4 min), `RELEASE_MS` (10 min).                                                          |
+| Notice              | `packages/bot/src/services/musicManagement/restartNotice.ts`                | Fallback path only: one "new version coming" note per listening session.                                                                   |
+| Compose service     | `docker-compose.yml` (`bot`)                                                | No `container_name`, so a second replica can run; the deploy renames the survivor to `lucky-bot`.                                          |
+| Log shipping        | `observability/alloy/config.alloy`                                          | Keeps `lucky-bot` and `lucky-bot-N`; a replica logs as service `bot`, its own name in the `replica` label.                                 |
 
 ## Flow 1: deploy decides how and when the bot changes
 
@@ -104,6 +112,10 @@ Rules worth knowing:
   detached watcher runs the handover, which then waits for the track end.
 - `BOT_HANDOVER_ENABLED=false` on the deploy host makes
   `bot_handover_supported` false: every bot change is an in-place recreate.
+- Inside the handover, once the standby is ready, an old bot with
+  `lucky_bot_guild_handover_supported 1` moves guild by guild
+  ([Flow 2b](#flow-2b-per-guild-handover)) instead of waiting on the
+  protected-track gate; `BOT_GUILD_HANDOVER_ENABLED=false` turns that off.
 
 ## Flow 2: standby handover
 
@@ -274,87 +286,143 @@ waiting for extractors at most 8 s. Measured on 2.101.0 before #3576 and
 #3577: 18 s total pause; the handover removes the container swap and the
 boot from that path.
 
-## PLANNED: per-guild handover
+## Flow 2b: per-guild handover
 
-**Not merged.** Owner request 2026-12-06: on a deploy, each guild moves from
-the old bot to the standby at **its own next track boundary**, so no music
-is cut. Design: project file `design/2026-12-06-troca-por-servidor.md`
-(Portuguese). Names below are from the design and may change.
+Since #3616 (2026-12-06), a ready standby is not woken by one cut for every
+server. Each guild moves from the old bot to the standby at **its own next
+track boundary**, so no track is cut. Design: project file
+`design/2026-12-06-troca-por-servidor.md` (Portuguese).
+
+It runs inside `bot_handover_run`, after the standby is ready, when the old
+bot reports `lucky_bot_guild_handover_supported 1` and neither a forced
+restart nor a schema change asked for an urgent swap. It only takes effect
+from the deploy **after** the release that ships it (2.105.0): the old bot
+must already have the migration code.
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant D as deploy.sh / bot-drain.sh
-    participant Old as old bot
+    participant Old as old bot (lucky-bot)
     participant R as Redis
-    participant N as standby
+    participant N as standby (lucky-bot-N)
     participant DC as Discord
-    N->>R: presence key lucky:bot:standby:CLIENT_ID, TTL about 15 s, renewed
     N->>R: subscribe lucky:handover:guild:CLIENT_ID
+    N->>R: presence key lucky:bot:standby:CLIENT_ID, 15 s TTL, renewed every 5 s
     D->>Old: read lucky_bot_guild_handover_supported = 1
-    D->>Old: SIGUSR2 instead of docker stop
+    D->>Old: docker kill -s WINCH
     Old->>R: standby key present: enter migration mode
-    alt queue not playing (no track, paused by a user, empty channel)
-        Old->>Old: hand over at once
+    alt queue not playing (nothing queued, paused, held, nobody in the call)
+        Old->>Old: idle sweep every 3 s hands it over
     else queue playing
-        Old->>Old: at next playerStart: pause, save snapshot at about 0:00
+        Old->>Old: at next playerStart: pause first, before anything else reacts
     end
-    Old->>Old: await save, mark guild handed over, queue.delete without leave notice
-    Old->>R: publish guildId
+    Old->>Old: saveSnapshot (saved as playing), mark guild handed over
+    Old->>DC: queue.delete without leave notice
+    Old->>Old: wait until the bot left the call (max 2 s)
+    Old->>R: publish guildId (3 attempts, 500 ms apart)
     R-->>N: guildId
-    N->>N: own the guild, prewarm, restore only that snapshot
-    N->>DC: rejoin voice and play, answer interactions for owned guilds only
-    loop poll every 2 to 5 s, max BOT_GUILD_HANDOVER_WAIT_SECONDS (480 s)
+    N->>N: own the guild, prewarm, wait for extractors (max 8 s), restore that snapshot
+    N->>DC: rejoin voice and play; answer interactions for received guilds only
+    loop every 3 s, max BOT_GUILD_HANDOVER_WAIT_SECONDS (480 s)
         D->>Old: read lucky_bot_guild_handover_pending
     end
-    D->>Old: docker stop (as in Flow 2)
-    D->>N: SIGWINCH: full activation, skip guilds it already restored
+    D->>Old: docker stop -t 30 (as in Flow 2)
+    D->>N: docker kill -s WINCH: full activation, the startup sweep skips guilds already playing
     D->>D: standby 0, rename to lucky-bot
 ```
 
-Planned guards on the old bot for a handed-over guild: kick detection does not
-delete the snapshot or end the session, `saveSnapshot` ignores the guild,
-its interactions are ignored, and the watchdog and orphan monitor leave it
-alone. New metric `lucky_bot_guild_handover_pending` (old bot queues not yet
-handed over, `-1` outside migration mode). In per-guild mode the protected
-gate is not needed; a forced restart skips the wait; a long track past the
-cap is cut at the stop and resumes at its position (#3595). If the standby
-fails to restore a guild, the snapshot stays and the full activation or
-startup sweep retries it. It only takes effect from the deploy **after** the
-one that ships it, since the old bot must already have migration mode.
+The deploy side (`bot_guild_handover_wait` in `bot-drain.sh`):
+
+- It sends **SIGWINCH** to the old bot, not SIGUSR2. Without a standby key
+  the old bot then does nothing and the music goes on; SIGUSR2 still means
+  only the classic hold at the next track (Flow 5).
+- `lucky_bot_guild_handover_pending` reads the queues not yet handed over
+  (a guild counts until its id is published), `-1` outside migration mode
+  and `-2` when the queues cannot be read.
+- Pending `0`: every guild moved, stop the old bot without the
+  protected-track gate. At the 480 s cap the old bot is stopped anyway: a
+  long track still playing is cut and resumes at its saved position (Flow 4).
+  An unreadable gauge on a stopped old bot also counts as done.
+- Pending `-1` before the bot entered the migration for 15 s
+  (`BOT_GUILD_HANDOVER_ENTER_SECONDS`), `-1` after it had entered (it left
+  the migration), or a failed signal: return code `3`, the **classic path**,
+  protected-track gate included.
+- The standby stopped while guilds moved: the standby is removed and the bot
+  is recreated in place; the moved guilds come back from their snapshots.
+- The old bot does not stop after a per-guild wait: the standby is removed
+  and the old bot gets `docker restart -t 30`, so it restores every saved
+  session, the guilds it had handed over included.
+- `DEPLOY_FORCE_BOT_RESTART` and a schema change skip this wait (and the
+  protected gate) and swap at once.
+- The blocking tier (Flow 3) still defers the deploy before any standby
+  boots; per-guild only replaces the protected-track wait.
+
+The old bot side (`guildHandover.ts`, `guildHandoverState.ts`):
+
+- A guild is published only **after the bot left the voice call**. If it is
+  still in the call after 2 s, the guild is taken back (restored on the old
+  bot) and tried again at the track after.
+- A snapshot save that fails keeps the guild on the old bot and resumes it;
+  the next track start tries again.
+- If every publish attempt reaches no subscriber (the standby is gone), the
+  guild is taken back and the migration ends; the deploy then reads `-1` and
+  takes the classic path.
+- For a handed-over guild the old bot does not save or delete its snapshot,
+  ignores its interactions (one that arrives mid-move gets a "moving" reply),
+  web commands, voice state and kick handling, and the watchdog and orphan
+  monitor leave it alone.
+
+The standby side (`guildReceiver.ts`, `standbyPresence.ts`):
+
+- At standby boot it subscribes to `lucky:handover:guild:<CLIENT_ID>`, then
+  writes `lucky:bot:standby:<CLIENT_ID>` (15 s TTL, renewed every 5 s). The
+  old bot migrates only while that key exists, so a standby that died stops
+  counting within 15 s. Without Redis the standby only takes over whole.
+- The first guild received registers the client voice handlers and the
+  session keepers (watchdog, autosave) early; the web music handler answers
+  only received guilds.
+- A restore that fails leaves the snapshot; the startup sweep at the full
+  activation retries it. Malformed guild ids are ignored.
 
 ## Knobs
 
 Set on the deploy host (webhook environment) unless noted.
 
-| Variable                          | Default | Effect                                                                        |
-| --------------------------------- | ------- | ----------------------------------------------------------------------------- |
-| `BOT_HANDOVER_ENABLED`            | on      | `false`, `0` or `no`: never start a standby, always recreate in place.        |
-| `BOT_HANDOVER_READY_SECONDS`      | `150`   | Time the standby has to be healthy and report `lucky_bot_standby 1`.          |
-| `BOT_HANDOVER_TAKEOVER_SECONDS`   | `40`    | Time it has to report `lucky_bot_standby 0` after SIGWINCH.                   |
-| `BOT_HANDOVER_POLL_SECONDS`       | `2`     | Poll during the handover.                                                     |
-| `BOT_SWAP_BLOCKING_WAIT_SECONDS`  | `2700`  | Blocking tier cap (45 min) from the first deferral.                           |
-| `BOT_SWAP_PROTECTED_WAIT_SECONDS` | `1800`  | Protected tier cap (30 min).                                                  |
-| `BOT_SWAP_POLL_SECONDS`           | `15`    | Watcher poll while waiting by the priority rule.                              |
-| `BOT_SWAP_GATE_POLL_SECONDS`      | `5`     | Poll while the ready standby waits for a protected track end.                 |
-| `DEPLOY_FORCE_BOT_RESTART`        | unset   | Swap now, skipping every wait (workflow `force_bot_restart`, `rollback_sha`). |
-| `BOT_DRAIN_TIMEOUT_SECONDS`       | `14400` | Listener wait cap (fallback path).                                            |
-| `BOT_DRAIN_POLL_SECONDS`          | `60`    | Watcher poll before the SIGUSR2 signal (fallback path).                       |
-| `BOT_DRAIN_BOUNDARY_POLL_SECONDS` | `5`     | Watcher poll after the signal (fallback path).                                |
-| `BOT_DRAIN_HEALTH_SECONDS`        | `180`   | Time an in-place recreated bot has to turn healthy.                           |
-| `BOT_DRAIN_BOUNDARY_RESTART`      | on      | `false` never sends SIGUSR2, only waits for empty rooms.                      |
-| `MUSIC_SESSION_RESTORE_ENABLED`   | on      | Bot env. `false` disables restore and boot prewarm.                           |
+| Variable                           | Default | Effect                                                                        |
+| ---------------------------------- | ------- | ----------------------------------------------------------------------------- |
+| `BOT_HANDOVER_ENABLED`             | on      | `false`, `0` or `no`: never start a standby, always recreate in place.        |
+| `BOT_HANDOVER_READY_SECONDS`       | `150`   | Time the standby has to be healthy and report `lucky_bot_standby 1`.          |
+| `BOT_HANDOVER_TAKEOVER_SECONDS`    | `40`    | Time it has to report `lucky_bot_standby 0` after SIGWINCH.                   |
+| `BOT_HANDOVER_POLL_SECONDS`        | `2`     | Poll during the handover.                                                     |
+| `BOT_GUILD_HANDOVER_ENABLED`       | on      | `false`, `0` or `no`: no per-guild move, stop the old bot as in Flow 2.       |
+| `BOT_GUILD_HANDOVER_WAIT_SECONDS`  | `480`   | Longest wait for every guild to move to the standby.                          |
+| `BOT_GUILD_HANDOVER_POLL_SECONDS`  | `3`     | Poll of `lucky_bot_guild_handover_pending`.                                   |
+| `BOT_GUILD_HANDOVER_ENTER_SECONDS` | `15`    | Time the old bot has to enter migration mode after SIGWINCH.                  |
+| `BOT_SWAP_BLOCKING_WAIT_SECONDS`   | `2700`  | Blocking tier cap (45 min) from the first deferral.                           |
+| `BOT_SWAP_PROTECTED_WAIT_SECONDS`  | `1800`  | Protected tier cap (30 min).                                                  |
+| `BOT_SWAP_POLL_SECONDS`            | `15`    | Watcher poll while waiting by the priority rule.                              |
+| `BOT_SWAP_GATE_POLL_SECONDS`       | `5`     | Poll while the ready standby waits for a protected track end.                 |
+| `DEPLOY_FORCE_BOT_RESTART`         | unset   | Swap now, skipping every wait (workflow `force_bot_restart`, `rollback_sha`). |
+| `BOT_DRAIN_TIMEOUT_SECONDS`        | `14400` | Listener wait cap (fallback path).                                            |
+| `BOT_DRAIN_POLL_SECONDS`           | `60`    | Watcher poll before the SIGUSR2 signal (fallback path).                       |
+| `BOT_DRAIN_BOUNDARY_POLL_SECONDS`  | `5`     | Watcher poll after the signal (fallback path).                                |
+| `BOT_DRAIN_HEALTH_SECONDS`         | `180`   | Time an in-place recreated bot has to turn healthy.                           |
+| `BOT_DRAIN_BOUNDARY_RESTART`       | on      | `false` never sends SIGUSR2, only waits for empty rooms.                      |
+| `MUSIC_SESSION_RESTORE_ENABLED`    | on      | Bot env. `false` disables restore and boot prewarm.                           |
 
 ## Metrics
 
-| Metric                                        | Meaning                                                                       |
-| --------------------------------------------- | ----------------------------------------------------------------------------- |
-| `lucky_bot_handover_supported`                | `1` while this bot holds the Redis lease, so a standby can wait on it.        |
-| `lucky_bot_standby`                           | `1` while this process waits as a standby, `0` once active.                   |
-| `lucky_bot_swap_blocking_sessions`            | Sessions in the blocking tier; `-1` when unreadable.                          |
-| `lucky_bot_swap_protected_mid_track_sessions` | Protected sessions more than 60 s from their track end; `-1` when unreadable. |
-| `lucky_bot_active_listener_sessions`          | Fallback path: sessions with a listener, held sessions excluded.              |
-| `lucky_bot_restart_drain_supported`           | Fallback path: the bot handles SIGUSR2.                                       |
+| Metric                                        | Meaning                                                                          |
+| --------------------------------------------- | -------------------------------------------------------------------------------- |
+| `lucky_bot_handover_supported`                | `1` while this bot holds the Redis lease, so a standby can wait on it.           |
+| `lucky_bot_standby`                           | `1` while this process waits as a standby, `0` once active.                      |
+| `lucky_bot_guild_handover_supported`          | Always `1` on a bot that moves guilds one by one on SIGWINCH.                    |
+| `lucky_bot_guild_handover_pending`            | Queues not yet handed to the standby; `-1` outside a migration, `-2` unreadable. |
+| `lucky_bot_swap_blocking_sessions`            | Sessions in the blocking tier; `-1` when unreadable.                             |
+| `lucky_bot_swap_protected_mid_track_sessions` | Protected sessions more than 60 s from their track end; `-1` when unreadable.    |
+| `lucky_bot_active_listener_sessions`          | Fallback path: sessions with a listener, held sessions excluded.                 |
+| `lucky_bot_restart_drain_supported`           | Fallback path: the bot handles SIGUSR2.                                          |
 
 Prometheus scrapes `lucky-bot:9091`, so it sees the standby only after the
 rename. The deploy reads every gauge with `docker exec <container> node`
@@ -375,6 +443,21 @@ Handover: standby took over as the active bot           (new bot, reason lease_r
 Startup session sweep: found N snapshot(s)
 Started playing                                         (restored track, per guild)
 ```
+
+With the per-guild handover these come first (`message:"*andover*"`):
+
+```text
+Handover: standby ready to take guilds one by one       (new bot, at boot)
+Guild handover: standby present, moving each guild at its next track   (old bot)
+Guild handover: guild handed to the standby             (old bot, per guild)
+Handover: guild received                                (new bot, per guild)
+Handover: guild restored                                (new bot, per guild)
+Startup session sweep: guild already handed over and playing, skipping
+```
+
+Deploy log: `Bot handover: asked the old bot to move each server at its next
+track`, then `every server moved to the standby` (or `still on the old bot
+after 8 min; stopping it`, or `swapping as before` for the classic path).
 
 - The old bot's `Handover: released the active lease` usually does **not**
   reach Sentry: the process exits before the log is flushed. Its absence is
@@ -409,6 +492,8 @@ Started playing                                         (restored track, per gui
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Standby never ready (150 s) or stopped while waiting | Standby removed, nothing changed; the bot is recreated in place.                    | Nothing; check the standby's boot errors in Sentry.                                                                                    |
 | Old bot did not stop                                 | Standby removed, Discord "Bot Handover Failed".                                     | Inspect the old container; the next deploy retries.                                                                                    |
+| Old bot did not stop after a per-guild move          | Standby removed, old bot `docker restart -t 30`, so it restores the moved guilds.   | Check the moved guilds play again; the next deploy retries.                                                                            |
+| Standby stopped during a per-guild move              | Standby removed; the bot is recreated in place and restores every snapshot.         | Nothing; check the standby's errors in Sentry.                                                                                         |
 | Standby did not take over in 40 s                    | Standby removed, old container started again (Discord "Bot Handover Failed").       | From a deploy: the bot is then recreated in place on the new image. From the watcher: the old bot keeps running until the next deploy. |
 | Watcher in-place recreate unhealthy for 180 s        | Previous image re-tagged `drain-rollback` and started.                              | Fix forward or deploy a known good SHA.                                                                                                |
 | Deploy health checks fail                            | `attempt_rollback` recreates every service, the bot in place, on the last good SHA. | Nothing; investigate the failed SHA.                                                                                                   |
@@ -416,6 +501,9 @@ Started playing                                         (restored track, per gui
 
 ### Disable
 
+- Per-guild move only: set `BOT_GUILD_HANDOVER_ENABLED=false` in the webhook
+  environment and restart the webhook container. The handover then stops the
+  old bot after the protected-track gate, as in Flow 2.
 - Handover only: set `BOT_HANDOVER_ENABLED=false` in the webhook environment
   and restart the webhook container. Deploys then recreate in place with the
   listener wait and SIGUSR2 hold (Flow 5).
@@ -427,14 +515,16 @@ Started playing                                         (restored track, per gui
 
 ## Failure modes
 
-| Case                                     | What happens                                                                                                                                                                                                           |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Redis unreachable when the standby boots | The new replica claims active without a lease while the old bot still runs, so it never reports `lucky_bot_standby 1`. The deploy removes it after 150 s and recreates in place; for that window both bots are active. |
-| Old bot crashes while a standby waits    | Lease expires (15 s), standby takes it after 12 s vacant and becomes active.                                                                                                                                           |
-| Two replicas left running                | `bot_settle_name` renames only when exactly one replica runs; remove the stale one by hand.                                                                                                                            |
-| Long protected track                     | After 30 min the old bot is stopped mid-track; the track resumes at its saved position.                                                                                                                                |
-| Snapshot older than 30 min               | Not restored (`stale_snapshot`).                                                                                                                                                                                       |
-| Extractors slow                          | The standby already loaded them; on an in-place boot the restore waits at most 8 s.                                                                                                                                    |
+| Case                                       | What happens                                                                                                                                                                                                           |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Redis unreachable when the standby boots   | The new replica claims active without a lease while the old bot still runs, so it never reports `lucky_bot_standby 1`. The deploy removes it after 150 s and recreates in place; for that window both bots are active. |
+| Old bot crashes while a standby waits      | Lease expires (15 s), standby takes it after 12 s vacant and becomes active.                                                                                                                                           |
+| Two replicas left running                  | `bot_settle_name` renames only when exactly one replica runs; remove the stale one by hand.                                                                                                                            |
+| Long track during a per-guild move         | After 480 s the old bot is stopped mid-track; the track resumes at its saved position on the standby.                                                                                                                  |
+| Old bot still in the call after a handover | The guild is taken back on the old bot and tried again at its next track.                                                                                                                                              |
+| Long protected track                       | After 30 min the old bot is stopped mid-track; the track resumes at its saved position.                                                                                                                                |
+| Snapshot older than 30 min                 | Not restored (`stale_snapshot`).                                                                                                                                                                                       |
+| Extractors slow                            | The standby already loaded them; on an in-place boot the restore waits at most 8 s.                                                                                                                                    |
 
 ## Related
 

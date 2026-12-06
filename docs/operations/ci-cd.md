@@ -138,8 +138,23 @@ takes over on SIGWINCH and restores the sessions. For such a bot the wait
 follows the swap priority rule instead of the listener count: a server in its
 first session defers the swap up to 45 min, a protected session holds the old
 bot until its track is about to end (up to 30 min), everything else swaps at
-once. Set `BOT_HANDOVER_ENABLED=false` in the webhook environment to go back
-to the in-place recreate. Diagrams, knobs and the runbook (verify in Sentry,
+once.
+
+Since #3616 (effective from the deploy after release 2.105.0), once the
+standby is ready and the old bot reports
+`lucky_bot_guild_handover_supported 1`, the deploy sends the old bot
+SIGWINCH instead of stopping it. The old bot moves each server to the
+standby at that server's next track boundary: it saves the snapshot, leaves
+the call, then publishes the guild id on `lucky:handover:guild:<CLIENT_ID>`
+for the standby to restore. The deploy polls
+`lucky_bot_guild_handover_pending` every 3 s for up to 480 s, then stops the
+old bot and wakes the standby. If the old bot never enters or leaves that
+mode (`-1`), the deploy takes the classic path above; if it does not stop, it
+gets `docker restart -t 30` so it plays the moved servers again. A schema
+change and `force_bot_restart` skip the wait. Set
+`BOT_GUILD_HANDOVER_ENABLED=false` to turn off only the per-server move, or
+`BOT_HANDOVER_ENABLED=false` in the webhook environment to go back to the
+in-place recreate. Diagrams, knobs and the runbook (verify in Sentry,
 roll back, disable):
 [architecture/deploy-handover.md](../architecture/deploy-handover.md).
 
