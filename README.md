@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Free Discord music bot. Play from a song name or a Spotify link, let autoplay keep the call going, and get a recap of what your server listened to every Sunday.</b><br>
-  <strong>Audio effects, uninterrupted autoplay, 24/7 mode and lyrics included · English, Português and Español · No paywall, no premium tier</strong>
+  <strong>Audio effects, uninterrupted autoplay, 24/7 mode and lyrics included · English, Português and Español · Free to use</strong>
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
 
 ## What is Lucky?
 
-Lucky is a **free Discord music bot** that keeps the call going and remembers what your server plays. It posts a Sunday recap of the week's most-played tracks in the text channel of the server's first play (an admin can turn it off; weeks with fewer than five plays are skipped). Search by name or paste a Spotify link; smart autoplay keeps the queue running from your listening history. Add it in one click. Every feature is included, with no paywall and no premium tier.
+Lucky is a **free Discord music bot** that keeps the call going and remembers what your server plays. It posts a Sunday recap of the week's most-played tracks in the text channel of the server's first play (an admin can turn it off; weeks with fewer than five plays are skipped). Search by name or paste a Spotify link; smart autoplay keeps the queue running from your listening history. Add it in one click. Every feature listed here is free to use.
 
 The code is open source (ISC): a TypeScript monorepo with a React 19 dashboard.
 
