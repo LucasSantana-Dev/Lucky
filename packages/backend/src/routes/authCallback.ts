@@ -102,7 +102,18 @@ export async function handleOAuthCallback(
                                 ? await linkInviteClickToGuild(
                                       addState.clickId,
                                       guildId,
-                                  ).catch(() => false)
+                                  ).catch((error: unknown) => {
+                                      warnLog({
+                                          message:
+                                              'Landing add callback: could not link the invite click',
+                                          error,
+                                          data: {
+                                              guildId,
+                                              clickId: addState.clickId,
+                                          },
+                                      })
+                                      return false
+                                  })
                                 : false
                         // Info, not debug: this line is what ties a guild
                         // join to its channel in the logs (query by guildId

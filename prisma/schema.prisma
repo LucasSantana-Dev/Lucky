@@ -155,7 +155,8 @@ model InviteClick {
   utmContent     String?
   referrerHost   String?
   /// The guild this click ended up adding, set by the OAuth callback from the
-  /// click id carried in `state`. Null for a click that added nothing.
+  /// click id carried in `state`. Null until a callback links it: a click
+  /// that added nothing, or an add whose callback failed or never ran.
   guildDiscordId String?
 
   @@index([occurredAt])

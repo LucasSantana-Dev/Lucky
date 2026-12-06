@@ -120,6 +120,37 @@ describe('landing source attribution (#2750)', () => {
         })
     })
 
+    test('a click that fails to link is logged and the join still recorded', async () => {
+        const updateMany = jest.fn(async (_args: unknown) => {
+            throw new Error('db down')
+        })
+        jest.mocked(getPrismaClient).mockReturnValue(
+            partial({
+                guildJoinSource: { upsert: table.upsert },
+                inviteClick: { updateMany },
+            }),
+        )
+        const { warnLog } = jest.requireMock('@lucky/shared/utils') as {
+            warnLog: jest.Mock
+        }
+        warnLog.mockClear()
+
+        const res = await request(app).get('/api/auth/callback').query({
+            code: 'x',
+            state: 'src.topgg.Ab3_x-9QzLmN',
+            guild_id: GUILD_ID,
+        })
+
+        expect(res.status).toBe(302)
+        expect(table.rows.get(GUILD_ID)).toMatchObject({ source: 'topgg' })
+        expect(warnLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message:
+                    'Landing add callback: could not link the invite click',
+            }),
+        )
+    })
+
     test('ignores a malformed click id and still records the source', async () => {
         const updateMany = jest.fn(async (_args: unknown) => ({ count: 1 }))
         jest.mocked(getPrismaClient).mockReturnValue(
