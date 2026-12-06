@@ -152,71 +152,15 @@ export async function sendRemovalSurvey(
         if (getInternalGuildIds().has(guild.id)) return 'skipped'
         if (guild.id === SUPPORT_GUILD_ID) return 'skipped'
 
-        const prisma = getPrismaClient()
-        // The language of the guild that removed the bot (its saved choice,
-        // else its Discord locale, else English), kept on the row so the
-        // replies to the menu use it too. Read before the leave bookkeeping
-        // clears the guild's settings.
-        const language = await languageForInteraction({
-            guildId: guild.id,
-            guild,
-        })
-        const since = new Date(
-            now.getTime() - REMOVAL_SURVEY_COOLDOWN_DAYS * DAY_MS,
-        )
-        const recent = await prisma.removalSurvey.findFirst({
-            where: { userId, sentAt: { gte: since } },
-            select: { id: true },
-        })
-        if (recent) return 'skipped'
+        // Two guilds of the same owner leaving together would both pass the
+        // cooldown check below: one survey per person at a time here.
+        if (inFlight.has(userId)) return 'claimed'
+        inFlight.add(userId)
         try {
-            await prisma.removalSurvey.create({
-                data: {
-                    userId,
-                    guildId: guild.id,
-                    guildName: guild.name.slice(0, 100),
-                    language,
-                    status: 'claimed',
-                },
-            })
-        } catch {
-            return 'claimed'
+            return await claimAndSend(client, guild, userId, now)
+        } finally {
+            inFlight.delete(userId)
         }
-
-        const t = translatorFor(language)
-        let status: 'sent' | 'undeliverable' | 'failed' = 'sent'
-        try {
-            await client.users.send(userId, {
-                ...buildRemovalSurvey(t, guild.id, guild.name),
-                allowedMentions: { parse: [] },
-            })
-        } catch (error) {
-            status =
-                error instanceof DiscordAPIError && error.code === CANNOT_DM
-                    ? 'undeliverable'
-                    : 'failed'
-            if (status === 'failed') {
-                warnLog({
-                    message: 'removal survey: send failed',
-                    error,
-                    data: { guildId: guild.id },
-                })
-            }
-        }
-        await prisma.removalSurvey
-            .update({
-                where: { userId_guildId: { userId, guildId: guild.id } },
-                data: { status },
-            })
-            .catch((error: unknown) =>
-                warnLog({ message: 'removal survey: status not saved', error }),
-            )
-        await recordActivationEvent(guild.id, 'removal_survey_sent', status)
-        infoLog({
-            message: `removal survey: ${status}`,
-            data: { guildId: guild.id },
-        })
-        return status
     } catch (error) {
         warnLog({
             message: 'removal survey: skipped after error',
@@ -225,6 +169,92 @@ export async function sendRemovalSurvey(
         })
         return 'failed'
     }
+}
+
+/** Owners with a survey being sent in this process. */
+const inFlight = new Set<string>()
+
+/** Prisma's unique constraint violation: another process claimed the pair. */
+function isUniqueViolation(error: unknown): boolean {
+    return (
+        typeof error === 'object' &&
+        error !== null &&
+        (error as { code?: unknown }).code === 'P2002'
+    )
+}
+
+async function claimAndSend(
+    client: Client,
+    guild: LeavingGuild,
+    userId: string,
+    now: Date,
+): Promise<RemovalSurveyOutcome> {
+    const prisma = getPrismaClient()
+    // The language of the guild that removed the bot (its saved choice,
+    // else its Discord locale, else English), kept on the row so the
+    // replies to the menu use it too. Read before the leave bookkeeping
+    // clears the guild's settings.
+    const language = await languageForInteraction({
+        guildId: guild.id,
+        guild,
+    })
+    const since = new Date(
+        now.getTime() - REMOVAL_SURVEY_COOLDOWN_DAYS * DAY_MS,
+    )
+    const recent = await prisma.removalSurvey.findFirst({
+        where: { userId, sentAt: { gte: since } },
+        select: { id: true },
+    })
+    if (recent) return 'skipped'
+    try {
+        await prisma.removalSurvey.create({
+            data: {
+                userId,
+                guildId: guild.id,
+                guildName: guild.name.slice(0, 100),
+                language,
+                status: 'claimed',
+            },
+        })
+    } catch (error) {
+        if (isUniqueViolation(error)) return 'claimed'
+        throw error
+    }
+
+    const t = translatorFor(language)
+    let status: 'sent' | 'undeliverable' | 'failed' = 'sent'
+    try {
+        await client.users.send(userId, {
+            ...buildRemovalSurvey(t, guild.id, guild.name),
+            allowedMentions: { parse: [] },
+        })
+    } catch (error) {
+        status =
+            error instanceof DiscordAPIError && error.code === CANNOT_DM
+                ? 'undeliverable'
+                : 'failed'
+        if (status === 'failed') {
+            warnLog({
+                message: 'removal survey: send failed',
+                error,
+                data: { guildId: guild.id },
+            })
+        }
+    }
+    await prisma.removalSurvey
+        .update({
+            where: { userId_guildId: { userId, guildId: guild.id } },
+            data: { status },
+        })
+        .catch((error: unknown) =>
+            warnLog({ message: 'removal survey: status not saved', error }),
+        )
+    await recordActivationEvent(guild.id, 'removal_survey_sent', status)
+    infoLog({
+        message: `removal survey: ${status}`,
+        data: { guildId: guild.id },
+    })
+    return status
 }
 
 function parseCustomId(customId: string): string | null {

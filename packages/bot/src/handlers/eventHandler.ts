@@ -914,9 +914,9 @@ function handleGuildDelete(client: Client): void {
         // Keep metrics, DB state and in-memory caches untouched.
         if (unavailable) return
         guildLeavesTotal.inc()
-        // Ask the owner why, before the leave bookkeeping clears the guild's
-        // saved language. Never throws.
-        await sendRemovalSurvey(client, guild)
+        // Ask the owner why, without holding up the leave bookkeeping (a DM
+        // and a few queries). Never throws.
+        void sendRemovalSurvey(client, guild)
         await recordGuildLeave(guild.id, guild.name).catch((error) => {
             errorLog({
                 message: 'Error recording guild leave',

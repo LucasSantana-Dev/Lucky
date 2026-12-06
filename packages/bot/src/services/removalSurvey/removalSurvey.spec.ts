@@ -232,6 +232,23 @@ describe('sendRemovalSurvey', () => {
         expect(usersSend).not.toHaveBeenCalled()
     })
 
+    it('reports a failed claim that is not a duplicate as failed', async () => {
+        surveyCreate.mockRejectedValue(new Error('db down'))
+        const { client, usersSend } = makeClient()
+        await expect(sendRemovalSurvey(client, guild())).resolves.toBe('failed')
+        expect(usersSend).not.toHaveBeenCalled()
+    })
+
+    it('sends one survey when two guilds of the same owner leave together', async () => {
+        const { client, usersSend } = makeClient()
+        const outcomes = await Promise.all([
+            sendRemovalSurvey(client, guild()),
+            sendRemovalSurvey(client, guild({ id: '1577335998763769899' })),
+        ])
+        expect(outcomes.sort()).toEqual(['claimed', 'sent'])
+        expect(usersSend).toHaveBeenCalledTimes(1)
+    })
+
     it('skips a person who got a survey in the last 30 days', async () => {
         surveyFindFirst.mockResolvedValue({ id: 'x' })
         const { client, usersSend } = makeClient()
@@ -251,7 +268,9 @@ describe('sendRemovalSurvey', () => {
     })
 
     it('does not send when another process already claimed the pair', async () => {
-        surveyCreate.mockRejectedValue(new Error('unique'))
+        surveyCreate.mockRejectedValue(
+            Object.assign(new Error('unique'), { code: 'P2002' }),
+        )
         const { client, usersSend } = makeClient()
         await expect(sendRemovalSurvey(client, guild())).resolves.toBe(
             'claimed',
