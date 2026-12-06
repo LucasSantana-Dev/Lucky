@@ -171,7 +171,7 @@ function Hero({ stats, prefersReducedMotion, onOpenDashboard }: HeroProps) {
                 <motion.div className='min-w-0' {...animProps}>
                     <div className='mb-6 flex items-center gap-3'>
                         <img
-                            src='/lucky-logo.png'
+                            src='/lucky-logo-128.webp'
                             alt='Lucky'
                             width='64'
                             height='64'
@@ -272,12 +272,12 @@ function NowPlayingCard() {
                 </span>
             </header>
             <img
-                src='/lucky-play-demo.gif'
+                src='/lucky-play-demo.webp'
                 alt={t('landing.nowPlaying.alt')}
                 width='510'
                 height='672'
                 loading='eager'
-                decoding='async'
+                fetchPriority='high'
                 className='block h-auto w-full'
             />
             <figcaption className='border-t border-lucky-border-soft px-4 py-3 text-xs text-lucky-text-body'>
@@ -384,7 +384,7 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                     className='inline-flex items-center gap-2 text-lucky-text-strong hover:text-lucky-brand-text transition-colors'
                 >
                     <img
-                        src='/lucky-logo.png'
+                        src='/lucky-logo-128.webp'
                         alt='Lucky'
                         width='28'
                         height='28'

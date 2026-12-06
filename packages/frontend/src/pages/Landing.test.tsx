@@ -185,7 +185,7 @@ describe('Landing', () => {
         expect(screen.getByText('Now playing')).toBeInTheDocument()
         expect(
             screen.getByAltText(/Lucky playing a song in Discord/i),
-        ).toHaveAttribute('src', '/lucky-play-demo.gif')
+        ).toHaveAttribute('src', '/lucky-play-demo.webp')
         expect(
             screen.queryByText('LucasSantana-Dev / Lucky'),
         ).not.toBeInTheDocument()

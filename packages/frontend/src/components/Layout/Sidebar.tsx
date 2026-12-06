@@ -223,7 +223,7 @@ function SidebarBrand() {
             className='lucky-focus-visible flex shrink-0 items-center gap-2.5 border-b border-lucky-border px-4 py-4 text-lucky-text-primary transition-colors hover:text-lucky-brand-text'
         >
             <img
-                src='/lucky-logo.png'
+                src='/lucky-logo-128.webp'
                 alt='Lucky'
                 width='26'
                 height='26'
