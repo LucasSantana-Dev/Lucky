@@ -8,6 +8,7 @@ jest.mock('@lucky/shared/utils', () => ({
     }),
     errorLog: (...args: unknown[]) => errorLogMock(...args),
     infoLog: jest.fn(),
+    warnLog: jest.fn(),
 }))
 
 jest.mock('../../bot/clientStore', () => ({
@@ -288,6 +289,17 @@ describe('prometheus registry', () => {
         it('reports 0 before the client is stored', async () => {
             getStoredClientMock.mockReturnValue(null)
             expect(value(await renderMetrics())).toBe('0')
+        })
+
+        it('reports the swap plan as unreadable before the client is stored', async () => {
+            getStoredClientMock.mockReturnValue(null)
+            const text = await renderMetrics()
+            expect(text).toMatch(
+                /^lucky_bot_swap_blocking_sessions(?:\{[^}]*\})?\s+-1$/m,
+            )
+            expect(text).toMatch(
+                /^lucky_bot_swap_protected_mid_track_sessions(?:\{[^}]*\})?\s+-1$/m,
+            )
         })
 
         it('reports -1 when the queues cannot be read', async () => {

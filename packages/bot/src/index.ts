@@ -7,6 +7,10 @@ import {
     announceRestartToListeners,
     clearRestartNotices,
 } from './services/musicManagement/restartNotice'
+import {
+    startSwapPlanLog,
+    stopSwapPlanLog,
+} from './services/musicManagement/swapPlanFacts'
 import { suppressLeaveNotices } from './services/musicManagement/leaveNotice'
 import { requestActivation } from './services/handover/activeLease'
 import {
@@ -72,9 +76,15 @@ async function main(): Promise<void> {
     // Listeners get a short note in the panel's chat, so the pause before
     // their next song does not look like a bug (restartNotice.ts).
     process.on('SIGUSR2', () => {
-        if (requestRestartAtBoundary()) void announceRestartToListeners()
+        if (requestRestartAtBoundary()) {
+            void announceRestartToListeners()
+            startSwapPlanLog()
+        }
     })
-    onRestartReleased(() => void clearRestartNotices())
+    onRestartReleased(() => {
+        void clearRestartNotices()
+        stopSwapPlanLog()
+    })
     // Deploy handover: the deploy stopped the old bot and asks this standby
     // to take over (activeLease.ts). SIGWINCH because its default is to do
     // nothing, so an older bot that gets it by mistake keeps playing.

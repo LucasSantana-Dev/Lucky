@@ -16,6 +16,7 @@ import {
     holdsActiveLease,
     isStandby,
 } from '../../services/handover/handoverState'
+import { currentSwapPlan } from '../../services/musicManagement/swapPlanFacts'
 
 /**
  * Shared Prometheus registry for the bot. All metrics MUST be registered
@@ -180,6 +181,34 @@ export const standbyGauge = new Gauge({
     registers: [registry],
     collect(this: Gauge) {
         this.set(isStandby() ? 1 : 0)
+    },
+})
+
+/**
+ * Gauges: the deploy swap plan (swapPlan.ts), read fresh on each scrape.
+ * Observational for now; the deploy is meant to wait on them later so it
+ * can pick a quiet moment BEFORE it holds anyone. Blocking:
+ * external servers in their first session with someone in the call.
+ * Protected mid-track: servers in their 2nd or 3rd session more than a
+ * minute from the end of a requested track. -1 when unreadable.
+ */
+export const swapBlockingSessionsGauge = new Gauge({
+    name: 'lucky_bot_swap_blocking_sessions',
+    help: 'Sessions of external servers in their first session with someone listening. -1 when unreadable.',
+    registers: [registry],
+    async collect(this: Gauge) {
+        const plan = await currentSwapPlan()
+        this.set(plan ? plan.tiers.blocking.length : -1)
+    },
+})
+
+export const swapProtectedMidTrackGauge = new Gauge({
+    name: 'lucky_bot_swap_protected_mid_track_sessions',
+    help: 'Sessions of servers in their 2nd or 3rd session more than a minute from the end of a requested track. -1 when unreadable.',
+    registers: [registry],
+    async collect(this: Gauge) {
+        const plan = await currentSwapPlan()
+        this.set(plan ? plan.protectedMidTrack.length : -1)
     },
 })
 
