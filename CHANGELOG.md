@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.106.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.105.0...v2.106.0) (2026-12-06)
+
+
+### Features
+
+* **recap:** focus the weekly recap on the mix, with a topic per server ([#3623](https://github.com/LucasSantana-Dev/Lucky/issues/3623)) ([0b778a3](https://github.com/LucasSantana-Dev/Lucky/commit/0b778a3e87ff5189cd8d7ee2426cff7a7d2c2039))
+
+
+### Bug Fixes
+
+* **bot:** accept YouTube uploads of subtitle, symbol-only and censored titles ([#3622](https://github.com/LucasSantana-Dev/Lucky/issues/3622)) ([00a0074](https://github.com/LucasSantana-Dev/Lucky/commit/00a00747951292c5032406cd8df3cdf382654227))
+* **flags:** make every admin flag do what it says and group them by kind ([#3619](https://github.com/LucasSantana-Dev/Lucky/issues/3619)) ([3bc6303](https://github.com/LucasSantana-Dev/Lucky/commit/3bc630342b74c686e72418ffd1e0f9ff43440e16))
+
 ## [2.105.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.104.0...v2.105.0) (2026-12-06)
 
 
