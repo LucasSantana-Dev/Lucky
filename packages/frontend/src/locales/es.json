@@ -633,10 +633,11 @@
             "on": "activado",
             "off": "desactivado",
             "events": {
-                "joined": "Se agregó Lucky",
-                "left": "Se quitó Lucky",
+                "join": "Se agregó Lucky",
+                "leave": "Se quitó Lucky",
                 "first_play": "Primera canción",
-                "support_report": "Reporte de soporte"
+                "support_report": "Reporte de soporte",
+                "session_ended": "Terminó una sesión de música"
             }
         },
         "commands": {
@@ -660,10 +661,12 @@
             "reasons": {
                 "queue_end": "Se acabó la cola",
                 "empty_channel": "Todos salieron del canal",
-                "stop_command": "Alguien usó /stop",
-                "kicked": "Se quitó Lucky",
+                "stop": "Alguien usó /stop",
+                "restart": "El bot se reinició (actualización)",
                 "idle": "Nadie lo usó por un rato",
+                "kicked": "Se quitó Lucky",
                 "error": "Un error",
+                "none": "Sin motivo indicado",
                 "unknown": "Desconocido"
             }
         },

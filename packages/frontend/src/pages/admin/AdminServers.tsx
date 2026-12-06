@@ -386,6 +386,7 @@ export default function AdminServersPage() {
                 <DataTable
                     label={t('admin.servers.title')}
                     rows={rows}
+                    total={query.data.servers.length}
                     columns={columns}
                     getRowId={(r) => r.guildId}
                     searchText={(r) => `${r.name} ${r.guildId}`}

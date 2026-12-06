@@ -172,7 +172,7 @@ export const serverDetail = (): AdminServerDetail => ({
     topRequesters: [{ userId: '555000111', plays: 7 }],
     commands: [commandRow()],
     timeline: [
-        { at: '2026-10-01T00:00:00.000Z', kind: 'joined', detail: null },
+        { at: '2026-10-01T00:00:00.000Z', kind: 'join', detail: null },
     ],
     settings: { autoplay: true, volume: 80, djRole: null },
 })

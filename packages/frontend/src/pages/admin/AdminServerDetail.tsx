@@ -177,7 +177,15 @@ function DetailContent({ data }: { data: AdminServerDetail }) {
                                         })}
                                         {e.detail && (
                                             <span className='ml-1.5 text-lucky-text-tertiary'>
-                                                {e.detail}
+                                                {e.kind === 'session_ended'
+                                                    ? t(
+                                                          `admin.acquisition.reasons.${e.detail.split(':')[0]}`,
+                                                          {
+                                                              defaultValue:
+                                                                  e.detail,
+                                                          },
+                                                      )
+                                                    : e.detail}
                                             </span>
                                         )}
                                     </p>

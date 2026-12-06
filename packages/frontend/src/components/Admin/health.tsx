@@ -84,7 +84,7 @@ export function HealthBar({
                         ),
                     )}
             </div>
-            <ul className='grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4'>
+            <ul className='grid grid-cols-2 gap-x-4 gap-y-1.5'>
                 {ADMIN_HEALTH_STATES.map((s) => {
                     const Icon = HEALTH_STYLE[s].icon
                     const count = health[s] ?? 0

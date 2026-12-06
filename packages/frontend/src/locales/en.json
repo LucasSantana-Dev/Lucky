@@ -633,10 +633,11 @@
             "on": "on",
             "off": "off",
             "events": {
-                "joined": "Lucky was added",
-                "left": "Lucky was removed",
+                "join": "Lucky was added",
+                "leave": "Lucky was removed",
                 "first_play": "First song",
-                "support_report": "Support report"
+                "support_report": "Support report",
+                "session_ended": "Music session ended"
             }
         },
         "commands": {
@@ -660,10 +661,12 @@
             "reasons": {
                 "queue_end": "Queue ran out",
                 "empty_channel": "Everyone left the channel",
-                "stop_command": "Someone used /stop",
-                "kicked": "Lucky was removed",
+                "stop": "Someone used /stop",
+                "restart": "Bot restarted (update)",
                 "idle": "Nobody used it for a while",
+                "kicked": "Lucky was removed",
                 "error": "An error",
+                "none": "No reason given",
                 "unknown": "Unknown"
             }
         },

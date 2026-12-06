@@ -59,6 +59,7 @@ export default function DataTable<T>({
     state: controlled,
     onStateChange,
     defaultSort,
+    total,
 }: {
     /** Accessible name of the table. */
     label: string
@@ -74,6 +75,8 @@ export default function DataTable<T>({
     state?: DataTableState
     onStateChange?: (next: DataTableState) => void
     defaultSort?: { id: string; dir: SortDir }
+    /** Rows before the page's own filters, for "12 of 40". */
+    total?: number
 }) {
     const { t } = useTranslation()
     const f = useAdminFormat()
@@ -136,7 +139,7 @@ export default function DataTable<T>({
                         {t('admin.table.count', {
                             count: filtered.length,
                             shown: f.number(filtered.length),
-                            total: f.number(rows.length),
+                            total: f.number(total ?? rows.length),
                         })}
                     </span>
                     {csvFilename && (

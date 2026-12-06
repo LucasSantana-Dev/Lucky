@@ -30,12 +30,13 @@ function mockQuery(hook: Hook, state: 'loading' | 'error' | unknown) {
             : state === 'error'
               ? { isLoading: false, isError: true, data: undefined }
               : { isLoading: false, isError: false, data: state }
-    vi.mocked(metrics[hook]).mockReturnValue({
+    const fn = metrics[hook] as unknown as ReturnType<typeof vi.fn>
+    fn.mockReturnValue({
         ...result,
         isFetching: false,
         dataUpdatedAt: 0,
         refetch,
-    } as never)
+    })
 }
 
 function Where() {

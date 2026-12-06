@@ -61,7 +61,7 @@ describe('applyTableState', () => {
                 sort: 'source',
                 dir,
             })
-            expect(bySource.filtered.at(-1)?.source).toBeNull()
+            expect(bySource.filtered[bySource.filtered.length - 1]?.source).toBeNull()
         }
     })
 
@@ -172,7 +172,7 @@ describe('DataTable', () => {
         })
         expect(bodyNames()[0]).toBe('alpha')
         fireEvent.click(screen.getByRole('button', { name: /Plays/ }))
-        expect(changes.at(-1)).toMatchObject({ sort: 'plays', dir: 'desc' })
+        expect(changes[changes.length - 1]).toMatchObject({ sort: 'plays', dir: 'desc' })
         expect(bodyNames()[0]).toBe('alpha')
     })
 })

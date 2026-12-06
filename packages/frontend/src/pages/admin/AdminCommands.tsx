@@ -76,6 +76,7 @@ function CommandsContent({ data }: { data: AdminCommandsResponse }) {
             <DataTable
                 label={t('admin.commands.title')}
                 rows={rows}
+                total={data.commands.length}
                 columns={columns}
                 getRowId={(r) => r.command}
                 searchText={(r) => `${r.command} ${r.lastErrorClass ?? ''}`}
