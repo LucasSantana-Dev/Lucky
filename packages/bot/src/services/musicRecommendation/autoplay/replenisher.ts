@@ -69,6 +69,7 @@ import {
 } from '../candidateFallback'
 import { buildVcContributionWeights } from './vcWeights'
 import { getRejectionCounts } from './candidateContracts'
+import { getRequestedBy } from './requester'
 import { getAllHistoryTracks } from '../../../utils/music/historyTracks'
 import {
     dedupeReplayPool,
@@ -1729,11 +1730,6 @@ async function enqueueStationFallback(
         data: { guildId, queued: picks.map((t) => t.title) },
     })
     return true
-}
-
-function getRequestedBy(queue: GuildQueue, currentTrack: Track): User | null {
-    const metadata = queue.metadata as QueueMetadata | undefined
-    return currentTrack.requestedBy ?? metadata?.requestedBy ?? null
 }
 
 function buildRecentArtists(
