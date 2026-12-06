@@ -257,7 +257,7 @@ describe('DormantDmScheduler', () => {
 })
 
 function makeButton(customId: string) {
-    const reply = jest.fn(async () => ({}))
+    const reply = jest.fn(async (_a: unknown) => ({}))
     return {
         interaction: {
             customId,
@@ -313,7 +313,7 @@ describe('handleDormantDmButton', () => {
 
 describe('handleDormantDmReply', () => {
     function makeMessage(content: string, guild: unknown = null) {
-        const reply = jest.fn(async () => ({}))
+        const reply = jest.fn(async (_a: unknown) => ({}))
         return {
             message: {
                 guild,
