@@ -48,21 +48,41 @@ async function streamUrlFor(track: PrewarmTrack): Promise<string | null> {
     return null
 }
 
+function startPrewarm(guildId: string, url: string): void {
+    const stream = streamViaYtDlp(url)
+    // A failed prewarm is not an error: the bridge resolves the track as
+    // usual. Handle the rejection so it never goes unhandled.
+    stream.catch(() => undefined)
+    prewarmed.set(guildId, { url, at: Date.now(), stream })
+}
+
 async function prewarmNext(queue: PrewarmQueue): Promise<void> {
     if (queue.deleted) return
     const next = queue.tracks.at(0)
     if (!next) return
     const url = await streamUrlFor(next)
     if (!url) return
-    const stream = streamViaYtDlp(url)
-    // A failed prewarm is not an error: the bridge resolves the track as
-    // usual. Handle the rejection so it never goes unhandled.
-    stream.catch(() => undefined)
-    prewarmed.set(queue.guild.id, { url, at: Date.now(), stream })
+    startPrewarm(queue.guild.id, url)
     debugLog({
         message: 'Prewarm: started the next track',
         data: { guildId: queue.guild.id },
     })
+}
+
+/**
+ * Starts the stream of one known track for a guild now, for the bridge to
+ * take within PREWARM_MAX_AGE_MS. Used at boot for the track a restart held,
+ * so the restored session does not wait on a fresh yt-dlp. Resolves whether
+ * a stream was started (only YouTube, or Spotify with a cached YouTube match).
+ */
+export async function prewarmTrackStream(
+    guildId: string,
+    track: PrewarmTrack,
+): Promise<boolean> {
+    const url = await streamUrlFor(track)
+    if (!url) return false
+    startPrewarm(guildId, url)
+    return true
 }
 
 /**

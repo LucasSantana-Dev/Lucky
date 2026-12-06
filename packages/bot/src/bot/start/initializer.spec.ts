@@ -75,6 +75,10 @@ jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     },
 }))
 
+jest.mock('../../services/musicManagement/startupStreamPrewarm', () => ({
+    prewarmSnapshotStreams: jest.fn().mockResolvedValue(0),
+}))
+
 jest.mock('../../handlers/player', () => ({
     createPlayerWithHandlers: (...args: unknown[]) => createPlayerMock(...args),
 }))

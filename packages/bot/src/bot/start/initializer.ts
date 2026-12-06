@@ -60,6 +60,7 @@ import {
     stopCommandEventBuffer,
 } from '../../utils/monitoring/commandEventBuffer'
 import { stopRssBridgeService } from '../../services/RssBridgeService'
+import { prewarmSnapshotStreams } from '../../services/musicManagement/startupStreamPrewarm'
 import type {
     BotInitializationOptions,
     BotInitializationResult,
@@ -178,6 +179,11 @@ export class BotInitializer {
             startCommandEventBuffer()
 
             await this.initializeRedisServices()
+            // Before the login: the restored sessions' first tracks start
+            // their yt-dlp now instead of after rejoining the call.
+            if (options.skipPlayer !== true) {
+                void prewarmSnapshotStreams()
+            }
             await initProviderHealth()
             await this.createDiscordClient()
             await this.initializePlayer(options)
