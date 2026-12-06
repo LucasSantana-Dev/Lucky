@@ -17,20 +17,32 @@ import { resolveGuildLanguage } from './resolveGuildLanguage'
  */
 type LanguageInteraction = {
     guildId: string | null
+    /** Discord language of the person who used the command, e.g. `es-419`. */
+    locale?: string | null
     guild?: { preferredLocale?: string | null } | null
 }
 
-/** The guild's language: settings first, then the guild's Discord locale. */
+/**
+ * The reply language: the Guild's chosen language, else the person's Discord
+ * language, else the Guild's Discord locale, else English.
+ */
 export async function languageForInteraction(
     interaction: LanguageInteraction,
 ): Promise<BotLanguage> {
-    return resolveGuildLanguage(interaction.guildId, async () => ({
-        settingsLanguage: interaction.guildId
-            ? (await guildSettingsService.getGuildSettings(interaction.guildId))
-                  ?.language
-            : undefined,
-        preferredLocale: interaction.guild?.preferredLocale ?? undefined,
-    }))
+    return resolveGuildLanguage(
+        interaction.guildId,
+        async () => ({
+            settingsLanguage: interaction.guildId
+                ? (
+                      await guildSettingsService.getGuildSettings(
+                          interaction.guildId,
+                      )
+                  )?.language
+                : undefined,
+            preferredLocale: interaction.guild?.preferredLocale ?? undefined,
+        }),
+        interaction.locale ?? undefined,
+    )
 }
 
 export async function translatorForInteraction(
