@@ -358,6 +358,7 @@ function describePick(pick: ScoredYouTubeCandidate) {
         channel: pick.channel,
         videoDurationSec: pick.durationSec,
         score: Number(pick.score.toFixed(2)),
+        ...(pick.lengthRelaxed ? { lengthRelaxed: true } : {}),
     }
 }
 

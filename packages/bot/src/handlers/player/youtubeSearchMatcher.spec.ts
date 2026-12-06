@@ -702,3 +702,130 @@ describe('pickYouTubeCandidate: romanized titles (Palácio do Loló and Wiggler,
         expect(pick).toBeNull()
     })
 })
+
+describe('pickYouTubeCandidate: artist upload of another length (Lucky and Wiggler, 6/12)', () => {
+    it('takes the artist upload when every hit failed only on length', () => {
+        // Hits of the "Alive And Kicking" broad query; Spotify lists 4:49.
+        const { pick, ranked } = pickYouTubeCandidate(
+            target({
+                title: 'Alive And Kicking',
+                author: 'Simple Minds',
+                sourceTitle: 'Alive And Kicking',
+                duration: '04:49',
+            }),
+            [
+                candidate(
+                    'a',
+                    'Simple Minds - Alive And Kicking',
+                    'Simple Minds',
+                    327,
+                ),
+                candidate(
+                    'b',
+                    'Alive And Kicking (Remastered 2002)',
+                    'Simple Minds',
+                    327,
+                ),
+                candidate(
+                    'c',
+                    'Simple Minds - Alive And Kicking (HD/lyrics)',
+                    'Michaels Hit Music',
+                    327,
+                ),
+                candidate('d', 'Alive And Kicking', 'Simple Minds', 330),
+            ],
+        )
+        expect(pick?.id).toBe('a')
+        expect(pick?.lengthRelaxed).toBe(true)
+        // Only the artist's own channel, closest length first.
+        expect(ranked.map((r) => r.id)).toEqual(['a', 'b', 'd'])
+    })
+
+    it('scales the bound with the track: a 3:26 song accepts 40 s more', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Rest Employed',
+                author: 'The Stupendium',
+                sourceTitle: 'Rest Employed',
+                duration: '03:26',
+            }),
+            [
+                candidate(
+                    'rest',
+                    'REST EMPLOYED | Death and Taxes Song!',
+                    'The Stupendium',
+                    246,
+                ),
+            ],
+        )
+        expect(pick?.id).toBe('rest')
+    })
+
+    it('still fails a video far longer than the song', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: "Can't Teach This",
+                author: 'The Stupendium',
+                sourceTitle: "Can't Teach This",
+                duration: '03:57',
+            }),
+            [
+                candidate(
+                    'long',
+                    "CAN'T TEACH THIS | Two Point Campus Song!",
+                    'The Stupendium',
+                    330,
+                ),
+            ],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('never relaxes for a channel that is not the artist', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Alive And Kicking',
+                author: 'Simple Minds',
+                sourceTitle: 'Alive And Kicking',
+                duration: '04:49',
+            }),
+            [
+                candidate(
+                    'fan',
+                    'Simple Minds - Alive And Kicking',
+                    'Simple Minds Fan Channel',
+                    327,
+                ),
+                candidate(
+                    'rip',
+                    'Simple Minds - Alive And Kicking',
+                    'Radio Rips',
+                    327,
+                ),
+            ],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('prefers a hit that passes the normal gate', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Alive And Kicking',
+                author: 'Simple Minds',
+                sourceTitle: 'Alive And Kicking',
+                duration: '04:49',
+            }),
+            [
+                candidate('album', 'Alive And Kicking', 'Simple Minds', 327),
+                candidate(
+                    'edit',
+                    'Alive And Kicking',
+                    'Simple Minds - Topic',
+                    290,
+                ),
+            ],
+        )
+        expect(pick?.id).toBe('edit')
+        expect(pick?.lengthRelaxed).toBeUndefined()
+    })
+})

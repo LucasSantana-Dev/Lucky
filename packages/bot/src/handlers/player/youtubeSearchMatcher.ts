@@ -15,7 +15,12 @@ export type YouTubeMatchTarget = {
     duration?: string
 }
 
-export type ScoredYouTubeCandidate = YtSearchCandidate & { score: number }
+export type ScoredYouTubeCandidate = YtSearchCandidate & {
+    score: number
+    // Taken from the artist's own channel past the normal length gate,
+    // because no hit matched the Spotify length (see LENGTH_RELAXED_*).
+    lengthRelaxed?: boolean
+}
 
 export type RejectedYouTubeCandidate = {
     id: string
@@ -48,6 +53,14 @@ const FAN_CHANNEL_MARKERS = [
 // agree within a few seconds, and the 2026-10-14 report had a different
 // recording of the same song exactly 30 s off.
 const MAX_DURATION_DELTA_SEC = 20
+// Last resort when every hit failed only on length: the artist's own upload
+// of the same title is the album or video cut of the song Spotify lists as a
+// single edit ("Alive And Kicking" 4:49 on Spotify, 5:27 on Simple Minds'
+// channel; The Stupendium's videos run 30 to 40 s longer). Before this the
+// song was skipped as "all stages exhausted" (Lucky and Wiggler, 6/12).
+// Capped so a medley, an extended mix or a video with long skits still fails.
+const LENGTH_RELAXED_MAX_DELTA_SEC = 45
+const LENGTH_RELAXED_MAX_RATIO = 0.2
 
 // Markers of a different recording or a non-music upload. Only counted in a
 // tag of the title (see versionMarkers); a marker the Spotify title also tags
@@ -442,8 +455,50 @@ export function pickYouTubeCandidate(
     }
     // Stable sort: on a tie the earlier search hit wins.
     ranked.sort((a, b) => b.score - a.score)
+    if (ranked.length === 0) ranked.push(...lengthRelaxedPicks(ctx, rejected))
 
     return { pick: ranked[0] ?? null, ranked, rejected }
+}
+
+/**
+ * Hits rejected only for their length, on the artist's own channel, within
+ * the relaxed bound: closest length first.
+ */
+function lengthRelaxedPicks(
+    ctx: MatchContext,
+    rejected: readonly RejectedYouTubeCandidate[],
+): ScoredYouTubeCandidate[] {
+    if (ctx.trackSec === null) return []
+    const limit = Math.min(
+        LENGTH_RELAXED_MAX_DELTA_SEC,
+        Math.max(
+            MAX_DURATION_DELTA_SEC,
+            ctx.trackSec * LENGTH_RELAXED_MAX_RATIO,
+        ),
+    )
+    return rejected
+        .filter((r) => r.reason === 'duration')
+        .filter((r) => isOwnArtistChannel(ctx, r.channel))
+        .map((r) => ({ candidate: r, delta: durationDelta(ctx, r) }))
+        .filter(
+            (c): c is { candidate: RejectedYouTubeCandidate; delta: number } =>
+                c.delta !== null && c.delta <= limit,
+        )
+        .sort((a, b) => a.delta - b.delta)
+        .map(({ candidate }) => ({
+            id: candidate.id,
+            title: candidate.title,
+            channel: candidate.channel,
+            durationSec: candidate.durationSec,
+            score: scoreCandidate(ctx, candidate),
+            lengthRelaxed: true,
+        }))
+}
+
+function isOwnArtistChannel(ctx: MatchContext, channel: string): boolean {
+    if (!isArtistChannel(ctx, channel)) return false
+    const channelNorm = normalize(channel)
+    return !FAN_CHANNEL_MARKERS.some((m) => hasPhrase(channelNorm, m))
 }
 
 export function youtubeWatchUrl(id: string): string {
