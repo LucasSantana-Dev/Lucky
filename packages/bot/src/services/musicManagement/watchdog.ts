@@ -50,6 +50,8 @@ export class MusicWatchdogService {
     private readonly recoveryPollIntervalMs: number
     private readonly scanIntervalMs: number
     private scanTimer: ReturnType<typeof setInterval> | null = null
+    // Set by stopPeriodicScan: a scan still in flight stops arming queues.
+    private scanStopped = false
     private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
     private readonly states = new Map<string, WatchdogGuildState>()
     private readonly intentionalStops = new Set<string>()
@@ -238,9 +240,25 @@ export class MusicWatchdogService {
         this.touch(guildId)
 
         const timer = setTimeout(() => {
+            // A fired timer no longer watches the guild: the periodic scan
+            // must be able to arm it again.
+            if (this.timers.get(guildId) === timer) this.timers.delete(guildId)
             void this.checkAndRecover(queue)
         }, this.timeoutMs)
         this.timers.set(guildId, timer)
+    }
+
+    // Info when it acted or failed, so recoveries can be counted in the logs.
+    private logRecoveryResult(
+        guildId: string,
+        action: RecoveryAction,
+        detail: string,
+    ): void {
+        const log = action === 'none' ? debugLog : infoLog
+        log({
+            message: 'Music watchdog recovery result',
+            data: { guildId, action, detail },
+        })
     }
 
     async checkAndRecover(queue: GuildQueue): Promise<RecoveryAction> {
@@ -289,6 +307,7 @@ export class MusicWatchdogService {
                         state.lastRecoveryAction = action
                         state.lastRecoveryDetail = detail
                         state.lastRecoveryAt = Date.now()
+                        this.logRecoveryResult(guildId, action, detail)
                         return action
                     }
                 }
@@ -299,6 +318,7 @@ export class MusicWatchdogService {
                     state.lastRecoveryAction = action
                     state.lastRecoveryDetail = detail
                     state.lastRecoveryAt = Date.now()
+                    this.logRecoveryResult(guildId, action, detail)
                     return action
                 }
             }
@@ -351,10 +371,7 @@ export class MusicWatchdogService {
         state.lastRecoveryDetail = detail
         state.lastRecoveryAt = Date.now()
 
-        debugLog({
-            message: 'Music watchdog recovery result',
-            data: { guildId, action, detail },
-        })
+        this.logRecoveryResult(guildId, action, detail)
 
         if (rearm) this.arm(queue)
 
@@ -590,10 +607,15 @@ export class MusicWatchdogService {
         try {
             const guildIds = await musicSessionSnapshotService.listGuildIds()
             for (const guildId of guildIds) {
+                if (this.scanStopped) break
                 const queue = getQueue(guildId)
-                if (!queue) continue
-                if (queue.node.isPlaying()) continue
+                if (!queue || queue.deleted) continue
+                if (queue.node.isPlaying() || queue.node.isPaused()) continue
                 if (this.timers.has(guildId)) continue
+                if (this.intentionalStops.has(guildId)) continue
+                // A queue that ran dry is waiting for discord-player's leave,
+                // not stalled: nothing to bring back.
+                if (!queue.currentTrack && queue.tracks.size === 0) continue
 
                 debugLog({
                     message: 'Watchdog scan: arming orphaned session',
@@ -613,6 +635,7 @@ export class MusicWatchdogService {
 
     startPeriodicScan(getQueue: (guildId: string) => GuildQueue | null): void {
         if (this.scanTimer) return
+        this.scanStopped = false
 
         infoLog({
             message: `Music watchdog periodic scan started (interval: ${this.scanIntervalMs}ms)`,
@@ -629,6 +652,7 @@ export class MusicWatchdogService {
     }
 
     stopPeriodicScan(): void {
+        this.scanStopped = true
         if (this.scanTimer) {
             clearInterval(this.scanTimer)
             this.scanTimer = null

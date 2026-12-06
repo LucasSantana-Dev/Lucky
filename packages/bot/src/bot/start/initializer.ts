@@ -114,6 +114,12 @@ export class BotInitializer {
             })
             this.client.player = player
             musicWatchdogService.startOrphanSessionMonitor(player)
+            // The per-track check runs once, 25 s after each start: a session
+            // that stalls later is only caught by this scan, which re-arms
+            // any live queue with something to play that is not playing.
+            musicWatchdogService.startPeriodicScan(
+                (guildId) => player.nodes.get(guildId) ?? null,
+            )
             // Every 10 min: servers, live sessions and how each is going,
             // external servers apart from the owner's (activeSessions.ts).
             const client = this.client
