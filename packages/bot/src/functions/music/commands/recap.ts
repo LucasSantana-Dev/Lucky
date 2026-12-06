@@ -203,7 +203,11 @@ export default new Command({
                     )
                     return
                 }
-                const previous = await getPreviousRecap(guild.id, window)
+                const previous = await getPreviousRecap(
+                    guild.id,
+                    window,
+                    guild.joinedTimestamp,
+                )
                 const highlights = await loadRecapHighlights(
                     guild.id,
                     window,

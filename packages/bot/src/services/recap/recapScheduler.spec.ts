@@ -99,10 +99,12 @@ jest.mock('./recapMonth', () => ({
 }))
 
 import {
+    getPreviousRecap,
     RecapScheduler,
     recapMinPlaysFor,
     resolveRecapChannel,
 } from './recapScheduler'
+import { recapWindow } from './recapWindow'
 import { recapIdentity } from './recapIdentity'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1])
@@ -740,6 +742,28 @@ describe('RecapScheduler (#2678)', () => {
                 '📅 music.recap.title',
             )
             expect(claimRecapComebackMock).not.toHaveBeenCalled()
+            // No week before the join to compare with: no "music is back".
+            const fields = send.mock.calls[0][0].embeds[0].toJSON().fields
+            expect(fields.map((f: { name: string }) => f.name)).not.toContain(
+                'music.recap.compareName',
+            )
+            expect(getWeeklyRecapMock).toHaveBeenCalledTimes(1)
+        })
+
+        it('compares a guild that was here for the whole week before', async () => {
+            const window = recapWindow(BOUNDARY)
+            getWeeklyRecapMock.mockResolvedValue(recap(12))
+            const joined = window.from.getTime() - 7 * 24 * 60 * 60 * 1000
+            await expect(
+                getPreviousRecap('g-1', window, joined),
+            ).resolves.toEqual(recap(12))
+            await expect(
+                getPreviousRecap('g-1', window, joined + 1),
+            ).resolves.toBeUndefined()
+            await expect(
+                getPreviousRecap('g-1', window, null),
+            ).resolves.toEqual(recap(12))
+            expect(getWeeklyRecapMock).toHaveBeenCalledTimes(2)
         })
 
         it('keeps the usual minimum for a guild that joined weeks ago', async () => {
