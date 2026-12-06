@@ -1,4 +1,6 @@
 import { LRUCache } from 'lru-cache'
+import { delay } from '@lucky/shared/utils/async'
+import { parseRetryAfterMs } from '@lucky/shared/utils/httpRetryStrategy'
 import { logAndSwallow } from '@lucky/shared/utils/error'
 import { debugLog, warnLog } from '@lucky/shared/utils/general/log'
 import { assertDefined } from '@lucky/shared/utils/guards'
@@ -9,12 +11,6 @@ export interface SpotifyRecommendationTrack {
     name: string
     artists: { name: string }[]
     duration_ms: number
-}
-
-async function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-        setTimeout(resolve, ms)
-    })
 }
 
 const DEFAULT_RETRY_AFTER_MS = 1000
@@ -35,31 +31,6 @@ function spotifyFetch(
         ...init,
         signal: AbortSignal.timeout(SPOTIFY_FETCH_TIMEOUT_MS),
     })
-}
-
-/**
- * Parse a Retry-After header value into a millisecond delay.
- *
- * Per RFC 7231 the header may be either:
- *   - delta-seconds: a non-negative integer ("120")
- *   - HTTP-date: an RFC 7231 IMF-fixdate ("Sat, 10 May 2026 12:00:00 GMT")
- *
- * Returns null when the header is missing or unparseable so callers can fall
- * back to a default delay (rather than NaN milliseconds, which becomes a busy
- * loop).
- */
-function parseRetryAfterMs(header: string | null): number | null {
-    if (!header) return null
-    const trimmed = header.trim()
-    if (!trimmed) return null
-    if (/^\d+$/.test(trimmed)) {
-        const seconds = Number.parseInt(trimmed, 10)
-        return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : null
-    }
-    const targetMs = Date.parse(trimmed)
-    if (!Number.isFinite(targetMs)) return null
-    const delta = targetMs - Date.now()
-    return delta > 0 ? delta : 0
 }
 
 /**
@@ -109,7 +80,7 @@ async function withSpotifyRetry<T>(
                         retryAfterHeader,
                     },
                 })
-                await sleep(delayMs)
+                await delay(delayMs)
                 attempt++
                 continue
             }

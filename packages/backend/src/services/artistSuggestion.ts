@@ -13,7 +13,7 @@ import {
     pickArtistMatch,
     warnLog,
 } from '@lucky/shared/utils'
-import { withTimeout } from '@lucky/shared/utils/async'
+import { mapWithConcurrency, withTimeout } from '@lucky/shared/utils/async'
 import { TtlCache } from '@lucky/shared/utils/cache'
 import {
     artistKeyVariants,
@@ -121,25 +121,6 @@ class SuggestionCollector {
     list(): ArtistSuggestion[] {
         return Array.from(this.byId.values())
     }
-}
-
-async function mapWithConcurrency<T, R>(
-    items: readonly T[],
-    limit: number,
-    fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-    const out = new Array<R>(items.length)
-    let next = 0
-    const worker = async () => {
-        while (next < items.length) {
-            const i = next++
-            out[i] = await fn(items[i] as T)
-        }
-    }
-    await Promise.all(
-        Array.from({ length: Math.min(limit, items.length) }, worker),
-    )
-    return out
 }
 
 /**
