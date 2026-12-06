@@ -674,7 +674,7 @@ test('a bot that supports it moves each server at its track, then is stopped and
     })
     try {
         assert.equal(r.status, 0, r.err)
-        const usr2 = r.out.indexOf('DOCKER kill -s USR2 lucky-bot')
+        const usr2 = r.out.indexOf('DOCKER kill -s WINCH lucky-bot')
         const moved = r.out.indexOf('every server moved to the standby')
         const stop = r.out.indexOf('DOCKER stop -t 30 old1')
         const wake = r.out.indexOf('DOCKER kill -s WINCH new1')
@@ -709,32 +709,45 @@ test('servers still on the old bot at the cap are cut at the stop', () => {
     }
 })
 
-test('an old bot that never enters the per-server mode is stopped as before', () => {
+test('an old bot that never enters the per-server mode takes the classic path, protected gate included', () => {
     const r = guildHandover({
         pending: ['-1'],
-        env: { BOT_GUILD_HANDOVER_ENTER_SECONDS: '0' },
+        protectedMid: ['1', '0'],
+        env: {
+            BOT_GUILD_HANDOVER_ENTER_SECONDS: '0',
+            BOT_SWAP_GATE_POLL_SECONDS: '0.1',
+        },
     })
     try {
         assert.equal(r.status, 0, r.err)
-        assert.match(
-            r.out,
-            /did not start the per-server handover; stopping it as before/,
+        const gaveUp = r.out.indexOf(
+            'did not start the per-server handover; swapping as before',
         )
-        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        const gate = r.out.indexOf('protected session(s) mid-track')
+        const stop = r.out.indexOf('DOCKER stop -t 30 old1')
+        assert.ok(gaveUp >= 0, r.out)
+        assert.ok(gate > gaveUp, r.out)
+        assert.ok(stop > gate, r.out)
         assert.match(r.out, /RC 0/)
     } finally {
         cleanup(r)
     }
 })
 
-test('an old bot that leaves the per-server mode midway is stopped as before', () => {
-    const r = guildHandover({ pending: ['2', '-1'] })
+test('an old bot that leaves the per-server mode midway takes the classic path, protected gate included', () => {
+    const r = guildHandover({
+        pending: ['2', '-1'],
+        protectedMid: ['1', '0'],
+        env: { BOT_SWAP_GATE_POLL_SECONDS: '0.1' },
+    })
     try {
         assert.equal(r.status, 0, r.err)
-        assert.match(
-            r.out,
-            /left the per-server handover; stopping it as before/,
+        const left = r.out.indexOf(
+            'left the per-server handover; swapping as before',
         )
+        const gate = r.out.indexOf('protected session(s) mid-track')
+        assert.ok(left >= 0, r.out)
+        assert.ok(gate > left, r.out)
         assert.match(r.out, /DOCKER stop -t 30 old1/)
         assert.match(r.out, /RC 0/)
     } finally {
@@ -742,7 +755,41 @@ test('an old bot that leaves the per-server mode midway is stopped as before', (
     }
 })
 
-test('an old bot without per-server support gets no SIGUSR2 and keeps the protected gate', () => {
+test('an old bot that does not stop after servers moved is restarted to take them back', () => {
+    const r = guildHandover({
+        pending: ['0'],
+        env: { FAKE_STOP_FAILS: '1' },
+    })
+    try {
+        assert.equal(r.status, 0, r.err)
+        const removed = r.out.indexOf('DOCKER rm -f new1')
+        const restarted = r.out.indexOf('DOCKER restart -t 30 old1')
+        assert.ok(removed >= 0, r.out)
+        assert.ok(restarted > removed, r.out)
+        assert.doesNotMatch(r.out, /DOCKER kill -s WINCH new1/)
+        assert.match(r.out, /RC 1/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('an old bot that does not stop without the per-server mode is not restarted', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_handover; echo "RC $?"',
+        {
+            env: { FAKE_STOP_FAILS: '1' },
+        },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.doesNotMatch(r.out, /DOCKER restart/)
+        assert.match(r.out, /RC 1/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('an old bot without per-server support gets no SIGWINCH and keeps the protected gate', () => {
     const r = handover(
         'export -f gauge; export D; bot_handover; echo "RC $?"',
         {
@@ -752,7 +799,7 @@ test('an old bot without per-server support gets no SIGUSR2 and keeps the protec
     )
     try {
         assert.equal(r.status, 0, r.err)
-        assert.doesNotMatch(r.out, /USR2/)
+        assert.doesNotMatch(r.out, /kill -s WINCH lucky-bot/)
         assert.match(r.out, /protected session\(s\) mid-track/)
         assert.match(r.out, /DOCKER stop -t 30 old1/)
         assert.match(r.out, /RC 0/)
@@ -772,7 +819,7 @@ test('BOT_GUILD_HANDOVER_ENABLED=false keeps the protected gate', () => {
     })
     try {
         assert.equal(r.status, 0, r.err)
-        assert.doesNotMatch(r.out, /USR2/)
+        assert.doesNotMatch(r.out, /kill -s WINCH lucky-bot/)
         assert.match(r.out, /protected session\(s\) mid-track/)
         assert.match(r.out, /RC 0/)
     } finally {
@@ -791,7 +838,7 @@ test('a hotfix (forced restart) skips the per-server wait', () => {
     })
     try {
         assert.equal(r.status, 0, r.err)
-        assert.doesNotMatch(r.out, /USR2/)
+        assert.doesNotMatch(r.out, /kill -s WINCH lucky-bot/)
         assert.match(r.out, /hotfix or schema change; swapping without waiting/)
         assert.match(r.out, /DOCKER stop -t 30 old1/)
         assert.match(r.out, /RC 0/)
@@ -819,7 +866,7 @@ test('a schema change swaps without the per-server or protected waits', () => {
     try {
         assert.equal(r.status, 0, r.err)
         assert.match(r.out, /DECISION recreate/)
-        assert.doesNotMatch(r.out, /USR2/)
+        assert.doesNotMatch(r.out, /kill -s WINCH lucky-bot/)
         assert.doesNotMatch(r.out, /protected session/)
         assert.match(r.out, /DOCKER stop -t 30 old1/)
         assert.match(r.out, /RC 0/)
