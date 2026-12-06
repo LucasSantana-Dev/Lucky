@@ -1,5 +1,10 @@
 import { describe, test, expect, beforeEach, jest } from '@jest/globals'
-import { getSpotifyClientToken, searchSpotifyTracks } from '@lucky/shared/utils'
+import {
+    getSpotifyClientToken,
+    isSpotifyBlocked,
+    searchDeezerCatalogTracks,
+    searchSpotifyTracks,
+} from '@lucky/shared/utils'
 import {
     resetTrackSearchCache,
     suggestTracks,
@@ -7,11 +12,15 @@ import {
 
 jest.mock('@lucky/shared/utils', () => ({
     getSpotifyClientToken: jest.fn(),
+    isSpotifyBlocked: jest.fn(),
+    searchDeezerCatalogTracks: jest.fn(),
     searchSpotifyTracks: jest.fn(),
 }))
 
 const token = jest.mocked(getSpotifyClientToken)
 const search = jest.mocked(searchSpotifyTracks)
+const deezer = jest.mocked(searchDeezerCatalogTracks)
+const blocked = jest.mocked(isSpotifyBlocked)
 
 const queen = {
     name: 'Bohemian Rhapsody',
@@ -32,6 +41,46 @@ describe('suggestTracks', () => {
         resetTrackSearchCache()
         token.mockResolvedValue('client-token')
         search.mockResolvedValue([queen])
+        // Deezer has nothing unless a test says otherwise: the cases below
+        // exercise the Spotify reserve.
+        deezer.mockResolvedValue([])
+        blocked.mockReturnValue(false)
+    })
+
+    test('answers from Deezer first, valued with its search text', async () => {
+        deezer.mockResolvedValue([
+            {
+                title: 'Vampira',
+                artist: 'Matuê',
+                album: '333',
+                durationMs: 180000,
+                imageUrl: 'https://cdn-images.dzcdn.net/cover.jpg',
+            },
+        ])
+
+        await expect(suggestTracks('vampira')).resolves.toEqual([
+            {
+                title: 'Vampira',
+                artist: 'Matuê',
+                url: 'Matuê - Vampira',
+                durationMs: 180000,
+                imageUrl: 'https://cdn-images.dzcdn.net/cover.jpg',
+                album: '333',
+            },
+        ])
+        expect(deezer).toHaveBeenCalledWith(
+            'vampira',
+            8,
+            expect.any(AbortSignal),
+        )
+        expect(search).not.toHaveBeenCalled()
+    })
+
+    test('does not ask a blocked Spotify when Deezer has nothing', async () => {
+        blocked.mockReturnValue(true)
+
+        await expect(suggestTracks('vampira')).resolves.toEqual([])
+        expect(search).not.toHaveBeenCalled()
     })
 
     test('maps Spotify matches into suggestions', async () => {

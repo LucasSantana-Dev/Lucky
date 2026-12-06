@@ -4,10 +4,12 @@ import {
     captureException,
     debugLog,
     errorLog,
+    findDeezerArtistPicture,
     getPrismaClient,
     searchSpotifyArtists,
     getSpotifyRelatedArtists,
     getSimilarArtistsByName,
+    isSpotifyBlocked,
     pickArtistMatch,
     warnLog,
 } from '@lucky/shared/utils'
@@ -188,6 +190,11 @@ export class ArtistSuggestionService {
         maxEntries: 2000,
     })
     private readonly similarInFlight = new Set<string>()
+    // Name (artistKey) to Deezer's picture, or null when Deezer has none, so
+    // a ranking reloaded during the day costs no Deezer call.
+    private readonly deezerPictureCache = new TtlCache<{
+        imageUrl: string | null
+    }>({ ttlMs: 24 * 60 * 60 * 1000, maxEntries: 5000 })
     // Name lookups already running, shared by every caller.
     private readonly resolveInFlight = new Map<
         string,
@@ -920,34 +927,95 @@ export class ArtistSuggestionService {
     }
 
     /**
-     * Spotify photos for the names in a ranking (history authors such as
-     * "Taylor Swift - Topic" are cleaned first). Always answers: a name with
-     * no match, no Spotify setup or a slow lookup gets imageUrl null, and the
-     * page shows initials instead. Reuses the 24h name cache, so a ranking
-     * reloaded during the day costs no Spotify search.
+     * Photos for the names in a ranking (history authors such as "Taylor
+     * Swift - Topic" are cleaned first). Deezer is the catalog of record
+     * (Luk, 2026-12-06): it answers first, with no per-account quota, and
+     * Spotify only fills what Deezer has no picture for. Always answers: a
+     * name with no match or a slow lookup gets imageUrl null, and the page
+     * shows initials instead. Both answers are cached for a day.
      */
     async handleGetArtistPhotos(
         names: readonly string[],
     ): Promise<ArtistPhoto[]> {
         const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))]
-        const empty = unique.map((name) => ({ name, imageUrl: null }))
-        if (unique.length === 0 || !isSpotifyAuthConfigured()) return empty
+        if (unique.length === 0) return []
         const lookups = unique.map(
             (name) => primaryArtistFromAuthor(name) || name,
         )
+        const photos: ArtistPhoto[] = unique.map((name) => ({
+            name,
+            imageUrl: null,
+        }))
+        await this.fillPhotosFromDeezer(photos, lookups)
+        await this.fillPhotosFromSpotify(photos, lookups)
+        return photos
+    }
+
+    /** Spotify's photo for every name Deezer left empty. */
+    private async fillPhotosFromSpotify(
+        photos: ArtistPhoto[],
+        lookups: readonly string[],
+    ): Promise<void> {
+        // While Spotify is 429-blocked every search would be refused anyway.
+        if (!isSpotifyAuthConfigured() || isSpotifyBlocked()) return
+        const missing = photos.flatMap((photo, i) =>
+            photo.imageUrl ? [] : [{ photo, lookup: lookups[i] as string }],
+        )
+        if (missing.length === 0) return
         try {
             const found = await withTimeout(
-                this.resolveArtists(lookups),
+                this.resolveArtists(missing.map((m) => m.lookup)),
                 this.tierTimeoutMs,
                 'ranking:photos',
             )
-            return unique.map((name, i) => ({
-                name,
-                imageUrl: found[i]?.imageUrl ?? null,
-            }))
+            missing.forEach(({ photo }, i) => {
+                photo.imageUrl = found[i]?.imageUrl ?? null
+            })
         } catch (error) {
             warnLog({ message: 'Ranking artist photos timed out', error })
-            return empty
+        }
+    }
+
+    /**
+     * Deezer's picture for every photo still empty, exact names only, within
+     * the tier deadline; whatever is still missing stays null.
+     */
+    private async fillPhotosFromDeezer(
+        photos: ArtistPhoto[],
+        lookups: readonly string[],
+    ): Promise<void> {
+        const missing = photos.flatMap((photo, i) =>
+            photo.imageUrl ? [] : [{ photo, lookup: lookups[i] as string }],
+        )
+        if (missing.length === 0) return
+        const deadline = new AbortController()
+        const timer = setTimeout(() => deadline.abort(), this.tierTimeoutMs)
+        timer.unref?.()
+        try {
+            await mapWithConcurrency(
+                missing,
+                RESOLVE_CONCURRENCY,
+                async ({ photo, lookup }) => {
+                    const key = normalizeArtistKey(lookup)
+                    if (!key) return
+                    const cached = this.deezerPictureCache.get(key)
+                    if (cached) {
+                        photo.imageUrl = cached.imageUrl
+                        return
+                    }
+                    if (deadline.signal.aborted) return
+                    const imageUrl = await findDeezerArtistPicture(
+                        lookup,
+                        deadline.signal,
+                    )
+                    // A cut-off lookup is not an answer: asked again next time.
+                    if (deadline.signal.aborted && !imageUrl) return
+                    this.deezerPictureCache.set(key, { imageUrl })
+                    photo.imageUrl = imageUrl
+                },
+            )
+        } finally {
+            clearTimeout(timer)
         }
     }
 
