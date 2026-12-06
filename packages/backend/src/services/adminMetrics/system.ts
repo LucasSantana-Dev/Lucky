@@ -16,22 +16,30 @@ export function resolveBackendVersion(env: NodeJS.ProcessEnv): string {
 
 const CHECK_TIMEOUT_MS = 3_000
 
+/** Stops waiting after `ms`; the operation itself is not cancelled. */
+async function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+    let timer: NodeJS.Timeout | undefined
+    try {
+        return await Promise.race([
+            work,
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(() => reject(new Error('timeout')), ms)
+            }),
+        ])
+    } finally {
+        clearTimeout(timer)
+    }
+}
+
+// Not cancelling is fine here: adminMetrics.system() sits behind the 60 s
+// cache with in-flight dedup, so at most one set of probes runs per minute.
 async function timed(
     name: string,
     run: () => Promise<string | null>,
 ): Promise<AdminCheck> {
     const started = Date.now()
-    let timer: NodeJS.Timeout | undefined
     try {
-        const detail = await Promise.race([
-            run(),
-            new Promise<never>((_, reject) => {
-                timer = setTimeout(
-                    () => reject(new Error('timeout')),
-                    CHECK_TIMEOUT_MS,
-                )
-            }),
-        ])
+        const detail = await withDeadline(run(), CHECK_TIMEOUT_MS)
         return { name, ok: true, detail, latencyMs: Date.now() - started }
     } catch (error) {
         return {
@@ -41,8 +49,6 @@ async function timed(
             detail: error instanceof Error ? error.name : 'error',
             latencyMs: Date.now() - started,
         }
-    } finally {
-        clearTimeout(timer)
     }
 }
 
@@ -84,9 +90,10 @@ export async function buildSystem(
             return null
         }),
         // Optional detail: a database outage must still return the checks.
-        db.globalFeatureToggle
-            .findMany({ select: { enabled: true } })
-            .catch(() => [] as Array<{ enabled: boolean }>),
+        withDeadline(
+            db.globalFeatureToggle.findMany({ select: { enabled: true } }),
+            CHECK_TIMEOUT_MS,
+        ).catch(() => [] as Array<{ enabled: boolean }>),
     ])
     if (redis.ok) {
         try {

@@ -13,6 +13,7 @@ import {
     resetAdminRoleCacheForTests,
     resolveAdminRole,
     resolveAdminRoleWithin,
+    adminRoleCacheSizeForTests,
 } from '../../../src/middleware/requireAdmin'
 
 const MAINTAINER_ROLE = '600000000000000001'
@@ -162,6 +163,17 @@ describe('resolveAdminRole', () => {
         members[flaky] = { roles: [SUPPORT_ROLE] }
         expect(await resolveAdminRole(flaky, t0 + 10_000)).toBeNull()
         expect(await resolveAdminRole(flaky, t0 + 31_000)).toBe('support')
+    })
+})
+
+describe('member cache cap', () => {
+    it('stays bounded and still serves recent entries', async () => {
+        const idOf = (n: number) => String(300000000000000000 + n)
+        for (let n = 0; n < 1_100; n += 1) await resolveAdminRole(idOf(n))
+        expect(adminRoleCacheSizeForTests()).toBeLessThanOrEqual(1_000)
+        const calls = fetchMock.mock.calls.length
+        await resolveAdminRole(idOf(1_099)) // newest: still cached
+        expect(fetchMock.mock.calls.length).toBe(calls)
     })
 })
 

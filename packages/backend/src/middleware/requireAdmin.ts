@@ -82,6 +82,10 @@ const memberCache = new Map<string, Cached<string[]>>()
 let rolesCache: Cached<Map<string, string>> | null = null
 const inflightRoles = new Map<string, Promise<AdminRole | null>>()
 
+export function adminRoleCacheSizeForTests(): number {
+    return memberCache.size
+}
+
 export function resetAdminRoleCacheForTests(): void {
     memberCache.clear()
     rolesCache = null
@@ -181,8 +185,11 @@ export async function resolveAdminRole(
     // Concurrent cold requests for one user share a single lookup.
     const pending = inflightRoles.get(userId)
     if (pending) return pending
-    const run = lookupRole(userId, now).finally(() =>
-        inflightRoles.delete(userId),
+    const run: Promise<AdminRole | null> = lookupRole(userId, now).finally(
+        () => {
+            // A reset may have replaced the entry meanwhile.
+            if (inflightRoles.get(userId) === run) inflightRoles.delete(userId)
+        },
     )
     inflightRoles.set(userId, run)
     return run

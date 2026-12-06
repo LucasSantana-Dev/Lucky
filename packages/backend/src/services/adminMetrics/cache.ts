@@ -28,12 +28,14 @@ export async function cached<T>(
     if (hit && hit.until > now) return hit.value as T
     const pending = inflight.get(key)
     if (pending) return pending as Promise<T>
-    const run = load()
+    const run: Promise<T> = load()
         .then((value) => {
             store(key, value, now)
             return value
         })
-        .finally(() => inflight.delete(key))
+        .finally(() => {
+            if (inflight.get(key) === run) inflight.delete(key)
+        })
     inflight.set(key, run)
     return run
 }

@@ -121,8 +121,8 @@ wins. A "Contributor" role gives no access.
 | Role | Source | Access |
 |---|---|---|
 | developer | `DEVELOPER_USER_IDS` | everything, including writes |
-| maintainer | role in `ADMIN_MAINTAINER_ROLES` (default `Maintainer`) | read-only: overview, operations, guilds and detail, commands, acquisition, system, support reports, global toggles (GET) |
-| support | role in `ADMIN_SUPPORT_ROLES` (default `Support`) | read-only: overview, operations, guilds and detail, support reports |
+| maintainer | role in `ADMIN_MAINTAINER_ROLES` (default `Maintainer`) | read-only: `/overview`, `/operations`, `/servers`, `/servers/:guildId`, `/commands`, `/acquisition`, `/system`, support reports, global toggles (GET) |
+| support | role in `ADMIN_SUPPORT_ROLES` (default `Support`) | read-only: `/overview`, `/operations`, `/servers`, `/servers/:guildId`, support reports |
 
 - Each env entry is a role id or a role name (case-insensitive exact match,
   comma separated). Names are resolved from `GET /guilds/:id/roles` (cached 10
