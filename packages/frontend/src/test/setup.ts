@@ -2,6 +2,7 @@ import '@testing-library/jest-dom'
 import '@/lib/i18n'
 
 globalThis.ResizeObserver = class ResizeObserver {
+    constructor(readonly callback: ResizeObserverCallback) {}
     observe() {}
     unobserve() {}
     disconnect() {}
