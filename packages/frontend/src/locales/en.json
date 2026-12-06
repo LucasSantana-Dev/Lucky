@@ -504,7 +504,9 @@
             "acquisition": "Acquisition",
             "support": "Support",
             "flags": "Flags",
-            "system": "System"
+            "system": "System",
+            "backToDashboard": "Back to dashboard",
+            "badge": "Admin"
         },
         "toolbar": {
             "label": "Filters",
@@ -544,7 +546,13 @@
             "pagination": "Pages",
             "previous": "Previous page",
             "next": "Next page",
-            "page": "Page {{page}} of {{pages}}"
+            "page": "Page {{page}} of {{pages}}",
+            "columns": "Columns",
+            "columnsHint": "Pick what to show. Columns that do not fit hide on their own. The CSV keeps all of them.",
+            "columnsReset": "Back to the default",
+            "sortBy": "Sort by",
+            "ascending": "Ascending order",
+            "descending": "Descending order"
         },
         "overview": {
             "title": "Overview",

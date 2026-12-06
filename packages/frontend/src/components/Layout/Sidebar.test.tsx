@@ -214,25 +214,69 @@ describe('Sidebar', () => {
         ).toHaveAttribute('href', '/admin/support')
     })
 
-    test('highlights only the support link on /admin/support', () => {
-        vi.mocked(useAuthStore).mockReturnValue({
+    function mockAdmin(state: Record<string, unknown>) {
+        const auth = {
             user: mockUser,
             isAuthenticated: true,
             isLoading: false,
-            isDeveloper: true,
+            isDeveloper: false,
             login: vi.fn(),
             logout: mockLogout,
             checkAuth: vi.fn(),
             checkDeveloperStatus: vi.fn(),
-        })
+            ...state,
+        }
+        vi.mocked(useAuthStore).mockImplementation(((selector?: unknown) =>
+            typeof selector === 'function'
+                ? selector(auth)
+                : auth) as unknown as typeof useAuthStore)
+    }
+
+    test('under /admin the admin sidebar replaces the main one', async () => {
+        mockAdmin({ adminRole: 'support' })
         renderSidebar('/admin/support')
 
+        const nav = await screen.findByRole('navigation', {
+            name: 'Admin sections',
+        })
+        expect(nav).toBeInTheDocument()
         expect(
-            screen.getByRole('link', { name: 'Support Reports' }),
-        ).toHaveAttribute('data-active', 'true')
+            screen.queryByRole('navigation', { name: 'Main navigation' }),
+        ).not.toBeInTheDocument()
         expect(
-            screen.getByRole('link', { name: 'Admin Panel' }),
-        ).toHaveAttribute('data-active', 'false')
+            screen.getByRole('link', { name: 'Back to dashboard' }),
+        ).toHaveAttribute('href', '/')
+        // Support only sees its four pages, and the current one is active.
+        expect(
+            Array.from(nav.querySelectorAll('a')).map((a) => a.textContent),
+        ).toEqual(['Overview', 'Live', 'Servers', 'Support'])
+        expect(screen.getByRole('link', { name: 'Support' })).toHaveAttribute(
+            'aria-current',
+            'page',
+        )
+    })
+
+    test('outside /admin an admin keeps the main sidebar', () => {
+        mockAdmin({ adminRole: 'developer' })
+        renderSidebar('/admin-notes')
+
+        expect(
+            screen.getByRole('navigation', { name: 'Main navigation' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.queryByRole('navigation', { name: 'Admin sections' }),
+        ).not.toBeInTheDocument()
+    })
+
+    test('someone without an admin role keeps the main sidebar on /admin', () => {
+        renderSidebar('/admin/overview')
+
+        expect(
+            screen.getByRole('navigation', { name: 'Main navigation' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.queryByRole('navigation', { name: 'Admin sections' }),
+        ).not.toBeInTheDocument()
     })
 
     test('highlights active link based on current route', () => {

@@ -44,6 +44,11 @@ export interface NavSection {
 
 export const ADMIN_PATHS = ['/admin', '/admin/support']
 
+/** /admin and every page below it: the admin area with its own sidebar. */
+export function isAdminPath(pathname: string): boolean {
+    return pathname === '/admin' || pathname.startsWith('/admin/')
+}
+
 export const navSections: NavSection[] = [
     {
         titleKey: 'sidebar.sections.listen',

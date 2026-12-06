@@ -266,6 +266,7 @@ function DetailContent({ data }: Readonly<{ data: AdminServerDetail }>) {
                     defaultSort={{ id: 'count', dir: 'desc' }}
                     emptyText={t('admin.detail.noCommands')}
                     csvFilename={`lucky-server-${s.guildId}-commands.csv`}
+                    tableId='admin-server-commands'
                 />
             </AdminPanel>
 

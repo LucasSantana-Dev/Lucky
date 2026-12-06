@@ -38,9 +38,9 @@ export function AdminPageHeader({
 }
 
 /**
- * Period and scope selectors, last update time and a refresh button. The
- * choice lives in the URL (useAdminFilters), so it follows the reader
- * between admin pages.
+ * Period and scope selectors, last update time and a refresh button, in one
+ * compact row. The choice lives in the URL (useAdminFilters), so it follows
+ * the reader between admin pages.
  */
 export function AdminToolbar({
     updatedAt,
@@ -66,7 +66,9 @@ export function AdminToolbar({
                     ? t('admin.toolbar.label')
                     : t('admin.toolbar.updateLabel')
             }
-            className='flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-lucky-border py-2'
+            // One row that sticks to the top of the scrolling content (from lg
+            // up, where <main> scrolls), edge to edge of the content area.
+            className='sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-lucky-border bg-lucky-bg-primary/95 px-4 py-1.5 backdrop-blur-sm md:-mx-6 md:px-6 lg:flex-nowrap'
         >
             {filters && (
                 <>

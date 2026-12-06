@@ -12,6 +12,7 @@ import DataTable, {
     type DataTableColumn,
     type DataTableState,
 } from '@/components/Admin/DataTable'
+import CompactCount from '@/components/Admin/CompactCount'
 import { HealthBadge } from '@/components/Admin/health'
 import { HEALTH_STYLE } from '@/components/Admin/healthStyle'
 import { CopyId, GuildIcon } from '@/components/Admin/GuildIdentity'
@@ -196,19 +197,22 @@ function useServerColumns(): DataTableColumn<AdminServerRow>[] {
         () => [
             {
                 id: 'name',
+                priority: 1,
+                width: 210,
                 header: h('server'),
                 hint: 'server',
                 accessor: (r) => r.name,
                 csv: (r) => r.name,
                 cell: (r) => (
-                    <div className='flex min-w-[220px] items-center gap-2'>
+                    <div className='flex min-w-[180px] items-center gap-2'>
                         <GuildIcon name={r.name} iconUrl={r.iconUrl} />
                         <div className='min-w-0'>
                             <Link
                                 to={link(`/admin/servers/${r.guildId}`)}
                                 state={{ from: search }}
                                 onClick={(e) => e.stopPropagation()}
-                                className='lucky-focus-visible block max-w-[240px] truncate font-medium text-lucky-text-primary hover:text-lucky-brand-text'
+                                title={r.name}
+                                className='lucky-focus-visible block max-w-[220px] truncate font-medium text-lucky-text-primary hover:text-lucky-brand-text'
                             >
                                 {r.name}
                             </Link>
@@ -225,6 +229,8 @@ function useServerColumns(): DataTableColumn<AdminServerRow>[] {
             },
             {
                 id: 'health',
+                priority: 1,
+                width: 132,
                 header: h('health'),
                 hint: 'health',
                 accessor: (r) => ADMIN_HEALTH_STATES.indexOf(r.health),
@@ -233,30 +239,38 @@ function useServerColumns(): DataTableColumn<AdminServerRow>[] {
             },
             {
                 id: 'plays',
+                priority: 1,
+                width: 116,
                 header: h('plays'),
                 hint: 'plays',
                 align: 'right',
                 accessor: (r) => r.plays,
-                cell: (r) => f.number(r.plays),
+                cell: (r) => <CompactCount value={r.plays} />,
             },
             {
                 id: 'requestedPlays',
+                priority: 3,
+                width: 116,
                 header: h('requestedPlays'),
                 hint: 'requestedPlays',
                 align: 'right',
                 accessor: (r) => r.requestedPlays,
-                cell: (r) => f.number(r.requestedPlays),
+                cell: (r) => <CompactCount value={r.requestedPlays} />,
             },
             {
                 id: 'requesters',
+                priority: 2,
+                width: 116,
                 header: h('requesters'),
                 hint: 'requesters',
                 align: 'right',
                 accessor: (r) => r.requesters,
-                cell: (r) => f.number(r.requesters),
+                cell: (r) => <CompactCount value={r.requesters} />,
             },
             {
                 id: 'lastPlay',
+                priority: 1,
+                width: 132,
                 header: h('lastPlay'),
                 hint: 'lastPlay',
                 accessor: (r) => r.lastPlayAt,
@@ -276,6 +290,8 @@ function useServerColumns(): DataTableColumn<AdminServerRow>[] {
             },
             {
                 id: 'skipRate',
+                priority: 3,
+                width: 116,
                 header: h('skipRate'),
                 hint: 'skipRate',
                 align: 'right',
@@ -284,6 +300,8 @@ function useServerColumns(): DataTableColumn<AdminServerRow>[] {
             },
             {
                 id: 'autoplayShare',
+                priority: 4,
+                width: 120,
                 header: h('autoplayShare'),
                 hint: 'autoplayShare',
                 align: 'right',
@@ -292,14 +310,18 @@ function useServerColumns(): DataTableColumn<AdminServerRow>[] {
             },
             {
                 id: 'commands',
+                priority: 3,
+                width: 128,
                 header: h('commands'),
                 hint: 'commands',
                 align: 'right',
                 accessor: (r) => r.commands,
-                cell: (r) => f.number(r.commands),
+                cell: (r) => <CompactCount value={r.commands} />,
             },
             {
                 id: 'commandErrors',
+                priority: 2,
+                width: 104,
                 header: h('commandErrors'),
                 hint: 'commandErrors',
                 align: 'right',
@@ -316,15 +338,23 @@ function useServerColumns(): DataTableColumn<AdminServerRow>[] {
             },
             {
                 id: 'members',
+                priority: 2,
+                width: 120,
                 header: h('members'),
                 hint: 'members',
                 align: 'right',
                 accessor: (r) => r.memberCount,
                 cell: (r) =>
-                    r.memberCount === null ? '' : f.number(r.memberCount),
+                    r.memberCount === null ? (
+                        ''
+                    ) : (
+                        <CompactCount value={r.memberCount} />
+                    ),
             },
             {
                 id: 'joinedAt',
+                priority: 4,
+                width: 148,
                 header: h('joinedAt'),
                 hint: 'joinedAt',
                 accessor: (r) => r.joinedAt,
@@ -332,11 +362,20 @@ function useServerColumns(): DataTableColumn<AdminServerRow>[] {
             },
             {
                 id: 'joinSource',
+                priority: 3,
+                width: 120,
                 header: h('joinSource'),
                 hint: 'joinSource',
                 accessor: (r) => r.joinSource,
                 cell: (r) =>
-                    r.joinSource ?? (
+                    r.joinSource ? (
+                        <span
+                            className='block max-w-[9rem] truncate'
+                            title={r.joinSource}
+                        >
+                            {r.joinSource}
+                        </span>
+                    ) : (
                         <span className='text-lucky-text-tertiary'>
                             {t('admin.servers.unknownSource')}
                         </span>
@@ -394,6 +433,7 @@ export default function AdminServersPage() {
                         }
                         emptyText={t('admin.servers.empty')}
                         csvFilename={`lucky-servers-${data.period}.csv`}
+                        tableId='admin-servers'
                         state={table.state}
                         onStateChange={table.onStateChange}
                     />

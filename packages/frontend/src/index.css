@@ -241,22 +241,61 @@
   }
 }
 
-@utility scrollbar-thin {
-  scrollbar-width: thin;
-  scrollbar-color: var(--lucky-border) transparent;
-
-  &::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+/* Thin scrollbars in the dark theme, app wide: a muted thumb on a clear
+   track. Firefox and Chrome 121+ read scrollbar-width/scrollbar-color;
+   Safari and older Chrome read the ::-webkit-scrollbar rules. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--lucky-border-strong) transparent;
   }
 
-  &::-webkit-scrollbar-track {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-color: var(--lucky-border-strong);
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--lucky-text-subtle);
+  }
+}
+
+/* The same look on one container that opts in, lighter on hover. */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lucky-border-strong) transparent;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
     background: transparent;
   }
 
   &::-webkit-scrollbar-thumb {
-    background-color: var(--lucky-border);
-    border-radius: 3px;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-color: var(--lucky-border-strong);
+    background-clip: padding-box;
+  }
+
+  &:hover {
+    scrollbar-color: var(--lucky-text-subtle) transparent;
   }
 }
 
