@@ -155,14 +155,14 @@ Key definitions: `packages/shared/src/services/music/types.ts`,
 
 ## Observability
 
-| Signal          | Source                                                                      | Where to read                                                                                                               |
-| --------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Errors and logs | Sentry SDK, shared init in `packages/shared/src/utils/monitoring/sentry.ts` | Sentry issues and logs (`message:"*...*"` queries).                                                                         |
-| Metrics         | bot `:9091/metrics`, backend `:3000/metrics`, render                        | Prometheus (`observability/prometheus/prometheus.yml`, 30 s). A homelab Prometheus also scrapes through `lucky-monitoring`. |
-| Alerts          | `observability/prometheus/rules/` (validated by the `promtool` job in `ci.yml`)             | Alertmanager: email; Watchdog to an off-box dead man's switch.                                                              |
-| Container logs  | Alloy (allowlist: bot, backend, render)                                     | Loki, 30 days.                                                                                                              |
-| Dashboards      | `observability/grafana/dashboards/`                                         | inicio, erros, logs, negocio, produto, sistema.                                                                             |
-| Uptime          | `packages/shared/src/utils/monitoring/heartbeat.ts`                         | healthchecks.io; the bot pings only while ready.                                                                            |
+| Signal          | Source                                                                          | Where to read                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Errors and logs | Sentry SDK, shared init in `packages/shared/src/utils/monitoring/sentry.ts`     | Sentry issues and logs (`message:"*...*"` queries).                                                                         |
+| Metrics         | bot `:9091/metrics`, backend `:3000/metrics`, render                            | Prometheus (`observability/prometheus/prometheus.yml`, 30 s). A homelab Prometheus also scrapes through `lucky-monitoring`. |
+| Alerts          | `observability/prometheus/rules/` (validated by the `promtool` job in `ci.yml`) | Alertmanager: email; Watchdog to an off-box dead man's switch.                                                              |
+| Container logs  | Alloy (allowlist: bot, backend, render)                                         | Loki, 30 days.                                                                                                              |
+| Dashboards      | `observability/grafana/dashboards/`                                             | inicio, erros, logs, negocio, produto, sistema.                                                                             |
+| Uptime          | `packages/shared/src/utils/monitoring/heartbeat.ts`                             | healthchecks.io; the bot pings only while ready.                                                                            |
 
 Bot metrics used by the deploy: `lucky_bot_active_listener_sessions`,
 `lucky_bot_restart_drain_supported`, `lucky_bot_handover_supported`,
