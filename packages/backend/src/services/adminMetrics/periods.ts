@@ -11,8 +11,8 @@ const DAY_MS = 24 * HOUR_MS
 const PERIOD_MS: Record<AdminPeriod, number> = {
     '24h': DAY_MS,
     '7d': 7 * DAY_MS,
+    '14d': 14 * DAY_MS,
     '30d': 30 * DAY_MS,
-    '90d': 90 * DAY_MS,
 }
 
 export type TimeWindow = {
@@ -20,6 +20,20 @@ export type TimeWindow = {
     to: Date
     previousFrom: Date
     previousTo: Date
+}
+
+// track_history is trimmed to 30 days (docs/DATA_RETENTION.md).
+export const TRACK_HISTORY_RETENTION_MS = 30 * DAY_MS
+
+/** True when the previous window reaches back past track_history's retention. */
+export function previousBeyondPlayRetention(
+    window: TimeWindow,
+    now: Date,
+): boolean {
+    return (
+        now.getTime() - window.previousFrom.getTime() >
+        TRACK_HISTORY_RETENTION_MS
+    )
 }
 
 /** Rolling window ending now, plus the same-length window right before it. */

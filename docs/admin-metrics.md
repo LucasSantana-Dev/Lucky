@@ -9,7 +9,7 @@ an active server, which guilds are excluded, how joins are counted) come from
 
 ## Query and caching
 
-- `period`: `24h | 7d | 30d | 90d` (default `7d`). `scope`: `external | all`
+- `period`: `24h | 7d | 14d | 30d` (default `7d`). `scope`: `external | all`
   (default `external`). Anything else is a 400.
 - The window is rolling: `[now - period, now)`. `previous` is the same-length
   window right before it.
@@ -18,8 +18,11 @@ an active server, which guilds are excluded, how joins are counted) come from
 - Each (endpoint, period, scope[, guild]) result is cached in memory for 60 s.
   Responses carry `Cache-Control: no-store`.
 - Retention: `track_history` keeps 30 days (see `docs/DATA_RETENTION.md`), so
-  play metrics for `90d` cover at most 30 days, and "ever played" means "in the
-  last 30 days". `command_events` and `activation_events` keep 180 days.
+  periods stop at 30d and "ever played" means "in the last 30 days". For the
+  `30d` period the previous window is entirely older than the data, so
+  `previous` is `null` for every play-based KPI (plays, requestedPlays,
+  requesters, playingServers, activeServers, skipRate, autoplayShare). Command
+  and join/leave KPIs keep a number. `command_events` and `activation_events` keep 180 days.
 
 ## Scope
 

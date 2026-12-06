@@ -159,12 +159,12 @@ describe('access matrix', () => {
 describe('metric endpoints', () => {
     it('passes period and scope and disables caching', async () => {
         const res = await get(
-            '/api/admin/overview?period=30d&scope=all',
+            '/api/admin/overview?period=14d&scope=all',
             USERS.developer,
         )
         expect(res.status).toBe(200)
         expect(res.headers['cache-control']).toBe('no-store')
-        expect(metrics.overview).toHaveBeenCalledWith('30d', 'all')
+        expect(metrics.overview).toHaveBeenCalledWith('14d', 'all')
     })
 
     it('defaults to 7d and external', async () => {
@@ -173,7 +173,7 @@ describe('metric endpoints', () => {
     })
 
     it.each([
-        '/api/admin/overview?period=1y',
+        '/api/admin/overview?period=90d',
         '/api/admin/servers?scope=nope',
         '/api/admin/commands?period=',
         '/api/admin/acquisition?period=7d&scope=x',

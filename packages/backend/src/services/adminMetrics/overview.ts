@@ -14,6 +14,7 @@ import {
     countByBucket,
     fillSeries,
     mergeSeriesValues,
+    previousBeyondPlayRetention,
     resolveWindow,
     windowHeader,
     type SeriesValues,
@@ -30,7 +31,7 @@ import {
 } from './playQueries'
 import { inScope, resolveScope } from './scope'
 
-const metric = (value: number, previous: number): AdminMetric => ({
+const metric = (value: number, previous: number | null): AdminMetric => ({
     value,
     previous,
 })
@@ -142,21 +143,30 @@ export async function buildOverview(
         recent.map((l) => l.guildId),
     )
 
+    // track_history is trimmed to 30 days: an older previous window is
+    // empty by retention, not by silence, so it reads as null.
+    const noPlayHistory = previousBeyondPlayRetention(w, now)
+    const playPrev = (value: number): number | null =>
+        noPlayHistory ? null : value
+
     return {
         ...windowHeader(period, scope, w, now),
         kpis: {
             totalServers: scoped.filter((g) => g.leftAt === null).length,
-            activeServers: metric(active, prevActive),
+            activeServers: metric(active, playPrev(prevActive)),
             playingServers: metric(
                 plays.playingServers,
-                prevPlays.playingServers,
+                playPrev(prevPlays.playingServers),
             ),
-            plays: metric(plays.plays, prevPlays.plays),
+            plays: metric(plays.plays, playPrev(prevPlays.plays)),
             requestedPlays: metric(
                 plays.requestedPlays,
-                prevPlays.requestedPlays,
+                playPrev(prevPlays.requestedPlays),
             ),
-            requesters: metric(plays.requesters, prevPlays.requesters),
+            requesters: metric(
+                plays.requesters,
+                playPrev(prevPlays.requesters),
+            ),
             newServers: metric(joinsNow.length, joinsPrev.length),
             leftServers: metric(leavesNow.length, leavesPrev.length),
             commands: metric(cmds.commands, prevCmds.commands),
@@ -165,10 +175,10 @@ export async function buildOverview(
                 ratio(prevCmds.errors, prevCmds.commands),
             ),
             commandP95Ms: metric(cmds.p95Ms, prevCmds.p95Ms),
-            skipRate: metric(skipRate(plays), skipRate(prevPlays)),
+            skipRate: metric(skipRate(plays), playPrev(skipRate(prevPlays))),
             autoplayShare: metric(
                 autoplayShare(plays),
-                autoplayShare(prevPlays),
+                playPrev(autoplayShare(prevPlays)),
             ),
         },
         series,

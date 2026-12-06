@@ -220,6 +220,33 @@ describe('buildOverview', () => {
         ])
     })
 
+    it('30d has no previous for play metrics but keeps command and join ones', async () => {
+        const { db } = fakeDb(routes)
+        const overview = await buildOverview(db, '30d', 'external', NOW)
+        const k = overview.kpis
+        for (const m of [
+            k.plays,
+            k.requestedPlays,
+            k.requesters,
+            k.activeServers,
+            k.playingServers,
+            k.skipRate,
+            k.autoplayShare,
+        ]) {
+            expect(m.previous).toBeNull()
+        }
+        for (const m of [
+            k.commands,
+            k.commandErrorRate,
+            k.commandP95Ms,
+            k.newServers,
+            k.leftServers,
+        ]) {
+            expect(m.previous).not.toBeNull()
+        }
+        expect(overview.series).toHaveLength(31)
+    })
+
     it('scope all keeps the internal guilds and null-guild rows', async () => {
         const { db, calls } = fakeDb(routes)
         const overview = await buildOverview(db, '24h', 'all', NOW)

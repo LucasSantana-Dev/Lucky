@@ -5,6 +5,7 @@ import {
     bucketUnit,
     countByBucket,
     fillSeries,
+    previousBeyondPlayRetention,
     floorToBucket,
     resolveWindow,
 } from '../../../../src/services/adminMetrics/periods'
@@ -94,16 +95,24 @@ describe('windows', () => {
     it.each([
         ['24h', 1],
         ['7d', 7],
+        ['14d', 14],
         ['30d', 30],
-        ['90d', 90],
     ] as const)('%s spans %s days', (period, days) => {
         const w = resolveWindow(period, NOW)
         expect(w.to.getTime() - w.from.getTime()).toBe(days * DAY)
     })
+    it('previous play window is beyond retention only for 30d', () => {
+        const beyond = (p: '24h' | '7d' | '14d' | '30d') =>
+            previousBeyondPlayRetention(resolveWindow(p, NOW), NOW)
+        expect(beyond('24h')).toBe(false)
+        expect(beyond('7d')).toBe(false)
+        expect(beyond('14d')).toBe(false)
+        expect(beyond('30d')).toBe(true)
+    })
     it('buckets by hour for 24h and by day otherwise', () => {
         expect(bucketUnit('24h')).toBe('hour')
         expect(bucketUnit('7d')).toBe('day')
-        expect(bucketUnit('90d')).toBe('day')
+        expect(bucketUnit('30d')).toBe('day')
     })
 })
 
@@ -289,7 +298,9 @@ describe('query schema', () => {
             period: '7d',
             scope: 'external',
         })
-        expect(adminQuerySchema.safeParse({ period: '1y' }).success).toBe(false)
+        expect(adminQuerySchema.safeParse({ period: '90d' }).success).toBe(
+            false,
+        )
         expect(adminQuerySchema.safeParse({ scope: 'x' }).success).toBe(false)
     })
 })
