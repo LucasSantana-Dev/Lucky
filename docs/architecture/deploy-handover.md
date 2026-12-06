@@ -323,7 +323,7 @@ sequenceDiagram
     Old->>R: publish guildId (3 attempts, 500 ms apart)
     R-->>N: guildId
     N->>N: own the guild, prewarm, wait for extractors (max 8 s), restore that snapshot
-    N->>DC: rejoin voice and play; answer interactions for received guilds only
+    N->>DC: rejoin voice and play, answer interactions for received guilds only
     loop every 3 s, max BOT_GUILD_HANDOVER_WAIT_SECONDS (480 s)
         D->>Old: read lucky_bot_guild_handover_pending
     end
