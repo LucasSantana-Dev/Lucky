@@ -49,7 +49,6 @@ Development:
 
 - [Testing](guides/testing.md): strategy and how to run the suites
 - [Docker](guides/docker.md): compose files and local runs
-- [Staging](guides/staging.md): checking a branch on the homelab mirror
 - [Database migrations](guides/database-migrations.md): Prisma on the homelab database
 - [Logging](guides/logging.md): shared log helpers and the Sentry footgun
 - [Dependencies](guides/dependencies.md): what is used where and how to keep it healthy
@@ -103,7 +102,7 @@ commits cite it.
 | Was | Now |
 | --- | --- |
 | `docs/ARCHITECTURE.md` | [architecture/overview.md](architecture/overview.md) |
-| `docs/TESTING.md`, `DOCKER.md`, `STAGING.md`, `logging.md` | [guides/](#guides) |
+| `docs/TESTING.md`, `DOCKER.md`, `logging.md` | [guides/](#guides) |
 | `docs/PRISMA_MIGRATION_GUIDE.md` | [guides/database-migrations.md](guides/database-migrations.md) |
 | `docs/DEPENDENCIES.md`, `review-tools.md` | [guides/dependencies.md](guides/dependencies.md), [guides/code-review-tools.md](guides/code-review-tools.md) |
 | `docs/*_SETUP.md`, `INFISICAL.md` | [guides/](#guides) |
