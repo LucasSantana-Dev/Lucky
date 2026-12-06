@@ -52,6 +52,11 @@ import {
     handleIdeaVoteButton,
     IDEA_VOTE_BUTTON_PREFIX,
 } from '../services/ideaVote/ideaVote'
+import {
+    ensureIdeaPanel,
+    handleIdeaFormButton,
+    IDEA_FORM_BUTTON_ID,
+} from '../services/ideaVote/ideaForm'
 import { findOnboardingChannel } from './onboardingChannel'
 import { setupPendingPlayOnVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
 import { handlePortraitShareButton } from '../functions/music/portraitShareButton'
@@ -162,6 +167,8 @@ function runReadyTasks(client: Client): void {
     })
     // "Ask for help" panel pinned in the support server's help channel.
     void ensureHelpPanel(client)
+    // "Suggest an idea" post pinned at the top of the ideas forum.
+    void ensureIdeaPanel(client)
     // Tells feedback authors who opted in that their report's fix shipped,
     // once per report, on the first boot of the release carrying it.
     notifyFixedFeedbackAuthors(client).catch((error) => {
@@ -597,6 +604,7 @@ function buttonFamily(id: string): string | null {
         return 'reminder_stop_button'
     }
     if (id === HELP_REQUEST_BUTTON_ID) return 'help_request_button'
+    if (id === IDEA_FORM_BUTTON_ID) return 'idea_form_button'
     if (id === SESSION_RESUME_BUTTON_ID) return 'session_resume_button'
     if (id === RECAP_OFF_BUTTON_ID) return 'recap_off_button'
     if (id === RECAP_MIX_BUTTON_ID) return 'recap_mix_button'
@@ -728,6 +736,11 @@ async function routeButtonInteraction(
     // "Stop this reminder" button on a recurring reminder (#2619).
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         await handleReminderStopButton(interaction)
+        return
+    }
+    // "Suggest an idea" on the ideas forum panel and on the weekly recap.
+    if (id === IDEA_FORM_BUTTON_ID) {
+        await handleIdeaFormButton(interaction)
         return
     }
     // "Ask for help" on the panel pinned in the support server's help channel.

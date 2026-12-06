@@ -784,6 +784,40 @@
         "alreadyVoted": "You already voted for **{{idea}}**. Votes so far: {{count}}. [Talk about it in the community]({{url}})",
         "gone": "That idea isn't open anymore. See what's new in the [community]({{url}}).",
         "failed": "Couldn't count your vote right now. Try again in a moment.",
-        "counter": "Votes from servers using Lucky: {{count}}"
+        "counter": "Votes from servers using Lucky: {{count}}",
+        "form": {
+            "button": "Suggest an idea",
+            "panel": {
+                "postTitle": "✏️ Suggest an idea here",
+                "title": "Have an idea for Lucky?",
+                "howItWorks": "Press **Suggest an idea** and fill in a short form: the idea in a few words, where it fits and what it would make better.",
+                "credit": "Lucky posts it here as its own post, organised and with your name on it.",
+                "votes": "Every idea gets votes from the servers that use Lucky in the weekly recap. Your vote counts first."
+            },
+            "modal": {
+                "title": "Suggest an idea",
+                "titleLabel": "Your idea in a few words",
+                "titleHint": "Example: Sleep timer that stops the music",
+                "tagLabel": "Where does it fit?",
+                "problemLabel": "What would it make better?",
+                "problemHint": "The problem today or what you miss",
+                "howLabel": "How would it work? (optional)",
+                "howHint": "A command, a button, an example of using it"
+            },
+            "post": {
+                "mention": "💡 New idea from {{user}}",
+                "author": "Idea by {{name}}",
+                "problem": "🎯 What it makes better",
+                "how": "⚙️ How it would work",
+                "by": "Suggested by {{user}}",
+                "tag": "🏷️ {{tag}}",
+                "footer": "@{{username}} · sent with the Lucky form",
+                "footerFrom": "@{{username}} · sent from {{server}} with the Lucky form"
+            },
+            "posted": "Your idea is up: {{url}}. Your vote is already counted, and other servers can vote on it in the weekly recap.",
+            "cooldown": "You just sent an idea. You can send another in {{minutes}} min.",
+            "unavailable": "Ideas are closed right now. Try again later.",
+            "failed": "Couldn't post your idea right now. Try again in a moment."
+        }
     }
 }

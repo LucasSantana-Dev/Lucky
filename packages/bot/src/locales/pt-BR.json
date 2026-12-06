@@ -783,6 +783,40 @@
         "alreadyVoted": "Você já votou em **{{idea}}**. Votos até agora: {{count}}. [Converse sobre ela na comunidade]({{url}})",
         "gone": "Essa ideia não está mais aberta. Veja as novidades na [comunidade]({{url}}).",
         "failed": "Não deu pra contar seu voto agora. Tente de novo daqui a pouco.",
-        "counter": "Votos de servidores que usam o Lucky: {{count}}"
+        "counter": "Votos de servidores que usam o Lucky: {{count}}",
+        "form": {
+            "button": "Sugerir ideia",
+            "panel": {
+                "postTitle": "✏️ Sugira uma ideia aqui",
+                "title": "Tem uma ideia para o Lucky?",
+                "howItWorks": "Clique em **Sugerir ideia** e preencha um formulário curto: a ideia em poucas palavras, onde ela se encaixa e o que ela melhoraria.",
+                "credit": "O Lucky publica aqui como um post próprio, organizado e com o seu nome.",
+                "votes": "Toda ideia recebe votos dos servidores que usam o Lucky no recap semanal. O seu voto já conta primeiro."
+            },
+            "modal": {
+                "title": "Sugerir ideia",
+                "titleLabel": "Sua ideia em poucas palavras",
+                "titleHint": "Exemplo: Timer para parar a música sozinho",
+                "tagLabel": "Onde ela se encaixa?",
+                "problemLabel": "O que ela melhoraria?",
+                "problemHint": "O problema de hoje ou o que faz falta",
+                "howLabel": "Como funcionaria? (opcional)",
+                "howHint": "Um comando, um botão, um exemplo de uso"
+            },
+            "post": {
+                "mention": "💡 Nova ideia de {{user}}",
+                "author": "Ideia de {{name}}",
+                "problem": "🎯 O que melhora",
+                "how": "⚙️ Como funcionaria",
+                "by": "Sugerida por {{user}}",
+                "tag": "🏷️ {{tag}}",
+                "footer": "@{{username}} · enviada pelo formulário do Lucky",
+                "footerFrom": "@{{username}} · enviada de {{server}} pelo formulário do Lucky"
+            },
+            "posted": "Sua ideia está no ar: {{url}}. Seu voto já foi contado, e outros servidores podem votar nela no recap semanal.",
+            "cooldown": "Você acabou de enviar uma ideia. Dá pra enviar outra em {{minutes}} min.",
+            "unavailable": "As ideias estão fechadas agora. Tente de novo mais tarde.",
+            "failed": "Não deu pra publicar sua ideia agora. Tente de novo daqui a pouco."
+        }
     }
 }
