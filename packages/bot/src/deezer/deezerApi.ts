@@ -65,11 +65,16 @@ function recall<K, T>(cache: Map<K, CacheEntry<T>>, key: K): T | undefined {
 }
 
 /** GET a Deezer path; null on any failure, timeout or quota answer. */
-async function deezerGet<T>(path: string): Promise<T | null> {
+async function deezerGet<T>(
+    path: string,
+    signal?: AbortSignal,
+): Promise<T | null> {
     if (isDeezerDisabled() || Date.now() < pausedUntil) return null
+    if (signal?.aborted) return null
     try {
+        const timeout = AbortSignal.timeout(TIMEOUT_MS)
         const response = await fetch(`${API_BASE}${path}`, {
-            signal: AbortSignal.timeout(TIMEOUT_MS),
+            signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
         })
         if (!response.ok) {
             warnLog({
@@ -95,6 +100,8 @@ async function deezerGet<T>(path: string): Promise<T | null> {
         }
         return body
     } catch (error) {
+        // The caller gave up (its own deadline): not a Deezer failure.
+        if (signal?.aborted) return null
         warnLog({
             message: 'Deezer API request failed',
             data: { path: path.split('?')[0] },
@@ -167,6 +174,38 @@ export async function getDeezerArtistRadio(
     // again. Failures (null above) are not kept.
     remember(radios, id, tracks, RADIO_CACHE_TTL_MS)
     return tracks.slice(0, wanted)
+}
+
+export interface DeezerTrackMatch {
+    title: string
+    artist: string
+}
+
+/**
+ * Deezer's track search, best match first: title and main artist only. Used
+ * where Spotify's search is the first choice and has no answer (429 block,
+ * timeout), so it must stay fast: the caller's signal cuts it short. Empty on
+ * any failure.
+ */
+export async function searchDeezerTracks(
+    query: string,
+    limit = 10,
+    signal?: AbortSignal,
+): Promise<DeezerTrackMatch[]> {
+    const q = query.trim()
+    const wanted = Math.min(Math.max(Math.trunc(limit) || 0, 0), 25)
+    if (!q || wanted === 0) return []
+    const body = await deezerGet<{
+        data?: { title?: string; artist?: { name?: string } }[]
+    }>(`/search/track?q=${encodeURIComponent(q)}&limit=${wanted}`, signal)
+    if (!body) return []
+    return (body.data ?? [])
+        .flatMap((t) =>
+            t.title && t.artist?.name
+                ? [{ title: t.title, artist: t.artist.name }]
+                : [],
+        )
+        .slice(0, wanted)
 }
 
 /** Test seam: forget caches and any quota pause. */
