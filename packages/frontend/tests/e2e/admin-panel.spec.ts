@@ -74,8 +74,12 @@ async function mockAdmin(page: Page, role: Role) {
                 ...adminOverview(NOW, period, scope),
                 servers: adminServers(NOW),
             })
-        if (detail)
-            return json(route, adminServerDetail(NOW, detail[1], period, scope))
+        if (detail) {
+            const body = adminServerDetail(NOW, detail[1], period, scope)
+            return body
+                ? json(route, body)
+                : route.fulfill({ status: 404, body: '{}' })
+        }
         if (path === '/commands')
             return json(route, adminCommands(NOW, period, scope))
         if (path === '/acquisition')
@@ -117,7 +121,10 @@ test.describe('Admin panel', () => {
         await expect(
             page.locator('[data-metric="activeServers"]'),
         ).toContainText('Tocaram música ou usaram algum comando no período')
-        await expect(page.getByTestId('live-strip')).toContainText('6')
+        // External only by default: 5 of the 6 sessions.
+        await expect(page.getByTestId('live-strip')).toContainText(
+            '5 sessões agora',
+        )
 
         // Every KPI explains itself on keyboard focus.
         await page

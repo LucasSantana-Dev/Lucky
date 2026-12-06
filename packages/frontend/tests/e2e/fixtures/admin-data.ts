@@ -303,9 +303,9 @@ export function adminServerDetail(
     period = '7d',
     scope = 'external',
 ) {
-    const server =
-        adminServers(now).find((s) => s.guildId === guildId) ??
-        adminServers(now)[0]
+    const server = adminServers(now).find((s) => s.guildId === guildId)
+    // An unknown id is a 404, as from the API, so error handling is testable.
+    if (!server) return null
     return {
         ...windowOf(now, period, scope),
         server,
