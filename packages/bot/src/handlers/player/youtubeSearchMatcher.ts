@@ -238,6 +238,12 @@ export function missingVersionMarkers(
 type MatchContext = {
     gateTitle: string
     gateTokens: string[]
+    // Words after the last ":" of a title in "Series: Song" form ("Atlas:
+    // Two" is uploaded as "Two"); empty when the title has no such part.
+    subtitleTokens: string[]
+    // Title with masked letters ("Bull***t") as a pattern that lets each
+    // run of "*" stand for letters; null when nothing is masked.
+    maskedTitleRe: RegExp | null
     // Latin-only gate title without spaces, folded (see isRespacedTitle);
     // empty when the title has letters of another script.
     gateCompact: string
@@ -256,6 +262,8 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
     return {
         gateTitle: coreTitle,
         gateTokens: words(coreTitle),
+        subtitleTokens: subtitleWords(coreTitle),
+        maskedTitleRe: maskedTitlePattern(coreTitle),
         gateCompact: hasNonLatinLetter(coreTitle)
             ? ''
             : foldWords(normalize(coreTitle)).join(''),
@@ -270,6 +278,31 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
         artists: creditedArtists(target.author),
         trackSec: parseDurationSec(target.duration),
     }
+}
+
+function subtitleWords(coreTitle: string): string[] {
+    const cut = coreTitle.lastIndexOf(':')
+    if (cut <= 0) return []
+    const before = words(coreTitle.slice(0, cut))
+    const after = words(coreTitle.slice(cut + 1))
+    return before.length && after.length ? after : []
+}
+
+// Spotify censors some titles ("Bull***t", and the stored title may carry
+// Discord's escape as "Bull\*\*\*t"), while the upload spells the word.
+function maskedTitlePattern(coreTitle: string): RegExp | null {
+    const unescaped = coreTitle.replaceAll('\\', '')
+    if (!unescaped.includes('*')) return null
+    const masked = unescaped
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}*]+/gu, ' ')
+        .trim()
+    const tokens = masked.split(' ').filter((t) => t.replaceAll('*', ''))
+    if (tokens.length === 0) return null
+    const pattern = tokens.map((t) => t.replace(/\*+/g, '\\p{L}+')).join(' ')
+    return new RegExp(`(?:^| )${pattern}(?: |$)`, 'u')
 }
 
 function durationDelta(
@@ -363,6 +396,39 @@ function isTranslatedTitleOnArtistChannel(
     return delta !== null && delta <= TRANSLATED_TITLE_MAX_DELTA_SEC
 }
 
+// Title gates beyond the plain token overlap, each for a title shape the
+// overlap cannot see (Wiggler and Palácio do Loló, 6/12):
+// - "Atlas: Two" uploaded as "Two": the part after ":" on the artist's
+//   channel or with the artist in the title.
+// - "&" (Tally Hall): no letters to compare, so only the artist's own
+//   upload this close in length passes.
+// - "Bull***t": the masked word spelled out.
+function passesAltTitleGate(
+    ctx: MatchContext,
+    candidate: YtSearchCandidate,
+    titleNorm: string,
+): boolean {
+    if (ctx.maskedTitleRe?.test(titleNorm)) return true
+    if (ctx.gateTokens.length === 0) {
+        const delta = durationDelta(ctx, candidate)
+        return (
+            isOwnArtistChannel(ctx, candidate.channel) &&
+            delta !== null &&
+            delta <= TRANSLATED_TITLE_MAX_DELTA_SEC
+        )
+    }
+    if (
+        ctx.subtitleTokens.length > 0 &&
+        tokenScore(ctx.subtitleTokens, titleNorm) >= TITLE_MATCH_THRESHOLD
+    ) {
+        return (
+            isOwnArtistChannel(ctx, candidate.channel) ||
+            ctx.artists.some((a) => hasPhrase(titleNorm, a))
+        )
+    }
+    return false
+}
+
 function rejectionReason(
     ctx: MatchContext,
     candidate: YtSearchCandidate,
@@ -374,7 +440,8 @@ function rejectionReason(
     if (
         tokenScore(ctx.gateTokens, titleNorm) < TITLE_MATCH_THRESHOLD &&
         !isRespacedTitle(ctx, titleNorm) &&
-        !isTranslatedTitleOnArtistChannel(ctx, candidate)
+        !isTranslatedTitleOnArtistChannel(ctx, candidate) &&
+        !passesAltTitleGate(ctx, candidate, titleNorm)
     ) {
         return 'title'
     }
