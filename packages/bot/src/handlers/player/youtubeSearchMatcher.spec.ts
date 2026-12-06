@@ -829,3 +829,178 @@ describe('pickYouTubeCandidate: artist upload of another length (Lucky and Wiggl
         expect(pick?.lengthRelaxed).toBeUndefined()
     })
 })
+
+describe('pickYouTubeCandidate: title shapes the word overlap misses (Wiggler, 6/12)', () => {
+    it('takes "Two" for "Atlas: Two" from the artist channel', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Atlas: Two',
+                author: 'Sleeping At Last',
+                sourceTitle: 'Atlas: Two',
+                duration: '04:20',
+            }),
+            [
+                candidate(
+                    'slowed',
+                    'two by sleeping at last (slowed + reverb)',
+                    'slowed n reverb',
+                    293,
+                ),
+                candidate('topic', 'Two', 'Sleeping At Last', 259),
+            ],
+        )
+        expect(pick?.id).toBe('topic')
+    })
+
+    it('takes the artist video titled "Artist - "Two" (Official Lyric Video)"', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Atlas: Two',
+                author: 'Sleeping At Last',
+                sourceTitle: 'Atlas: Two',
+                duration: '04:20',
+            }),
+            [
+                candidate(
+                    'lyric',
+                    'Sleeping At Last - "Two" (Official Lyric Video)',
+                    'Sleeping At Last',
+                    261,
+                ),
+            ],
+        )
+        expect(pick?.id).toBe('lyric')
+    })
+
+    it('keeps rejecting the subtitle alone on an unrelated channel', () => {
+        const { pick, rejected } = pickYouTubeCandidate(
+            target({
+                title: 'Atlas: Two',
+                author: 'Sleeping At Last',
+                sourceTitle: 'Atlas: Two',
+                duration: '04:20',
+            }),
+            [candidate('other', 'Two', 'Some Band', 260)],
+        )
+        expect(pick).toBeNull()
+        expect(rejected[0]?.reason).toBe('title')
+    })
+
+    it('takes the artist upload for a title with no letters ("&")', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: '&',
+                author: 'Tally Hall',
+                sourceTitle: '&',
+                duration: '03:14',
+            }),
+            [
+                candidate('out', 'Out in the Twilight', 'tallyhall', 172),
+                candidate('amp', '&', 'tallyhall', 195),
+            ],
+        )
+        expect(pick?.id).toBe('amp')
+    })
+
+    it('rejects a no-letter title off the artist channel or far in length', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: '&',
+                author: 'Tally Hall',
+                sourceTitle: '&',
+                duration: '03:14',
+            }),
+            [
+                candidate(
+                    'fan',
+                    '& - Tally Hall Lyric Video',
+                    'Clovis Pictures',
+                    194,
+                ),
+                candidate('album', 'Good & Evil', 'tallyhall', 2919),
+            ],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('matches a censored title to the spelled-out upload', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Bull\\*\\*\\*t',
+                author: 'Mindless Self Indulgence',
+                sourceTitle: 'Bull***t',
+                duration: '02:42',
+            }),
+            [
+                candidate(
+                    'shut',
+                    'Shut Me Up',
+                    'Mindless Self Indulgence',
+                    169,
+                ),
+                candidate('bs', 'Bullshit [Audio only]', 'Ashley Borden', 161),
+            ],
+        )
+        expect(pick?.id).toBe('bs')
+    })
+
+    it('does not let the mask match a different word length pattern', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Bull***t',
+                author: 'Mindless Self Indulgence',
+                sourceTitle: 'Bull***t',
+                duration: '02:42',
+            }),
+            [candidate('bull', 'Bull', 'Mindless Self Indulgence', 161)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('keeps one letter per mask character ("bullet" is not "Bull***t")', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Bull***t',
+                author: 'Mindless Self Indulgence',
+                sourceTitle: 'Bull***t',
+                duration: '02:42',
+            }),
+            [candidate('bullet', 'Bullet', 'Other Band', 161)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('ignores a mask that keeps too few letters ("S***")', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'S***',
+                author: 'Some Artist',
+                sourceTitle: 'S***',
+                duration: '03:00',
+            }),
+            [candidate('sun', 'Sunshine', 'Other Band', 180)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('rejects another song of the artist that contains the subtitle word', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Atlas: Two',
+                author: 'Sleeping At Last',
+                sourceTitle: 'Atlas: Two',
+                duration: '04:20',
+            }),
+            [
+                candidate('hearts', 'Two Hearts', 'Sleeping At Last', 258),
+                candidate(
+                    'cover',
+                    'Two (Sleeping At Last cover)',
+                    'Some Singer',
+                    260,
+                ),
+            ],
+        )
+        expect(pick).toBeNull()
+    })
+})

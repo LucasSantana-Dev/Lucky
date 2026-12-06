@@ -238,6 +238,12 @@ export function missingVersionMarkers(
 type MatchContext = {
     gateTitle: string
     gateTokens: string[]
+    // Words after the last ":" of a title in "Series: Song" form ("Atlas:
+    // Two" is uploaded as "Two"); empty when the title has no such part.
+    subtitleTokens: string[]
+    // Words of a title with masked letters ("Bull***t"), each "*" standing
+    // for one letter; null when nothing is masked.
+    maskedWords: string[] | null
     // Latin-only gate title without spaces, folded (see isRespacedTitle);
     // empty when the title has letters of another script.
     gateCompact: string
@@ -256,6 +262,8 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
     return {
         gateTitle: coreTitle,
         gateTokens: words(coreTitle),
+        subtitleTokens: subtitleWords(coreTitle),
+        maskedWords: maskedTitleWords(coreTitle),
         gateCompact: hasNonLatinLetter(coreTitle)
             ? ''
             : foldWords(normalize(coreTitle)).join(''),
@@ -270,6 +278,55 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
         artists: creditedArtists(target.author),
         trackSec: parseDurationSec(target.duration),
     }
+}
+
+function subtitleWords(coreTitle: string): string[] {
+    const cut = coreTitle.lastIndexOf(':')
+    if (cut <= 0) return []
+    const before = words(coreTitle.slice(0, cut))
+    const after = words(coreTitle.slice(cut + 1))
+    return before.length && after.length ? after : []
+}
+
+// Spotify censors some titles ("Bull***t", and the stored title may carry
+// Discord's escape as "Bull\*\*\*t"), while the upload spells the word.
+// Letters a masked title must keep for the mask to be trusted.
+const MASKED_TITLE_MIN_LETTERS = 3
+
+function maskedTitleWords(coreTitle: string): string[] | null {
+    const unescaped = coreTitle.replaceAll('\\', '')
+    if (!unescaped.includes('*')) return null
+    const masked = unescaped
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}*]+/gu, ' ')
+        .trim()
+    const tokens = masked.split(' ').filter((t) => t.replaceAll('*', ''))
+    // "S***" alone would match any word starting with "s": too loose.
+    const literal = tokens.join('').replaceAll('*', '').length
+    return literal < MASKED_TITLE_MIN_LETTERS ? null : tokens
+}
+
+// One letter per "*", so "bull***t" matches "bullshit" and not "bullet".
+// Compared character by character instead of a RegExp built from the title.
+function matchesMaskedWord(mask: string, word: string): boolean {
+    const maskChars = [...mask]
+    const wordChars = [...word]
+    if (maskChars.length !== wordChars.length) return false
+    return maskChars.every((c, i) =>
+        c === '*' ? /\p{L}/u.test(wordChars[i]) : c === wordChars[i],
+    )
+}
+
+function matchesMaskedTitle(mask: string[], titleNorm: string): boolean {
+    const titleWords = titleNorm.split(' ').filter(Boolean)
+    for (let start = 0; start + mask.length <= titleWords.length; start++) {
+        if (mask.every((m, i) => matchesMaskedWord(m, titleWords[start + i]))) {
+            return true
+        }
+    }
+    return false
 }
 
 function durationDelta(
@@ -363,6 +420,53 @@ function isTranslatedTitleOnArtistChannel(
     return delta !== null && delta <= TRANSLATED_TITLE_MAX_DELTA_SEC
 }
 
+// The upload is titled with the subtitle alone, give or take the artist
+// name and tags: "Two", 'Sleeping At Last - "Two" (Official Lyric Video)',
+// but not "Two Hearts".
+function isSubtitleOnlyTitle(ctx: MatchContext, title: string): boolean {
+    if (ctx.subtitleTokens.length === 0) return false
+    const artistWords = new Set(ctx.artists.flatMap((a) => a.split(' ')))
+    const rest = words(title.replace(TAG_RE, ' ')).filter(
+        (w) => !artistWords.has(w),
+    )
+    return (
+        rest.length === ctx.subtitleTokens.length &&
+        rest.every((w, i) => w === ctx.subtitleTokens[i])
+    )
+}
+
+// Title gates beyond the plain token overlap, each for a title shape the
+// overlap cannot see (Wiggler and Palácio do Loló, 6/12):
+// - "Atlas: Two" uploaded as "Two": the part after ":" on the artist's
+//   own channel within 8 s.
+// - "&" (Tally Hall): no letters to compare, so only the artist's own
+//   upload this close in length passes.
+// - "Bull***t": the masked word spelled out.
+function passesAltTitleGate(
+    ctx: MatchContext,
+    candidate: YtSearchCandidate,
+    titleNorm: string,
+): boolean {
+    if (ctx.maskedWords && matchesMaskedTitle(ctx.maskedWords, titleNorm)) {
+        return true
+    }
+    const shortTitleOnArtistChannel = () => {
+        const delta = durationDelta(ctx, candidate)
+        return (
+            isOwnArtistChannel(ctx, candidate.channel) &&
+            delta !== null &&
+            delta <= TRANSLATED_TITLE_MAX_DELTA_SEC
+        )
+    }
+    if (ctx.gateTokens.length === 0) return shortTitleOnArtistChannel()
+    if (isSubtitleOnlyTitle(ctx, candidate.title)) {
+        // A one-word subtitle is in many titles ("Two Hearts"): only the
+        // artist's own upload this close in length passes.
+        return shortTitleOnArtistChannel()
+    }
+    return false
+}
+
 function rejectionReason(
     ctx: MatchContext,
     candidate: YtSearchCandidate,
@@ -374,7 +478,8 @@ function rejectionReason(
     if (
         tokenScore(ctx.gateTokens, titleNorm) < TITLE_MATCH_THRESHOLD &&
         !isRespacedTitle(ctx, titleNorm) &&
-        !isTranslatedTitleOnArtistChannel(ctx, candidate)
+        !isTranslatedTitleOnArtistChannel(ctx, candidate) &&
+        !passesAltTitleGate(ctx, candidate, titleNorm)
     ) {
         return 'title'
     }
