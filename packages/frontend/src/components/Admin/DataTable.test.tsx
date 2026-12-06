@@ -55,13 +55,19 @@ describe('applyTableState', () => {
             'Bravo',
             'Charlie, Inc',
         ])
+        const expectedSources = {
+            asc: ['site', 'topgg', null],
+            desc: ['topgg', 'site', null],
+        } as const
         for (const dir of ['asc', 'desc'] as const) {
             const bySource = applyTableState(rows, columns, {
                 ...base,
                 sort: 'source',
                 dir,
             })
-            expect(bySource.filtered[bySource.filtered.length - 1]?.source).toBeNull()
+            expect(bySource.filtered.map((r) => r.source)).toEqual(
+                expectedSources[dir],
+            )
         }
     })
 
@@ -84,6 +90,13 @@ describe('applyTableState', () => {
         expect(applyTableState(many, columns, { ...base, page: 9 }).page).toBe(
             3,
         )
+        // A page from the URL that is not a whole number.
+        const half = applyTableState(many, columns, { ...base, page: 1.5 })
+        expect(half.page).toBe(1)
+        expect(half.pageRows[0]?.id).toBe('0')
+        expect(
+            applyTableState(many, columns, { ...base, page: NaN }).page,
+        ).toBe(1)
     })
 
     test('CSV has every column, csv-only ones too, escaped', () => {
@@ -139,7 +152,7 @@ describe('DataTable', () => {
             target: { value: 'brav' },
         })
         expect(bodyNames()).toEqual(['Bravo'])
-        expect(screen.getByText('1 of 3 row')).toBeInTheDocument()
+        expect(screen.getByText('1 of 3 rows')).toBeInTheDocument()
     })
 
     test('shows the empty text when nothing matches', () => {
@@ -164,6 +177,18 @@ describe('DataTable', () => {
         expect(clicked).toEqual(['1'])
     })
 
+    test('a clickable row also opens from the keyboard', () => {
+        const clicked: string[] = []
+        renderTable({ onRowClick: (r) => clicked.push(r.id) })
+        const row = screen.getByText('Bravo').closest('tr') as HTMLElement
+        expect(row).toHaveAttribute('tabindex', '0')
+        fireEvent.keyDown(row, { key: 'Enter' })
+        fireEvent.keyDown(row, { key: ' ' })
+        // Keys on something inside the row keep their own meaning.
+        fireEvent.keyDown(screen.getByText('Bravo'), { key: 'Enter' })
+        expect(clicked).toEqual(['1', '1'])
+    })
+
     test('controlled state reports changes instead of keeping them', () => {
         const changes: DataTableState[] = []
         renderTable({
@@ -172,7 +197,10 @@ describe('DataTable', () => {
         })
         expect(bodyNames()[0]).toBe('alpha')
         fireEvent.click(screen.getByRole('button', { name: /Plays/ }))
-        expect(changes[changes.length - 1]).toMatchObject({ sort: 'plays', dir: 'desc' })
+        expect(changes[changes.length - 1]).toMatchObject({
+            sort: 'plays',
+            dir: 'desc',
+        })
         expect(bodyNames()[0]).toBe('alpha')
     })
 })

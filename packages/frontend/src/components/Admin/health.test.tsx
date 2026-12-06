@@ -14,10 +14,30 @@ describe('HealthBar', () => {
                 />
             </MemoryRouter>,
         )
-        const atRisk = screen.getByRole('link', { name: /At risk/ })
-        expect(atRisk).toHaveAttribute('href', '/admin/servers?health=at_risk')
-        expect(atRisk).toHaveTextContent('4')
-        expect(screen.getAllByRole('link')).toHaveLength(8)
+        const expected = {
+            new: ['New', 2],
+            testing: ['Testing', 3],
+            active: ['Active', 10],
+            at_risk: ['At risk', 4],
+            dormant: ['Dormant', 5],
+            inactive: ['Inactive', 6],
+            never_played: ['Never played', 7],
+            left: ['Left', 11],
+        } as const
+        const links = screen.getAllByRole('link')
+        expect(links).toHaveLength(8)
+        for (const [state, [label, count]] of Object.entries(expected)) {
+            const link = links.find(
+                (l) => l.getAttribute('data-health') === state,
+            )
+            expect(link).toBeDefined()
+            expect(link).toHaveAttribute(
+                'href',
+                `/admin/servers?health=${state}`,
+            )
+            expect(link).toHaveTextContent(label)
+            expect(link).toHaveTextContent(String(count))
+        }
         expect(screen.getByRole('img')).toHaveAccessibleName(
             /Active: 10, Testing: 3/,
         )
@@ -25,14 +45,16 @@ describe('HealthBar', () => {
 })
 
 describe('HealthBadge', () => {
-    test('shows the label with its rule as a hint', () => {
-        render(<HealthBadge health='dormant' withHint />)
-        expect(screen.getByText('Dormant')).toHaveAttribute(
-            'title',
-            'Last song was 14 to 30 days ago.',
-        )
+    test('explains its rule with a focusable hint by default', () => {
+        render(<HealthBadge health='dormant' />)
+        expect(screen.getByText('Dormant')).toBeInTheDocument()
         expect(
             screen.getByRole('button', { name: 'What is Dormant?' }),
         ).toBeInTheDocument()
+    })
+
+    test('the glossary can turn the hint off', () => {
+        render(<HealthBadge health='dormant' withHint={false} />)
+        expect(screen.queryByRole('button')).not.toBeInTheDocument()
     })
 })

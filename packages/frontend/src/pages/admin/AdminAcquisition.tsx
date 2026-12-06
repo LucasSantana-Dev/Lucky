@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { AdminAcquisition } from '@lucky/shared/constants'
 import {
     AdminEmpty,
-    AdminError,
-    AdminLoading,
+    AdminQueryState,
     AdminPageHeader,
     AdminPanel,
     AdminToolbar,
@@ -16,7 +15,7 @@ import { useAdminAcquisition } from '@/hooks/useAdminMetrics'
 
 type SourceRow = AdminAcquisition['sources'][number]
 
-function AcquisitionContent({ data }: { data: AdminAcquisition }) {
+function AcquisitionContent({ data }: Readonly<{ data: AdminAcquisition }>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
     const h = (k: string) => t(`admin.glossary.metrics.${k}.label`)
@@ -28,11 +27,7 @@ function AcquisitionContent({ data }: { data: AdminAcquisition }) {
                 header: t('admin.glossary.metrics.source.label'),
                 hint: 'source',
                 accessor: (r) => r.source,
-                cell: (r) => (
-                    <span className='font-mono text-xs text-lucky-text-primary'>
-                        {r.source}
-                    </span>
-                ),
+                className: 'font-mono text-xs text-lucky-text-primary',
             },
             {
                 id: 'clicks',
@@ -157,13 +152,9 @@ export default function AdminAcquisitionPage() {
                 onRefresh={() => void query.refetch()}
                 refreshing={query.isFetching}
             />
-            {query.isLoading ? (
-                <AdminLoading rows={2} />
-            ) : query.isError || !query.data ? (
-                <AdminError onRetry={() => void query.refetch()} />
-            ) : (
-                <AcquisitionContent data={query.data} />
-            )}
+            <AdminQueryState query={query} rows={2}>
+                {(data) => <AcquisitionContent data={data} />}
+            </AdminQueryState>
         </section>
     )
 }

@@ -3,16 +3,16 @@ import { Check, Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
-/** Server icon, or its initials when it has none. */
-export function ServerIcon({
+/** Guild icon, or its initials when it has none. */
+export function GuildIcon({
     name,
     iconUrl,
     size = 'sm',
-}: {
+}: Readonly<{
     name: string
     iconUrl: string | null
     size?: 'sm' | 'lg'
-}) {
+}>) {
     const box = size === 'lg' ? 'h-12 w-12 text-base' : 'h-7 w-7 text-[10px]'
     if (iconUrl) {
         return (
@@ -44,7 +44,7 @@ export function ServerIcon({
 }
 
 /** A Discord id in mono with a copy button. */
-export function CopyId({ id }: { id: string }) {
+export function CopyId({ id }: Readonly<{ id: string }>) {
     const { t } = useTranslation()
     const [copied, setCopied] = useState(false)
     return (
@@ -58,10 +58,14 @@ export function CopyId({ id }: { id: string }) {
                 title={t('admin.servers.copyId')}
                 onClick={(e) => {
                     e.stopPropagation()
-                    void navigator.clipboard?.writeText(id).then(() => {
-                        setCopied(true)
-                        setTimeout(() => setCopied(false), 1500)
-                    })
+                    void navigator.clipboard
+                        ?.writeText(id)
+                        .then(() => {
+                            setCopied(true)
+                            setTimeout(() => setCopied(false), 1500)
+                        })
+                        // Clipboard denied: the id stays on screen to select.
+                        .catch(() => undefined)
                 }}
                 className='lucky-focus-visible inline-flex h-5 w-5 items-center justify-center rounded-sm text-lucky-text-tertiary hover:text-lucky-text-primary'
             >

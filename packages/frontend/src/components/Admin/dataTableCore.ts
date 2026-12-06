@@ -75,7 +75,10 @@ export function applyTableState<T>(
         })
     }
     const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-    const page = Math.min(Math.max(1, state.page), pageCount)
+    // The page can come from the URL: anything that is not a whole number
+    // (1.5, NaN) falls back to a valid page.
+    const wanted = Number.isFinite(state.page) ? Math.floor(state.page) : 1
+    const page = Math.min(Math.max(1, wanted), pageCount)
     const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
     return { filtered, pageRows, pageCount, page }
 }

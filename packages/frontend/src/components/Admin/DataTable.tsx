@@ -60,7 +60,7 @@ export default function DataTable<T>({
     onStateChange,
     defaultSort,
     total,
-}: {
+}: Readonly<{
     /** Accessible name of the table. */
     label: string
     rows: T[]
@@ -77,7 +77,7 @@ export default function DataTable<T>({
     defaultSort?: { id: string; dir: SortDir }
     /** Rows before the page's own filters, for "12 of 40". */
     total?: number
-}) {
+}>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
     const [local, setLocal] = useState<DataTableState>({
@@ -137,7 +137,8 @@ export default function DataTable<T>({
                         aria-live='polite'
                     >
                         {t('admin.table.count', {
-                            count: filtered.length,
+                            // "rows" agrees with the total, not the shown count.
+                            count: total ?? rows.length,
                             shown: f.number(filtered.length),
                             total: f.number(total ?? rows.length),
                         })}
@@ -259,10 +260,29 @@ export default function DataTable<T>({
                                             ? () => onRowClick(row)
                                             : undefined
                                     }
+                                    tabIndex={onRowClick ? 0 : undefined}
+                                    onKeyDown={
+                                        onRowClick
+                                            ? (e) => {
+                                                  // Only the row itself: keys on a
+                                                  // link or button inside keep
+                                                  // their own action.
+                                                  if (
+                                                      e.target ===
+                                                          e.currentTarget &&
+                                                      (e.key === 'Enter' ||
+                                                          e.key === ' ')
+                                                  ) {
+                                                      e.preventDefault()
+                                                      onRowClick(row)
+                                                  }
+                                              }
+                                            : undefined
+                                    }
                                     className={cn(
                                         'border-b border-lucky-border/60 last:border-b-0',
                                         onRowClick &&
-                                            'cursor-pointer hover:bg-lucky-bg-active/40',
+                                            'lucky-focus-visible cursor-pointer hover:bg-lucky-bg-active/40',
                                     )}
                                 >
                                     {visible.map((col) => (

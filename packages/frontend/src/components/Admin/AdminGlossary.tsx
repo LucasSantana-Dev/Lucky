@@ -52,7 +52,7 @@ export default function AdminGlossary() {
                                 className='grid gap-1 sm:grid-cols-[9rem_1fr]'
                             >
                                 <dt>
-                                    <HealthBadge health={s} />
+                                    <HealthBadge health={s} withHint={false} />
                                 </dt>
                                 <dd className='type-body-sm text-lucky-text-secondary'>
                                     {t(`admin.glossary.health.${s}.rule`)}

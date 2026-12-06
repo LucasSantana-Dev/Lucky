@@ -16,12 +16,12 @@ export function AdminPageHeader({
     title,
     subtitle,
     actions,
-}: {
+}: Readonly<{
     id: string
     title: string
     subtitle: string
     actions?: ReactNode
-}) {
+}>) {
     return (
         <div className='flex flex-wrap items-end justify-between gap-3'>
             <div className='min-w-0 space-y-1'>
@@ -47,13 +47,13 @@ export function AdminToolbar({
     onRefresh,
     refreshing,
     filters = true,
-}: {
+}: Readonly<{
     updatedAt?: string | number | null
     onRefresh?: () => void
     refreshing?: boolean
     /** Off for pages that are always "now" (system, live). */
     filters?: boolean
-}) {
+}>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
     const { period, scope, setPeriod, setScope } = useAdminFilters()
@@ -61,40 +61,40 @@ export function AdminToolbar({
     return (
         <div
             role='toolbar'
-            aria-label={t('admin.toolbar.label')}
+            aria-label={
+                filters
+                    ? t('admin.toolbar.label')
+                    : t('admin.toolbar.updateLabel')
+            }
             className='flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-lucky-border py-2'
         >
             {filters && (
                 <>
                     <div className='flex items-center gap-1.5'>
-                        <span
-                            id='admin-period-label'
-                            className='type-meta text-lucky-text-tertiary'
-                        >
-                            {t('admin.glossary.metrics.period.label')}
-                        </span>
-                        <div
-                            role='group'
-                            aria-labelledby='admin-period-label'
-                            className='inline-flex rounded-md border border-lucky-border bg-lucky-bg-tertiary p-0.5'
-                        >
-                            {ADMIN_PERIODS.map((p) => (
-                                <button
-                                    key={p}
-                                    type='button'
-                                    aria-pressed={period === p}
-                                    onClick={() => setPeriod(p)}
-                                    className={cn(
-                                        'lucky-focus-visible rounded-[5px] px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors',
-                                        period === p
-                                            ? 'bg-lucky-brand-strong text-white'
-                                            : 'text-lucky-text-secondary hover:text-lucky-text-primary',
-                                    )}
-                                >
-                                    {t(`admin.toolbar.periods.${p}`)}
-                                </button>
-                            ))}
-                        </div>
+                        <fieldset className='flex items-center gap-1.5'>
+                            {/* Floated, the legend sits in the row like a label. */}
+                            <legend className='float-left type-meta text-lucky-text-tertiary'>
+                                {t('admin.glossary.metrics.period.label')}
+                            </legend>
+                            <div className='inline-flex rounded-md border border-lucky-border bg-lucky-bg-tertiary p-0.5'>
+                                {ADMIN_PERIODS.map((p) => (
+                                    <button
+                                        key={p}
+                                        type='button'
+                                        aria-pressed={period === p}
+                                        onClick={() => setPeriod(p)}
+                                        className={cn(
+                                            'lucky-focus-visible rounded-[5px] px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors',
+                                            period === p
+                                                ? 'bg-lucky-brand-strong text-white'
+                                                : 'text-lucky-text-secondary hover:text-lucky-text-primary',
+                                        )}
+                                    >
+                                        {t(`admin.toolbar.periods.${p}`)}
+                                    </button>
+                                ))}
+                            </div>
+                        </fieldset>
                         <InfoHint metric='period' />
                     </div>
                     <div className='flex items-center gap-1.5'>
@@ -172,14 +172,14 @@ export function AdminPanel({
     children,
     className,
     headingLevel = 'h3',
-}: {
+}: Readonly<{
     title: string
     metric?: AdminMetricKey
     actions?: ReactNode
     children: ReactNode
     className?: string
     headingLevel?: 'h2' | 'h3'
-}) {
+}>) {
     const Heading = headingLevel
     return (
         <section className={cn('surface-panel min-w-0 p-4', className)}>
@@ -198,7 +198,7 @@ export function AdminPanel({
 }
 
 /** Loading skeleton shaped like a page of tiles and panels. */
-export function AdminLoading({ rows = 3 }: { rows?: number }) {
+export function AdminLoading({ rows = 3 }: Readonly<{ rows?: number }>) {
     const { t } = useTranslation()
     return (
         <div className='space-y-3' aria-busy='true'>
@@ -216,7 +216,7 @@ export function AdminLoading({ rows = 3 }: { rows?: number }) {
 }
 
 /** Error state with a retry button. */
-export function AdminError({ onRetry }: { onRetry: () => void }) {
+export function AdminError({ onRetry }: Readonly<{ onRetry: () => void }>) {
     const { t } = useTranslation()
     return (
         <div
@@ -238,10 +238,35 @@ export function AdminError({ onRetry }: { onRetry: () => void }) {
 }
 
 /** A short "nothing here" line inside a panel. */
-export function AdminEmpty({ children }: { children: ReactNode }) {
+export function AdminEmpty({ children }: Readonly<{ children: ReactNode }>) {
     return (
         <p className='type-body-sm py-6 text-center text-lucky-text-tertiary'>
             {children}
         </p>
     )
+}
+
+/**
+ * Loading skeleton, error with retry, or the page body once the query has
+ * data: the same three states on every admin page.
+ */
+export function AdminQueryState<T>({
+    query,
+    rows,
+    children,
+}: Readonly<{
+    query: {
+        isLoading: boolean
+        isError: boolean
+        data?: T
+        refetch: () => unknown
+    }
+    /** Skeleton size while loading. */
+    rows?: number
+    children: (data: T) => ReactNode
+}>) {
+    if (query.isLoading) return <AdminLoading rows={rows} />
+    if (query.isError || !query.data)
+        return <AdminError onRetry={() => void query.refetch()} />
+    return <>{children(query.data)}</>
 }

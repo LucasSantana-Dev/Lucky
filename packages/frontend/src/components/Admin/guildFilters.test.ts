@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { applyServerFilters, parseServerFilters } from './serverFilters'
+import { applyGuildFilters, parseGuildFilters } from './guildFilters'
 import { servers } from '@/test/adminFixtures'
 
 const rows = servers().servers
 const ids = (q: string) =>
-    applyServerFilters(rows, parseServerFilters(new URLSearchParams(q))).map(
+    applyGuildFilters(rows, parseGuildFilters(new URLSearchParams(q))).map(
         (r) => r.guildId,
     )
 

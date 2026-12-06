@@ -1,15 +1,15 @@
 import type { AdminServerHealth, AdminServerRow } from '@lucky/shared/constants'
 import { ADMIN_HEALTH_STATES } from './adminGlossary'
 
-export type ServerFilters = {
+export type GuildFilters = {
     health: AdminServerHealth[]
     presence: 'all' | 'in' | 'left'
     source: string
     played: 'all' | 'yes' | 'no'
 }
 
-/** Reads the servers filters from the URL; unknown values are ignored. */
-export function parseServerFilters(params: URLSearchParams): ServerFilters {
+/** Reads the guild list filters from the URL; unknown values are ignored. */
+export function parseGuildFilters(params: URLSearchParams): GuildFilters {
     const health = (params.get('health') ?? '')
         .split(',')
         .filter((h): h is AdminServerHealth =>
@@ -25,12 +25,12 @@ export function parseServerFilters(params: URLSearchParams): ServerFilters {
     }
 }
 
-/** Key used for servers with no recorded join source. */
+/** Key used for guilds with no recorded join source. */
 export const UNKNOWN_SOURCE = '_none'
 
-export function applyServerFilters(
+export function applyGuildFilters(
     rows: AdminServerRow[],
-    f: ServerFilters,
+    f: GuildFilters,
 ): AdminServerRow[] {
     return rows.filter((r) => {
         if (f.health.length > 0 && !f.health.includes(r.health)) return false

@@ -34,8 +34,6 @@ export type AdminNavItem = {
     path: string
     labelKey: string
     icon: LucideIcon
-    /** Analytic pages take the period and scope filters. */
-    analytic: boolean
 }
 
 export type AdminNavGroup = {
@@ -54,14 +52,12 @@ export const ADMIN_NAV: AdminNavGroup[] = [
                 path: '/admin/overview',
                 labelKey: 'admin.nav.overview',
                 icon: LayoutDashboard,
-                analytic: true,
             },
             {
                 id: 'live',
                 path: '/admin/live',
                 labelKey: 'admin.nav.live',
                 icon: Activity,
-                analytic: false,
             },
         ],
     },
@@ -74,21 +70,18 @@ export const ADMIN_NAV: AdminNavGroup[] = [
                 path: '/admin/servers',
                 labelKey: 'admin.nav.servers',
                 icon: Server,
-                analytic: true,
             },
             {
                 id: 'commands',
                 path: '/admin/commands',
                 labelKey: 'admin.nav.commands',
                 icon: Terminal,
-                analytic: true,
             },
             {
                 id: 'acquisition',
                 path: '/admin/acquisition',
                 labelKey: 'admin.nav.acquisition',
                 icon: TrendingUp,
-                analytic: true,
             },
         ],
     },
@@ -101,21 +94,18 @@ export const ADMIN_NAV: AdminNavGroup[] = [
                 path: '/admin/support',
                 labelKey: 'admin.nav.support',
                 icon: LifeBuoy,
-                analytic: false,
             },
             {
                 id: 'flags',
                 path: '/admin/flags',
                 labelKey: 'admin.nav.flags',
                 icon: ToggleLeft,
-                analytic: false,
             },
             {
                 id: 'system',
                 path: '/admin/system',
                 labelKey: 'admin.nav.system',
                 icon: Cpu,
-                analytic: false,
             },
         ],
     },

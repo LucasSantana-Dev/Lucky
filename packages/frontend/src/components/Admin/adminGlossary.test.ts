@@ -38,6 +38,9 @@ describe.each(Object.entries(LOCALES))('%s admin legends', (_, g) => {
         expect(Object.keys(g.metrics).sort()).toEqual(
             [...ADMIN_METRIC_KEYS].sort(),
         )
+        expect(Object.keys(g.health).sort()).toEqual(
+            [...ADMIN_HEALTH_STATES].sort(),
+        )
         expect(DASHES.test(JSON.stringify(g))).toBe(false)
     })
 

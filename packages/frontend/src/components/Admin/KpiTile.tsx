@@ -13,28 +13,23 @@ const TONE_CLASS: Record<Delta['tone'], string> = {
     neutral: 'text-lucky-text-tertiary',
 }
 
+const DELTA_ICON: Record<Delta['direction'], typeof Minus> = {
+    up: ArrowUpRight,
+    new: ArrowUpRight,
+    down: ArrowDownRight,
+    flat: Minus,
+}
+
 /** Change against the previous window, with icon and words, not just color. */
-export function DeltaBadge({ delta }: { delta: Delta }) {
+export function DeltaBadge({ delta }: Readonly<{ delta: Delta }>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
-    const Icon =
-        delta.direction === 'up' || delta.direction === 'new'
-            ? ArrowUpRight
-            : delta.direction === 'down'
-              ? ArrowDownRight
-              : Minus
-    const text =
-        delta.direction === 'new'
-            ? t('admin.delta.new')
-            : delta.direction === 'flat'
-              ? t('admin.delta.flat')
-              : f.deltaPct(delta.pct ?? 0)
+    const Icon = DELTA_ICON[delta.direction]
+    let text = f.deltaPct(delta.pct ?? 0)
+    if (delta.direction === 'new') text = t('admin.delta.new')
+    else if (delta.direction === 'flat') text = t('admin.delta.flat')
     const toneWord =
-        delta.tone === 'good'
-            ? t('admin.delta.good')
-            : delta.tone === 'bad'
-              ? t('admin.delta.bad')
-              : null
+        delta.tone === 'neutral' ? null : t(`admin.delta.${delta.tone}`)
     return (
         <span
             className={cn(
@@ -46,6 +41,7 @@ export function DeltaBadge({ delta }: { delta: Delta }) {
             <Icon className='h-3.5 w-3.5' aria-hidden='true' />
             <span>{text}</span>
             <span className='sr-only'>
+                {' '}
                 {t('admin.delta.vsPrevious')}
                 {toneWord ? `, ${toneWord}` : ''}
             </span>
@@ -64,13 +60,13 @@ export default function KpiTile({
     display,
     comparison,
     polarity = 'up',
-}: {
+}: Readonly<{
     metric: AdminMetricKey
     value: number
     display: string
     comparison?: AdminMetric
     polarity?: 'up' | 'down' | 'none'
-}) {
+}>) {
     const { t } = useTranslation()
     const delta =
         comparison && comparison.previous !== null

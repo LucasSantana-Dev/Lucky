@@ -5,8 +5,7 @@ import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react'
 import type { AdminSystem } from '@lucky/shared/constants'
 import {
     AdminEmpty,
-    AdminError,
-    AdminLoading,
+    AdminQueryState,
     AdminPageHeader,
     AdminPanel,
     AdminToolbar,
@@ -24,11 +23,11 @@ function Fact({
     metric,
     children,
     warn,
-}: {
+}: Readonly<{
     metric: Parameters<typeof InfoHint>[0]['metric']
     children: ReactNode
     warn?: boolean
-}) {
+}>) {
     const { t } = useTranslation()
     return (
         <div className='surface-panel flex min-w-0 flex-col gap-1 p-4'>
@@ -53,13 +52,26 @@ function Fact({
     )
 }
 
-function SystemContent({ data }: { data: AdminSystem }) {
+function SystemContent({ data }: Readonly<{ data: AdminSystem }>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
     const up = splitDuration(data.backend.uptimeSeconds)
     const age = data.liveSnapshotAgeSeconds
     const stale = age === null || age > STALE_SNAPSHOT_SECONDS
-    const failing = data.checks.filter((c) => !c.ok).length
+    // A late bot reading counts as a failing check, so the summary, the row
+    // and the snapshot tile agree.
+    const checks = data.checks.map((c) =>
+        c.name === 'live_snapshot' && c.ok && stale
+            ? { ...c, ok: false, detail: t('admin.system.staleSnapshot') }
+            : c,
+    )
+    const failing = checks.filter((c) => !c.ok).length
+    const summary =
+        checks.length === 0
+            ? t('admin.system.noChecks')
+            : failing > 0
+              ? t('admin.system.failing', { count: failing })
+              : t('admin.system.allOk')
 
     return (
         <div className='space-y-5'>
@@ -70,66 +82,72 @@ function SystemContent({ data }: { data: AdminSystem }) {
                     <span
                         className={cn(
                             'text-xs font-semibold',
-                            failing > 0
-                                ? 'text-lucky-error-text'
-                                : 'text-lucky-success',
+                            checks.length === 0
+                                ? 'text-lucky-text-tertiary'
+                                : failing > 0
+                                  ? 'text-lucky-error-text'
+                                  : 'text-lucky-success',
                         )}
                     >
-                        {failing > 0
-                            ? t('admin.system.failing', { count: failing })
-                            : t('admin.system.allOk')}
+                        {summary}
                     </span>
                 }
             >
-                {data.checks.length === 0 ? (
+                {checks.length === 0 ? (
                     <AdminEmpty>{t('admin.system.noChecks')}</AdminEmpty>
                 ) : (
-                    <ul className='divide-y divide-lucky-border/60'>
-                        {data.checks.map((c) => (
-                            <li
-                                key={c.name}
-                                className='flex flex-wrap items-center gap-x-3 gap-y-1 py-2'
-                                data-ok={c.ok}
-                            >
-                                {c.ok ? (
-                                    <CheckCircle2
-                                        className='h-4 w-4 text-lucky-success'
-                                        aria-hidden='true'
-                                    />
-                                ) : (
-                                    <XCircle
-                                        className='h-4 w-4 text-lucky-error-text'
-                                        aria-hidden='true'
-                                    />
-                                )}
-                                <span className='font-mono text-sm text-lucky-text-primary'>
-                                    {c.name}
-                                </span>
-                                <span
-                                    className={cn(
-                                        'text-xs font-semibold',
-                                        c.ok
-                                            ? 'text-lucky-success'
-                                            : 'text-lucky-error-text',
-                                    )}
+                    <>
+                        <div className='flex items-center justify-end gap-1 pb-1 text-xs text-lucky-text-tertiary'>
+                            {t('admin.glossary.metrics.checkLatency.label')}
+                            <InfoHint metric='checkLatency' />
+                        </div>
+                        <ul className='divide-y divide-lucky-border/60'>
+                            {checks.map((c) => (
+                                <li
+                                    key={c.name}
+                                    className='flex flex-wrap items-center gap-x-3 gap-y-1 py-2'
+                                    data-ok={c.ok}
                                 >
-                                    {c.ok
-                                        ? t('admin.system.ok')
-                                        : t('admin.system.fail')}
-                                </span>
-                                {c.detail && (
-                                    <span className='min-w-0 flex-1 truncate text-xs text-lucky-text-tertiary'>
-                                        {c.detail}
+                                    {c.ok ? (
+                                        <CheckCircle2
+                                            className='h-4 w-4 text-lucky-success'
+                                            aria-hidden='true'
+                                        />
+                                    ) : (
+                                        <XCircle
+                                            className='h-4 w-4 text-lucky-error-text'
+                                            aria-hidden='true'
+                                        />
+                                    )}
+                                    <span className='font-mono text-sm text-lucky-text-primary'>
+                                        {c.name}
                                     </span>
-                                )}
-                                <span className='ml-auto text-xs tabular-nums text-lucky-text-secondary'>
-                                    {c.latencyMs === null
-                                        ? ''
-                                        : f.ms(c.latencyMs)}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
+                                    <span
+                                        className={cn(
+                                            'text-xs font-semibold',
+                                            c.ok
+                                                ? 'text-lucky-success'
+                                                : 'text-lucky-error-text',
+                                        )}
+                                    >
+                                        {c.ok
+                                            ? t('admin.system.ok')
+                                            : t('admin.system.fail')}
+                                    </span>
+                                    {c.detail && (
+                                        <span className='min-w-0 flex-1 truncate text-xs text-lucky-text-tertiary'>
+                                            {c.detail}
+                                        </span>
+                                    )}
+                                    <span className='ml-auto text-xs tabular-nums text-lucky-text-secondary'>
+                                        {c.latencyMs === null
+                                            ? ''
+                                            : f.ms(c.latencyMs)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </>
                 )}
             </AdminPanel>
 
@@ -198,13 +216,9 @@ export default function AdminSystemPage() {
                 onRefresh={() => void query.refetch()}
                 refreshing={query.isFetching}
             />
-            {query.isLoading ? (
-                <AdminLoading rows={1} />
-            ) : query.isError || !query.data ? (
-                <AdminError onRetry={() => void query.refetch()} />
-            ) : (
-                <SystemContent data={query.data} />
-            )}
+            <AdminQueryState query={query} rows={1}>
+                {(data) => <SystemContent data={data} />}
+            </AdminQueryState>
         </section>
     )
 }

@@ -152,12 +152,31 @@ describe('AdminOverviewPage', () => {
         ).toBeInTheDocument()
     })
 
-    test('health bar links to servers filtered by that state, keeping the period', () => {
+    test('health bar links to servers filtered by that state, keeping period and scope', () => {
         mockQuery('useAdminOverview', overview())
-        renderPage(<AdminOverviewPage />, '/admin/x?period=30d')
+        renderPage(<AdminOverviewPage />, '/admin/x?period=30d&scope=all')
         expect(
             screen.getByRole('link', { name: /At risk\s*4/ }),
-        ).toHaveAttribute('href', '/admin/servers?period=30d&health=at_risk')
+        ).toHaveAttribute(
+            'href',
+            '/admin/servers?period=30d&scope=all&health=at_risk',
+        )
+        expect(
+            screen.getByRole('link', { name: /2 new reports/ }),
+        ).toHaveAttribute('href', '/admin/support?period=30d&scope=all')
+    })
+
+    test('live strip counts follow the scope', () => {
+        mockQuery('useAdminOverview', overview())
+        renderPage(<AdminOverviewPage />)
+        // External only by default: 2 sessions, 6 listeners.
+        expect(screen.getByTestId('live-strip')).toHaveTextContent(
+            /2\s*sessions now.*6\s*listeners now/,
+        )
+        renderPage(<AdminOverviewPage />, '/admin/x?scope=all')
+        expect(screen.getAllByTestId('live-strip')[1]).toHaveTextContent(
+            /3\s*sessions now.*9\s*listeners now/,
+        )
     })
 
     test('attention links to support, servers and commands; live strip to Live', () => {
@@ -177,7 +196,7 @@ describe('AdminOverviewPage', () => {
             'href',
             '/admin/live',
         )
-        expect(screen.getByTestId('live-strip')).toHaveTextContent('3')
+        expect(screen.getByTestId('live-strip')).toHaveTextContent('2')
     })
 
     test('support does not see failing commands', () => {

@@ -118,7 +118,7 @@ const series = () =>
 export const overview = (): AdminOverview => ({
     ...windowOf(),
     kpis: {
-        totalServers: 48,
+        totalServers: 37,
         activeServers: { value: 20, previous: 16 },
         playingServers: { value: 14, previous: 14 },
         plays: { value: 900, previous: 1000 },
@@ -171,9 +171,7 @@ export const serverDetail = (): AdminServerDetail => ({
     topTracks: [{ title: 'Song A', author: 'Artist', plays: 9 }],
     topRequesters: [{ userId: '555000111', plays: 7 }],
     commands: [commandRow()],
-    timeline: [
-        { at: '2026-10-01T00:00:00.000Z', kind: 'join', detail: null },
-    ],
+    timeline: [{ at: '2026-10-01T00:00:00.000Z', kind: 'join', detail: null }],
     settings: { autoplay: true, volume: 80, djRole: null },
 })
 
@@ -195,8 +193,9 @@ export const system = (over: Partial<AdminSystem> = {}): AdminSystem => ({
         environment: 'production',
     },
     checks: [
-        { name: 'postgres', ok: true, detail: null, latencyMs: 4 },
-        { name: 'redis', ok: false, detail: 'timeout', latencyMs: 2000 },
+        { name: 'postgres', ok: false, detail: 'timeout', latencyMs: 3000 },
+        { name: 'redis', ok: true, detail: null, latencyMs: 2 },
+        { name: 'live_snapshot', ok: true, detail: null, latencyMs: null },
     ],
     liveSnapshotAgeSeconds: 45,
     errorSource: 'sentry',

@@ -2,8 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AdminCommandsResponse } from '@lucky/shared/constants'
 import {
-    AdminError,
-    AdminLoading,
+    AdminQueryState,
     AdminPageHeader,
     AdminPanel,
     AdminToolbar,
@@ -19,7 +18,7 @@ import { useAdminCommands } from '@/hooks/useAdminMetrics'
 
 type ErrorClassRow = AdminCommandsResponse['errorClasses'][number]
 
-function CommandsContent({ data }: { data: AdminCommandsResponse }) {
+function CommandsContent({ data }: Readonly<{ data: AdminCommandsResponse }>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
     const { params, update } = useAdminFilters()
@@ -141,13 +140,9 @@ export default function AdminCommandsPage() {
                 onRefresh={() => void query.refetch()}
                 refreshing={query.isFetching}
             />
-            {query.isLoading ? (
-                <AdminLoading rows={2} />
-            ) : query.isError || !query.data ? (
-                <AdminError onRetry={() => void query.refetch()} />
-            ) : (
-                <CommandsContent data={query.data} />
-            )}
+            <AdminQueryState query={query} rows={2}>
+                {(data) => <CommandsContent data={data} />}
+            </AdminQueryState>
         </section>
     )
 }

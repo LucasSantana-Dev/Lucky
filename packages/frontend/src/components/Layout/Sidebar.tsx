@@ -22,7 +22,7 @@ import { useNavigation } from './useNavigation'
 interface NavSectionsProps {
     isActive: (path: string) => boolean
     canViewModule: (module: ModuleKey, requiredMode?: AccessMode) => boolean
-    isDeveloper: boolean
+    hasAdminAccess: boolean
 }
 
 interface NavLinkItemProps {
@@ -168,7 +168,7 @@ function NavSectionBlock({
 function NavSections({
     isActive,
     canViewModule,
-    isDeveloper,
+    hasAdminAccess,
 }: NavSectionsProps) {
     const { t } = useTranslation()
     const adminLinks = [
@@ -195,7 +195,7 @@ function NavSections({
                         bordered={index > 0}
                     />
                 ))}
-                {isDeveloper && (
+                {hasAdminAccess && (
                     <div className='border-t border-lucky-border/70 pt-4'>
                         <SectionTitle>{t('ui.nav.admin')}</SectionTitle>
                         <ul className='space-y-0.5' role='list'>
@@ -265,7 +265,7 @@ function Sidebar() {
     const location = useLocation()
     const auth = useAuthStore()
     // Any admin role (developer, maintainer, support) sees the admin links.
-    const isDeveloper = selectAdminRole(auth) !== null
+    const hasAdminAccess = selectAdminRole(auth) !== null
     const { isActive, canViewModule } = useNavigation()
     const [mobileOpen, setMobileOpen] = useState(false)
     const prefersReducedMotion = useReducedMotion()
@@ -280,7 +280,7 @@ function Sidebar() {
             <NavSections
                 isActive={isActive}
                 canViewModule={canViewModule}
-                isDeveloper={isDeveloper}
+                hasAdminAccess={hasAdminAccess}
             />
             <SidebarUpdatesLink />
         </div>

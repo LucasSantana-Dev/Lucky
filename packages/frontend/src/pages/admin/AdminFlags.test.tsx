@@ -30,6 +30,9 @@ function mockFeatures(overrides: Record<string, unknown> = {}) {
 describe('AdminFlagsPage', () => {
     beforeEach(() => {
         vi.clearAllMocks()
+        // Each test starts signed out of any admin role; the auth store is
+        // a shared singleton.
+        useAuthStore.setState({ adminRole: null, isDeveloper: false })
     })
 
     test('renders the global toggles', () => {

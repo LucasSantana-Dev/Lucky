@@ -62,4 +62,19 @@ describe('useAdminFilters', () => {
         ).toBe('/admin/servers?period=14d&health=new')
         expect(withAdminFilters('/admin', new URLSearchParams())).toBe('/admin')
     })
+
+    test('link drops invalid and default values instead of carrying them', () => {
+        expect(
+            withAdminFilters(
+                '/admin/live',
+                new URLSearchParams('period=1y&scope=everything'),
+            ),
+        ).toBe('/admin/live')
+        expect(
+            withAdminFilters(
+                '/admin/live',
+                new URLSearchParams('period=7d&scope=all'),
+            ),
+        ).toBe('/admin/live?scope=all')
+    })
 })

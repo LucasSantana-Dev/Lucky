@@ -16,7 +16,7 @@ export type ChartSeries = {
     values: number[]
 }
 
-function Legend({ series }: { series: ChartSeries[] }) {
+function Legend({ series }: Readonly<{ series: ChartSeries[] }>) {
     return (
         <ul className='flex flex-wrap gap-x-4 gap-y-1'>
             {series.map((s) => (
@@ -44,12 +44,12 @@ export function BarChart({
     series,
     height = 140,
     summary,
-}: {
+}: Readonly<{
     labels: string[]
     series: ChartSeries[]
     height?: number
     summary: string
-}) {
+}>) {
     const f = useAdminFormat()
     const n = labels.length
     const max = Math.max(1, ...series.flatMap((s) => s.values))
@@ -144,14 +144,14 @@ export function DivergingBars({
     summary,
     upLabel,
     downLabel,
-}: {
+}: Readonly<{
     labels: string[]
     up: number[]
     down: number[]
     summary: string
     upLabel: string
     downLabel: string
-}) {
+}>) {
     const f = useAdminFormat()
     const n = labels.length
     const max = Math.max(1, ...up, ...down)
@@ -232,11 +232,11 @@ export function HorizontalBars({
     items,
     format,
     barClass = 'bg-lucky-brand',
-}: {
+}: Readonly<{
     items: Array<{ label: string; value: number }>
     format?: (v: number) => string
     barClass?: string
-}) {
+}>) {
     const f = useAdminFormat()
     const fmt = format ?? f.number
     const max = Math.max(1, ...items.map((i) => i.value))
@@ -273,12 +273,14 @@ export function HorizontalBars({
 /** Funnel steps with the share kept from the step before. */
 export function Funnel({
     steps,
-}: {
+}: Readonly<{
     steps: Array<{ key: string; label: string; value: number }>
-}) {
+}>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
-    const first = Math.max(1, steps[0]?.value ?? 1)
+    // Widths are relative to the largest step: joins can outnumber tracked
+    // clicks (direct invites), and no bar may grow past its panel.
+    const largest = Math.max(1, ...steps.map((s) => s.value))
     return (
         <ol className='space-y-3'>
             {steps.map((step, i) => {
@@ -316,7 +318,7 @@ export function Funnel({
                             <div
                                 className='h-full rounded-sm bg-lucky-brand-strong'
                                 style={{
-                                    width: `${Math.max(0.5, (step.value / first) * 100)}%`,
+                                    width: `${Math.max(0.5, (step.value / largest) * 100)}%`,
                                 }}
                             />
                         </div>

@@ -515,7 +515,8 @@
             },
             "externalOnly": "Solo externos",
             "updatedAt": "Actualizado a las {{time}}",
-            "refresh": "Actualizar"
+            "refresh": "Actualizar",
+            "updateLabel": "Actualización"
         },
         "hint": {
             "explain": "¿Qué es {{name}}?"
@@ -685,10 +686,13 @@
             "seconds_one": "hace {{n}} s",
             "seconds_other": "hace {{n}} s",
             "toggles": "{{enabled}} de {{total}} activos",
-            "runtime": "Entorno"
+            "runtime": "Entorno",
+            "staleSnapshot": "lectura atrasada"
         },
         "support": {
-            "search": "Buscar reportes"
+            "search": "Buscar reportes",
+            "truncated_one": "Mostrando el informe más reciente ({{count}}). Los más antiguos no entran en la búsqueda.",
+            "truncated_other": "Mostrando los {{count}} informes más recientes. Los más antiguos no entran en la búsqueda."
         },
         "glossary": {
             "open": "Glosario",

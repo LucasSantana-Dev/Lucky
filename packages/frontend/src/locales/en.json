@@ -515,7 +515,8 @@
             },
             "externalOnly": "External only",
             "updatedAt": "Updated at {{time}}",
-            "refresh": "Refresh"
+            "refresh": "Refresh",
+            "updateLabel": "Updates"
         },
         "hint": {
             "explain": "What is {{name}}?"
@@ -685,10 +686,13 @@
             "seconds_one": "{{n}} s ago",
             "seconds_other": "{{n}} s ago",
             "toggles": "{{enabled}} of {{total}} on",
-            "runtime": "Runtime"
+            "runtime": "Runtime",
+            "staleSnapshot": "reading is late"
         },
         "support": {
-            "search": "Search reports"
+            "search": "Search reports",
+            "truncated_one": "Showing the newest {{count}} report. Older ones are not searched.",
+            "truncated_other": "Showing the newest {{count}} reports. Older ones are not searched."
         },
         "glossary": {
             "open": "Glossary",

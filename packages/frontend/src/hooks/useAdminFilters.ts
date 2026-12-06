@@ -10,9 +10,6 @@ import {
 export const DEFAULT_PERIOD: AdminPeriod = '7d'
 export const DEFAULT_SCOPE: AdminScope = 'external'
 
-/** Search params that travel with every admin link. */
-const SHARED_KEYS = ['period', 'scope'] as const
-
 export function parsePeriod(value: string | null): AdminPeriod {
     return (ADMIN_PERIODS as readonly string[]).includes(value ?? '')
         ? (value as AdminPeriod)
@@ -35,10 +32,11 @@ export function withAdminFilters(
     extra: Record<string, string> = {},
 ): string {
     const next = new URLSearchParams()
-    for (const key of SHARED_KEYS) {
-        const value = search.get(key)
-        if (value) next.set(key, value)
-    }
+    // Only valid, non-default values travel: ?period=1y is not carried on.
+    const period = parsePeriod(search.get('period'))
+    const scope = parseScope(search.get('scope'))
+    if (period !== DEFAULT_PERIOD) next.set('period', period)
+    if (scope !== DEFAULT_SCOPE) next.set('scope', scope)
     for (const [key, value] of Object.entries(extra)) next.set(key, value)
     const query = next.toString()
     return query ? `${path}?${query}` : path

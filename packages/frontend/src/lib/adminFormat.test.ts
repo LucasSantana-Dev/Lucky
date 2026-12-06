@@ -78,11 +78,17 @@ describe('csv', () => {
     test('quotes cells with commas, quotes and newlines', () => {
         expect(csvCell('a,b')).toBe('"a,b"')
         expect(csvCell('say "hi"')).toBe('"say ""hi"""')
+        expect(csvCell('line one\nline two')).toBe('"line one\nline two"')
+        expect(csvCell('crlf\r\nnext')).toBe('"crlf\r\nnext"')
         expect(csvCell(null)).toBe('')
     })
 
     test('neutralises spreadsheet formulas', () => {
         expect(csvCell('=SUM(A1)')).toBe("'=SUM(A1)")
+        expect(csvCell('  =SUM(A1)')).toBe("'  =SUM(A1)")
+        expect(csvCell('\t@cmd')).toBe("'\t@cmd")
+        expect(csvCell('\u0001+1')).toBe("'\u0001+1")
+        expect(csvCell('  plain')).toBe('  plain')
         expect(csvCell(-3)).toBe('-3')
     })
 

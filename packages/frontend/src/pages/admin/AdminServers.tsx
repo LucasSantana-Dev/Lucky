@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import type { AdminServerHealth, AdminServerRow } from '@lucky/shared/constants'
 import {
-    AdminError,
-    AdminLoading,
+    AdminQueryState,
     AdminPageHeader,
     AdminToolbar,
 } from '@/components/Admin/AdminChrome'
@@ -15,13 +14,13 @@ import DataTable, {
 } from '@/components/Admin/DataTable'
 import { HealthBadge } from '@/components/Admin/health'
 import { HEALTH_STYLE } from '@/components/Admin/healthStyle'
-import { CopyId, ServerIcon } from '@/components/Admin/ServerIdentity'
+import { CopyId, GuildIcon } from '@/components/Admin/GuildIdentity'
 import { ADMIN_HEALTH_STATES } from '@/components/Admin/adminGlossary'
 import {
-    applyServerFilters,
-    parseServerFilters,
+    applyGuildFilters,
+    parseGuildFilters,
     UNKNOWN_SOURCE,
-} from '@/components/Admin/serverFilters'
+} from '@/components/Admin/guildFilters'
 import { useAdminFormat } from '@/components/Admin/useAdminFormat'
 import { useAdminFilters } from '@/hooks/useAdminFilters'
 import { useAdminServers } from '@/hooks/useAdminMetrics'
@@ -50,10 +49,10 @@ function useTableUrlState(defaultSort: string) {
     return { state, onStateChange }
 }
 
-function ServerFiltersBar({ rows }: { rows: AdminServerRow[] }) {
+function GuildFiltersBar({ rows }: Readonly<{ rows: AdminServerRow[] }>) {
     const { t } = useTranslation()
     const { params, update } = useAdminFilters()
-    const filters = parseServerFilters(params)
+    const filters = parseGuildFilters(params)
     const sources = useMemo(
         () =>
             [
@@ -204,7 +203,7 @@ function useServerColumns(): DataTableColumn<AdminServerRow>[] {
                 csv: (r) => r.name,
                 cell: (r) => (
                     <div className='flex min-w-[220px] items-center gap-2'>
-                        <ServerIcon name={r.name} iconUrl={r.iconUrl} />
+                        <GuildIcon name={r.name} iconUrl={r.iconUrl} />
                         <div className='min-w-0'>
                             <Link
                                 to={link(`/admin/servers/${r.guildId}`)}
@@ -359,9 +358,9 @@ export default function AdminServersPage() {
     const table = useTableUrlState('plays')
     const rows = useMemo(
         () =>
-            applyServerFilters(
+            applyGuildFilters(
                 query.data?.servers ?? [],
-                parseServerFilters(params),
+                parseGuildFilters(params),
             ),
         [query.data, params],
     )
@@ -378,31 +377,29 @@ export default function AdminServersPage() {
                 onRefresh={() => void query.refetch()}
                 refreshing={query.isFetching}
             />
-            {query.isLoading ? (
-                <AdminLoading rows={1} />
-            ) : query.isError || !query.data ? (
-                <AdminError onRetry={() => void query.refetch()} />
-            ) : (
-                <DataTable
-                    label={t('admin.servers.title')}
-                    rows={rows}
-                    total={query.data.servers.length}
-                    columns={columns}
-                    getRowId={(r) => r.guildId}
-                    searchText={(r) => `${r.name} ${r.guildId}`}
-                    searchPlaceholder={t('admin.servers.search')}
-                    toolbar={<ServerFiltersBar rows={query.data.servers} />}
-                    onRowClick={(r) =>
-                        navigate(link(`/admin/servers/${r.guildId}`), {
-                            state: { from: location.search },
-                        })
-                    }
-                    emptyText={t('admin.servers.empty')}
-                    csvFilename={`lucky-servers-${query.data.period}.csv`}
-                    state={table.state}
-                    onStateChange={table.onStateChange}
-                />
-            )}
+            <AdminQueryState query={query} rows={1}>
+                {(data) => (
+                    <DataTable
+                        label={t('admin.servers.title')}
+                        rows={rows}
+                        total={data.servers.length}
+                        columns={columns}
+                        getRowId={(r) => r.guildId}
+                        searchText={(r) => `${r.name} ${r.guildId}`}
+                        searchPlaceholder={t('admin.servers.search')}
+                        toolbar={<GuildFiltersBar rows={data.servers} />}
+                        onRowClick={(r) =>
+                            navigate(link(`/admin/servers/${r.guildId}`), {
+                                state: { from: location.search },
+                            })
+                        }
+                        emptyText={t('admin.servers.empty')}
+                        csvFilename={`lucky-servers-${data.period}.csv`}
+                        state={table.state}
+                        onStateChange={table.onStateChange}
+                    />
+                )}
+            </AdminQueryState>
         </section>
     )
 }

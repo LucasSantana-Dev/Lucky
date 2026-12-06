@@ -15,7 +15,7 @@ export default function InfoHint({
     text,
     label,
     className,
-}: {
+}: Readonly<{
     /** Glossary entry to explain. */
     metric?: AdminMetricKey
     /** Free text instead of a glossary entry (health rules, scope). */
@@ -23,7 +23,7 @@ export default function InfoHint({
     /** What the button explains, for screen readers. */
     label?: string
     className?: string
-}) {
+}>) {
     const { t } = useTranslation()
     const [open, setOpen] = useState(false)
     const body =
@@ -40,7 +40,10 @@ export default function InfoHint({
                         aria-label={t('admin.hint.explain', { name })}
                         onClick={(e) => {
                             // A tap on touch screens toggles; do not sort or
-                            // open the row the button sits in.
+                            // open the row the button sits in. preventDefault
+                            // skips Radix's own close-on-click handler, which
+                            // would undo the toggle.
+                            e.preventDefault()
                             e.stopPropagation()
                             setOpen((v) => !v)
                         }}

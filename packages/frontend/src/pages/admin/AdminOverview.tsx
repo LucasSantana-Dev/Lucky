@@ -11,8 +11,7 @@ import {
 import type { AdminOverview } from '@lucky/shared/constants'
 import {
     AdminEmpty,
-    AdminError,
-    AdminLoading,
+    AdminQueryState,
     AdminPageHeader,
     AdminPanel,
     AdminToolbar,
@@ -31,9 +30,21 @@ import { useAuthStore } from '@/stores/authStore'
 function LiveStrip() {
     const { t } = useTranslation()
     const f = useAdminFormat()
-    const { link } = useAdminFilters()
+    const { link, scope } = useAdminFilters()
     const ops = useAdminOperations()
     const live = ops.data?.live
+    const snap = live?.available ? live.snapshot : null
+    // Same scope as the rest of the page: external by default.
+    const sessions = snap
+        ? scope === 'external'
+            ? snap.externalSessions
+            : snap.activeSessions
+        : 0
+    const listeners = snap
+        ? scope === 'external'
+            ? snap.externalListeners
+            : snap.listeners
+        : 0
     return (
         <Link
             to={link('/admin/live')}
@@ -51,13 +62,13 @@ function LiveStrip() {
                 <>
                     <span className='text-sm text-lucky-text-secondary'>
                         <span className='font-mono font-semibold tabular-nums text-lucky-text-primary'>
-                            {f.number(live.snapshot.activeSessions)}
+                            {f.number(sessions)}
                         </span>{' '}
                         {t('admin.glossary.metrics.sessionsNow.label')}
                     </span>
                     <span className='text-sm text-lucky-text-secondary'>
                         <span className='font-mono font-semibold tabular-nums text-lucky-text-primary'>
-                            {f.number(live.snapshot.listeners)}
+                            {f.number(listeners)}
                         </span>{' '}
                         {t('admin.glossary.metrics.listenersNow.label')}
                     </span>
@@ -80,10 +91,10 @@ function LiveStrip() {
 function Attention({
     data,
     showCommands,
-}: {
+}: Readonly<{
     data: AdminOverview
     showCommands: boolean
-}) {
+}>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
     const { link } = useAdminFilters()
@@ -111,7 +122,7 @@ function Attention({
                             {t('admin.overview.supportTitle')}
                         </h4>
                         <Link
-                            to='/admin/support'
+                            to={link('/admin/support')}
                             className='lucky-focus-visible inline-flex items-center gap-1 text-sm text-lucky-text-primary hover:text-lucky-brand-text'
                         >
                             {t('admin.overview.supportNew', {
@@ -241,7 +252,7 @@ function Attention({
     )
 }
 
-function OverviewContent({ data }: { data: AdminOverview }) {
+function OverviewContent({ data }: Readonly<{ data: AdminOverview }>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
     const { link } = useAdminFilters()
@@ -395,13 +406,9 @@ export default function AdminOverviewPage() {
                 onRefresh={() => void query.refetch()}
                 refreshing={query.isFetching}
             />
-            {query.isLoading ? (
-                <AdminLoading />
-            ) : query.isError || !query.data ? (
-                <AdminError onRetry={() => void query.refetch()} />
-            ) : (
-                <OverviewContent data={query.data} />
-            )}
+            <AdminQueryState query={query}>
+                {(data) => <OverviewContent data={data} />}
+            </AdminQueryState>
         </section>
     )
 }

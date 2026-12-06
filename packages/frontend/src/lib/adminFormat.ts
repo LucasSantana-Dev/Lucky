@@ -25,16 +25,10 @@ export function computeDelta(
 ): Delta {
     if (previous === 0) {
         if (value === 0) return { direction: 'flat', pct: 0, tone: 'neutral' }
-        return {
-            direction: 'new',
-            pct: null,
-            tone:
-                polarity === 'none'
-                    ? 'neutral'
-                    : polarity === 'up'
-                      ? 'good'
-                      : 'bad',
-        }
+        let tone: DeltaTone = 'neutral'
+        if (polarity === 'up') tone = 'good'
+        else if (polarity === 'down') tone = 'bad'
+        return { direction: 'new', pct: null, tone }
     }
     const pct = ((value - previous) / Math.abs(previous)) * 100
     // Under half a percent reads as "no change" to a person.
@@ -174,15 +168,22 @@ export function splitDuration(totalSeconds: number): {
     }
 }
 
+// eslint-disable-next-line no-control-regex
+const FORMULA_START = /^(?:[\t\r]|[\s\x00-\x1f]*[=+\-@])/
+
 /** Escapes one CSV cell (RFC 4180): quotes when needed, doubles quotes. */
 export function csvCell(
     value: string | number | boolean | null | undefined,
 ): string {
     if (value === null || value === undefined) return ''
     const text = String(value)
-    // Leading = + - @ would run as a formula in a spreadsheet.
+    // Leading = + - @ (also after spaces or control characters, which some
+    // importers trim) or a leading tab or carriage return would run as a
+    // formula in a spreadsheet (OWASP CSV injection).
     const safe =
-        /^[=+\-@]/.test(text) && typeof value === 'string' ? `'${text}` : text
+        typeof value === 'string' && FORMULA_START.test(text)
+            ? `'${text}`
+            : text
     return /[",\n\r;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 

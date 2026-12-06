@@ -4,14 +4,13 @@ import { ArrowLeft, Building2, LogOut } from 'lucide-react'
 import type { AdminServerDetail } from '@lucky/shared/constants'
 import {
     AdminEmpty,
-    AdminError,
-    AdminLoading,
+    AdminQueryState,
     AdminPanel,
     AdminToolbar,
 } from '@/components/Admin/AdminChrome'
 import { BarChart, HorizontalBars } from '@/components/Admin/charts'
 import { HealthBadge } from '@/components/Admin/health'
-import { CopyId, ServerIcon } from '@/components/Admin/ServerIdentity'
+import { CopyId, GuildIcon } from '@/components/Admin/GuildIdentity'
 import KpiTile from '@/components/Admin/KpiTile'
 import { useAdminFormat } from '@/components/Admin/useAdminFormat'
 import { useCommandColumns } from '@/components/Admin/commandColumns'
@@ -29,7 +28,7 @@ function settingValue(
     return String(v)
 }
 
-function DetailContent({ data }: { data: AdminServerDetail }) {
+function DetailContent({ data }: Readonly<{ data: AdminServerDetail }>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
     const commandColumns = useCommandColumns()
@@ -40,7 +39,7 @@ function DetailContent({ data }: { data: AdminServerDetail }) {
     return (
         <div className='space-y-5'>
             <header className='surface-panel flex flex-wrap items-center gap-4 p-4'>
-                <ServerIcon name={s.name} iconUrl={s.iconUrl} size='lg' />
+                <GuildIcon name={s.name} iconUrl={s.iconUrl} size='lg' />
                 <div className='min-w-0 flex-1 space-y-1'>
                     <h2
                         id='admin-server-heading'
@@ -50,7 +49,7 @@ function DetailContent({ data }: { data: AdminServerDetail }) {
                     </h2>
                     <CopyId id={s.guildId} />
                     <div className='flex flex-wrap items-center gap-1.5 pt-1'>
-                        <HealthBadge health={s.health} withHint />
+                        <HealthBadge health={s.health} />
                         {s.internal && (
                             <span className='inline-flex items-center gap-1 rounded-sm border border-lucky-border-strong bg-lucky-bg-active px-1.5 py-0.5 text-xs font-semibold text-lucky-text-secondary'>
                                 <Building2
@@ -321,18 +320,16 @@ export default function AdminServerDetailPage() {
                 onRefresh={() => void query.refetch()}
                 refreshing={query.isFetching}
             />
-            {query.isLoading ? (
-                <AdminLoading />
-            ) : query.isError || !query.data ? (
-                <>
-                    <h2 id='admin-server-heading' className='sr-only'>
-                        {t('admin.detail.title')}
-                    </h2>
-                    <AdminError onRetry={() => void query.refetch()} />
-                </>
-            ) : (
-                <DetailContent data={query.data} />
+            {!query.data && (
+                // The section is labelled by the server name once it loads;
+                // until then (loading or error) this heading names it.
+                <h2 id='admin-server-heading' className='sr-only'>
+                    {t('admin.detail.title')}
+                </h2>
             )}
+            <AdminQueryState query={query}>
+                {(data) => <DetailContent data={data} />}
+            </AdminQueryState>
         </section>
     )
 }

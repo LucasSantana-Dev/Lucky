@@ -22,10 +22,10 @@ export function AdminAccessDenied() {
 export default function AdminGuard({
     page,
     children,
-}: {
+}: Readonly<{
     page: AdminPageId
     children: ReactNode
-}) {
+}>) {
     const role = useAuthStore(selectAdminRole)
     if (!canViewAdminPage(role, page)) return <AdminAccessDenied />
     return <>{children}</>

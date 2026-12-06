@@ -16,7 +16,9 @@ import {
 /** The admin format helpers bound to the active language. */
 export function useAdminFormat() {
     const { i18n } = useTranslation()
-    const locale = i18n.language || 'en'
+    // The language actually loaded (en for en-GB), so numbers and dates
+    // match the text around them.
+    const locale = i18n.resolvedLanguage || i18n.language || 'en'
     return useMemo(
         () => ({
             locale,

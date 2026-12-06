@@ -7,13 +7,18 @@ import { ADMIN_HEALTH_STATES } from './adminGlossary'
 import InfoHint from './InfoHint'
 import { HEALTH_STYLE } from './healthStyle'
 
+/**
+ * A health state with its icon. By default an info button explains the
+ * rule, so keyboard and screen reader users get it too; the glossary turns
+ * it off because it prints the rule next to the badge.
+ */
 export function HealthBadge({
     health,
-    withHint = false,
-}: {
+    withHint = true,
+}: Readonly<{
     health: AdminServerHealth
     withHint?: boolean
-}) {
+}>) {
     const { t } = useTranslation()
     const style = HEALTH_STYLE[health]
     const Icon = style.icon
@@ -25,7 +30,6 @@ export function HealthBadge({
                     'inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-1.5 py-0.5 text-xs font-semibold',
                     style.badge,
                 )}
-                title={t(`admin.glossary.health.${health}.rule`)}
             >
                 <Icon className='h-3 w-3' aria-hidden='true' />
                 {label}
@@ -47,11 +51,11 @@ export function HealthBadge({
 export function HealthBar({
     health,
     linkFor,
-}: {
+}: Readonly<{
     health: Record<AdminServerHealth, number>
     /** Href of the Servers page filtered by one state. */
     linkFor: (state: AdminServerHealth) => string
-}) {
+}>) {
     const { t } = useTranslation()
     const f = useAdminFormat()
     const total = ADMIN_HEALTH_STATES.reduce(

@@ -34,11 +34,11 @@ function Stat({
     label,
     value,
     detail,
-}: {
+}: Readonly<{
     label: string
     value: number
     detail: string
-}) {
+}>) {
     return (
         <div className='rounded-lg border border-lucky-border bg-lucky-bg-secondary/60 px-4 py-3'>
             <p className='text-xs text-lucky-text-tertiary'>{label}</p>
@@ -50,7 +50,7 @@ function Stat({
     )
 }
 
-function SessionRow({ session }: { session: OpsLiveSession }) {
+function SessionRow({ session }: Readonly<{ session: OpsLiveSession }>) {
     const { t } = useTranslation()
     const hours = Math.floor(session.minutesActive / 60)
     const minutes = session.minutesActive % 60
@@ -116,14 +116,14 @@ function SessionControls({
     onOrigin,
     onStatus,
     onSort,
-}: {
+}: Readonly<{
     origin: Origin
     status: StatusFilter
     sort: SessionSort
     onOrigin: (v: Origin) => void
     onStatus: (v: StatusFilter) => void
     onSort: (v: SessionSort) => void
-}) {
+}>) {
     const { t } = useTranslation()
     return (
         <div className='flex flex-wrap items-center gap-2'>
@@ -175,7 +175,7 @@ function SessionControls({
     )
 }
 
-function LivePanel({ live }: { live: OpsLiveReading }) {
+function LivePanel({ live }: Readonly<{ live: OpsLiveReading }>) {
     const { t } = useTranslation()
     const clock = useClock()
     const [origin, setOrigin] = useState<Origin>('all')
@@ -255,7 +255,7 @@ function LivePanel({ live }: { live: OpsLiveReading }) {
     )
 }
 
-function ErrorsPanel({ errors }: { errors: OpsErrorsReading }) {
+function ErrorsPanel({ errors }: Readonly<{ errors: OpsErrorsReading }>) {
     const { t } = useTranslation()
     const clock = useClock()
 
