@@ -117,6 +117,11 @@ import {
     handleDormantDmButton,
 } from '../services/dormantDm/dormantDm'
 import {
+    REMOVAL_SURVEY_SELECT_PREFIX,
+    handleRemovalSurveySelect,
+    sendRemovalSurvey,
+} from '../services/removalSurvey/removalSurvey'
+import {
     ensureHelpPanel,
     handleHelpRequestButton,
     HELP_REQUEST_BUTTON_ID,
@@ -838,6 +843,15 @@ async function runInteraction(
             return
         }
 
+        // "Why did you remove Lucky?" menu on the DM to the owner.
+        if (
+            interaction.isStringSelectMenu() &&
+            interaction.customId.startsWith(REMOVAL_SURVEY_SELECT_PREFIX)
+        ) {
+            await handleRemovalSurveySelect(interaction)
+            return
+        }
+
         if (
             interaction.isStringSelectMenu() &&
             interaction.customId === HELP_CATEGORY_SELECT_ID
@@ -900,6 +914,9 @@ function handleGuildDelete(client: Client): void {
         // Keep metrics, DB state and in-memory caches untouched.
         if (unavailable) return
         guildLeavesTotal.inc()
+        // Ask the owner why, before the leave bookkeeping clears the guild's
+        // saved language. Never throws.
+        await sendRemovalSurvey(client, guild)
         await recordGuildLeave(guild.id, guild.name).catch((error) => {
             errorLog({
                 message: 'Error recording guild leave',

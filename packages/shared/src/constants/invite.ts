@@ -192,6 +192,10 @@ export const ACTIVATION_EVENT_KINDS = [
     // (reason: join, tell:<choice>, reply or optout).
     'dormant_dm_sent',
     'dormant_dm_action',
+    // DM to the owner of a guild that removed the bot (reason: sent,
+    // undeliverable or failed) and the reason they picked.
+    'removal_survey_sent',
+    'removal_survey_answer',
 ] as const
 
 export type ActivationEventKind = (typeof ACTIVATION_EVENT_KINDS)[number]
