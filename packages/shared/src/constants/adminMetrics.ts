@@ -18,14 +18,22 @@
  * - every rate is 0..1, every duration is in milliseconds, every time is ISO.
  */
 
-export const ADMIN_PERIODS = ['24h', '7d', '30d', '90d'] as const
+export const ADMIN_PERIODS = ['24h', '7d', '14d', '30d'] as const
 export type AdminPeriod = (typeof ADMIN_PERIODS)[number]
 
 export const ADMIN_SCOPES = ['external', 'all'] as const
 export type AdminScope = (typeof ADMIN_SCOPES)[number]
 
-/** A number for the chosen window next to the same-length window before it. */
-export type AdminMetric = { value: number; previous: number }
+/**
+ * A number for the chosen window next to the same-length window before it.
+ * `previous` is null when that window starts before the data the metric
+ * depends on can exist: track_history keeps 30 days, so every metric built
+ * on it (plays, requestedPlays, requesters, playingServers, activeServers,
+ * skipRate, autoplayShare) has no previous when the previous window starts
+ * more than 30 days ago (the 30d period). Command and membership based
+ * metrics always carry a number (180 days of retention or none).
+ */
+export type AdminMetric = { value: number; previous: number | null }
 
 export type AdminWindow = {
     period: AdminPeriod
