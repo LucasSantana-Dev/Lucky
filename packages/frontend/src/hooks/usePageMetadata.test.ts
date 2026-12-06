@@ -55,4 +55,40 @@ describe('usePageMetadata', () => {
         expect(document.title).toBe('B')
         expect(metaContent()).toBe('desc B')
     })
+
+    describe('canonical', () => {
+        const canonicalHref = () =>
+            document.querySelector('link[rel="canonical"]')?.getAttribute('href')
+
+        afterEach(() => {
+            document
+                .querySelectorAll('link[rel="canonical"]')
+                .forEach((el) => el.remove())
+        })
+
+        test('creates the canonical link when it is missing', () => {
+            renderHook(() =>
+                usePageMetadata({ title: 'T', canonical: 'https://x.test/a' }),
+            )
+            expect(canonicalHref()).toBe('https://x.test/a')
+        })
+
+        test('replaces the canonical the served HTML shipped with', () => {
+            const link = document.createElement('link')
+            link.setAttribute('rel', 'canonical')
+            link.setAttribute('href', 'https://x.test/docs')
+            document.head.appendChild(link)
+
+            renderHook(() =>
+                usePageMetadata({ title: 'T', canonical: 'https://x.test/docs/faq' }),
+            )
+            expect(canonicalHref()).toBe('https://x.test/docs/faq')
+            expect(document.querySelectorAll('link[rel="canonical"]')).toHaveLength(1)
+        })
+
+        test('leaves the canonical alone when none is given', () => {
+            renderHook(() => usePageMetadata({ title: 'T' }))
+            expect(canonicalHref()).toBeUndefined()
+        })
+    })
 })
