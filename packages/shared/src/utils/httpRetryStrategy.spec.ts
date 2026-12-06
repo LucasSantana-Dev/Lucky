@@ -1,3 +1,4 @@
+import { describe, expect, it, jest } from '@jest/globals'
 import {
     parseRetryAfterMs,
     throwIfRetryable,
@@ -71,7 +72,7 @@ describe('throwIfRetryable', () => {
 
 describe('withRetry', () => {
     it('returns the result on first success without retrying', async () => {
-        const fn = jest.fn().mockResolvedValue('ok')
+        const fn = jest.fn<() => Promise<unknown>>().mockResolvedValue('ok')
         const result = await withRetry('test', fn)
         expect(result).toBe('ok')
         expect(fn).toHaveBeenCalledTimes(1)
@@ -79,7 +80,7 @@ describe('withRetry', () => {
 
     it('retries after a 429 Response and succeeds', async () => {
         const fn = jest
-            .fn()
+            .fn<() => Promise<unknown>>()
             .mockRejectedValueOnce(
                 new Response(null, {
                     status: 429,
@@ -99,7 +100,9 @@ describe('withRetry', () => {
             status: 429,
             headers: { 'Retry-After': '0' },
         })
-        const fn = jest.fn().mockRejectedValue(rateLimited)
+        const fn = jest
+            .fn<() => Promise<unknown>>()
+            .mockRejectedValue(rateLimited)
 
         await expect(withRetry('test', fn, 2)).rejects.toBe(rateLimited)
         expect(fn).toHaveBeenCalledTimes(3)
@@ -107,7 +110,7 @@ describe('withRetry', () => {
 
     it('rethrows immediately for a non-429 error without retrying', async () => {
         const err = new Error('boom')
-        const fn = jest.fn().mockRejectedValue(err)
+        const fn = jest.fn<() => Promise<unknown>>().mockRejectedValue(err)
 
         await expect(withRetry('test', fn)).rejects.toBe(err)
         expect(fn).toHaveBeenCalledTimes(1)
@@ -119,7 +122,7 @@ describe('withRetry', () => {
             headers: { 'Retry-After': '0' },
         })
         const fn = jest
-            .fn()
+            .fn<() => Promise<unknown>>()
             .mockRejectedValueOnce(serverError)
             .mockResolvedValueOnce('ok')
 
@@ -137,7 +140,7 @@ describe('withRetry', () => {
             headers: { 'Retry-After': '0' },
         })
         const fn = jest
-            .fn()
+            .fn<() => Promise<unknown>>()
             .mockRejectedValueOnce(rateLimited)
             .mockResolvedValueOnce('ok')
 
@@ -152,7 +155,7 @@ describe('withRetry', () => {
     it('retries a network error when retryNetworkErrors is true', async () => {
         const networkError = new Error('Network timeout')
         const fn = jest
-            .fn()
+            .fn<() => Promise<unknown>>()
             .mockRejectedValueOnce(networkError)
             .mockResolvedValueOnce('ok')
 
@@ -166,7 +169,9 @@ describe('withRetry', () => {
 
     it('does not retry a network error when retryNetworkErrors is false', async () => {
         const networkError = new Error('Network timeout')
-        const fn = jest.fn().mockRejectedValue(networkError)
+        const fn = jest
+            .fn<() => Promise<unknown>>()
+            .mockRejectedValue(networkError)
 
         await expect(
             withRetry('test', fn, 2, { retryNetworkErrors: false }),
@@ -176,7 +181,9 @@ describe('withRetry', () => {
 
     it('does not retry a non-network error even when retryNetworkErrors is true', async () => {
         const logicError = new Error('Invalid input: malformed JSON')
-        const fn = jest.fn().mockRejectedValue(logicError)
+        const fn = jest
+            .fn<() => Promise<unknown>>()
+            .mockRejectedValue(logicError)
 
         await expect(
             withRetry('test', fn, 2, { retryNetworkErrors: true }),
@@ -187,7 +194,7 @@ describe('withRetry', () => {
     it('retries an ECONNREFUSED error when retryNetworkErrors is true', async () => {
         const connRefused = new Error('ECONNREFUSED: connection refused')
         const fn = jest
-            .fn()
+            .fn<() => Promise<unknown>>()
             .mockRejectedValueOnce(connRefused)
             .mockResolvedValueOnce('ok')
 
@@ -205,7 +212,7 @@ describe('withRetry', () => {
         Object.defineProperty(wrappedError, 'cause', { value: cause })
 
         const fn = jest
-            .fn()
+            .fn<() => Promise<unknown>>()
             .mockRejectedValueOnce(wrappedError)
             .mockResolvedValueOnce('ok')
 
@@ -223,7 +230,7 @@ describe('withRetry', () => {
             headers: { 'Retry-After': '0' },
         })
         const fn = jest
-            .fn()
+            .fn<() => Promise<unknown>>()
             .mockRejectedValueOnce(serverErrorWithRetryAfter)
             .mockResolvedValueOnce('ok')
 

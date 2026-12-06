@@ -2,7 +2,10 @@ import type { Client, TextChannel, Message } from 'discord.js'
 import { EmbedBuilder } from 'discord.js'
 import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import { getTwitchUserAccessToken } from '../twitch'
-import { throwIfRetryable, withRetry } from '../utils/httpRetryStrategy'
+import {
+    throwIfRetryable,
+    withRetry,
+} from '@lucky/shared/utils/httpRetryStrategy'
 
 const RETRYABLE_STATUSES = [
     429,

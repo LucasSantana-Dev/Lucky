@@ -57,3 +57,37 @@ export const delay = (ms: number): Promise<void> =>
     new Promise((resolve) => {
         setTimeout(resolve, ms)
     })
+
+export interface MapWithConcurrencyOptions<S> {
+    /** Stop starting new items once aborted; in-flight items still finish. */
+    signal?: AbortSignal
+    /** Value left in the slot of every item that was never started. */
+    skipped?: S
+}
+
+/**
+ * Map `items` through `fn` with at most `limit` calls in flight. Results keep
+ * the input order. The first rejection rejects the whole call (callers that
+ * want per-item tolerance catch inside `fn`). With `options.signal`, items not
+ * yet started when it aborts are left as `options.skipped`.
+ */
+export async function mapWithConcurrency<T, R, S = never>(
+    items: readonly T[],
+    limit: number,
+    fn: (item: T, index: number) => Promise<R>,
+    options: MapWithConcurrencyOptions<S> = {},
+): Promise<Array<R | S>> {
+    const { signal, skipped } = options
+    const results = items.map(() => skipped as S) as Array<R | S>
+    let next = 0
+    const worker = async (): Promise<void> => {
+        while (next < items.length && !signal?.aborted) {
+            const index = next++
+            results[index] = await fn(items[index] as T, index)
+        }
+    }
+    await Promise.all(
+        Array.from({ length: Math.min(limit, items.length) }, worker),
+    )
+    return results
+}
