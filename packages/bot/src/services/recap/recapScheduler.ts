@@ -259,12 +259,19 @@ export async function resolveRecapChannel(
 /**
  * The same days one week earlier, for the recap's comparison field. A failed
  * read only drops the comparison: the recap itself still posts.
+ *
+ * Left out when Lucky was not in the guild for that whole stretch: a guild
+ * that joined this week (it gets a recap from one play, FIRST_WEEK_MIN_PLAYS)
+ * has an empty week before it, and the field then said "music is back after
+ * a quiet week" on its very first recap.
  */
 export async function getPreviousRecap(
     guildId: string,
     window: { from: Date; to: Date },
+    joinedTimestamp?: number | null,
 ): Promise<RecapPayload | undefined> {
     const { from, to } = previousWindow(window)
+    if (joinedTimestamp && joinedTimestamp > from.getTime()) return undefined
     try {
         return await getWeeklyRecap(guildId, from, to, recapIdentity)
     } catch (error) {
@@ -714,7 +721,11 @@ export class RecapScheduler extends IntervalScheduler {
                 )
             }
 
-            const previous = await getPreviousRecap(guildId, { from, to })
+            const previous = await getPreviousRecap(
+                guildId,
+                { from, to },
+                guild.joinedTimestamp,
+            )
             const highlights = await loadRecapHighlights(
                 guildId,
                 { from, to },

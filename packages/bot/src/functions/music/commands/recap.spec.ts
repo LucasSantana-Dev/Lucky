@@ -279,7 +279,11 @@ describe('recap preview', () => {
             window.to,
             'IDENTITY',
         )
-        expect(getPreviousRecapMock).toHaveBeenCalledWith('g-1', window)
+        expect(getPreviousRecapMock).toHaveBeenCalledWith(
+            'g-1',
+            window,
+            undefined,
+        )
         expect(loadRecapHighlightsMock).toHaveBeenCalledWith('g-1', window, 12)
         expect(buildRecapEmbedMock).toHaveBeenCalledWith(
             { plays: 12 },
