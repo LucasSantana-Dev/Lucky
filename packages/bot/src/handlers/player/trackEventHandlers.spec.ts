@@ -1,6 +1,10 @@
 import { type GuildQueue, type Track } from 'discord-player'
 import { setupTrackHandlers } from './trackEventHandlers'
 import {
+    markSessionEnd,
+    resetSessionEndReasonsForTests,
+} from '../../services/musicManagement/sessionEndReason'
+import {
     requestRestartAtBoundary,
     resetRestartDrainForTests,
 } from '../../services/musicManagement/restartDrain'
@@ -46,9 +50,11 @@ const scheduleNextSpotifyPrefetchMock = jest.fn()
 const clearIdleTimerMock = jest.fn()
 const armEndLeaveNoticeMock = jest.fn()
 const clearLeaveNoticeMock = jest.fn()
+const isEndLeaveMock = jest.fn((..._args: unknown[]) => false)
 jest.mock('../../services/musicManagement/leaveNotice', () => ({
     armEndLeaveNotice: (...args: unknown[]) => armEndLeaveNoticeMock(...args),
     clearLeaveNotice: (...args: unknown[]) => clearLeaveNoticeMock(...args),
+    isEndLeave: (...args: unknown[]) => isEndLeaveMock(...args),
 }))
 jest.mock('../../services/musicManagement/idleDisconnect', () => ({
     scheduleIdleDisconnect: jest.fn(),
@@ -1470,6 +1476,66 @@ describe('track history when a queue is deleted mid-play', () => {
             tracks: 1,
             youtubeTracks: 1,
             withoutYoutube: false,
+        })
+    })
+
+    describe('end reason', () => {
+        afterEach(() => {
+            isEndLeaveMock.mockReturnValue(false)
+            resetSessionEndReasonsForTests()
+        })
+
+        it('logs the cause marked before the delete (/stop)', async () => {
+            const handlers = setupHandlers()
+            const queue = makeQueue()
+            markSessionEnd('guild-1', 'stop')
+
+            await handlers.queueDelete(queue)
+
+            expect(sessionEnd()).toMatchObject({ endReason: 'stop' })
+        })
+
+        it('reads discord-player leaving an autoplay queue that ran dry as autoplay_ran_dry', async () => {
+            const handlers = setupHandlers()
+            const queue = makeQueue()
+            ;(queue as unknown as { repeatMode: number }).repeatMode =
+                QueueRepeatMode.AUTOPLAY
+            isEndLeaveMock.mockReturnValue(true)
+
+            await handlers.queueDelete(queue)
+
+            expect(sessionEnd()).toMatchObject({
+                endReason: 'autoplay_ran_dry',
+            })
+        })
+
+        it('reads the same leave without autoplay as queue_end', async () => {
+            const handlers = setupHandlers()
+            isEndLeaveMock.mockReturnValue(true)
+
+            await handlers.queueDelete(makeQueue())
+
+            expect(sessionEnd()).toMatchObject({ endReason: 'queue_end' })
+        })
+
+        it('reads a delete with leaveOnEmpty on and nobody in the call as empty_channel', async () => {
+            const handlers = setupHandlers()
+            const queue = makeQueue()
+            ;(queue as unknown as { options: object }).options = {
+                leaveOnEmpty: true,
+            }
+
+            await handlers.queueDelete(queue)
+
+            expect(sessionEnd()).toMatchObject({ endReason: 'empty_channel' })
+        })
+
+        it('says unknown when nothing explains the delete', async () => {
+            const handlers = setupHandlers()
+
+            await handlers.queueDelete(makeQueue())
+
+            expect(sessionEnd()).toMatchObject({ endReason: 'unknown' })
         })
     })
 

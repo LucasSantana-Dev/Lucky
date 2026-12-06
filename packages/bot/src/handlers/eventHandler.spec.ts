@@ -220,6 +220,13 @@ jest.mock('../services/AiDevToolkitService', () => ({
     },
 }))
 
+const recordGuildLeaveContextMock = jest.fn((..._args: unknown[]) =>
+    Promise.resolve(undefined),
+)
+jest.mock('../services/guildLeaveContext', () => ({
+    recordGuildLeaveContext: (...args: unknown[]) =>
+        recordGuildLeaveContextMock(...args),
+}))
 jest.mock('../services/guildMembershipService', () => ({
     recordGuildJoin: async (...args: Parameters<typeof recordGuildJoinMock>) =>
         recordGuildJoinMock(...args),
@@ -1797,6 +1804,10 @@ describe('eventHandler', () => {
                 expect(recordGuildLeaveMock).toHaveBeenCalledWith(
                     'db-leave-guild',
                     'DB Leave Guild',
+                )
+                // How long it stayed, what it played, how its last session ended.
+                expect(recordGuildLeaveContextMock).toHaveBeenCalledWith(
+                    expect.objectContaining({ id: 'db-leave-guild' }),
                 )
             })
 

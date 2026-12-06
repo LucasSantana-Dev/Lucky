@@ -1,3 +1,5 @@
+import { recordGuildLeaveContext } from '../services/guildLeaveContext'
+import { forgetGuildSessionEnds } from '../services/musicManagement/sessionEndReason'
 import { suggestTracks } from './trackSuggestions'
 import { withLowSpotifyPriority } from '@lucky/shared/utils/spotify/spotifyGate'
 import {
@@ -872,6 +874,9 @@ function handleGuildDelete(client: Client): void {
                 error,
             })
         })
+        await recordGuildLeaveContext(guild).catch((error: unknown) => {
+            errorLog({ message: 'Error recording guild leave context', error })
+        })
         try {
             const duplicateDetection =
                 (await import('../utils/music/duplicateDetection/index.js')) as {
@@ -882,6 +887,7 @@ function handleGuildDelete(client: Client): void {
             duplicateDetection.clearAllGuildCaches(guild.id)
             void clearAutoplayGuildState(guild.id)
             cleanupGuildState(guild.id)
+            forgetGuildSessionEnds(guild.id)
         } catch (err) {
             errorLog({
                 message: 'Error clearing history on guild delete:',

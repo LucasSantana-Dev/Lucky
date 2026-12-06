@@ -42,7 +42,12 @@ import {
 import {
     armEndLeaveNotice,
     clearLeaveNotice,
+    isEndLeave,
 } from '../../services/musicManagement/leaveNotice'
+import {
+    recordSessionEnd,
+    resolveSessionEndReason,
+} from '../../services/musicManagement/sessionEndReason'
 import { clearVotes } from '../../services/musicManagement/voteSkipStore'
 import {
     dropQueuedAutoplayPicksByArtist,
@@ -550,15 +555,25 @@ function logSessionEnd(queue: GuildQueue): void {
     const streak = takeSkipStreak(guildId)
     const sources = takeSessionSources(guildId)
     const session = takeSession(guildId)
+    const listeners = listenerIds(queue).length
+    const endReason = resolveSessionEndReason(guildId, {
+        endLeave: isEndLeave(queue),
+        autoplay: queue.repeatMode === QueueRepeatMode.AUTOPLAY,
+        emptyLeave: queue.options?.leaveOnEmpty === true && listeners === 0,
+    })
+    // A queue that never started a track (a failed connect, a resume that
+    // found nothing) is not a session anyone heard: logged, not recorded.
+    if (session) recordSessionEnd(guildId, endReason)
     infoLog({
         message: 'Session ended',
         data: {
             guildId,
             guildName: queue.guild.name,
+            endReason,
             ...(session ?? {}),
             skipsBeforeEnd: streak.skips,
             autoplaySkipsBeforeEnd: streak.autoplaySkips,
-            listeners: listenerIds(queue).length,
+            listeners,
             tracks: sources.tracks,
             youtubeTracks: sources.youtubeTracks,
             ...(sources.tracks > 0

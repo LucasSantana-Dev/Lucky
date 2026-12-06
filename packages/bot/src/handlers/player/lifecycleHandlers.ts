@@ -1,3 +1,4 @@
+import { markSessionEnd } from '../../services/musicManagement/sessionEndReason'
 import type { GuildQueue } from 'discord-player'
 import type { Client, VoiceState } from 'discord.js'
 import { ChannelType } from 'discord.js'
@@ -57,7 +58,10 @@ export const setupVoiceKickDetection = (client: Client): void => {
                     )
                     // A kick is not the queue-end leave, even past the 5 min mark.
                     disarmEndLeaveNotice(oldState.guild.id)
-                    if (queue && !queue.deleted) queue.delete()
+                    if (queue && !queue.deleted) {
+                        markSessionEnd(oldState.guild.id, 'disconnected')
+                        queue.delete()
+                    }
                     // Same per-session state /leave and idle disconnect drop.
                     collaborativePlaylistService.clearGuildState(
                         oldState.guild.id,
