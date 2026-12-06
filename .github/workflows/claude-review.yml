@@ -24,8 +24,16 @@ on:
     issue_comment:
         types: [created]
 
+# Any comment on the PR (Sonar, cubic, bots) fires issue_comment. Only a
+# `/claude-review` comment shares the PR's group; every other comment gets a
+# group of its own (its run id), so it can no longer cancel the review that
+# the PR's opening started a few seconds earlier.
 concurrency:
-    group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+    group: >-
+        claude-review-${{ github.event.pull_request.number || github.event.issue.number }}-${{
+          github.event_name == 'issue_comment'
+          && !(github.event.comment.body == '/claude-review' || startsWith(github.event.comment.body, '/claude-review '))
+          && github.run_id || 'review' }}
     cancel-in-progress: true
 
 permissions:

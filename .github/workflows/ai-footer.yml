@@ -20,9 +20,12 @@ permissions:
     contents: read
     pull-requests: write
 
+# Runs queue instead of cancelling: cleaning the body fires `edited`, and
+# cancelling the run that did the cleaning left a red "cancelled" check on
+# every PR. The job takes seconds, so waiting costs nothing.
 concurrency:
     group: ai-footer-${{ github.event.pull_request.number }}
-    cancel-in-progress: true
+    cancel-in-progress: false
 
 jobs:
     no-ai-footer:
