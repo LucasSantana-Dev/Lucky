@@ -93,9 +93,9 @@ Details:
 - PR checks (`ci.yml`): lint, type-check, shared exports, nginx route parity,
   locale parity, docs coverage, tests for shared (with a DB), backend, bot,
   frontend, YouTube smoke, madge on the bot, Rust fmt/clippy/test, Docker
-  build matrix, doc links
-  and promtool rules (path-filtered), all jobs of `ci.yml`. Plus `ai-footer.yml`,
-  `destructive-interaction-gate.yml`, path-filtered e2e and bundle size.
+  build matrix, doc links and promtool rules (path-filtered). Plus
+  `migration-gate.yml`, `ai-footer.yml`, `destructive-interaction-gate.yml`,
+  path-filtered e2e and bundle size.
 - `deploy.yml` also runs on manual dispatch with `rollback_sha`,
   `force_bot_restart` and `allow_deploy_unverified_oauth`.
 - `deploy-frontend-cf.yml` publishes the frontend to Cloudflare Pages after a
