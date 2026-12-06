@@ -12,6 +12,10 @@ import {
     isHeldForRestart,
     isHoldGraceOver,
 } from '../../services/musicManagement/restartDrain'
+import {
+    holdsActiveLease,
+    isStandby,
+} from '../../services/handover/handoverState'
 import { currentSwapPlan } from '../../services/musicManagement/swapPlanFacts'
 
 /**
@@ -153,6 +157,30 @@ export const restartDrainSupportedGauge = new Gauge({
     registers: [registry],
     collect(this: Gauge) {
         this.set(1)
+    },
+})
+
+/**
+ * Gauges: deploy handover (activeLease.ts). The deploy starts a second bot
+ * next to the running one only when the running one exposes
+ * handover_supported, and waits for the new one to report standby 1 before
+ * it stops the old one, then for standby 0 once it asked it to take over.
+ */
+export const handoverSupportedGauge = new Gauge({
+    name: 'lucky_bot_handover_supported',
+    help: '1 while this bot holds the Redis active lease, so a second bot can boot as a standby next to it and take over on SIGWINCH after it stops; 0 without the lease (a standby would not wait for it).',
+    registers: [registry],
+    collect(this: Gauge) {
+        this.set(holdsActiveLease() ? 1 : 0)
+    },
+})
+
+export const standbyGauge = new Gauge({
+    name: 'lucky_bot_standby',
+    help: '1 while this bot waits as a deploy standby, 0 once it is the active bot.',
+    registers: [registry],
+    collect(this: Gauge) {
+        this.set(isStandby() ? 1 : 0)
     },
 })
 

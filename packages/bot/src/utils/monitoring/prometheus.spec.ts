@@ -259,6 +259,31 @@ describe('prometheus registry', () => {
                     /^lucky_bot_restart_drain_supported(?:\{[^}]*\})?\s+1$/m,
                 )
             })
+
+            it('exposes the handover gauges the deploy reads before and after a standby swap', async () => {
+                const { setStandby, setLeaseHeld } =
+                    await import('../../services/handover/handoverState')
+                setStandby(true)
+                setLeaseHeld(true)
+                try {
+                    const text = await renderMetrics()
+                    expect(text).toMatch(
+                        /^lucky_bot_handover_supported(?:\{[^}]*\})?\s+1$/m,
+                    )
+                    expect(text).toMatch(
+                        /^lucky_bot_standby(?:\{[^}]*\})?\s+1$/m,
+                    )
+                } finally {
+                    setStandby(false)
+                    setLeaseHeld(false)
+                }
+                const after = await renderMetrics()
+                expect(after).toMatch(/^lucky_bot_standby(?:\{[^}]*\})?\s+0$/m)
+                // Without the lease (no Redis) a standby would not wait.
+                expect(after).toMatch(
+                    /^lucky_bot_handover_supported(?:\{[^}]*\})?\s+0$/m,
+                )
+            })
         })
 
         it('reports 0 before the client is stored', async () => {

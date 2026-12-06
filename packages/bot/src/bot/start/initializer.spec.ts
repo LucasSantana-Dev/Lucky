@@ -80,8 +80,23 @@ jest.mock('../../services/musicManagement/startupStreamPrewarm', () => ({
     prewarmSnapshotStreams: jest.fn().mockResolvedValue(0),
 }))
 
+const setupClientVoiceHandlersMock = jest.fn()
 jest.mock('../../handlers/player', () => ({
     createPlayerWithHandlers: (...args: unknown[]) => createPlayerMock(...args),
+    setupClientVoiceHandlers: (...args: unknown[]) =>
+        setupClientVoiceHandlersMock(...args),
+}))
+
+const claimActiveLeaseMock = jest.fn()
+const releaseActiveLeaseMock = jest.fn().mockResolvedValue(undefined)
+let activationHooks: Array<() => void> = []
+let activate: () => void = () => undefined
+let activePromise: Promise<void> = Promise.resolve()
+jest.mock('../../services/handover/activeLease', () => ({
+    claimActiveLease: () => claimActiveLeaseMock(),
+    releaseActiveLease: () => releaseActiveLeaseMock(),
+    onActivation: (hook: () => void) => activationHooks.push(hook),
+    whenActive: () => activePromise,
 }))
 
 jest.mock('../../handlers/commandsHandler', () => ({
@@ -243,9 +258,65 @@ describe('BotInitializer', () => {
         handleEventsMock.mockReturnValue(undefined)
         initProviderHealthMock.mockResolvedValue(undefined)
         startClientMock.mockResolvedValue(undefined)
+        claimActiveLeaseMock.mockResolvedValue('active')
+        activationHooks = []
+        activePromise = Promise.resolve()
+    })
+
+    describe('deploy handover standby', () => {
+        beforeEach(() => {
+            claimActiveLeaseMock.mockResolvedValue('standby')
+            activePromise = new Promise<void>((resolve) => {
+                activate = () => {
+                    for (const hook of activationHooks.splice(0)) hook()
+                    resolve()
+                }
+            })
+        })
+
+        it('logs in and serves metrics but registers nothing that acts until it takes over', async () => {
+            const init = initializer.initializeBot()
+            await new Promise((resolve) => setImmediate(resolve))
+
+            expect(createPlayerMock).toHaveBeenCalledWith(
+                expect.objectContaining({ clientVoiceHandlers: false }),
+            )
+            expect(startClientMock).toHaveBeenCalled()
+            expect(startMetricsServerMock).toHaveBeenCalled()
+            expect(handleEventsMock).not.toHaveBeenCalled()
+            expect(setupClientVoiceHandlersMock).not.toHaveBeenCalled()
+            expect(musicWatchdogStartMock).not.toHaveBeenCalled()
+            expect(setupWebMusicHandlerMock).not.toHaveBeenCalled()
+            expect(heartbeatServiceStartMock).not.toHaveBeenCalled()
+            const { prewarmSnapshotStreams } = jest.requireMock(
+                '../../services/musicManagement/startupStreamPrewarm',
+            ) as { prewarmSnapshotStreams: jest.Mock }
+            // The saved sessions are stale until the old bot stops.
+            expect(prewarmSnapshotStreams).not.toHaveBeenCalled()
+
+            activate()
+            const result = await init
+            expect(prewarmSnapshotStreams).toHaveBeenCalled()
+
+            expect(result.success).toBe(true)
+            expect(handleEventsMock).toHaveBeenCalled()
+            expect(setupClientVoiceHandlersMock).toHaveBeenCalled()
+            expect(musicWatchdogStartMock).toHaveBeenCalled()
+            expect(setupWebMusicHandlerMock).toHaveBeenCalled()
+            expect(heartbeatServiceStartMock).toHaveBeenCalled()
+        })
     })
 
     describe('initializeBot', () => {
+        it('lets the lease go when the boot fails before the client exists', async () => {
+            createClientMock.mockRejectedValueOnce(new Error('no token'))
+
+            const result = await initializer.initializeBot()
+
+            expect(result.success).toBe(false)
+            expect(releaseActiveLeaseMock).toHaveBeenCalled()
+        })
+
         it('initializes bot successfully with default options', async () => {
             const result = await initializer.initializeBot()
 

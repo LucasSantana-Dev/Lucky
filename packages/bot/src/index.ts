@@ -12,6 +12,7 @@ import {
     stopSwapPlanLog,
 } from './services/musicManagement/swapPlanFacts'
 import { suppressLeaveNotices } from './services/musicManagement/leaveNotice'
+import { requestActivation } from './services/handover/activeLease'
 import {
     setupErrorHandlers,
     flushSentry,
@@ -83,6 +84,12 @@ async function main(): Promise<void> {
     onRestartReleased(() => {
         void clearRestartNotices()
         stopSwapPlanLog()
+    })
+    // Deploy handover: the deploy stopped the old bot and asks this standby
+    // to take over (activeLease.ts). SIGWINCH because its default is to do
+    // nothing, so an older bot that gets it by mistake keeps playing.
+    process.on('SIGWINCH', () => {
+        requestActivation()
     })
 
     await ensureEnvironment()

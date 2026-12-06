@@ -10,7 +10,16 @@ import {
     startClient,
     stopPresenceRotation,
 } from '../../handlers/clientHandler/service'
-import { createPlayerWithHandlers } from '../../handlers/player'
+import {
+    createPlayerWithHandlers,
+    setupClientVoiceHandlers,
+} from '../../handlers/player'
+import {
+    claimActiveLease,
+    onActivation,
+    releaseActiveLease,
+    whenActive,
+} from '../../services/handover/activeLease'
 import { setCommands, setContextMenus } from '../../handlers/commandsHandler'
 import { getCommands, getContextMenus } from '../../register'
 import handleEvents from '../../handlers/eventHandler'
@@ -107,12 +116,26 @@ export class BotInitializer {
 
     private async initializePlayer(
         options: BotInitializationOptions,
+        standby: boolean,
     ): Promise<void> {
         if (options.skipPlayer !== true && this.client) {
+            // A standby creates the Player (its extractors take seconds to
+            // register) but nothing that reacts to the voice state or touches
+            // the snapshots until it takes over.
             const player = await createPlayerWithHandlers({
                 client: this.client,
+                clientVoiceHandlers: !standby,
             })
             this.client.player = player
+            if (!standby) this.startPlayerServices()
+        }
+    }
+
+    /** What watches, reports and saves the live sessions. */
+    private startPlayerServices(): void {
+        const client = this.client
+        const player = client?.player
+        if (client && player) {
             musicWatchdogService.startOrphanSessionMonitor(player)
             // The per-track check runs once, 25 s after each start: a session
             // that stalls later is only caught by this scan, which re-arms
@@ -122,7 +145,6 @@ export class BotInitializer {
             )
             // Every 10 min: servers, live sessions and how each is going,
             // external servers apart from the owner's (activeSessions.ts).
-            const client = this.client
             const liveSources = {
                 guilds: () => client.guilds.cache.values(),
                 queues: () => player.nodes?.cache?.values() ?? [],
@@ -185,19 +207,43 @@ export class BotInitializer {
             startCommandEventBuffer()
 
             await this.initializeRedisServices()
+            // Deploy handover: with another bot active, this one boots as a
+            // standby and takes over when the deploy asks (activeLease.ts).
+            const standby = (await claimActiveLease()) === 'standby'
             // Before the login: the restored sessions' first tracks start
-            // their yt-dlp now instead of after rejoining the call.
-            if (options.skipPlayer !== true) {
+            // their yt-dlp now instead of after rejoining the call. A
+            // standby's saved tracks are stale until the old bot stops.
+            if (options.skipPlayer !== true && !standby) {
                 void prewarmSnapshotStreams()
             }
             await initProviderHealth()
             await this.createDiscordClient()
-            await this.initializePlayer(options)
+            await this.initializePlayer(options, standby)
             await this.setupCommands(options)
-            this.setupEventHandlers(options)
+            if (standby) {
+                // Runs inside the activation, before the ready work (session
+                // restore) starts, so the restored sessions have their
+                // handlers from the first event.
+                onActivation(() => {
+                    if (!this.client) return
+                    // The old bot saved its sessions before it let the lease
+                    // go: warm their streams while the restore rejoins.
+                    if (options.skipPlayer !== true) {
+                        void prewarmSnapshotStreams()
+                    }
+                    if (this.client.player) {
+                        setupClientVoiceHandlers(this.client)
+                        this.startPlayerServices()
+                    }
+                    this.setupEventHandlers(options)
+                })
+            } else {
+                this.setupEventHandlers(options)
+            }
             if (this.client) {
                 await startClient({ client: this.client })
                 startMetricsServer(this.client)
+                if (standby) await whenActive()
                 await setupWebMusicHandler(this.client)
                 weeklyDigestService.start(this.client)
                 startHeartbeat({
@@ -232,6 +278,10 @@ export class BotInitializer {
                         error: shutdownError,
                     })
                 }
+            } else {
+                // Claimed before the client existed: let it go, or a later
+                // boot would wait on a lease nobody renews until it expires.
+                await releaseActiveLease()
             }
 
             return {
@@ -417,6 +467,10 @@ export class BotInitializer {
                 }
             }
         }
+        // Last, after the sessions were saved and the gateway closed: a
+        // standby waiting on the lease must not join a call this bot is
+        // still in.
+        await releaseActiveLease()
         // After client.destroy() so no new interactions can enqueue events.
         try {
             await stopCommandEventBuffer()
