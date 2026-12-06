@@ -51,29 +51,36 @@ function fakeDb(routes: Array<[RegExp, unknown[] | (() => unknown[])]>) {
             },
         ),
         guild: {
-            findMany: jest.fn(async () => [
-                {
-                    discordId: G1,
-                    name: 'One',
-                    icon: 'abc',
-                    joinedAt: ago(40),
-                    leftAt: null,
-                },
-                {
-                    discordId: G2,
-                    name: 'Two',
-                    icon: null,
-                    joinedAt: ago(3),
-                    leftAt: ago(1),
-                },
-                {
-                    discordId: INTERNAL,
-                    name: 'Job',
-                    icon: null,
-                    joinedAt: ago(300),
-                    leftAt: null,
-                },
-            ]),
+            findMany: jest.fn(
+                async (args?: { where?: { discordId?: string } }) =>
+                    [
+                        {
+                            discordId: G1,
+                            name: 'One',
+                            icon: 'abc',
+                            joinedAt: ago(40),
+                            leftAt: null,
+                        },
+                        {
+                            discordId: G2,
+                            name: 'Two',
+                            icon: null,
+                            joinedAt: ago(3),
+                            leftAt: ago(1),
+                        },
+                        {
+                            discordId: INTERNAL,
+                            name: 'Job',
+                            icon: null,
+                            joinedAt: ago(300),
+                            leftAt: null,
+                        },
+                    ].filter(
+                        (g) =>
+                            !args?.where?.discordId ||
+                            g.discordId === args.where.discordId,
+                    ),
+            ),
             findUnique: jest.fn(
                 async ({ where }: { where: { discordId: string } }) =>
                     where.discordId === G1 ? { discordId: G1 } : null,
@@ -441,9 +448,11 @@ describe('buildServerDetail', () => {
         await expect(
             buildServerDetail(db, INTERNAL, '7d', 'external', NOW),
         ).rejects.toMatchObject({ statusCode: 404 })
-        await expect(
-            buildServerDetail(db, INTERNAL, '7d', 'all', NOW),
-        ).resolves.toBeDefined()
+        const served = await buildServerDetail(db, INTERNAL, '7d', 'all', NOW)
+        expect(served.server).toMatchObject({
+            guildId: INTERNAL,
+            internal: true,
+        })
     })
 
     it('404s for an unknown guild', async () => {
@@ -641,6 +650,23 @@ describe('buildSystem', () => {
         const res = await buildSystem(db, NOW, {} as NodeJS.ProcessEnv)
         expect(res.checks.find((c) => c.name === 'redis')?.ok).toBe(false)
         expect(res.globalToggles).toEqual({ total: 0, enabled: 0 })
+    })
+
+    it('does not hang when the toggle query never settles', async () => {
+        jest.useFakeTimers()
+        try {
+            redisGet.mockResolvedValue(null)
+            const { db, raw } = fakeDb([])
+            raw.globalFeatureToggle.findMany.mockReturnValue(
+                new Promise(() => undefined) as never,
+            )
+            const pending = buildSystem(db, NOW, {} as NodeJS.ProcessEnv)
+            await jest.advanceTimersByTimeAsync(3_100)
+            const res = await pending
+            expect(res.globalToggles).toEqual({ total: 0, enabled: 0 })
+        } finally {
+            jest.useRealTimers()
+        }
     })
 
     it('marks failing postgres and missing snapshot', async () => {
