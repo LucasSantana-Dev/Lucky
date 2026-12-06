@@ -67,10 +67,10 @@ export function HealthBar({
             <div
                 className='flex h-3 w-full overflow-hidden rounded-sm bg-lucky-bg-tertiary'
                 role='img'
-                aria-label={ADMIN_HEALTH_STATES.map(
-                    (s) =>
-                        `${t(`admin.glossary.health.${s}.label`)}: ${f.number(health[s] ?? 0)}`,
-                ).join(', ')}
+                aria-label={ADMIN_HEALTH_STATES.map((s) => {
+                    const name = t(`admin.glossary.health.${s}.label`)
+                    return `${name}: ${f.number(health[s] ?? 0)}`
+                }).join(', ')}
             >
                 {total > 0 &&
                     ADMIN_HEALTH_STATES.filter((s) => (health[s] ?? 0) > 0).map(

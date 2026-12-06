@@ -66,12 +66,15 @@ function SystemContent({ data }: Readonly<{ data: AdminSystem }>) {
             : c,
     )
     const failing = checks.filter((c) => !c.ok).length
-    const summary =
-        checks.length === 0
-            ? t('admin.system.noChecks')
-            : failing > 0
-              ? t('admin.system.failing', { count: failing })
-              : t('admin.system.allOk')
+    let summary = t('admin.system.allOk')
+    let summaryTone = 'text-lucky-success'
+    if (checks.length === 0) {
+        summary = t('admin.system.noChecks')
+        summaryTone = 'text-lucky-text-tertiary'
+    } else if (failing > 0) {
+        summary = t('admin.system.failing', { count: failing })
+        summaryTone = 'text-lucky-error-text'
+    }
 
     return (
         <div className='space-y-5'>
@@ -79,16 +82,7 @@ function SystemContent({ data }: Readonly<{ data: AdminSystem }>) {
                 title={t('admin.glossary.metrics.checks.label')}
                 metric='checks'
                 actions={
-                    <span
-                        className={cn(
-                            'text-xs font-semibold',
-                            checks.length === 0
-                                ? 'text-lucky-text-tertiary'
-                                : failing > 0
-                                  ? 'text-lucky-error-text'
-                                  : 'text-lucky-success',
-                        )}
-                    >
+                    <span className={cn('text-xs font-semibold', summaryTone)}>
                         {summary}
                     </span>
                 }

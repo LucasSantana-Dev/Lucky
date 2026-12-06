@@ -241,7 +241,7 @@ function adminRoute(page: AdminPageId, element: ReactNode) {
 }
 
 /** Redirect inside /admin that keeps the query (period, scope). */
-function AdminRedirect({ to }: { to: string }) {
+function AdminRedirect({ to }: Readonly<{ to: string }>) {
     const { search } = useLocation()
     return <Navigate to={`${to}${search}`} replace />
 }

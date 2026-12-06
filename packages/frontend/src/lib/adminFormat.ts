@@ -169,7 +169,7 @@ export function splitDuration(totalSeconds: number): {
 }
 
 // eslint-disable-next-line no-control-regex
-const FORMULA_START = /^(?:[\t\r]|[\s\x00-\x1f]*[=+\-@])/
+const FORMULA_START = /^(?:[\t\r]|[\x00-\x20]*[=+\-@])/
 
 /** Escapes one CSV cell (RFC 4180): quotes when needed, doubles quotes. */
 export function csvCell(
@@ -184,7 +184,7 @@ export function csvCell(
         typeof value === 'string' && FORMULA_START.test(text)
             ? `'${text}`
             : text
-    return /[",\n\r;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+    return /[",\n\r;]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
 export function toCsv(

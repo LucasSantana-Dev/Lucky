@@ -45,18 +45,15 @@ function CommandsContent({ data }: Readonly<{ data: AdminCommandsResponse }>) {
                 header: t('admin.glossary.metrics.errorClass.label'),
                 hint: 'errorClass',
                 accessor: (r) => r.errorClass,
-                cell: (r) => (
-                    <span className='font-mono text-xs text-lucky-text-primary'>
-                        {r.errorClass}
-                    </span>
-                ),
+                className: 'font-mono text-xs text-lucky-text-primary',
             },
             {
                 id: 'command',
                 header: t('admin.glossary.metrics.command.label'),
                 hint: 'command',
                 accessor: (r) => r.command,
-                cell: (r) => <span className='font-mono'>/{r.command}</span>,
+                cell: (r) => `/${r.command}`,
+                className: 'font-mono',
             },
             {
                 id: 'count',

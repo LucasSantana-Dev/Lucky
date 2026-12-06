@@ -55,9 +55,9 @@ function GuildFiltersBar({ rows }: Readonly<{ rows: AdminServerRow[] }>) {
     const filters = parseGuildFilters(params)
     const sources = useMemo(
         () =>
-            [
-                ...new Set(rows.map((r) => r.joinSource ?? UNKNOWN_SOURCE)),
-            ].sort(),
+            [...new Set(rows.map((r) => r.joinSource ?? UNKNOWN_SOURCE))].sort(
+                (a, b) => a.localeCompare(b),
+            ),
         [rows],
     )
     const toggleHealth = (h: AdminServerHealth) => {
@@ -74,11 +74,10 @@ function GuildFiltersBar({ rows }: Readonly<{ rows: AdminServerRow[] }>) {
 
     return (
         <div className='flex w-full flex-wrap items-center gap-2'>
-            <div
-                role='group'
-                aria-label={t('admin.glossary.metrics.health.label')}
-                className='flex flex-wrap gap-1'
-            >
+            <fieldset className='flex flex-wrap gap-1'>
+                <legend className='sr-only'>
+                    {t('admin.glossary.metrics.health.label')}
+                </legend>
                 {ADMIN_HEALTH_STATES.map((h) => {
                     const on = filters.health.includes(h)
                     const Icon = HEALTH_STYLE[h].icon
@@ -101,7 +100,7 @@ function GuildFiltersBar({ rows }: Readonly<{ rows: AdminServerRow[] }>) {
                         </button>
                     )
                 })}
-            </div>
+            </fieldset>
             <label className='flex items-center gap-1.5 text-xs text-lucky-text-tertiary'>
                 {t('admin.servers.filters.presence')}
                 <select

@@ -58,7 +58,7 @@ function AdminSupportDenied() {
 function AdminSupportContent() {
     const { t } = useTranslation()
     const [status, setStatus] = useState('all')
-    const [pickedId, setSelectedId] = useState<string | null>(null)
+    const [pickedId, setPickedId] = useState<string | null>(null)
     const [query, setQuery] = useState('')
 
     const list = useQuery({
@@ -161,7 +161,7 @@ function AdminSupportContent() {
                         {reports?.map((r) => (
                             <li key={r.id}>
                                 <button
-                                    onClick={() => setSelectedId(r.id)}
+                                    onClick={() => setPickedId(r.id)}
                                     className={`w-full text-left surface-panel rounded-lg border p-3 transition-colors hover:bg-lucky-bg-active/25 ${
                                         selectedId === r.id
                                             ? 'border-lucky-brand'

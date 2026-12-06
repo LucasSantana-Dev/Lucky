@@ -35,16 +35,13 @@ function LiveStrip() {
     const live = ops.data?.live
     const snap = live?.available ? live.snapshot : null
     // Same scope as the rest of the page: external by default.
-    const sessions = snap
-        ? scope === 'external'
-            ? snap.externalSessions
-            : snap.activeSessions
-        : 0
-    const listeners = snap
-        ? scope === 'external'
-            ? snap.externalListeners
-            : snap.listeners
-        : 0
+    const external = scope === 'external'
+    let sessions = 0
+    let listeners = 0
+    if (snap) {
+        sessions = external ? snap.externalSessions : snap.activeSessions
+        listeners = external ? snap.externalListeners : snap.listeners
+    }
     return (
         <Link
             to={link('/admin/live')}
@@ -259,8 +256,12 @@ function OverviewContent({ data }: Readonly<{ data: AdminOverview }>) {
     const role = useAuthStore(selectAdminRole)
     const hourly = data.period === '24h'
     const labels = data.series.map((p) => f.bucket(p.at, hourly))
-    const fmt = (format: KpiFormat, v: number) =>
-        format === 'rate' ? f.rate(v) : format === 'ms' ? f.ms(v) : f.number(v)
+    const formatters: Record<KpiFormat, (v: number) => string> = {
+        number: f.number,
+        rate: (v) => f.rate(v),
+        ms: f.ms,
+    }
+    const fmt = (format: KpiFormat, v: number) => formatters[format](v)
     const sum = (k: 'plays' | 'joins' | 'leaves') =>
         data.series.reduce((acc, p) => acc + p[k], 0)
 

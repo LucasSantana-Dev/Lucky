@@ -8,7 +8,7 @@ export type KpiFormat = 'number' | 'rate' | 'ms'
 export const OVERVIEW_KPIS: Array<{
     group: 'servers' | 'music' | 'commands'
     items: Array<{
-        metric: AdminMetricKey & keyof Kpis
+        metric: Extract<keyof Kpis, AdminMetricKey>
         format: KpiFormat
         polarity: 'up' | 'down' | 'none'
     }>

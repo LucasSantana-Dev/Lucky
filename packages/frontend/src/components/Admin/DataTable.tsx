@@ -45,6 +45,14 @@ function downloadCsv(filename: string, content: string) {
  * and CSV export of every filtered row. State can be controlled (to keep it
  * in the URL) or left to the table.
  */
+/** aria-sort value and arrow icon of one column header. */
+function sortLook(active: boolean, dir: SortDir) {
+    if (!active) return { ariaSort: 'none' as const, SortIcon: ArrowUpDown }
+    if (dir === 'asc')
+        return { ariaSort: 'ascending' as const, SortIcon: ArrowUp }
+    return { ariaSort: 'descending' as const, SortIcon: ArrowDown }
+}
+
 export default function DataTable<T>({
     label,
     rows,
@@ -174,16 +182,10 @@ export default function DataTable<T>({
                             {visible.map((col) => {
                                 const sortable = col.sortable !== false
                                 const active = state.sort === col.id
-                                const ariaSort = active
-                                    ? state.dir === 'asc'
-                                        ? 'ascending'
-                                        : 'descending'
-                                    : 'none'
-                                const SortIcon = active
-                                    ? state.dir === 'asc'
-                                        ? ArrowUp
-                                        : ArrowDown
-                                    : ArrowUpDown
+                                const { ariaSort, SortIcon } = sortLook(
+                                    active,
+                                    state.dir,
+                                )
                                 return (
                                     <th
                                         key={col.id}
