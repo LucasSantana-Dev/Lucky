@@ -115,7 +115,12 @@ describe('buildSitemap', () => {
     it('lists only canonical (non-alias) public routes', () => {
         const xml = buildSitemap(PUBLIC_ROUTES)
         const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
-        expect(locs.sort()).toEqual(
+        const docsPages = locs.filter((l) => l?.includes('/docs/'))
+        expect(docsPages).toContain('https://lucky.lucassantana.tech/docs/music')
+        expect(docsPages).not.toContain(
+            'https://lucky.lucassantana.tech/docs/overview',
+        )
+        expect(locs.filter((l) => !l?.includes('/docs/')).sort()).toEqual(
             [
                 'https://lucky.lucassantana.tech/',
                 'https://lucky.lucassantana.tech/docs',

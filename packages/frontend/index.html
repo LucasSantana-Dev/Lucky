@@ -27,9 +27,12 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Lucky",
-        "description": "The all-in-one Discord bot for your community",
-        "applicationCategory": "CommunicationApplication",
-        "operatingSystem": "Web",
+        "url": "https://lucky.lucassantana.tech/",
+        "image": "https://lucky.lucassantana.tech/og-image.png",
+        "description": "Free Discord music bot. Plays YouTube, Spotify and SoundCloud, learns your server's taste with autoplay, and has a web dashboard.",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Discord, Web",
+        "inLanguage": ["en", "pt-BR", "es"],
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -40,6 +43,11 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Lucky, the free Discord music bot</h1>
+      <p>Lucky plays YouTube, Spotify and SoundCloud in your voice channel, learns your server's taste and keeps the call playing with autoplay. Free to use, with a web dashboard.</p>
+      <p><a href="/invite">Add Lucky to Discord</a> · <a href="/docs">Documentation</a> · <a href="/docs/commands">Commands</a> · <a href="/support">Support</a></p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

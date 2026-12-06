@@ -1,0 +1,87 @@
+[
+    {
+        "slug": "overview",
+        "title": "Overview",
+        "description": "What Lucky is: a free Discord music bot with autoplay that learns your server's taste, plus a web dashboard."
+    },
+    {
+        "slug": "quickstart",
+        "title": "Quick start",
+        "description": "Add Lucky to your Discord server and play your first song in under a minute."
+    },
+    {
+        "slug": "architecture",
+        "title": "Architecture",
+        "description": "How the Lucky Discord bot, API, dashboard, database and cache fit together."
+    },
+    {
+        "slug": "self-host",
+        "title": "Self-host setup",
+        "description": "Run your own Lucky instance with Docker Compose: requirements, Discord app setup and first boot."
+    },
+    {
+        "slug": "configuration",
+        "title": "Configuration",
+        "description": "Configure a self-hosted Lucky instance: services, ports, feature flags and defaults."
+    },
+    {
+        "slug": "updating",
+        "title": "Updating & deploys",
+        "description": "Update a self-hosted Lucky instance and roll deploys out safely."
+    },
+    {
+        "slug": "backups",
+        "title": "Backups",
+        "description": "Back up and restore the Lucky database and settings."
+    },
+    {
+        "slug": "troubleshooting",
+        "title": "Troubleshooting",
+        "description": "Fix common Lucky problems: no sound, bot not joining the voice channel, commands missing."
+    },
+    {
+        "slug": "music",
+        "title": "Music & autoplay",
+        "description": "Play music from YouTube, Spotify and SoundCloud in Discord, control the queue, and let autoplay keep the call going."
+    },
+    {
+        "slug": "moderation",
+        "title": "Moderation",
+        "description": "Moderation commands and auto-moderation in Lucky for Discord servers."
+    },
+    {
+        "slug": "engagement",
+        "title": "Reaction roles & levels",
+        "description": "Set up reaction roles and XP levels for your Discord server with Lucky."
+    },
+    {
+        "slug": "dashboard",
+        "title": "Web dashboard",
+        "description": "Control music and server settings from the Lucky web dashboard, from any browser."
+    },
+    {
+        "slug": "commands",
+        "title": "Command list",
+        "description": "Every Lucky slash command for Discord, with what it does and its options."
+    },
+    {
+        "slug": "permissions",
+        "title": "Permissions",
+        "description": "The Discord permissions Lucky needs and how dashboard access is granted."
+    },
+    {
+        "slug": "env",
+        "title": "Environment variables",
+        "description": "Environment variables for a self-hosted Lucky instance."
+    },
+    {
+        "slug": "integrations",
+        "title": "Integrations",
+        "description": "Connect Lucky to Spotify, Last.fm and Twitch."
+    },
+    {
+        "slug": "faq",
+        "title": "FAQ",
+        "description": "Answers to common questions about Lucky, the free Discord music bot."
+    }
+]
