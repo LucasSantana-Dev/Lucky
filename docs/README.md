@@ -74,6 +74,7 @@ Setup and integrations:
 Runbooks:
 
 - [Hotfix](operations/runbooks/hotfix.md)
+- [Bot deploy handover](architecture/deploy-handover.md#runbook-verify-roll-back-disable): verify in Sentry, roll back, disable
 - [Auth smoke test](operations/runbooks/auth-smoke.md)
 - [Encryption at rest](operations/runbooks/encryption-at-rest.md)
 
