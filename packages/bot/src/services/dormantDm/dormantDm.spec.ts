@@ -70,6 +70,8 @@ import {
     handleDormantDmButton,
     handleDormantDmReply,
     isDormantDmEnabled,
+    findDormantCandidates,
+    topArtist,
     sendDormantDm,
 } from './dormantDm'
 
@@ -358,5 +360,128 @@ describe('handleDormantDmReply', () => {
         const { message } = makeMessage('oi', { id: GUILD })
         await expect(handleDormantDmReply(message)).resolves.toBe(false)
         expect(dmFindUnique).not.toHaveBeenCalled()
+    })
+})
+
+describe('findDormantCandidates and topArtist', () => {
+    it('returns the rows of the dormant query', async () => {
+        queryRaw.mockResolvedValue([{ guildId: GUILD, userId: USER }])
+        await expect(
+            findDormantCandidates(new Date('2026-12-07T20:00:00Z')),
+        ).resolves.toEqual([{ guildId: GUILD, userId: USER }])
+    })
+
+    it('gives the top artist, or null when there is none or the read fails', async () => {
+        queryRaw.mockResolvedValueOnce([{ author: 'Rosalía' }])
+        await expect(topArtist(GUILD)).resolves.toBe('Rosalía')
+        queryRaw.mockResolvedValueOnce([])
+        await expect(topArtist(GUILD)).resolves.toBeNull()
+        queryRaw.mockRejectedValueOnce(new Error('db'))
+        await expect(topArtist(GUILD)).resolves.toBeNull()
+    })
+})
+
+describe('tell form', () => {
+    function makeTell(
+        opts: { reason?: string; comeBack?: string | null } = {},
+    ) {
+        const editReply = jest.fn(async (_a: unknown) => ({}))
+        const submit = {
+            locale: 'pt-BR',
+            deferReply: jest.fn(async (_a: unknown) => ({})),
+            editReply,
+            fields: {
+                getStringSelectValues: () => [opts.reason ?? 'stuck'],
+                getTextInputValue: () => {
+                    if (opts.comeBack === null) throw new Error('missing')
+                    return opts.comeBack ?? ''
+                },
+            },
+        }
+        const showModal = jest.fn(async (_a: unknown) => ({}))
+        const interaction = {
+            customId: `${DORMANT_DM_BUTTON_PREFIX}tell:${GUILD}`,
+            id: 'i-2',
+            user: { id: USER },
+            client: makeClient().client,
+            reply: jest.fn(async (_a: unknown) => ({})),
+            showModal,
+            awaitModalSubmit: jest.fn(async () => submit),
+        } as unknown as ButtonInteraction
+        return { interaction, editReply, showModal }
+    }
+
+    it('stores the answer as feedback and thanks with the top artist', async () => {
+        queryRaw.mockResolvedValue([{ author: 'Rosalía' }])
+        const { interaction, editReply, showModal } = makeTell({
+            reason: 'stuck',
+            comeBack: 'fila travando',
+        })
+        await handleDormantDmButton(interaction)
+        expect(showModal).toHaveBeenCalled()
+        expect(deliverFeedback).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                guildId: GUILD,
+                category: 'bug',
+                text: '[dormant DM] stuck\n\nfila travando',
+            }),
+        )
+        expect(recordActivationEvent).toHaveBeenCalledWith(
+            GUILD,
+            'dormant_dm_action',
+            'tell:stuck',
+        )
+        expect(editReply).toHaveBeenCalledWith(
+            expect.stringContaining('dormantDm.thanksArtist'),
+        )
+    })
+
+    it('works without the optional text and without an artist', async () => {
+        queryRaw.mockResolvedValue([])
+        const { interaction, editReply } = makeTell({
+            reason: 'pause',
+            comeBack: null,
+        })
+        await handleDormantDmButton(interaction)
+        expect(deliverFeedback).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                category: 'other',
+                text: '[dormant DM] pause',
+            }),
+        )
+        expect(editReply).toHaveBeenCalledWith('dormantDm.thanks')
+    })
+
+    it('drops a forged reason', async () => {
+        const { interaction } = makeTell({ reason: 'hack' })
+        await handleDormantDmButton(interaction)
+        expect(deliverFeedback).not.toHaveBeenCalled()
+    })
+})
+
+describe('scheduler edges', () => {
+    it('stops when the pilot cap is reached', async () => {
+        process.env.DORMANT_DM_ENABLED = 'true'
+        const scheduler = new DormantDmScheduler({
+            clock: () => new Date('2026-12-07T20:05:00Z'),
+        })
+        ;(scheduler as unknown as { client: Client }).client =
+            makeClient().client
+        dmCount.mockResolvedValue(30)
+        await scheduler.tick()
+        expect(queryRaw).not.toHaveBeenCalled()
+    })
+
+    it('records a non-DM failure as failed', async () => {
+        const { client } = makeClient({
+            send: async () => {
+                throw new Error('boom')
+            },
+        })
+        await expect(
+            sendDormantDm(client, { guildId: GUILD, userId: USER }),
+        ).resolves.toBe('failed')
     })
 })

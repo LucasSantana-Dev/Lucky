@@ -46,6 +46,7 @@ jest.mock('../i18n', () => ({
 import { Result } from '@lucky/shared/types'
 import {
     submitFeedback,
+    deliverFeedback,
     buildFeedbackReportCustomId,
     parseFeedbackReportCustomId,
     resolveFeedbackTranslator,
@@ -479,6 +480,46 @@ describe('feedbackService', () => {
                     ephemeral: true,
                 }),
             })
+        })
+    })
+
+    describe('deliverFeedback', () => {
+        const client = { channels: { fetch: mockChannelsFetch } } as any
+        const payload = {
+            guildId: 'guild-1',
+            category: 'other' as const,
+            text: '[dormant DM] pause',
+            context: { source: 'dormant_dm' },
+        }
+
+        it('stores the row, mirrors it to the inbox and posts it without a fix notice', async () => {
+            process.env.FEEDBACK_CHANNEL_ID = 'channel-123'
+
+            await expect(deliverFeedback(client, payload)).resolves.toBe(true)
+
+            expect(mockUserFeedbackCreate).toHaveBeenCalledWith({
+                data: expect.objectContaining({
+                    guildId: 'guild-1',
+                    text: '[dormant DM] pause',
+                }),
+            })
+            const data = mockUserFeedbackCreate.mock.calls[0][0].data
+            expect(data.notifyUserId).toBeUndefined()
+            expect(mockRecordFeedbackInInbox).toHaveBeenCalledWith(
+                expect.objectContaining({ feedbackId: 'fb-1' }),
+            )
+            expect(mockChannelSend).toHaveBeenCalled()
+        })
+
+        it('never throws when the database fails', async () => {
+            mockUserFeedbackCreate.mockRejectedValue(new Error('db down'))
+
+            await expect(deliverFeedback(client, payload)).resolves.toBe(false)
+            expect(mockWarnLog).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: 'Failed to deliver feedback',
+                }),
+            )
         })
     })
 })
