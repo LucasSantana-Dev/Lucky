@@ -255,19 +255,22 @@ test.describe('Pages without other e2e coverage', () => {
         })
     }
 
-    test('/admin opens on the operations tab for a developer', async ({
-        page,
-    }) => {
+    test('/admin opens on the overview for a developer', async ({ page }) => {
         const errors = collectPageErrors(page)
         await mockSession(page, true)
 
         await page.goto('/admin')
 
-        await expect(page).toHaveURL(/\/admin\/operations$/, {
+        await expect(page).toHaveURL(/\/admin\/overview$/, {
             timeout: 10000,
         })
         await expect(
-            page.getByRole('link', { name: 'Operations' }),
+            page.getByRole('heading', { name: 'Overview', level: 2 }),
+        ).toBeVisible()
+        await expect(
+            page
+                .getByRole('navigation', { name: 'Admin sections' })
+                .getByRole('link', { name: 'Overview' }),
         ).toHaveAttribute('aria-current', 'page')
         await expect(
             page.getByRole('heading', { name: 'Global Feature Toggles' }),

@@ -85,11 +85,16 @@ const HEALTH_PLAN: Health[] = [
 
 const SOURCES = ['topgg', 'landing', 'discordbotlist', 'direct', null]
 
-export function adminServers(now: number) {
+/** The owner's and support servers: only in scope=all, as from the API. */
+const INTERNAL_NAMES = ['Palácio do Loló', 'Lucky Suporte']
+
+export function adminServers(now: number, scope = 'all') {
     const r = rng(7)
-    return NAMES.map((name, i) => {
-        const health = HEALTH_PLAN[i]
-        const guildId = `8${String(41270000 + i * 7919).padStart(9, '0')}00${String(1000 + i * 37)}`
+    const all = [...NAMES, ...INTERNAL_NAMES].map((name, i) => {
+        const internal = i >= NAMES.length
+        const health: Health = internal ? 'active' : HEALTH_PLAN[i]
+        // 18 digits, like a real Discord snowflake.
+        const guildId = `8${String(41270000 + i * 7919).padStart(11, '0')}00${String(1000 + i * 37)}`
         const played = !['new', 'never_played'].includes(health)
         const lastPlayDays: Record<Health, number> = {
             active: r() * 2,
@@ -118,7 +123,7 @@ export function adminServers(now: number) {
             guildId,
             name,
             iconUrl: null,
-            internal: false,
+            internal,
             inGuild: health !== 'left',
             memberCount: Math.round(8 + r() * 2400),
             joinedAt: iso(now, joinedDays),
@@ -135,6 +140,7 @@ export function adminServers(now: number) {
             commandErrors: Math.round(commands * r() * 0.05),
         }
     })
+    return scope === 'external' ? all.filter((s) => !s.internal) : all
 }
 
 export type AdminServerFixture = ReturnType<typeof adminServers>[number]
@@ -175,7 +181,7 @@ function series(now: number, period: string, seed = 3, scale = 1) {
 }
 
 export function adminOverview(now: number, period = '7d', scope = 'external') {
-    const servers = adminServers(now)
+    const servers = adminServers(now, scope)
     const health = Object.fromEntries(
         [
             'new',

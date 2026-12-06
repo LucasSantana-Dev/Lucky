@@ -72,7 +72,7 @@ async function mockAdmin(page: Page, role: Role) {
         if (path === '/servers')
             return json(route, {
                 ...adminOverview(NOW, period, scope),
-                servers: adminServers(NOW),
+                servers: adminServers(NOW, scope),
             })
         if (detail) {
             const body = adminServerDetail(NOW, detail[1], period, scope)
@@ -193,6 +193,22 @@ test.describe('Admin panel', () => {
         ).toBeVisible()
     })
 
+    test('servers: all servers adds the internal ones', async ({ page }) => {
+        await mockAdmin(page, 'developer')
+        await page.goto('/admin/servers')
+        await expect(page.getByText('40 de 40 linhas')).toBeVisible()
+        await expect(page.getByText('Palácio do Loló')).toHaveCount(0)
+        await page.getByRole('switch', { name: 'Só externos' }).click()
+        await expect(page).toHaveURL(/scope=all/)
+        await expect(page.getByText('42 de 42 linhas')).toBeVisible()
+        await page.getByRole('searchbox').fill('Loló')
+        await expect(
+            page
+                .getByRole('table')
+                .getByRole('link', { name: 'Palácio do Loló' }),
+        ).toBeVisible()
+    })
+
     test('server detail: header, top tracks, requesters, settings', async ({
         page,
     }) => {
@@ -306,7 +322,7 @@ test.describe('Admin panel', () => {
             'Maintainer (somente leitura)',
         )
         await expect(page.getByTestId('flags-readonly')).toContainText(
-            'só o dono altera',
+            'só desenvolvedores alteram',
         )
         await shot(page, '10-maintainer-flags.png')
     })

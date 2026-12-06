@@ -178,7 +178,12 @@ export const serverDetail = (): AdminServerDetail => ({
 export const acquisition = (): AdminAcquisition => ({
     ...windowOf(),
     funnel: { clicks: 200, joins: 50, firstPlay: 25, returned: 10 },
-    sources: [{ source: 'topgg', clicks: 120, joins: 30, firstPlay: 15 }],
+    // Rows add up to the funnel, as the backend builds them.
+    sources: [
+        { source: 'topgg', clicks: 120, joins: 30, firstPlay: 15 },
+        { source: 'direct', clicks: 80, joins: 0, firstPlay: 0 },
+        { source: 'unknown', clicks: 0, joins: 20, firstPlay: 10 },
+    ],
     leaveReasons: [{ reason: 'kicked', count: 3 }],
     sessionEndReasons: [{ reason: 'queue_end', count: 40 }],
 })

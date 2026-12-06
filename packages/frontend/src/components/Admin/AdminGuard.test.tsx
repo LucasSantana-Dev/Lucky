@@ -37,8 +37,8 @@ describe('AdminGuard', () => {
         },
     )
 
-    test('maintainer opens flags and system', () => {
-        renderAs({ adminRole: 'maintainer' }, 'flags')
+    test.each(['flags', 'system'] as const)('maintainer opens %s', (page) => {
+        renderAs({ adminRole: 'maintainer' }, page)
         expect(screen.getByText('page content')).toBeInTheDocument()
     })
 

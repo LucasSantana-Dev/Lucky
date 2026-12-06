@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HealthBadge, HealthBar } from './health'
 import { overview } from '@/test/adminFixtures'
@@ -45,12 +45,15 @@ describe('HealthBar', () => {
 })
 
 describe('HealthBadge', () => {
-    test('explains its rule with a focusable hint by default', () => {
+    test('explains its rule with a focusable hint by default', async () => {
         render(<HealthBadge health='dormant' />)
         expect(screen.getByText('Dormant')).toBeInTheDocument()
-        expect(
+        fireEvent.click(
             screen.getByRole('button', { name: 'What is Dormant?' }),
-        ).toBeInTheDocument()
+        )
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(
+            'Last song was 14 to 30 days ago.',
+        )
     })
 
     test('the glossary can turn the hint off', () => {
