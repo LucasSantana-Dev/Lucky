@@ -27,7 +27,7 @@ import { deliverFeedback, type FeedbackCategoryValue } from '../feedbackService'
  * who removed the bot (the audit log is gone with the guild), so the owner
  * stands in: the text says "if it was you or your team".
  *
- * Asked for by the owner of the project on 2026-12-06, a second exception to
+ * Written in the bot's own voice. Asked for by the owner of the project on 2026-12-06, a second exception to
  * the no-DM rule of decisions/2026-06-18-in-bot-growth.md, after the one in
  * dormantDm.ts. Kept narrow: one survey per person per guild ever, none if
  * the same person got one in the last 30 days, never for the project's own

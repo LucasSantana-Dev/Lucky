@@ -839,8 +839,8 @@
         "replyReceived": "Recebi, o Luk vai ler."
     },
     "removalSurvey": {
-        "body": "Oi! Sou o Luk, eu cuido do Lucky. Vi que o Lucky saiu do **{{server}}**.\n\nSe foi você ou alguém da sua equipe, me conta o motivo? É um clique no menu abaixo e me ajuda muito a melhorar o bot.\n\n-# Essa é a única mensagem que vou te mandar sobre isso.",
-        "placeholder": "Por que o Lucky saiu?",
+        "body": "Oi! Aqui é o Lucky. Vi que saí do **{{server}}**.\n\nSe foi você ou alguém da sua equipe, me conta o motivo? É só um clique no menu abaixo e me ajuda muito a melhorar.\n\n-# Essa é a única mensagem que vou te mandar sobre isso.",
+        "placeholder": "Por que eu saí?",
         "reasonAudio": "O som travava ou falhava",
         "reasonMissing": "Faltou um recurso ou comando",
         "reasonOtherBot": "Vamos usar outro bot",
@@ -848,10 +848,10 @@
         "reasonTesting": "Só estava testando",
         "reasonNotMe": "Não fui eu, não sei",
         "reasonOther": "Outro (escrever)",
-        "modalTitle": "Por que o Lucky saiu?",
+        "modalTitle": "Por que eu saí?",
         "commentLabel": "Conta pra mim o motivo",
-        "answered": "✅ Recebi: **{{reason}}**. Valeu, isso vai direto pra mim. Se quiser dar outra chance um dia, é só adicionar de novo: {{url}}",
-        "thanks": "Recebi, valeu! Isso vai direto pra mim.",
+        "answered": "✅ Recebi: **{{reason}}**. Valeu, cada resposta é lida. Se quiser me dar outra chance um dia, é só me adicionar de novo: {{url}}",
+        "thanks": "Recebi, valeu! Cada resposta é lida.",
         "alreadyAnswered": "Você já respondeu, valeu!"
     }
 }
