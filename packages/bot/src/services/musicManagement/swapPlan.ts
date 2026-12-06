@@ -7,8 +7,10 @@
  * already trusts it tolerates a short cut. Three tiers, checked in order:
  *
  * - blocking: an external server in its first session with someone in the
- *   call. The deploy waits for that session to end (up to
- *   BLOCKING_MAX_WAIT_MS; a hotfix overrides it).
+ *   call, whether the track was asked for or picked by autoplay (Luk,
+ *   2026-12-06: blocking holds with any person in the call). The deploy
+ *   waits for that session to end (up to BLOCKING_MAX_WAIT_MS; a hotfix
+ *   overrides it).
  * - protected: an external server in its 2nd or 3rd session, or back after
  *   RETURN_AFTER_MS without one, with someone in the call and a track a
  *   person asked for. The deploy waits until its track is about to end
@@ -18,7 +20,9 @@
  *
  * A "session" here is a UTC day with at least one track a person asked for,
  * read from track_history: activation_events only records session ends
- * since #3574, too recent to count on.
+ * since #3574, too recent to count on. track_history keeps 30 days, so a
+ * server back after a longer gap reads as a first session and is blocking:
+ * stricter than protected, which is the safe side of the rule.
  *
  * Pure on purpose: facts in, a plan out, so every case is a table test.
  */
@@ -59,6 +63,8 @@ export type SwapPlan = {
         | 'blocking_wait_over'
         | 'protected_wait_over'
     tiers: Record<SwapTier, string[]>
+    /** Protected sessions more than PROTECTED_BOUNDARY_MS from a track end. */
+    protectedMidTrack: string[]
     /** Sessions the plan is waiting for. */
     waitingFor: string[]
 }
@@ -94,17 +100,6 @@ export function planSwap(
         tiers[classifySession(facts, now)].push(facts.guildId)
     }
 
-    if (tiers.blocking.length > 0) {
-        if (waitingSinceMs < BLOCKING_MAX_WAIT_MS) {
-            return {
-                ready: false,
-                reason: 'blocking_session',
-                tiers,
-                waitingFor: tiers.blocking,
-            }
-        }
-    }
-
     const midTrack = sessions
         .filter((facts) => tiers.protected.includes(facts.guildId))
         .filter(
@@ -113,11 +108,25 @@ export function planSwap(
                 facts.remainingMs > PROTECTED_BOUNDARY_MS,
         )
         .map((facts) => facts.guildId)
+
+    if (tiers.blocking.length > 0) {
+        if (waitingSinceMs < BLOCKING_MAX_WAIT_MS) {
+            return {
+                ready: false,
+                reason: 'blocking_session',
+                tiers,
+                protectedMidTrack: midTrack,
+                waitingFor: tiers.blocking,
+            }
+        }
+    }
+
     if (midTrack.length > 0 && waitingSinceMs < PROTECTED_MAX_WAIT_MS) {
         return {
             ready: false,
             reason: 'protected_mid_track',
             tiers,
+            protectedMidTrack: midTrack,
             waitingFor: midTrack,
         }
     }
@@ -126,5 +135,11 @@ export function planSwap(
     if (tiers.blocking.length > 0) reason = 'blocking_wait_over'
     else if (midTrack.length > 0) reason = 'protected_wait_over'
     else if (tiers.protected.length > 0) reason = 'protected_at_boundary'
-    return { ready: true, reason, tiers, waitingFor: [] }
+    return {
+        ready: true,
+        reason,
+        tiers,
+        protectedMidTrack: midTrack,
+        waitingFor: [],
+    }
 }

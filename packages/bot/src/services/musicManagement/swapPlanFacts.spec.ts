@@ -4,49 +4,29 @@ jest.mock('@lucky/shared/utils', () => ({
     warnLog: jest.fn(),
 }))
 jest.mock('../../bot/clientStore', () => ({ getStoredClient: jest.fn() }))
+jest.mock('./internalGuilds', () => ({ getInternalGuildIds: () => new Set() }))
 
 import { getPrismaClient } from '@lucky/shared/utils'
+import { getStoredClient } from '../../bot/clientStore'
 import {
+    currentSwapPlan,
     factsForQueue,
     resetSwapPlanCacheForTests,
-    stageFromPlays,
     startOfUtcDay,
 } from './swapPlanFacts'
 
 const DAY = 24 * 60 * 60_000
 const NOW = Date.UTC(2026, 11, 6, 3, 0, 0)
 
-describe('stageFromPlays', () => {
-    it('counts distinct earlier UTC days and ignores today', () => {
-        const plays = [
-            new Date(NOW - 60_000),
-            new Date(startOfUtcDay(NOW) - 1_000),
-            new Date(startOfUtcDay(NOW) - 2_000),
-            new Date(startOfUtcDay(NOW) - 3 * DAY),
-        ]
-        expect(stageFromPlays(plays, NOW)).toEqual({
-            priorPlayDays: 2,
-            lastPriorPlayAt: startOfUtcDay(NOW) - 1_000,
-        })
-    })
-
-    it('is a first session with no earlier plays', () => {
-        expect(stageFromPlays([new Date(NOW)], NOW)).toEqual({
-            priorPlayDays: 0,
-            lastPriorPlayAt: null,
-        })
-    })
-})
-
 describe('factsForQueue', () => {
-    const findMany = jest.fn()
+    const findFirst = jest.fn()
     beforeEach(() => {
         jest.clearAllMocks()
         resetSwapPlanCacheForTests()
         ;(getPrismaClient as jest.Mock).mockReturnValue({
-            trackHistory: { findMany },
+            trackHistory: { findFirst },
         })
-        findMany.mockResolvedValue([])
+        findFirst.mockResolvedValue(null)
     })
 
     const queue = (overrides: Record<string, unknown> = {}) => ({
@@ -67,9 +47,11 @@ describe('factsForQueue', () => {
     })
 
     it('reads humans, time left, who asked and the stage', async () => {
-        findMany.mockResolvedValue([
-            { playedAt: new Date(startOfUtcDay(NOW) - DAY) },
-        ])
+        findFirst
+            .mockResolvedValueOnce({
+                playedAt: new Date(startOfUtcDay(NOW) - DAY),
+            })
+            .mockResolvedValueOnce(null)
         await expect(factsForQueue(queue(), new Set(), NOW)).resolves.toEqual({
             guildId: 'g1',
             internal: false,
@@ -97,19 +79,63 @@ describe('factsForQueue', () => {
 
     it("skips the history query for the owner's servers", async () => {
         const facts = await factsForQueue(queue(), new Set(['g1']), NOW)
-        expect(findMany).not.toHaveBeenCalled()
+        expect(findFirst).not.toHaveBeenCalled()
         expect(facts?.internal).toBe(true)
     })
 
-    it('caches the stage per guild', async () => {
+    it('caches the stage per guild within a UTC day', async () => {
         await factsForQueue(queue(), new Set(), NOW)
         await factsForQueue(queue(), new Set(), NOW + 60_000)
-        expect(findMany).toHaveBeenCalledTimes(1)
+        expect(findFirst).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads the stage again after UTC midnight', async () => {
+        const beforeMidnight = startOfUtcDay(NOW) + DAY - 60_000
+        await factsForQueue(queue(), new Set(), beforeMidnight)
+        await factsForQueue(queue(), new Set(), beforeMidnight + 120_000)
+        expect(findFirst).toHaveBeenCalledTimes(2)
+    })
+
+    it('walks back one day at a time and stops past the protected range', async () => {
+        const today = startOfUtcDay(NOW)
+        findFirst
+            .mockResolvedValueOnce({ playedAt: new Date(today - 1_000) })
+            .mockResolvedValueOnce({ playedAt: new Date(today - 5 * DAY) })
+            .mockResolvedValueOnce({ playedAt: new Date(today - 9 * DAY) })
+        const facts = await factsForQueue(queue(), new Set(), NOW)
+        expect(facts).toMatchObject({
+            priorPlayDays: 3,
+            lastPriorPlayAt: today - 1_000,
+        })
+        expect(findFirst).toHaveBeenCalledTimes(3)
+        expect(findFirst.mock.calls[1][0].where.playedAt.lt).toEqual(
+            new Date(today - DAY),
+        )
+        expect(findFirst.mock.calls[2][0].where.playedAt.lt).toEqual(
+            new Date(today - 5 * DAY),
+        )
     })
 
     it('has no facts without a current track', async () => {
         await expect(
             factsForQueue(queue({ currentTrack: null }), new Set(), NOW),
         ).resolves.toBeNull()
+    })
+})
+
+describe('currentSwapPlan', () => {
+    it('is unreadable (null) before the client and player exist', async () => {
+        ;(getStoredClient as jest.Mock).mockReturnValue(null)
+        await expect(currentSwapPlan(NOW)).resolves.toBeNull()
+    })
+
+    it('plans with an empty player as no priority sessions', async () => {
+        ;(getStoredClient as jest.Mock).mockReturnValue({
+            player: { nodes: { cache: new Map() } },
+        })
+        await expect(currentSwapPlan(NOW)).resolves.toMatchObject({
+            ready: true,
+            reason: 'no_priority_sessions',
+        })
     })
 })

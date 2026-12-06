@@ -1,7 +1,12 @@
 import { getPrismaClient, infoLog, warnLog } from '@lucky/shared/utils'
 import { getStoredClient } from '../../bot/clientStore'
 import { getInternalGuildIds } from './internalGuilds'
-import { planSwap, type SessionFacts, type SwapPlan } from './swapPlan'
+import {
+    PROTECTED_MAX_PRIOR_DAYS,
+    planSwap,
+    type SessionFacts,
+    type SwapPlan,
+} from './swapPlan'
 
 /**
  * Reads the live sessions into SessionFacts and logs the swap plan
@@ -11,12 +16,12 @@ import { planSwap, type SessionFacts, type SwapPlan } from './swapPlan'
  */
 
 const DAY_MS = 24 * 60 * 60_000
-/** Enough rows to count the first few days; the tiers only need 0 to 3. */
-const STAGE_ROWS = 400
 const STAGE_TTL_MS = 10 * 60_000
+/** Reads at most this many parallel histories per plan. */
+const FACTS_CONCURRENCY = 4
 
 type Stage = Pick<SessionFacts, 'priorPlayDays' | 'lastPriorPlayAt'>
-const stageCache = new Map<string, { at: number; stage: Stage }>()
+const stageCache = new Map<string, { at: number; day: number; stage: Stage }>()
 
 type FactsQueue = {
     guild: { id: string }
@@ -38,38 +43,46 @@ export function startOfUtcDay(now: number): number {
     return Math.floor(now / DAY_MS) * DAY_MS
 }
 
-/** Distinct UTC days before today with a requested track, and the last one. */
-export function stageFromPlays(playedAt: Date[], now: number): Stage {
-    const today = startOfUtcDay(now)
-    const days = new Set<number>()
-    let last: number | null = null
-    for (const at of playedAt) {
-        const ms = at.getTime()
-        if (ms >= today) continue
-        days.add(startOfUtcDay(ms))
-        if (last === null || ms > last) last = ms
+function pruneStageCache(now: number): void {
+    for (const [guildId, entry] of stageCache) {
+        if (now - entry.at >= STAGE_TTL_MS) stageCache.delete(guildId)
     }
-    return { priorPlayDays: days.size, lastPriorPlayAt: last }
 }
 
+/**
+ * Earlier UTC days with a requested track, counted up to one past the
+ * protected range, and the last such play. Walks back one day at a time
+ * (at most PROTECTED_MAX_PRIOR_DAYS + 1 indexed reads), so a busy day never
+ * hides an older one behind a row cap.
+ */
 async function readStage(guildId: string, now: number): Promise<Stage> {
+    const today = startOfUtcDay(now)
     const cached = stageCache.get(guildId)
-    if (cached && now - cached.at < STAGE_TTL_MS) return cached.stage
-    const rows = await getPrismaClient().trackHistory.findMany({
-        where: {
-            guildId,
-            isAutoplay: false,
-            playedAt: { lt: new Date(startOfUtcDay(now)) },
-        },
-        select: { playedAt: true },
-        orderBy: { playedAt: 'desc' },
-        take: STAGE_ROWS,
-    })
-    const stage = stageFromPlays(
-        rows.map((row) => row.playedAt),
-        now,
-    )
-    stageCache.set(guildId, { at: now, stage })
+    if (cached && cached.day === today && now - cached.at < STAGE_TTL_MS) {
+        return cached.stage
+    }
+    let before = today
+    let priorPlayDays = 0
+    let lastPriorPlayAt: number | null = null
+    while (priorPlayDays <= PROTECTED_MAX_PRIOR_DAYS) {
+        const row = await getPrismaClient().trackHistory.findFirst({
+            where: {
+                guildId,
+                isAutoplay: false,
+                playedAt: { lt: new Date(before) },
+            },
+            select: { playedAt: true },
+            orderBy: { playedAt: 'desc' },
+        })
+        if (!row) break
+        const at = row.playedAt.getTime()
+        if (lastPriorPlayAt === null) lastPriorPlayAt = at
+        priorPlayDays += 1
+        before = startOfUtcDay(at)
+    }
+    const stage = { priorPlayDays, lastPriorPlayAt }
+    pruneStageCache(now)
+    stageCache.set(guildId, { at: now, day: today, stage })
     return stage
 }
 
@@ -120,16 +133,21 @@ export async function currentSwapPlan(
     waitingSinceMs = 0,
 ): Promise<SwapPlan | null> {
     try {
-        const queues = getStoredClient()?.player?.nodes?.cache?.values() ?? []
+        const cache = getStoredClient()?.player?.nodes?.cache
+        // No client or player yet: unreadable, not "nobody playing".
+        if (!cache) return null
+        const queues = Array.from(cache.values()) as unknown as FactsQueue[]
         const internal = getInternalGuildIds()
         const facts: SessionFacts[] = []
-        for (const queue of queues) {
-            const sessionFacts = await factsForQueue(
-                queue as unknown as FactsQueue,
-                internal,
-                now,
+        for (let i = 0; i < queues.length; i += FACTS_CONCURRENCY) {
+            const batch = await Promise.all(
+                queues
+                    .slice(i, i + FACTS_CONCURRENCY)
+                    .map((queue) => factsForQueue(queue, internal, now)),
             )
-            if (sessionFacts) facts.push(sessionFacts)
+            for (const sessionFacts of batch) {
+                if (sessionFacts) facts.push(sessionFacts)
+            }
         }
         return planSwap(facts, now, waitingSinceMs)
     } catch (error) {

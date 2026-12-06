@@ -5,7 +5,6 @@ const getStoredClientMock = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
     getPrismaClient: () => ({
         guild: { count: (args?: unknown) => countMock(args) },
-        trackHistory: { findMany: jest.fn().mockResolvedValue([]) },
     }),
     errorLog: (...args: unknown[]) => errorLogMock(...args),
     infoLog: jest.fn(),
@@ -267,14 +266,14 @@ describe('prometheus registry', () => {
             expect(value(await renderMetrics())).toBe('0')
         })
 
-        it('reports no blocking or protected sessions before the client is stored', async () => {
+        it('reports the swap plan as unreadable before the client is stored', async () => {
             getStoredClientMock.mockReturnValue(null)
             const text = await renderMetrics()
             expect(text).toMatch(
-                /^lucky_bot_swap_blocking_sessions(?:\{[^}]*\})?\s+0$/m,
+                /^lucky_bot_swap_blocking_sessions(?:\{[^}]*\})?\s+-1$/m,
             )
             expect(text).toMatch(
-                /^lucky_bot_swap_protected_mid_track_sessions(?:\{[^}]*\})?\s+0$/m,
+                /^lucky_bot_swap_protected_mid_track_sessions(?:\{[^}]*\})?\s+-1$/m,
             )
         })
 

@@ -157,15 +157,16 @@ export const restartDrainSupportedGauge = new Gauge({
 })
 
 /**
- * Gauges: the deploy swap plan (swapPlan.ts), read fresh on each scrape so
- * the deploy can wait for a quiet moment BEFORE it holds anyone. Blocking:
+ * Gauges: the deploy swap plan (swapPlan.ts), read fresh on each scrape.
+ * Observational for now; the deploy is meant to wait on them later so it
+ * can pick a quiet moment BEFORE it holds anyone. Blocking:
  * external servers in their first session with someone in the call.
  * Protected mid-track: servers in their 2nd or 3rd session more than a
  * minute from the end of a requested track. -1 when unreadable.
  */
 export const swapBlockingSessionsGauge = new Gauge({
     name: 'lucky_bot_swap_blocking_sessions',
-    help: 'Sessions of external servers in their first session with someone listening. The deploy waits for 0 before swapping (up to 45 min). -1 when unreadable.',
+    help: 'Sessions of external servers in their first session with someone listening. -1 when unreadable.',
     registers: [registry],
     async collect(this: Gauge) {
         const plan = await currentSwapPlan()
@@ -175,17 +176,11 @@ export const swapBlockingSessionsGauge = new Gauge({
 
 export const swapProtectedMidTrackGauge = new Gauge({
     name: 'lucky_bot_swap_protected_mid_track_sessions',
-    help: 'Sessions of servers in their 2nd or 3rd session more than a minute from the end of a requested track. The deploy waits for 0 before swapping (up to 30 min). -1 when unreadable.',
+    help: 'Sessions of servers in their 2nd or 3rd session more than a minute from the end of a requested track. -1 when unreadable.',
     registers: [registry],
     async collect(this: Gauge) {
         const plan = await currentSwapPlan()
-        if (!plan) {
-            this.set(-1)
-            return
-        }
-        this.set(
-            plan.reason === 'protected_mid_track' ? plan.waitingFor.length : 0,
-        )
+        this.set(plan ? plan.protectedMidTrack.length : -1)
     },
 })
 

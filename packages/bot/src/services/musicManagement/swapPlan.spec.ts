@@ -145,4 +145,25 @@ describe('planSwap', () => {
             reason: 'blocking_session',
         })
     })
+
+    it('reports protected mid-track sessions even while a first session blocks', () => {
+        const sessions = [
+            facts({ guildId: 'new', priorPlayDays: 0 }),
+            facts({ guildId: 'p', priorPlayDays: 1 }),
+        ]
+        expect(planSwap(sessions, NOW)).toMatchObject({
+            reason: 'blocking_session',
+            waitingFor: ['new'],
+            protectedMidTrack: ['p'],
+        })
+    })
+
+    it('counts a first session on autoplay as blocking', () => {
+        expect(
+            classifySession(
+                facts({ priorPlayDays: 0, requestedByHuman: false }),
+                NOW,
+            ),
+        ).toBe('blocking')
+    })
 })
