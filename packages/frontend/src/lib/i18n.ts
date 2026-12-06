@@ -17,7 +17,7 @@ const lazyCatalogues: Record<string, () => Promise<{ default: Catalogue }>> = {
     es: () => import('@/locales/es.json'),
 }
 
-const loadCatalogue = async (lng: string): Promise<Catalogue> => {
+export const loadCatalogue = async (lng: string): Promise<Catalogue> => {
     if (lng === 'en') return en as Catalogue
     const load = lazyCatalogues[lng]
     if (!load) return {}
@@ -27,10 +27,10 @@ const loadCatalogue = async (lng: string): Promise<Catalogue> => {
 // Each top-level group is exposed BOTH under the default `translation`
 // namespace (pages call t('group.key')) AND as its own namespace (pages
 // using useTranslation('group') + t('key')). Both conventions are in use.
-const pickNamespace = (catalogue: Catalogue, ns: string): ResourceKey =>
+export const pickNamespace = (catalogue: Catalogue, ns: string): ResourceKey =>
     ns === 'translation' ? catalogue : (catalogue[ns] ?? {})
 
-const lazyLocaleBackend: BackendModule = {
+export const lazyLocaleBackend: BackendModule = {
     type: 'backend',
     init: () => {},
     read: (lng, ns, callback) => {
