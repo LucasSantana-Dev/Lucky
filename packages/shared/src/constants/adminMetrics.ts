@@ -5,11 +5,15 @@
  * activation_events, support_reports) and the frontend draws them. Types only.
  *
  * Definitions (keep in step with the Grafana dashboards and docs/admin-metrics.md):
- * - scope `external` drops the owner's servers (INTERNAL_GUILD_IDS, default
- *   Job and Palácio do Loló) and the support server; `all` keeps everything.
+ * - scope `external` drops the non-user servers, the same list the Grafana
+ *   dashboards and scripts/music-first-gates.sql use: the owner's servers
+ *   (INTERNAL_GUILD_IDS, default Job and Palácio do Loló), the support server,
+ *   Top.gg Verification Center, Discord Bots, Anotações, and any server whose
+ *   name contains "test" (case-insensitive). `all` keeps everything.
  * - a play is one track_history row (autoplay included); a requested play is
  *   one with isAutoplay false.
- * - an active server played at least one track in the window.
+ * - an active server (WAG, the 17/01 gate number) played a track OR ran a
+ *   command in the window; a playing server only counts track_history.
  * - requesters are distinct track_history.playedBy (people who asked for music).
  * - every rate is 0..1, every duration is in milliseconds, every time is ISO.
  */
@@ -36,17 +40,32 @@ export type AdminSeriesPoint = {
     at: string
     plays: number
     activeServers: number
+    playingServers: number
     joins: number
     leaves: number
     commands: number
     commandErrors: number
 }
 
+/**
+ * Health of one server, relative to now (same states as the Grafana panel
+ * "Adoção por servidor"):
+ * - new: joined less than 7 days ago and has not played yet
+ * - testing: played in the last 7 days, on fewer than 3 days in the last 30
+ * - active: played in the last 7 days, on 3 or more days in the last 30
+ * - at_risk: last track 7 to 14 days ago
+ * - dormant: last track 14 to 30 days ago
+ * - inactive: last track more than 30 days ago
+ * - never_played: joined 7 or more days ago and never played
+ * - left: the bot is no longer in the server
+ */
 export type AdminServerHealth =
-    | 'active'
     | 'new'
+    | 'testing'
+    | 'active'
     | 'at_risk'
     | 'dormant'
+    | 'inactive'
     | 'never_played'
     | 'left'
 
@@ -54,6 +73,7 @@ export type AdminOverview = AdminWindow & {
     kpis: {
         totalServers: number
         activeServers: AdminMetric
+        playingServers: AdminMetric
         plays: AdminMetric
         requestedPlays: AdminMetric
         requesters: AdminMetric
