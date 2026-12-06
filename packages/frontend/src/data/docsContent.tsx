@@ -85,8 +85,7 @@ export const PAGES: DocsPage[] = [
             <>
                 <p>
                     Lucky is an open-source Discord bot. Music, moderation,
-                    automation, and a web dashboard. Free forever, with no
-                    premium tier paywalling the good parts.
+                    automation, and a web dashboard, free to use.
                 </p>
                 <h2 id='what-is-lucky'>What is Lucky</h2>
                 <p>
@@ -1942,9 +1941,9 @@ docker compose up -d <service>`}</code>
             <>
                 <h2 id='cost'>Is Lucky really free?</h2>
                 <p>
-                    Yes. ISC source. No premium tier on the hosted instance, no
-                    paywalled features, no "supporter" perks. If you self-host,
-                    you pay for your own hardware and that's it.
+                    Yes. The hosted bot is free to use and the source is ISC
+                    licensed. If you self-host, you pay for your own hardware
+                    and that's it.
                 </p>
                 <h2 id='limits'>Are there server-size limits?</h2>
                 <p>

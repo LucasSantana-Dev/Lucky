@@ -84,7 +84,7 @@ Lucky keeps the call playing with autoplay that learns from what your server pla
 - 🖥️ Web dashboard with music controls and server settings
 
 **Free, for real**
-Every feature is free. No premium tier, no paywall on volume, filters or playlists.
+Every feature is free to use: volume, filters and playlists included.
 
 **Light on permissions**
 Lucky never asks for Administrator. The invite uses a short, curated permission list.
