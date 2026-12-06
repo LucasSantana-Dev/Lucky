@@ -15,6 +15,7 @@ import {
     VACANT_TAKEOVER_MS,
     claimActiveLease,
     isStandby,
+    onActivation,
     releaseActiveLease,
     requestActivation,
     resetActiveLeaseForTests,
@@ -295,5 +296,116 @@ describe('activeLease', () => {
 
         await jest.advanceTimersByTimeAsync(5_000)
         expect(redis.store.get(ACTIVE_LEASE_KEY)).toBe(activeLeaseHolderId())
+    })
+
+    it('is active without the lease when Redis is not healthy', async () => {
+        resetActiveLeaseForTests()
+        await expect(claimActiveLease()).resolves.toBe('active')
+        expect(holdsActiveLease()).toBe(false)
+    })
+
+    it('takes a lease freed between its write and its read', async () => {
+        const redis = fakeRedis()
+        redis.set.mockResolvedValueOnce(null)
+        resetActiveLeaseForTests(redis)
+        await expect(claimActiveLease()).resolves.toBe('active')
+        expect(redis.store.get(ACTIVE_LEASE_KEY)).toBe(activeLeaseHolderId())
+    })
+
+    it('runs activation hooks at once on an active bot, and every hook on a takeover', async () => {
+        const redis = fakeRedis()
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        const now = jest.fn()
+        onActivation(now)
+        expect(now).toHaveBeenCalledTimes(1)
+
+        const other = fakeRedis()
+        other.store.set(ACTIVE_LEASE_KEY, 'other-container:1:abcd')
+        resetActiveLeaseForTests(other)
+        await claimActiveLease()
+        const later = jest.fn()
+        onActivation(() => {
+            throw new Error('hook')
+        })
+        onActivation(later)
+        requestActivation()
+        other.store.delete(ACTIVE_LEASE_KEY)
+        await jest.advanceTimersByTimeAsync(300)
+        expect(later).toHaveBeenCalledTimes(1)
+    })
+
+    it('takes over once the wait is over when Redis keeps failing', async () => {
+        const redis = fakeRedis()
+        redis.store.set(ACTIVE_LEASE_KEY, 'other-container:1:abcd')
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        redis.set.mockRejectedValue(new Error('down'))
+        redis.get.mockRejectedValue(new Error('down'))
+
+        requestActivation()
+        await jest.advanceTimersByTimeAsync(1_000)
+        expect(isStandby()).toBe(true)
+        await jest.advanceTimersByTimeAsync(ACTIVATION_MAX_WAIT_MS)
+        expect(isStandby()).toBe(false)
+        expect(holdsActiveLease()).toBe(false)
+    })
+
+    it('stops reporting the lease as held when another bot holds it', async () => {
+        const redis = fakeRedis()
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        redis.store.set(ACTIVE_LEASE_KEY, 'other-container:1:abcd')
+
+        await jest.advanceTimersByTimeAsync(5_000)
+        expect(holdsActiveLease()).toBe(false)
+        expect(isStandby()).toBe(false)
+    })
+
+    it('gives back a lease a renewal took after the release', async () => {
+        const redis = fakeRedis()
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        redis.store.delete(ACTIVE_LEASE_KEY)
+        let finishSet: (value: 'OK' | null) => void = () => {}
+        redis.set.mockImplementationOnce(
+            (key: string, value: string) =>
+                new Promise<'OK' | null>((resolve) => {
+                    finishSet = (result) => {
+                        redis.store.set(key, value)
+                        resolve(result)
+                    }
+                }),
+        )
+
+        await jest.advanceTimersByTimeAsync(5_000)
+        await releaseActiveLease()
+        finishSet('OK')
+        await jest.advanceTimersByTimeAsync(0)
+        expect(redis.store.has(ACTIVE_LEASE_KEY)).toBe(false)
+    })
+
+    it('keeps watching when the vacancy read fails', async () => {
+        const redis = fakeRedis()
+        redis.store.set(ACTIVE_LEASE_KEY, 'other-container:1:abcd')
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        redis.store.delete(ACTIVE_LEASE_KEY)
+        redis.get.mockRejectedValueOnce(new Error('down'))
+
+        await jest.advanceTimersByTimeAsync(1_000)
+        expect(isStandby()).toBe(true)
+        await jest.advanceTimersByTimeAsync(VACANT_TAKEOVER_MS + 2_000)
+        expect(isStandby()).toBe(false)
+    })
+
+    it('logs and moves on when the release fails', async () => {
+        const redis = fakeRedis()
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        redis.eval.mockRejectedValueOnce(new Error('down'))
+
+        await expect(releaseActiveLease()).resolves.toBeUndefined()
+        expect(holdsActiveLease()).toBe(false)
     })
 })
