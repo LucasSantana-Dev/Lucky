@@ -127,9 +127,8 @@ describe('track suggestions for /search', () => {
         expect(signal.aborted).toBe(true)
     })
 
-    describe('when Spotify has no answer', () => {
-        it('offers Deezer matches valued with their text while Spotify is blocked', async () => {
-            isSpotifyBlockedMock.mockReturnValue(true)
+    describe('Deezer first, Spotify as reserve', () => {
+        it('offers Deezer matches valued with their text, without asking Spotify', async () => {
             searchDeezerTracksMock.mockResolvedValue([
                 { title: 'Creep', artist: 'Radiohead' },
                 { title: 'Creep', artist: 'TLC' },
@@ -147,27 +146,26 @@ describe('track suggestions for /search', () => {
             )
         })
 
-        it('falls back to Deezer when Spotify finds nothing', async () => {
-            searchSpotifyTracksMock.mockResolvedValue([])
-            searchDeezerTracksMock.mockResolvedValue([
-                { title: 'Vampira', artist: 'Matuê' },
-            ])
-
-            await expect(suggestTracks('vampira')).resolves.toEqual([
-                { name: 'Vampira, Matuê', value: 'Matuê - Vampira' },
-            ])
-        })
-
-        it('does not ask Deezer when Spotify answered', async () => {
+        it('asks Spotify only when Deezer finds nothing', async () => {
             searchSpotifyTracksMock.mockResolvedValue([track('t1')])
 
-            await suggestTracks('song')
+            await expect(suggestTracks('song')).resolves.toEqual([
+                {
+                    name: 'Song t1, Artist',
+                    value: 'https://open.spotify.com/track/t1',
+                },
+            ])
+            expect(searchDeezerTracksMock).toHaveBeenCalledTimes(1)
+        })
 
-            expect(searchDeezerTracksMock).not.toHaveBeenCalled()
+        it('does not ask a blocked Spotify', async () => {
+            isSpotifyBlockedMock.mockReturnValue(true)
+
+            await expect(suggestTracks('song')).resolves.toEqual([])
+            expect(searchSpotifyTracksMock).not.toHaveBeenCalled()
         })
 
         it('keeps a Deezer value within the Discord limit', async () => {
-            isSpotifyBlockedMock.mockReturnValue(true)
             searchDeezerTracksMock.mockResolvedValue([
                 { title: 'y'.repeat(150), artist: 'Artist' },
             ])
@@ -178,17 +176,20 @@ describe('track suggestions for /search', () => {
             expect(choice.value.startsWith('Artist - ')).toBe(true)
         })
 
-        it('skips Deezer when Spotify used up the time Discord allows', async () => {
+        it('cuts Deezer off and skips Spotify when too little time is left', async () => {
             jest.useFakeTimers()
-            searchSpotifyTracksMock.mockReturnValue(
-                new Promise(() => undefined),
+            searchDeezerTracksMock.mockImplementation(
+                (_q: string, _n: number, signal: AbortSignal) =>
+                    new Promise((resolve) => {
+                        signal.addEventListener('abort', () => resolve([]))
+                    }),
             )
 
             const pending = suggestTracks('slow song')
             await jest.advanceTimersByTimeAsync(2500)
 
             await expect(pending).resolves.toEqual([])
-            expect(searchDeezerTracksMock).not.toHaveBeenCalled()
+            expect(searchSpotifyTracksMock).not.toHaveBeenCalled()
         })
     })
 })
