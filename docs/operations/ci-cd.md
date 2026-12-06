@@ -128,14 +128,28 @@ session counts while a track plays or is paused with a non-bot member in its
 channel). The wait is capped at 4 hours from the first deferral
 (`BOT_DRAIN_TIMEOUT_SECONDS`), after which the bot is recreated anyway.
 While it waits, the bot holds each session at its next song start (SIGUSR2),
-so the swap usually lands between songs. Diagrams and the full flow:
+so the swap usually lands between songs.
+
+Since #3579 and #3580 a bot that reports `lucky_bot_handover_supported 1` is
+not recreated in place: a second replica boots on the new image as a standby
+(logged in, Player loaded), the old bot is stopped (it saves the sessions and
+releases the Redis lease `lucky:bot:active:<CLIENT_ID>` last), and the standby
+takes over on SIGWINCH and restores the sessions. For such a bot the wait
+follows the swap priority rule instead of the listener count: a server in its
+first session defers the swap up to 45 min, a protected session holds the old
+bot until its track is about to end (up to 30 min), everything else swaps at
+once. Set `BOT_HANDOVER_ENABLED=false` in the webhook environment to go back
+to the in-place recreate. Diagrams, knobs and the runbook (verify in Sentry,
+roll back, disable):
 [architecture/deploy-handover.md](../architecture/deploy-handover.md).
 
 The bot is recreated right away, without waiting, when nobody is listening,
 when the Prisma schema changed since the running bot's commit, when the
 running bot is not healthy, when the gauge cannot be read (a bot older than
 the gauge, or `-1`), on a rollback, and on a manual run with
-`force_bot_restart`.
+`force_bot_restart`. A rollback and `force_bot_restart` also skip the swap
+priority waits; with a bot that hands over they still go through the
+standby.
 
 ### Deploy secrets (how to add)
 
