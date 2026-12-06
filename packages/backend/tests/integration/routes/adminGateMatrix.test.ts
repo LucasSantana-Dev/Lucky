@@ -257,24 +257,32 @@ describe('admin panel gate matrix', () => {
         'developer',
     ]
 
-    for (const [key, tier] of Object.entries(ACCESS)) {
+    const cases = Object.entries(ACCESS).flatMap(([key, tier]) =>
+        callers.map((who) => ({
+            key,
+            who,
+            allowed: ALLOWED[tier].includes(who),
+        })),
+    )
+    const allowedCases = cases.filter((c) => c.allowed)
+    const refusedCases = cases.filter((c) => !c.allowed)
+
+    test.each(allowedCases)('$key as $who: allowed', async ({ key, who }) => {
         const [method, path] = key.split(' ') as [string, string]
-        for (const who of callers) {
-            const allowed = ALLOWED[tier].includes(who)
-            test(`${key} as ${who}: ${allowed ? 'allowed' : 'refused'}`, async () => {
-                caller = who
-                const res = await send(method, path)
-                if (allowed) {
-                    expect([401, 403]).not.toContain(res.status)
-                    expect(mockReached).toHaveBeenCalled()
-                    expect(res.headers['cache-control']).toContain('no-store')
-                } else {
-                    expect(res.status).toBe(who === 'anonymous' ? 401 : 403)
-                    expect(mockReached).not.toHaveBeenCalled()
-                }
-            })
-        }
-    }
+        caller = who
+        const res = await send(method, path)
+        expect([401, 403]).not.toContain(res.status)
+        expect(mockReached).toHaveBeenCalled()
+        expect(res.headers['cache-control']).toContain('no-store')
+    })
+
+    test.each(refusedCases)('$key as $who: refused', async ({ key, who }) => {
+        const [method, path] = key.split(' ') as [string, string]
+        caller = who
+        const res = await send(method, path)
+        expect(res.status).toBe(who === 'anonymous' ? 401 : 403)
+        expect(mockReached).not.toHaveBeenCalled()
+    })
 
     // A read-only tier stays read-only on every verb, also on paths that have
     // no write route today.
