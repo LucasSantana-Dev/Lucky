@@ -19,7 +19,8 @@
         "name": "Name",
         "error": "Error",
         "color": "Color",
-        "selectServerDesc": "Select a server to continue"
+        "selectServerDesc": "Select a server to continue",
+        "siteNavigation": "Site"
     },
     "linkResult": {
         "spotifyLinked": "Spotify account linked successfully.",

@@ -72,14 +72,16 @@ export default function Landing() {
     return (
         <div className='lucky-shell min-h-screen dark text-white bg-lucky-surface-canvas'>
             <TopNav onOpenDashboard={login} />
-            <Hero
-                stats={stats}
-                prefersReducedMotion={prefersReducedMotion ?? false}
-                onOpenDashboard={login}
-            />
-            <FeatureGrid />
-            <CommandList />
-            <ClosingCta />
+            <main id='main'>
+                <Hero
+                    stats={stats}
+                    prefersReducedMotion={prefersReducedMotion ?? false}
+                    onOpenDashboard={login}
+                />
+                <FeatureGrid />
+                <CommandList />
+                <ClosingCta />
+            </main>
             <FooterSection />
         </div>
     )
@@ -598,9 +600,9 @@ function FooterColumn({
 }) {
     return (
         <div>
-            <h4 className='mb-4 font-mono text-[11px] uppercase tracking-[0.2em] text-lucky-text-muted'>
+            <h2 className='mb-4 font-mono text-[11px] uppercase tracking-[0.2em] text-lucky-text-muted'>
                 {heading}
-            </h4>
+            </h2>
             <ul className='space-y-2.5'>
                 {links.map(({ href, label, external }) => (
                     <li key={href}>
