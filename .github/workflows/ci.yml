@@ -438,6 +438,7 @@ jobs:
             frontend: ${{ steps.filter.outputs.frontend }}
             nginx: ${{ steps.filter.outputs.nginx }}
             render: ${{ steps.filter.outputs.render }}
+            prometheus: ${{ steps.filter.outputs.prometheus }}
             services: ${{ steps.filter.outputs.services }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -550,6 +551,14 @@ jobs:
                       echo "nginx=$nginx"
                       echo "render=$render"
                   } >> "$GITHUB_OUTPUT"
+
+                  # `prometheus`: gates the promtool job (moved here from
+                  # promtool.yml, same path filter). pull_request only.
+                  prometheus=false
+                  if [ "$EVENT" = "pull_request" ] && echo "$CHANGED" | grep -qE '^(observability/prometheus/|docker-compose\.yml$|\.github/workflows/ci\.yml$)'; then
+                      prometheus=true
+                  fi
+                  echo "prometheus=$prometheus" >> "$GITHUB_OUTPUT"
 
                   FULL_MATRIX='[{"service":"bot","file":"Dockerfile","target":"production-bot"},{"service":"backend","file":"Dockerfile","target":"production-backend"},{"service":"frontend","file":"Dockerfile","target":"production-frontend"},{"service":"nginx","file":"nginx/Dockerfile","target":""},{"service":"render","file":"packages/render/Dockerfile","target":"","context":"packages/render"}]'
                   SERVICES=$(echo "$FULL_MATRIX" | jq -c \
@@ -1010,3 +1019,206 @@ jobs:
               run: npm run audit:high
             - name: Secrets scan
               run: npx secretlint "**/*"
+
+    # Prevention gate for the migration-wedge incident (#1837, ADR
+    # decisions/2026-07-16-idempotent-migrations.md); moved here from
+    # migration-gate.yml. Applies the full migration chain on Postgres 18, then
+    # re-applies the PR's added migrations to prove idempotency. ALWAYS runs on
+    # pull_request/merge_group (no path filter) because it is a REQUIRED check
+    # (job name below must not change). With no added migrations it reports
+    # success without starting Postgres.
+    migrate-gate:
+        name: Migrations apply on Postgres 18
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        if: github.event_name != 'push'
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+              with:
+                  fetch-depth: 0
+                  # This job applies UNTRUSTED PR migration SQL via `psql -f`,
+                  # whose backslash commands (\!) can shell out. Don't leave the
+                  # GITHUB_TOKEN in .git/config for a malicious migration to read
+                  # — this job only reads locally and never pushes.
+                  persist-credentials: false
+
+            - name: Detect migration changes
+              id: detect
+              run: |
+                  BASE_SHA="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"
+                  if [ "${{ github.event_name }}" = "pull_request" ]; then
+                      # Use the actual merge-base, not the PR-open snapshot, so
+                      # commits merged to base afterwards aren't picked up.
+                      BASE_SHA=$(git merge-base "$BASE_SHA" HEAD)
+                  fi
+                  # ADDED migration files (the only ones idempotency re-apply can
+                  # meaningfully validate). Modified/deleted/renamed are handled
+                  # separately below — migrations are append-only.
+                  ADDED=$(git diff --name-only --diff-filter=A "$BASE_SHA" HEAD -- prisma/migrations | grep '/migration.sql$' || true)
+                  # Non-additive changes to existing migration files (history rewrite).
+                  REWRITTEN=$(git diff --name-only --diff-filter=MDR "$BASE_SHA" HEAD -- prisma/migrations | grep '/migration.sql$' || true)
+                  { echo "BASE_SHA=$BASE_SHA"; } >> "$GITHUB_OUTPUT"
+                  { echo "rewritten<<EOF"; echo "$REWRITTEN"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+                  if [ -n "$ADDED" ]; then
+                      echo "changed=true" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "changed=false" >> "$GITHUB_OUTPUT"
+                  fi
+
+            # Migrations are append-only: an already-applied migration is
+            # checksum-tracked by Prisma, so editing/renaming/deleting one drifts
+            # from the databases where the original already ran — which this gate
+            # cannot model (it only sees the replacement). Fail loudly. Editing a
+            # migration that never successfully applied anywhere (e.g. a
+            # rolled-back one being repaired) is the rare exception; do it via an
+            # admin/override merge with the reason stated, not silently.
+            - name: Reject rewritten migration history
+              if: steps.detect.outputs.rewritten != ''
+              run: |
+                  echo "::error::Non-additive change to existing migration(s) — migrations are append-only:"
+                  echo "${{ steps.detect.outputs.rewritten }}"
+                  echo "If this is an intentional repair of a never-applied migration, override deliberately."
+                  exit 1
+
+            - name: No migration changes — gate not applicable
+              if: steps.detect.outputs.changed != 'true' && steps.detect.outputs.rewritten == ''
+              run: echo "✅ No added prisma/migrations in this diff — nothing to validate."
+
+            # Start Postgres via `docker run` (not a services: block) so it only
+            # spins up when migrations actually changed — non-migration PRs pay
+            # nothing while the check still reports success.
+            - name: Start Postgres 18
+              if: steps.detect.outputs.changed == 'true'
+              env:
+                  PGPASSWORD: ci
+              run: |
+                  set -euo pipefail
+                  docker run -d --name mgate-pg \
+                      -e POSTGRES_USER=discordbot \
+                      -e POSTGRES_PASSWORD=ci \
+                      -e POSTGRES_DB=discordbot \
+                      -p 5432:5432 \
+                      postgres:18-alpine
+                  if ! psql --version >/dev/null 2>&1; then
+                      apt_opts=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30)
+                      # One 300s budget for update+install, not 300s each.
+                      deadline=$((SECONDS + 300))
+                      sudo timeout --kill-after=30 300 apt-get "${apt_opts[@]}" update
+                      left=$((deadline - SECONDS))
+                      [ "$left" -gt 0 ] || { echo "::error::apt budget (300s) used up by update"; exit 1; }
+                      sudo timeout --kill-after=30 "$left" apt-get "${apt_opts[@]}" install -y postgresql-client
+                  fi
+                  # Readiness must be proven by a real HOST connection that runs a
+                  # query, NOT `docker exec pg_isready`: the postgres entrypoint
+                  # starts a temp server for DB init then restarts the real one, so
+                  # container-internal pg_isready reports ready during the temp
+                  # phase and the host connect lands mid-restart ("server closed the
+                  # connection unexpectedly", #1846). Force IPv4 (127.0.0.1) — the
+                  # -p publish binds v4, while `localhost` may resolve to ::1.
+                  ok=0
+                  for _ in $(seq 1 60); do
+                      if psql -h 127.0.0.1 -U discordbot -d discordbot -tAc 'select 1' >/dev/null 2>&1; then
+                          ok=1; break
+                      fi
+                      sleep 1
+                  done
+                  if [ "$ok" != "1" ]; then
+                      echo "::error::Postgres did not become ready in time"
+                      docker logs mgate-pg 2>&1 | tail -30
+                      exit 1
+                  fi
+
+            # Clean-apply: mirrors non-transactional `prisma migrate deploy`.
+            # Catches migrations that fail on a fresh prod-version DB (the 2.35.1
+            # failure: ALTER COLUMN TYPE blocked by a partial-index predicate).
+            - name: Apply full migration chain (clean apply)
+              if: steps.detect.outputs.changed == 'true'
+              env:
+                  PGPASSWORD: ci
+              run: |
+                  set -euo pipefail
+                  if ! psql --version; then
+                      apt_opts=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30)
+                      # One 300s budget for update+install, not 300s each.
+                      deadline=$((SECONDS + 300))
+                      sudo timeout --kill-after=30 300 apt-get "${apt_opts[@]}" update
+                      left=$((deadline - SECONDS))
+                      [ "$left" -gt 0 ] || { echo "::error::apt budget (300s) used up by update"; exit 1; }
+                      sudo timeout --kill-after=30 "$left" apt-get "${apt_opts[@]}" install -y postgresql-client
+                  fi
+                  for f in $(find prisma/migrations -name migration.sql | sort); do
+                      echo "==> applying ${f#prisma/migrations/}"
+                      psql -h 127.0.0.1 -U discordbot -d discordbot -v ON_ERROR_STOP=1 -q -f "$f"
+                  done
+                  echo "✅ Full chain applied cleanly on Postgres 18."
+
+            # Idempotency: re-apply THIS change's new migrations against the
+            # already-migrated DB. Idempotent migrations (per the ADR) re-apply
+            # cleanly; a non-idempotent one errors — catching the 2.35.2 class
+            # (DROP CONSTRAINT on an already-dropped constraint, 42704).
+            - name: Re-apply changed migrations (idempotency)
+              if: steps.detect.outputs.changed == 'true'
+              env:
+                  PGPASSWORD: ci
+              run: |
+                  set -euo pipefail
+                  # ADDED migrations only — a re-apply models "the migration runs a
+                  # second time against a DB where it already ran". Editing an
+                  # existing migration is rejected earlier (append-only), so only
+                  # --diff-filter=A files reach here.
+                  NEW=$(git diff --name-only --diff-filter=A "${{ steps.detect.outputs.BASE_SHA }}" HEAD -- prisma/migrations \
+                      | grep '/migration.sql$' || true)
+                  echo "Re-applying added migrations against the migrated DB:"
+                  echo "$NEW"
+                  for f in $NEW; do
+                      echo "==> re-applying ${f#prisma/migrations/}"
+                      psql -h 127.0.0.1 -U discordbot -d discordbot -v ON_ERROR_STOP=1 -q -f "$f"
+                  done
+                  echo "✅ Changed migrations are idempotent (re-applied cleanly)."
+
+            - name: Stop Postgres
+              if: always() && steps.detect.outputs.changed == 'true'
+              run: docker rm -f mgate-pg || true
+
+    # Moved from doc-links.yml. Relative Markdown links must resolve and every
+    # page under docs/ must be reachable from docs/README.md. Plain node, no
+    # install. No paths filter on purpose so it can become required.
+    doc-links:
+        name: Doc links
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        if: github.event_name != 'push'
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+              with:
+                  node-version: '24'
+            - name: Check Markdown links and the docs index
+              run: node scripts/verify-doc-links.mjs
+
+    # Moved from promtool.yml. `promtool check/test rules` over
+    # observability/prometheus/rules/ (#3219); image tag matches the Prometheus
+    # pin in docker-compose.yml. Path-filtered via `changes.prometheus`, so it
+    # must stay OUT of branch protection (it does not report on other PRs).
+    promtool:
+        name: promtool check and test rules
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        needs: changes
+        if: needs.changes.outputs.prometheus == 'true'
+        env:
+            PROMETHEUS_IMAGE: prom/prometheus:v3.9.0
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+              with:
+                  persist-credentials: false
+
+            - name: promtool check rules
+              run: |
+                  docker run --rm -v "$PWD/observability/prometheus/rules:/r:ro" -w /r \
+                      --entrypoint sh "$PROMETHEUS_IMAGE" -c 'promtool check rules *.yml'
+
+            - name: promtool test rules
+              run: |
+                  docker run --rm -v "$PWD/observability/prometheus/rules:/r:ro" -w /r/tests \
+                      --entrypoint sh "$PROMETHEUS_IMAGE" -c 'promtool test rules *.test.yml'

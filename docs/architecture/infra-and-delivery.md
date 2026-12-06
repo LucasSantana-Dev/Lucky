@@ -95,7 +95,8 @@ Details:
 - PR checks (`ci.yml`): lint, type-check, shared exports, nginx route parity,
   locale parity, docs coverage, tests for shared (with a DB), backend, bot,
   frontend, YouTube smoke, madge on the bot, Rust fmt/clippy/test, Docker
-  build matrix. Plus `ai-footer.yml`, `migration-gate.yml`,
+  build matrix, the migration gate ("Migrations apply on Postgres 18"), doc links
+  and promtool rules (path-filtered), all jobs of `ci.yml`. Plus `ai-footer.yml`,
   `destructive-interaction-gate.yml`, path-filtered e2e and bundle size.
 - `deploy.yml` also runs on manual dispatch with `rollback_sha`,
   `force_bot_restart` and `allow_deploy_unverified_oauth`.
@@ -158,7 +159,7 @@ Key definitions: `packages/shared/src/services/music/types.ts`,
 | --------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Errors and logs | Sentry SDK, shared init in `packages/shared/src/utils/monitoring/sentry.ts` | Sentry issues and logs (`message:"*...*"` queries).                                                                         |
 | Metrics         | bot `:9091/metrics`, backend `:3000/metrics`, render                        | Prometheus (`observability/prometheus/prometheus.yml`, 30 s). A homelab Prometheus also scrapes through `lucky-monitoring`. |
-| Alerts          | `observability/prometheus/rules/` (validated by `promtool.yml`)             | Alertmanager: email; Watchdog to an off-box dead man's switch.                                                              |
+| Alerts          | `observability/prometheus/rules/` (validated by the `promtool` job in `ci.yml`)             | Alertmanager: email; Watchdog to an off-box dead man's switch.                                                              |
 | Container logs  | Alloy (allowlist: bot, backend, render)                                     | Loki, 30 days.                                                                                                              |
 | Dashboards      | `observability/grafana/dashboards/`                                         | inicio, erros, logs, negocio, produto, sistema.                                                                             |
 | Uptime          | `packages/shared/src/utils/monitoring/heartbeat.ts`                         | healthchecks.io; the bot pings only while ready.                                                                            |
