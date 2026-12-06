@@ -48,7 +48,7 @@ export default function LoginPage() {
                     <div className={sectionClass} style={sectionStyle}>
                         <div className='flex items-center gap-3 mb-8'>
                             <img
-                                src='/lucky-logo.png'
+                                src='/lucky-logo-128.webp'
                                 alt='Lucky'
                                 className='h-12 w-12 rounded-lg object-cover border border-lucky-border'
                             />

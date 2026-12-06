@@ -63,7 +63,7 @@ export default function PublicHeader({
                         className='inline-flex items-center gap-2 text-lucky-text-strong hover:text-lucky-brand-text transition-colors'
                     >
                         <img
-                            src='/lucky-logo.png'
+                            src='/lucky-logo-128.webp'
                             alt='Lucky'
                             width='24'
                             height='24'
