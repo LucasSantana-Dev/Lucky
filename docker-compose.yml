@@ -107,7 +107,12 @@ services:
             args:
                 SERVICE: bot
                 NODE_ENV: production
-        container_name: lucky-bot
+        # No container_name: a deploy boots a standby replica of this service
+        # next to the running bot and hands over to it (scripts/deploy/
+        # bot-drain.sh bot_handover), which a fixed name forbids. The deploy
+        # renames the running replica to lucky-bot (bot_settle_name), the name
+        # checks, alerts and dashboards use; a manual `compose up` names it
+        # lucky-bot-N until the next deploy, or `docker rename` it by hand.
         # 2 CPUs, not the large-svc 1: each track start runs yt-dlp (Python,
         # its JS challenge solver, ffmpeg) next to the Node thread that sends
         # a voice packet every 20 ms. With 1 CPU the container was throttled

@@ -26,16 +26,24 @@ discovery.relabel "lucky" {
   targets = discovery.docker.lucky.targets
 
   // Docker names carry a leading slash. The regex is anchored, so
-  // lucky-bot-staging or lucky-backend-old never match.
+  // lucky-bot-staging or lucky-backend-old never match. lucky-bot-N is a bot
+  // replica compose named: a deploy standby, or a bot recreated by hand.
   rule {
     source_labels = ["__meta_docker_container_name"]
-    regex         = "/(lucky-bot|lucky-backend|lucky-render)"
+    regex         = "/(lucky-bot|lucky-bot-[0-9]+|lucky-backend|lucky-render)"
     action        = "keep"
   }
 
   rule {
     source_labels = ["__meta_docker_container_name"]
     regex         = "/(.*)"
+    target_label  = "service"
+  }
+
+  // A bot replica logs as the bot service whatever compose named it.
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(lucky-bot)-[0-9]+"
     target_label  = "service"
   }
 

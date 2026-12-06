@@ -209,12 +209,156 @@ bot_drain_wait_healthy() {
     return 1
 }
 
+# Standby handover (2026-12-06). A bot that exposes
+# lucky_bot_handover_supported is not recreated in place: a second replica
+# boots next to it on the new image as a standby (logged in, player loaded,
+# nothing registered), the old one is stopped (SIGTERM: it saves the sessions,
+# closes the gateway and releases its Redis lease last), and the standby is
+# asked to take over (SIGWINCH) and restores the sessions. Listeners hear a
+# voice join instead of a whole boot. The new container is then renamed to
+# lucky-bot, the name every check and dashboard uses.
+#
+# Knobs (environment):
+#   BOT_HANDOVER_ENABLED=false       always recreate in place
+#   BOT_HANDOVER_READY_SECONDS       how long the standby gets to be healthy and waiting (150s)
+#   BOT_HANDOVER_TAKEOVER_SECONDS    how long it gets to take over once asked (40s)
+#   BOT_HANDOVER_POLL_SECONDS        poll interval (2s)
+#   BOT_GAUGE_CMD                    test seam: "<cmd> <container> <gauge>" prints the value
+BOT_HANDOVER_READY_SECONDS="${BOT_HANDOVER_READY_SECONDS:-150}"
+BOT_HANDOVER_TAKEOVER_SECONDS="${BOT_HANDOVER_TAKEOVER_SECONDS:-40}"
+BOT_HANDOVER_POLL_SECONDS="${BOT_HANDOVER_POLL_SECONDS:-2}"
+
+# Prints one gauge of a bot container's /metrics; fails when unreadable.
+bot_gauge() {
+    local container="$1" gauge="$2" out
+    if [[ -n "${BOT_GAUGE_CMD:-}" ]]; then
+        out=$($BOT_GAUGE_CMD "$container" "$gauge" 2>/dev/null) || return 1
+    else
+        out=$(docker exec "$container" node -e '
+            const name = process.argv[1]
+            const port = process.env.METRICS_PORT || 9091
+            fetch(`http://127.0.0.1:${port}/metrics`, { signal: AbortSignal.timeout(5000) })
+                .then((r) => r.text())
+                .then((t) => {
+                    const line = t.split("\n").find((l) => l === name || l.startsWith(name + " ") || l.startsWith(name + "{"))
+                    if (!line) process.exit(3)
+                    console.log(line.trim().split(/\s+/).pop())
+                })
+                .catch(() => process.exit(2))
+        ' "$gauge" 2>/dev/null) || return 1
+    fi
+    [[ "$out" =~ ^-?[0-9]+$ ]] || return 1
+    printf '%s\n' "$out"
+}
+
+# True when the running bot can hand over to a standby.
+bot_handover_supported() {
+    [[ "${BOT_HANDOVER_ENABLED:-true}" =~ ^(0|false|no)$ ]] && return 1
+    [[ "$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_handover_supported)" == "1" ]]
+}
+
+# Gives the single running bot replica the canonical name. Compose names a
+# recreated bot lucky-bot-N (the service has no container_name, so a standby
+# can run next to it); health checks, alerts and dashboards use lucky-bot.
+# Leaves things alone while two replicas run (a handover in progress).
+bot_settle_name() {
+    local ids id name
+    ids=$(docker_compose ps -q bot 2>/dev/null) || return 0
+    [[ -n "$ids" ]] || return 0
+    [[ "$(printf '%s\n' "$ids" | grep -c .)" == "1" ]] || return 0
+    id=$(printf '%s\n' "$ids" | head -1)
+    name=$(docker inspect "$id" --format '{{.Name}}' 2>/dev/null) || return 0
+    name="${name#/}"
+    [[ "$name" == "$BOT_DRAIN_CONTAINER" ]] && return 0
+    # A stopped container left with the canonical name blocks the rename.
+    if docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.State.Running}}' 2>/dev/null | grep -qx false; then
+        docker rm "$BOT_DRAIN_CONTAINER" >/dev/null 2>&1 || true
+    fi
+    if docker rename "$id" "$BOT_DRAIN_CONTAINER" >/dev/null 2>&1; then
+        log "Bot container ${name} renamed to ${BOT_DRAIN_CONTAINER}"
+    else
+        log "WARN: could not rename bot container ${name} to ${BOT_DRAIN_CONTAINER}; checks by name will miss it"
+        notify 16753920 "Bot Rename Failed" "The bot runs as ${name}; rename it to ${BOT_DRAIN_CONTAINER} by hand"
+    fi
+}
+
+bot_handover_wait_standby() {
+    local id="$1" deadline=$(( SECONDS + BOT_HANDOVER_READY_SECONDS )) health
+    while (( SECONDS < deadline )); do
+        health=$(docker inspect "$id" --format '{{.State.Health.Status}}' 2>/dev/null || true)
+        if [[ "$health" == "healthy" && "$(bot_gauge "$id" lucky_bot_standby)" == "1" ]]; then
+            return 0
+        fi
+        [[ "$(docker inspect "$id" --format '{{.State.Running}}' 2>/dev/null)" == "false" ]] && return 1
+        sleep "$BOT_HANDOVER_POLL_SECONDS"
+    done
+    return 1
+}
+
+bot_handover_wait_active() {
+    local id="$1" deadline=$(( SECONDS + BOT_HANDOVER_TAKEOVER_SECONDS ))
+    while (( SECONDS < deadline )); do
+        [[ "$(bot_gauge "$id" lucky_bot_standby)" == "0" ]] && return 0
+        sleep "$BOT_HANDOVER_POLL_SECONDS"
+    done
+    return 1
+}
+
+# Swaps the running bot for one on IMAGE_TAG through a standby.
+# Returns 0 when the new bot took over, 1 when it failed after the old bot
+# stopped (the old one was started again), 2 when nothing changed (the
+# caller recreates in place as before).
+bot_handover() {
+    local old_id new_id
+    old_id=$(docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.Id}}' 2>/dev/null) || return 2
+    [[ -n "$old_id" ]] || return 2
+    if ! docker_compose up -d --no-deps --no-recreate --scale bot=2 bot; then
+        log "Bot handover: could not start a standby; recreating in place"
+        return 2
+    fi
+    new_id=$(docker_compose ps -q bot 2>/dev/null | grep -v "^${old_id}" | head -1)
+    if [[ -z "$new_id" ]]; then
+        log "Bot handover: no standby replica found; recreating in place"
+        return 2
+    fi
+    log "Bot handover: standby ${new_id:0:12} starting on ${IMAGE_TAG}"
+    if ! bot_handover_wait_standby "$new_id"; then
+        log "Bot handover: standby not ready after ${BOT_HANDOVER_READY_SECONDS}s; removing it and recreating in place"
+        docker rm -f "$new_id" >/dev/null 2>&1 || true
+        return 2
+    fi
+    log "Bot handover: standby ready; stopping the old bot"
+    docker stop -t 30 "$old_id" >/dev/null 2>&1 || true
+    docker kill -s WINCH "$new_id" >/dev/null 2>&1 || true
+    if bot_handover_wait_active "$new_id"; then
+        docker rm "$old_id" >/dev/null 2>&1 || true
+        bot_settle_name
+        log "Bot handover: new bot on ${IMAGE_TAG} took over"
+        return 0
+    fi
+    log "Bot handover ERROR: standby did not take over in ${BOT_HANDOVER_TAKEOVER_SECONDS}s; starting the old bot again"
+    docker rm -f "$new_id" >/dev/null 2>&1 || true
+    if docker start "$old_id" >/dev/null 2>&1; then
+        notify 16711680 "Bot Handover Failed" "The new bot on ${IMAGE_TAG} did not take over; the previous bot was started again"
+    else
+        notify 16711680 "Bot Handover Failed" "The new bot on ${IMAGE_TAG} did not take over and the previous bot could not be started"
+    fi
+    return 1
+}
+
 # Recreates the bot from the current IMAGE_TAG under the deploy lock. If the
 # new bot never turns healthy, puts the previous image back by its image ID
 # (re-tagged), since the tag may now point at the new image (e.g. latest).
 # Returns 2 when compose could not even start the recreate (nothing changed).
 bot_drain_recreate() {
-    local previous_id previous_ref rollback_tag="drain-rollback"
+    local previous_id previous_ref rollback_tag="drain-rollback" handover_rc
+    if bot_handover_supported; then
+        handover_rc=0
+        bot_handover || handover_rc=$?
+        # 0: swapped; 1: failed, old bot running again (the next deploy or
+        # watcher poll retries). 2: nothing changed, recreate in place.
+        [[ $handover_rc -ne 2 ]] && return "$handover_rc"
+    fi
     previous_id=$(docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.Image}}' 2>/dev/null || true)
     previous_ref=$(docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.Config.Image}}' 2>/dev/null || true)
     if ! docker_compose up -d --no-deps bot; then
@@ -223,6 +367,7 @@ bot_drain_recreate() {
         log "Bot drain ERROR: docker compose up for the bot failed"
         return 2
     fi
+    bot_settle_name
     if bot_drain_wait_healthy; then
         log "Bot drain: bot recreated on ${IMAGE_TAG} and healthy"
         return 0
@@ -230,7 +375,8 @@ bot_drain_recreate() {
     log "Bot drain ERROR: bot on ${IMAGE_TAG} not healthy after ${BOT_DRAIN_HEALTH_SECONDS}s"
     if [[ -n "$previous_id" && "$previous_ref" == *:* ]] \
         && docker tag "$previous_id" "${previous_ref%:*}:${rollback_tag}" \
-        && IMAGE_TAG="$rollback_tag" docker_compose up -d --no-deps bot; then
+        && IMAGE_TAG="$rollback_tag" docker_compose up -d --no-deps bot \
+        && bot_settle_name; then
         log "Bot drain: put the bot back on its previous image ${previous_id}"
         notify 16711680 "Bot Restart Failed" "Bot on ${IMAGE_TAG} was unhealthy; back on the previous image"
     else

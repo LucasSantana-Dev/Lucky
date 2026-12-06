@@ -319,3 +319,108 @@ test('nobody listening recreates without signaling, and clear drops the signal m
     assert.match(r.out, /DECISION recreate/)
     assert.match(r.out, /CLEARED/)
 })
+
+// Standby handover: a stateful fake docker. The old bot is "old1", the
+// standby compose starts is "new1". $D/standby holds the standby gauge
+// values, one line per read, the last one repeating.
+function handover(body, { standby = ['1', '0'], health = 'healthy', supported = '1', env = {} } = {}) {
+    const prelude = [
+        'D="$(dirname "$BOT_DRAIN_PID_FILE")"',
+        `printf '%s\\n' ${standby.map((v) => `'${v}'`).join(' ')} >"$D/standby"`,
+        'echo old1 >"$D/ids"',
+        `gauge() { case "$2" in lucky_bot_handover_supported) echo ${supported};; lucky_bot_standby) f="$D/standby"; line=$(head -1 "$f"); [ "$(wc -l <"$f")" -gt 1 ] && sed -i 1d "$f"; echo "$line";; *) return 1;; esac; }`,
+        'docker_compose() { echo "COMPOSE $*" >>"$D/calls"; case "$*" in *"--scale bot=2"*) echo new1 >>"$D/ids";; "ps -q bot") cat "$D/ids";; esac; }',
+        `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; *State.Running*) echo true;; rm*) sed -i "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
+    ].join('\n')
+    return run(`${prelude}\n${body}\ncat "$D/calls"`, {
+        env: {
+            BOT_GAUGE_CMD: 'gauge',
+            BOT_HANDOVER_POLL_SECONDS: '0.2',
+            BOT_HANDOVER_READY_SECONDS: '2',
+            BOT_HANDOVER_TAKEOVER_SECONDS: '2',
+            ...env,
+        },
+    })
+}
+
+test('a handover starts a standby, stops the old bot, asks the standby to take over and renames it', () => {
+    // BOT_GAUGE_CMD runs as a command, so export the function to it.
+    const r = handover('export -f gauge; export D; bot_handover; echo "RC $?"')
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(r.out, /COMPOSE up -d --no-deps --no-recreate --scale bot=2 bot/)
+        const stop = r.out.indexOf('DOCKER stop -t 30 old1')
+        const wake = r.out.indexOf('DOCKER kill -s WINCH new1')
+        assert.ok(stop > 0 && wake > stop, 'stops the old bot before waking the standby')
+        assert.match(r.out, /DOCKER rm old1/)
+        assert.match(r.out, /DOCKER rename new1 lucky-bot/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('a standby that never gets ready is removed and the old bot is left alone', () => {
+    const r = handover('export -f gauge; export D; bot_handover; echo "RC $?"', {
+        health: 'starting',
+    })
+    try {
+        assert.match(r.out, /DOCKER rm -f new1/)
+        assert.doesNotMatch(r.out, /DOCKER stop/)
+        assert.match(r.out, /RC 2/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('a standby that does not take over is removed and the old bot started again', () => {
+    const r = handover('export -f gauge; export D; bot_handover; echo "RC $?"', {
+        standby: ['1'],
+    })
+    try {
+        assert.match(r.out, /DOCKER stop -t 30 old1/)
+        assert.match(r.out, /DOCKER rm -f new1/)
+        assert.match(r.out, /DOCKER start old1/)
+        assert.match(r.out, /NOTIFY Bot Handover Failed/)
+        assert.match(r.out, /RC 1/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('the drain recreate hands over instead of recreating in place when the bot supports it', () => {
+    const r = handover('export -f gauge; export D; bot_drain_recreate; echo "RC $?"')
+    try {
+        assert.match(r.out, /--scale bot=2/)
+        assert.doesNotMatch(r.out, /COMPOSE up -d --no-deps bot\n/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('a bot without handover support is recreated in place and renamed to lucky-bot', () => {
+    const r = handover(
+        'export -f gauge; export D; echo new1 >"$D/ids"; bot_drain_recreate; echo "RC $?"',
+        { supported: '0' },
+    )
+    try {
+        assert.doesNotMatch(r.out, /--scale bot=2/)
+        assert.match(r.out, /COMPOSE up -d --no-deps bot/)
+        assert.match(r.out, /DOCKER rename new1 lucky-bot/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('BOT_HANDOVER_ENABLED=false keeps the in-place recreate', () => {
+    const r = handover('export -f gauge; export D; bot_handover_supported && echo YES || echo NO', {
+        env: { BOT_HANDOVER_ENABLED: 'false' },
+    })
+    try {
+        assert.match(r.out, /NO/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
