@@ -93,7 +93,7 @@ describe('Sidebar', () => {
         })
         mockGuildStoreState({})
         useFeatureFlagsStore.setState({
-            flags: { SPOTIFY_INTEGRATION: true },
+            flags: { SPOTIFY_INTEGRATION: true, MANAGEMENT_SUITE: true },
             status: 'ready',
         })
     })
@@ -170,6 +170,34 @@ describe('Sidebar', () => {
 
         expect(toggle).toHaveAttribute('aria-expanded', 'true')
         expect(screen.getByText('Features')).toBeInTheDocument()
+    })
+
+    test('hides the server management tools while MANAGEMENT_SUITE is off', async () => {
+        useFeatureFlagsStore.setState({
+            flags: { SPOTIFY_INTEGRATION: true, MANAGEMENT_SUITE: false },
+            status: 'ready',
+        })
+        renderSidebar()
+        await openMoreTools()
+
+        for (const name of [
+            'Mod Cases',
+            'Auto-Moderation',
+            'Server Logs',
+            'Batch Jobs',
+            'Reaction Roles',
+            'Roles',
+            'Level System',
+            'Twitch',
+        ]) {
+            expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+        }
+        expect(
+            screen.getByRole('link', { name: 'Configuration' }),
+        ).toHaveAttribute('href', '/config')
+        expect(
+            screen.getByRole('link', { name: 'Features' }),
+        ).toBeInTheDocument()
     })
 
     test('links to config and batch jobs for everyone', async () => {

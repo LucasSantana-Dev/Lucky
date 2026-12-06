@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import App from './App'
 import { useAuthStore } from '@/stores/authStore'
 import { useGuildStore } from '@/stores/guildStore'
+import { useFeatureFlagsStore } from '@/stores/featureFlagsStore'
 
 vi.mock('@/stores/authStore')
 vi.mock('@/stores/guildStore')
@@ -34,6 +35,10 @@ describe('App route error boundary', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         vi.spyOn(console, 'error').mockImplementation(() => {})
+        useFeatureFlagsStore.setState({
+            flags: { MANAGEMENT_SUITE: true },
+            status: 'ready',
+        })
         vi.mocked(useAuthStore).mockReturnValue({
             isAuthenticated: true,
             isLoading: false,

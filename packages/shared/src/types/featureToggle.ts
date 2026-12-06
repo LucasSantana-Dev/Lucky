@@ -17,6 +17,7 @@ export type FeatureToggleName =
     | 'COLLABORATIVE_PLAYLIST'
     | 'RSS_BRIDGE'
     | 'SONG_DNA'
+    | 'MANAGEMENT_SUITE'
 
 /** Kind of feature a flag controls, used to group flags in the admin panel. */
 export type FeatureToggleCategory =

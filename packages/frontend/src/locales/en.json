@@ -2117,6 +2117,10 @@
                     "name": "Song DNA",
                     "description": "Shows what the song samples, covers or remixes (Genius). Only turn on with a Genius license."
                 },
+                "MANAGEMENT_SUITE": {
+                    "name": "Server management tools",
+                    "description": "Moderation, automod, logs, roles, levels, giveaways, reminders, birthdays, tickets, Twitch, auto messages, embeds and batch actions. Off: hidden from the bot, the dashboard and the API, and their scheduled jobs stop. Applies after a bot restart. Being retired: 0 uses in 30 days."
+                },
                 "LASTFM_INTEGRATION": {
                     "name": "Last.fm",
                     "description": "The /lastfm command and saving songs to the Last.fm of listeners who linked it."

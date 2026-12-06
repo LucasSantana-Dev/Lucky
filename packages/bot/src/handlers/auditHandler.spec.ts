@@ -26,6 +26,7 @@ jest.mock('@lucky/shared/utils', () => ({
 
 import { Collection, Events } from 'discord.js'
 import { handleAuditEvents } from './auditHandler'
+import { __setManagementSuiteForTests } from '../config/managementSuite'
 
 function createMockClient() {
     const listeners = new Map<string, (...args: any[]) => Promise<void>>()
@@ -41,6 +42,7 @@ function createMockClient() {
 
 describe('auditHandler ignore-list gating', () => {
     beforeEach(() => {
+        __setManagementSuiteForTests(true)
         jest.clearAllMocks()
         mockIsEnabled.mockResolvedValue(true)
         mockIsIgnored.mockResolvedValue(false)

@@ -34,6 +34,7 @@ export type FeatureToggleName =
     | 'COLLABORATIVE_PLAYLIST'
     | 'RSS_BRIDGE'
     | 'SONG_DNA'
+    | 'MANAGEMENT_SUITE'
 
 export type FeatureToggleState = Record<FeatureToggleName, boolean>
 
