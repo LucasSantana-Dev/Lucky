@@ -451,6 +451,9 @@ export class BotInitializer {
         }
 
         await this.saveMusicSnapshots()
+        // The voice teardown in client.destroy() below would save each queue
+        // again at position 0 (sessionSnapshots.ts freeze).
+        musicSessionSnapshotService.freeze()
 
         if (this.client) {
             try {

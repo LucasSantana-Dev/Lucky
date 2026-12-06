@@ -125,6 +125,28 @@ describe('MusicSessionSnapshotService', () => {
     })
 
     describe('saveSnapshot', () => {
+        it('keeps the shutdown snapshot once frozen, ignoring later saves', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-1' },
+                currentTrack: {
+                    title: 'Now Song',
+                    author: 'Now Artist',
+                    url: 'https://example.com/now',
+                    duration: '3:10',
+                    source: 'youtube',
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 0 },
+            } as unknown as GuildQueue
+
+            service.freeze()
+
+            await expect(service.saveSnapshot(queue)).resolves.toBeNull()
+            expect(mockUpsert).not.toHaveBeenCalled()
+        })
+
         it('overwrites the guild snapshot with one atomic upsert and returns it', async () => {
             const service = new MusicSessionSnapshotService()
             const queue = {
