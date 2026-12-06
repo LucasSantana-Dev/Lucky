@@ -84,7 +84,7 @@ export default function PublicHeader({
                 </div>
                 <nav
                     className='flex items-center gap-1 font-mono text-xs text-lucky-text-muted'
-                    aria-label='Site'
+                    aria-label={t('common.siteNavigation')}
                 >
                     <Link
                         to='/docs'

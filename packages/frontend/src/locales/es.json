@@ -19,7 +19,8 @@
         "name": "Nombre",
         "error": "Error",
         "color": "Color",
-        "selectServerDesc": "Selecciona un servidor para continuar"
+        "selectServerDesc": "Selecciona un servidor para continuar",
+        "siteNavigation": "Sitio"
     },
     "linkResult": {
         "spotifyLinked": "Cuenta de Spotify vinculada correctamente.",
