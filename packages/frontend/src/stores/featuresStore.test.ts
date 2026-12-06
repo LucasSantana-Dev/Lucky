@@ -33,7 +33,12 @@ describe('featuresStore', () => {
         test('should fetch and set features', async () => {
             vi.mocked(api.features.list).mockResolvedValue({
                 data: {
-                    features: [{ name: 'AUTOPLAY', description: 'Auto play' }],
+                    features: [
+                        {
+                            name: 'COLLABORATIVE_PLAYLIST',
+                            description: 'Auto play',
+                        },
+                    ],
                 },
             } as never)
 
@@ -64,7 +69,7 @@ describe('featuresStore', () => {
 
     describe('fetchGlobalToggles', () => {
         test('should set global toggles', async () => {
-            const toggles = { AUTOPLAY: false, LYRICS: true }
+            const toggles = { COLLABORATIVE_PLAYLIST: false, LYRICS: true }
             vi.mocked(api.features.getGlobalToggles).mockResolvedValue({
                 data: {
                     toggles,
@@ -124,16 +129,17 @@ describe('featuresStore', () => {
 
             await useFeaturesStore
                 .getState()
-                .updateGlobalToggle('AUTOPLAY', false)
+                .updateGlobalToggle('COLLABORATIVE_PLAYLIST', false)
 
-            expect(useFeaturesStore.getState().globalToggles.AUTOPLAY).toBe(
-                false,
-            )
+            expect(
+                useFeaturesStore.getState().globalToggles
+                    .COLLABORATIVE_PLAYLIST,
+            ).toBe(false)
         })
 
         test('should rollback toggle on API failure', async () => {
             useFeaturesStore.setState({
-                globalToggles: { AUTOPLAY: true } as never,
+                globalToggles: { COLLABORATIVE_PLAYLIST: true } as never,
             })
 
             vi.mocked(api.features.updateGlobalToggle).mockRejectedValue(
@@ -143,12 +149,13 @@ describe('featuresStore', () => {
             await expect(
                 useFeaturesStore
                     .getState()
-                    .updateGlobalToggle('AUTOPLAY', false),
+                    .updateGlobalToggle('COLLABORATIVE_PLAYLIST', false),
             ).rejects.toThrow('Server error')
 
-            expect(useFeaturesStore.getState().globalToggles.AUTOPLAY).toBe(
-                true,
-            )
+            expect(
+                useFeaturesStore.getState().globalToggles
+                    .COLLABORATIVE_PLAYLIST,
+            ).toBe(true)
         })
     })
 
@@ -191,7 +198,11 @@ describe('featuresStore', () => {
         const first = store.fetchFeatures()
         await store.fetchFeatures()
         finishFirst({
-            data: { features: [{ name: 'AUTOPLAY', description: 'old' }] },
+            data: {
+                features: [
+                    { name: 'COLLABORATIVE_PLAYLIST', description: 'old' },
+                ],
+            },
         })
         await first
         const state = useFeaturesStore.getState()

@@ -14,7 +14,7 @@ jest.mock('@lucky/shared/utils', () => ({ warnLog: jest.fn() }))
 jest.mock('../../config/featureFlags', () => ({
     isRecapRenderEnabled: () => renderEnabledMock(),
 }))
-jest.mock('./recapIdentity', () => ({
+jest.mock('@lucky/shared/services/render/recapIdentity', () => ({
     recapIdentity: {
         track: (title: string, author: string) => ({
             key: `${title.toLowerCase()}::${author.toLowerCase()}`,
@@ -23,7 +23,7 @@ jest.mock('./recapIdentity', () => ({
         }),
     },
 }))
-jest.mock('./recapCovers', () => ({
+jest.mock('@lucky/shared/services/render/recapCovers', () => ({
     fetchCovers: (...a: unknown[]) => fetchCoversMock(...a),
     sanitizeCardText: (s: string) => s,
 }))
@@ -31,7 +31,7 @@ jest.mock('./recapYearSound', () => ({
     PHOTO_ARTISTS: 5,
     lookupYearSound: (...a: unknown[]) => lookupSoundMock(...a),
 }))
-jest.mock('./recapRenderClient', () => ({
+jest.mock('@lucky/shared/services/render/recapRenderClient', () => ({
     requestRecapCard: (...a: unknown[]) => requestRecapCardMock(...a),
 }))
 

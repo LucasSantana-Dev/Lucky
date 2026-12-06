@@ -1,7 +1,7 @@
 import {
     RENDER_MAX_RESPONSE_BYTES,
     requestRecapCard,
-} from './recapRenderClient'
+} from '@lucky/shared/services/render/recapRenderClient'
 
 type AnyFn = (...args: any[]) => any
 

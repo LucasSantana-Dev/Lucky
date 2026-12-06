@@ -19,8 +19,8 @@ jest.mock('@lucky/shared/services', () => ({
     getRecapCardTracks: (...a: unknown[]) => getRecapCardTracksMock(...a),
 }))
 
-jest.mock('./recapCovers', () => ({
-    ...jest.requireActual('./recapCovers'),
+jest.mock('@lucky/shared/services/render/recapCovers', () => ({
+    ...jest.requireActual('@lucky/shared/services/render/recapCovers'),
     fetchCovers: (...a: unknown[]) => fetchCoversMock(...a),
 }))
 

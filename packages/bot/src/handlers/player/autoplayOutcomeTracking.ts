@@ -290,11 +290,6 @@ export function __resetTrackHandlerCachesForTests(): void {
     trackPlayStartTimes = new WeakMap<Track, number[]>()
 }
 
-export function getTrackRequesterId(track: Track): string | undefined {
-    const metadata = track.metadata as { requestedById?: string } | undefined
-    return track.requestedBy?.id ?? metadata?.requestedById
-}
-
 export function isAutoplayTrack(track: Track, clientUserId?: string): boolean {
     const metadata = track.metadata as { isAutoplay?: boolean } | undefined
     return (

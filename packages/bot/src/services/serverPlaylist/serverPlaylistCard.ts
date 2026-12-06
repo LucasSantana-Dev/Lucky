@@ -1,8 +1,11 @@
 import type { TFunction } from 'i18next'
 import { warnLog } from '@lucky/shared/utils'
 import { isRecapRenderEnabled } from '../../config/featureFlags'
-import { fetchCovers, sanitizeCardText } from '../recap/recapCovers'
-import { requestRecapCard } from '../recap/recapRenderClient'
+import {
+    fetchCovers,
+    sanitizeCardText,
+} from '@lucky/shared/services/render/recapCovers'
+import { requestRecapCard } from '@lucky/shared/services/render/recapRenderClient'
 import type { RecapCardPayload, RecapCardTrack } from '../recap/recapCard'
 import {
     SERVER_PLAYLIST_WINDOW_MS,

@@ -19,7 +19,7 @@ import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { resolveGuildQueue } from '../musicManagement/queueResolver'
 import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
 import { hasPendingPlayInGuild } from '../onboarding/playOnVoiceJoin'
-import { sanitizeCardText } from '../recap/recapCovers'
+import { sanitizeCardText } from '@lucky/shared/services/render/recapCovers'
 import type { CustomClient } from '../../types'
 import { getServerPlaylist, type ServerPlaylistTrack } from './serverPlaylist'
 import {

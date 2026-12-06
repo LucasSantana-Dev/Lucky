@@ -29,7 +29,7 @@ import {
     getYearRecap,
     recordActivationEvent,
 } from '@lucky/shared/services'
-import { recapIdentity } from '../../../services/recap/recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 import {
     latestRecapBoundary,
     nextRecapBoundary,

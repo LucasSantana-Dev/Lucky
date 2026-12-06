@@ -34,7 +34,6 @@ const recapSchedulerStopMock = jest.fn()
 const playProbeStopMock = jest.fn()
 const modDigestSchedulerStopMock = jest.fn()
 const aiDevToolkitStopMock = jest.fn()
-const dependencyCheckStopMock = jest.fn()
 const weeklyDigestStartMock = jest.fn()
 const weeklyDigestStopMock = jest.fn()
 const heartbeatServiceStartMock = jest.fn()
@@ -202,12 +201,6 @@ jest.mock('../../utils/moderation/modDigestScheduler', () => ({
 jest.mock('../../services/AiDevToolkitService', () => ({
     aiDevToolkitService: {
         stop: (...args: unknown[]) => aiDevToolkitStopMock(...args),
-    },
-}))
-
-jest.mock('../../services/DependencyCheckService', () => ({
-    dependencyCheckService: {
-        stop: (...args: unknown[]) => dependencyCheckStopMock(...args),
     },
 }))
 
@@ -818,7 +811,6 @@ describe('BotInitializer', () => {
             expect(playProbeStopMock).toHaveBeenCalled()
             expect(modDigestSchedulerStopMock).toHaveBeenCalled()
             expect(aiDevToolkitStopMock).toHaveBeenCalled()
-            expect(dependencyCheckStopMock).toHaveBeenCalled()
             expect(weeklyDigestStopMock).toHaveBeenCalled()
             expect(heartbeatServiceStopMock).toHaveBeenCalled()
             expect(stopTwitchServiceMock).toHaveBeenCalled()
@@ -836,7 +828,6 @@ describe('BotInitializer', () => {
             ['recapScheduler.stop', recapSchedulerStopMock],
             ['modDigestSchedulerService.stop', modDigestSchedulerStopMock],
             ['aiDevToolkitService.stop', aiDevToolkitStopMock],
-            ['dependencyCheckService.stop', dependencyCheckStopMock],
             ['weeklyDigestService.stop', weeklyDigestStopMock],
             ['heartbeatService.stop', heartbeatServiceStopMock],
             ['stopTwitchService', stopTwitchServiceMock],
@@ -904,7 +895,6 @@ describe('BotInitializer', () => {
                 ['channel purge scheduler', channelPurgeStop],
                 ['data retention scheduler', dataRetentionStop],
                 ['ai dev toolkit', aiDevToolkitStopMock],
-                ['dependency check', dependencyCheckStopMock],
                 [
                     'criativaria live notifications',
                     criativariaLiveNotifStopMock,

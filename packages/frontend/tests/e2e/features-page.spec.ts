@@ -95,7 +95,7 @@ test.describe('Features Page', () => {
 
         const expected: Record<string, string> = {
             'Switch /artist command on or off': 'true',
-            'Switch Autoplay on or off': 'true',
+            'Switch Collaborative queue on or off': 'true',
             'Switch Lyrics on or off': 'false',
         }
         for (const [name, checked] of Object.entries(expected)) {
@@ -152,7 +152,7 @@ test.describe('Features Page', () => {
                         guildId: '111111111111111111',
                         toggles: {
                             ARTIST_COMMAND: true,
-                            AUTOPLAY: true,
+                            COLLABORATIVE_PLAYLIST: true,
                             LYRICS: true,
                             ALBUM_COMMAND: true,
                             REACTION_ROLES: true,

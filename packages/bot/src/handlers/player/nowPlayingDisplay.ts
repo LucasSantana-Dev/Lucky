@@ -26,7 +26,6 @@ import { getSkipReasonEmojis } from '../../utils/music/skipReasonMap'
 import { trackAlbumPosition } from '../../utils/music/trackFields'
 import { getStreamBridgeFallbackLabel } from './streamFallbackState'
 import { clearLastFmTrackTiming } from './lastfmScrobbler'
-import { songDnaLine } from './songDnaLine'
 
 /**
  * Track which guilds have logged a skip-reason prefill failure in this session.
@@ -497,16 +496,11 @@ async function buildNowPlayingEmbed(
     const heading = isPaused
         ? `⏸️ ${t('music.panel.paused')}`
         : `${style.emoji} ${t('music.messages.nowPlaying')}`
-    const dna = await songDnaLine(queue.guild.id, track, t, () => {
-        // Redraw only if the song the link belongs to is still playing.
-        if (queue.currentTrack?.id === track.id)
-            scheduleNowPlayingRefresh(queue)
-    })
     const embed = new EmbedBuilder()
         .setColor(style.color)
         .setAuthor({ name: heading })
         .setDescription(
-            `${formatTrackLine(track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}${dna}\n\n⏭️ ${nextUpLine(queue, t)}`,
+            `${formatTrackLine(track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}\n\n⏭️ ${nextUpLine(queue, t)}`,
         )
     const thumbnail = thumbnailOf(track)
     if (thumbnail) embed.setThumbnail(thumbnail)
