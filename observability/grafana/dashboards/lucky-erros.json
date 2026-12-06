@@ -210,8 +210,8 @@
         },
         {
             "type": "stat",
-            "title": "Respostas 5xx do backend",
-            "description": "",
+            "title": "Erros do painel web (5xx)",
+            "description": "Vezes em que o servidor do painel web falhou ao responder. Normal: zero.",
             "gridPos": {
                 "x": 8,
                 "y": 0,
@@ -404,7 +404,7 @@
         {
             "type": "stat",
             "title": "Alertas disparando",
-            "description": "",
+            "description": "Alertas automáticos ligados agora. Zero = nada fora do normal.",
             "gridPos": {
                 "x": 20,
                 "y": 0,
@@ -464,7 +464,7 @@
         {
             "type": "timeseries",
             "title": "Erros e avisos nos logs por serviço",
-            "description": "",
+            "description": "Linhas de erro e de aviso por serviço ao longo do tempo. Picos curtos em deploy são normais.",
             "gridPos": {
                 "x": 0,
                 "y": 4,
@@ -543,7 +543,7 @@
         {
             "type": "timeseries",
             "title": "Eventos no Sentry por dia",
-            "description": "",
+            "description": "Erros que chegaram ao Sentry por dia. Vazio aqui com erros nos logs = o Sentry não está lendo.",
             "gridPos": {
                 "x": 16,
                 "y": 4,
@@ -600,7 +600,7 @@
         {
             "type": "table",
             "title": "Mensagens de erro mais frequentes",
-            "description": "",
+            "description": "Os erros que mais se repetem. Comece a investigar pelo topo da lista.",
             "gridPos": {
                 "x": 0,
                 "y": 12,
@@ -866,7 +866,7 @@
         {
             "type": "table",
             "title": "Issues abertas no Sentry",
-            "description": "",
+            "description": "Problemas agrupados pelo Sentry e ainda não resolvidos, do mais frequente ao menos.",
             "gridPos": {
                 "x": 12,
                 "y": 22,
@@ -916,8 +916,8 @@
         },
         {
             "type": "timeseries",
-            "title": "Respostas 5xx do backend por rota",
-            "description": "",
+            "title": "Erros do painel web (5xx) por rota",
+            "description": "Em qual endereço do painel web as falhas aconteceram.",
             "gridPos": {
                 "x": 0,
                 "y": 30,
@@ -1230,7 +1230,7 @@
         {
             "type": "logs",
             "title": "Linhas de erro (mais recentes primeiro)",
-            "description": "",
+            "description": "As últimas linhas de erro dos logs. Clique numa linha para ver servidor, usuário e detalhe.",
             "gridPos": {
                 "x": 0,
                 "y": 54,
@@ -1264,6 +1264,35 @@
                 "enableLogDetails": true
             },
             "id": 18
+        },
+        {
+            "type": "row",
+            "title": "Glossário: o que cada termo quer dizer",
+            "collapsed": true,
+            "gridPos": {
+                "x": 0,
+                "y": 64,
+                "w": 24,
+                "h": 1
+            },
+            "panels": [
+                {
+                    "type": "text",
+                    "title": "Glossário",
+                    "gridPos": {
+                        "x": 0,
+                        "y": 65,
+                        "w": 24,
+                        "h": 16
+                    },
+                    "options": {
+                        "mode": "markdown",
+                        "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: do momento em que o Lucky entra na call até sair. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
+                    },
+                    "id": 20
+                }
+            ],
+            "id": 19
         }
     ]
 }

@@ -154,7 +154,7 @@
         },
         {
             "type": "row",
-            "title": "Guildas ativas",
+            "title": "Servidores ativos",
             "collapsed": false,
             "panels": [],
             "gridPos": {
@@ -211,7 +211,7 @@
         {
             "type": "stat",
             "title": "Ativas em 7 dias",
-            "description": "Mesmo número do WAG (7 dias) do dashboard negócio.",
+            "description": "Mesmo número de 'Servidores ativos na semana (WAG)' do dashboard negócio.",
             "gridPos": {
                 "x": 6,
                 "y": 4,
@@ -361,7 +361,7 @@
         },
         {
             "type": "timeseries",
-            "title": "Guildas ativas por dia, semana e mês",
+            "title": "Servidores ativos por dia, semana e mês",
             "description": "Para cada dia: guildas ativas naquele dia, nos 7 e nos 30 dias até ele. Normal: as três linhas sobem juntas. Mensais subindo e diárias paradas = guildas novas que não voltam. Antes de 30 dias atrás só os comandos contam.",
             "gridPos": {
                 "x": 0,
@@ -425,7 +425,7 @@
         },
         {
             "type": "table",
-            "title": "Retenção por semana de entrada (D1, D7, D30)",
+            "title": "Quem voltou depois de entrar (retenção em 1, 7 e 30 dias)",
             "description": "Guildas que entraram em cada semana (entrada contada: reentrada em até 30 dias conta uma vez) e a parte que voltou a tocar ou usar comando a partir do dia 1, 7 e 30 depois da entrada. Vazio = a semana ainda não chegou naquele dia. Normal: D1 > D7 > D30. D7 abaixo de 10% em várias semanas seguidas é preocupante (a meta do music-first é 15% no dia 8).",
             "gridPos": {
                 "x": 0,
@@ -572,7 +572,7 @@
         },
         {
             "type": "row",
-            "title": "Comandos (filtros Guilda e Comando)",
+            "title": "Sessões de música (desde a 2.102.0)",
             "collapsed": false,
             "panels": [],
             "gridPos": {
@@ -584,12 +584,362 @@
             "id": 12
         },
         {
+            "type": "stat",
+            "title": "Sessões tocando agora",
+            "description": "Calls com o Lucky tocando para alguém neste momento, em todos os servidores (inclui os do Luk). É o número que o deploy espera zerar antes de reiniciar o bot.",
+            "gridPos": {
+                "x": 0,
+                "y": 45,
+                "w": 6,
+                "h": 4
+            },
+            "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "${ds_prometheus}"
+                    },
+                    "expr": "max(lucky_bot_active_listener_sessions) or vector(0)",
+                    "legendFormat": "",
+                    "instant": true,
+                    "range": false,
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "decimals": 0
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto"
+            },
+            "id": 13
+        },
+        {
+            "type": "table",
+            "title": "Por que as sessões de música acabaram",
+            "description": "Só servidores externos. Cada vez que o Lucky saiu de uma call, por quê. Parar de propósito (/stop, /leave, todo mundo saiu) é uso normal. Fique de olho em 'travou e não voltou', 'caiu num restart', 'não conseguiu conectar' e 'o autoplay não achou mais músicas': são falhas nossas que fazem o servidor desistir.",
+            "gridPos": {
+                "x": 6,
+                "y": 45,
+                "w": 9,
+                "h": 9
+            },
+            "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "${ds_loki}"
+                    },
+                    "expr": "sum by (motivo) (count_over_time({container_name=\"lucky-bot\"} |= `\"msg\":\"Session ended\"` |= `\"external\":true` | regexp `\"endReason\":\"(?P<motivo>[a-z_]+)\"` | motivo != \"\" [$__range]))",
+                    "legendFormat": "",
+                    "queryType": "instant",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "nenhuma sessão de servidor externo terminou no período (o motivo é gravado desde a 2.102.0)"
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Motivo"
+                        },
+                        "properties": [
+                            {
+                                "id": "mappings",
+                                "value": [
+                                    {
+                                        "type": "value",
+                                        "options": {
+                                            "stop": {
+                                                "text": "Alguém usou /stop"
+                                            },
+                                            "stop_web": {
+                                                "text": "Parou pelo painel web"
+                                            },
+                                            "leave": {
+                                                "text": "Alguém usou /leave"
+                                            },
+                                            "disconnected": {
+                                                "text": "Tiraram o bot da call"
+                                            },
+                                            "empty_channel": {
+                                                "text": "Todo mundo saiu da call"
+                                            },
+                                            "queue_end": {
+                                                "text": "A fila acabou (autoplay desligado)"
+                                            },
+                                            "autoplay_ran_dry": {
+                                                "text": "O autoplay não achou mais músicas"
+                                            },
+                                            "idle": {
+                                                "text": "Ficou parado sem ninguém"
+                                            },
+                                            "voice_connect_failed": {
+                                                "text": "Não conseguiu conectar na call"
+                                            },
+                                            "recovery_failed": {
+                                                "text": "Travou e não voltou"
+                                            },
+                                            "restart": {
+                                                "text": "Caiu num restart e não voltou"
+                                            },
+                                            "unknown": {
+                                                "text": "Motivo desconhecido"
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "footer": {
+                    "show": false
+                }
+            },
+            "transformations": [
+                {
+                    "id": "organize",
+                    "options": {
+                        "excludeByName": {
+                            "Time": true
+                        },
+                        "renameByName": {
+                            "motivo": "Motivo",
+                            "Value #A": "Sessões"
+                        }
+                    }
+                },
+                {
+                    "id": "sortBy",
+                    "options": {
+                        "sort": [
+                            {
+                                "field": "Sessões",
+                                "desc": true
+                            }
+                        ]
+                    }
+                }
+            ],
+            "id": 14
+        },
+        {
+            "type": "timeseries",
+            "title": "Depois de um restart: as músicas voltaram?",
+            "description": "Quando o bot reinicia (deploy ou queda), ele tenta voltar a tocar em cada call que estava tocando. Verde = voltou; vermelho = tentou e falhou; cinza = não havia nada tocando. Vermelho é o que o ouvinte sente como 'o bot parou'.",
+            "gridPos": {
+                "x": 15,
+                "y": 45,
+                "w": 9,
+                "h": 9
+            },
+            "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "${ds_prometheus}"
+                    },
+                    "expr": "sum by (outcome) (increase(lucky_bot_session_restore_total[1d]))",
+                    "legendFormat": "{{outcome}}",
+                    "instant": false,
+                    "range": true,
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "nenhum restart no período",
+                    "decimals": 0,
+                    "custom": {
+                        "drawStyle": "bars",
+                        "fillOpacity": 80,
+                        "lineWidth": 1,
+                        "stacking": {
+                            "mode": "normal",
+                            "group": "A"
+                        }
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "restored"
+                        },
+                        "properties": [
+                            {
+                                "id": "displayName",
+                                "value": "Voltou a tocar"
+                            },
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "green"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "late_restored"
+                        },
+                        "properties": [
+                            {
+                                "id": "displayName",
+                                "value": "Voltou a tocar, com atraso"
+                            },
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "green"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "empty"
+                        },
+                        "properties": [
+                            {
+                                "id": "displayName",
+                                "value": "Não tinha nada tocando"
+                            },
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "gray"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "late_empty"
+                        },
+                        "properties": [
+                            {
+                                "id": "displayName",
+                                "value": "Não tinha nada tocando (tarde)"
+                            },
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "gray"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "failed"
+                        },
+                        "properties": [
+                            {
+                                "id": "displayName",
+                                "value": "Tentou e falhou"
+                            },
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "red"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "late_failed"
+                        },
+                        "properties": [
+                            {
+                                "id": "displayName",
+                                "value": "Tentou e falhou (tarde)"
+                            },
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "red"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "list",
+                    "placement": "bottom",
+                    "showLegend": true
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            },
+            "id": 15
+        },
+        {
+            "type": "row",
+            "title": "Comandos (filtros Guilda e Comando)",
+            "collapsed": false,
+            "panels": [],
+            "gridPos": {
+                "x": 0,
+                "y": 54,
+                "w": 24,
+                "h": 1
+            },
+            "id": 16
+        },
+        {
             "type": "timeseries",
             "title": "Comandos por dia",
             "description": "Barras laranja = uso errado, sem permissão ou falha (detalhe em Lucky: erros). Normal: laranja pequeno perto do verde.",
             "gridPos": {
                 "x": 0,
-                "y": 45,
+                "y": 55,
                 "w": 12,
                 "h": 8
             },
@@ -652,7 +1002,7 @@
                     "sort": "desc"
                 }
             },
-            "id": 13
+            "id": 17
         },
         {
             "type": "table",
@@ -660,7 +1010,7 @@
             "description": "Mais de 10% que não deram certo num comando costuma ser texto de ajuda confuso ou um bug.",
             "gridPos": {
                 "x": 12,
-                "y": 45,
+                "y": 55,
                 "w": 12,
                 "h": 8
             },
@@ -688,15 +1038,15 @@
                 "overrides": []
             },
             "options": {},
-            "id": 14
+            "id": 18
         },
         {
             "type": "table",
-            "title": "Guildas que mais usam comandos",
+            "title": "Servidores que mais usam comandos",
             "description": "Uma guilda com muito mais comandos que as outras pode ser um teste ou uso automatizado.",
             "gridPos": {
                 "x": 0,
-                "y": 53,
+                "y": 63,
                 "w": 24,
                 "h": 9
             },
@@ -724,7 +1074,36 @@
                 "overrides": []
             },
             "options": {},
-            "id": 15
+            "id": 19
+        },
+        {
+            "type": "row",
+            "title": "Glossário: o que cada termo quer dizer",
+            "collapsed": true,
+            "gridPos": {
+                "x": 0,
+                "y": 72,
+                "w": 24,
+                "h": 1
+            },
+            "panels": [
+                {
+                    "type": "text",
+                    "title": "Glossário",
+                    "gridPos": {
+                        "x": 0,
+                        "y": 73,
+                        "w": 24,
+                        "h": 16
+                    },
+                    "options": {
+                        "mode": "markdown",
+                        "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: do momento em que o Lucky entra na call até sair. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
+                    },
+                    "id": 21
+                }
+            ],
+            "id": 20
         }
     ]
 }

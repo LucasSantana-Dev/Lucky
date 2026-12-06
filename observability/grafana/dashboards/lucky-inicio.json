@@ -98,14 +98,14 @@
             },
             "options": {
                 "mode": "markdown",
-                "content": "**Tudo verde = nada a fazer.** Cada número abre o dashboard que explica.\n\n- **[Lucky: negócio](/d/lucky-negocio)**: quem usa, quanto usa, metas do music-first (WAG, 1ª hora, dia 8), autoplay, votos.\n- **[Lucky: produto](/d/lucky-produto)**: guildas ativas por dia, semana e mês, retenção D1/D7/D30, comandos por guilda.\n- **[Lucky: erros](/d/lucky-erros)**: erros nos logs, comandos que falharam, 5xx, Sentry, alertas.\n- **[Lucky: sistema](/d/lucky-sistema)**: serviços no ar, memória, CPU, latência, disco.\n- **[Lucky: logs](/d/lucky-logs)**: linhas de log com filtros (serviço, nível, guildId, userId, correlationId, texto).\n\nGuildas do operador, de listagem e de teste ficam fora das contas de uso."
+                "content": "**Tudo verde = nada a fazer.** Cada número abre o dashboard que explica.\n\n- **[Lucky: negócio](/d/lucky-negocio)**: quem usa, quanto usa, metas do music-first (WAG, 1ª hora, dia 8), autoplay, votos.\n- **[Lucky: produto](/d/lucky-produto)**: guildas ativas por dia, semana e mês, retenção D1/D7/D30, comandos por guilda.\n- **[Lucky: erros](/d/lucky-erros)**: erros nos logs, comandos que falharam, 5xx, Sentry, alertas.\n- **[Lucky: sistema](/d/lucky-sistema)**: serviços no ar, memória, CPU, latência, disco.\n- **[Lucky: logs](/d/lucky-logs)**: linhas de log com filtros (serviço, nível, guildId, userId, correlationId, texto).\n\nServidores do Luk, de listagem e de teste ficam fora das contas de uso. Não sabe o que uma sigla quer dizer? Veja o glossário no fim desta página; passe o mouse no **i** de cada painel para a explicação dele."
             },
             "id": 1
         },
         {
             "type": "stat",
             "title": "Bot",
-            "description": "",
+            "description": "Verde (OK) = o bot está ligado. Vermelho (FORA) = o bot caiu e ninguém consegue tocar música.",
             "gridPos": {
                 "x": 0,
                 "y": 7,
@@ -180,7 +180,7 @@
         {
             "type": "stat",
             "title": "Discord conectado",
-            "description": "",
+            "description": "Verde = o bot está conectado ao Discord e recebe comandos. Vermelho com o Bot verde = ligado, mas surdo.",
             "gridPos": {
                 "x": 3,
                 "y": 7,
@@ -255,7 +255,7 @@
         {
             "type": "stat",
             "title": "Backend",
-            "description": "",
+            "description": "Servidor do painel web e do site. Vermelho = o painel e o login não funcionam; o bot no Discord segue tocando.",
             "gridPos": {
                 "x": 6,
                 "y": 7,
@@ -528,7 +528,7 @@
         {
             "type": "stat",
             "title": "Servidores com o Lucky",
-            "description": "",
+            "description": "Todos os servidores onde o Lucky está agora, incluindo os do Luk e os de listagem.",
             "gridPos": {
                 "x": 20,
                 "y": 7,
@@ -570,7 +570,7 @@
         },
         {
             "type": "stat",
-            "title": "WAG (7 dias)",
+            "title": "Servidores ativos na semana (WAG)",
             "description": "Guildas com música tocada ou comando nos últimos 7 dias. Meta music-first: 20 por 3 semanas seguidas.",
             "gridPos": {
                 "x": 0,
@@ -635,7 +635,7 @@
         {
             "type": "stat",
             "title": "Faixas tocadas (período)",
-            "description": "",
+            "description": "Músicas tocadas no período escolhido no topo, sem contar os servidores do Luk e de teste.",
             "gridPos": {
                 "x": 5,
                 "y": 11,
@@ -678,7 +678,7 @@
         {
             "type": "stat",
             "title": "Comandos (período)",
-            "description": "",
+            "description": "Comandos usados (/play, /skip...) no período, sem contar os servidores do Luk e de teste.",
             "gridPos": {
                 "x": 10,
                 "y": 11,
@@ -721,7 +721,7 @@
         {
             "type": "stat",
             "title": "Memória do host",
-            "description": "",
+            "description": "Quanto da memória da máquina física está em uso. Acima de 90% tudo fica lento e serviços podem cair.",
             "gridPos": {
                 "x": 15,
                 "y": 11,
@@ -783,6 +783,34 @@
                 "textMode": "auto"
             },
             "id": 12
+        },
+        {
+            "type": "row",
+            "title": "Glossário: o que cada termo quer dizer",
+            "collapsed": false,
+            "panels": [],
+            "gridPos": {
+                "x": 0,
+                "y": 15,
+                "w": 24,
+                "h": 1
+            },
+            "id": 13
+        },
+        {
+            "type": "text",
+            "title": "Glossário",
+            "gridPos": {
+                "x": 0,
+                "y": 16,
+                "w": 24,
+                "h": 16
+            },
+            "options": {
+                "mode": "markdown",
+                "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: do momento em que o Lucky entra na call até sair. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
+            },
+            "id": 14
         }
     ]
 }
