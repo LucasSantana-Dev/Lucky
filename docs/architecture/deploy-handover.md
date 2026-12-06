@@ -263,7 +263,7 @@ Started playing                             (restored track)
 
 ## Related
 
-- [CI/CD](../CI_CD.md): deploy pipeline and secrets.
-- [Hotfix runbook](../runbooks/hotfix.md).
+- [CI/CD](../operations/ci-cd.md): deploy pipeline and secrets.
+- [Hotfix runbook](../operations/runbooks/hotfix.md).
 - Debate behind the tiers: project file
   `reports/2026-12-06-prioridade-troca-deploy.md`.

@@ -2,7 +2,7 @@
 
 Guia curto para quem não escreve consulta PromQL. Para detalhes técnicos
 (arquitetura, variáveis de ambiente, log de atrito), veja
-[`observability/README.md`](../observability/README.md).
+[`observability/README.md`](../../observability/README.md).
 
 ## Como abrir o Grafana
 
@@ -14,7 +14,7 @@ O Grafana de produção é o do homelab (repositório `homelab`, serviço
 
 Os dashboards ficam na pasta **Lucky**. O perfil `observability` deste repo
 sobe um Grafana próprio com os mesmos dashboards, para quando o Lucky sair do
-homelab (veja [`observability/README.md`](../observability/README.md)).
+homelab (veja [`observability/README.md`](../../observability/README.md)).
 
 ## Os seis dashboards
 
@@ -43,7 +43,7 @@ homelab (veja [`observability/README.md`](../observability/README.md)).
   tudo o que aquela requisição registrou, em ordem. Nada para digitar além
   dos filtros. Usa o Loki do próprio Lucky (perfil `observability`); no
   Grafana do homelab os painéis leem o Loki de lá até a troca descrita em
-  [`observability/README.md`](../observability/README.md).
+  [`observability/README.md`](../../observability/README.md).
 - **Lucky: sistema**: serviços no ar, tempo de resposta dos comandos e do
   backend, memória e CPU por container, event loop, heap, disco e se o
   Prometheus consegue coletar cada serviço.

@@ -6,7 +6,7 @@ import { metaFor } from '@/lib/seo/routeMeta'
 
 const ISSUES_URL = 'https://github.com/LucasSantana-Dev/Lucky/issues'
 const DELETION_DOC_URL =
-    'https://github.com/LucasSantana-Dev/Lucky/blob/main/docs/DATA_RETENTION.md'
+    'https://github.com/LucasSantana-Dev/Lucky/blob/main/docs/product/data-retention.md'
 
 const TOC: DocsTocItem[] = [
     { id: 'scope', label: 'Scope and controller' },

@@ -103,7 +103,7 @@ Details:
   deploy.
 - Bot recreate rules and the restart between songs:
   [deploy-handover.md](deploy-handover.md). Full deploy reference:
-  [CI_CD.md](../CI_CD.md). Release batching: [RELEASE_CADENCE.md](../RELEASE_CADENCE.md).
+  [ci-cd.md](../operations/ci-cd.md). Release batching: [release-cadence.md](../operations/release-cadence.md).
 
 ## Data layer
 
@@ -128,7 +128,7 @@ keys.
 | Support                   | `SupportSession`, `SupportReport`, `UserFeedback`                                                                      |
 
 Migrations run in `deploy.sh` before the rollout; a schema change always
-recreates the bot. Guide: [PRISMA_MIGRATION_GUIDE.md](../PRISMA_MIGRATION_GUIDE.md).
+recreates the bot. Guide: [database-migrations.md](../guides/database-migrations.md).
 
 ### Redis
 
@@ -164,5 +164,5 @@ Bot metrics used by the deploy: `lucky_bot_active_listener_sessions`,
 `lucky_bot_restart_drain_supported`, `lucky_bot_swap_blocking_sessions`,
 `lucky_bot_swap_protected_mid_track_sessions`.
 
-More: [observability.md](../observability.md),
-[sentry-monitoring.md](../sentry-monitoring.md), [logging.md](../logging.md).
+More: [observability.md](../operations/observability.md),
+[sentry-monitoring.md](../operations/sentry.md), [logging.md](../guides/logging.md).

@@ -12,7 +12,7 @@ name: Review Tools
 #
 # Repo-specific behavior lives in:
 #   - dangerfile.ts (rules)
-#   - cubic dashboard (AI review custom rules — see docs/review-tools.md)
+#   - cubic dashboard (AI review custom rules — see docs/guides/code-review-tools.md)
 
 on:
   # pull_request_target so danger can comment on fork PRs (fork pull_request

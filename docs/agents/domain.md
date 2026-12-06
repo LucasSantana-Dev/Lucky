@@ -12,8 +12,13 @@ Single-context repo. ADRs live in **`decisions/`** (not the conventional `docs/a
 ├── decisions/                    ← ADRs live here (tracked, repo root)
 │   └── YYYY-MM-DD-<slug>.md
 ├── docs/                         ← human-facing project documentation only
-│   ├── agents/                   ← agent conventions (this file, issue-tracker, triage-labels)
-│   └── *.md                      ← ARCHITECTURE, CI_CD, *_SETUP, runbooks, etc.
+│   ├── README.md                 ← the docs index; every page is linked from it
+│   ├── architecture/             ← flows with diagrams, overview.md (package layout)
+│   ├── guides/                   ← setup, development, integrations
+│   ├── operations/               ← CI/CD, releases, monitoring, runbooks/
+│   ├── product/                  ← roadmap, listings, data policy
+│   ├── design/                   ← identity research
+│   └── agents/                   ← agent conventions (this file, issue-tracker, triage-labels)
 ├── .claude/                      ← gitignored except dep-sweep-config.json: specs/ (/adt-specs-spec-new), plans/ (/plan)
 ├── packages/                     ← bot, backend, frontend, shared
 └── ...

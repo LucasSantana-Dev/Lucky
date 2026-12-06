@@ -4,7 +4,7 @@ Phase P2a of `decisions/2026-09-26-lucky-owned-observability-stack.md`:
 Prometheus, Alertmanager, Grafana, node_exporter, and cAdvisor, provisioned
 entirely from files, running as the `observability` Compose profile alongside
 the app. See issue #2392. For a non-technical guide to the dashboards and
-what to do when an alert fires, see [`docs/observability.md`](../docs/observability.md).
+what to do when an alert fires, see [`docs/operations/observability.md`](../docs/operations/observability.md).
 
 ## Run it
 
@@ -160,7 +160,7 @@ datasource, and the Sentry panels need a Sentry datasource; this profile
 provisions neither yet, so those panels stay empty here.
 
 No panel requires the viewer to read or write PromQL; see
-`docs/observability.md` for the plain-language guide and the alert runbook.
+`docs/operations/observability.md` for the plain-language guide and the alert runbook.
 
 ## Friction log (P2a gate)
 

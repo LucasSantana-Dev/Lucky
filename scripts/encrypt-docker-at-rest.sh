@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Moves /var/lib/docker on the prod host onto a LUKS file container.
-# Steps 0-5 (option A, manual unlock) of docs/runbooks/encryption-at-rest.md.
+# Steps 0-5 (option A, manual unlock) of docs/operations/runbooks/encryption-at-rest.md.
 # Run ON the prod host, interactively (luksFormat and sudo prompt):
 #   scp scripts/encrypt-docker-at-rest.sh luk-server@server-do-luk:/tmp/ && ssh -t luk-server@server-do-luk bash /tmp/encrypt-docker-at-rest.sh
 # Cleanup (step 6: removing /var/lib/docker.plain and the dump) is left manual on purpose.
@@ -49,7 +49,7 @@ sudo systemctl disable docker.service docker.socket containerd.service
 # Mask before stopping, so nothing can re-activate it in between.
 # --runtime: the mask lives in /run and is gone after a reboot.
 sudo systemctl mask --runtime docker.socket docker.service containerd.service
-trap 'echo "!! failed mid-migration: Docker units are still stopped and masked."; sudo systemctl unmask --runtime docker.socket docker.service containerd.service; echo "!! units unmasked. Follow Rollback in docs/runbooks/encryption-at-rest.md."' ERR
+trap 'echo "!! failed mid-migration: Docker units are still stopped and masked."; sudo systemctl unmask --runtime docker.socket docker.service containerd.service; echo "!! units unmasked. Follow Rollback in docs/operations/runbooks/encryption-at-rest.md."' ERR
 sudo systemctl stop docker.socket docker.service containerd.service
 sudo mv /var/lib/docker /var/lib/docker.plain
 sudo mkdir /var/lib/docker
