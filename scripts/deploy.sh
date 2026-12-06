@@ -1091,7 +1091,12 @@ if [[ "$_bot_via_handover" == "true" ]]; then
     _handover_rc=0
     bot_handover || _handover_rc=$?
     phase_end bot_handover
-    if [[ $_handover_rc -eq 2 ]]; then
+    # 1: the standby failed and the old bot runs again on the old image. The
+    # deploy must not pass its health checks on that bot: recreate in place.
+    if [[ $_handover_rc -eq 1 ]]; then
+        log "Bot handover failed; recreating the bot in place"
+    fi
+    if [[ $_handover_rc -ne 0 ]]; then
         docker_compose up -d --no-deps bot
     fi
 fi

@@ -439,6 +439,13 @@ bot_handover() {
     fi
     log "Bot handover: standby ready; stopping the old bot"
     docker stop -t 30 "$old_id" >/dev/null 2>&1 || true
+    if [[ "$(docker inspect "$old_id" --format '{{.State.Running}}' 2>/dev/null)" != "false" ]]; then
+        # Waking the standby now would make two active bots.
+        log "Bot handover ERROR: the old bot did not stop; removing the standby"
+        docker rm -f "$new_id" >/dev/null 2>&1 || true
+        notify 16711680 "Bot Handover Failed" "The old bot did not stop; the standby on ${IMAGE_TAG} was removed"
+        return 1
+    fi
     docker kill -s WINCH "$new_id" >/dev/null 2>&1 || true
     if bot_handover_wait_active "$new_id"; then
         docker rm "$old_id" >/dev/null 2>&1 || true

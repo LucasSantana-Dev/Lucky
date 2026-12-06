@@ -338,7 +338,7 @@ function handover(
         'echo old1 >"$D/ids"',
         `gauge() { case "$2" in lucky_bot_handover_supported) echo ${supported};; lucky_bot_standby|lucky_bot_swap_*) f="$D/$2"; [ "$2" = lucky_bot_standby ] && f="$D/standby"; [ -f "$f" ] || return 1; line=$(head -1 "$f"); [ "$(wc -l <"$f")" -gt 1 ] && sed -i 1d "$f"; echo "$line";; *) return 1;; esac; }`,
         'docker_compose() { echo "COMPOSE $*" >>"$D/calls"; case "$*" in *"--scale bot=2"*) echo new1 >>"$D/ids";; "ps -q bot") cat "$D/ids";; esac; }',
-        `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; *State.Running*) echo true;; rm*) sed -i "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
+        `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; "inspect old1 --format {{.State.Running}}") [ -f "$D/stopped" ] && echo false || echo true;; *State.Running*) echo true;; "stop -t 30 old1") [ -n "$FAKE_STOP_FAILS" ] || touch "$D/stopped";; "start old1") rm -f "$D/stopped";; rm*) sed -i "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
     ].join('\n')
     return run(`${prelude}\n${body}\ncat "$D/calls" 2>/dev/null`, {
         listeners,
@@ -424,11 +424,29 @@ test('a bot without handover support is recreated in place and renamed to lucky-
 })
 
 test('BOT_HANDOVER_ENABLED=false keeps the in-place recreate', () => {
-    const r = handover('export -f gauge; export D; bot_handover_supported && echo YES || echo NO', {
-        env: { BOT_HANDOVER_ENABLED: 'false' },
-    })
+    const r = handover(
+        'export -f gauge; export D; echo new1 >"$D/ids"; bot_handover_supported && echo YES || echo NO; bot_drain_recreate; echo "RC $?"',
+        { env: { BOT_HANDOVER_ENABLED: 'false' } },
+    )
     try {
         assert.match(r.out, /NO/)
+        assert.doesNotMatch(r.out, /--scale bot=2/)
+        assert.match(r.out, /COMPOSE up -d --no-deps bot/)
+        assert.match(r.out, /RC 0/)
+    } finally {
+        rmSync(r.dir, { recursive: true, force: true })
+    }
+})
+
+test('an old bot that does not stop is left running and the standby removed, never woken', () => {
+    const r = handover('export -f gauge; export D; bot_handover; echo "RC $?"', {
+        env: { FAKE_STOP_FAILS: '1' },
+    })
+    try {
+        assert.match(r.out, /the old bot did not stop/)
+        assert.doesNotMatch(r.out, /DOCKER kill -s WINCH/)
+        assert.match(r.out, /DOCKER rm -f new1/)
+        assert.match(r.out, /RC 1/)
     } finally {
         rmSync(r.dir, { recursive: true, force: true })
     }
