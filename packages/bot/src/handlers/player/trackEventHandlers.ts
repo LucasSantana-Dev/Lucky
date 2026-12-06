@@ -92,8 +92,8 @@ import {
     getPausedMs,
     guildRecentSkipCounts,
     OUTCOME_ACCEPT_PLAY_RATIO,
-    isSessionCountedTrack,
-    resumedFromMs,
+    takeResumeMarkers,
+    type ResumeMarkers,
 } from './autoplayOutcomeTracking'
 
 // A manual skip emits playerSkip and then, once the voice player has played
@@ -102,6 +102,10 @@ import {
 // the finish path leaves it alone instead of writing a second history row and
 // a second scrobble (#2652). playerStart clears a mark whose finish never came.
 const recordedBySkip = new WeakSet<Track>()
+
+// How far into the track this play resumed after a deploy, so the collapsed
+// stream check measures from this process's own start of the stream.
+const resumeOffsets = new WeakMap<Track, number>()
 
 type PlayerEvents = {
     events: { on: (event: string, handler: Function) => void }
@@ -121,12 +125,14 @@ export const setupTrackHandlers = ({
         // history or scrobble: the standby plays the track and does those.
         // A session created after the migration started moves here too.
         if (handOverAtTrackStart(queue)) return
+        // Read once: they describe this play of a restored track only.
+        const resume = takeResumeMarkers(track)
         noteSessionTrackStart(
             queue.guild.id,
             track,
             listenerIds(queue).length,
             Date.now(),
-            isSessionCountedTrack(track),
+            resume.sessionCounted,
         )
         // A teardown mark nothing consumed must not name this session's end.
         clearSessionEndMark(queue.guild.id)
@@ -135,7 +141,7 @@ export const setupTrackHandlers = ({
         clearLeaveNotice(queue.guild.id)
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
-        await handlePlayerStart(queue, track, client)
+        await handlePlayerStart(queue, track, client, resume)
         // A deploy asked for a restart between songs: hold this session at
         // the start of its new track and save it, so the next bot plays the
         // song from the top (restartDrain.ts).
@@ -306,12 +312,14 @@ const handlePlayerStart = async (
     queue: GuildQueue,
     track: Track,
     client: { user?: { id: string } | null },
+    resume: ResumeMarkers = { resumedFromMs: 0, sessionCounted: false },
 ): Promise<void> => {
     try {
         // A track resumed after a deploy started, for this play, when the
         // old bot started it: what that bot played counts here, so the
         // history row, the skip rule and the autoplay outcome see one play.
-        setTrackPlayStart(track, Date.now() - resumedFromMs(track))
+        setTrackPlayStart(track, Date.now() - resume.resumedFromMs)
+        resumeOffsets.set(track, resume.resumedFromMs)
         setGuildLastStartedTrack(queue.guild.id, track)
         recordedBySkip.delete(track)
         resetPausedTime(queue.guild.id)
@@ -330,7 +338,7 @@ const handlePlayerStart = async (
             guildId: queue.guild.id,
             source: streamSource,
         })
-        if (!isSessionCountedTrack(track)) {
+        if (!resume.sessionCounted) {
             noteSessionTrackSource(
                 queue.guild.id,
                 streamSource === 'youtube' ||
@@ -509,7 +517,7 @@ const handlePlayerFinish = async (
         const streamStart =
             startTime === undefined
                 ? undefined
-                : startTime + resumedFromMs(track)
+                : startTime + (track ? (resumeOffsets.get(track) ?? 0) : 0)
         if (!recordedOnSkip && isCollapsedStream(track, streamStart)) {
             await handleCollapsedFinish(queue, track)
             return

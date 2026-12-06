@@ -58,28 +58,42 @@ export function takeGuildLastStartedTrack(guildId: string): Track | undefined {
     return track
 }
 
-/**
- * Where a track restored after a deploy or restart resumed, in ms: the old
- * bot already played that much of it (sessionSnapshots.ts sets it on the
- * restored track's metadata). 0 for every normal play.
- */
-export function resumedFromMs(track: Track | undefined): number {
-    const value = (track?.metadata as { resumedFromMs?: unknown } | null)
-        ?.resumedFromMs
-    return typeof value === 'number' && Number.isFinite(value) && value > 0
-        ? value
-        : 0
+export type ResumeMarkers = {
+    /**
+     * Where a track restored after a deploy or restart resumed, in ms: the
+     * old bot already played that much of it. 0 for every normal play.
+     */
+    resumedFromMs: number
+    /** The previous bot process already counted this start (sessionTally.ts). */
+    sessionCounted: boolean
 }
 
 /**
- * Whether the previous bot process already counted this track's start in the
- * session tally (sessionTally.ts), so this process does not count it twice.
+ * Reads and removes the markers sessionSnapshots.ts puts on a restored track.
+ * They describe that one play only: a repeat or a requeue of the same Track
+ * object is a new play, played and counted in full.
  */
-export function isSessionCountedTrack(track: Track | undefined): boolean {
-    return (
-        (track?.metadata as { sessionCounted?: unknown } | null)
-            ?.sessionCounted === true
-    )
+export function takeResumeMarkers(track: Track | undefined): ResumeMarkers {
+    const metadata = track?.metadata as Record<string, unknown> | null
+    const resumed = metadata?.resumedFromMs
+    const markers: ResumeMarkers = {
+        resumedFromMs:
+            typeof resumed === 'number' &&
+            Number.isFinite(resumed) &&
+            resumed > 0
+                ? resumed
+                : 0,
+        sessionCounted: metadata?.sessionCounted === true,
+    }
+    if (
+        track &&
+        metadata &&
+        ('resumedFromMs' in metadata || 'sessionCounted' in metadata)
+    ) {
+        const { resumedFromMs: _r, sessionCounted: _s, ...rest } = metadata
+        track.setMetadata(rest)
+    }
+    return markers
 }
 
 export function setTrackPlayStart(track: Track, startedAt: number): void {
