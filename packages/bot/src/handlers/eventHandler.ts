@@ -113,6 +113,10 @@ import { handleForumThreadCreate } from './forumThreadHandler'
 import { startBatchJobWorker } from '../workers/batchJobWorker'
 import { handleFeedbackReportButton } from './feedbackButtonHandler'
 import {
+    DORMANT_DM_BUTTON_PREFIX,
+    handleDormantDmButton,
+} from '../services/dormantDm/dormantDm'
+import {
     ensureHelpPanel,
     handleHelpRequestButton,
     HELP_REQUEST_BUTTON_ID,
@@ -603,6 +607,7 @@ function buttonFamily(id: string): string | null {
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         return 'reminder_stop_button'
     }
+    if (id.startsWith(DORMANT_DM_BUTTON_PREFIX)) return 'dormant_dm_button'
     if (id === HELP_REQUEST_BUTTON_ID) return 'help_request_button'
     if (id === IDEA_FORM_BUTTON_ID) return 'idea_form_button'
     if (id === SESSION_RESUME_BUTTON_ID) return 'session_resume_button'
@@ -736,6 +741,11 @@ async function routeButtonInteraction(
     // "Stop this reminder" button on a recurring reminder (#2619).
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         await handleReminderStopButton(interaction)
+        return
+    }
+    // The one-time DM to a quiet guild's top requester (dormantDm.ts).
+    if (id.startsWith(DORMANT_DM_BUTTON_PREFIX)) {
+        await handleDormantDmButton(interaction)
         return
     }
     // "Suggest an idea" on the ideas forum panel and on the weekly recap.

@@ -820,5 +820,23 @@
             "failed": "Couldn't post your idea right now. Try again in a moment.",
             "empty": "Your idea came in blank. Write a title and what it would make better, then try again."
         }
+    },
+    "dormantDm": {
+        "body": "Hey! I'm Luk, I look after Lucky. I'm writing because you used Lucky quite a bit in **{{server}}**.\n\nI'd love to know how it went for you. Did something break, was a feature missing, or did the group just take a break?\n\nI have a small server where I read and answer everything myself, and I'd really like to hear from you there. If you'd rather keep it quick, you can tell me in two lines with the button.\n\nWhenever you want to come back, just use /play.\n\n-# This is the only message I'll send you.",
+        "joinButton": "Talk to Luk in the server",
+        "tellButton": "Tell me in 2 lines",
+        "optOutButton": "No more messages",
+        "joinReply": "Thanks! The server is still small, but I answer everything there: {{url}}",
+        "modalTitle": "How did it go?",
+        "reasonLabel": "What happened?",
+        "reasonStuck": "Something broke",
+        "reasonMissing": "A feature was missing",
+        "reasonPause": "We just took a break",
+        "comeBackLabel": "What would make you come back?",
+        "comeBackHint": "Optional. Two lines are plenty.",
+        "thanks": "Got it, thanks!",
+        "thanksArtist": "Got it, thanks! And good taste: {{artist}} ruled your queue.",
+        "optedOut": "Done, I won't send anything else.",
+        "replyReceived": "Got it, Luk will read it."
     }
 }

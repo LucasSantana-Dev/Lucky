@@ -187,6 +187,11 @@ export const ACTIVATION_EVENT_KINDS = [
     // the guild leave (reason: hours in the guild, plays, last session end).
     'session_ended',
     'guild_left',
+    // One-time DM to the top requester of a guild that went quiet
+    // (reason: sent/undeliverable/failed), and what they did with it
+    // (reason: join, tell:<choice>, reply or optout).
+    'dormant_dm_sent',
+    'dormant_dm_action',
 ] as const
 
 export type ActivationEventKind = (typeof ACTIVATION_EVENT_KINDS)[number]

@@ -83,3 +83,21 @@ review), which is the gate for the App-Directory channel in the external ADR.
 - **Community engagement becomes a goal** → build `/share` cards + cosmetic vote rewards.
 - **Discord changes its messaging/manipulation policy** → re-check the onboarding/CTA line.
 - **Verification is attempted** → audit all in-bot messaging for manipulation flags first.
+
+## Amendment 2026-12-06: one-time DM to quiet guilds (owner exception)
+
+The owner chose, against the recommendation to wait for the weekly recap, to
+DM the top requester of a guild that played 50+ songs in 30 days and none in
+the last 7 (`packages/bot/src/services/dormantDm/dormantDm.ts`). It narrows
+item 4's "unsolicited DMs" rejection instead of dropping it:
+
+- One DM per person, ever (the user id is the table key), at most one per guild
+  every 30 days, 5 a day, 30 in total for the pilot. Off unless
+  `DORMANT_DM_ENABLED=true`.
+- Signed by the owner, asks how it went (feedback to improve the app, the use the
+  Developer Policy allows), invites to the support server through a button, a
+  short form instead, and an opt-out. No invite link in the message body.
+- Stop the pilot if more than ~15% opt out or any report or Discord warning
+  arrives. Read the results (`activation_events` kinds `dormant_dm_sent` and
+  `dormant_dm_action`) before any wider use.
+- Join-time, recap and channel messages stay as this ADR decided.

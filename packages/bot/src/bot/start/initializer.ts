@@ -47,6 +47,7 @@ import {
 } from '../../services/musicManagement/liveSessionsPublisher'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
+import { dormantDmScheduler } from '../../services/dormantDm/dormantDm'
 import { firstPlayReminderScheduler } from '../../services/onboarding/firstPlayReminder'
 import { playProbeScheduler } from '../../services/playProbe/playProbe'
 import { reminderScheduler } from '../../utils/general/reminderScheduler'
@@ -352,6 +353,10 @@ export class BotInitializer {
                 () => birthdayScheduler.stop(),
             ],
             ['Error stopping recap scheduler:', () => recapScheduler.stop()],
+            [
+                'Error stopping dormant DM scheduler:',
+                () => dormantDmScheduler.stop(),
+            ],
             [
                 'Error stopping first-play reminder scheduler:',
                 () => firstPlayReminderScheduler.stop(),
