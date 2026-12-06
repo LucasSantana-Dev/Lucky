@@ -1,15 +1,19 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { User } from '@/types'
+import type { AdminRole, User } from '@/types'
+
 import { api } from '@/services/api'
 import { toast } from 'sonner'
 import i18n from '@/lib/i18n'
+import { readAdminRole } from '@/lib/adminRole'
 
 interface AuthState {
     user: User | null
     isAuthenticated: boolean
     isLoading: boolean
     isDeveloper: boolean
+    /** Admin panel role; null means no admin access. */
+    adminRole: AdminRole | null
     login: () => void
     logout: () => Promise<void>
     checkAuth: () => Promise<boolean>
@@ -24,6 +28,7 @@ export const useAuthStore = create<AuthState>()(
             isAuthenticated: false,
             isLoading: true,
             isDeveloper: false,
+            adminRole: null,
 
             login: () => {
                 window.location.href = api.auth.getDiscordLoginUrl()
@@ -44,6 +49,7 @@ export const useAuthStore = create<AuthState>()(
                         user: null,
                         isAuthenticated: false,
                         isDeveloper: false,
+                        adminRole: null,
                     })
                 }
             },
@@ -69,6 +75,10 @@ export const useAuthStore = create<AuthState>()(
                                 isAuthenticated: true,
                                 isLoading: false,
                                 isDeveloper: Boolean(user.isDeveloper),
+                                adminRole: readAdminRole(
+                                    response.data.adminRole ?? user.adminRole,
+                                    Boolean(user.isDeveloper),
+                                ),
                             })
 
                             return true
@@ -78,6 +88,7 @@ export const useAuthStore = create<AuthState>()(
                                 isAuthenticated: false,
                                 isLoading: false,
                                 isDeveloper: false,
+                                adminRole: null,
                             })
                             return false
                         }
@@ -87,6 +98,7 @@ export const useAuthStore = create<AuthState>()(
                             isAuthenticated: false,
                             isLoading: false,
                             isDeveloper: false,
+                            adminRole: null,
                         })
                         return false
                     } finally {
@@ -107,6 +119,7 @@ export const useAuthStore = create<AuthState>()(
                 user: state.user,
                 isAuthenticated: state.isAuthenticated,
                 isDeveloper: state.isDeveloper,
+                adminRole: state.adminRole,
             }),
         },
     ),
