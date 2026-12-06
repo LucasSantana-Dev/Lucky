@@ -42,6 +42,7 @@ import type {
     Message,
 } from 'discord.js'
 import { handleReactionEvents } from './reactionHandler'
+import { __setManagementSuiteForTests } from '../config/managementSuite'
 
 describe('reactionHandler', () => {
     let mockClient: any
@@ -51,6 +52,7 @@ describe('reactionHandler', () => {
     let mockGuild: Partial<Guild>
 
     beforeEach(() => {
+        __setManagementSuiteForTests(true)
         jest.clearAllMocks()
 
         // Set up default prisma mock

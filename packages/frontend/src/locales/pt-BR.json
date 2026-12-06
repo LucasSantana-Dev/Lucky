@@ -2117,6 +2117,10 @@
                     "name": "DNA da música",
                     "description": "Mostra o que a música sampleia, regrava ou remixa (Genius). Só ligar com licença do Genius."
                 },
+                "MANAGEMENT_SUITE": {
+                    "name": "Ferramentas de gestão de servidor",
+                    "description": "Moderação, automod, logs, cargos, níveis, sorteios, lembretes, aniversários, tickets, Twitch, mensagens automáticas, embeds e ações em lote. Desligado: some do bot, do painel e da API, e as rotinas param. Vale depois de reiniciar o bot. Em retirada: 0 usos em 30 dias."
+                },
                 "LASTFM_INTEGRATION": {
                     "name": "Last.fm",
                     "description": "O comando /lastfm e o registro das músicas no Last.fm de quem vinculou a conta."

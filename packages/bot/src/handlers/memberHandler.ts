@@ -13,6 +13,7 @@ import {
     roleManagementService,
     type EmbedData,
 } from '@lucky/shared/services'
+import { isManagementSuiteEnabled } from '../config/managementSuite'
 import { errorLog, debugLog } from '@lucky/shared/utils'
 
 async function handleMemberAdd(member: GuildMember): Promise<void> {
@@ -240,6 +241,7 @@ async function handleMemberRemove(
 
 export function handleMemberEvents(client: Client): void {
     client.on(Events.GuildMemberAdd, async (member: GuildMember) => {
+        if (!isManagementSuiteEnabled()) return
         try {
             await handleMemberAdd(member)
         } catch (error) {
@@ -253,6 +255,7 @@ export function handleMemberEvents(client: Client): void {
     client.on(
         Events.GuildMemberRemove,
         async (member: GuildMember | PartialGuildMember) => {
+            if (!isManagementSuiteEnabled()) return
             try {
                 await handleMemberRemove(member)
             } catch (error) {
@@ -270,6 +273,7 @@ export function handleMemberEvents(client: Client): void {
             oldMember: GuildMember | PartialGuildMember,
             newMember: GuildMember,
         ) => {
+            if (!isManagementSuiteEnabled()) return
             try {
                 await roleManagementService.handleGuildMemberUpdate(
                     oldMember,

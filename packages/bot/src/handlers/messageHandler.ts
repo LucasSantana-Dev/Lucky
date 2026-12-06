@@ -10,6 +10,7 @@ import { notePanelChannelMessage } from './player/nowPlayingDisplay'
 import { resolveGuildQueue } from '../services/musicManagement/queueResolver'
 import type { CustomClient } from '../types'
 import { handleDormantDmReply } from '../services/dormantDm/dormantDm'
+import { isManagementSuiteEnabled } from '../config/managementSuite'
 
 const pipeline = new MessagePipeline()
     .register(spamHandler)
@@ -35,6 +36,9 @@ export function handleMessageCreate(client: Client): void {
                 return
             }
             if (!message.member) return
+            // Spam filter, AFK and XP belong to the server management tools
+            // (being retired): off, no flag read on every message either.
+            if (!isManagementSuiteEnabled()) return
 
             const automod = await featureToggleService
                 .isEnabled('AUTOMOD', { guildId: message.guild.id })

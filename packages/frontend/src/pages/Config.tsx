@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button'
 import { usePageMetadata } from '@/hooks/usePageMetadata'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { useTranslation } from 'react-i18next'
+import { useFeatureFlags } from '@/hooks/useFeatureFlag'
 
 const MusicConfig = lazy(() => import('@/components/Config/MusicConfig'))
 
@@ -17,8 +18,11 @@ export default function ConfigPage() {
     const [selectedModule, setSelectedModule] = useState<string | null>(null)
     const { selectedGuild } = useGuildSelection()
     const navigate = useNavigate()
+    // Auto-moderation is part of the server management tools, which are being
+    // retired: with MANAGEMENT_SUITE off only the music module is listed.
+    const managementOn = useFeatureFlags().isOn('MANAGEMENT_SUITE')
 
-    const modules = [
+    const allModules = [
         {
             id: 'music',
             name: t('config.musicModule'),
@@ -32,6 +36,9 @@ export default function ConfigPage() {
             icon: Shield,
         },
     ]
+    const modules = allModules.filter(
+        (module) => module.id !== 'moderation' || managementOn,
+    )
 
     const handleModuleClick = (moduleId: string) => {
         if (moduleId === 'moderation') {

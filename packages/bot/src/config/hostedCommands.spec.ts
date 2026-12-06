@@ -15,6 +15,10 @@ import {
     splitCommandsForRegistration,
     __resetHostedCommandsWarnStateForTests,
 } from './hostedCommands'
+import {
+    refreshFeatureHiddenCommands,
+    __resetFeatureHiddenCommandsForTests,
+} from './commandFeatureFlags'
 
 const OPERATOR_GUILD = '111111111111111111'
 const OTHER_GUILD = '222222222222222222'
@@ -23,7 +27,10 @@ describe('hostedCommands', () => {
     const originalMusicOnly = process.env.HOSTED_MUSIC_ONLY_COMMANDS
     const originalGuilds = process.env.FULL_COMMANDS_GUILD_IDS
 
-    beforeEach(() => {
+    beforeEach(async () => {
+        // 'vaga' and 'ban' sit behind MANAGEMENT_SUITE; read it as on so
+        // these cases only exercise the music-only split.
+        await refreshFeatureHiddenCommands(async () => true)
         warnLogMock.mockClear()
         __resetHostedCommandsWarnStateForTests()
         delete process.env.HOSTED_MUSIC_ONLY_COMMANDS
@@ -31,6 +38,7 @@ describe('hostedCommands', () => {
     })
 
     afterEach(() => {
+        __resetFeatureHiddenCommandsForTests()
         if (originalMusicOnly === undefined) {
             delete process.env.HOSTED_MUSIC_ONLY_COMMANDS
         } else {

@@ -44,6 +44,7 @@ import { setupBatchJobRoutes } from './batchJobs'
 import { setupPortraitRoutes } from './portrait'
 import { setupAchievementRoutes } from './achievements'
 import { isRolesManagePath } from './rolesManageGuard'
+import { setupManagementSuiteGate } from './managementSuiteGate'
 
 type GuildGuardConfig = {
     path: string
@@ -144,6 +145,9 @@ export function setupRoutes(app: Express): void {
     // /api limiter/guards so it uses its own strict limiter (#1283).
     setupSecurityRoutes(app)
     app.use('/api/', apiLimiter)
+    // Before the guild guards: a retired management route is a 404 for
+    // everyone, signed in or not, while MANAGEMENT_SUITE is off.
+    setupManagementSuiteGate(app)
     setupAdminGates(app)
     setupWebhookApiRoutes(app)
     setupAdminRoutes(app)
