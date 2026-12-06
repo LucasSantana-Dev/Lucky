@@ -364,13 +364,20 @@ bot_swap_decide() {
 }
 
 # Holds a ready standby until no protected session of the old bot is far
-# from its track end. Returns 1 when the standby stopped meanwhile.
+# from its track end. Returns 1 when the standby stopped meanwhile. A count
+# the old bot cannot give (unreadable, -1) is waited on like a protected
+# track, up to the same cap; a stopped old bot has nothing to protect.
 bot_handover_wait_protected() {
     local id="$1" n now since
     bot_force_restart_requested && return 0
     while :; do
-        n=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_swap_protected_mid_track_sessions) || return 0
-        (( n > 0 )) || return 0
+        [[ "$(docker inspect "$id" --format '{{.State.Running}}' 2>/dev/null)" == "false" ]] && return 1
+        if ! n=$(bot_gauge "$BOT_DRAIN_CONTAINER" lucky_bot_swap_protected_mid_track_sessions) || (( n < 0 )); then
+            bot_drain_running || return 0
+            n="an unknown number of"
+        elif (( n == 0 )); then
+            return 0
+        fi
         now=$(date +%s)
         since=$(cat "$BOT_SWAP_PROTECTED_SINCE_FILE" 2>/dev/null || true)
         if ! [[ "$since" =~ ^[0-9]+$ ]]; then
@@ -382,7 +389,6 @@ bot_handover_wait_protected() {
             log "Bot handover: ${n} protected session(s) still mid-track after $(( (now - since) / 60 )) min; swapping"
             return 0
         fi
-        [[ "$(docker inspect "$id" --format '{{.State.Running}}' 2>/dev/null)" == "false" ]] && return 1
         sleep "$BOT_SWAP_GATE_POLL_SECONDS"
     done
 }
@@ -414,6 +420,14 @@ bot_handover_wait_active() {
 # stopped (the old one was started again), 2 when nothing changed (the
 # caller recreates in place as before).
 bot_handover() {
+    local rc=0
+    bot_handover_run || rc=$?
+    # The protected wait belongs to this swap only, whatever its outcome.
+    rm -f "$BOT_SWAP_PROTECTED_SINCE_FILE" 2>/dev/null || true
+    return "$rc"
+}
+
+bot_handover_run() {
     local old_id new_id
     old_id=$(docker inspect "$BOT_DRAIN_CONTAINER" --format '{{.Id}}' 2>/dev/null) || return 2
     [[ -n "$old_id" ]] || return 2

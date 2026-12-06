@@ -340,7 +340,7 @@ function handover(
         health = 'healthy',
         supported = '1',
         blocking,
-        protectedMid,
+        protectedMid = ['0'],
         listeners,
         env = {},
     } = {},
@@ -359,7 +359,7 @@ function handover(
         'docker_compose() { echo "COMPOSE $*" >>"$D/calls"; case "$*" in *"--scale bot=2"*) echo new1 >>"$D/ids";; "ps -q bot") cat "$D/ids";; esac; }',
         `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; "inspect old1 --format {{.State.Running}}") [ -f "$D/stopped" ] && echo false || echo true;; *State.Running*) echo true;; "stop -t 30 old1") [ -n "$FAKE_STOP_FAILS" ] || touch "$D/stopped";; "start old1") rm -f "$D/stopped";; rm*) sed -i "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
     ].join('\n')
-    return run(`${prelude}\n${body}\ncat "$D/calls" 2>/dev/null`, {
+    return run(`${prelude}\n${body}\ncat "$D/calls" 2>/dev/null || true`, {
         listeners,
         env: {
             BOT_GAUGE_CMD: 'gauge',
@@ -504,6 +504,7 @@ test('a first session in a call defers the swap without holding anyone', () => {
         listeners: ['3'],
     })
     try {
+        assert.equal(r.status, 0, r.err)
         assert.match(r.out, /DECISION defer 1 true/)
         assert.match(r.out, /first session\(s\) in a call; deferring the swap/)
         assert.doesNotMatch(r.out, /USR2/)
@@ -520,6 +521,7 @@ test('only cuttable sessions swap right away, whoever is listening', () => {
         listeners: ['3'],
     })
     try {
+        assert.equal(r.status, 0, r.err)
         assert.match(r.out, /DECISION recreate {2}true/)
     } finally {
         cleanup(r)
@@ -529,12 +531,14 @@ test('only cuttable sessions swap right away, whoever is listening', () => {
 test('a protected track defers the deploy to the watcher, which then swaps', () => {
     const deploy = swapDecide({ blocking: ['0'], protectedMid: ['2'] })
     try {
+        assert.equal(deploy.status, 0, deploy.err)
         assert.match(deploy.out, /DECISION defer 2 true/)
     } finally {
         cleanup(deploy)
     }
     const watch = swapDecide({ blocking: ['0'], protectedMid: ['2'] }, 'watch')
     try {
+        assert.equal(watch.status, 0, watch.err)
         assert.match(watch.out, /DECISION recreate {2}true/)
     } finally {
         cleanup(watch)
@@ -547,6 +551,7 @@ test('a first session past 45 min is swapped anyway', () => {
         { blocking: ['2'], protectedMid: ['0'] },
     )
     try {
+        assert.equal(r.status, 0, r.err)
         assert.match(r.out, /waited 45 min \(cap 45 min\); swapping/)
         assert.match(r.out, /DECISION recreate 2/)
     } finally {
@@ -561,6 +566,7 @@ test('a bot that cannot read its sessions falls back to the listener wait', () =
         listeners: ['2'],
     })
     try {
+        assert.equal(r.status, 0, r.err)
         assert.match(r.out, /DECISION defer 2 false/)
     } finally {
         cleanup(r)
@@ -574,6 +580,7 @@ test('a hotfix (forced restart) skips the swap waits', () => {
         env: { DEPLOY_FORCE_BOT_RESTART: 'true' },
     })
     try {
+        assert.equal(r.status, 0, r.err)
         assert.match(r.out, /DECISION recreate /)
     } finally {
         cleanup(r)
@@ -589,12 +596,13 @@ test('a ready standby waits for the protected track to near its end before the o
         },
     )
     try {
+        assert.equal(r.status, 0, r.err)
         const wait = r.out.indexOf(
             '2 protected session(s) mid-track; swapping when the track is about to end',
         )
         const stop = r.out.indexOf('DOCKER stop -t 30 old1')
         assert.ok(wait >= 0, r.out)
-        assert.ok(stop > 0)
+        assert.ok(stop > wait, r.out)
         assert.match(r.out, /RC 0/)
     } finally {
         cleanup(r)
@@ -610,8 +618,30 @@ test('the protected wait gives up after its cap', () => {
         },
     )
     try {
+        assert.equal(r.status, 0, r.err)
         assert.match(r.out, /still mid-track after 0 min; swapping/)
         assert.match(r.out, /RC 0/)
+    } finally {
+        cleanup(r)
+    }
+})
+
+test('an unreadable protected count is waited on like a protected track, and the wait mark is cleared after', () => {
+    const r = handover(
+        'export -f gauge; export D; bot_handover; echo "RC $?"; [ -f "$BOT_SWAP_PROTECTED_SINCE_FILE" ] && echo MARK_LEFT || echo MARK_CLEARED',
+        {
+            protectedMid: ['-1'],
+            env: { BOT_SWAP_PROTECTED_WAIT_SECONDS: '0' },
+        },
+    )
+    try {
+        assert.equal(r.status, 0, r.err)
+        assert.match(
+            r.out,
+            /an unknown number of protected session\(s\) still mid-track/,
+        )
+        assert.match(r.out, /RC 0/)
+        assert.match(r.out, /MARK_CLEARED/)
     } finally {
         cleanup(r)
     }
