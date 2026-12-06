@@ -23,8 +23,8 @@ name: Mutation Testing
 # label on a PR that specifically needs a mutation-score check before merge).
 #
 # Label check lives in the job `if`, not the trigger, and `synchronize` /
-# `reopened` / `ready_for_review` are all in `types` (mirrors the `staging`
-# label pattern in deploy-staging.yml): a label alone only fires once, but a
+# `reopened` / `ready_for_review` are all in `types` (the same
+# label pattern the removed staging workflow used): a label alone only fires once, but a
 # label PLUS these event types means every later push to an already-labeled
 # PR re-runs it too, and a labeled draft PR runs as soon as it's marked
 # ready (the `ready_for_review` event clears `draft`, and the label is still

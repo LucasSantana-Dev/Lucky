@@ -313,18 +313,12 @@ If `Auth config smoke check` times out with repeated `HTTP 502`:
 ### Deploy smoke 502 troubleshooting (backend crash-loop)
 
 If deploy webhook succeeds but smoke checks keep returning `502` on
-`/api/health/auth-config`, run:
+`/api/health/auth-config`, inspect on the host:
 
-```bash
-./scripts/homelab-diagnostics.sh server-do-luk
-```
-
-The diagnostics output is sanitized and includes:
-
-1. Lucky container status
-2. `lucky-backend` log tail
-3. Local/public auth health checks
-4. Public OAuth redirect check
+1. `docker ps` for the Lucky container status
+2. `docker logs --tail 200 lucky-backend`
+3. Local and public `/api/health/auth-config` checks
+4. The public OAuth redirect
 
 If backend logs show:
 
