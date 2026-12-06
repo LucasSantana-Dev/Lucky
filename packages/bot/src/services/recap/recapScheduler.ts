@@ -149,7 +149,7 @@ function recapPost(
     month: MonthPortrait | null,
     ideas: RecapIdea[] = [],
 ) {
-    const ideaRow = buildIdeaVoteRow(ideas)
+    const ideaRow = buildIdeaVoteRow(ideas, t('ideas.form.button'))
     const components = ideaRow
         ? [buildRecapOffRow(t, month ? 'month' : 'card'), ideaRow]
         : [buildRecapOffRow(t, month ? 'month' : 'card')]

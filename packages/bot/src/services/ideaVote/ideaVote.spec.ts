@@ -155,6 +155,26 @@ describe('buildIdeaVoteRow', () => {
     })
 })
 
+describe('buildIdeaVoteRow with the suggest button', () => {
+    it('ends the row with "Suggest an idea" when given a label', () => {
+        const row = buildIdeaVoteRow([{ id: '1', name: 'Idea' }], 'Suggest')
+        const ids = (
+            row!.toJSON().components as Array<{ custom_id: string }>
+        ).map((c) => c.custom_id)
+        expect(ids).toEqual([`${IDEA_VOTE_BUTTON_PREFIX}1`, 'idea_form'])
+        expect(row!.toJSON().components.at(-1)).toEqual(
+            expect.objectContaining({
+                custom_id: 'idea_form',
+                label: 'Suggest',
+            }),
+        )
+    })
+
+    it('stays hidden when there is no idea to vote on', () => {
+        expect(buildIdeaVoteRow([], 'Suggest')).toBeNull()
+    })
+})
+
 describe('communityUrl', () => {
     it('goes through the tracked route when a backend is set', () => {
         process.env.WEBAPP_BACKEND_URL = 'https://api.example.com'

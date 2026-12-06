@@ -694,6 +694,10 @@ describe('RecapScheduler (#2678)', () => {
                 custom_id: 'idea_vote:222',
                 label: 'Radio by genre',
             }),
+            expect.objectContaining({
+                custom_id: 'idea_form',
+                label: 'ideas.form.button',
+            }),
         ])
         const fields = payload.embeds[0].toJSON().fields ?? []
         expect(fields.map((f: { name: string }) => f.name)).toContain(

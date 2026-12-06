@@ -80,7 +80,7 @@ export function resolveIdeasForum(client: Client): ForumChannel | null {
     return (forum as ForumChannel | undefined) ?? null
 }
 
-function shippedTagId(forum: ForumChannel): string | null {
+export function shippedTagId(forum: ForumChannel): string | null {
     const tag = forum.availableTags.find(
         (t) => t.name.trim().toLowerCase() === SHIPPED_TAG,
     )
@@ -126,7 +126,9 @@ export function rankIdeas(
 
 /** Archived public posts, newest first, page by page up to the cap. A failed
  * page keeps what was read so far. */
-async function readArchived(forum: ForumChannel): Promise<ThreadChannel[]> {
+export async function readArchived(
+    forum: ForumChannel,
+): Promise<ThreadChannel[]> {
     const out: ThreadChannel[] = []
     let before: Date | undefined
     for (let page = 0; page < ARCHIVED_MAX_PAGES; page++) {
@@ -190,20 +192,34 @@ export function clipLabel(text: string): string {
         : text
 }
 
-/** One button per idea, on its own row under the recap's buttons. */
+/** Custom id of the "Suggest an idea" button (ideaForm.ts handles it). */
+export const IDEA_FORM_BUTTON_ID = 'idea_form'
+
+/** One button per idea, on its own row under the recap's buttons. With a
+ * label, the row ends with "Suggest an idea", so people in any server can
+ * add theirs without joining the support server. */
 export function buildIdeaVoteRow(
     ideas: RecapIdea[],
+    suggestLabel?: string,
 ): ActionRowBuilder<ButtonBuilder> | null {
     if (ideas.length === 0) return null
-    return new ActionRowBuilder<ButtonBuilder>().addComponents(
-        ideas.map((idea) =>
-            new ButtonBuilder()
-                .setCustomId(`${IDEA_VOTE_BUTTON_PREFIX}${idea.id}`)
-                .setLabel(clipLabel(idea.name))
-                .setEmoji('💡')
-                .setStyle(ButtonStyle.Secondary),
-        ),
+    const buttons = ideas.map((idea) =>
+        new ButtonBuilder()
+            .setCustomId(`${IDEA_VOTE_BUTTON_PREFIX}${idea.id}`)
+            .setLabel(clipLabel(idea.name))
+            .setEmoji('💡')
+            .setStyle(ButtonStyle.Secondary),
     )
+    if (suggestLabel) {
+        buttons.push(
+            new ButtonBuilder()
+                .setCustomId(IDEA_FORM_BUTTON_ID)
+                .setLabel(clipLabel(suggestLabel))
+                .setEmoji('✏️')
+                .setStyle(ButtonStyle.Primary),
+        )
+    }
+    return new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)
 }
 
 /** Tracked link to the support server, falling back to the raw invite. */
