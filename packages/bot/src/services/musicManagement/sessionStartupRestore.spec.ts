@@ -177,6 +177,25 @@ describe('restoreSessionsOnStartup', () => {
         expect(restoreSnapshotMock).toHaveBeenCalledTimes(1)
     })
 
+    it('skips a guild a user stopped while the sweep was waiting', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 60_000,
+            voiceChannelId: 'vc-1',
+        })
+        isIntentionalStopMock.mockImplementation((id) => id === 'g1')
+        const client = clientWith('g1')
+
+        try {
+            await restoreSessionsOnStartup(client)
+        } finally {
+            isIntentionalStopMock.mockImplementation(() => false)
+        }
+
+        expect(client.player.nodes.create).not.toHaveBeenCalled()
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
     // A restored queue with no text channel played on without a panel while
     // the panel from before the restart stayed frozen on the old song.
     it('brings the panel back to its old chat and takes over the old message', async () => {

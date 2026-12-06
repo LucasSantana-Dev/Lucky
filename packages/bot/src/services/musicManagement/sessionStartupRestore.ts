@@ -165,6 +165,18 @@ export async function restoreSessionsOnStartup(
                     panelChannel.id,
                 )
             }
+            // A /stop that landed while the sweep waited (for the
+            // extractors, or behind an earlier guild) has no recovery
+            // controller to abort yet: honour it here, before the rejoin.
+            if (musicWatchdogService.isIntentionalStop(guildId)) {
+                lossDetail = null
+                infoLog({
+                    message:
+                        'Startup session sweep: stopped by a user before the restore, skipping',
+                    data: { guildId },
+                })
+                continue
+            }
             const queue = client.player.nodes.create(guild, {
                 metadata: { channel: panelChannel ?? null, requestedBy: null },
                 ...leaveOptionsForStayConnected(stayConnected),
