@@ -852,6 +852,26 @@ describe('pickYouTubeCandidate: title shapes the word overlap misses (Wiggler, 6
         expect(pick?.id).toBe('topic')
     })
 
+    it('takes the artist video titled "Artist - "Two" (Official Lyric Video)"', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Atlas: Two',
+                author: 'Sleeping At Last',
+                sourceTitle: 'Atlas: Two',
+                duration: '04:20',
+            }),
+            [
+                candidate(
+                    'lyric',
+                    'Sleeping At Last - "Two" (Official Lyric Video)',
+                    'Sleeping At Last',
+                    261,
+                ),
+            ],
+        )
+        expect(pick?.id).toBe('lyric')
+    })
+
     it('keeps rejecting the subtitle alone on an unrelated channel', () => {
         const { pick, rejected } = pickYouTubeCandidate(
             target({
@@ -959,6 +979,27 @@ describe('pickYouTubeCandidate: title shapes the word overlap misses (Wiggler, 6
                 duration: '03:00',
             }),
             [candidate('sun', 'Sunshine', 'Other Band', 180)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('rejects another song of the artist that contains the subtitle word', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Atlas: Two',
+                author: 'Sleeping At Last',
+                sourceTitle: 'Atlas: Two',
+                duration: '04:20',
+            }),
+            [
+                candidate('hearts', 'Two Hearts', 'Sleeping At Last', 258),
+                candidate(
+                    'cover',
+                    'Two (Sleeping At Last cover)',
+                    'Some Singer',
+                    260,
+                ),
+            ],
         )
         expect(pick).toBeNull()
     })
