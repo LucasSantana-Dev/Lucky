@@ -6,15 +6,21 @@ import {
 } from '@lucky/shared/constants'
 
 /**
- * Resolve which language Lucky replies in for one Guild.
+ * Resolve which language Lucky replies in.
  *
- * Order (spec D3):
- *   1. `GuildSettings.language`, when it holds a supported value
- *   2. Discord's `guild.preferredLocale`, coerced, when the Guild never chose
- *   3. `en`
+ * Order:
+ *   1. `GuildSettings.language`, when the Guild chose something other than
+ *      the default. The column defaults to `en`, so a stored `en` cannot be
+ *      told apart from "never chose" and counts as not chosen.
+ *   2. The Discord language of the person who used the command
+ *      (`interaction.locale`), coerced. An unsupported one gives `en`.
+ *   3. Discord's `guild.preferredLocale`, coerced, when there is no person
+ *      (scheduled posts such as the recap).
+ *   4. `en`
  *
- * Step 2 means a Brazilian Guild gets Portuguese with zero configuration, which
- * is the whole point of not defaulting everyone to English.
+ * Step 2 exists because almost every Guild keeps Discord's default `en-US`
+ * locale: on 6/12, 22% of external commands came from Spanish Discord clients
+ * in en-US Guilds, so the Guild locale alone never showed them Spanish.
  *
  * Caching exists because `GuildSettingsService.getGuildSettings` documents
  * itself as hitting the database directly on every call with no cache. Resolving
@@ -25,14 +31,20 @@ import {
 
 const TTL_MS = 5 * 60 * 1000
 
-type Entry = { language: BotLanguage; expiresAt: number }
+/**
+ * What the Guild says, cached. `chosen` is null when the Guild never picked a
+ * language; `guildDefault` is what its Discord locale gives.
+ */
+type GuildLanguage = { chosen: BotLanguage | null; guildDefault: BotLanguage }
+
+type Entry = GuildLanguage & { expiresAt: number }
 
 const cache = new Map<string, Entry>()
 
 // A cold guild that receives several interactions at once would otherwise put
 // one settings query on the wire per interaction, which is exactly what the
 // cache exists to prevent. Concurrent misses share one load.
-type InFlightLoad = { promise: Promise<BotLanguage> }
+type InFlightLoad = { promise: Promise<GuildLanguage> }
 const inFlight = new Map<string, InFlightLoad>()
 
 /** Injected so tests do not depend on the real clock. */
@@ -71,6 +83,39 @@ export type GuildLanguageSources = {
     settingsLanguage?: unknown
     /** Raw Discord `guild.preferredLocale`, e.g. `pt-BR`, `es-ES`, `en-GB`. */
     preferredLocale?: unknown
+    /** Raw Discord `interaction.locale` of the person who used the command. */
+    userLocale?: unknown
+}
+
+function nonEmpty(value: unknown): value is string {
+    return typeof value === 'string' && value.trim() !== ''
+}
+
+/** The Guild's own choice, or null when it never made one. */
+function guildChoice(settingsLanguage: unknown): BotLanguage | null {
+    // Only an EXACT supported tag counts as a deliberate choice. A row holding
+    // `pt` or `es-ES` was not written by the validated path, so it is coerced
+    // rather than trusted as-is. The column default (`en`) is not a choice.
+    if (!nonEmpty(settingsLanguage)) return null
+    const language = isBotLanguage(settingsLanguage)
+        ? settingsLanguage
+        : coerceBotLanguage(settingsLanguage)
+    return language === DEFAULT_BOT_LANGUAGE ? null : language
+}
+
+function guildLanguageOf(sources: GuildLanguageSources): GuildLanguage {
+    return {
+        chosen: guildChoice(sources.settingsLanguage),
+        guildDefault: nonEmpty(sources.preferredLocale)
+            ? coerceBotLanguage(sources.preferredLocale)
+            : DEFAULT_BOT_LANGUAGE,
+    }
+}
+
+function finalLanguage(guild: GuildLanguage, userLocale: unknown): BotLanguage {
+    if (guild.chosen) return guild.chosen
+    if (nonEmpty(userLocale)) return coerceBotLanguage(userLocale)
+    return guild.guildDefault
 }
 
 /**
@@ -78,25 +123,7 @@ export type GuildLanguageSources = {
  * testable on their own.
  */
 export function pickLanguage(sources: GuildLanguageSources): BotLanguage {
-    // Only an EXACT supported tag counts as a deliberate choice. A row holding
-    // `pt` or `es-ES` was not written by this feature's validated path, so it
-    // falls through to coercion rather than being trusted as-is.
-    if (isBotLanguage(sources.settingsLanguage)) {
-        return sources.settingsLanguage
-    }
-    if (
-        typeof sources.settingsLanguage === 'string' &&
-        sources.settingsLanguage.trim() !== ''
-    ) {
-        return coerceBotLanguage(sources.settingsLanguage)
-    }
-    if (
-        typeof sources.preferredLocale === 'string' &&
-        sources.preferredLocale.trim() !== ''
-    ) {
-        return coerceBotLanguage(sources.preferredLocale)
-    }
-    return DEFAULT_BOT_LANGUAGE
+    return finalLanguage(guildLanguageOf(sources), sources.userLocale)
 }
 
 /**
@@ -110,12 +137,23 @@ export function pickLanguage(sources: GuildLanguageSources): BotLanguage {
 export async function resolveGuildLanguage(
     guildId: string | null | undefined,
     load: () => Promise<GuildLanguageSources>,
+    userLocale?: unknown,
 ): Promise<BotLanguage> {
-    if (!guildId) return DEFAULT_BOT_LANGUAGE
+    if (!guildId) {
+        return nonEmpty(userLocale)
+            ? coerceBotLanguage(userLocale)
+            : DEFAULT_BOT_LANGUAGE
+    }
+    return finalLanguage(await loadGuildLanguage(guildId, load), userLocale)
+}
 
+async function loadGuildLanguage(
+    guildId: string,
+    load: () => Promise<GuildLanguageSources>,
+): Promise<GuildLanguage> {
     const hit = cache.get(guildId)
     if (hit) {
-        if (hit.expiresAt > now()) return hit.language
+        if (hit.expiresAt > now()) return hit
         // Drop it on the way past. cache.set is otherwise the only write, so
         // every guild ever resolved would keep an entry for the life of the
         // process, including guilds that stopped playing or left.
@@ -131,20 +169,20 @@ export async function resolveGuildLanguage(
     const entry = {} as InFlightLoad
     entry.promise = (async () => {
         try {
-            const language: BotLanguage = pickLanguage(await load())
+            const language = guildLanguageOf(await load())
             // Losing the in-flight slot means invalidateGuildLanguage() ran
             // while this load was on the wire, so the value just read is
             // already stale. Writing it would undo the invalidation and pin
             // the OLD language for a whole TTL.
             if (inFlight.get(guildId) === entry) {
-                cache.set(guildId, { language, expiresAt: now() + TTL_MS })
+                cache.set(guildId, { ...language, expiresAt: now() + TTL_MS })
             }
             return language
         } catch {
             // A settings lookup that fails must not break a music reply. Fall
-            // back and do NOT cache, so the next call retries rather than
-            // pinning English for the whole TTL.
-            return DEFAULT_BOT_LANGUAGE
+            // back (the person's language, else English) and do NOT cache, so
+            // the next call retries rather than pinning a guess for the TTL.
+            return { chosen: null, guildDefault: DEFAULT_BOT_LANGUAGE }
         } finally {
             // Only clear our OWN entry. An invalidation may have dropped it
             // mid-flight and a newer request registered since; deleting that
