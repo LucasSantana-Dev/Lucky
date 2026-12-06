@@ -95,7 +95,7 @@ Details:
 - PR checks (`ci.yml`): lint, type-check, shared exports, nginx route parity,
   locale parity, docs coverage, tests for shared (with a DB), backend, bot,
   frontend, YouTube smoke, madge on the bot, Rust fmt/clippy/test, Docker
-  build matrix, the migration gate ("Migrations apply on Postgres 18"), doc links
+  build matrix, doc links
   and promtool rules (path-filtered), all jobs of `ci.yml`. Plus `ai-footer.yml`,
   `destructive-interaction-gate.yml`, path-filtered e2e and bundle size.
 - `deploy.yml` also runs on manual dispatch with `rollback_sha`,
