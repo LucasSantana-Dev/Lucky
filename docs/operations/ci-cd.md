@@ -28,12 +28,13 @@ Two workflows keep fork PRs moving without manual babysitting:
 Safety rule for both: never add a `checkout` step or any step that executes
 PR code to a `pull_request_target` workflow.
 
-**Claude Review** (`claude-review.yml`) is on demand and does not cover fork
-PRs: comment `/claude-review` on a PR (write access required) and it calls the
-org reusable `claude-review.yml` with `CLAUDE_CODE_OAUTH_TOKEN` (Claude
-subscription). Max 3 runs per PR; fork and bot-authored PRs are refused because
-the job holds the credential and checks out the PR head. It replaced PR-Agent
-(2026-10-07), which only takes API keys and failed once the API credit ran out.
+**Claude Review** (`claude-review.yml`) runs on every non-draft PR when it is
+opened, reopened or marked ready for review, through `anthropics/claude-code-action`
+with `CLAUDE_CODE_OAUTH_TOKEN` (Claude subscription). Pushes do not re-run it;
+comment `/claude-review` on the PR (write access required) for a new pass. Fork
+and bot-authored PRs are skipped because the job holds the credential. It
+replaced cubic (2026-12-06), which hit its review limit, and before that
+PR-Agent (2026-10-07).
 
 ## Lock file
 
