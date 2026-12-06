@@ -505,6 +505,10 @@ describe('service', () => {
             const { restoreSessionsOnStartup } =
                 await import('../../services/musicManagement/sessionStartupRestore')
             ;(restoreSessionsOnStartup as jest.Mock).mockClear()
+            const { reminderScheduler } =
+                await import('../../utils/general/reminderScheduler')
+            ;(reminderScheduler.start as jest.Mock).mockClear()
+            ;(REST as unknown as jest.Mock).mockClear()
             handoverMock.standby = true
             handoverMock.active = new Promise<void>((resolve) => {
                 handoverMock.activate = () => {
@@ -530,12 +534,16 @@ describe('service', () => {
                 await startClient({ client: mockClient as any })
                 await new Promise((resolve) => setImmediate(resolve))
                 expect(restoreSessionsOnStartup).not.toHaveBeenCalled()
+                expect(reminderScheduler.start).not.toHaveBeenCalled()
+                expect(REST).not.toHaveBeenCalled()
 
                 handoverMock.activate()
                 await new Promise((resolve) => setImmediate(resolve))
                 expect(restoreSessionsOnStartup).toHaveBeenCalledWith(
                     mockClient,
                 )
+                await new Promise((resolve) => setImmediate(resolve))
+                expect(reminderScheduler.start).toHaveBeenCalled()
             } finally {
                 handoverMock.standby = false
                 handoverMock.active = Promise.resolve()

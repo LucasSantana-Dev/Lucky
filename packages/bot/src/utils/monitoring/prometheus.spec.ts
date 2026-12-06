@@ -260,9 +260,10 @@ describe('prometheus registry', () => {
             })
 
             it('exposes the handover gauges the deploy reads before and after a standby swap', async () => {
-                const { setStandby } =
+                const { setStandby, setLeaseHeld } =
                     await import('../../services/handover/handoverState')
                 setStandby(true)
+                setLeaseHeld(true)
                 try {
                     const text = await renderMetrics()
                     expect(text).toMatch(
@@ -273,9 +274,13 @@ describe('prometheus registry', () => {
                     )
                 } finally {
                     setStandby(false)
+                    setLeaseHeld(false)
                 }
-                expect(await renderMetrics()).toMatch(
-                    /^lucky_bot_standby(?:\{[^}]*\})?\s+0$/m,
+                const after = await renderMetrics()
+                expect(after).toMatch(/^lucky_bot_standby(?:\{[^}]*\})?\s+0$/m)
+                // Without the lease (no Redis) a standby would not wait.
+                expect(after).toMatch(
+                    /^lucky_bot_handover_supported(?:\{[^}]*\})?\s+0$/m,
                 )
             })
         })

@@ -12,7 +12,10 @@ import {
     isHeldForRestart,
     isHoldGraceOver,
 } from '../../services/musicManagement/restartDrain'
-import { isStandby } from '../../services/handover/handoverState'
+import {
+    holdsActiveLease,
+    isStandby,
+} from '../../services/handover/handoverState'
 
 /**
  * Shared Prometheus registry for the bot. All metrics MUST be registered
@@ -164,10 +167,10 @@ export const restartDrainSupportedGauge = new Gauge({
  */
 export const handoverSupportedGauge = new Gauge({
     name: 'lucky_bot_handover_supported',
-    help: 'Always 1: a second bot can boot as a standby next to this one and take over on SIGWINCH after this one stops.',
+    help: '1 while this bot holds the Redis active lease, so a second bot can boot as a standby next to it and take over on SIGWINCH after it stops; 0 without the lease (a standby would not wait for it).',
     registers: [registry],
     collect(this: Gauge) {
-        this.set(1)
+        this.set(holdsActiveLease() ? 1 : 0)
     },
 })
 

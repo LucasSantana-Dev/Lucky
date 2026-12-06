@@ -6,6 +6,7 @@ jest.mock('@lucky/shared/utils', () => ({
     warnLog: jest.fn(),
 }))
 
+import { holdsActiveLease } from './handoverState'
 import {
     ACTIVE_LEASE_KEY,
     ACTIVE_LEASE_TTL_MS,
@@ -48,7 +49,7 @@ function fakeRedis() {
     }
 }
 
-const host = process.env.HOSTNAME ?? 'local'
+const host = activeLeaseHolderId().split(':')[0]
 
 describe('activeLease', () => {
     beforeEach(() => {
@@ -140,7 +141,7 @@ describe('activeLease', () => {
         expect(redis.store.get(ACTIVE_LEASE_KEY)).toBe(activeLeaseHolderId())
     })
 
-    it('takes over when asked even if a crashed bot left its lease', async () => {
+    it('stays standby after the wait while another bot still holds the lease', async () => {
         const redis = fakeRedis()
         redis.store.set(ACTIVE_LEASE_KEY, 'other-container:1:abcd')
         resetActiveLeaseForTests(redis)
@@ -152,7 +153,27 @@ describe('activeLease', () => {
 
         requestActivation()
         await jest.advanceTimersByTimeAsync(ACTIVATION_MAX_WAIT_MS + 500)
+        expect(active).toBe(false)
+        expect(isStandby()).toBe(true)
+
+        // Once the old bot finally lets go, the standby takes it.
+        redis.store.delete(ACTIVE_LEASE_KEY)
+        await jest.advanceTimersByTimeAsync(300)
         expect(active).toBe(true)
+    })
+
+    it('takes over a lease a crashed bot left once it expires', async () => {
+        const redis = fakeRedis()
+        redis.store.set(ACTIVE_LEASE_KEY, 'other-container:1:abcd')
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+
+        requestActivation()
+        await jest.advanceTimersByTimeAsync(ACTIVE_LEASE_TTL_MS)
+        redis.store.delete(ACTIVE_LEASE_KEY) // the TTL ran out
+        await jest.advanceTimersByTimeAsync(300)
+        expect(isStandby()).toBe(false)
+        expect(holdsActiveLease()).toBe(true)
     })
 
     it('ignores an activation request on the active bot', async () => {
@@ -170,11 +191,72 @@ describe('activeLease', () => {
         expect(redis.store.get(ACTIVE_LEASE_KEY)).toBe(activeLeaseHolderId())
     })
 
-    it('is active when reading the lease fails', async () => {
+    it('stays standby when another process wins its own container lease back', async () => {
+        const redis = fakeRedis()
+        redis.store.set(ACTIVE_LEASE_KEY, `${host}:999:dead`)
+        redis.set
+            .mockResolvedValueOnce(null)
+            .mockImplementationOnce(async (key: string) => {
+                redis.store.set(key, 'other-container:1:abcd')
+                return null
+            })
+        resetActiveLeaseForTests(redis)
+
+        await expect(claimActiveLease()).resolves.toBe('standby')
+    })
+
+    it('is active when the lease write fails, without claiming the lease', async () => {
         const redis = fakeRedis()
         redis.set.mockRejectedValueOnce(new Error('down'))
         resetActiveLeaseForTests(redis)
         await expect(claimActiveLease()).resolves.toBe('active')
+        expect(holdsActiveLease()).toBe(false)
+    })
+
+    it('reports the lease as held only while it renews it', async () => {
+        const redis = fakeRedis()
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        expect(holdsActiveLease()).toBe(true)
+
+        redis.eval.mockRejectedValueOnce(new Error('down'))
+        await jest.advanceTimersByTimeAsync(5_000)
+        expect(holdsActiveLease()).toBe(false)
+
+        await jest.advanceTimersByTimeAsync(5_000)
+        expect(holdsActiveLease()).toBe(true)
+    })
+
+    it('does not take the lease back when a renewal finishes after the release', async () => {
+        const redis = fakeRedis()
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        redis.store.delete(ACTIVE_LEASE_KEY)
+        let finishRenewal: (value: number) => void = () => {}
+        redis.eval.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finishRenewal = resolve
+                }),
+        )
+
+        await jest.advanceTimersByTimeAsync(5_000)
+        await releaseActiveLease()
+        finishRenewal(0)
+        await jest.advanceTimersByTimeAsync(0)
+        expect(redis.store.has(ACTIVE_LEASE_KEY)).toBe(false)
+        expect(holdsActiveLease()).toBe(false)
+    })
+
+    it('claims the lease again on a later boot after a release', async () => {
+        const redis = fakeRedis()
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        await releaseActiveLease()
+        expect(redis.store.has(ACTIVE_LEASE_KEY)).toBe(false)
+
+        await expect(claimActiveLease()).resolves.toBe('active')
+        expect(redis.store.get(ACTIVE_LEASE_KEY)).toBe(activeLeaseHolderId())
     })
 
     it('renews its own lease and releases only its own', async () => {

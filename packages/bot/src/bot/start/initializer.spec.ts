@@ -285,9 +285,15 @@ describe('BotInitializer', () => {
             expect(musicWatchdogStartMock).not.toHaveBeenCalled()
             expect(setupWebMusicHandlerMock).not.toHaveBeenCalled()
             expect(heartbeatServiceStartMock).not.toHaveBeenCalled()
+            const { prewarmSnapshotStreams } = jest.requireMock(
+                '../../services/musicManagement/startupStreamPrewarm',
+            ) as { prewarmSnapshotStreams: jest.Mock }
+            // The saved sessions are stale until the old bot stops.
+            expect(prewarmSnapshotStreams).not.toHaveBeenCalled()
 
             activate()
             const result = await init
+            expect(prewarmSnapshotStreams).toHaveBeenCalled()
 
             expect(result.success).toBe(true)
             expect(handleEventsMock).toHaveBeenCalled()
@@ -299,6 +305,15 @@ describe('BotInitializer', () => {
     })
 
     describe('initializeBot', () => {
+        it('lets the lease go when the boot fails before the client exists', async () => {
+            createClientMock.mockRejectedValueOnce(new Error('no token'))
+
+            const result = await initializer.initializeBot()
+
+            expect(result.success).toBe(false)
+            expect(releaseActiveLeaseMock).toHaveBeenCalled()
+        })
+
         it('initializes bot successfully with default options', async () => {
             const result = await initializer.initializeBot()
 

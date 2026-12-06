@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { redisClient } from '@lucky/shared/services'
 import { infoLog, warnLog } from '@lucky/shared/utils'
-import { isStandby, setStandby } from './handoverState'
+import { isStandby, setLeaseHeld, setStandby } from './handoverState'
 
 export { isStandby }
 
@@ -12,7 +12,7 @@ export { isStandby }
  * and waits as a standby. The running bot holds this Redis lease and lets it
  * go only at the very end of its shutdown, after it saved the sessions and
  * left every voice channel. Once the deploy has stopped the old bot it asks
- * the standby to take over (SIGUSR1, see requestActivation); the standby then
+ * the standby to take over (SIGWINCH, see requestActivation); the standby then
  * takes the lease and restores the sessions, so the listeners hear a pause of
  * a voice join instead of a whole boot.
  *
@@ -27,7 +27,15 @@ export { isStandby }
  * A bot that cannot read Redis at boot, or finds the lease held by its own
  * container (a docker restart keeps the hostname), is active at once:
  * without the handover it behaves as before. A failed renewal never demotes
- * the active bot, because stopping the music on a Redis blip is worse.
+ * the active bot, because stopping the music on a Redis blip is worse. That
+ * holds even when a standby took the lease meanwhile (it does so only after
+ * VACANT_TAKEOVER_MS without a renewal): the deploy that started the standby
+ * stops this bot next, and lucky_bot_handover_supported reads 0 while the
+ * lease is not held, so no new standby is started next to it.
+ *
+ * A standby never takes over a lease someone else still holds: when the old
+ * bot is still renewing after ACTIVATION_MAX_WAIT_MS (it did not stop), it
+ * keeps waiting and the deploy, seeing no takeover, removes it.
  */
 /**
  * Per Discord application, so a second bot (staging, a dev bot) that shares
@@ -66,7 +74,9 @@ type LeaseRedis = {
 
 type LeaseState = 'unknown' | 'standby' | 'active'
 
-const host = process.env.HOSTNAME ?? 'local'
+// Docker always sets HOSTNAME. Without it no two processes may look like the
+// same container, or a second bot would delete a live lease.
+const host = process.env.HOSTNAME || `nohost-${randomUUID().slice(0, 8)}`
 const holderId = `${host}:${process.pid}:${randomUUID().slice(0, 8)}`
 
 let state: LeaseState = 'unknown'
@@ -81,6 +91,12 @@ let activePromise = new Promise<void>((resolve) => {
     resolveActive = resolve
 })
 let redisOverride: LeaseRedis | null | undefined
+let waitOverLogged = false
+/**
+ * Bumped by releaseActiveLease: a renewal or acquisition still in flight
+ * from before the release must not take the lease back afterwards.
+ */
+let generation = 0
 const activationHooks: Array<() => void> = []
 
 /**
@@ -109,7 +125,11 @@ function startRenewing(): void {
     if (renewTimer) return
     renewTimer = setInterval(() => {
         const redis = leaseRedis()
-        if (!redis) return
+        if (!redis) {
+            setLeaseHeld(false)
+            return
+        }
+        const gen = generation
         redis
             .eval(
                 RENEW_SCRIPT,
@@ -119,7 +139,11 @@ function startRenewing(): void {
                 ACTIVE_LEASE_TTL_MS,
             )
             .then(async (renewed) => {
-                if (renewed === 1) return
+                if (gen !== generation) return
+                if (renewed === 1) {
+                    setLeaseHeld(true)
+                    return
+                }
                 // Lost (expired during a Redis blip): take it back if free.
                 const taken = await redis.set(
                     ACTIVE_LEASE_KEY,
@@ -128,6 +152,19 @@ function startRenewing(): void {
                     ACTIVE_LEASE_TTL_MS,
                     'NX',
                 )
+                if (gen !== generation) {
+                    // Released meanwhile: give back what this just took.
+                    if (taken === 'OK') {
+                        await redis.eval(
+                            RELEASE_SCRIPT,
+                            1,
+                            ACTIVE_LEASE_KEY,
+                            holderId,
+                        )
+                    }
+                    return
+                }
+                setLeaseHeld(taken === 'OK')
                 if (taken !== 'OK') {
                     warnLog({
                         message:
@@ -136,14 +173,16 @@ function startRenewing(): void {
                 }
             })
             .catch((error: unknown) => {
+                if (gen === generation) setLeaseHeld(false)
                 warnLog({ message: 'Handover: lease renewal failed', error })
             })
     }, RENEW_EVERY_MS)
     renewTimer.unref?.()
 }
 
-function becomeActive(reason: string): void {
+function becomeActive(reason: string, leaseTaken: boolean): void {
     if (state === 'active') return
+    setLeaseHeld(leaseTaken)
     const wasStandby = state === 'standby'
     state = 'active'
     setStandby(false)
@@ -169,6 +208,14 @@ function becomeActive(reason: string): void {
     resolveActive?.()
 }
 
+async function giveBack(redis: LeaseRedis): Promise<void> {
+    try {
+        await redis.eval(RELEASE_SCRIPT, 1, ACTIVE_LEASE_KEY, holderId)
+    } catch {
+        // Expires within ACTIVE_LEASE_TTL_MS.
+    }
+}
+
 async function tryAcquire(redis: LeaseRedis): Promise<boolean> {
     const taken = await redis.set(
         ACTIVE_LEASE_KEY,
@@ -186,23 +233,37 @@ function pollForLease(deadline: number): void {
         const redis = leaseRedis()
         if (!redis) {
             // The deploy asked and nobody can answer for the old bot.
-            becomeActive('activation_requested_without_redis')
+            becomeActive('activation_requested_without_redis', false)
             return
         }
+        const gen = generation
         tryAcquire(redis)
-            .then((taken) => {
-                if (taken) becomeActive('lease_released')
-                else if (Date.now() >= deadline) {
+            .then(async (taken) => {
+                if (gen !== generation) {
+                    if (taken) await giveBack(redis)
+                    return
+                }
+                if (taken) {
+                    becomeActive('lease_released', true)
+                    return
+                }
+                if (Date.now() >= deadline && !waitOverLogged) {
+                    // Someone still renews it: the old bot did not stop.
+                    // Taking over would make two active bots; keep waiting.
+                    waitOverLogged = true
                     warnLog({
                         message:
-                            'Handover: the lease was still held when the wait ran out; taking over',
+                            'Handover: the lease is still held after the wait; staying standby',
                     })
-                    becomeActive('activation_wait_over')
-                } else pollForLease(deadline)
+                }
+                pollForLease(deadline)
             })
             .catch(() => {
-                if (Date.now() >= deadline) becomeActive('activation_wait_over')
-                else pollForLease(deadline)
+                if (gen !== generation) return
+                if (Date.now() >= deadline) {
+                    // Redis fails: nobody can hold the lease either.
+                    becomeActive('activation_wait_over_redis_error', false)
+                } else pollForLease(deadline)
             })
     }, STANDBY_POLL_MS)
 }
@@ -244,9 +305,13 @@ function watchVacancy(): void {
                 const now = Date.now()
                 vacantSince ??= now
                 if (now - vacantSince < VACANT_TAKEOVER_MS) return
-                if (await tryAcquire(redis)) {
-                    becomeActive('lease_vacant')
+                const gen = generation
+                const taken = await tryAcquire(redis)
+                if (gen !== generation) {
+                    if (taken) await giveBack(redis)
+                    return
                 }
+                if (taken) becomeActive('lease_vacant', true)
             })
             .catch(() => {
                 vacantSince = null
@@ -266,30 +331,31 @@ export async function claimActiveLease(): Promise<'active' | 'standby'> {
     if (state !== 'unknown') return state
     const redis = leaseRedis()
     if (!redis) {
-        becomeActive('redis_unavailable')
+        becomeActive('redis_unavailable', false)
         return 'active'
     }
     try {
         if (await tryAcquire(redis)) {
-            becomeActive('lease_free')
+            becomeActive('lease_free', true)
             return 'active'
         }
         const current = await redis.get(ACTIVE_LEASE_KEY)
         if (current === null) {
             if (await tryAcquire(redis)) {
-                becomeActive('lease_free')
+                becomeActive('lease_free', true)
                 return 'active'
             }
         } else if (holderHost(current) === host) {
             // This container restarted: the lease is our own earlier run's.
             await redis.eval(RELEASE_SCRIPT, 1, ACTIVE_LEASE_KEY, current)
-            await tryAcquire(redis)
-            becomeActive('same_container')
-            return 'active'
+            if (await tryAcquire(redis)) {
+                becomeActive('same_container', true)
+                return 'active'
+            }
         }
     } catch (error) {
         warnLog({ message: 'Handover: could not read the active lease', error })
-        becomeActive('redis_error')
+        becomeActive('redis_error', false)
         return 'active'
     }
     state = 'standby'
@@ -323,7 +389,14 @@ export async function releaseActiveLease(): Promise<void> {
     pollTimer = null
     if (vacancyTimer) clearTimeout(vacancyTimer)
     vacancyTimer = null
-    if (state !== 'active') return
+    generation += 1
+    const wasActive = state === 'active'
+    // A later initialization claims the lease again from scratch.
+    state = 'unknown'
+    activationRequested = false
+    vacantSince = null
+    setLeaseHeld(false)
+    if (!wasActive) return
     const redis = leaseRedis()
     if (!redis) return
     try {
@@ -350,8 +423,11 @@ export function resetActiveLeaseForTests(redis?: LeaseRedis | null): void {
     vacancyTimer = null
     vacantSince = null
     activationRequested = false
+    waitOverLogged = false
+    generation += 1
     state = 'unknown'
     setStandby(false)
+    setLeaseHeld(false)
     activeSince = null
     activationHooks.length = 0
     activePromise = new Promise<void>((resolve) => {

@@ -220,6 +220,11 @@ export class BotInitializer {
                 // handlers from the first event.
                 onActivation(() => {
                     if (!this.client) return
+                    // The old bot saved its sessions before it let the lease
+                    // go: warm their streams while the restore rejoins.
+                    if (options.skipPlayer !== true) {
+                        void prewarmSnapshotStreams()
+                    }
                     if (this.client.player) {
                         setupClientVoiceHandlers(this.client)
                         this.startPlayerServices()
@@ -267,6 +272,10 @@ export class BotInitializer {
                         error: shutdownError,
                     })
                 }
+            } else {
+                // Claimed before the client existed: let it go, or a later
+                // boot would wait on a lease nobody renews until it expires.
+                await releaseActiveLease()
             }
 
             return {

@@ -12,3 +12,18 @@ export function isStandby(): boolean {
 export function setStandby(value: boolean): void {
     standby = value
 }
+
+/**
+ * Whether this active bot holds the Redis lease, so a standby can wait on it.
+ * False without Redis: a standby would then take over on its own, so the
+ * deploy must not start one (lucky_bot_handover_supported reads this).
+ */
+let leaseHeld = false
+
+export function holdsActiveLease(): boolean {
+    return leaseHeld
+}
+
+export function setLeaseHeld(value: boolean): void {
+    leaseHeld = value
+}
