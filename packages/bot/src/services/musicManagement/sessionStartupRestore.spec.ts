@@ -137,9 +137,12 @@ function clientWith(
     } as unknown as CustomClient
 }
 
+import { trackExtractorRegistration } from '../../handlers/player/extractorReadiness'
+
 describe('restoreSessionsOnStartup', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        recoveryController.current = new AbortController()
         listGuildIdsMock.mockResolvedValue([])
         getSnapshotMock.mockResolvedValue(null)
         restoreSnapshotMock.mockResolvedValue({
@@ -175,6 +178,80 @@ describe('restoreSessionsOnStartup', () => {
 
         await restoreSessionsOnStartup(clientWith('g1'))
         expect(restoreSnapshotMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('skips a guild a user stopped while the sweep waited for the extractors', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 60_000,
+            voiceChannelId: 'vc-1',
+        })
+        const client = clientWith('g1')
+        let finishRegistration: () => void = () => undefined
+        trackExtractorRegistration(
+            client.player,
+            new Promise<void>((resolve) => {
+                finishRegistration = resolve
+            }),
+        )
+
+        const sweep = restoreSessionsOnStartup(client)
+        await flushPromises()
+        expect(getSnapshotMock).not.toHaveBeenCalled()
+        // The /stop lands while the sweep is still waiting.
+        isIntentionalStopMock.mockImplementation((id) => id === 'g1')
+        try {
+            finishRegistration()
+            await sweep
+        } finally {
+            isIntentionalStopMock.mockImplementation(() => false)
+        }
+
+        expect(client.player.nodes.create).not.toHaveBeenCalled()
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
+    it('does not connect when a /stop lands while the autoplay preference is read', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 60_000,
+            voiceChannelId: 'vc-1',
+        })
+        const connect = jest.fn(async () => undefined)
+        const client = clientWith('g1')
+        ;(client.player.nodes.create as jest.Mock).mockReturnValueOnce({
+            connection: null,
+            connect,
+        })
+        applyAutoplayPreferenceMock.mockImplementationOnce(async () => {
+            recoveryController.current.abort()
+        })
+
+        await restoreSessionsOnStartup(client)
+
+        expect(connect).not.toHaveBeenCalled()
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
+    it('does not restore when a /stop lands during the rejoin', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 60_000,
+            voiceChannelId: 'vc-1',
+        })
+        recoveryController.current = new AbortController()
+        const client = clientWith('g1')
+        ;(client.player.nodes.create as jest.Mock).mockReturnValueOnce({
+            connection: null,
+            connect: jest.fn(async () => {
+                recoveryController.current.abort()
+            }),
+        })
+
+        await restoreSessionsOnStartup(client)
+
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+        expect(releaseRecoveryMock).toHaveBeenCalled()
     })
 
     // A restored queue with no text channel played on without a panel while

@@ -20,9 +20,13 @@ import type { SnapshotTrack } from '../musicRecommendation/sessionSnapshots'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import type { Guild, VoiceBasedChannel } from 'discord.js'
 import type { GuildQueue } from 'discord-player'
+import { whenExtractorsReady } from '../../handlers/player/extractorReadiness'
 import { applyStoredAutoplayPreference } from '../../functions/music/commands/play/handlers/autoplayPreference'
 
 const STARTUP_MAX_AGE_MS = 30 * 60 * 1_000
+// Long enough for a normal registration (about 4 s at boot), short enough
+// that a stuck one cannot hold every listener in silence.
+const STARTUP_EXTRACTOR_WAIT_MS = 8_000
 
 /**
  * Restores guild session snapshots (now stored in Postgres) on startup by
@@ -43,6 +47,23 @@ export async function restoreSessionsOnStartup(
     infoLog({
         message: `Startup session sweep: found ${guildIds.length} snapshot(s)`,
     })
+
+    // The sweep starts at ready, while the extractors may still be
+    // registering in the background: wait for them, bounded, so the first
+    // track resolves through the full extractor set.
+    if (client.player) {
+        const ready = await whenExtractorsReady(
+            client.player,
+            STARTUP_EXTRACTOR_WAIT_MS,
+        )
+        if (!ready) {
+            warnLog({
+                message:
+                    'Startup session sweep: extractors still registering, restoring anyway',
+                data: { waitedMs: STARTUP_EXTRACTOR_WAIT_MS },
+            })
+        }
+    }
 
     for (const guildId of guildIds) {
         // The "new version rolling out" note the old bot posted: edited into
@@ -144,28 +165,59 @@ export async function restoreSessionsOnStartup(
                     panelChannel.id,
                 )
             }
-            const queue = client.player.nodes.create(guild, {
-                metadata: { channel: panelChannel ?? null, requestedBy: null },
-                ...leaveOptionsForStayConnected(stayConnected),
-            })
-            liveQueue = queue
-            // Same as /play: without it the queue runs with repeat mode OFF
-            // and stops after the restored track (#3061).
-            await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, guilds restore one at a time and the mode must be set before the restore
-
-            if (!queue.connection) {
-                await queue.connect(channel)
+            // A /stop that landed while the sweep waited (for the
+            // extractors, or behind an earlier guild) has no recovery
+            // controller to abort yet: honour it here, before the rejoin.
+            if (musicWatchdogService.isIntentionalStop(guildId)) {
+                lossDetail = null
+                infoLog({
+                    message:
+                        'Startup session sweep: stopped by a user before the restore, skipping',
+                    data: { guildId },
+                })
+                continue
             }
-
-            // Registered with the watchdog so a /stop during startup aborts
-            // this restore too, including while it waits behind the
-            // connection handler's restore for the same guild (#3026).
+            // Registered with the watchdog before the rejoin, so a /stop from
+            // here on aborts this restore too: during the connect, and while
+            // it waits behind the connection handler's restore for the same
+            // guild (#3026).
             const { controller, release } =
                 musicWatchdogService.registerRecoveryController(guildId)
             let result: Awaited<
                 ReturnType<typeof musicSessionSnapshotService.restoreSnapshot>
             >
+            let queue: GuildQueue
             try {
+                queue = client.player.nodes.create(guild, {
+                    metadata: {
+                        channel: panelChannel ?? null,
+                        requestedBy: null,
+                    },
+                    ...leaveOptionsForStayConnected(stayConnected),
+                })
+                liveQueue = queue
+                // Same as /play: without it the queue runs with repeat mode
+                // OFF and stops after the restored track (#3061).
+                await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, guilds restore one at a time and the mode must be set before the restore
+
+                // Checked on both sides of the connect: a /stop during the
+                // preference read must not reconnect the queue it deleted.
+                const stoppedDuringRejoin = (): boolean => {
+                    if (!controller.signal.aborted) return false
+                    lossDetail = null
+                    infoLog({
+                        message:
+                            'Startup session sweep: stopped by a user during the rejoin, skipping',
+                        data: { guildId },
+                    })
+                    return true
+                }
+                if (stoppedDuringRejoin()) continue
+                if (!queue.connection) {
+                    await queue.connect(channel)
+                }
+                if (stoppedDuringRejoin()) continue
+
                 result = await musicSessionSnapshotService.restoreSnapshot(
                     queue,
                     undefined,

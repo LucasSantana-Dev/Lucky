@@ -89,6 +89,18 @@ export async function startClient({
 
     const readyPromise = new Promise<void>((resolve) => {
         client.once('clientReady', async () => {
+            // Restore music sessions first, in the background. On a deploy
+            // the listeners hear nothing until this runs, and the command
+            // registration, Twitch and RSS below took about 3.7 s in front
+            // of it (2.101.0). The restore has its own error handling, waits
+            // for the extractors itself and does per-guild work sequentially.
+            restoreSessionsOnStartup(client).catch((error) => {
+                errorLog({
+                    message: 'Failed to restore music sessions on startup',
+                    error,
+                })
+            })
+
             try {
                 if (client.user) {
                     infoLog({
@@ -179,17 +191,6 @@ export async function startClient({
                     error,
                 })
             }
-
-            // Restore music sessions in the background without blocking
-            // scheduler startup. The restore has its own error handling
-            // and does per-guild work sequentially; failure isolation is
-            // preserved, but the delay should not suppress schedulers.
-            restoreSessionsOnStartup(client).catch((error) => {
-                errorLog({
-                    message: 'Failed to restore music sessions on startup',
-                    error,
-                })
-            })
 
             // Run the digest scheduler startup independently so an upstream
             // failure (command registration, twitch service) cannot suppress
