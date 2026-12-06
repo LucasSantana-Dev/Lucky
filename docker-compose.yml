@@ -174,7 +174,7 @@ services:
         volumes:
             - ./downloads:/app/downloads
             # Named volume, not a bind mount: it lives under /var/lib/docker, which
-            # is LUKS-encrypted on prod (docs/runbooks/encryption-at-rest.md).
+            # is LUKS-encrypted on prod (docs/operations/runbooks/encryption-at-rest.md).
             - bot_logs:/app/logs
             # Directory mount (not single-file): a single-file bind-mount to a
             # host path that doesn't exist yet gets autocreated as a directory
@@ -743,7 +743,7 @@ volumes:
 networks:
     lucky-network:
         # Explicit name (not the Compose project-prefixed default): the
-        # observability/README.md and docs/observability.md forwarder
+        # observability/README.md and docs/operations/observability.md forwarder
         # recipes attach with `docker run --network lucky-network ...`,
         # which needs this exact network name to exist.
         name: lucky-network

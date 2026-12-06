@@ -50,7 +50,7 @@ This document summarizes the project’s NPM dependencies: what is used where, w
 - **UI**: Radix UI, Tailwind 4, `tailwind-merge`, `clsx`, `class-variance-authority` – shadcn-style stack; no deprecation concerns.
 - **Forms**: `react-hook-form`, `@hookform/resolvers`, Zod – standard.
 - **Data**: `axios`, `zustand`, `react-router-dom` – maintained.
-- **Zod 4**: Deferred (see DEPENDENCY_UPDATES.md); other frontend majors (Tailwind 4, React 19, Vite 7) are current.
+- **Zod 4**: Deferred; other frontend majors (Tailwind 4, React 19, Vite 7) are current.
 
 ## Reliability and deprecation
 

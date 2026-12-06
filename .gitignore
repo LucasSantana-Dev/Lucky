@@ -15,7 +15,7 @@ packages/*/pnpm-lock.yaml
 # AI / IDE tooling (local-only)
 .claude/*
 # dep-sweep policy (sensitive/always_hold lists) is repo-level config — committed.
-# release cadence docs live in docs/RELEASE_CADENCE.md. All other .claude/ state is local.
+# release cadence docs live in docs/operations/release-cadence.md. All other .claude/ state is local.
 !.claude/dep-sweep-config.json
 # Shared settings for cloud sessions: no AI attribution on commits or PRs.
 !.claude/settings.json

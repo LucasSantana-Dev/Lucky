@@ -145,4 +145,4 @@ Compose gives the bot `stop_grace_period: 30s`.
 
 Add a slash command under `functions/<category>/commands/`; the loader reads
 the directory at boot (`utils/command/getCommandsFromDirectory.ts`). See also
-the [command loading](../ARCHITECTURE.md#command-loading-bot) section.
+the [command loading](overview.md#command-loading-bot) section.

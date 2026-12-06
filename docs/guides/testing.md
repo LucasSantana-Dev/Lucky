@@ -14,7 +14,7 @@ This document describes the testing strategy and how to run tests locally.
 Backend, bot and shared use Jest; frontend has Vitest unit tests and Playwright for E2E. Bot specs live next to the code (`packages/bot/src/**/*.spec.ts`), shared specs under `packages/shared/src`.
 
 Before writing or changing a test, read "A test that cannot fail is not a test"
-in [CONTRIBUTING.md](../CONTRIBUTING.md#a-test-that-cannot-fail-is-not-a-test).
+in [CONTRIBUTING.md](../../CONTRIBUTING.md#a-test-that-cannot-fail-is-not-a-test).
 CI enforces the mechanical part with `npm run verify:test-assertions`.
 
 ## Backend (Jest)
@@ -98,5 +98,5 @@ Tests should focus on behavior and contracts, not implementation details.
 - **Quality Gates**: lint → type-check → build → backend `test:ci` → frontend `test` → backend `test:coverage` → npm audit (high) → upload backend coverage to Codecov.
 - **E2E**: Runs after Quality Gates; installs Playwright Chromium and runs `npm run test:e2e`.
 
-See [CI_CD.md](CI_CD.md) for the full pipeline and pre-commit hooks.
+See [ci-cd.md](../operations/ci-cd.md) for the full pipeline and pre-commit hooks.
 

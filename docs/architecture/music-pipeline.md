@@ -188,5 +188,5 @@ flowchart TD
   recaps, taste and the deploy swap plan.
 - `activation_events` via `shared/services/activationEvents.ts`; kinds in
   `shared/constants/invite.ts`.
-- Related docs: [music-youtube-fallback.md](../music-youtube-fallback.md),
-  [LASTFM_SETUP.md](../LASTFM_SETUP.md).
+- Related docs: [YouTube extraction decisions](../../decisions/README.md),
+  [lastfm.md](../guides/lastfm.md).

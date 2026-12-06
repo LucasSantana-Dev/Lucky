@@ -128,7 +128,7 @@ channel). The wait is capped at 4 hours from the first deferral
 (`BOT_DRAIN_TIMEOUT_SECONDS`), after which the bot is recreated anyway.
 While it waits, the bot holds each session at its next song start (SIGUSR2),
 so the swap usually lands between songs. Diagrams and the full flow:
-[architecture/deploy-handover.md](architecture/deploy-handover.md).
+[architecture/deploy-handover.md](../architecture/deploy-handover.md).
 
 The bot is recreated right away, without waiting, when nobody is listening,
 when the Prisma schema changed since the running bot's commit, when the
@@ -332,4 +332,4 @@ cd packages/frontend && npx playwright install --with-deps chromium && cd ../..
 npm run test:e2e
 ```
 
-See [TESTING.md](TESTING.md) for detailed test commands and structure.
+See [testing.md](../guides/testing.md) for detailed test commands and structure.

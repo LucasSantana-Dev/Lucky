@@ -1,6 +1,6 @@
 # Cloudflare Tunnel config for Lucky web app (locally-managed tunnel).
 # Copy to config.yml and set tunnel ID + path to credentials.
-# See docs/CLOUDFLARE_TUNNEL_SETUP.md for setup.
+# See docs/guides/cloudflare-tunnel.md for setup.
 #
 # Create tunnel: cloudflared tunnel create lucky-webapp
 # Route DNS:     cloudflared tunnel route dns lucky-webapp app.yourdomain.com

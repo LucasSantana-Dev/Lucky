@@ -89,6 +89,60 @@ class reappears on that release or a later one.
 Do not resolve `forbidden` or `botcheck` classes in response to a temporary
 quiet period; they re-appear whenever YouTube access-denial resumes.
 
+## Release markers and heartbeat
+
+From the observability remediation plan ([`decisions/2026-05-30-observability-remediation-strategy.md`](../../decisions/2026-05-30-observability-remediation-strategy.md)). Metric alerts live in [`observability/`](../../observability/README.md). Both pieces below are no-op until their secrets or URLs are set.
+
+### Deploy-success detection (Sentry releases + frontend source maps)
+
+**Wired in this repo:** `deploy.yml` creates + finalizes a Sentry release keyed on the
+deployed commit SHA (the same value the app already tags via `SENTRY_RELEASE`/`COMMIT_SHA`);
+`packages/frontend/vite.config.ts` uploads source maps via `@sentry/vite-plugin`.
+
+**Manual steps (one-time):**
+
+1. Create a Sentry **internal integration / auth token** with `project:releases` +
+   `org:read` scope (org `lucas-santana-gm`, project `lucky`).
+2. Add it as a secret named `SENTRY_AUTH_TOKEN`:
+    - **GitHub Actions** → repo Settings ▸ Secrets and variables ▸ Actions (drives the
+      `deploy.yml` release markers).
+    - **Vercel** → project env, Production scope (drives frontend source-map upload at
+      `vite build`).
+3. (Optional) Override org/project via repo **variables** `SENTRY_ORG` / `SENTRY_PROJECT`;
+   defaults are `lucas-santana-gm` / `lucky`.
+
+Until the token exists, the `Sentry release: create/finalize` steps are skipped
+(`if: env.SENTRY_AUTH_TOKEN != ''`) and the Vite plugin is not added: builds are
+byte-identical to today.
+
+**What it buys:** Sentry attributes errors to a release and can flag "release deployed
+but events stopped": the class of failure that hid the v2.15.x silent-deploy incident.
+
+### Liveness heartbeat
+
+**Wired in this repo:** bot and backend call `startHeartbeat()` (shared module
+`packages/shared/src/utils/monitoring/heartbeat.ts`). Each posts to the configured
+monitor on startup and every `HEARTBEAT_INTERVAL_MS` (default 60s), with the running
+version in the ping body. No-op when no URL is set. The bot passes an `isReady`
+gate so a disconnected gateway goes silent instead of pinging (issue #2390).
+
+**Runtime env vars** (set in the deployed `.env`: `.env.example` is intentionally not
+edited here as it is treated as secret-bearing):
+
+| Var                           | Purpose                                                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `HEARTBEAT_PING_URL`          | On-box Healthchecks ping URL. Catches "service died, box alive".                                                            |
+| `HEARTBEAT_PING_URL_EXTERNAL` | **Off-box** monitor (healthchecks.io free / UptimeRobot). Catches a full homelab reboot that also kills the on-box monitor. |
+| `HEARTBEAT_INTERVAL_MS`       | Ping interval (default `60000`). Keep below the monitor's period+grace.                                                     |
+
+**Manual steps:**
+
+1. Create two checks (one per service, or one shared) on the **on-box** Healthchecks
+   instance; set period ≈ 60s and grace ≈ 30-60s; route the check's alert to Discord.
+2. Create one **off-box** check (healthchecks.io free tier or UptimeRobot) and set its
+   URL as `HEARTBEAT_PING_URL_EXTERNAL`.
+3. Add the URLs to the bot/backend runtime env.
+
 ---
 
 Dashboard: https://sentry.io/organizations/your-org/projects/

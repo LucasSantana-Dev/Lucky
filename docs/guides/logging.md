@@ -131,4 +131,4 @@ then parses the remainder with `| json`:
 
 ## Related decision
 
-See ADR [2026-06-01 — logging-observability-hardening](../decisions/2026-06-01-logging-observability-hardening.md) for the full logging strategy, including silent-catch enforcement (ESLint rule) and request-id threading. See also [2026-06-16 — info-log-aggregation-loki](../decisions/2026-06-16-info-log-aggregation-loki.md) and #2386 for the single-line json output format.
+See ADR [2026-06-01 — logging-observability-hardening](../../decisions/2026-06-01-logging-observability-hardening.md) for the full logging strategy, including silent-catch enforcement (ESLint rule) and request-id threading. See also [2026-06-16 — info-log-aggregation-loki](../../decisions/2026-06-16-info-log-aggregation-loki.md) and #2386 for the single-line json output format.

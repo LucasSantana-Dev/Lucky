@@ -1,8 +1,8 @@
 # Lucky Architecture
 
-**Flows with diagrams:** [docs/architecture/](architecture/README.md) (bot runtime, music pipeline, web panel, infra and delivery, deploy without a pause).
+**Flows with diagrams:** [docs/architecture/](README.md) (bot runtime, music pipeline, web panel, infra and delivery, deploy without a pause).
 
-**Quick reference:** [Package structure](#package-structure) · [Where to add code](#package-layouts) · [Command loading (bot)](#command-loading-bot) · [Data layer](#data-layer-prisma-redis) · [Building](#building) · [Dependencies](DEPENDENCIES.md)
+**Quick reference:** [Package structure](#package-structure) · [Where to add code](#package-layouts) · [Command loading (bot)](#command-loading-bot) · [Data layer](#data-layer-prisma-redis) · [Building](#building) · [Dependencies](../guides/dependencies.md)
 
 ## Overview
 
@@ -86,7 +86,7 @@ curl -sD - -o /dev/null https://lucky.lucassantana.tech/ | grep -i content-secur
 | **frontend** | React app served by Nginx (port 80 inside container) |
 | **nginx**    | Reverse proxy (port 80; host 8080)                   |
 
-Only **nginx** is exposed on the host (port 8080). Build targets: `production-bot`, `production-backend`, `development` (bot). Logging: json-file with max-size 10m, max-file 3. See [DOCKER.md](DOCKER.md).
+Only **nginx** is exposed on the host (port 8080). Build targets: `production-bot`, `production-backend`, `development` (bot). Logging: json-file with max-size 10m, max-file 3. See [docker.md](../guides/docker.md).
 
 ## Development
 
@@ -104,7 +104,7 @@ Each package can be developed independently:
 - **prisma/** – Schema and migrations (single source of truth; shared via `@lucky/shared`).
 - **docs/** – Setup guides, architecture, and feature docs.
 - **scripts/** – Shell scripts (discord-bot.sh, setup-database.sh, etc.).
-- **cloudflared/** – Tunnel config example (see [CLOUDFLARE_TUNNEL_SETUP.md](CLOUDFLARE_TUNNEL_SETUP.md)).
+- **cloudflared/** – Tunnel config example (see [cloudflare-tunnel.md](../guides/cloudflare-tunnel.md)).
 - **nginx/** – Nginx config for production proxy.
 - No root `src/`; entry points are in each package.
 
@@ -171,7 +171,7 @@ If you're touching either boundary and unsure which side something belongs on, a
 
 ## Monitoring (Sentry)
 
-Set `SENTRY_DSN` to enable error tracking and performance monitoring. Sentry is disabled when `NODE_ENV=development`. See [sentry-monitoring.md](sentry-monitoring.md) for env vars and dashboard.
+Set `SENTRY_DSN` to enable error tracking and performance monitoring. Sentry is disabled when `NODE_ENV=development`. See [sentry-monitoring.md](../operations/sentry.md) for env vars and dashboard.
 
 ## Troubleshooting
 
@@ -179,7 +179,7 @@ Set `SENTRY_DSN` to enable error tracking and performance monitoring. Sentry is 
 
 ## Dependencies
 
-See [DEPENDENCIES.md](DEPENDENCIES.md) for the full dependency overview: what each package uses, what is reliable and non-deprecated, and how to upgrade without over-engineering.
+See [dependencies.md](../guides/dependencies.md) for the full dependency overview: what each package uses, what is reliable and non-deprecated, and how to upgrade without over-engineering.
 
 ## Building
 
