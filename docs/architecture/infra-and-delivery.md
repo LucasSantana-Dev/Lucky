@@ -80,7 +80,7 @@ sequenceDiagram
     WH->>DS: deploy-wrapper.sh detaches deploy.sh
     DS->>DS: lock, resolve image tag, checkout, pull
     DS->>DS: postgres and redis up, prisma migrate deploy, status and relation guards
-    DS->>DS: bot drain decision, roll out, tunnel restart, health checks
+    DS->>DS: bot drain decision, roll out (bot through a standby handover), tunnel restart, health checks
     alt healthy
         DS->>DS: write .deploy-last-good-sha, launch drain watcher if deferred
     else unhealthy
@@ -101,7 +101,8 @@ Details:
   `force_bot_restart` and `allow_deploy_unverified_oauth`.
 - `deploy-frontend-cf.yml` publishes the frontend to Cloudflare Pages after a
   deploy.
-- Bot recreate rules and the restart between songs:
+- How the bot is swapped (standby handover over a Redis lease, the swap
+  priority rule, the SIGUSR2 fallback):
   [deploy-handover.md](deploy-handover.md). Full deploy reference:
   [ci-cd.md](../operations/ci-cd.md). Release batching: [release-cadence.md](../operations/release-cadence.md).
 
@@ -132,19 +133,19 @@ recreates the bot. Guide: [database-migrations.md](../guides/database-migrations
 
 ### Redis
 
-| Key or channel                                                   | Writer                            | Reader           |
-| ---------------------------------------------------------------- | --------------------------------- | ---------------- |
-| `music:command` (pub/sub)                                        | backend                           | bot              |
-| `music:result`, `music:state` (pub/sub), `music:state:<guildId>` | bot                               | backend          |
-| `twitch:refresh` (pub/sub)                                       | backend                           | bot              |
-| `bot:stats:totalMembers`                                         | bot                               | backend `/stats` |
-| `bot:ops:liveSessions`                                           | bot (every 60 s)                  | backend admin    |
-| `spotify:blockedUntil`, `spotify:resp:v1:<digest>`               | Spotify gate (both)               | both             |
-| `lucky:spotify_src:*`, `lucky:spotify_isrc:*`                    | bot                               | bot              |
-| `server_playlist_offer:<guild>`                                  | bot                               | bot              |
-| `job:<id>:progress`, BullMQ `batch-jobs`                         | bot                               | bot, backend     |
-| `webapp:session:*`                                               | backend                           | backend          |
-| `lucky:bot:active:<CLIENT_ID>`                                   | **PLANNED** standby lease (#3579) | bot              |
+| Key or channel                                                   | Writer                        | Reader           |
+| ---------------------------------------------------------------- | ----------------------------- | ---------------- |
+| `music:command` (pub/sub)                                        | backend                       | bot              |
+| `music:result`, `music:state` (pub/sub), `music:state:<guildId>` | bot                           | backend          |
+| `twitch:refresh` (pub/sub)                                       | backend                       | bot              |
+| `bot:stats:totalMembers`                                         | bot                           | backend `/stats` |
+| `bot:ops:liveSessions`                                           | bot (every 60 s)              | backend admin    |
+| `spotify:blockedUntil`, `spotify:resp:v1:<digest>`               | Spotify gate (both)           | both             |
+| `lucky:spotify_src:*`, `lucky:spotify_isrc:*`                    | bot                           | bot              |
+| `server_playlist_offer:<guild>`                                  | bot                           | bot              |
+| `job:<id>:progress`, BullMQ `batch-jobs`                         | bot                           | bot, backend     |
+| `webapp:session:*`                                               | backend                       | backend          |
+| `lucky:bot:active:<CLIENT_ID>`                                   | deploy handover lease (#3579) | bot              |
 
 Key definitions: `packages/shared/src/services/music/types.ts`,
 `packages/shared/src/constants/`, `packages/shared/src/utils/spotify/`.
@@ -161,7 +162,8 @@ Key definitions: `packages/shared/src/services/music/types.ts`,
 | Uptime          | `packages/shared/src/utils/monitoring/heartbeat.ts`                         | healthchecks.io; the bot pings only while ready.                                                                            |
 
 Bot metrics used by the deploy: `lucky_bot_active_listener_sessions`,
-`lucky_bot_restart_drain_supported`, `lucky_bot_swap_blocking_sessions`,
+`lucky_bot_restart_drain_supported`, `lucky_bot_handover_supported`,
+`lucky_bot_standby`, `lucky_bot_swap_blocking_sessions`,
 `lucky_bot_swap_protected_mid_track_sessions`.
 
 More: [observability.md](../operations/observability.md),

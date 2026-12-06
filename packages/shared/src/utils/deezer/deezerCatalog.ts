@@ -22,7 +22,10 @@ export interface DeezerCatalogTrack {
     artist: string
     album: string | null
     durationMs: number | null
+    /** 250 px album cover, for lists. */
     imageUrl: string | null
+    /** 500 px album cover, for a now-playing card. */
+    coverUrl: string | null
 }
 
 function isDisabled(): boolean {
@@ -100,7 +103,11 @@ export async function searchDeezerCatalogTracks(
             title?: string
             duration?: number
             artist?: { name?: string }
-            album?: { title?: string; cover_medium?: string }
+            album?: {
+                title?: string
+                cover_medium?: string
+                cover_big?: string
+            }
         }[]
     }>(`/search/track?q=${encodeURIComponent(q)}&limit=${wanted}`, signal)
     if (!body) return []
@@ -117,6 +124,10 @@ export async function searchDeezerCatalogTracks(
                                   ? t.duration * 1000
                                   : null,
                           imageUrl: t.album?.cover_medium || null,
+                          coverUrl:
+                              t.album?.cover_big ||
+                              t.album?.cover_medium ||
+                              null,
                       },
                   ]
                 : [],
