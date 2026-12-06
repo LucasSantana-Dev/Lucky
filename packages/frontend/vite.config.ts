@@ -60,10 +60,9 @@ const manualChunkGroups: Array<{ name: string; packages: string[] }> = [
       'sonner',
     ],
   },
-  {
-    name: 'vendor-forms',
-    packages: ['react-hook-form', '@hookform/resolvers', 'zod'],
-  },
+  // react-hook-form + zod are left out on purpose: only lazy settings pages
+  // use them, and a manual group here made every page (landing included)
+  // preload them through the entry chunk.
 ]
 
 export default defineConfig({
