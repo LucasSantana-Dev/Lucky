@@ -837,5 +837,21 @@
         "thanksArtist": "Recebi, valeu! E bom gosto: {{artist}} dominou a fila de vocês.",
         "optedOut": "Pronto, não mando mais nada.",
         "replyReceived": "Recebi, o Luk vai ler."
+    },
+    "removalSurvey": {
+        "body": "Oi! Aqui é o Lucky. Vi que saí do **{{server}}** e queria entender o que faltou.\n\nSe foi você ou alguém da sua equipe, escolhe o motivo no menu abaixo. É um clique e cada resposta vira melhoria no bot.\n\n-# Essa é a única mensagem que vou te mandar sobre isso.",
+        "placeholder": "Escolha o motivo (1 clique)",
+        "reasonAudio": "O som travava ou falhava",
+        "reasonMissing": "Faltou um recurso ou comando",
+        "reasonOtherBot": "Vamos usar outro bot",
+        "reasonTooManyMessages": "Mandava mensagens demais",
+        "reasonTesting": "Só estava testando",
+        "reasonNotMe": "Não fui eu, não sei",
+        "reasonOther": "Outro (escrever)",
+        "modalTitle": "Por que eu saí?",
+        "commentLabel": "Conta pra mim o motivo",
+        "answered": "✅ Anotado: **{{reason}}**. Obrigado por contar. Se quiser me dar outra chance, é só me adicionar de novo: {{url}}",
+        "thanks": "Anotado. Obrigado por contar!",
+        "alreadyAnswered": "Você já respondeu, valeu!"
     }
 }

@@ -187,7 +187,7 @@ model ActivationEvent {
   guildDiscordId String
   /// Free-form String on purpose (no enum, avoids enum migrations). Values are
   /// restricted by the CHECK constraint activation_events_kind_check in
-  /// migration 20261206140000_dormant_dm; keep it in sync with
+  /// migration 20261206170000_removal_survey; keep it in sync with
   /// ACTIVATION_EVENT_KINDS (packages/shared/src/constants/invite.ts).
   kind           String
   reason         String?
@@ -211,6 +211,30 @@ model DormantDm {
 
   @@index([guildId, sentAt])
   @@map("dormant_dms")
+}
+
+/// One DM to a guild's owner when the guild removes the bot, asking why
+/// (removalSurvey.ts). One per person per guild, claimed before the send.
+model RemovalSurvey {
+  id         String    @id @default(cuid())
+  userId     String
+  guildId    String
+  guildName  String
+  /// Bot language of the guild (en, pt-BR, es): the DM and its replies use it.
+  language   String    @default("en")
+  /// claimed, sent, undeliverable (50007: DMs closed or no shared server)
+  /// or failed. None is retried.
+  status     String
+  /// One of REMOVAL_REASONS in removalSurvey.ts, null until answered.
+  reason     String?
+  /// Free text, only for the "other" reason.
+  comment    String?
+  sentAt     DateTime  @default(now())
+  answeredAt DateTime?
+
+  @@unique([userId, guildId])
+  @@index([userId, sentAt])
+  @@map("removal_surveys")
 }
 
 model GuildFeatureToggle {

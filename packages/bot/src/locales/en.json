@@ -838,5 +838,21 @@
         "thanksArtist": "Got it, thanks! And good taste: {{artist}} ruled your queue.",
         "optedOut": "Done, I won't send anything else.",
         "replyReceived": "Got it, Luk will read it."
+    },
+    "removalSurvey": {
+        "body": "Hey! Lucky here. I saw that I left **{{server}}** and I'd like to understand what was missing.\n\nIf it was you or someone on your team, pick the reason in the menu below. It's one click, and every answer turns into an improvement to the bot.\n\n-# This is the only message I'll send you about it.",
+        "placeholder": "Pick the reason (1 click)",
+        "reasonAudio": "The sound stuttered or failed",
+        "reasonMissing": "A feature or command was missing",
+        "reasonOtherBot": "We're using another bot",
+        "reasonTooManyMessages": "It sent too many messages",
+        "reasonTesting": "I was just testing it",
+        "reasonNotMe": "It wasn't me, I don't know",
+        "reasonOther": "Other (write it)",
+        "modalTitle": "Why did I leave?",
+        "commentLabel": "Tell me the reason",
+        "answered": "✅ Noted: **{{reason}}**. Thanks for telling me. If you want to give me another try, just add me again: {{url}}",
+        "thanks": "Noted. Thanks for telling me!",
+        "alreadyAnswered": "You already answered, thanks!"
     }
 }

@@ -227,6 +227,18 @@ jest.mock('../services/guildLeaveContext', () => ({
     recordGuildLeaveContext: (...args: unknown[]) =>
         recordGuildLeaveContextMock(...args),
 }))
+const sendRemovalSurveyMock = jest.fn((..._args: unknown[]) =>
+    Promise.resolve('sent'),
+)
+const handleRemovalSurveySelectMock = jest.fn((..._args: unknown[]) =>
+    Promise.resolve(undefined),
+)
+jest.mock('../services/removalSurvey/removalSurvey', () => ({
+    REMOVAL_SURVEY_SELECT_PREFIX: 'removal_survey:',
+    sendRemovalSurvey: (...args: unknown[]) => sendRemovalSurveyMock(...args),
+    handleRemovalSurveySelect: (...args: unknown[]) =>
+        handleRemovalSurveySelectMock(...args),
+}))
 jest.mock('../services/guildMembershipService', () => ({
     recordGuildJoin: async (...args: Parameters<typeof recordGuildJoinMock>) =>
         recordGuildJoinMock(...args),
@@ -1258,6 +1270,16 @@ describe('eventHandler', () => {
             })
         })
 
+        it('routes the removal survey menu from a DM', async () => {
+            await dispatch({
+                isStringSelectMenu: () => true,
+                customId: 'removal_survey:1577335998763769898',
+                message: { id: 'dm-message' },
+            })
+            expect(handleRemovalSurveySelectMock).toHaveBeenCalledTimes(1)
+            expect(handleHelpCategorySelectMock).not.toHaveBeenCalled()
+        })
+
         it('still handles the original error when the recorder also throws', async () => {
             handleMusicButtonInteractionMock.mockRejectedValue(
                 new Error('boom'),
@@ -1316,6 +1338,22 @@ describe('eventHandler', () => {
 
                 expect(cleanupGuildStateMock).toHaveBeenCalledWith(
                     'guild-delete-123',
+                )
+            })
+
+            it('asks the owner why on a real leave, not on an outage', async () => {
+                const { client, onMock } = createMockClient()
+                handleEvents(asClient(client))
+                const handler = getGuildDeleteHandler(onMock)
+
+                await handler?.({ id: 'guild-left', available: false })
+                expect(sendRemovalSurveyMock).not.toHaveBeenCalled()
+
+                const left = { id: 'guild-left', ownerId: 'owner-1' }
+                await handler?.(left)
+                expect(sendRemovalSurveyMock).toHaveBeenCalledWith(
+                    expect.anything(),
+                    left,
                 )
             })
 
