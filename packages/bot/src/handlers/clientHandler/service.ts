@@ -1,4 +1,11 @@
-import { Client, GatewayIntentBits, REST, Routes, Collection } from 'discord.js'
+import {
+    Client,
+    GatewayIntentBits,
+    Partials,
+    REST,
+    Routes,
+    Collection,
+} from 'discord.js'
 import type { Player } from 'discord-player'
 import { errorLog, infoLog, debugLog } from '@lucky/shared/utils'
 import type { CustomClient } from '../../types'
@@ -17,6 +24,7 @@ import { localizeCommandPayload } from '../../config/commandLocalizations'
 import { modDigestSchedulerService } from '../../utils/moderation/modDigestScheduler'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
+import { dormantDmScheduler } from '../../services/dormantDm/dormantDm'
 import { firstPlayReminderScheduler } from '../../services/onboarding/firstPlayReminder'
 import { playProbeScheduler } from '../../services/playProbe/playProbe'
 import { reminderScheduler } from '../../utils/general/reminderScheduler'
@@ -61,7 +69,12 @@ export async function createClient(): Promise<CustomClient> {
                 GatewayIntentBits.GuildMessages,
                 GatewayIntentBits.GuildVoiceStates,
                 GatewayIntentBits.GuildMessageReactions,
+                // Replies typed into the one-time quiet-guild DM reach the
+                // feedback channel (dormantDm.ts). Not privileged; DM
+                // channels arrive uncached, hence the Channel partial.
+                GatewayIntentBits.DirectMessages,
             ],
+            partials: [Partials.Channel],
         }) as CustomClient
 
         client.commands = new Collection<string, Command>()
@@ -219,6 +232,15 @@ export async function startClient({
             } catch (error) {
                 errorLog({
                     message: 'Failed to start recap scheduler',
+                    error,
+                })
+            }
+
+            try {
+                dormantDmScheduler.start(client)
+            } catch (error) {
+                errorLog({
+                    message: 'Failed to start dormant DM scheduler',
                     error,
                 })
             }

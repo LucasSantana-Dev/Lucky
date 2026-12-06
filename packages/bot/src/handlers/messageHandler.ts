@@ -9,6 +9,7 @@ import type { MessageContext } from './message/types'
 import { notePanelChannelMessage } from './player/nowPlayingDisplay'
 import { resolveGuildQueue } from '../services/musicManagement/queueResolver'
 import type { CustomClient } from '../types'
+import { handleDormantDmReply } from '../services/dormantDm/dormantDm'
 
 const pipeline = new MessagePipeline()
     .register(spamHandler)
@@ -28,7 +29,12 @@ export function handleMessageCreate(client: Client): void {
                         guildId,
                     ).queue,
             )
-            if (!message.guild || !message.member) return
+            if (!message.guild) {
+                // DMs: only a reply to the one-time quiet-guild DM is read.
+                await handleDormantDmReply(message)
+                return
+            }
+            if (!message.member) return
 
             const automod = await featureToggleService
                 .isEnabled('AUTOMOD', { guildId: message.guild.id })

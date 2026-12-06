@@ -23,7 +23,7 @@ describe('PrivacyPolicy', () => {
             screen.getByRole('heading', { level: 1, name: /Privacy Policy/i }),
         ).toBeInTheDocument()
         expect(
-            screen.getByText(/last updated: November 20, 2026/i),
+            screen.getByText(/last updated: December 6, 2026/i),
         ).toBeInTheDocument()
     })
 

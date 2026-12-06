@@ -1,4 +1,11 @@
-import { Client, Collection, REST, Routes } from 'discord.js'
+import {
+    Client,
+    Collection,
+    GatewayIntentBits,
+    Partials,
+    REST,
+    Routes,
+} from 'discord.js'
 import { createClient, startClient, stopPresenceRotation } from './service'
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -125,7 +132,11 @@ describe('service', () => {
             const client = await createClient()
 
             expect(Client).toHaveBeenCalledWith({
-                intents: expect.arrayContaining([expect.any(Number)]),
+                intents: expect.arrayContaining([
+                    GatewayIntentBits.Guilds,
+                    GatewayIntentBits.DirectMessages,
+                ]),
+                partials: [Partials.Channel],
             })
             expect(client.commands).toBeInstanceOf(Collection)
             expect(debugLog).toHaveBeenCalledWith({

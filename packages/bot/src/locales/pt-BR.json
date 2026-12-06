@@ -819,5 +819,23 @@
             "failed": "Não deu pra publicar sua ideia agora. Tente de novo daqui a pouco.",
             "empty": "Sua ideia chegou em branco. Escreva um título e o que ela melhoraria, e tente de novo."
         }
+    },
+    "dormantDm": {
+        "body": "Oi! Sou o Luk, eu cuido do Lucky. Te escrevi porque você usou bastante o Lucky no **{{server}}**.\n\nQueria saber como foi pra você. Travou alguma coisa, faltou algum recurso ou o grupo só deu uma pausa?\n\nTenho um servidor pequeno onde eu mesmo leio e respondo tudo, e queria muito te ouvir por lá. Se preferir algo rápido, dá pra contar em duas linhas pelo botão.\n\nQuando quiserem voltar, é só usar o /play.\n\n-# Essa é a única mensagem que vou te mandar.",
+        "joinButton": "Falar com o Luk no servidor",
+        "tellButton": "Contar em 2 linhas",
+        "optOutButton": "Não receber mais",
+        "joinReply": "Valeu! O servidor ainda é pequeno, mas eu respondo tudo por lá: {{url}}",
+        "modalTitle": "Como foi?",
+        "reasonLabel": "O que aconteceu?",
+        "reasonStuck": "Algo travou",
+        "reasonMissing": "Faltou um recurso",
+        "reasonPause": "Só demos uma pausa",
+        "comeBackLabel": "O que faria vocês voltarem?",
+        "comeBackHint": "Opcional. Duas linhas já ajudam.",
+        "thanks": "Recebi, valeu!",
+        "thanksArtist": "Recebi, valeu! E bom gosto: {{artist}} dominou a fila de vocês.",
+        "optedOut": "Pronto, não mando mais nada.",
+        "replyReceived": "Recebi, o Luk vai ler."
     }
 }

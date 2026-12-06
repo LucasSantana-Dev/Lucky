@@ -475,6 +475,48 @@ async function persistFeedback(
     return canNotify
 }
 
+/**
+ * Stores and delivers feedback that did not come through the /feedback modal
+ * (the one-time DM to a quiet guild, dormantDm.ts): the durable row, the
+ * support inbox and the feedback channel post. No fix notice is offered, so
+ * no user id is kept. Never throws; resolves to whether the channel got it.
+ */
+export async function deliverFeedback(
+    client: ModalSubmitInteraction['client'],
+    payload: {
+        guildId: string
+        category: FeedbackCategoryValue
+        text: string
+        context: Record<string, unknown>
+    },
+): Promise<boolean> {
+    try {
+        const created = (await getPrismaClient().userFeedback.create({
+            data: {
+                guildId: payload.guildId,
+                category: payload.category,
+                text: payload.text,
+                context: payload.context as unknown as Prisma.InputJsonValue,
+            },
+        })) as { id?: string } | null
+        if (created?.id) {
+            await recordFeedbackInInbox({
+                feedbackId: created.id,
+                guildId: payload.guildId,
+                category: payload.category,
+                text: payload.text,
+            })
+        }
+        return await postFeedbackToChannel(client, {
+            wantsFixNotice: false,
+            ...payload,
+        })
+    } catch (error) {
+        warnLog({ message: 'Failed to deliver feedback', error })
+        return false
+    }
+}
+
 /** Core submission path shared by both entry points: rate limit, persist,
  * deliver to the feedback channel, reply with thanks + the support invite.
  * Stores no user id (#2477 acceptance) unless the author opts in to the fix
