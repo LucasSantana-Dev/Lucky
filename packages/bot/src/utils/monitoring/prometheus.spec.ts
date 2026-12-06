@@ -5,9 +5,11 @@ const getStoredClientMock = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
     getPrismaClient: () => ({
         guild: { count: (args?: unknown) => countMock(args) },
+        trackHistory: { findMany: jest.fn().mockResolvedValue([]) },
     }),
     errorLog: (...args: unknown[]) => errorLogMock(...args),
     infoLog: jest.fn(),
+    warnLog: jest.fn(),
 }))
 
 jest.mock('../../bot/clientStore', () => ({
@@ -263,6 +265,17 @@ describe('prometheus registry', () => {
         it('reports 0 before the client is stored', async () => {
             getStoredClientMock.mockReturnValue(null)
             expect(value(await renderMetrics())).toBe('0')
+        })
+
+        it('reports no blocking or protected sessions before the client is stored', async () => {
+            getStoredClientMock.mockReturnValue(null)
+            const text = await renderMetrics()
+            expect(text).toMatch(
+                /^lucky_bot_swap_blocking_sessions(?:\{[^}]*\})?\s+0$/m,
+            )
+            expect(text).toMatch(
+                /^lucky_bot_swap_protected_mid_track_sessions(?:\{[^}]*\})?\s+0$/m,
+            )
         })
 
         it('reports -1 when the queues cannot be read', async () => {

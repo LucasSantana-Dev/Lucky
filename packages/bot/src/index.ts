@@ -7,6 +7,10 @@ import {
     announceRestartToListeners,
     clearRestartNotices,
 } from './services/musicManagement/restartNotice'
+import {
+    startSwapPlanLog,
+    stopSwapPlanLog,
+} from './services/musicManagement/swapPlanFacts'
 import { suppressLeaveNotices } from './services/musicManagement/leaveNotice'
 import {
     setupErrorHandlers,
@@ -71,9 +75,15 @@ async function main(): Promise<void> {
     // Listeners get a short note in the panel's chat, so the pause before
     // their next song does not look like a bug (restartNotice.ts).
     process.on('SIGUSR2', () => {
-        if (requestRestartAtBoundary()) void announceRestartToListeners()
+        if (requestRestartAtBoundary()) {
+            void announceRestartToListeners()
+            startSwapPlanLog()
+        }
     })
-    onRestartReleased(() => void clearRestartNotices())
+    onRestartReleased(() => {
+        void clearRestartNotices()
+        stopSwapPlanLog()
+    })
 
     await ensureEnvironment()
     // A signal during the await above already started the shutdown.

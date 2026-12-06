@@ -12,6 +12,7 @@ import {
     isHeldForRestart,
     isHoldGraceOver,
 } from '../../services/musicManagement/restartDrain'
+import { currentSwapPlan } from '../../services/musicManagement/swapPlanFacts'
 
 /**
  * Shared Prometheus registry for the bot. All metrics MUST be registered
@@ -152,6 +153,39 @@ export const restartDrainSupportedGauge = new Gauge({
     registers: [registry],
     collect(this: Gauge) {
         this.set(1)
+    },
+})
+
+/**
+ * Gauges: the deploy swap plan (swapPlan.ts), read fresh on each scrape so
+ * the deploy can wait for a quiet moment BEFORE it holds anyone. Blocking:
+ * external servers in their first session with someone in the call.
+ * Protected mid-track: servers in their 2nd or 3rd session more than a
+ * minute from the end of a requested track. -1 when unreadable.
+ */
+export const swapBlockingSessionsGauge = new Gauge({
+    name: 'lucky_bot_swap_blocking_sessions',
+    help: 'Sessions of external servers in their first session with someone listening. The deploy waits for 0 before swapping (up to 45 min). -1 when unreadable.',
+    registers: [registry],
+    async collect(this: Gauge) {
+        const plan = await currentSwapPlan()
+        this.set(plan ? plan.tiers.blocking.length : -1)
+    },
+})
+
+export const swapProtectedMidTrackGauge = new Gauge({
+    name: 'lucky_bot_swap_protected_mid_track_sessions',
+    help: 'Sessions of servers in their 2nd or 3rd session more than a minute from the end of a requested track. The deploy waits for 0 before swapping (up to 30 min). -1 when unreadable.',
+    registers: [registry],
+    async collect(this: Gauge) {
+        const plan = await currentSwapPlan()
+        if (!plan) {
+            this.set(-1)
+            return
+        }
+        this.set(
+            plan.reason === 'protected_mid_track' ? plan.waitingFor.length : 0,
+        )
     },
 })
 
