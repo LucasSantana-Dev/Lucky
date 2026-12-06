@@ -103,7 +103,10 @@ export async function restoreSessionsOnStartup(
 
             if (!snapshot.voiceChannelId) {
                 lossDetail = 'no_voice_channel'
-                warnLog({
+                // The bot had already left the call (disconnect, /leave): the
+                // snapshot stays for "continue where you left off", there is
+                // nothing to rejoin. Expected, so not a warning.
+                infoLog({
                     message:
                         'Startup session sweep: snapshot missing voiceChannelId, skipping',
                     data: { guildId },
