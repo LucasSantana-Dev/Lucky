@@ -6,7 +6,7 @@ import { createWarningEmbed } from '../../utils/general/embeds'
 import type { CustomClient } from '../../types'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import { scopeVoiceStateLogs } from './queueLogContext'
-import { isGuildHandedOut } from '../../services/handover/guildHandoverState'
+import { ownsGuild } from '../../services/handover/guildHandoverState'
 
 /**
  * Whether the bot can be heard in the normal voice channel it is in.
@@ -106,8 +106,8 @@ export const setupVoiceAudibilityCheck = (client: Client): void => {
             async (oldState: VoiceState, newState: VoiceState) => {
                 if (newState.member?.id !== client.user?.id) return
                 if (!newState.channelId) return
-                // The standby plays this guild now (deploy handover).
-                if (isGuildHandedOut(newState.guild?.id)) return
+                // The other bot plays this guild (per-guild deploy handover).
+                if (!ownsGuild(newState.guild?.id)) return
 
                 const movedChannel = oldState.channelId !== newState.channelId
                 const mutedNow = !oldState.serverMute && newState.serverMute

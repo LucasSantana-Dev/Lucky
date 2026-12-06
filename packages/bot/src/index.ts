@@ -64,16 +64,16 @@ async function gracefulShutdown(signal: string): Promise<void> {
     process.exit(0)
 }
 
-async function onRestartSignal(): Promise<void> {
-    try {
-        if (await startGuildMigration()) return
-    } catch (error) {
+/**
+ * SIGWINCH. A standby: the deploy stopped the old bot, take over. The active
+ * bot: a standby is ready, move each guild to it at its next track
+ * (guildHandover.ts); without a standby nothing happens, the music goes on.
+ */
+function onHandoverSignal(): void {
+    if (requestActivation()) return
+    startGuildMigration().catch((error: unknown) => {
         errorLog({ message: 'Guild handover: could not start', error })
-    }
-    if (requestRestartAtBoundary()) {
-        void announceRestartToListeners()
-        startSwapPlanLog()
-    }
+    })
 }
 
 async function main(): Promise<void> {
@@ -88,21 +88,20 @@ async function main(): Promise<void> {
     // exit, which would turn the request into an abrupt restart.
     // Listeners get a short note in the panel's chat, so the pause before
     // their next song does not look like a bug (restartNotice.ts).
-    // With a deploy standby ready, each guild moves to it at its own next
-    // track instead (guildHandover.ts); without one, the hold as before.
     process.on('SIGUSR2', () => {
-        void onRestartSignal()
+        if (requestRestartAtBoundary()) {
+            void announceRestartToListeners()
+            startSwapPlanLog()
+        }
     })
     onRestartReleased(() => {
         void clearRestartNotices()
         stopSwapPlanLog()
     })
-    // Deploy handover: the deploy stopped the old bot and asks this standby
-    // to take over (activeLease.ts). SIGWINCH because its default is to do
-    // nothing, so an older bot that gets it by mistake keeps playing.
-    process.on('SIGWINCH', () => {
-        requestActivation()
-    })
+    // Deploy handover (activeLease.ts, guildHandover.ts). SIGWINCH because
+    // its default is to do nothing, so an older bot that gets it keeps
+    // playing.
+    process.on('SIGWINCH', onHandoverSignal)
 
     await ensureEnvironment()
     // A signal during the await above already started the shutdown.

@@ -4,7 +4,12 @@ import type { CustomClient } from '../../types'
 import { restoreGuildSession } from '../musicManagement/sessionStartupRestore'
 import { prewarmGuildSnapshotStream } from '../musicManagement/startupStreamPrewarm'
 import { whenExtractorsReady } from '../../handlers/player/extractorReadiness'
-import { GUILD_HANDOVER_CHANNEL, markGuildReceived } from './guildHandoverState'
+import {
+    GUILD_HANDOVER_CHANNEL,
+    guildReceiving,
+    markGuildReceived,
+    setGuildReceiving,
+} from './guildHandoverState'
 import { startStandbyPresence, stopStandbyPresence } from './standbyPresence'
 import { isStandby } from './handoverState'
 
@@ -44,7 +49,9 @@ const defaultDeps: ReceiverDeps = {
 }
 
 let subscriber: Subscriber | null = null
-const restoring = new Map<string, Promise<boolean>>()
+// Runs once, at the first guild received: what keeps that session safe
+// before the full activation (voice handlers, watchdog, autosave).
+let onFirstGuild: (() => void) | null = null
 
 /** Takes one handed-over guild and restores it. Never throws. */
 export async function receiveGuild(
@@ -59,9 +66,21 @@ export async function receiveGuild(
         })
         return false
     }
-    const running = restoring.get(guildId)
+    const running = guildReceiving(guildId)
     if (running) return running
     markGuildReceived(guildId)
+    const first = onFirstGuild
+    onFirstGuild = null
+    if (first) {
+        try {
+            first()
+        } catch (error) {
+            errorLog({
+                message: 'Handover: could not prepare for received guilds',
+                error,
+            })
+        }
+    }
     const task = (async () => {
         infoLog({ message: 'Handover: guild received', data: { guildId } })
         try {
@@ -86,11 +105,11 @@ export async function receiveGuild(
             return false
         }
     })()
-    restoring.set(guildId, task)
+    setGuildReceiving(guildId, task)
     try {
         return await task
     } finally {
-        restoring.delete(guildId)
+        setGuildReceiving(guildId, null)
     }
 }
 
@@ -103,9 +122,11 @@ export async function startGuildReceiver(
     client: CustomClient,
     holderId: string,
     deps: ReceiverDeps = defaultDeps,
+    firstGuildHook: (() => void) | null = null,
 ): Promise<boolean> {
     if (subscriber) return true
     if (!isStandby()) return false
+    onFirstGuild = firstGuildHook
     const sub = deps.createSubscriber()
     if (!sub) return false
     try {
@@ -139,6 +160,7 @@ export async function startGuildReceiver(
 
 /** Stops taking guilds: this bot is now the active one. */
 export async function stopGuildReceiver(): Promise<void> {
+    onFirstGuild = null
     await stopStandbyPresence()
     const sub = subscriber
     subscriber = null
@@ -158,5 +180,5 @@ export async function stopGuildReceiver(): Promise<void> {
 /** Test seam. */
 export function resetGuildReceiverForTests(): void {
     subscriber = null
-    restoring.clear()
+    onFirstGuild = null
 }

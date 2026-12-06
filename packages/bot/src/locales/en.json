@@ -694,7 +694,8 @@
         },
         "restartNotice": {
             "updating": "🔄 A new version of Lucky is rolling out. The music may pause for a few seconds and will come back on its own.",
-            "back": "✅ Lucky is updated and the music is back."
+            "back": "✅ Lucky is updated and the music is back.",
+            "moving": "🔄 This server is moving to the new version of Lucky. Try again in a few seconds."
         },
         "leaveNotice": {
             "empty": "👋 I left the voice channel because nobody was listening. Use `/play` to bring me back, or `/247` to keep me in the call.",

@@ -155,4 +155,33 @@ describe('guildReceiver', () => {
         ])
         expect(d.restore).toHaveBeenCalledTimes(1)
     })
+
+    it('runs the first-guild hook once, before the first restore', async () => {
+        const sub = fakeSubscriber()
+        const d = deps(sub)
+        const hook = jest.fn()
+        await startGuildReceiver(client, 'holder-1', d, hook)
+        expect(hook).not.toHaveBeenCalled()
+
+        sub.emit(GUILD_HANDOVER_CHANNEL, GUILD)
+        sub.emit(GUILD_HANDOVER_CHANNEL, '223456789012345678')
+        await flush()
+
+        expect(hook).toHaveBeenCalledTimes(1)
+        expect(hook.mock.invocationCallOrder[0]).toBeLessThan(
+            d.restore.mock.invocationCallOrder[0],
+        )
+        expect(d.restore).toHaveBeenCalledTimes(2)
+    })
+
+    it('a throwing first-guild hook does not stop the restore', async () => {
+        const sub = fakeSubscriber()
+        const d = deps(sub)
+        await startGuildReceiver(client, 'holder-1', d, () => {
+            throw new Error('boom')
+        })
+        sub.emit(GUILD_HANDOVER_CHANNEL, GUILD)
+        await flush()
+        expect(d.restore).toHaveBeenCalledWith(client, GUILD)
+    })
 })

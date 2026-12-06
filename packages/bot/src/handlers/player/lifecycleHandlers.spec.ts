@@ -112,6 +112,7 @@ import {
     setupStageSpeaker,
     setupVoiceKickDetection,
     __resetStagePausedForTests,
+    RECEIVE_LEAVE_GRACE_MS,
 } from './lifecycleHandlers'
 import {
     asClient,
@@ -119,8 +120,11 @@ import {
 } from '../../../tests/utils/handlers/handlerFixtures'
 import {
     markGuildHandedOut,
+    markGuildReceived,
     resetGuildHandoverStateForTests,
+    setGuildReceiving,
 } from '../../services/handover/guildHandoverState'
+import { setStandby } from '../../services/handover/handoverState'
 
 type LifecyclePlayer = Parameters<typeof setupLifecycleHandlers>[0]
 
@@ -1137,6 +1141,65 @@ describe('setupVoiceKickDetection', () => {
         expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
     })
 
+    describe('on a standby receiving guilds', () => {
+        const kickOn = async (guildId: string) => {
+            const listeners: Array<(o: any, n: any) => Promise<void>> = []
+            const client = {
+                user: { id: 'bot-user-id' },
+                player: { nodes: { get: jest.fn(() => null) } },
+                on: jest.fn((event: string, handler: any) => {
+                    if (event === 'voiceStateUpdate') listeners.push(handler)
+                }),
+            }
+            setupVoiceKickDetection(asClient(client))
+            await listeners[0](
+                {
+                    member: { id: 'bot-user-id' },
+                    channelId: 'voice-channel-1',
+                    guild: { id: guildId, name: 'Test Guild' },
+                },
+                { member: { id: 'bot-user-id' }, channelId: null },
+            )
+        }
+
+        beforeEach(() => setStandby(true))
+        afterEach(() => {
+            setStandby(false)
+            resetGuildHandoverStateForTests()
+        })
+
+        it('ignores the old bot leaving a guild it has not received', async () => {
+            await kickOn('guild-old')
+            expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
+            expect(deleteSnapshotMock).not.toHaveBeenCalled()
+        })
+
+        it('ignores the old session leaving a guild it is still restoring', async () => {
+            markGuildReceived('guild-1')
+            setGuildReceiving('guild-1', new Promise<boolean>(() => {}))
+            await kickOn('guild-1')
+            expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
+            expect(deleteSnapshotMock).not.toHaveBeenCalled()
+        })
+
+        it('ignores a leave just after receiving the guild', async () => {
+            markGuildReceived('guild-1', Date.now() - 1000)
+            await kickOn('guild-1')
+            expect(watchdogMarkIntentionalStopMock).not.toHaveBeenCalled()
+        })
+
+        it('treats a leave after the grace as a real kick', async () => {
+            markGuildReceived(
+                'guild-1',
+                Date.now() - RECEIVE_LEAVE_GRACE_MS - 1000,
+            )
+            await kickOn('guild-1')
+            expect(watchdogMarkIntentionalStopMock).toHaveBeenCalledWith(
+                'guild-1',
+            )
+        })
+    })
+
     it('deletes the queue when the bot is kicked, so a new /play starts clean (prod 2026-11-15)', async () => {
         // Kicked at 21:35:38; the next /play reused the old queue and its
         // earlier requests and autoplay picks kept playing.
@@ -1346,6 +1409,28 @@ describe('setupStageSpeaker', () => {
             resetGuildHandoverStateForTests()
         }
         expect(ensureStageSpeakerMock).not.toHaveBeenCalled()
+    })
+
+    it('on a standby, acts only for a guild it received', async () => {
+        const { client, listeners } = buildClient(buildQueue())
+        setupStageSpeaker(client as any)
+        setStandby(true)
+        try {
+            await listeners[0](
+                { channelId: null, suppress: true },
+                stageState(),
+            )
+            expect(ensureStageSpeakerMock).not.toHaveBeenCalled()
+            markGuildReceived('guild-1')
+            await listeners[0](
+                { channelId: null, suppress: true },
+                stageState(),
+            )
+        } finally {
+            setStandby(false)
+            resetGuildHandoverStateForTests()
+        }
+        expect(ensureStageSpeakerMock).toHaveBeenCalledTimes(1)
     })
 
     it('ignores normal voice channels', async () => {

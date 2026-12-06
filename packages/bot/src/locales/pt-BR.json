@@ -693,7 +693,8 @@
         },
         "restartNotice": {
             "updating": "🔄 Uma nova versão do Lucky está subindo. A música pode pausar por alguns segundos e volta sozinha.",
-            "back": "✅ Lucky atualizado, a música voltou."
+            "back": "✅ Lucky atualizado, a música voltou.",
+            "moving": "🔄 Este servidor está passando para a nova versão do Lucky. Tente de novo em alguns segundos."
         },
         "leaveNotice": {
             "empty": "👋 Saí do canal de voz porque ninguém estava ouvindo. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call.",

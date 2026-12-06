@@ -114,6 +114,11 @@ export const setupTrackHandlers = ({
     client,
 }: SetupTrackHandlersParams): void => {
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
+        // A deploy with a standby ready moves this guild to it now, at the
+        // first frames of the new track (guildHandover.ts), before any embed,
+        // history or scrobble: the standby plays the track and does those.
+        // A session created after the migration started moves here too.
+        if (handOverAtTrackStart(queue)) return
         noteSessionTrackStart(queue.guild.id, track, listenerIds(queue).length)
         // A teardown mark nothing consumed must not name this session's end.
         clearSessionEndMark(queue.guild.id)
@@ -123,10 +128,6 @@ export const setupTrackHandlers = ({
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
         await handlePlayerStart(queue, track, client)
-        // A deploy with a standby ready moves this guild to it now, at the
-        // start of the new track (guildHandover.ts). Nothing else to start
-        // here: the standby plays the track.
-        if (handOverAtTrackStart(queue)) return
         // A deploy asked for a restart between songs: hold this session at
         // the start of its new track and save it, so the next bot plays the
         // song from the top (restartDrain.ts).

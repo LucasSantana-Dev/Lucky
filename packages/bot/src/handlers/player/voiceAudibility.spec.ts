@@ -17,8 +17,10 @@ jest.mock('../../utils/general/embeds', () => ({
 import { ensureAudible, setupVoiceAudibilityCheck } from './voiceAudibility'
 import {
     markGuildHandedOut,
+    markGuildReceived,
     resetGuildHandoverStateForTests,
 } from '../../services/handover/guildHandoverState'
+import { setStandby } from '../../services/handover/handoverState'
 
 type StateOptions = {
     channelType?: ChannelType | null
@@ -148,6 +150,22 @@ describe('setupVoiceAudibilityCheck', () => {
             resetGuildHandoverStateForTests()
         }
         expect(send).not.toHaveBeenCalled()
+    })
+
+    it('on a standby, checks only a guild it received', async () => {
+        const { listeners, send } = buildClient()
+        const { state } = buildState({ permissions: [] })
+        setStandby(true)
+        try {
+            await listeners[0]({ channelId: null, serverMute: false }, state)
+            expect(send).not.toHaveBeenCalled()
+            markGuildReceived('guild-1')
+            await listeners[0]({ channelId: null, serverMute: false }, state)
+        } finally {
+            setStandby(false)
+            resetGuildHandoverStateForTests()
+        }
+        expect(send).toHaveBeenCalledTimes(1)
     })
 
     it('tells the channel when it joins without Speak', async () => {

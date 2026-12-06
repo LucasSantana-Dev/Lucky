@@ -5,11 +5,20 @@ import {
     markGuildHandedOut,
     markGuildPausedForHandover,
     clearGuildPausedForHandover,
+    clearGuildHandoverInFlight,
+    guildReceivedAt,
+    guildReceiving,
+    handoverInFlightGuildIds,
+    isGuildHandoverInFlight,
+    markGuildHandoverInFlight,
     markGuildReceived,
+    ownsGuild,
+    setGuildReceiving,
     resetGuildHandoverStateForTests,
     shouldHandleGuildInteraction,
     unmarkGuildHandedOut,
 } from './guildHandoverState'
+import { setStandby } from './handoverState'
 
 describe('guildHandoverState', () => {
     afterEach(() => resetGuildHandoverStateForTests())
@@ -43,5 +52,39 @@ describe('guildHandoverState', () => {
         expect(shouldHandleGuildInteraction('g1', false)).toBe(false)
         expect(shouldHandleGuildInteraction('g2', false)).toBe(true)
         expect(shouldHandleGuildInteraction(null, false)).toBe(true)
+    })
+
+    it('tracks guilds being handed over right now', () => {
+        markGuildHandoverInFlight('g1')
+        expect(isGuildHandoverInFlight('g1')).toBe(true)
+        expect(isGuildHandoverInFlight(null)).toBe(false)
+        expect(handoverInFlightGuildIds()).toEqual(['g1'])
+        clearGuildHandoverInFlight('g1')
+        expect(handoverInFlightGuildIds()).toEqual([])
+    })
+
+    it('remembers when a guild was received and its running restore', async () => {
+        markGuildReceived('g1', 1234)
+        expect(guildReceivedAt('g1')).toBe(1234)
+        expect(guildReceivedAt('g2')).toBeUndefined()
+        const restore = Promise.resolve(true)
+        setGuildReceiving('g1', restore)
+        expect(guildReceiving('g1')).toBe(restore)
+        setGuildReceiving('g1', null)
+        expect(guildReceiving('g1')).toBeUndefined()
+    })
+
+    it('ownsGuild follows the role of this process', () => {
+        markGuildHandedOut('g1')
+        markGuildReceived('g2')
+        expect(ownsGuild('g1')).toBe(false)
+        expect(ownsGuild('g3')).toBe(true)
+        setStandby(true)
+        try {
+            expect(ownsGuild('g2')).toBe(true)
+            expect(ownsGuild('g3')).toBe(false)
+        } finally {
+            setStandby(false)
+        }
     })
 })

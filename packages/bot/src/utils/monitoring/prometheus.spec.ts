@@ -423,4 +423,20 @@ describe('per-guild handover gauges', () => {
         queues.delete('g3')
         expect(pending(await renderMetrics())).toBe('0')
     })
+
+    it('counts a guild whose handover is still running after its queue left', async () => {
+        const state = await import('../../services/handover/guildHandoverState')
+        state.setGuildMigrationActive(true)
+        state.markGuildHandedOut('g1')
+        state.markGuildHandoverInFlight('g1')
+        getStoredClientMock.mockReturnValue({
+            isReady: () => true,
+            guilds: { cache: new Map() },
+            player: { nodes: { cache: new Map() } },
+        })
+        expect(pending(await renderMetrics())).toBe('1')
+
+        state.clearGuildHandoverInFlight('g1')
+        expect(pending(await renderMetrics())).toBe('0')
+    })
 })

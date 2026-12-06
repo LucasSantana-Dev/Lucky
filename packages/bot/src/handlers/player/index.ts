@@ -22,8 +22,16 @@ type CreatePlayerParams = {
     clientVoiceHandlers?: boolean
 }
 
-/** Handlers on the client that react to the bot's own voice state. */
+const voiceHandlerClients = new WeakSet<CustomClient>()
+
+/**
+ * Handlers on the client that react to the bot's own voice state. Once per
+ * client: a deploy standby registers them at its first received guild, and
+ * its full activation calls this again.
+ */
 export function setupClientVoiceHandlers(client: CustomClient): void {
+    if (voiceHandlerClients.has(client)) return
+    voiceHandlerClients.add(client)
     setupVoiceKickDetection(client)
     setupStageSpeaker(client)
     setupVoiceAudibilityCheck(client)

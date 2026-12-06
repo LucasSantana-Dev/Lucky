@@ -5,8 +5,10 @@ import { MusicWatchdogService } from './watchdog'
 import { runBridgeStreamOnce } from '../../handlers/player/bridgeStreamsInFlight'
 import {
     markGuildHandedOut,
+    markGuildReceived,
     resetGuildHandoverStateForTests,
 } from '../handover/guildHandoverState'
+import { setStandby } from '../handover/handoverState'
 
 // The real module reads guild settings from Postgres.
 jest.mock('./queueLeaveOptions', () => {
@@ -1586,5 +1588,27 @@ describe('MusicWatchdogService: guild handed to the deploy standby', () => {
         )
 
         expect(recovered).toEqual([])
+    })
+})
+
+describe('MusicWatchdogService: on a standby', () => {
+    afterEach(() => {
+        setStandby(false)
+        resetGuildHandoverStateForTests()
+    })
+
+    it('the orphan monitor only restores guilds it received', async () => {
+        listGuildIdsMock.mockResolvedValue(['g-old', 'g-moved'])
+        getSnapshotMock.mockResolvedValue(null)
+        setStandby(true)
+        markGuildReceived('g-moved')
+        const player = {
+            nodes: { get: jest.fn().mockReturnValue(null) },
+        } as unknown as Player
+
+        await new MusicWatchdogService().scanOrphanSessions(player)
+
+        expect(getSnapshotMock).toHaveBeenCalledTimes(1)
+        expect(getSnapshotMock).toHaveBeenCalledWith('g-moved')
     })
 })

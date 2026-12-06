@@ -290,6 +290,8 @@ describe('BotInitializer', () => {
         })
 
         it('logs in and serves metrics but registers nothing that acts until it takes over', async () => {
+            // Without the per-guild receiver (no Redis) nothing comes early.
+            startGuildReceiverMock.mockResolvedValue(false)
             const init = initializer.initializeBot()
             await new Promise((resolve) => setImmediate(resolve))
 
@@ -330,8 +332,23 @@ describe('BotInitializer', () => {
             expect(startGuildReceiverMock).toHaveBeenCalledWith(
                 client,
                 'holder-1',
+                undefined,
+                expect.any(Function),
             )
+            // Web dashboard commands for the guilds it receives.
+            expect(setupWebMusicHandlerMock).toHaveBeenCalledWith(client)
             expect(stopGuildReceiverMock).not.toHaveBeenCalled()
+            // Nothing that reacts to voice or recovers before a guild comes.
+            expect(setupClientVoiceHandlersMock).not.toHaveBeenCalled()
+            expect(musicWatchdogStartMock).not.toHaveBeenCalled()
+
+            // The first guild received: keep it safe before the activation.
+            const firstGuild = startGuildReceiverMock.mock
+                .calls[0][3] as () => void
+            firstGuild()
+            expect(setupClientVoiceHandlersMock).toHaveBeenCalledWith(client)
+            expect(musicWatchdogStartMock).toHaveBeenCalled()
+            expect(startAutosaveMock).toHaveBeenCalled()
 
             activate()
             await init

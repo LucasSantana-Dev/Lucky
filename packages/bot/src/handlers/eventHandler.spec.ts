@@ -8,6 +8,7 @@ import handleEvents, { registerInteractionHandler } from './eventHandler'
 import { setStandby } from '../services/handover/handoverState'
 import {
     markGuildHandedOut,
+    markGuildHandoverInFlight,
     markGuildReceived,
     resetGuildHandoverStateForTests,
 } from '../services/handover/guildHandoverState'
@@ -1979,6 +1980,45 @@ describe('interaction handler during a per-guild deploy handover', () => {
         handler?.(unknownCommand('g-here'))
         await flush()
         expect(interactionReplyMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('the old bot tells the user to retry for a guild it is moving right now', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        markGuildHandedOut('g-moving')
+        markGuildHandoverInFlight('g-moving')
+        const reply = jest.fn(async () => undefined)
+        const interaction = Object.assign(unknownCommand('g-moving'), {
+            isRepliable: () => true,
+            reply,
+        })
+
+        handler?.(interaction as unknown as Interaction)
+        await flush()
+
+        expect(reply).toHaveBeenCalledWith({
+            content: 'music.restartNotice.moving',
+            ephemeral: true,
+        })
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+
+    it('the old bot stays silent for a guild already moved', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        markGuildHandedOut('g-moved')
+        const reply = jest.fn(async () => undefined)
+        const interaction = Object.assign(unknownCommand('g-moved'), {
+            isRepliable: () => true,
+            reply,
+        })
+
+        handler?.(interaction as unknown as Interaction)
+        await flush()
+
+        expect(reply).not.toHaveBeenCalled()
     })
 
     it('a standby answers only the guilds it received, and no DMs', async () => {

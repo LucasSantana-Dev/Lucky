@@ -81,6 +81,7 @@ import {
 import {
     markGuildReceived,
     resetGuildHandoverStateForTests,
+    setGuildReceiving,
 } from '../handover/guildHandoverState'
 
 // The restart note and the late re-hold settle off the sweep's own await.
@@ -732,6 +733,59 @@ describe('restoreSessionsOnStartup after a per-guild handover', () => {
         await restoreSessionsOnStartup(withLiveQueue(clientWith('g1'), false))
 
         expect(restoreSnapshotMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for a received guild still restoring, then leaves it alone', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue(fresh)
+        markGuildReceived('g1')
+        let live = false
+        const client = clientWith('g1')
+        Object.assign((client.player as unknown as { nodes: object }).nodes, {
+            get: () =>
+                live
+                    ? {
+                          deleted: false,
+                          currentTrack: { title: 't' },
+                          tracks: { size: 0 },
+                      }
+                    : undefined,
+        })
+        let finish: (v: boolean) => void = () => undefined
+        setGuildReceiving(
+            'g1',
+            new Promise<boolean>((resolve) => (finish = resolve)),
+        )
+
+        const sweep = restoreSessionsOnStartup(client)
+        await flushPromises()
+        expect(getSnapshotMock).not.toHaveBeenCalled()
+        live = true
+        finish(true)
+        await sweep
+
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
+    it('a retry of a received guild records no second loss', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue({
+            ...fresh,
+            currentTrack: { title: 'Song', author: 'Artist', url: 'https://x' },
+        })
+        restoreSnapshotMock.mockResolvedValue({
+            restoredCount: 0,
+            sessionSnapshotId: null,
+        })
+        markGuildReceived('g1')
+
+        await restoreSessionsOnStartup(
+            withLiveQueue(clientWith('g1', true, 2), false),
+        )
+        await flushPromises()
+
+        expect(restoreSnapshotMock).toHaveBeenCalledTimes(1)
+        expect(recordSessionEndMock).not.toHaveBeenCalled()
     })
 
     it('restoreGuildSession restores one guild and says so', async () => {

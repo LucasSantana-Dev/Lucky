@@ -21,7 +21,7 @@ import type { QueueMetadata } from '../../types/QueueMetadata'
 import type { Guild, VoiceBasedChannel } from 'discord.js'
 import type { GuildQueue } from 'discord-player'
 import { whenExtractorsReady } from '../../handlers/player/extractorReadiness'
-import { isGuildReceived } from '../handover/guildHandoverState'
+import { guildReceiving, isGuildReceived } from '../handover/guildHandoverState'
 import { applyStoredAutoplayPreference } from '../../functions/music/commands/play/handlers/autoplayPreference'
 
 const STARTUP_MAX_AGE_MS = 30 * 60 * 1_000
@@ -68,9 +68,12 @@ export async function restoreSessionsOnStartup(
 
     for (const guildId of guildIds) {
         // Per-guild deploy handover: the guild came over while this bot was
-        // a standby and already plays here. Restoring it again would rejoin
-        // and queue every song twice. A guild whose restore failed has no
-        // live queue and is tried again here.
+        // a standby. A restore of it still running is waited for, and one
+        // that brought it back is not repeated: that would rejoin and queue
+        // every song twice. A guild whose restore failed has no live queue
+        // and is tried again here.
+        const receiving = guildReceiving(guildId)
+        if (receiving) await receiving.catch(() => false)
         if (isGuildReceived(guildId) && hasLiveQueue(client, guildId)) {
             infoLog({
                 message:
@@ -79,7 +82,11 @@ export async function restoreSessionsOnStartup(
             })
             continue
         }
-        await restoreGuildSession(client, guildId)
+        // A received guild whose restore did not bring it back already had
+        // its loss recorded by that restore: a retry here must not add one.
+        await restoreGuildSession(client, guildId, {
+            recordLoss: !isGuildReceived(guildId),
+        })
     }
 }
 
@@ -100,6 +107,7 @@ function hasLiveQueue(client: CustomClient, guildId: string): boolean {
 export async function restoreGuildSession(
     client: CustomClient,
     guildId: string,
+    { recordLoss = true }: { recordLoss?: boolean } = {},
 ): Promise<boolean> {
     // The "new version rolling out" note the old bot posted: edited into
     // a "back" note when the session comes back, deleted otherwise.
@@ -288,7 +296,7 @@ export async function restoreGuildSession(
             data: { guildId },
         })
     } finally {
-        if (!restored && lossDetail && hadPlayback) {
+        if (recordLoss && !restored && lossDetail && hadPlayback) {
             void recordRestartLoss(guildId, lossDetail, liveQueue)
         }
         if (notice && noticeGuild) {

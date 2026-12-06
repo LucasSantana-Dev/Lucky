@@ -18,6 +18,7 @@ import {
 } from '../../services/handover/handoverState'
 import { currentSwapPlan } from '../../services/musicManagement/swapPlanFacts'
 import {
+    handoverInFlightGuildIds,
     isGuildHandedOut,
     isGuildMigrationActive,
 } from '../../services/handover/guildHandoverState'
@@ -190,7 +191,7 @@ export const standbyGauge = new Gauge({
 
 /**
  * Gauges: per-guild deploy handover (guildHandover.ts). The deploy sends
- * SIGUSR2 instead of stopping the old bot right away only when it exposes
+ * SIGWINCH instead of stopping the old bot right away only when it exposes
  * guild_handover_supported, then waits for guild_handover_pending to read 0:
  * every queue moved to the standby at its own track boundary. Pending is -1
  * outside the migration (no standby was found, or a handover reached
@@ -217,11 +218,14 @@ export const guildHandoverPendingGauge = new Gauge({
         }
         try {
             const queues = getStoredClient()?.player?.nodes?.cache
-            let pending = 0
+            // A guild whose handover is running counts until its id is
+            // published: its queue already left the player at the delete.
+            const pending = new Set(handoverInFlightGuildIds())
             for (const queue of queues?.values() ?? []) {
-                if (!isGuildHandedOut(queue.guild.id)) pending++
+                if (!isGuildHandedOut(queue.guild.id))
+                    pending.add(queue.guild.id)
             }
-            this.set(pending)
+            this.set(pending.size)
         } catch (error) {
             this.set(-2)
             errorLog({

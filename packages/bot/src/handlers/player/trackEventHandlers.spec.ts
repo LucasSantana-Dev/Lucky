@@ -365,6 +365,16 @@ describe('trackHandlers autoplay replenishment', () => {
             expect(postRestartNoticeMock).not.toHaveBeenCalled()
         })
 
+        it('a guild handed over at track start posts no embed on the old bot', async () => {
+            const handlers = setupHandlers()
+            const queue = createQueue(QueueRepeatMode.OFF)
+            handOverAtTrackStartMock.mockReturnValueOnce(true)
+
+            await handlers.playerStart(queue as never, createTrack())
+
+            expect(sendNowPlayingEmbedMock).not.toHaveBeenCalled()
+        })
+
         it('does not pause anything without a request', async () => {
             const handlers = setupHandlers()
             const queue = createQueue(QueueRepeatMode.OFF) as unknown as {

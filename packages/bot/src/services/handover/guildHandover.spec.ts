@@ -52,11 +52,14 @@ import {
     GUILD_HANDOVER_CHANNEL,
     isGuildHandedOut,
     isGuildMigrationActive,
+    isGuildHandoverInFlight,
     isGuildPausedForHandover,
     resetGuildHandoverStateForTests,
 } from './guildHandoverState'
 import {
     IDLE_SWEEP_MS,
+    PUBLISH_ATTEMPTS,
+    VOICE_LEAVE_WAIT_MS,
     handOverAtTrackStart,
     handOverGuild,
     resetGuildHandoverForTests,
@@ -277,10 +280,67 @@ describe('guildHandover', () => {
 
             expect(isGuildHandedOut('g1')).toBe(false)
             expect(isGuildMigrationActive()).toBe(false)
+            expect(publishMock).toHaveBeenCalledTimes(PUBLISH_ATTEMPTS)
             expect(restoreGuildSessionMock).toHaveBeenCalledWith(
                 storedClient,
                 'g1',
             )
+        })
+
+        it('retries a publish that reached nobody before giving up', async () => {
+            await startGuildMigration()
+            publishMock.mockResolvedValueOnce(0).mockResolvedValueOnce(1)
+            const queue = fakeQueue('g1')
+
+            await expect(handOverGuild(queue as never, true)).resolves.toBe(
+                true,
+            )
+
+            expect(publishMock).toHaveBeenCalledTimes(2)
+            expect(isGuildHandedOut('g1')).toBe(true)
+            expect(isGuildMigrationActive()).toBe(true)
+            expect(restoreGuildSessionMock).not.toHaveBeenCalled()
+        })
+
+        it('counts as in flight until the id is published', async () => {
+            await startGuildMigration()
+            const queue = fakeQueue('g1')
+            let inFlightAtPublish: boolean | null = null
+            publishMock.mockImplementation(async () => {
+                inFlightAtPublish = isGuildHandoverInFlight('g1')
+                return 1
+            })
+
+            await handOverGuild(queue as never, true)
+
+            expect(inFlightAtPublish).toBe(true)
+            expect(isGuildHandoverInFlight('g1')).toBe(false)
+        })
+
+        it('keeps the guild when the old session is still in the call, and skips its next start', async () => {
+            jest.useFakeTimers()
+            await startGuildMigration()
+            storedClient = { player: { nodes: { cache: new Map() } } }
+            const queue = fakeQueue('g1')
+            queue.guild.members.me.voice.channelId = 'vc-1'
+
+            const done = handOverGuild(queue as never, true)
+            await jest.advanceTimersByTimeAsync(VOICE_LEAVE_WAIT_MS + 500)
+            await expect(done).resolves.toBe(false)
+
+            expect(publishMock).not.toHaveBeenCalled()
+            expect(isGuildHandedOut('g1')).toBe(false)
+            expect(isGuildMigrationActive()).toBe(true)
+            expect(restoreGuildSessionMock).toHaveBeenCalledWith(
+                storedClient,
+                'g1',
+            )
+            // The restore starts its track here: that start is not moved,
+            // the one after it is.
+            const restored = fakeQueue('g1')
+            expect(handOverAtTrackStart(restored as never)).toBe(false)
+            expect(restored.node.pause).not.toHaveBeenCalled()
+            expect(handOverAtTrackStart(restored as never)).toBe(true)
         })
 
         it('drops the snapshot it saved when the queue was stopped meanwhile', async () => {

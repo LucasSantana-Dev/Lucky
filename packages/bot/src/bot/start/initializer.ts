@@ -139,18 +139,34 @@ export class BotInitializer {
         }
     }
 
+    /**
+     * What recovers and saves this process's own sessions. Idempotent: a
+     * deploy standby starts it at its first received guild, and again at
+     * its full activation.
+     */
+    private startSessionKeepers(): void {
+        const player = this.client?.player
+        if (!player) return
+        musicWatchdogService.startOrphanSessionMonitor(player)
+        // The per-track check runs once, 25 s after each start: a session
+        // that stalls later is only caught by this scan, which re-arms any
+        // live queue with something to play that is not playing.
+        musicWatchdogService.startPeriodicScan(
+            (guildId) => player.nodes.get(guildId) ?? null,
+        )
+        // Keeps each playing queue's saved position fresh, so a restart
+        // resumes the track where it was instead of from 0:00 (#3151).
+        musicSessionSnapshotService.startAutosave(
+            () => player.nodes?.cache?.values() ?? [],
+        )
+    }
+
     /** What watches, reports and saves the live sessions. */
     private startPlayerServices(): void {
         const client = this.client
         const player = client?.player
         if (client && player) {
-            musicWatchdogService.startOrphanSessionMonitor(player)
-            // The per-track check runs once, 25 s after each start: a session
-            // that stalls later is only caught by this scan, which re-arms
-            // any live queue with something to play that is not playing.
-            musicWatchdogService.startPeriodicScan(
-                (guildId) => player.nodes.get(guildId) ?? null,
-            )
+            this.startSessionKeepers()
             // Every 10 min: servers, live sessions and how each is going,
             // external servers apart from the owner's (activeSessions.ts).
             const liveSources = {
@@ -160,11 +176,6 @@ export class BotInitializer {
             startActiveSessionsReport(liveSources)
             // The same reading, every minute, for the admin panel.
             startLiveSessionsPublisher(liveSources)
-            // Keeps each playing queue's saved position fresh, so a restart
-            // resumes the track where it was instead of from 0:00 (#3151).
-            musicSessionSnapshotService.startAutosave(
-                () => player.nodes?.cache?.values() ?? [],
-            )
         }
     }
 
@@ -221,8 +232,23 @@ export class BotInitializer {
     private async waitAsStandby(
         options: BotInitializationOptions,
     ): Promise<void> {
-        if (options.skipPlayer !== true && this.client?.player) {
-            await startGuildReceiver(this.client, activeLeaseHolderId())
+        const client = this.client
+        if (options.skipPlayer !== true && client?.player) {
+            const started = await startGuildReceiver(
+                client,
+                activeLeaseHolderId(),
+                undefined,
+                () => {
+                    // The first guild handed over: keep it safe before the
+                    // full activation (kick detection, stage speaker,
+                    // watchdog, autosave). Both are no-ops at activation.
+                    setupClientVoiceHandlers(client)
+                    this.startSessionKeepers()
+                },
+            )
+            // Web dashboard commands for the guilds handed to this standby
+            // (the handler answers only those, see webCommandOwnership).
+            if (started) await setupWebMusicHandler(client)
         }
         await whenActive()
     }

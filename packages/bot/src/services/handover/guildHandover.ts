@@ -12,10 +12,13 @@ import { isStandby } from './handoverState'
 import { isStandbyPresent } from './standbyPresence'
 import {
     GUILD_HANDOVER_CHANNEL,
+    clearGuildHandoverInFlight,
     clearGuildPausedForHandover,
     isGuildHandedOut,
+    isGuildHandoverInFlight,
     isGuildMigrationActive,
     markGuildHandedOut,
+    markGuildHandoverInFlight,
     markGuildPausedForHandover,
     setGuildMigrationActive,
     unmarkGuildHandedOut,
@@ -24,41 +27,54 @@ import {
 /**
  * Old bot side of the per-guild deploy handover (2026-12-06).
  *
- * With a standby ready (standbyPresence.ts), SIGUSR2 no longer holds every
- * session for one cut: each guild moves to the standby at its own next
- * track boundary. A queue that is not playing (nothing queued, paused by a
- * listener, nobody in the call) moves at once; a playing one is paused the
- * moment its next track starts. Moving a guild means: save its snapshot,
- * mark it handed over (this process then leaves it alone), delete the queue
- * without a leave notice, wait for the bot to leave the call, and publish
- * the guild id for the standby, which rejoins and restores it.
+ * With a standby ready (standbyPresence.ts), the deploy asks this bot
+ * (SIGWINCH, see index.ts) to move each guild to the standby at its own next
+ * track boundary instead of one cut for all. A queue that is not playing
+ * (nothing queued, paused by a listener, nobody in the call) moves at once;
+ * a playing one is paused the moment its next track starts, before anything
+ * else reacts to that start. Moving a guild means: save its snapshot, mark it
+ * handed over (this process then leaves it alone), delete the queue without
+ * a leave notice, wait for the bot to leave the call, and publish the guild
+ * id for the standby, which rejoins and restores it.
  *
  * The deploy waits for lucky_bot_guild_handover_pending to read 0, then
- * stops this bot and wakes the standby as before. If a publish reaches
- * nobody (the standby is gone), this bot takes the guild back, leaves the
- * migration and the deploy falls back to the whole-bot handover.
+ * stops this bot and wakes the standby as before. A guild counts as pending
+ * until its id is published (or it is taken back).
+ *
+ * Failures keep the music on this bot:
+ * - the old session is still in the call after VOICE_LEAVE_WAIT_MS: the
+ *   guild is taken back (restored here) and tried again at the track after;
+ * - every publish attempt reaches nobody (the standby is gone): the guild is
+ *   taken back, the migration ends and the deploy stops this bot as before.
  */
 export const IDLE_SWEEP_MS = 3_000
-const VOICE_LEAVE_WAIT_MS = 2_000
+export const VOICE_LEAVE_WAIT_MS = 2_000
 const VOICE_LEAVE_POLL_MS = 100
+export const PUBLISH_ATTEMPTS = 3
+const PUBLISH_RETRY_MS = 500
 
 type HandoverQueue = GuildQueue
 
 let sweepTimer: ReturnType<typeof setInterval> | null = null
-const inFlight = new Set<string>()
 // Seen with nothing queued on the previous sweep: a /play may be between
 // creating its queue and adding the first track, so wait one more sweep.
 const seenEmpty = new Set<string>()
+// Taken back after the old session did not leave the call in time: its
+// restore starts a track, which must not be handed over right away again.
+const skipNextStart = new Set<string>()
 
 function storedQueues(): HandoverQueue[] {
     const cache = getStoredClient()?.player?.nodes?.cache
     return Array.from(cache?.values() ?? []) as HandoverQueue[]
 }
 
+function busy(guildId: string): boolean {
+    return isGuildHandedOut(guildId) || isGuildHandoverInFlight(guildId)
+}
+
 /**
- * SIGUSR2: enters the per-guild migration when a standby announced itself.
- * Returns false when it did not (no standby, no client, this process is a
- * standby): the caller then holds the sessions as before.
+ * Enters the per-guild migration when a standby announced itself. Returns
+ * false when it did not (no standby, no client, this process is a standby).
  */
 export async function startGuildMigration(): Promise<boolean> {
     if (isGuildMigrationActive()) return true
@@ -84,6 +100,7 @@ function stopMigration(): void {
     if (sweepTimer) clearInterval(sweepTimer)
     sweepTimer = null
     seenEmpty.clear()
+    skipNextStart.clear()
 }
 
 function hasHuman(queue: HandoverQueue): boolean {
@@ -97,7 +114,7 @@ export function sweepIdleQueues(): void {
     if (!isGuildMigrationActive()) return
     for (const queue of storedQueues()) {
         const guildId = queue.guild.id
-        if (isGuildHandedOut(guildId) || inFlight.has(guildId)) continue
+        if (busy(guildId)) continue
         const empty = !queue.currentTrack && queue.tracks.size === 0
         if (empty) {
             if (!seenEmpty.has(guildId)) {
@@ -121,34 +138,32 @@ export function sweepIdleQueues(): void {
 
 /**
  * playerStart: pauses the queue at the start of its new track and hands it
- * over. Returns whether it did (the caller then skips its own hold).
+ * over. Called first thing, so a session that started during the migration
+ * moves before anyone hears its first song here. Returns whether it did
+ * (the caller then skips everything else for this start).
  */
 export function handOverAtTrackStart(queue: HandoverQueue): boolean {
     const guildId = queue.guild.id
     if (!isGuildMigrationActive()) return false
-    if (isGuildHandedOut(guildId) || inFlight.has(guildId)) return false
+    if (busy(guildId)) return false
+    if (skipNextStart.delete(guildId)) return false
     markGuildPausedForHandover(guildId)
     queue.node.pause()
     void handOverGuild(queue, true)
     return true
 }
 
-async function waitForVoiceLeave(queue: HandoverQueue): Promise<void> {
+/** Whether the old session left the call within VOICE_LEAVE_WAIT_MS. */
+async function waitForVoiceLeave(queue: HandoverQueue): Promise<boolean> {
     const deadline = Date.now() + VOICE_LEAVE_WAIT_MS
     while (queue.guild.members?.me?.voice?.channelId) {
-        if (Date.now() >= deadline) {
-            warnLog({
-                message:
-                    'Guild handover: still in the call after the wait, handing over anyway',
-                data: { guildId: queue.guild.id },
-            })
-            return
-        }
+        if (Date.now() >= deadline) return false
         await new Promise((resolve) => setTimeout(resolve, VOICE_LEAVE_POLL_MS))
     }
+    return true
 }
 
-async function publishGuild(guildId: string): Promise<number> {
+async function publishOnce(guildId: string): Promise<number> {
     const redis = redisClient.getClient()
     if (!redis || !redisClient.isHealthy()) return 0
     try {
@@ -159,7 +174,22 @@ async function publishGuild(guildId: string): Promise<number> {
     }
 }
 
+/** Publishes the guild, retrying a Redis blip. Returns the receivers. */
+async function publishGuild(guildId: string): Promise<number> {
+    for (let attempt = 1; attempt <= PUBLISH_ATTEMPTS; attempt++) {
+        const receivers = await publishOnce(guildId)
+        if (receivers > 0) return receivers
+        if (attempt < PUBLISH_ATTEMPTS) {
+            await new Promise((resolve) =>
+                setTimeout(resolve, PUBLISH_RETRY_MS),
+            )
+        }
+    }
+    return 0
+}
+
 async function takeBack(guildId: string): Promise<void> {
+    unmarkGuildHandedOut(guildId)
     const client = getStoredClient() as CustomClient | null
     if (!client) return
     try {
@@ -183,8 +213,8 @@ export async function handOverGuild(
     pausedByUs: boolean,
 ): Promise<boolean> {
     const guildId = queue.guild.id
-    if (isGuildHandedOut(guildId) || inFlight.has(guildId)) return false
-    inFlight.add(guildId)
+    if (busy(guildId)) return false
+    markGuildHandoverInFlight(guildId)
     seenEmpty.delete(guildId)
     try {
         const hadContent = Boolean(queue.currentTrack) || queue.tracks.size > 0
@@ -221,7 +251,19 @@ export async function handOverGuild(
                 data: { guildId },
             })
         }
-        await waitForVoiceLeave(queue)
+        if (!(await waitForVoiceLeave(queue))) {
+            // The standby joining now would share the call with a session
+            // that is still leaving, and its player could drop the fresh
+            // queue when that leave lands. Keep the guild here instead.
+            warnLog({
+                message:
+                    'Guild handover: still in the call after the wait; keeping the guild and trying again at the next track',
+                data: { guildId },
+            })
+            skipNextStart.add(guildId)
+            await takeBack(guildId)
+            return false
+        }
         const receivers = await publishGuild(guildId)
         if (receivers > 0) {
             infoLog({
@@ -235,7 +277,6 @@ export async function handOverGuild(
                 'Guild handover: no standby took the guild; taking it back and leaving the migration',
             data: { guildId },
         })
-        unmarkGuildHandedOut(guildId)
         stopMigration()
         await takeBack(guildId)
         return false
@@ -248,12 +289,11 @@ export async function handOverGuild(
         })
         return false
     } finally {
-        inFlight.delete(guildId)
+        clearGuildHandoverInFlight(guildId)
     }
 }
 
 /** Test seam. */
 export function resetGuildHandoverForTests(): void {
     stopMigration()
-    inFlight.clear()
 }
