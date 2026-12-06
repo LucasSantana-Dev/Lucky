@@ -319,10 +319,7 @@ const handlePlayerStart = async (
             guildId: queue.guild.id,
             source: streamSource,
         })
-        noteSessionTrackSource(
-            queue.guild.id,
-            streamSource === 'youtube' || streamSource === 'youtubei-native',
-        )
+        noteSessionTrackSource(queue.guild.id, streamSource === 'youtube')
         if (queue.node.volume !== constants.VOLUME)
             queue.node.setVolume(constants.VOLUME)
         // After the reset above, which would otherwise overwrite the fade's
