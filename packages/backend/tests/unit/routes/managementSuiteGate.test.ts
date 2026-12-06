@@ -9,7 +9,7 @@ import {
 
 const isEnabledGlobal =
     featureToggleService.isEnabledGlobal as unknown as jest.Mock<
-        () => Promise<boolean>
+        (name: string) => Promise<boolean>
     >
 
 function buildApp() {
