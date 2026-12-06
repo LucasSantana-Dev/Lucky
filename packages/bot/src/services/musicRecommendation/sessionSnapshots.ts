@@ -101,6 +101,13 @@ const MAX_SNAPSHOT_TRACKS = 25
 /** Maximum age in ms for a snapshot to be automatically restored (30 minutes). */
 const DEFAULT_MAX_SNAPSHOT_AGE_MS = 30 * 60 * 1_000
 
+/**
+ * A session tally is carried over only from a snapshot this recent: a deploy
+ * restores within seconds, the 30 s autosave plus a quick restart within a
+ * couple of minutes.
+ */
+const CARRY_MAX_SNAPSHOT_AGE_MS = 3 * 60 * 1_000
+
 /** How often playing queues are re-saved, so a crash loses little progress. */
 export const SNAPSHOT_AUTOSAVE_INTERVAL_MS = 30_000
 
@@ -298,9 +305,16 @@ export class MusicSessionSnapshotService {
         this.frozen = true
     }
 
-    /** True once shutdown saved its snapshots: this process is going away. */
-    isFrozen(): boolean {
-        return this.frozen
+    // Guilds whose last save landed (and was not deleted since).
+    private readonly persisted = new Set<string>()
+
+    /**
+     * True when this process is shutting down and the guild's session is
+     * saved for the next bot to restore. A session whose save was skipped or
+     * failed is not: its teardown is a real end.
+     */
+    isLeftForNextBot(guildId: string): boolean {
+        return this.frozen && this.persisted.has(guildId)
     }
 
     async saveSnapshot(
@@ -320,6 +334,7 @@ export class MusicSessionSnapshotService {
                 .map((track) => toSnapshotTrack(track as Track))
 
             if (!currentTrack && upcomingTracks.length === 0) {
+                this.persisted.delete(guildId)
                 return null
             }
 
@@ -360,6 +375,7 @@ export class MusicSessionSnapshotService {
                 create: { guildId, ...data },
                 update: data,
             })
+            this.persisted.add(guildId)
 
             return {
                 sessionSnapshotId,
@@ -370,6 +386,7 @@ export class MusicSessionSnapshotService {
                 voiceChannelId: queue.channel?.id,
             }
         } catch (error) {
+            this.persisted.delete(queue.guild?.id)
             errorLog({
                 message: 'Failed to save music session snapshot',
                 error,
@@ -510,6 +527,7 @@ export class MusicSessionSnapshotService {
     async deleteSnapshot(guildId: string): Promise<void> {
         // Handed to the standby: this process must not drop what it restores.
         if (isGuildHandedOut(guildId)) return
+        this.persisted.delete(guildId)
         try {
             const prisma = getPrismaClient()
             await prisma.musicSessionSnapshot.deleteMany({ where: { guildId } })
@@ -725,8 +743,12 @@ export class MusicSessionSnapshotService {
             const parsedTally = parseSessionTally(
                 snapshot.currentTrack?.sessionTally,
             )
+            // A snapshot older than a deploy's swap is a crash or an outage:
+            // the listeners heard nothing for that long, so a new session.
             const carriedTally =
-                parsedTally && parsedTally.bootId !== currentBootId()
+                parsedTally &&
+                parsedTally.bootId !== currentBootId() &&
+                Date.now() - snapshot.savedAt <= CARRY_MAX_SNAPSHOT_AGE_MS
                     ? parsedTally
                     : undefined
 

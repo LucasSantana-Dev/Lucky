@@ -41,6 +41,13 @@ export type SessionTally = {
 
 const BOOT_ID = randomUUID()
 
+// The last tally folded in per guild (bootId:startedAt).
+const carried = new Map<string, string>()
+
+export function resetCarriedTalliesForTests(): void {
+    carried.clear()
+}
+
 export function currentBootId(): string {
     return BOOT_ID
 }
@@ -106,6 +113,11 @@ export function carrySessionTally(
     now = Date.now(),
 ): boolean {
     if (!tally || tally.bootId === BOOT_ID) return false
+    // The same snapshot restored twice (a restore retried after play()
+    // failed) must not add its counts twice.
+    const key = `${tally.bootId}:${tally.startedAt}`
+    if (carried.get(guildId) === key) return false
+    carried.set(guildId, key)
     // A start in the future is clock skew between hosts; keep this process's.
     const startedAt = Math.min(tally.startedAt, now)
     mergeSession(

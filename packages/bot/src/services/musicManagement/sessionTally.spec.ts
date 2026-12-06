@@ -10,6 +10,7 @@ import {
     currentBootId,
     exportSessionTally,
     parseSessionTally,
+    resetCarriedTalliesForTests,
     type SessionTally,
 } from './sessionTally'
 import {
@@ -59,6 +60,7 @@ function fromOldBot(overrides: Partial<SessionTally> = {}): SessionTally {
 
 afterEach(() => {
     resetActiveSessionsForTests()
+    resetCarriedTalliesForTests()
     takeSessionSources('g1')
     takeSkipStreak('g1')
 })
@@ -125,6 +127,12 @@ describe('session tally across a deploy', () => {
         expect(exportSessionTally('g1', 'a')?.currentTrackCounted).toBe(false)
         // Still there for the session end.
         expect(takeSession('g1', MINUTE)).toBeDefined()
+    })
+
+    it('adds the same tally only once (a retried restore)', () => {
+        expect(carrySessionTally('g1', fromOldBot(), MINUTE)).toBe(true)
+        expect(carrySessionTally('g1', fromOldBot(), MINUTE)).toBe(false)
+        expect(exportSessionTally('g1')).toMatchObject({ tracks: 12 })
     })
 
     it('has nothing to export for a guild with no session', () => {

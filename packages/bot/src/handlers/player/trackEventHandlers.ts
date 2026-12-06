@@ -648,7 +648,7 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
     void clearAutoplayGuildState(queue.guild.id)
     if (
         isGuildHandedOut(queue.guild.id) ||
-        musicSessionSnapshotService.isFrozen()
+        musicSessionSnapshotService.isLeftForNextBot(queue.guild.id)
     ) {
         // Handed to the standby (deploy), or torn down by this process's
         // own shutdown after it saved the session: the session goes on in

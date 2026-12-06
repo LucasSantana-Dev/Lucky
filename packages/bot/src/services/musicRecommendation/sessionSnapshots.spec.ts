@@ -1538,6 +1538,64 @@ describe('MusicSessionSnapshotService', () => {
             takeSession('guild-carried')
         })
 
+        it('starts a new session from a snapshot older than a deploy (outage)', async () => {
+            mockFindUnique.mockResolvedValueOnce(
+                currentTrackRow(
+                    {
+                        positionMs: 95_000,
+                        durationMs: 3_600_000,
+                        sessionTally: {
+                            bootId: 'crashed-bot',
+                            startedAt: Date.now() - 60 * MINUTE,
+                            tracks: 9,
+                            autoplayTracks: 0,
+                            skips: 0,
+                            errors: 0,
+                            peakListeners: 2,
+                            sourceTracks: 9,
+                            youtubeTracks: 9,
+                            streakSkips: 0,
+                            streakAutoplaySkips: 0,
+                            currentTrackCounted: true,
+                        },
+                    },
+                    10 * MINUTE,
+                ),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-outage')
+
+            await service.restoreSnapshot(queue)
+
+            const resumed = (queue.addTrack as jest.Mock).mock.calls[0][0]
+            expect(resumed.metadata).not.toHaveProperty('sessionCounted')
+            expect(exportSessionTally('guild-outage')).toBeUndefined()
+        })
+
+        it('knows which sessions shutdown left for the next bot', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-left' },
+                currentTrack: {
+                    title: 'Now Song',
+                    author: 'Now Artist',
+                    url: 'https://example.com/now',
+                    duration: '5:00',
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 1_000, isPaused: () => false },
+            } as unknown as GuildQueue
+            await service.saveSnapshot(queue)
+            expect(service.isLeftForNextBot('guild-left')).toBe(false)
+
+            service.freeze()
+
+            expect(service.isLeftForNextBot('guild-left')).toBe(true)
+            // Never saved: its teardown is a real end.
+            expect(service.isLeftForNextBot('guild-unsaved')).toBe(false)
+        })
+
         it('saves the session tally with the current track', async () => {
             noteSessionTrackStart(
                 'guild-tally',

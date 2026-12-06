@@ -42,7 +42,7 @@ const resetAutoplayCountMock = jest.fn()
 const watchdogArmMock = jest.fn()
 const watchdogClearMock = jest.fn()
 const saveSnapshotMock = jest.fn()
-const isFrozenMock = jest.fn(() => false)
+const isLeftForNextBotMock = jest.fn((_guildId: string) => false)
 const clearStatusMock = jest.fn()
 const infoLogMock = jest.fn()
 const debugLogMock = jest.fn()
@@ -133,7 +133,7 @@ jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
         saveSnapshot: (...args: unknown[]) => saveSnapshotMock(...args),
         clearSnapshotIfStale: jest.fn().mockResolvedValue(undefined),
-        isFrozen: () => isFrozenMock(),
+        isLeftForNextBot: (guildId: string) => isLeftForNextBotMock(guildId),
     },
 }))
 
@@ -1511,7 +1511,7 @@ describe('track history when a queue is deleted mid-play', () => {
         const track = { ...createTrack('shutdown-0'), durationMS: 200_000 }
         await handlers.playerStart(queue, asTrack(track))
         jest.advanceTimersByTime(60_000)
-        isFrozenMock.mockReturnValueOnce(true)
+        isLeftForNextBotMock.mockReturnValueOnce(true)
         await handlers.queueDelete(queue)
 
         expect(sessionEnd('guild-shutdown')).toBeUndefined()
