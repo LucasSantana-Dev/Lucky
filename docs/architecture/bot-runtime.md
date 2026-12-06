@@ -1,6 +1,6 @@
 # Bot runtime: startup, interactions, shutdown
 
-**Status:** describes `main` at `5a6997f` (2026-12-06). Paths are relative to
+**Status:** describes `main` at `ead7772` (2026-12-06). Paths are relative to
 `packages/bot/src` unless they start with `packages/` or `scripts/`.
 
 ## TL;DR
@@ -9,7 +9,9 @@
   `Player`, every scheduler and a metrics server on `METRICS_PORT` (9091).
 - Signals are registered before the first `await`: SIGTERM and SIGINT shut
   down gracefully, SIGUSR2 asks for a restart between songs, SIGWINCH asks
-  a deploy standby to take over ([deploy-handover.md](deploy-handover.md)).
+  a deploy standby to take over or, on the active bot, starts moving each
+  guild to a ready standby at its next track
+  ([deploy-handover.md](deploy-handover.md#flow-2b-per-guild-handover)).
 - On a deploy a second bot process boots as a **standby** when another bot
   holds the Redis lease `lucky:bot:active:<CLIENT_ID>`
   (`services/handover/activeLease.ts`): it logs in and loads the Player and
@@ -66,6 +68,14 @@ session publisher; `handleEvents` is deferred to `onActivation`; and on
 `clientReady` it resolves the ready promise but awaits `whenActive()` before
 `runReady`. On SIGWINCH it takes the lease, the activation hooks register the
 handlers and prewarm the saved streams, and `runReady` restores the sessions.
+
+While it waits, the standby also subscribes to
+`lucky:handover:guild:<CLIENT_ID>` and writes the presence key
+`lucky:bot:standby:<CLIENT_ID>` (15 s TTL) (`guildReceiver.ts`,
+`standbyPresence.ts`). Each guild id the old bot publishes is restored right
+away on the standby, which answers interactions only for those guilds until
+it is fully active; the startup sweep at activation skips guilds already
+playing ([Flow 2b](deploy-handover.md#flow-2b-per-guild-handover)).
 
 If Redis is down at boot the bot logs a warning and runs degraded (and
 claims active without a lease). If

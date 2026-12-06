@@ -6,7 +6,7 @@ agents: every page opens with a TL;DR, names real paths, and marks work that
 is not merged yet as **PLANNED**.
 
 **Status:** each page names the `main` commit it describes in its own
-`Status` line (2026-12-06: `e0a415a`, deploy pages `5a6997f`). Package
+`Status` line (2026-12-06: `e0a415a`, deploy pages `ead7772`). Package
 layout, conventions and command loading stay in
 [overview.md](overview.md); vocabulary (Guild, Member, Session,
 Recap) in [CONTEXT.md](../../CONTEXT.md); decisions in
@@ -60,7 +60,7 @@ flowchart LR
 | [music-pipeline.md](music-pipeline.md) | `/play` resolution, the Spotify to YouTube/SoundCloud Bridge, track lifecycle, autoplay, external API guards. |
 | [web-panel.md](web-panel.md) | Backend middleware and routes, Discord login, guild access, invite attribution, panel to bot control over Redis and SSE, render sidecar. |
 | [infra-and-delivery.md](infra-and-delivery.md) | Compose services, ingress, CI, release and deploy pipeline, Prisma domains, Redis keys, observability. |
-| [deploy-handover.md](deploy-handover.md) | Deploy without a pause: standby handover over a Redis lease, swap priority rule, SIGUSR2 fallback, snapshot freeze and restore, the planned per-guild handover, runbook. |
+| [deploy-handover.md](deploy-handover.md) | Deploy without a pause: standby handover over a Redis lease, swap priority rule, SIGUSR2 fallback, snapshot freeze and restore, per-guild handover at each server's track end, runbook. |
 
 ## Questions this folder answers
 
@@ -81,6 +81,7 @@ flowchart LR
 | Where do I look when something breaks in production? | [infra-and-delivery.md#observability](infra-and-delivery.md#observability) |
 | Why does a deploy not restart the bot right away? | [deploy-handover.md#flow-1-deploy-decides-how-and-when-the-bot-changes](deploy-handover.md#flow-1-deploy-decides-how-and-when-the-bot-changes) |
 | How does the new bot take over from the old one? | [deploy-handover.md#flow-2-standby-handover](deploy-handover.md#flow-2-standby-handover) |
+| How does each server move to the new bot at its own track end? | [deploy-handover.md#flow-2b-per-guild-handover](deploy-handover.md#flow-2b-per-guild-handover) |
 | Why did a cut track resume at its position? | [deploy-handover.md#flow-4-shutdown-order-on-the-old-bot](deploy-handover.md#flow-4-shutdown-order-on-the-old-bot) |
 | Which servers must not hear a deploy? | [deploy-handover.md#flow-3-swap-priority-rule](deploy-handover.md#flow-3-swap-priority-rule) |
 | Did the last handover work, and how do I turn it off? | [deploy-handover.md#runbook-verify-roll-back-disable](deploy-handover.md#runbook-verify-roll-back-disable) |

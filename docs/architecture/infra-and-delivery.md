@@ -101,8 +101,8 @@ Details:
   `force_bot_restart` and `allow_deploy_unverified_oauth`.
 - `deploy-frontend-cf.yml` publishes the frontend to Cloudflare Pages after a
   deploy.
-- How the bot is swapped (standby handover over a Redis lease, the swap
-  priority rule, the SIGUSR2 fallback):
+- How the bot is swapped (standby handover over a Redis lease, each server
+  moved at its own track end, the swap priority rule, the SIGUSR2 fallback):
   [deploy-handover.md](deploy-handover.md). Full deploy reference:
   [ci-cd.md](../operations/ci-cd.md). Release batching: [release-cadence.md](../operations/release-cadence.md).
 
@@ -146,6 +146,8 @@ recreates the bot. Guide: [database-migrations.md](../guides/database-migrations
 | `job:<id>:progress`, BullMQ `batch-jobs`                         | bot                           | bot, backend     |
 | `webapp:session:*`                                               | backend                       | backend          |
 | `lucky:bot:active:<CLIENT_ID>`                                   | deploy handover lease (#3579) | bot              |
+| `lucky:bot:standby:<CLIENT_ID>` (15 s TTL)                       | standby presence (#3616)      | old bot          |
+| `lucky:handover:guild:<CLIENT_ID>` (pub/sub)                     | old bot, per guild (#3616)    | standby          |
 
 Key definitions: `packages/shared/src/services/music/types.ts`,
 `packages/shared/src/constants/`, `packages/shared/src/utils/spotify/`.
@@ -164,7 +166,8 @@ Key definitions: `packages/shared/src/services/music/types.ts`,
 Bot metrics used by the deploy: `lucky_bot_active_listener_sessions`,
 `lucky_bot_restart_drain_supported`, `lucky_bot_handover_supported`,
 `lucky_bot_standby`, `lucky_bot_swap_blocking_sessions`,
-`lucky_bot_swap_protected_mid_track_sessions`.
+`lucky_bot_swap_protected_mid_track_sessions`,
+`lucky_bot_guild_handover_supported`, `lucky_bot_guild_handover_pending`.
 
 More: [observability.md](../operations/observability.md),
 [sentry-monitoring.md](../operations/sentry.md), [logging.md](../guides/logging.md).
