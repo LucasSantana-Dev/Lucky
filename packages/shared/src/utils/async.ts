@@ -5,6 +5,8 @@
  * guild-context stalls).
  */
 
+import { setTimeout as sleepFor } from 'node:timers/promises'
+
 /** Rejection produced when a {@link withTimeout} deadline fires first. */
 export class TimeoutError extends Error {
     readonly label: string
@@ -53,7 +55,4 @@ export const withTimeout = <T>(
 }
 
 /** Resolve after `ms` milliseconds. Used for backoff between retries. */
-export const delay = (ms: number): Promise<void> =>
-    new Promise((resolve) => {
-        setTimeout(resolve, ms)
-    })
+export const delay = (ms: number): Promise<void> => sleepFor(ms)

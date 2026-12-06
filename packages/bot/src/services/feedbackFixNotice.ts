@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
     ActionRowBuilder,
     ButtonBuilder,
@@ -243,8 +244,6 @@ async function deliverNotice(
     )
     return posted ? 'channel' : 'undeliverable'
 }
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function findPendingNotices(version: string): Promise<PendingNotice[]> {
     const rows = (await feedbackTable().findMany({
