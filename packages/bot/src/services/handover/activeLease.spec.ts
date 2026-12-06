@@ -407,5 +407,13 @@ describe('activeLease', () => {
 
         await expect(releaseActiveLease()).resolves.toBeUndefined()
         expect(holdsActiveLease()).toBe(false)
+        const { warnLog } = jest.requireMock('@lucky/shared/utils') as {
+            warnLog: jest.Mock
+        }
+        expect(warnLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Handover: could not release the lease',
+            }),
+        )
     })
 })
