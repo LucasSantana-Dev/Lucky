@@ -1,6 +1,6 @@
 # Bot runtime: startup, interactions, shutdown
 
-**Status:** describes `main` at `e0a415a` (2026-12-06). Paths are relative to
+**Status:** describes `main` at `5a6997f` (2026-12-06). Paths are relative to
 `packages/bot/src` unless they start with `packages/` or `scripts/`.
 
 ## TL;DR
@@ -8,8 +8,13 @@
 - One Node process (`index.ts`) owns the Discord gateway, the discord-player
   `Player`, every scheduler and a metrics server on `METRICS_PORT` (9091).
 - Signals are registered before the first `await`: SIGTERM and SIGINT shut
-  down gracefully, SIGUSR2 asks for a restart between songs
-  ([deploy-handover.md](deploy-handover.md)).
+  down gracefully, SIGUSR2 asks for a restart between songs, SIGWINCH asks
+  a deploy standby to take over ([deploy-handover.md](deploy-handover.md)).
+- On a deploy a second bot process boots as a **standby** when another bot
+  holds the Redis lease `lucky:bot:active:<CLIENT_ID>`
+  (`services/handover/activeLease.ts`): it logs in and loads the Player and
+  commands, but registers no event or voice handlers and skips the ready work
+  until it takes over.
 - Every interaction goes through `handlers/eventHandler.ts`
   (`handleInteractionCreate`), which routes autocomplete, buttons, context
   menus, the help select and slash commands. Slash commands pass two gates
@@ -31,7 +36,8 @@ sequenceDiagram
     P->>P: await ensureEnvironment, Sentry
     P->>I: await initializeBot
     I->>I: command event buffer, await Redis services
-    I-->>I: prewarmSnapshotStreams (not awaited)
+    I->>I: await claimActiveLease (active or standby)
+    I-->>I: prewarmSnapshotStreams (not awaited, active only)
     I->>I: await provider health
     I->>C: await createDiscordClient (intents, command timing on REST)
     I->>I: await createPlayerWithHandlers
@@ -53,7 +59,16 @@ forgets: `syncGuildsOnReady`, `ensureHelpPanel`, `notifyFixedFeedbackAuthors`,
 `postReleaseUpdate` (the per-release post in the support server),
 `startBatchJobWorker` and an hourly follower role sync.
 
-If Redis is down at boot the bot logs a warning and runs degraded. If
+A standby (see [deploy-handover.md](deploy-handover.md#flow-2-standby-handover))
+follows the same order with three differences: the Player is built without
+the client voice handlers and without the watchdog, autosave and live
+session publisher; `handleEvents` is deferred to `onActivation`; and on
+`clientReady` it resolves the ready promise but awaits `whenActive()` before
+`runReady`. On SIGWINCH it takes the lease, the activation hooks register the
+handlers and prewarm the saved streams, and `runReady` restores the sessions.
+
+If Redis is down at boot the bot logs a warning and runs degraded (and
+claims active without a lease). If
 `initializeBot` fails, `main().catch` flushes Sentry and exits 1 so the
 container restart policy can bring it back.
 
@@ -110,10 +125,14 @@ flowchart TD
 1. Stop presence, web music handler and every scheduler, Twitch.
 2. `await stopBatchJobWorker()`.
 3. Stop RSS, watchdog monitors, live sessions publisher, snapshot autosave.
-4. `await saveMusicSnapshots()`, capped at 5 s.
+4. `await saveMusicSnapshots()`, capped at 5 s, then
+   `musicSessionSnapshotService.freeze()`: the voice teardown below would
+   otherwise save each queue again at position 0.
 5. `client.removeAllListeners()`, `await client.destroy()`.
-6. Flush the command event buffer, stop the metrics server.
-7. `flushSentry(3000)`, `exit(0)`.
+6. `await releaseActiveLease()`, last, so a waiting standby never joins a
+   call this bot is still leaving.
+7. Flush the command event buffer, stop the metrics server.
+8. `flushSentry(3000)`, `exit(0)`.
 
 Compose gives the bot `stop_grace_period: 30s`.
 
@@ -137,7 +156,7 @@ Compose gives the bot `stop_grace_period: 30s`.
 | `bot/clientStore.ts`                        | The client singleton (`getStoredClient`).                                                                                                                                                                                                                  |
 | `handlers/`                                 | Discord adapters: `eventHandler` (router), `commandsHandler` (dispatch and gates), `clientHandler` (client, login, ready), `player/` (factory, extractors, stream bridge, track events), `webMusic/` (Redis bridge), `message/`, member, audit, reactions. |
 | `functions/<category>/`                     | Slash commands, button handlers, context menus, batch executors. Categories: general, music, automod, management, moderation.                                                                                                                              |
-| `services/`                                 | Domain logic: musicManagement, musicRecommendation, recap, onboarding, topgg, handover (planned) and more.                                                                                                                                                 |
+| `services/`                                 | Domain logic: musicManagement, musicRecommendation, recap, onboarding, topgg, handover (deploy standby lease) and more.                                                                                                                                    |
 | `utils/`                                    | Schedulers, monitoring (metrics, timing, command events), command loader.                                                                                                                                                                                  |
 | `twitch/`, `spotify/`, `deezer/`, `lastfm/` | External API clients.                                                                                                                                                                                                                                      |
 | `i18n/`, `locales/`                         | Translation.                                                                                                                                                                                                                                               |
