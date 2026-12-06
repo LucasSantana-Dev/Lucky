@@ -38,7 +38,7 @@ export const PUBLIC_ROUTES: RouteMeta[] = [
         path: '/',
         title: 'Lucky — Free Discord music bot with autoplay & dashboard',
         description:
-            "Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free, no paywall.",
+            "Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free to use.",
     },
     {
         path: '/docs',
