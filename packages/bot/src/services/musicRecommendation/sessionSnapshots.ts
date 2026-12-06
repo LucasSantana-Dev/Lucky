@@ -25,6 +25,13 @@ import { isHostedYoutubeEnabled } from '../../config/featureFlags'
 import { isHost } from '../../utils/general/urlHost'
 import { textSearchBlockOptions } from '../../functions/music/commands/play/handlers/resolveProvider'
 import { planCurrentTrack, type CurrentTrackPlan } from './currentTrackPlan'
+import {
+    carrySessionTally,
+    currentBootId,
+    exportSessionTally,
+    parseSessionTally,
+    type SessionTally,
+} from '../musicManagement/sessionTally'
 
 /**
  * Extracts the structured Prisma error fields (`code` + `meta`) for logging.
@@ -63,6 +70,10 @@ export type SnapshotTrack = {
     // posted, so the new bot can turn it into a "back" note (restartNotice.ts).
     restartNoticeChannelId?: string
     restartNoticeMessageId?: string
+    // Current track only: the session's usage numbers (duration, tracks,
+    // skips), so the next bot goes on counting the same session instead of
+    // starting a new one at every deploy (sessionTally.ts).
+    sessionTally?: SessionTally
 }
 
 export type QueueSessionSnapshot = {
@@ -193,6 +204,25 @@ export function backfillTrackText(
         track.author = entry.author
 }
 
+/**
+ * The restored current track goes on from where the old bot left it: what it
+ * already played counts toward this play (history, skip and autoplay
+ * outcome), and a start the old bot already counted is not counted again.
+ */
+function markResumedTrack(
+    track: Track,
+    resumedFromMs: number,
+    sessionCounted: boolean,
+): void {
+    if (resumedFromMs <= 0 && !sessionCounted) return
+    const existing = (track.metadata ?? {}) as Record<string, unknown>
+    track.setMetadata({
+        ...existing,
+        ...(resumedFromMs > 0 ? { resumedFromMs } : {}),
+        ...(sessionCounted ? { sessionCounted: true } : {}),
+    })
+}
+
 function applySnapshotMetadata(
     track: Track,
     snapshotId: string,
@@ -268,6 +298,11 @@ export class MusicSessionSnapshotService {
         this.frozen = true
     }
 
+    /** True once shutdown saved its snapshots: this process is going away. */
+    isFrozen(): boolean {
+        return this.frozen
+    }
+
     async saveSnapshot(
         queue: GuildQueue,
     ): Promise<QueueSessionSnapshot | null> {
@@ -288,12 +323,16 @@ export class MusicSessionSnapshotService {
                 return null
             }
 
+            const sessionTally = currentTrack
+                ? exportSessionTally(guildId, (currentTrack as Track).id)
+                : undefined
             const currentSnapshot = currentTrack
                 ? {
                       ...toSnapshotTrack(currentTrack as Track),
                       ...playbackState(queue, currentTrack as Track),
                       ...panelLocation(queue),
                       ...restartNoticeLocation(guildId),
+                      ...(sessionTally ? { sessionTally } : {}),
                   }
                 : null
             const sessionSnapshotId = randomUUID()
@@ -681,6 +720,15 @@ export class MusicSessionSnapshotService {
             ]
             const fallbackEntries = new Set<SnapshotTrack>(droppedAutoplay)
             let primaryRestoredCount = 0
+            // From another process only (a deploy or a restart): this
+            // process's own tally is already in memory.
+            const parsedTally = parseSessionTally(
+                snapshot.currentTrack?.sessionTally,
+            )
+            const carriedTally =
+                parsedTally && parsedTally.bootId !== currentBootId()
+                    ? parsedTally
+                    : undefined
 
             let restoredCount = 0
             let skippedYoutubeCount = 0
@@ -762,6 +810,11 @@ export class MusicSessionSnapshotService {
                     ) {
                         resumeSeekMs = currentPlan.seekMs
                         resumePaused = entry.paused === true
+                        markResumedTrack(
+                            track as Track,
+                            resumeSeekMs,
+                            carriedTally?.currentTrackCounted === true,
+                        )
                     }
                     restoredTracks.push(track as Track)
                     restoredCount += 1
@@ -810,6 +863,9 @@ export class MusicSessionSnapshotService {
                         skippedYoutubeCount: 0,
                     }
                 }
+
+                // Before play(): the restored track's playerStart reads it.
+                carrySessionTally(queue.guild.id, carriedTally)
 
                 if (!queue.node.isPlaying()) {
                     if (resumeSeekMs > 0) {

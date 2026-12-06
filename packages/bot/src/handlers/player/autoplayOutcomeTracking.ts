@@ -58,6 +58,30 @@ export function takeGuildLastStartedTrack(guildId: string): Track | undefined {
     return track
 }
 
+/**
+ * Where a track restored after a deploy or restart resumed, in ms: the old
+ * bot already played that much of it (sessionSnapshots.ts sets it on the
+ * restored track's metadata). 0 for every normal play.
+ */
+export function resumedFromMs(track: Track | undefined): number {
+    const value = (track?.metadata as { resumedFromMs?: unknown } | null)
+        ?.resumedFromMs
+    return typeof value === 'number' && Number.isFinite(value) && value > 0
+        ? value
+        : 0
+}
+
+/**
+ * Whether the previous bot process already counted this track's start in the
+ * session tally (sessionTally.ts), so this process does not count it twice.
+ */
+export function isSessionCountedTrack(track: Track | undefined): boolean {
+    return (
+        (track?.metadata as { sessionCounted?: unknown } | null)
+            ?.sessionCounted === true
+    )
+}
+
 export function setTrackPlayStart(track: Track, startedAt: number): void {
     const queue = trackPlayStartTimes.get(track)
     if (queue) {
@@ -126,6 +150,24 @@ export function noteTrackEnd(
     guildSkipStreaks.set(guildId, streak)
 }
 
+/** The guild's skip streak, left in place (a deploy carries it over). */
+export function peekSkipStreak(guildId: string): SkipStreak {
+    const streak = guildSkipStreaks.get(guildId)
+    return streak ? { ...streak } : { skips: 0, autoplaySkips: 0 }
+}
+
+/** Adds a streak carried over from the previous bot process. */
+export function addSkipStreak(guildId: string, carried: SkipStreak): void {
+    if (carried.skips <= 0 && carried.autoplaySkips <= 0) return
+    const streak = guildSkipStreaks.get(guildId) ?? {
+        skips: 0,
+        autoplaySkips: 0,
+    }
+    streak.skips += carried.skips
+    streak.autoplaySkips += carried.autoplaySkips
+    guildSkipStreaks.set(guildId, streak)
+}
+
 /** Removes and returns the guild's skip streak. */
 export function takeSkipStreak(guildId: string): SkipStreak {
     const streak = guildSkipStreaks.get(guildId) ?? {
@@ -153,6 +195,27 @@ export function noteSessionTrackSource(
     }
     sources.tracks += 1
     if (fromYoutube) sources.youtubeTracks += 1
+    guildSessionSources.set(guildId, sources)
+}
+
+/** The guild's session source tally, left in place. */
+export function peekSessionSources(guildId: string): SessionSources {
+    const sources = guildSessionSources.get(guildId)
+    return sources ? { ...sources } : { tracks: 0, youtubeTracks: 0 }
+}
+
+/** Adds a source tally carried over from the previous bot process. */
+export function addSessionSources(
+    guildId: string,
+    carried: SessionSources,
+): void {
+    if (carried.tracks <= 0 && carried.youtubeTracks <= 0) return
+    const sources = guildSessionSources.get(guildId) ?? {
+        tracks: 0,
+        youtubeTracks: 0,
+    }
+    sources.tracks += carried.tracks
+    sources.youtubeTracks += carried.youtubeTracks
     guildSessionSources.set(guildId, sources)
 }
 

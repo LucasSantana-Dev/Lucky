@@ -42,6 +42,7 @@ const resetAutoplayCountMock = jest.fn()
 const watchdogArmMock = jest.fn()
 const watchdogClearMock = jest.fn()
 const saveSnapshotMock = jest.fn()
+const isFrozenMock = jest.fn(() => false)
 const clearStatusMock = jest.fn()
 const infoLogMock = jest.fn()
 const debugLogMock = jest.fn()
@@ -132,6 +133,7 @@ jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
         saveSnapshot: (...args: unknown[]) => saveSnapshotMock(...args),
         clearSnapshotIfStale: jest.fn().mockResolvedValue(undefined),
+        isFrozen: () => isFrozenMock(),
     },
 }))
 
@@ -1501,6 +1503,48 @@ describe('track history when a queue is deleted mid-play', () => {
                 message: 'Session handed over to the standby',
             }),
         )
+    })
+
+    it('a queue torn down by the shutdown after its save is not a session end', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('guild-shutdown')
+        const track = { ...createTrack('shutdown-0'), durationMS: 200_000 }
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(60_000)
+        isFrozenMock.mockReturnValueOnce(true)
+        await handlers.queueDelete(queue)
+
+        expect(sessionEnd('guild-shutdown')).toBeUndefined()
+        // The next bot resumes the track and records the whole play.
+        expect(addTrackToHistoryMock).not.toHaveBeenCalled()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Session left for the next bot (shutdown)',
+            }),
+        )
+    })
+
+    it('a track resumed after a deploy counts what the old bot played, once', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('guild-resumed')
+        const track = {
+            ...createTrack('resumed-0'),
+            durationMS: 200_000,
+            metadata: { resumedFromMs: 120_000, sessionCounted: true },
+        }
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(79_600)
+        await handlers.playerFinish(queue, asTrack(track))
+        await handlers.queueDelete(queue)
+
+        // One play of the whole track, not 80 s of a skipped one.
+        expect(addTrackToHistoryMock).toHaveBeenCalledWith(
+            track,
+            'guild-resumed',
+            { playDuration: 200 },
+        )
+        // The old bot already counted its start.
+        expect(sessionEnd('guild-resumed')).toMatchObject({ tracks: 0 })
     })
 
     it('marks a session whose audio never came from YouTube', async () => {

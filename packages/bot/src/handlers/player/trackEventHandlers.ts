@@ -92,6 +92,8 @@ import {
     getPausedMs,
     guildRecentSkipCounts,
     OUTCOME_ACCEPT_PLAY_RATIO,
+    isSessionCountedTrack,
+    resumedFromMs,
 } from './autoplayOutcomeTracking'
 
 // A manual skip emits playerSkip and then, once the voice player has played
@@ -119,7 +121,13 @@ export const setupTrackHandlers = ({
         // history or scrobble: the standby plays the track and does those.
         // A session created after the migration started moves here too.
         if (handOverAtTrackStart(queue)) return
-        noteSessionTrackStart(queue.guild.id, track, listenerIds(queue).length)
+        noteSessionTrackStart(
+            queue.guild.id,
+            track,
+            listenerIds(queue).length,
+            Date.now(),
+            isSessionCountedTrack(track),
+        )
         // A teardown mark nothing consumed must not name this session's end.
         clearSessionEndMark(queue.guild.id)
         clearIdleTimer(queue.guild.id)
@@ -300,7 +308,10 @@ const handlePlayerStart = async (
     client: { user?: { id: string } | null },
 ): Promise<void> => {
     try {
-        setTrackPlayStart(track, Date.now())
+        // A track resumed after a deploy started, for this play, when the
+        // old bot started it: what that bot played counts here, so the
+        // history row, the skip rule and the autoplay outcome see one play.
+        setTrackPlayStart(track, Date.now() - resumedFromMs(track))
         setGuildLastStartedTrack(queue.guild.id, track)
         recordedBySkip.delete(track)
         resetPausedTime(queue.guild.id)
@@ -319,10 +330,13 @@ const handlePlayerStart = async (
             guildId: queue.guild.id,
             source: streamSource,
         })
-        noteSessionTrackSource(
-            queue.guild.id,
-            streamSource === 'youtube' || streamSource === 'youtubei-native',
-        )
+        if (!isSessionCountedTrack(track)) {
+            noteSessionTrackSource(
+                queue.guild.id,
+                streamSource === 'youtube' ||
+                    streamSource === 'youtubei-native',
+            )
+        }
         if (queue.node.volume !== constants.VOLUME)
             queue.node.setVolume(constants.VOLUME)
         // After the reset above, which would otherwise overwrite the fade's
@@ -491,7 +505,12 @@ const handlePlayerFinish = async (
         // A stream that died right after it started was never heard: it is
         // not a play, not a skip and not a rejection of an autoplay pick. A
         // requested one is found again and played before the autoplay.
-        if (!recordedOnSkip && isCollapsedStream(track, startTime)) {
+        // Measured from this process's own start of the stream.
+        const streamStart =
+            startTime === undefined
+                ? undefined
+                : startTime + resumedFromMs(track)
+        if (!recordedOnSkip && isCollapsedStream(track, streamStart)) {
             await handleCollapsedFinish(queue, track)
             return
         }
@@ -619,13 +638,21 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
     // Refill counter and mood cache belong to the session that just ended
     // (#3280); /leave and the idle disconnect both land here via delete().
     void clearAutoplayGuildState(queue.guild.id)
-    if (isGuildHandedOut(queue.guild.id)) {
-        // Handed to the standby (deploy): the session goes on there. Not an
-        // end, and the track it was paused on was not stopped by anyone.
+    if (
+        isGuildHandedOut(queue.guild.id) ||
+        musicSessionSnapshotService.isFrozen()
+    ) {
+        // Handed to the standby (deploy), or torn down by this process's
+        // own shutdown after it saved the session: the session goes on in
+        // the next bot, which carries its tally over (sessionTally.ts). Not
+        // an end, and the track it was on was not stopped by anyone, so no
+        // "Session ended" and no history row for it here.
         takeGuildLastStartedTrack(queue.guild.id)
         if (queue.currentTrack) takeTrackPlayStart(queue.currentTrack)
         infoLog({
-            message: 'Session handed over to the standby',
+            message: isGuildHandedOut(queue.guild.id)
+                ? 'Session handed over to the standby'
+                : 'Session left for the next bot (shutdown)',
             data: { guildId: queue.guild.id },
         })
         return
