@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.102.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.101.0...v2.102.0) (2026-12-06)
+
+
+### Features
+
+* **backend:** tie each invite click to the guild it added ([#3575](https://github.com/LucasSantana-Dev/Lucky/issues/3575)) ([1134cab](https://github.com/LucasSantana-Dev/Lucky/commit/1134cabbf8c123d9df97549e2a56eff72e1809f5))
+* **bot:** add a personal card to the yearly retrospective ([#3571](https://github.com/LucasSantana-Dev/Lucky/issues/3571)) ([4dd11ff](https://github.com/LucasSantana-Dev/Lucky/commit/4dd11ff60cd717b5da9b21c7152ffc6c3d7c4eaa))
+* **bot:** compute and log the deploy swap plan by server stage ([#3578](https://github.com/LucasSantana-Dev/Lucky/issues/3578)) ([e0a415a](https://github.com/LucasSantana-Dev/Lucky/commit/e0a415a05126ebf2727b31e0d4dd0b7ff7dff6f1))
+* **bot:** record why each music session ended and the context of a guild leave ([#3574](https://github.com/LucasSantana-Dev/Lucky/issues/3574)) ([d3710b4](https://github.com/LucasSantana-Dev/Lucky/commit/d3710b4d9c48c78bbba45cb9314fe12720aaaeaa))
+* **bot:** server playlist cover card, numbered tracklist and /play entry ([#3570](https://github.com/LucasSantana-Dev/Lucky/issues/3570)) ([5f64a12](https://github.com/LucasSantana-Dev/Lucky/commit/5f64a12b24fa7ec85e4daff9ddbb8d5f05c8a0f3))
+
+
+### Bug Fixes
+
+* **bot:** match romanized japanese titles spelled another way on youtube ([#3572](https://github.com/LucasSantana-Dev/Lucky/issues/3572)) ([21bddb3](https://github.com/LucasSantana-Dev/Lucky/commit/21bddb35aba3a740e6d0791458524a1ce959a0f3))
+* **bot:** skip the week comparison on a new guild's first recap ([#3573](https://github.com/LucasSantana-Dev/Lucky/issues/3573)) ([28add1f](https://github.com/LucasSantana-Dev/Lucky/commit/28add1f94b9f8dedfbc699b689e8df4b32fa6969))
+* **bot:** start the watchdog scan that catches sessions stalled mid-track ([#3582](https://github.com/LucasSantana-Dev/Lucky/issues/3582)) ([6cd3cc2](https://github.com/LucasSantana-Dev/Lucky/commit/6cd3cc273db36818ba7c57975a349cc83af827f1))
+* **bot:** try the next YouTube hit when the pick is unplayable and accept translated titles on the artist's channel ([#3568](https://github.com/LucasSantana-Dev/Lucky/issues/3568)) ([581e0bb](https://github.com/LucasSantana-Dev/Lucky/commit/581e0bbe2381f623a2959ba884437cd5aa36b5da))
+
+
+### Performance Improvements
+
+* **bot:** restore music sessions first on startup to shorten the deploy pause ([#3576](https://github.com/LucasSantana-Dev/Lucky/issues/3576)) ([ca30fc6](https://github.com/LucasSantana-Dev/Lucky/commit/ca30fc6e067b56431abdcd6c3ffd8d311305028d))
+* **bot:** start the saved track's yt-dlp at boot to shorten the deploy pause ([#3577](https://github.com/LucasSantana-Dev/Lucky/issues/3577)) ([1c1c69d](https://github.com/LucasSantana-Dev/Lucky/commit/1c1c69d8254741607b0947c5152159851de8ce9e))
+
 ## [2.101.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.100.0...v2.101.0) (2026-12-05)
 
 

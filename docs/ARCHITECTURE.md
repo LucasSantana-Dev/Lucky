@@ -1,5 +1,7 @@
 # Lucky Architecture
 
+**Flows with diagrams:** [docs/architecture/](architecture/README.md) (bot runtime, music pipeline, web panel, infra and delivery, deploy without a pause).
+
 **Quick reference:** [Package structure](#package-structure) · [Where to add code](#package-layouts) · [Command loading (bot)](#command-loading-bot) · [Data layer](#data-layer-prisma-redis) · [Building](#building) · [Dependencies](DEPENDENCIES.md)
 
 ## Overview
