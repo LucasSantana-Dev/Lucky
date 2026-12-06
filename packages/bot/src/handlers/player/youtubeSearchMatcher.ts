@@ -225,6 +225,9 @@ export function missingVersionMarkers(
 type MatchContext = {
     gateTitle: string
     gateTokens: string[]
+    // Latin-only gate title without spaces, folded (see isRespacedTitle);
+    // empty when the title has letters of another script.
+    gateCompact: string
     fullTokens: string[]
     requested: string
     requestedMarkers: string[]
@@ -240,6 +243,9 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
     return {
         gateTitle: coreTitle,
         gateTokens: words(coreTitle),
+        gateCompact: hasNonLatinLetter(coreTitle)
+            ? ''
+            : foldWords(normalize(coreTitle)).join(''),
         fullTokens: words(target.title),
         requested: normalize(
             `${target.sourceTitle} ${target.title} ${target.author}`,
@@ -262,13 +268,62 @@ function durationDelta(
         : null
 }
 
+// Romanized Japanese is spelled many ways for the same word: long vowels
+// ("Ohayou" / "Ohayo", "Houkago" / "Ho-kago") and doubled vowels ("Mata
+// Ashita"). Folding both sides the same way lets them compare equal.
+// Fold one word at a time: across a word boundary "Mata Ashita" and "Mata
+// Shita" would fold to the same letters.
+function foldRomaji(word: string): string {
+    return word.replaceAll('ou', 'o').replace(/([aeiou])\1+/g, '$1')
+}
+
+function foldWords(normalized: string): string[] {
+    return normalized.split(' ').filter(Boolean).map(foldRomaji)
+}
+
+// Below this many letters an artist is compared unfolded only: "Lou" would
+// fold to "lo" and match far too many channels.
+const FOLDED_ARTIST_MIN_LENGTH = 5
+
 function isArtistChannel(ctx: MatchContext, channel: string): boolean {
-    // Compared without spaces so "LeciBrandaoVEVO" counts as the artist.
-    const channelCompact = normalize(channel).replaceAll(' ', '')
+    // Compared without spaces so "LeciBrandaoVEVO" counts as the artist,
+    // and folded so "Houkago Teatime - Topic" counts as "Ho-kago Tea Time".
+    const channelNorm = normalize(channel)
+    const channelCompact = channelNorm.replaceAll(' ', '')
+    const channelFolded = foldWords(channelNorm).join('')
     return ctx.artists.some((a) => {
         const artist = a.replaceAll(' ', '')
-        return artist.length >= 2 && channelCompact.includes(artist)
+        if (artist.length >= 2 && channelCompact.includes(artist)) return true
+        const folded = foldWords(a).join('')
+        return (
+            folded.length >= FOLDED_ARTIST_MIN_LENGTH &&
+            channelFolded.includes(folded)
+        )
     })
+}
+
+// Minimum folded length for the respaced match: a short title ("Halo")
+// would join up with too many unrelated words.
+const RESPACED_TITLE_MIN_LENGTH = 6
+
+// A romanized title split differently than on Spotify: "Kirakira Days" as
+// "Kira Kira Days", "Tenshi Ni Furetayo!" as "Tenshi ni Fureta yo!",
+// "Ohayo, Mata Ashita" as "Ohayou, Mata Ashita" (Palácio do Loló and
+// Wiggler, 5/12). Passes when a run of whole words in the candidate joins up
+// to the whole Spotify title, so "Halo" never matches "Halogen".
+function isRespacedTitle(ctx: MatchContext, titleNorm: string): boolean {
+    const target = ctx.gateCompact
+    if (target.length < RESPACED_TITLE_MIN_LENGTH) return false
+    const candidateWords = foldWords(titleNorm)
+    for (let start = 0; start < candidateWords.length; start++) {
+        let joined = ''
+        for (let end = start; end < candidateWords.length; end++) {
+            joined += candidateWords[end]
+            if (joined === target) return true
+            if (joined.length >= target.length) break
+        }
+    }
+    return false
 }
 
 // The song uploaded under its title in another script: the Spotify title is
@@ -305,6 +360,7 @@ function rejectionReason(
 
     if (
         tokenScore(ctx.gateTokens, titleNorm) < TITLE_MATCH_THRESHOLD &&
+        !isRespacedTitle(ctx, titleNorm) &&
         !isTranslatedTitleOnArtistChannel(ctx, candidate)
     ) {
         return 'title'

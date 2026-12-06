@@ -579,3 +579,126 @@ describe('missingVersionMarkers (#3276)', () => {
         ).toEqual([])
     })
 })
+
+describe('pickYouTubeCandidate: romanized titles (Palácio do Loló and Wiggler, 5/12)', () => {
+    const kon = (title: string, duration: string) =>
+        target({
+            title,
+            sourceTitle: title,
+            author: 'Ho - Kago Tea Time',
+            duration,
+        })
+
+    it('reads "Houkago Teatime - Topic" as the Ho-kago Tea Time channel', () => {
+        const { pick } = pickYouTubeCandidate(kon('Kirakira Days', '03:40'), [
+            candidate(
+                'k1',
+                'Kira Kira Days (Cut Ver.) - Ho-Kago Tea Time',
+                'Cry',
+                101,
+            ),
+            candidate('k2', 'キラキラDays', 'Houkago Teatime - Topic', 221),
+        ])
+        expect(pick?.id).toBe('k2')
+    })
+
+    it('matches a romanized title split into other words', () => {
+        const { pick } = pickYouTubeCandidate(
+            kon('Tenshi Ni Furetayo!', '04:41'),
+            [
+                candidate(
+                    't1',
+                    'Ho-kago Tea Time - Tenshi ni Fureta yo!',
+                    'Yunus Andika Putra',
+                    274,
+                ),
+            ],
+        )
+        expect(pick?.id).toBe('t1')
+    })
+
+    it('folds long vowels in romanized titles', () => {
+        const { pick } = pickYouTubeCandidate(
+            kon('Ohayo, Mata Ashita', '04:55'),
+            [
+                candidate(
+                    'o1',
+                    'Ohayou,mata ashita [Ho-kago Tea Time]',
+                    'Ho-kago Tea Time [Music]',
+                    297,
+                ),
+            ],
+        )
+        expect(pick?.id).toBe('o1')
+    })
+
+    it('plays the kana upload of a romanized title on the artist channel', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Tarinaifutari',
+                sourceTitle: 'Tarinaifutari',
+                author: 'Creepy Nuts',
+                duration: '03:47',
+            }),
+            [
+                candidate(
+                    'c1',
+                    '【MV】Creepy Nuts - 2way nice guy',
+                    'Creepy Nuts',
+                    226,
+                ),
+                candidate('c2', 'たりないふたり', 'Creepy Nuts', 230),
+            ],
+        )
+        expect(pick?.id).toBe('c2')
+    })
+
+    it('folds a doubled vowel in romanized titles', () => {
+        const { pick } = pickYouTubeCandidate(
+            kon('Ohayo, Mata Ashita', '04:55'),
+            [candidate('o2', 'Ohayoo Mata Ashita', 'Someone', 296)],
+        )
+        expect(pick?.id).toBe('o2')
+    })
+
+    it('does not fold vowels across a word boundary', () => {
+        const { pick } = pickYouTubeCandidate(
+            kon('Ohayo, Mata Ashita', '04:55'),
+            [candidate('o3', 'Ohayo Matashita', 'Someone', 296)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('compares a short artist unfolded with the channel', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Blue Hour',
+                sourceTitle: 'Blue Hour',
+                author: 'Lou',
+                duration: '3:30',
+            }),
+            [candidate('l1', 'ブルーアワー', 'Lofi Room', 210)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('does not join words into a longer word', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Heaven',
+                sourceTitle: 'Heaven',
+                author: 'Someone',
+                duration: '4:00',
+            }),
+            [candidate('h1', 'Heavenly Days', 'someone', 240)],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('still rejects a different song that shares a word', () => {
+        const { pick } = pickYouTubeCandidate(kon('Kirakira Days', '03:40'), [
+            candidate('x1', 'Days of Summer', 'Ho-kago Tea Time', 220),
+        ])
+        expect(pick).toBeNull()
+    })
+})
