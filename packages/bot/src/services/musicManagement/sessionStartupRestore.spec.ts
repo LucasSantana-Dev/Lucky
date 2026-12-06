@@ -211,6 +211,28 @@ describe('restoreSessionsOnStartup', () => {
         expect(restoreSnapshotMock).not.toHaveBeenCalled()
     })
 
+    it('does not connect when a /stop lands while the autoplay preference is read', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 60_000,
+            voiceChannelId: 'vc-1',
+        })
+        const connect = jest.fn(async () => undefined)
+        const client = clientWith('g1')
+        ;(client.player.nodes.create as jest.Mock).mockReturnValueOnce({
+            connection: null,
+            connect,
+        })
+        applyAutoplayPreferenceMock.mockImplementationOnce(async () => {
+            recoveryController.current.abort()
+        })
+
+        await restoreSessionsOnStartup(client)
+
+        expect(connect).not.toHaveBeenCalled()
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
     it('does not restore when a /stop lands during the rejoin', async () => {
         listGuildIdsMock.mockResolvedValue(['g1'])
         getSnapshotMock.mockResolvedValue({

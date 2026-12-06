@@ -200,19 +200,23 @@ export async function restoreSessionsOnStartup(
                 // OFF and stops after the restored track (#3061).
                 await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, guilds restore one at a time and the mode must be set before the restore
 
-                if (!queue.connection) {
-                    await queue.connect(channel)
-                }
-
-                if (controller.signal.aborted) {
+                // Checked on both sides of the connect: a /stop during the
+                // preference read must not reconnect the queue it deleted.
+                const stoppedDuringRejoin = (): boolean => {
+                    if (!controller.signal.aborted) return false
                     lossDetail = null
                     infoLog({
                         message:
                             'Startup session sweep: stopped by a user during the rejoin, skipping',
                         data: { guildId },
                     })
-                    continue
+                    return true
                 }
+                if (stoppedDuringRejoin()) continue
+                if (!queue.connection) {
+                    await queue.connect(channel)
+                }
+                if (stoppedDuringRejoin()) continue
 
                 result = await musicSessionSnapshotService.restoreSnapshot(
                     queue,
