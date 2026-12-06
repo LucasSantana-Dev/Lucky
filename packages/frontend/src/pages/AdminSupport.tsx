@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { LifeBuoy, ImageIcon, ShieldAlert } from 'lucide-react'
+import { LifeBuoy, ImageIcon, Search, ShieldAlert } from 'lucide-react'
+import { AdminPageHeader } from '@/components/Admin/AdminChrome'
 import EmptyState from '@/components/ui/EmptyState'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/authStore'
+import { selectAdminRole } from '@/lib/adminRole'
+import { canViewAdminPage } from '@/components/Admin/adminAccess'
 import type { SupportReportListItem } from '@/services/supportApi'
 
 const STATUS_FILTERS = ['all', 'new', 'triaged', 'promoted', 'dismissed']
 
 export default function AdminSupportPage() {
-    const isDeveloper = useAuthStore((state) => state.isDeveloper)
-    if (!isDeveloper) return <AdminSupportDenied />
+    const role = useAuthStore(selectAdminRole)
+    if (!canViewAdminPage(role, 'support')) return <AdminSupportDenied />
     return <AdminSupportContent />
 }
 
@@ -31,12 +34,24 @@ function AdminSupportContent() {
     const { t } = useTranslation()
     const [status, setStatus] = useState('all')
     const [selectedId, setSelectedId] = useState<string | null>(null)
+    const [query, setQuery] = useState('')
 
     const list = useQuery({
         queryKey: ['admin-support', status],
         queryFn: () =>
             api.support.listAdmin(status === 'all' ? undefined : { status }),
     })
+
+    const needle = query.trim().toLowerCase()
+    const reports = needle
+        ? (list.data ?? []).filter((r) =>
+              [r.context, r.correlationId, r.guildId, r.id, r.errorCategory]
+                  .filter(Boolean)
+                  .join(' ')
+                  .toLowerCase()
+                  .includes(needle),
+          )
+        : list.data
 
     const detail = useQuery({
         queryKey: ['admin-support-detail', selectedId],
@@ -45,26 +60,33 @@ function AdminSupportContent() {
     })
 
     return (
-        <div className='space-y-6 px-1 sm:px-0'>
-            <header className='flex items-center gap-3'>
-                <LifeBuoy
-                    className='h-6 w-6 sm:h-7 sm:w-7 text-lucky-brand-text shrink-0'
-                    aria-hidden='true'
-                />
-                <div>
-                    <h2 className='type-h1 text-lucky-text-primary'>
-                        {t('support.admin.title')}
-                    </h2>
-                    <p className='type-body-sm text-lucky-text-secondary'>
-                        {t('support.admin.subtitle')}
-                    </p>
-                </div>
-            </header>
+        <section aria-labelledby='admin-support-heading' className='space-y-5'>
+            <AdminPageHeader
+                id='admin-support-heading'
+                title={t('support.admin.title')}
+                subtitle={t('support.admin.subtitle')}
+            />
 
-            <div className='flex flex-wrap gap-2'>
+            <div className='flex flex-wrap items-center gap-2'>
+                <label className='relative min-w-[200px] flex-1 sm:max-w-xs'>
+                    <span className='sr-only'>{t('admin.support.search')}</span>
+                    <Search
+                        className='pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-lucky-text-tertiary'
+                        aria-hidden='true'
+                    />
+                    <input
+                        type='search'
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder={t('admin.support.search')}
+                        className='lucky-focus-visible h-8 w-full rounded-md border border-lucky-border bg-lucky-bg-tertiary pl-8 pr-2 text-sm text-lucky-text-primary placeholder:text-lucky-text-tertiary'
+                    />
+                </label>
                 {STATUS_FILTERS.map((s) => (
                     <button
                         key={s}
+                        type='button'
+                        aria-pressed={status === s}
                         onClick={() => setStatus(s)}
                         className={`px-3 py-1.5 rounded-sm type-meta uppercase font-semibold border transition-colors ${
                             status === s
@@ -87,7 +109,7 @@ function AdminSupportContent() {
             )}
 
             {!list.isError &&
-            (list.data?.length ?? 0) === 0 &&
+            (reports?.length ?? 0) === 0 &&
             !list.isLoading ? (
                 <EmptyState
                     icon={<LifeBuoy className='h-10 w-10' aria-hidden='true' />}
@@ -97,7 +119,7 @@ function AdminSupportContent() {
             ) : (
                 <div className='grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6'>
                     <ul className='space-y-2'>
-                        {list.data?.map((r) => (
+                        {reports?.map((r) => (
                             <li key={r.id}>
                                 <button
                                     onClick={() => setSelectedId(r.id)}
@@ -194,7 +216,7 @@ function AdminSupportContent() {
                     </div>
                 </div>
             )}
-        </div>
+        </section>
     )
 }
 

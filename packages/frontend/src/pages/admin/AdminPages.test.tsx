@@ -1,0 +1,363 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import * as metrics from '@/hooks/useAdminMetrics'
+import { useAuthStore } from '@/stores/authStore'
+import {
+    acquisition,
+    commands,
+    overview,
+    serverDetail,
+    servers,
+    system,
+} from '@/test/adminFixtures'
+import AdminOverviewPage from './AdminOverview'
+import AdminServersPage from './AdminServers'
+import AdminServerDetailPage from './AdminServerDetail'
+import AdminCommandsPage from './AdminCommands'
+import AdminAcquisitionPage from './AdminAcquisition'
+import AdminSystemPage from './AdminSystem'
+
+vi.mock('@/hooks/useAdminMetrics')
+
+type Hook = keyof typeof metrics
+const refetch = vi.fn()
+
+function mockQuery(hook: Hook, state: 'loading' | 'error' | unknown) {
+    const result =
+        state === 'loading'
+            ? { isLoading: true, isError: false, data: undefined }
+            : state === 'error'
+              ? { isLoading: false, isError: true, data: undefined }
+              : { isLoading: false, isError: false, data: state }
+    vi.mocked(metrics[hook]).mockReturnValue({
+        ...result,
+        isFetching: false,
+        dataUpdatedAt: 0,
+        refetch,
+    } as never)
+}
+
+function Where() {
+    const l = useLocation()
+    return <output data-testid='where'>{l.pathname + l.search}</output>
+}
+
+function renderPage(
+    element: React.ReactNode,
+    path = '/admin/x',
+    route = '/admin/x',
+) {
+    return render(
+        <MemoryRouter initialEntries={[path]}>
+            <Routes>
+                <Route
+                    path={route}
+                    element={
+                        <>
+                            {element}
+                            <Where />
+                        </>
+                    }
+                />
+                <Route path='*' element={<Where />} />
+            </Routes>
+        </MemoryRouter>,
+    )
+}
+
+/** Every column header with a sort button also explains itself. */
+function expectEveryHeaderHasLegend(table: HTMLElement) {
+    for (const th of within(table).getAllByRole('columnheader')) {
+        expect(
+            within(th).getByRole('button', { name: /^What is/ }),
+        ).toBeInTheDocument()
+    }
+}
+
+beforeEach(() => {
+    vi.clearAllMocks()
+    useAuthStore.setState({ adminRole: 'developer', isDeveloper: true })
+    mockQuery('useAdminOperations', {
+        live: {
+            available: true,
+            snapshot: {
+                generatedAt: '2026-12-06T12:00:00.000Z',
+                totalGuilds: 48,
+                externalGuilds: 40,
+                activeSessions: 3,
+                externalSessions: 2,
+                internalSessions: 1,
+                listeners: 9,
+                externalListeners: 6,
+                sessions: [],
+            },
+        },
+        errors: { source: 'sentry', available: true, issues: [] },
+    })
+})
+
+describe('AdminOverviewPage', () => {
+    test('loading shows skeletons', () => {
+        mockQuery('useAdminOverview', 'loading')
+        renderPage(<AdminOverviewPage />)
+        expect(
+            document.querySelectorAll('.animate-pulse').length,
+        ).toBeGreaterThan(0)
+    })
+
+    test('error offers a retry', () => {
+        mockQuery('useAdminOverview', 'error')
+        renderPage(<AdminOverviewPage />)
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(refetch).toHaveBeenCalled()
+    })
+
+    test('draws KPIs with legends, deltas colored by meaning and no-comparison', () => {
+        mockQuery('useAdminOverview', overview())
+        renderPage(<AdminOverviewPage />)
+        const tiles = document.querySelectorAll('[data-metric]')
+        expect(tiles).toHaveLength(13)
+        for (const tile of tiles) {
+            expect(
+                within(tile as HTMLElement).getAllByRole('button', {
+                    name: /^What is/,
+                }).length,
+            ).toBeGreaterThan(0)
+        }
+        const errorRate = document.querySelector(
+            '[data-metric="commandErrorRate"]',
+        ) as HTMLElement
+        expect(within(errorRate).getByText('+50%')).toBeInTheDocument()
+        expect(errorRate.querySelector('[data-tone]')).toHaveAttribute(
+            'data-tone',
+            'bad',
+        )
+        const p95 = document.querySelector(
+            '[data-metric="commandP95Ms"]',
+        ) as HTMLElement
+        expect(p95.querySelector('[data-tone]')).toHaveAttribute(
+            'data-tone',
+            'good',
+        )
+        const requesters = document.querySelector(
+            '[data-metric="requesters"]',
+        ) as HTMLElement
+        expect(
+            within(requesters).getByTestId('no-comparison'),
+        ).toHaveTextContent('no comparison')
+        expect(
+            screen.getByText('Played music or used a command in the period'),
+        ).toBeInTheDocument()
+    })
+
+    test('health bar links to servers filtered by that state, keeping the period', () => {
+        mockQuery('useAdminOverview', overview())
+        renderPage(<AdminOverviewPage />, '/admin/x?period=30d')
+        expect(
+            screen.getByRole('link', { name: /At risk\s*4/ }),
+        ).toHaveAttribute('href', '/admin/servers?period=30d&health=at_risk')
+    })
+
+    test('attention links to support, servers and commands; live strip to Live', () => {
+        mockQuery('useAdminOverview', overview())
+        renderPage(<AdminOverviewPage />)
+        expect(
+            screen.getByRole('link', { name: /2 new reports/ }),
+        ).toHaveAttribute('href', '/admin/support')
+        expect(
+            screen.getByRole('link', { name: 'Zona Libre' }),
+        ).toHaveAttribute('href', '/admin/servers/300')
+        expect(screen.getByRole('link', { name: '/play' })).toHaveAttribute(
+            'href',
+            '/admin/commands?errors=1&q=play',
+        )
+        expect(screen.getByTestId('live-strip')).toHaveAttribute(
+            'href',
+            '/admin/live',
+        )
+        expect(screen.getByTestId('live-strip')).toHaveTextContent('3')
+    })
+
+    test('support does not see failing commands', () => {
+        useAuthStore.setState({ adminRole: 'support', isDeveloper: false })
+        mockQuery('useAdminOverview', overview())
+        renderPage(<AdminOverviewPage />)
+        expect(screen.queryByText('Failing commands')).not.toBeInTheDocument()
+        expect(screen.getByText('Recently left')).toBeInTheDocument()
+    })
+
+    test('period selector writes the URL', () => {
+        mockQuery('useAdminOverview', overview())
+        renderPage(<AdminOverviewPage />)
+        fireEvent.click(screen.getByRole('button', { name: '30 days' }))
+        expect(screen.getByTestId('where')).toHaveTextContent(
+            '/admin/x?period=30d',
+        )
+        fireEvent.click(screen.getByRole('switch', { name: 'External only' }))
+        expect(screen.getByTestId('where')).toHaveTextContent('scope=all')
+    })
+})
+
+describe('AdminServersPage', () => {
+    test('error state', () => {
+        mockQuery('useAdminServers', 'error')
+        renderPage(<AdminServersPage />)
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+    })
+
+    test('lists servers with a legend on every column', () => {
+        mockQuery('useAdminServers', servers())
+        renderPage(<AdminServersPage />)
+        const table = screen.getByRole('table')
+        expect(within(table).getAllByRole('row')).toHaveLength(4)
+        expect(within(table).getAllByRole('columnheader')).toHaveLength(13)
+        expectEveryHeaderHasLegend(table)
+    })
+
+    test('health filter from the URL and sort writes the URL', () => {
+        mockQuery('useAdminServers', servers())
+        renderPage(<AdminServersPage />, '/admin/x?health=at_risk,left')
+        const table = screen.getByRole('table')
+        expect(within(table).getAllByRole('row')).toHaveLength(3)
+        expect(
+            screen.getByRole('button', { name: /At risk/, pressed: true }),
+        ).toBeInTheDocument()
+        fireEvent.click(
+            within(table).getByRole('button', { name: /^Songs played/ }),
+        )
+        expect(screen.getByTestId('where')).toHaveTextContent(
+            'health=at_risk%2Cleft&dir=asc',
+        )
+    })
+
+    test('row click opens the server page', () => {
+        mockQuery('useAdminServers', servers())
+        renderPage(<AdminServersPage />, '/admin/x?period=14d')
+        fireEvent.click(screen.getAllByRole('row')[1])
+        expect(screen.getByTestId('where')).toHaveTextContent(
+            '/admin/servers/100?period=14d',
+        )
+    })
+})
+
+describe('AdminServerDetailPage', () => {
+    const renderDetail = () =>
+        renderPage(
+            <AdminServerDetailPage />,
+            '/admin/servers/100',
+            '/admin/servers/:guildId',
+        )
+
+    test('loading', () => {
+        mockQuery('useAdminServerDetail', 'loading')
+        renderDetail()
+        expect(
+            document.querySelectorAll('.animate-pulse').length,
+        ).toBeGreaterThan(0)
+    })
+
+    test('shows header, requesters, settings and commands', () => {
+        mockQuery('useAdminServerDetail', serverDetail())
+        renderDetail()
+        expect(
+            screen.getByRole('heading', { level: 2, name: 'Game Room' }),
+        ).toBeInTheDocument()
+        expect(screen.getAllByText('Active')[0]).toBeInTheDocument()
+        expect(screen.getByText('555000111')).toHaveClass('font-mono')
+        expect(screen.getByText('volume')).toBeInTheDocument()
+        expect(screen.getByText('not set')).toBeInTheDocument()
+        expect(screen.getByText('Lucky was added')).toBeInTheDocument()
+        expect(screen.getByText('/play')).toBeInTheDocument()
+        expect(
+            screen.getByRole('link', { name: 'Back to servers' }),
+        ).toHaveAttribute('href', '/admin/servers')
+    })
+})
+
+describe('AdminCommandsPage', () => {
+    test('loading', () => {
+        mockQuery('useAdminCommands', 'loading')
+        renderPage(<AdminCommandsPage />)
+        expect(
+            document.querySelectorAll('.animate-pulse').length,
+        ).toBeGreaterThan(0)
+    })
+
+    test('lists commands, only-errors filter and error classes', () => {
+        mockQuery('useAdminCommands', commands())
+        renderPage(<AdminCommandsPage />)
+        const [main, classes] = screen.getAllByRole('table')
+        expectEveryHeaderHasLegend(main)
+        expectEveryHeaderHasLegend(classes)
+        expect(within(main).getAllByRole('row')).toHaveLength(3)
+        expect(
+            within(main).getByRole('button', {
+                name: /^Slow response time/,
+            }),
+        ).toBeInTheDocument()
+        fireEvent.click(
+            screen.getByRole('checkbox', {
+                name: 'Only commands with failures',
+            }),
+        )
+        expect(within(main).getAllByRole('row')).toHaveLength(2)
+        expect(screen.getByTestId('where')).toHaveTextContent('errors=1')
+        expect(within(classes).getByText('YouTubeError')).toBeInTheDocument()
+    })
+})
+
+describe('AdminAcquisitionPage', () => {
+    test('error', () => {
+        mockQuery('useAdminAcquisition', 'error')
+        renderPage(<AdminAcquisitionPage />)
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+    })
+
+    test('funnel with step conversion, sources and reasons', () => {
+        mockQuery('useAdminAcquisition', acquisition())
+        renderPage(<AdminAcquisitionPage />)
+        expect(screen.getByText('25% of the step before')).toBeInTheDocument()
+        expect(screen.getByText('50% of the step before')).toBeInTheDocument()
+        expect(screen.getByText('40% of the step before')).toBeInTheDocument()
+        expectEveryHeaderHasLegend(screen.getByRole('table'))
+        expect(screen.getByText('Lucky was removed')).toBeInTheDocument()
+        expect(screen.getByText('Queue ran out')).toBeInTheDocument()
+    })
+})
+
+describe('AdminSystemPage', () => {
+    test('loading', () => {
+        mockQuery('useAdminSystem', 'loading')
+        renderPage(<AdminSystemPage />)
+        expect(
+            document.querySelectorAll('.animate-pulse').length,
+        ).toBeGreaterThan(0)
+    })
+
+    test('checks, backend facts and a fresh snapshot', () => {
+        mockQuery('useAdminSystem', system())
+        renderPage(<AdminSystemPage />)
+        expect(screen.getByText('1 failing')).toBeInTheDocument()
+        expect(screen.getByText('postgres')).toBeInTheDocument()
+        expect(screen.getByText('timeout')).toBeInTheDocument()
+        expect(screen.getByText('2.102.0')).toBeInTheDocument()
+        expect(screen.getByText('3 d 4 h')).toBeInTheDocument()
+        expect(screen.getByText('45 s ago')).not.toHaveClass(
+            'text-lucky-warning',
+        )
+        expect(screen.getByText('7 of 10 on')).toBeInTheDocument()
+        // System has no period: it is always now.
+        expect(
+            screen.queryByRole('button', { name: '7 days' }),
+        ).not.toBeInTheDocument()
+    })
+
+    test('warns when the bot reading is older than 3 minutes', () => {
+        mockQuery('useAdminSystem', system({ liveSnapshotAgeSeconds: 400 }))
+        renderPage(<AdminSystemPage />)
+        expect(screen.getByText('400 s ago').closest('dd')).toHaveClass(
+            'text-lucky-warning',
+        )
+    })
+})
