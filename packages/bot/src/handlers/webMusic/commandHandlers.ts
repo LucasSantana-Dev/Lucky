@@ -1,3 +1,4 @@
+import { markSessionEnd } from '../../services/musicManagement/sessionEndReason'
 import { QueryType, QueueRepeatMode } from 'discord-player'
 import { warnLog } from '@lucky/shared/utils'
 import type { CustomClient } from '../../types'
@@ -199,6 +200,7 @@ export async function handleStop(
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
     // A stop on purpose: never read this teardown as the queue-end leave.
     disarmEndLeaveNotice(cmd.guildId)
+    markSessionEnd(cmd.guildId, 'stop_web')
     queue.node.stop()
     queue.clear()
     queue.delete()

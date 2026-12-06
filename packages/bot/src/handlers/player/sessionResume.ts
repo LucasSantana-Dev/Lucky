@@ -1,3 +1,4 @@
+import { markSessionEnd } from '../../services/musicManagement/sessionEndReason'
 import {
     ActionRowBuilder,
     ButtonBuilder,
@@ -135,10 +136,16 @@ async function restoreIntoMemberChannel(
         // The connection handler's own restore may have won the race and
         // queued everything already: that is a success too.
         if (result.restoredCount > 0 || isBusy(queue)) return true
-        if (!existing && !queue.deleted) queue.delete()
+        if (!existing && !queue.deleted) {
+            markSessionEnd(guildId, 'recovery_failed')
+            queue.delete()
+        }
         return false
     } catch (error) {
-        if (!existing && !queue.deleted) queue.delete()
+        if (!existing && !queue.deleted) {
+            markSessionEnd(guildId, 'recovery_failed')
+            queue.delete()
+        }
         throw error
     } finally {
         release()

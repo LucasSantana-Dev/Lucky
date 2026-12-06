@@ -1,3 +1,4 @@
+import { endSession } from '../../services/musicManagement/sessionEndReason'
 import type { GuildQueue } from 'discord-player'
 import { warnLog } from '@lucky/shared/utils'
 
@@ -68,7 +69,7 @@ export function recoverFromVoiceConnectTimeout(
             },
         })
         try {
-            queue.delete()
+            endSession(queue, guildId, 'voice_connect_failed')
         } catch {
             // Already deleted.
         }
@@ -88,7 +89,7 @@ export function recoverFromVoiceConnectTimeout(
     }
     void queue.node.play(track, { queue: false }).catch(() => {
         try {
-            queue.delete()
+            endSession(queue, guildId, 'voice_connect_failed')
         } catch {
             // Already deleted.
         }

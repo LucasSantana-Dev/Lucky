@@ -32,7 +32,17 @@ jest.mock('../musicRecommendation/sessionSnapshots', () => ({
     },
 }))
 
+const recordSessionEndMock = jest.fn()
+const lastSessionEndAtMock = jest.fn(
+    (_guildId: string): number | undefined => undefined,
+)
+jest.mock('./sessionEndReason', () => ({
+    recordSessionEnd: (...a: unknown[]) => recordSessionEndMock(...a),
+    lastSessionEndAt: (guildId: string) => lastSessionEndAtMock(guildId),
+}))
+
 const releaseRecoveryMock = jest.fn()
+const isIntentionalStopMock = jest.fn((_guildId: string) => false)
 const recoveryController = { current: new AbortController() }
 jest.mock('./watchdog', () => ({
     musicWatchdogService: {
@@ -40,6 +50,7 @@ jest.mock('./watchdog', () => ({
             controller: recoveryController.current,
             release: releaseRecoveryMock,
         })),
+        isIntentionalStop: (guildId: string) => isIntentionalStopMock(guildId),
     },
 }))
 
@@ -263,6 +274,133 @@ describe('restoreSessionsOnStartup', () => {
         await restoreSessionsOnStartup(clientWith('g1', true, 0))
         expect(restoreSnapshotMock).not.toHaveBeenCalled()
         expect(pauseInEmptyChannelMock).not.toHaveBeenCalled()
+    })
+
+    describe('a session the restart did not bring back', () => {
+        const flush = () => new Promise((resolve) => setImmediate(resolve))
+        const playing = { title: 'Song', author: 'Artist', url: 'https://x' }
+
+        it('is not recorded for a queue that never started playing', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 60_000,
+                voiceChannelId: 'vc-1',
+            })
+
+            await restoreSessionsOnStartup(clientWith('g1', true, 0))
+            await flush()
+
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+        })
+
+        it('is not recorded when a /stop ended the session meanwhile', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 60_000,
+                voiceChannelId: 'vc-1',
+                currentTrack: playing,
+            })
+            isIntentionalStopMock.mockReturnValueOnce(true)
+
+            await restoreSessionsOnStartup(clientWith('g1', true, 0))
+            await flush()
+
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+        })
+
+        it('keeps the cause recorded while it waited', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 60_000,
+                voiceChannelId: 'vc-1',
+                currentTrack: playing,
+            })
+            restoreSnapshotMock.mockResolvedValue({ restoredCount: 0 })
+            let settle: () => void = () => undefined
+            restoresSettledMock.mockReturnValueOnce(
+                new Promise<undefined>((resolve) => {
+                    settle = () => resolve(undefined)
+                }),
+            )
+
+            await restoreSessionsOnStartup(clientWith('g1', true, 2))
+            await flush()
+            expect(restoresSettledMock).toHaveBeenCalledWith('g1')
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+
+            // A /stop lands while the restores settle.
+            lastSessionEndAtMock.mockReturnValue(Date.now() + 1_000)
+            settle()
+            await flush()
+
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+            lastSessionEndAtMock.mockReturnValue(undefined)
+        })
+
+        it('is recorded as a restart end with the cause (nobody in the call)', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 60_000,
+                voiceChannelId: 'vc-1',
+                currentTrack: playing,
+            })
+
+            await restoreSessionsOnStartup(clientWith('g1', true, 0))
+            await flush()
+
+            expect(recordSessionEndMock).toHaveBeenCalledWith(
+                'g1',
+                'restart',
+                'no_humans',
+            )
+        })
+
+        it('is recorded when the restore brought nothing back', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 60_000,
+                voiceChannelId: 'vc-1',
+                currentTrack: playing,
+            })
+            restoreSnapshotMock.mockResolvedValue({ restoredCount: 0 })
+
+            await restoreSessionsOnStartup(clientWith('g1', true, 2))
+            await flush()
+
+            expect(recordSessionEndMock).toHaveBeenCalledWith(
+                'g1',
+                'restart',
+                'not_restored',
+            )
+        })
+
+        it('is not recorded when the session came back', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 60_000,
+                voiceChannelId: 'vc-1',
+                currentTrack: playing,
+            })
+            restoreSnapshotMock.mockResolvedValue({
+                restoredCount: 2,
+                sessionSnapshotId: 's1',
+            })
+
+            await restoreSessionsOnStartup(clientWith('g1', true, 2))
+            await flush()
+
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+        })
+
+        it('is not recorded for a guild with no snapshot', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue(null)
+
+            await restoreSessionsOnStartup(clientWith('g1', true, 2))
+            await flush()
+
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+        })
     })
 
     describe('a 24/7 guild', () => {

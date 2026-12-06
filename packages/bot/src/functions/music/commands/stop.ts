@@ -1,3 +1,4 @@
+import { markSessionEnd } from '../../../services/musicManagement/sessionEndReason'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import Command from '../../../models/Command'
 import { interactionReply } from '../../../utils/general/interactionReply'
@@ -39,6 +40,7 @@ export default new Command({
 
         if (queue) {
             musicWatchdogService.markIntentionalStop(queue.guild.id)
+            markSessionEnd(queue.guild.id, 'stop')
             await musicSessionSnapshotService.deleteSnapshot(queue.guild.id)
             clearSessionMoodCache(queue.guild.id)
             // A stop on purpose: never read this teardown as the queue-end leave.

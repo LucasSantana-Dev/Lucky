@@ -182,6 +182,11 @@ export const ACTIVATION_EVENT_KINDS = [
     'recap_disabled',
     // One-time tip on steering autoplay, once a guild passes 50 plays.
     'taste_tip',
+    // Churn signals (external guilds): why each music session ended
+    // (reason: the cause, e.g. autoplay_ran_dry or restart:no_humans) and
+    // the guild leave (reason: hours in the guild, plays, last session end).
+    'session_ended',
+    'guild_left',
 ] as const
 
 export type ActivationEventKind = (typeof ACTIVATION_EVENT_KINDS)[number]

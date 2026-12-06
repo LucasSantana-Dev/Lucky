@@ -42,7 +42,13 @@ import {
 import {
     armEndLeaveNotice,
     clearLeaveNotice,
+    isEndLeave,
 } from '../../services/musicManagement/leaveNotice'
+import {
+    clearSessionEndMark,
+    recordSessionEnd,
+    resolveSessionEndReason,
+} from '../../services/musicManagement/sessionEndReason'
 import { clearVotes } from '../../services/musicManagement/voteSkipStore'
 import {
     dropQueuedAutoplayPicksByArtist,
@@ -107,6 +113,8 @@ export const setupTrackHandlers = ({
 }: SetupTrackHandlersParams): void => {
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
         noteSessionTrackStart(queue.guild.id, track, listenerIds(queue).length)
+        // A teardown mark nothing consumed must not name this session's end.
+        clearSessionEndMark(queue.guild.id)
         clearIdleTimer(queue.guild.id)
         // Music is back: a "left the channel" line from earlier is stale.
         clearLeaveNotice(queue.guild.id)
@@ -550,15 +558,25 @@ function logSessionEnd(queue: GuildQueue): void {
     const streak = takeSkipStreak(guildId)
     const sources = takeSessionSources(guildId)
     const session = takeSession(guildId)
+    const listeners = listenerIds(queue).length
+    const endReason = resolveSessionEndReason(guildId, {
+        endLeave: isEndLeave(queue),
+        autoplay: queue.repeatMode === QueueRepeatMode.AUTOPLAY,
+        emptyLeave: queue.options?.leaveOnEmpty === true && listeners === 0,
+    })
+    // A queue that never started a track (a failed connect, a resume that
+    // found nothing) is not a session anyone heard: logged, not recorded.
+    if (session) recordSessionEnd(guildId, endReason)
     infoLog({
         message: 'Session ended',
         data: {
             guildId,
             guildName: queue.guild.name,
+            endReason,
             ...(session ?? {}),
             skipsBeforeEnd: streak.skips,
             autoplaySkipsBeforeEnd: streak.autoplaySkips,
-            listeners: listenerIds(queue).length,
+            listeners,
             tracks: sources.tracks,
             youtubeTracks: sources.youtubeTracks,
             ...(sources.tracks > 0

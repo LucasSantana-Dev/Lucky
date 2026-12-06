@@ -1,3 +1,5 @@
+import { lastSessionEndAt, recordSessionEnd } from './sessionEndReason'
+import { getInternalGuildIds } from './internalGuilds'
 import type { CustomClient } from '../../types'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
@@ -49,9 +51,16 @@ export async function restoreSessionsOnStartup(
         let noticeGuild: Guild | undefined
         let restored = false
         let liveQueue: GuildQueue | undefined
+        // Why this guild's session did not come back, when it did not. Set
+        // once a snapshot exists: no snapshot means no session to lose.
+        let lossDetail: string | null = null
+        // A snapshot with no current track held a queue nobody was hearing:
+        // not a session the restart could lose.
+        let hadPlayback = true
         try {
             const guild = client.guilds.cache.get(guildId)
             if (!guild) {
+                lossDetail = 'guild_missing'
                 warnLog({
                     message:
                         'Startup session sweep: guild not in cache, skipping',
@@ -62,11 +71,17 @@ export async function restoreSessionsOnStartup(
 
             const snapshot =
                 await musicSessionSnapshotService.getSnapshot(guildId)
-            if (!snapshot) continue
+            if (!snapshot) {
+                lossDetail = null
+                continue
+            }
+            lossDetail = 'not_restored'
+            hadPlayback = Boolean(snapshot.currentTrack)
             notice = restartNoticeFrom(snapshot.currentTrack)
             noticeGuild = guild
 
             if (!snapshot.voiceChannelId) {
+                lossDetail = 'no_voice_channel'
                 warnLog({
                     message:
                         'Startup session sweep: snapshot missing voiceChannelId, skipping',
@@ -77,6 +92,7 @@ export async function restoreSessionsOnStartup(
 
             const ageMs = Date.now() - snapshot.savedAt
             if (ageMs > STARTUP_MAX_AGE_MS) {
+                lossDetail = 'stale_snapshot'
                 await musicSessionSnapshotService.deleteSnapshot(guildId)
                 warnLog({
                     message: 'Startup session sweep: stale snapshot deleted',
@@ -87,6 +103,7 @@ export async function restoreSessionsOnStartup(
 
             const channel = guild.channels.cache.get(snapshot.voiceChannelId)
             if (!channel?.isVoiceBased()) {
+                lossDetail = 'channel_gone'
                 warnLog({
                     message:
                         'Startup session sweep: voice channel not found or not voice-based',
@@ -103,6 +120,7 @@ export async function restoreSessionsOnStartup(
             // everyone leaves at runtime (see pauseInEmptyChannel below).
             const stayConnected = await isStayConnected(guildId)
             if (humansPresent === 0 && !stayConnected) {
+                lossDetail = 'no_humans'
                 infoLog({
                     message:
                         'Startup session sweep: no humans in channel, skipping restore',
@@ -174,6 +192,7 @@ export async function restoreSessionsOnStartup(
                 })
             }
         } catch (error) {
+            if (lossDetail) lossDetail = 'restore_error'
             errorLog({
                 message:
                     'Startup session sweep: failed to restore snapshot for guild',
@@ -181,6 +200,9 @@ export async function restoreSessionsOnStartup(
                 data: { guildId },
             })
         } finally {
+            if (!restored && lossDetail && hadPlayback) {
+                void recordRestartLoss(guildId, lossDetail, liveQueue)
+            }
             if (notice && noticeGuild) {
                 void settleNoticeFromLiveQueue(
                     guildId,
@@ -191,6 +213,49 @@ export async function restoreSessionsOnStartup(
                 )
             }
         }
+    }
+}
+
+/**
+ * A session the restart did not bring back, logged like any other end
+ * ("Session ended", endReason restart) once every restore for the guild is
+ * done: the connection handler's restore can still bring it back after this
+ * sweep found nothing to add.
+ */
+async function recordRestartLoss(
+    guildId: string,
+    detail: string,
+    queue: GuildQueue | undefined,
+): Promise<void> {
+    const since = Date.now()
+    try {
+        if (queue) await musicSessionSnapshotService.restoresSettled(guildId)
+        // A /stop, /leave or kick during the wait already recorded how the
+        // session ended: that cause stands.
+        const endedMeanwhile = lastSessionEndAt(guildId)
+        if (endedMeanwhile !== undefined && endedMeanwhile >= since) return
+        if (musicWatchdogService.isIntentionalStop(guildId)) return
+        const live =
+            !!queue &&
+            !queue.deleted &&
+            (Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0)
+        if (live) return
+        recordSessionEnd(guildId, 'restart', detail)
+        infoLog({
+            message: 'Session ended',
+            data: {
+                guildId,
+                endReason: 'restart',
+                endDetail: detail,
+                external: !getInternalGuildIds().has(guildId),
+            },
+        })
+    } catch (error) {
+        errorLog({
+            message: 'Startup session sweep: failed to record a lost session',
+            error,
+            data: { guildId },
+        })
     }
 }
 

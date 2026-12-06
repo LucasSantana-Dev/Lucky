@@ -1,3 +1,4 @@
+import { endSession } from '../services/musicManagement/sessionEndReason'
 import {
     type ActionRowBuilder,
     type ButtonBuilder,
@@ -442,7 +443,7 @@ async function handleStop(
     const stoppedAutoplay = captureAutoplayTrack(queue.currentTrack)
     // A stop on purpose: never read this teardown as the queue-end leave.
     disarmEndLeaveNotice(queue.guild.id)
-    queue.delete()
+    endSession(queue, queue.guild.id, 'stop')
     setReplenishSuppressed(queue.guild.id, 30_000)
     const t = await translatorForInteraction(interaction)
     await interaction.editReply({

@@ -1,6 +1,9 @@
 import type { GuildQueue, Track } from 'discord-player'
 import { errorLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
 import type { OpsLiveSession } from '@lucky/shared/constants'
+import { getInternalGuildIds } from './internalGuilds'
+
+export { getInternalGuildIds }
 
 /**
  * Periodic reading of who is listening right now: how many guilds the bot is
@@ -15,25 +18,9 @@ import type { OpsLiveSession } from '@lucky/shared/constants'
  *   (group by guildName, filter external:true).
  */
 
-// Job and Palácio do Loló. INTERNAL_GUILD_IDS (comma separated) replaces this.
-const DEFAULT_INTERNAL_GUILD_IDS = ['1091067952599674980', '436677047159619594']
-
 const DEFAULT_INTERVAL_MS = 10 * 60 * 1000
 const MIN_INTERVAL_MS = 60 * 1000
 const FIRST_REPORT_DELAY_MS = 60 * 1000
-
-export function getInternalGuildIds(): Set<string> {
-    const raw = process.env.INTERNAL_GUILD_IDS
-    if (raw === undefined || raw.trim() === '') {
-        return new Set(DEFAULT_INTERNAL_GUILD_IDS)
-    }
-    return new Set(
-        raw
-            .split(',')
-            .map((id) => id.trim())
-            .filter((id) => /^\d{17,20}$/.test(id)),
-    )
-}
 
 export function getActiveSessionsReportIntervalMs(): number {
     const parsed = Number(process.env.ACTIVE_SESSIONS_REPORT_INTERVAL_MS)

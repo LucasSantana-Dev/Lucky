@@ -1,3 +1,4 @@
+import { endSession } from './sessionEndReason'
 import type { GuildQueue, Player } from 'discord-player'
 import type { VoiceChannel } from 'discord.js'
 import { ChannelType } from 'discord.js'
@@ -447,7 +448,8 @@ export class MusicWatchdogService {
             // deleting it leaves an unconnected node registered for the guild,
             // which the next scan then reads as a live session.
             const discardCreatedQueue = (): void => {
-                if (!existingQueue) queue.delete()
+                if (existingQueue) return
+                endSession(queue, guildId, 'recovery_failed')
             }
 
             if (!existingQueue) {
