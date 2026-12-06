@@ -1,4 +1,5 @@
 import {
+    useCallback,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -81,12 +82,38 @@ function useWidth<E extends HTMLElement>(active: boolean) {
 
 /** The column picks of one table, kept in localStorage by `tableId`. */
 function useColumnPrefs(tableId: string | undefined) {
-    const [prefs, setPrefs] = useState<ColumnPrefs>(() =>
-        tableId ? loadColumnPrefs(tableId) : EMPTY_COLUMN_PREFS,
-    )
+    const [state, setState] = useState<{
+        id: string | undefined
+        prefs: ColumnPrefs
+    }>(() => ({
+        id: tableId,
+        prefs: tableId ? loadColumnPrefs(tableId) : EMPTY_COLUMN_PREFS,
+    }))
+    // A new tableId on a live table loads that table's picks instead of
+    // carrying the previous ones over (and saving them under the new id).
+    const current =
+        state.id === tableId
+            ? state
+            : {
+                  id: tableId,
+                  prefs: tableId
+                      ? loadColumnPrefs(tableId)
+                      : EMPTY_COLUMN_PREFS,
+              }
+    if (current !== state) setState(current)
+    const prefs = current.prefs
     useEffect(() => {
-        if (tableId) saveColumnPrefs(tableId, prefs)
-    }, [tableId, prefs])
+        if (state.id && state.id === tableId)
+            saveColumnPrefs(state.id, state.prefs)
+    }, [tableId, state])
+    const setPrefs = useCallback(
+        (next: ColumnPrefs | ((prev: ColumnPrefs) => ColumnPrefs)) =>
+            setState((prev) => ({
+                id: prev.id,
+                prefs: typeof next === 'function' ? next(prev.prefs) : next,
+            })),
+        [],
+    )
     return [prefs, setPrefs] as const
 }
 
@@ -312,9 +339,18 @@ export default function DataTable<T>({
     // The widths in the columns are estimates; when the drawn table still
     // overflows (long headers in another language, big numbers), the room
     // is cut by the overflow and the next column gives way. It starts over
-    // whenever the frame changes width.
-    const [squeeze, setSqueeze] = useState({ width: 0, px: 0 })
-    const slack = squeeze.width === width ? squeeze.px : 0
+    // whenever the frame changes width or the rows on screen change.
+    const { filtered, pageRows, pageCount, page } = useMemo(
+        () => applyTableState(rows, columns, state, searchText),
+        [rows, columns, state, searchText],
+    )
+    const [squeeze, setSqueeze] = useState<{
+        width: number
+        rows: readonly T[] | null
+        px: number
+    }>({ width: 0, rows: null, px: 0 })
+    const slack =
+        squeeze.width === width && squeeze.rows === pageRows ? squeeze.px : 0
     const room = width > 0 ? Math.max(1, width - slack) : 0
     const visible = useMemo(
         () =>
@@ -330,15 +366,12 @@ export default function DataTable<T>({
         const canDrop = visible.some(
             (c) => (c.priority ?? 2) > 1 && !prefs.shown.includes(c.id),
         )
-        if (over > 1 && canDrop) setSqueeze({ width, px: slack + over })
-    }, [wide, width, slack, visible, prefs, frameRef])
+        if (over > 1 && canDrop)
+            setSqueeze({ width, rows: pageRows, px: slack + over })
+    }, [wide, width, slack, visible, prefs, frameRef, pageRows])
     const visibleIds = useMemo(
         () => new Set(visible.map((c) => c.id)),
         [visible],
-    )
-    const { filtered, pageRows, pageCount, page } = useMemo(
-        () => applyTableState(rows, columns, state, searchText),
-        [rows, columns, state, searchText],
     )
 
     const toggleSort = (id: string) => {

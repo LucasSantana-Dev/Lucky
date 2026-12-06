@@ -448,6 +448,34 @@ describe('DataTable without horizontal scroll', () => {
         expect(localStorage.getItem('lucky-admin-columns:servers')).toBeNull()
     })
 
+    test('a new tableId on a live table loads its own picks', () => {
+        setTableWidth(450)
+        localStorage.setItem(
+            'lucky-admin-columns:b',
+            JSON.stringify({ shown: ['joined'], hidden: [] }),
+        )
+        const props = {
+            label: 'Servers',
+            rows: wideRows,
+            columns: wideColumns,
+            getRowId: (r: Wide) => r.id,
+        }
+        const { rerender } = render(<DataTable {...props} tableId='a' />)
+        fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Health' }))
+        expect(headers()).not.toContain('Health')
+
+        rerender(<DataTable {...props} tableId='b' />)
+        expect(headers()).toContain('Health')
+        expect(headers()).toContain('Joined')
+        expect(
+            JSON.parse(localStorage.getItem('lucky-admin-columns:b') ?? '{}'),
+        ).toEqual({ shown: ['joined'], hidden: [] })
+        expect(
+            JSON.parse(localStorage.getItem('lucky-admin-columns:a') ?? '{}'),
+        ).toEqual({ shown: [], hidden: ['health'] })
+    })
+
     test('the last column on screen cannot be turned off', () => {
         setTableWidth(210)
         renderWide({
