@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises'
 import { LRUCache } from 'lru-cache'
 import { logAndSwallow } from '@lucky/shared/utils/error'
 import { debugLog, warnLog } from '@lucky/shared/utils/general/log'
@@ -10,6 +9,12 @@ export interface SpotifyRecommendationTrack {
     name: string
     artists: { name: string }[]
     duration_ms: number
+}
+
+async function sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+        setTimeout(resolve, ms)
+    })
 }
 
 const DEFAULT_RETRY_AFTER_MS = 1000

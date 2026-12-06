@@ -1,7 +1,12 @@
 import { randomInt } from 'node:crypto'
-import { setTimeout as sleep } from 'node:timers/promises'
 
 import { debugLog, warnLog } from '@lucky/shared/utils/general/log'
+
+async function sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+        setTimeout(resolve, ms)
+    })
+}
 
 // Jitter uses crypto.randomInt purely to satisfy S2245 - backoff spread is not
 // security-sensitive, but the gate treats Math.random as a finding.

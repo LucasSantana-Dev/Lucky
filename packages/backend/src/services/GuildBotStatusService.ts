@@ -1,4 +1,3 @@
-import { setTimeout as sleepFor } from 'node:timers/promises'
 import type { Client } from 'discord.js'
 import {
     ADD_STATE_PREFIX,
@@ -40,7 +39,8 @@ function retryAfterMs(response: Response, body: string): number | null {
     return ms <= MAX_RATE_LIMIT_WAIT_MS ? ms : null
 }
 
-const defaultSleep = (ms: number): Promise<void> => sleepFor(ms)
+const defaultSleep = (ms: number): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * fetch() for the bot's REST calls that waits out a short 429 and tries
