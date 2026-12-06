@@ -1,4 +1,5 @@
 import { replenishQueue } from './queueManipulation'
+import { resetAutoplaySpotifyWindowForTests } from '../musicRecommendation/autoplay/spotifySearchBudget'
 
 jest.mock('lru-cache', () => ({
     LRUCache: jest.fn(function () {
@@ -34,6 +35,7 @@ type Track = any
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
+    infoLog: jest.fn(),
     errorLog: jest.fn(),
     warnLog: jest.fn(),
 }))
@@ -173,6 +175,8 @@ function createQueueMock(overrides: Partial<QueueMock> = {}): QueueMock {
 
 describe('queueManipulation.replenishQueue', () => {
     beforeEach(() => {
+        // Each test starts with autoplay's hourly Spotify share unused.
+        resetAutoplaySpotifyWindowForTests()
         likedTrackWeightsMock.mockResolvedValue(new Map())
         dislikedTrackWeightsMock.mockResolvedValue(new Map())
         getPreferredArtistKeysMock.mockResolvedValue(new Set())

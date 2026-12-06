@@ -18,6 +18,7 @@ import {
 import type { AutoplayContext, SpotifySearchBudget } from './autoplayContext'
 import {
     claimSpotifySearch,
+    resetAutoplaySpotifyWindowForTests,
     spotifySearchBudgetFor,
 } from './spotifySearchBudget'
 import {
@@ -103,6 +104,7 @@ export function recordSpotifySearchResult(
 export function resetSpotifySearchTracking(): void {
     spotifySearchResults = []
     spotifySearchWarnedAt = 0
+    resetAutoplaySpotifyWindowForTests()
 }
 
 export async function collectLastFmCandidates(
