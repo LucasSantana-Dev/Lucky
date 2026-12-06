@@ -176,6 +176,29 @@ describe('featuresStore', () => {
         })
     })
 
+    test('a retry wins over the request it replaced', async () => {
+        let finishFirst: (v: unknown) => void = () => undefined
+        vi.mocked(api.features.list)
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    finishFirst = resolve
+                }) as never,
+            )
+            .mockResolvedValueOnce({
+                data: { features: [{ name: 'LYRICS', description: 'new' }] },
+            } as never)
+        const store = useFeaturesStore.getState()
+        const first = store.fetchFeatures()
+        await store.fetchFeatures()
+        finishFirst({
+            data: { features: [{ name: 'AUTOPLAY', description: 'old' }] },
+        })
+        await first
+        const state = useFeaturesStore.getState()
+        expect(state.features.map((f) => f.name)).toEqual(['LYRICS'])
+        expect(state.isLoading).toBe(false)
+    })
+
     describe('clearLoadError', () => {
         test('resets loadError to null', () => {
             useFeaturesStore.setState({

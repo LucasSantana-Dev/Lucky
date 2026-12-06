@@ -72,6 +72,13 @@ function classifyFeatureLoadError(
 
 type LoadScope = FeatureLoadErrorState['scope']
 
+/**
+ * Latest request per scope. A retry bumps it, so an older request that
+ * finishes later is ignored instead of overwriting newer data or ending the
+ * loading state early.
+ */
+const latestRequest: Record<LoadScope, number> = { catalog: 0, global: 0 }
+
 /** Records one request's state and derives the combined fields. */
 function loadPatch(
     state: Pick<FeaturesState, 'loadingBy' | 'errorBy'>,
@@ -156,9 +163,12 @@ export const useFeaturesStore = create<FeaturesState>((set) => ({
     },
 
     fetchFeatures: async () => {
+        const request = ++latestRequest.catalog
+        const current = () => request === latestRequest.catalog
         set((state) => loadPatch(state, 'catalog', true, null))
         try {
             const response = await api.features.list()
+            if (!current()) return
             const features = response.data.features.map((f) => ({
                 ...f,
                 isGlobal: false,
@@ -168,6 +178,7 @@ export const useFeaturesStore = create<FeaturesState>((set) => ({
                 ...loadPatch(state, 'catalog', false, null),
             }))
         } catch (error) {
+            if (!current()) return
             set((state) => ({
                 features: [],
                 ...loadPatch(
@@ -181,9 +192,12 @@ export const useFeaturesStore = create<FeaturesState>((set) => ({
     },
 
     fetchGlobalToggles: async () => {
+        const request = ++latestRequest.global
+        const current = () => request === latestRequest.global
         set((state) => loadPatch(state, 'global', true, null))
         try {
             const response = await api.features.getGlobalToggles()
+            if (!current()) return
             set((state) => ({
                 globalToggles: response.data.toggles,
                 globalToggleProvider: response.data.provider ?? 'environment',
@@ -191,6 +205,7 @@ export const useFeaturesStore = create<FeaturesState>((set) => ({
                 ...loadPatch(state, 'global', false, null),
             }))
         } catch (error) {
+            if (!current()) return
             set((state) => ({
                 globalToggles: defaultToggles,
                 globalToggleProvider: 'environment',
