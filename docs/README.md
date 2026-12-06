@@ -59,7 +59,6 @@ Setup and integrations:
 - [Web panel setup](guides/web-panel-setup.md)
 - [Discord OAuth](guides/discord-oauth.md)
 - [Cloudflare Tunnel](guides/cloudflare-tunnel.md)
-- [Infisical](guides/infisical.md)
 - [Last.fm](guides/lastfm.md)
 - [Twitch](guides/twitch.md)
 
@@ -105,7 +104,7 @@ commits cite it.
 | `docs/TESTING.md`, `DOCKER.md`, `logging.md` | [guides/](#guides) |
 | `docs/PRISMA_MIGRATION_GUIDE.md` | [guides/database-migrations.md](guides/database-migrations.md) |
 | `docs/DEPENDENCIES.md`, `review-tools.md` | [guides/dependencies.md](guides/dependencies.md), [guides/code-review-tools.md](guides/code-review-tools.md) |
-| `docs/*_SETUP.md`, `INFISICAL.md` | [guides/](#guides) |
+| `docs/*_SETUP.md` | [guides/](#guides) |
 | `docs/CI_CD.md`, `RELEASE_CADENCE.md`, `observability.md` | [operations/](#operations) |
 | `docs/sentry-monitoring.md`, `monitoring/README.md` | [operations/sentry.md](operations/sentry.md) |
 | `docs/runbooks/*`, `docs/AUTH_SMOKE_RUNBOOK.md` | [operations/runbooks/](#operations) |
