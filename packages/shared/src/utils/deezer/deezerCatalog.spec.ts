@@ -38,7 +38,11 @@ describe('searchDeezerCatalogTracks', () => {
                         title: 'Vampira',
                         duration: 180,
                         artist: { name: 'Matuê' },
-                        album: { title: '333', cover_medium: 'https://c/1' },
+                        album: {
+                            title: '333',
+                            cover_medium: 'https://c/1',
+                            cover_big: 'https://c/2',
+                        },
                     },
                     { title: 'No artist' },
                     { title: 'Bare', artist: { name: 'Teto' }, duration: 0 },
@@ -55,6 +59,7 @@ describe('searchDeezerCatalogTracks', () => {
                 album: '333',
                 durationMs: 180_000,
                 imageUrl: 'https://c/1',
+                coverUrl: 'https://c/2',
             },
             {
                 title: 'Bare',
@@ -62,6 +67,7 @@ describe('searchDeezerCatalogTracks', () => {
                 album: null,
                 durationMs: null,
                 imageUrl: null,
+                coverUrl: null,
             },
         ])
         expect(String(fetchMock.mock.calls[0][0])).toBe(

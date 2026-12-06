@@ -55,6 +55,7 @@ describe('suggestTracks', () => {
                 album: '333',
                 durationMs: 180000,
                 imageUrl: 'https://cdn-images.dzcdn.net/cover.jpg',
+                coverUrl: null,
             },
         ])
 
