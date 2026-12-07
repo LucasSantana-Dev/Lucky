@@ -86,6 +86,30 @@ export const GUILD_PURGE_KEPT_TABLES = [
     { table: 'user_feedback', reason: 'product feedback, own 180-day sweep' },
     { table: 'guild_subscriptions', reason: 'billing record (Stripe)' },
     { table: 'support_reports', reason: 'support triage, guildId optional' },
+    {
+        table: 'invite_clicks',
+        reason: 'acquisition analytics, own 180-day sweep',
+    },
+    {
+        table: 'idea_votes',
+        reason: 'votes on support-server ideas, not guild data',
+    },
+    {
+        table: 'dormant_dms',
+        reason: 'one DM per person ever; the row is what stops a second one',
+    },
+    {
+        table: 'removal_surveys',
+        reason: 'written because the guild left; the answer is the point',
+    },
+    {
+        table: 'dj_week_awards',
+        reason: "counts toward a person's DJ badge across guilds",
+    },
+    {
+        table: 'user_achievements',
+        reason: 'badges belong to the person and are kept for good',
+    },
 ] as const
 
 export type GuildPurgeSummary = {

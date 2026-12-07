@@ -121,6 +121,12 @@ jobs:
             # servers were never enforced. Plain node, no build, no DB.
             - name: Test release scripts
               run: npm run test:scripts
+            # Every guild-scoped table needs a purge rule, and every model needs
+            # production code (or a listed reason). The Dec 2026 database audit
+            # found 5 tables with no purge rule and 7 with no code at all.
+            # Pure file parsing, no build, no DB. docs/architecture/database.md
+            - name: Verify Prisma schema
+              run: npm run verify:prisma-schema
             # A green test that cannot turn red reads as coverage. The audit of
             # Nov 2026 found `expect(true).toBe(true)` placeholders, tests whose
             # only assertion sat under an `if` that was never true, and copies
