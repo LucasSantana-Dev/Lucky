@@ -62,6 +62,13 @@ export function findUncoveredGuildTables(models, purgeTables) {
         .map((m) => m.table)
 }
 
+/** Drops block and line comments so prose that names a table is not use. */
+export function stripComments(source) {
+    return source
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
+}
+
 const SQL_VERB = /\b(FROM|JOIN|INTO|UPDATE|TABLE)\s+"?(\w+)"?/gi
 
 /**
@@ -70,7 +77,7 @@ const SQL_VERB = /\b(FROM|JOIN|INTO|UPDATE|TABLE)\s+"?(\w+)"?/gi
  * naming its table. The purge lists (`table: '...', model: '...'`) are not use.
  */
 export function usesModel(source, model) {
-    const lines = source
+    const lines = stripComments(source)
         .split('\n')
         .filter((l) => !/table: '\w+'/.test(l) && !/model: '\w+'/.test(l))
         .join('\n')
