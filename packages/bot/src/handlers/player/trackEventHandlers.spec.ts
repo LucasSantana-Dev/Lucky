@@ -23,6 +23,7 @@ import {
     __resetTrackHandlerCachesForTests,
 } from './autoplayOutcomeTracking'
 import { isReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
+import { clearChosenVolumes, rememberChosenVolume } from './chosenVolume'
 
 const QueueRepeatMode = {
     OFF: 0,
@@ -322,6 +323,27 @@ describe('trackHandlers autoplay replenishment', () => {
             guildId: 'guild-1',
             source: 'soundcloud-bridge',
         })
+    })
+
+    it('starts each track at the default volume when nobody chose one', async () => {
+        clearChosenVolumes()
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+
+        await handlers.playerStart(queue, createTrack())
+
+        expect(queue.node.setVolume).toHaveBeenCalledWith(50)
+    })
+
+    it('starts each track at the volume the listeners chose', async () => {
+        rememberChosenVolume('guild-1', 35)
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+
+        await handlers.playerStart(queue, createTrack())
+
+        expect(queue.node.setVolume).toHaveBeenCalledWith(35)
+        clearChosenVolumes()
     })
 
     describe('restart between songs', () => {
@@ -1576,7 +1598,7 @@ describe('track history when a queue is deleted mid-play', () => {
         const handlers = setupHandlers()
         const queue = makeQueue()
         const fromYoutube = { ...createTrack('yt-0'), durationMS: 200_000 }
-        resolveActualStreamSourceMock.mockReturnValueOnce('youtube')
+        resolveActualStreamSourceMock.mockReturnValueOnce('youtubei-native')
 
         await handlers.playerStart(queue, asTrack(fromYoutube))
         await handlers.queueDelete(queue)

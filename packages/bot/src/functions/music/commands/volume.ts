@@ -17,7 +17,8 @@ import {
     requireSameVoiceChannel,
 } from '../../../utils/command/commandValidations'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
-import { reapplyTransitionFade } from '../../../handlers/player/transitionFade'
+import { setChosenVolume } from '../../../handlers/player/transitionFade'
+import { chosenVolume } from '../../../handlers/player/chosenVolume'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 /**
@@ -31,7 +32,7 @@ function isVolumeOutOfRange(value: number | null): boolean {
  * Show current volume
  */
 async function showCurrentVolume(
-    queue: { node: { volume: number } },
+    queue: { guild: { id: string } } | null,
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
     const t = await translatorForInteraction(interaction)
@@ -42,7 +43,8 @@ async function showCurrentVolume(
                 createSuccessEmbed(
                     t('music.commands.volume.currentTitle'),
                     t('music.commands.volume.current', {
-                        value: queue?.node?.volume ?? 100,
+                        // node.volume holds the fade's current step, not the chosen level.
+                        value: queue ? chosenVolume(queue.guild.id) : 100,
                     }),
                 ),
             ],
@@ -58,8 +60,7 @@ async function setVolume(
     value: number,
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
-    queue.node.setVolume(value)
-    reapplyTransitionFade(queue)
+    setChosenVolume(queue, value)
     const t = await translatorForInteraction(interaction)
     await interactionReply({
         interaction,
@@ -111,10 +112,7 @@ export default new Command({
         }
 
         if (value === null) {
-            await showCurrentVolume(
-                queue as { node: { volume: number } },
-                interaction,
-            )
+            await showCurrentVolume(queue ?? null, interaction)
         } else {
             if (queue) {
                 await setVolume(queue, value, interaction)

@@ -678,13 +678,17 @@ bot_recreate_skippable() {
 }
 
 # Prints "schema_changed" unless the running bot's commit and DEPLOYED_SHA
-# have the same prisma tree. Unknown counts as changed, so the bot is recreated.
+# have the same prisma/migrations tree. Only a migration changes the database
+# the old bot keeps using during the swap; an edit to schema.prisma alone (a
+# field dropped from the model while the column stays, as in #3649) does not,
+# and counting it skipped the per-server handover of v2.107.0. Unknown counts
+# as changed, so the bot is recreated.
 bot_schema_state() {
     local sha
     sha=$(docker inspect lucky-bot --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
         | sed -n 's/^COMMIT_SHA=//p' | head -1)
     if [[ "$sha" =~ ^[0-9a-fA-F]{7,40}$ && -n "$DEPLOYED_SHA" ]] \
-        && git -C "$DEPLOY_DIR" diff --quiet "$sha" "$DEPLOYED_SHA" -- prisma 2>/dev/null; then
+        && git -C "$DEPLOY_DIR" diff --quiet "$sha" "$DEPLOYED_SHA" -- prisma/migrations 2>/dev/null; then
         return 0
     fi
     echo schema_changed

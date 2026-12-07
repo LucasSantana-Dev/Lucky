@@ -1,5 +1,9 @@
 import type { GuildQueue, Track } from 'discord-player'
-import type { MusicCommand, MusicCommandResult } from '@lucky/shared/services'
+import type {
+    MusicCommand,
+    MusicCommandResult,
+    TrackVoteValue,
+} from '@lucky/shared/services'
 import type { CustomClient } from '../../types'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { recommendationFeedbackService } from '../../services/musicRecommendation/feedbackService'
@@ -12,7 +16,7 @@ import { invalidateTasteSuggestions } from '../../services/musicTaste/tasteProfi
 
 type Result = MusicCommandResult
 
-type Vote = 'like' | 'dislike'
+type Vote = TrackVoteValue
 
 function fail(cmd: MusicCommand, error: string): Result {
     return {
@@ -77,7 +81,7 @@ function readVote(value: unknown): Vote | null | undefined {
  */
 export async function handleTrackVote(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'track_vote'>,
 ): Promise<Result> {
     const trackId = cmd.data?.trackId
     if (typeof trackId !== 'string' || !trackId) {
@@ -99,7 +103,8 @@ export async function handleTrackVote(
     if (trackKey.startsWith('::')) return fail(cmd, 'track_not_found')
     const artist = tasteArtistFromAuthor(track.author)
 
-    if (!hasVote) {
+    // Past the check above, no vote means the request had no `vote` key.
+    if (vote === undefined) {
         const current = await recommendationFeedbackService.getFeedback(
             cmd.guildId,
             cmd.userId,
@@ -137,7 +142,7 @@ export async function handleTrackVote(
         cmd.userId,
         username,
         trackKey,
-        vote as Vote,
+        vote,
     )
     if (!saved) return fail(cmd, 'save_failed')
 

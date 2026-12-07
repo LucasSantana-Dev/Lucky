@@ -5,6 +5,7 @@ import type {
 } from '@lucky/shared/services'
 import type { CustomClient } from '../../types'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
+import { chosenVolume } from '../player/chosenVolume'
 import { readWhyPlayed } from '../../services/musicRecommendation/autoplay/whyPlayed'
 
 interface RawTrack {
@@ -95,7 +96,8 @@ export async function buildQueueState(
             .map((t: unknown) => mapTrack(t as RawTrack)),
         isPlaying: queue.node.isPlaying(),
         isPaused: queue.node.isPaused(),
-        volume: queue.node.volume,
+        // The chosen level: node.volume holds the fade's current step.
+        volume: chosenVolume(guildId),
         repeatMode: repeatModeToString(queue.repeatMode),
         shuffled: false,
         position: queue.node.streamTime ?? 0,

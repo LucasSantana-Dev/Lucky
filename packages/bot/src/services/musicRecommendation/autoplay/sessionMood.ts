@@ -1,4 +1,5 @@
 import { detectSessionLanguageMarkers } from '../../../utils/music/languageHeuristics'
+import { hasAutoplayMark } from './autoplayMark'
 
 export interface SessionMood {
     deepDiveArtist: string | null
@@ -38,6 +39,25 @@ function getDurationMs(track: {
     return 0
 }
 
+/**
+ * An artist with 3+ of the given tracks. Only songs people asked for count:
+ * counting autoplay's own picks turned one played-through pick into a "deep
+ * dive" that fed itself (Palácio do Loló, 7/12).
+ */
+function findDeepDiveArtist(
+    tracks: { author?: string; metadata?: unknown }[],
+): string | null {
+    const artistCounts = new Map<string, number>()
+    for (const track of tracks) {
+        if (!track.author || hasAutoplayMark(track)) continue
+        const artist = track.author.toLowerCase()
+        const count = (artistCounts.get(artist) ?? 0) + 1
+        if (count >= 3) return artist
+        artistCounts.set(artist, count)
+    }
+    return null
+}
+
 /** `historyTracks` is discord-player's history, newest first. */
 export function detectSessionMood(
     historyTracks: {
@@ -60,21 +80,7 @@ export function detectSessionMood(
         }
     }
 
-    let deepDiveArtist: string | null = null
-    const recentForDeepDive = historyTracks.slice(0, 8)
-    const artistCounts = new Map<string, number>()
-    for (const track of recentForDeepDive) {
-        if (track.author) {
-            const artist = track.author.toLowerCase()
-            artistCounts.set(artist, (artistCounts.get(artist) ?? 0) + 1)
-        }
-    }
-    for (const [artist, count] of artistCounts) {
-        if (count >= 3) {
-            deepDiveArtist = artist
-            break
-        }
-    }
+    const deepDiveArtist = findDeepDiveArtist(historyTracks.slice(0, 8))
 
     let preferLong = false
     let preferShort = false

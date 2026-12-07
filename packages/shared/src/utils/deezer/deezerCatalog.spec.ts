@@ -3,7 +3,9 @@ import { afterAll, beforeEach, describe, expect, it, jest } from '@jest/globals'
 jest.mock('../general/log', () => ({ warnLog: jest.fn() }))
 
 import {
+    findDeezerArtist,
     findDeezerArtistPicture,
+    getDeezerRelatedArtists,
     resetDeezerCatalogForTests,
     searchDeezerCatalogTracks,
 } from './deezerCatalog'
@@ -137,5 +139,53 @@ describe('findDeezerArtistPicture', () => {
         await expect(findDeezerArtistPicture('Nobody')).resolves.toBeNull()
         await expect(findDeezerArtistPicture('!!!')).resolves.toBeNull()
         expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('Deezer artists', () => {
+    it('finds the exact name and maps its related list', async () => {
+        fetchMock.mockResolvedValueOnce(
+            json({
+                data: [
+                    { id: 9, name: 'Radioheadz', nb_fan: 3 },
+                    {
+                        id: 399,
+                        name: 'Radiohead',
+                        nb_fan: 4_000_000,
+                        picture_medium: 'https://p/r',
+                    },
+                ],
+            }),
+        )
+        await expect(findDeezerArtist('radiohead')).resolves.toEqual({
+            id: '399',
+            name: 'Radiohead',
+            imageUrl: 'https://p/r',
+            fans: 4_000_000,
+        })
+
+        fetchMock.mockResolvedValueOnce(
+            json({
+                data: [
+                    {
+                        id: 1,
+                        name: 'Thom Yorke',
+                        picture_medium: 'https://e/images/artist//250x250.jpg',
+                    },
+                    { name: 'No id' },
+                ],
+            }),
+        )
+        await expect(getDeezerRelatedArtists('399', 40)).resolves.toEqual([
+            { id: '1', name: 'Thom Yorke', imageUrl: null, fans: 0 },
+        ])
+        expect(String(fetchMock.mock.calls[1]?.[0])).toContain(
+            '/artist/399/related?limit=25',
+        )
+    })
+
+    it('refuses an id that is not a Deezer number', async () => {
+        await expect(getDeezerRelatedArtists('../x')).resolves.toEqual([])
+        expect(fetchMock).not.toHaveBeenCalled()
     })
 })
