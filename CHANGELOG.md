@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.107.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.106.0...v2.107.0) (2026-12-07)
+
+
+### Features
+
+* **frontend:** rebuild musical taste page as shelves with instant likes ([#3655](https://github.com/LucasSantana-Dev/Lucky/issues/3655)) ([950e400](https://github.com/LucasSantana-Dev/Lucky/commit/950e4004126e9ddac722b1f8b1f6a6db503692af))
+* hide the server management suite behind MANAGEMENT_SUITE ([#3629](https://github.com/LucasSantana-Dev/Lucky/issues/3629)) ([e7f13b3](https://github.com/LucasSantana-Dev/Lucky/commit/e7f13b379f5257568845275299fd81c3d3f973fd))
+* **taste:** faster similar artists, no repeats and easy removal on musical taste ([#3657](https://github.com/LucasSantana-Dev/Lucky/issues/3657)) ([482db2d](https://github.com/LucasSantana-Dev/Lucky/commit/482db2d06b3c594d44bbe098938df15303c47981))
+* **taste:** grids instead of sideways rows and missing photos filled in ([#3659](https://github.com/LucasSantana-Dev/Lucky/issues/3659)) ([ffda94a](https://github.com/LucasSantana-Dev/Lucky/commit/ffda94aee937717b3a3e3cb81a306f6b28d4b675))
+
+
+### Bug Fixes
+
+* **autoplay:** stop autoplay from looping on an artist nobody asked for ([#3658](https://github.com/LucasSantana-Dev/Lucky/issues/3658)) ([c4876f2](https://github.com/LucasSantana-Dev/Lucky/commit/c4876f2d34d71d3bded405f122003ff8002be051))
+* **bot:** keep a listening session whole across a deploy ([#3624](https://github.com/LucasSantana-Dev/Lucky/issues/3624)) ([e1d83fd](https://github.com/LucasSantana-Dev/Lucky/commit/e1d83fdde936e9e0edaea260c405bffc3bb88893))
+* **bot:** keep the music /leaderboard out of the management suite ([#3640](https://github.com/LucasSantana-Dev/Lucky/issues/3640)) ([3c19edf](https://github.com/LucasSantana-Dev/Lucky/commit/3c19edfa1f6fb9f9d6e19410400f761864fa6cdd))
+* **bot:** let autoplay feedback answers leave the chat on their own ([#3653](https://github.com/LucasSantana-Dev/Lucky/issues/3653)) ([42baf20](https://github.com/LucasSantana-Dev/Lucky/commit/42baf207fbf1698b85b7fa6eca6a34f5fa2bed97))
+* **music:** stop button and web stop no longer play again after a minute ([#3645](https://github.com/LucasSantana-Dev/Lucky/issues/3645)) ([d1b8972](https://github.com/LucasSantana-Dev/Lucky/commit/d1b8972c98eded88571f20bfd4d70a03b478f8ed))
+* **settings:** remove nine panel settings that never changed anything ([#3649](https://github.com/LucasSantana-Dev/Lucky/issues/3649)) ([9494888](https://github.com/LucasSantana-Dev/Lucky/commit/9494888e92fb8749a025e541dfd1e6ba6bb848e2))
+* **web:** show the cover, the right time and a working volume in the player ([#3654](https://github.com/LucasSantana-Dev/Lucky/issues/3654)) ([ddea1ce](https://github.com/LucasSantana-Dev/Lucky/commit/ddea1ce0eb2f2d48abdb8dcb06de1eafa460bbe1))
+
 ## [2.106.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.105.0...v2.106.0) (2026-12-06)
 
 
