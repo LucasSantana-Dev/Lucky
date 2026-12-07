@@ -1,5 +1,4 @@
 import type { Guild } from 'discord.js'
-import { EmbedBuilder } from '@discordjs/builders'
 import type { TFunction } from 'i18next'
 import {
     getRecapCardTracks,
@@ -9,15 +8,16 @@ import {
     type RecapPayload,
 } from '@lucky/shared/services'
 import { getPrismaClient, warnLog } from '@lucky/shared/utils'
-import { COLOR } from '@lucky/shared/constants'
 import { cardHours } from '@lucky/shared/services/render/cardHours'
 import { RECAP_WEEK_MS } from '@lucky/shared/services/recapTiming'
-import { recapIdentity } from './recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 import { normalizeTrackKey } from '../../utils/music/trackNormalization'
-import { fetchCovers, sanitizeCardText } from './recapCovers'
-import { requestRecapCard } from './recapRenderClient'
+import {
+    fetchCovers,
+    sanitizeCardText,
+} from '@lucky/shared/services/render/recapCovers'
+import { requestRecapCard } from '@lucky/shared/services/render/recapRenderClient'
 import type { YearHero } from './recapYearCards'
-import { buildTrackedInviteUrl } from '../../utils/general/trackedInviteUrl'
 
 /** Below this many plays in the month the server portrait is left out. */
 export const MONTH_CARD_MIN_PLAYS = 20
@@ -339,22 +339,4 @@ export async function renderMonthCard(
         })
         return null
     }
-}
-
-/**
- * The embed that carries the portrait image under the weekly recap: a title,
- * one line on what it shows and, with a backend configured, the invite link,
- * since the card is the part people screenshot and share.
- */
-export function buildMonthEmbed(t: TFunction, month: string): EmbedBuilder {
-    const invite = buildTrackedInviteUrl('recap', 'month')
-    const body = t('music.recap.month.embedBody')
-    return new EmbedBuilder()
-        .setColor(COLOR.LUCKY_PURPLE)
-        .setTitle(t('music.recap.month.embedTitle', { month }))
-        .setDescription(
-            invite
-                ? `${body}\n\n${t('music.recap.month.inviteLine', { url: invite })}`
-                : body,
-        )
 }

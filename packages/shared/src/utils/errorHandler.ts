@@ -22,7 +22,20 @@ async function shutdown(exitCode: number): Promise<void> {
     process.exit(exitCode)
 }
 
-export function setupErrorHandlers() {
+export interface ErrorHandlerOptions {
+    /**
+     * Exit on SIGINT/SIGTERM after a Sentry flush. A process with its own
+     * graceful shutdown (the bot) must pass false: this handler exits as soon
+     * as Sentry flushes, which can be before that shutdown releases the
+     * active lease, and the standby then waits for the lease TTL instead
+     * (v2.107.0: 10.9 s instead of 1.7 s, 16 to 28 s of silence).
+     */
+    handleSignals?: boolean
+}
+
+export function setupErrorHandlers({
+    handleSignals = true,
+}: ErrorHandlerOptions = {}) {
     process.on('uncaughtException', (error) => {
         void (async () => {
             const structuredError = handleError(error, {
@@ -63,6 +76,8 @@ export function setupErrorHandlers() {
             await shutdown(1)
         })()
     })
+
+    if (!handleSignals) return
 
     process.on('SIGINT', () => {
         void (async () => {

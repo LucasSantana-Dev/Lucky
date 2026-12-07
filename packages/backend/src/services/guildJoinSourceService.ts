@@ -20,3 +20,20 @@ export async function recordGuildJoinSource(
     })
     return true
 }
+
+/**
+ * Link the invite click a guild add started from to that guild. Only a
+ * click not linked yet is touched, so a replayed callback or a forged click
+ * id cannot move a link. Returns whether a row was linked.
+ */
+export async function linkInviteClickToGuild(
+    clickId: string,
+    guildId: string,
+): Promise<boolean> {
+    if (!SNOWFLAKE.test(guildId)) return false
+    const { count } = await getPrismaClient().inviteClick.updateMany({
+        where: { id: clickId, guildDiscordId: null },
+        data: { guildDiscordId: guildId },
+    })
+    return count > 0
+}

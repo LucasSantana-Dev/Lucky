@@ -1,9 +1,17 @@
 import { type GuildQueue, type Track } from 'discord-player'
 import { setupTrackHandlers } from './trackEventHandlers'
 import {
+    markSessionEnd,
+    resetSessionEndReasonsForTests,
+} from '../../services/musicManagement/sessionEndReason'
+import {
     requestRestartAtBoundary,
     resetRestartDrainForTests,
 } from '../../services/musicManagement/restartDrain'
+import {
+    markGuildHandedOut,
+    resetGuildHandoverStateForTests,
+} from '../../services/handover/guildHandoverState'
 import {
     asGuildQueue,
     asParam,
@@ -15,6 +23,7 @@ import {
     __resetTrackHandlerCachesForTests,
 } from './autoplayOutcomeTracking'
 import { isReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
+import { clearChosenVolumes, rememberChosenVolume } from './chosenVolume'
 
 const QueueRepeatMode = {
     OFF: 0,
@@ -23,7 +32,6 @@ const QueueRepeatMode = {
     AUTOPLAY: 3,
 } as const
 
-const featureEnabledMock = jest.fn()
 const replenishQueueMock = jest.fn()
 const addTrackToHistoryMock = jest.fn()
 const sendNowPlayingEmbedMock = jest.fn()
@@ -34,6 +42,7 @@ const resetAutoplayCountMock = jest.fn()
 const watchdogArmMock = jest.fn()
 const watchdogClearMock = jest.fn()
 const saveSnapshotMock = jest.fn()
+const isLeftForNextBotMock = jest.fn((_guildId: string) => false)
 const clearStatusMock = jest.fn()
 const infoLogMock = jest.fn()
 const debugLogMock = jest.fn()
@@ -46,9 +55,11 @@ const scheduleNextSpotifyPrefetchMock = jest.fn()
 const clearIdleTimerMock = jest.fn()
 const armEndLeaveNoticeMock = jest.fn()
 const clearLeaveNoticeMock = jest.fn()
+const isEndLeaveMock = jest.fn((..._args: unknown[]) => false)
 jest.mock('../../services/musicManagement/leaveNotice', () => ({
     armEndLeaveNotice: (...args: unknown[]) => armEndLeaveNoticeMock(...args),
     clearLeaveNotice: (...args: unknown[]) => clearLeaveNoticeMock(...args),
+    isEndLeave: (...args: unknown[]) => isEndLeaveMock(...args),
 }))
 jest.mock('../../services/musicManagement/idleDisconnect', () => ({
     scheduleIdleDisconnect: jest.fn(),
@@ -70,15 +81,16 @@ jest.mock('discord-player', () => ({
 }))
 
 const postRestartNoticeMock = jest.fn(async (..._a: unknown[]) => undefined)
+const handOverAtTrackStartMock = jest.fn((_queue: unknown) => false)
+jest.mock('../../services/handover/guildHandover', () => ({
+    handOverAtTrackStart: (queue: unknown) => handOverAtTrackStartMock(queue),
+}))
+
 jest.mock('../../services/musicManagement/restartNotice', () => ({
     postRestartNotice: (...a: unknown[]) => postRestartNoticeMock(...a),
 }))
 
-jest.mock('@lucky/shared/services', () => ({
-    featureToggleService: {
-        isEnabled: (...args: unknown[]) => featureEnabledMock(...args),
-    },
-}))
+jest.mock('@lucky/shared/services', () => ({}))
 
 jest.mock('../../services/musicManagement/queueOperations', () => ({
     replenishQueue: (...args: unknown[]) => replenishQueueMock(...args),
@@ -117,6 +129,7 @@ jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
         saveSnapshot: (...args: unknown[]) => saveSnapshotMock(...args),
         clearSnapshotIfStale: jest.fn().mockResolvedValue(undefined),
+        isLeftForNextBot: (guildId: string) => isLeftForNextBotMock(guildId),
     },
 }))
 
@@ -283,7 +296,6 @@ describe('trackHandlers autoplay replenishment', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         guildRecentSkipCounts.clear()
-        featureEnabledMock.mockResolvedValue(true)
         replenishQueueMock.mockResolvedValue(undefined)
         addTrackToHistoryMock.mockResolvedValue(undefined)
         sendNowPlayingEmbedMock.mockResolvedValue(undefined)
@@ -313,6 +325,27 @@ describe('trackHandlers autoplay replenishment', () => {
         })
     })
 
+    it('starts each track at the default volume when nobody chose one', async () => {
+        clearChosenVolumes()
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+
+        await handlers.playerStart(queue, createTrack())
+
+        expect(queue.node.setVolume).toHaveBeenCalledWith(50)
+    })
+
+    it('starts each track at the volume the listeners chose', async () => {
+        rememberChosenVolume('guild-1', 35)
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+
+        await handlers.playerStart(queue, createTrack())
+
+        expect(queue.node.setVolume).toHaveBeenCalledWith(35)
+        clearChosenVolumes()
+    })
+
     describe('restart between songs', () => {
         afterEach(() => resetRestartDrainForTests())
 
@@ -331,6 +364,33 @@ describe('trackHandlers autoplay replenishment', () => {
             expect(pause).toHaveBeenCalledTimes(1)
             expect(postRestartNoticeMock).toHaveBeenCalledWith(queue)
             expect(saveSnapshotMock).toHaveBeenCalledWith(queue)
+        })
+
+        it('a guild handed to the standby at this track start is not also held', async () => {
+            const handlers = setupHandlers()
+            const queue = createQueue(QueueRepeatMode.OFF) as unknown as {
+                node: Record<string, unknown>
+            }
+            const pause = jest.fn(() => true)
+            queue.node.pause = pause
+            requestRestartAtBoundary()
+            handOverAtTrackStartMock.mockReturnValueOnce(true)
+
+            await handlers.playerStart(queue as never, createTrack())
+
+            expect(handOverAtTrackStartMock).toHaveBeenCalledWith(queue)
+            expect(pause).not.toHaveBeenCalled()
+            expect(postRestartNoticeMock).not.toHaveBeenCalled()
+        })
+
+        it('a guild handed over at track start posts no embed on the old bot', async () => {
+            const handlers = setupHandlers()
+            const queue = createQueue(QueueRepeatMode.OFF)
+            handOverAtTrackStartMock.mockReturnValueOnce(true)
+
+            await handlers.playerStart(queue as never, createTrack())
+
+            expect(sendNowPlayingEmbedMock).not.toHaveBeenCalled()
         })
 
         it('does not pause anything without a request', async () => {
@@ -1156,7 +1216,6 @@ describe('track history playback fields (#2652)', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         guildRecentSkipCounts.clear()
-        featureEnabledMock.mockResolvedValue(true)
         replenishQueueMock.mockResolvedValue(undefined)
         addTrackToHistoryMock.mockResolvedValue(undefined)
         sendNowPlayingEmbedMock.mockResolvedValue(undefined)
@@ -1372,7 +1431,6 @@ describe('track history when a queue is deleted mid-play', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         guildRecentSkipCounts.clear()
-        featureEnabledMock.mockResolvedValue(true)
         replenishQueueMock.mockResolvedValue(undefined)
         addTrackToHistoryMock.mockResolvedValue(undefined)
         sendNowPlayingEmbedMock.mockResolvedValue(undefined)
@@ -1441,6 +1499,85 @@ describe('track history when a queue is deleted mid-play', () => {
         })
     })
 
+    it('a queue deleted to hand it to the standby is not a session end', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('guild-moved')
+        const track = { ...createTrack('moved-0'), durationMS: 200_000 }
+        await handlers.playerStart(queue, asTrack(track))
+        markGuildHandedOut('guild-moved')
+        try {
+            await handlers.queueDelete(queue)
+        } finally {
+            resetGuildHandoverStateForTests()
+        }
+
+        expect(sessionEnd('guild-moved')).toBeUndefined()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Session handed over to the standby',
+            }),
+        )
+    })
+
+    it('a queue torn down by the shutdown after its save is not a session end', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('guild-shutdown')
+        const track = { ...createTrack('shutdown-0'), durationMS: 200_000 }
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(60_000)
+        isLeftForNextBotMock.mockReturnValueOnce(true)
+        await handlers.queueDelete(queue)
+
+        expect(sessionEnd('guild-shutdown')).toBeUndefined()
+        // The next bot resumes the track and records the whole play.
+        expect(addTrackToHistoryMock).not.toHaveBeenCalled()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Session left for the next bot (shutdown)',
+            }),
+        )
+    })
+
+    it('a track resumed after a deploy counts what the old bot played, once', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('guild-resumed')
+        const track = {
+            ...createTrack('resumed-0'),
+            durationMS: 200_000,
+            metadata: {
+                resumedFromMs: 120_000,
+                sessionCounted: true,
+            } as Record<string, unknown>,
+            setMetadata(m: Record<string, unknown>) {
+                this.metadata = m
+            },
+        }
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(79_600)
+        await handlers.playerFinish(queue, asTrack(track))
+
+        // One play of the whole track, not 80 s of a skipped one.
+        expect(addTrackToHistoryMock).toHaveBeenCalledWith(
+            track,
+            'guild-resumed',
+            { playDuration: 200 },
+        )
+
+        // A repeat of the same Track object is a new play, in full.
+        expect(track.metadata).toEqual({})
+        await handlers.playerStart(queue, asTrack(track))
+        jest.advanceTimersByTime(10_000)
+        await handlers.playerFinish(queue, asTrack(track))
+        expect(addTrackToHistoryMock).toHaveBeenLastCalledWith(
+            track,
+            'guild-resumed',
+            expect.objectContaining({ playDuration: 10 }),
+        )
+        await handlers.queueDelete(queue)
+        // The old bot counted the first start; the repeat counts here.
+        expect(sessionEnd('guild-resumed')).toMatchObject({ tracks: 1 })
+    })
+
     it('marks a session whose audio never came from YouTube', async () => {
         const handlers = setupHandlers()
         const queue = makeQueue()
@@ -1470,6 +1607,66 @@ describe('track history when a queue is deleted mid-play', () => {
             tracks: 1,
             youtubeTracks: 1,
             withoutYoutube: false,
+        })
+    })
+
+    describe('end reason', () => {
+        afterEach(() => {
+            isEndLeaveMock.mockReturnValue(false)
+            resetSessionEndReasonsForTests()
+        })
+
+        it('logs the cause marked before the delete (/stop)', async () => {
+            const handlers = setupHandlers()
+            const queue = makeQueue()
+            markSessionEnd('guild-1', 'stop')
+
+            await handlers.queueDelete(queue)
+
+            expect(sessionEnd()).toMatchObject({ endReason: 'stop' })
+        })
+
+        it('reads discord-player leaving an autoplay queue that ran dry as autoplay_ran_dry', async () => {
+            const handlers = setupHandlers()
+            const queue = makeQueue()
+            ;(queue as unknown as { repeatMode: number }).repeatMode =
+                QueueRepeatMode.AUTOPLAY
+            isEndLeaveMock.mockReturnValue(true)
+
+            await handlers.queueDelete(queue)
+
+            expect(sessionEnd()).toMatchObject({
+                endReason: 'autoplay_ran_dry',
+            })
+        })
+
+        it('reads the same leave without autoplay as queue_end', async () => {
+            const handlers = setupHandlers()
+            isEndLeaveMock.mockReturnValue(true)
+
+            await handlers.queueDelete(makeQueue())
+
+            expect(sessionEnd()).toMatchObject({ endReason: 'queue_end' })
+        })
+
+        it('reads a delete with leaveOnEmpty on and nobody in the call as empty_channel', async () => {
+            const handlers = setupHandlers()
+            const queue = makeQueue()
+            ;(queue as unknown as { options: object }).options = {
+                leaveOnEmpty: true,
+            }
+
+            await handlers.queueDelete(queue)
+
+            expect(sessionEnd()).toMatchObject({ endReason: 'empty_channel' })
+        })
+
+        it('says unknown when nothing explains the delete', async () => {
+            const handlers = setupHandlers()
+
+            await handlers.queueDelete(makeQueue())
+
+            expect(sessionEnd()).toMatchObject({ endReason: 'unknown' })
         })
     })
 
@@ -1862,7 +2059,6 @@ describe('autoplay rejection feedback (#2933)', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         guildRecentSkipCounts.clear()
-        featureEnabledMock.mockResolvedValue(true)
         replenishQueueMock.mockResolvedValue(undefined)
         addTrackToHistoryMock.mockResolvedValue(undefined)
         sendNowPlayingEmbedMock.mockResolvedValue(undefined)

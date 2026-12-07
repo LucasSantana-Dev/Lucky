@@ -99,29 +99,68 @@ export function normalizeLandingSource(raw: unknown): string {
 }
 
 /**
+ * Separates the click id from the source inside the add state:
+ * `src.<source>.<clickId>`. Sources are letters and digits only, so the
+ * separator can never be part of one.
+ */
+const CLICK_ID_SEPARATOR = '.'
+const CLICK_ID_RE = /^[A-Za-z0-9_-]{6,32}$/
+
+/** Whether a value is a well-formed invite click id. */
+export function isInviteClickId(value: unknown): value is string {
+    return typeof value === 'string' && CLICK_ID_RE.test(value)
+}
+
+export type AddState = {
+    source: string
+    /** The `invite_clicks` row this add started from, when it went through /invite. */
+    clickId: string | null
+}
+
+/**
+ * Read the source and click id back out of an OAuth `state`. Returns null
+ * when the state is not an add-flow state (e.g. the dashboard login state).
+ * A malformed click id is dropped, the source is still read.
+ */
+export function parseAddStateDetails(state: unknown): AddState | null {
+    if (typeof state !== 'string' || !state.startsWith(ADD_STATE_PREFIX)) {
+        return null
+    }
+    const rest = state.slice(ADD_STATE_PREFIX.length)
+    const cut = rest.indexOf(CLICK_ID_SEPARATOR)
+    const rawSource = cut === -1 ? rest : rest.slice(0, cut)
+    const rawClickId = cut === -1 ? null : rest.slice(cut + 1)
+    return {
+        source: normalizeLandingSource(rawSource),
+        clickId: isInviteClickId(rawClickId) ? rawClickId : null,
+    }
+}
+
+/**
  * Read the source back out of an OAuth `state`. Returns null when the state is
  * not an add-flow state (e.g. the dashboard login state), and the validated
  * source otherwise.
  */
 export function parseAddState(state: unknown): string | null {
-    if (typeof state !== 'string' || !state.startsWith(ADD_STATE_PREFIX)) {
-        return null
-    }
-    return normalizeLandingSource(state.slice(ADD_STATE_PREFIX.length))
+    return parseAddStateDetails(state)?.source ?? null
 }
 
 /**
  * The bot add URL for a landing source: the canonical invite URL (same
  * permissions) plus `response_type=code`, the existing OAuth redirect URI and
- * `state=src.<source>`, so Discord returns `guild_id` and `state` to the
- * callback.
+ * `state=src.<source>[.<clickId>]`, so Discord returns `guild_id` and `state`
+ * to the callback, which links the guild to its source and to the click.
  */
 export function buildBotAddUrl(
     source: unknown,
     redirectUri: string,
     clientId: string = BOT_CLIENT_ID,
+    clickId?: string,
 ): string {
-    const state = `${ADD_STATE_PREFIX}${normalizeLandingSource(source)}`
+    const suffix = isInviteClickId(clickId)
+        ? `${CLICK_ID_SEPARATOR}${clickId}`
+        : ''
+    const state = `${ADD_STATE_PREFIX}${normalizeLandingSource(source)}${suffix}`
     return `${buildBotInviteUrl(clientId)}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`
 }
 
@@ -143,6 +182,23 @@ export const ACTIVATION_EVENT_KINDS = [
     'recap_disabled',
     // One-time tip on steering autoplay, once a guild passes 50 plays.
     'taste_tip',
+    // Churn signals (external guilds): why each music session ended
+    // (reason: the cause, e.g. autoplay_ran_dry or restart:no_humans) and
+    // the guild leave (reason: hours in the guild, plays, last session end).
+    'session_ended',
+    'guild_left',
+    // One-time DM to the top requester of a guild that went quiet
+    // (reason: sent/undeliverable/failed), and what they did with it
+    // (reason: join, tell:<choice>, reply or optout).
+    'dormant_dm_sent',
+    'dormant_dm_action',
+    // DM to the owner of a guild that removed the bot (reason: sent,
+    // undeliverable or failed) and the reason they picked.
+    'removal_survey_sent',
+    'removal_survey_answer',
+    // The recap mix by step (reason: armed, armed_played, played,
+    // cancelled, armed_no_tracks, armed_failed).
+    'recap_mix',
 ] as const
 
 export type ActivationEventKind = (typeof ACTIVATION_EVENT_KINDS)[number]

@@ -33,6 +33,7 @@ import {
 } from '@/hooks/useModerationQueries'
 import { useRecentTracks } from '@/hooks/useTrackHistoryQueries'
 import { useLevelLeaderboard } from '@/hooks/useLevelQueries'
+import { useFeatureFlags } from '@/hooks/useFeatureFlag'
 import NowPlayingCard from '@/components/Overview/NowPlayingCard'
 import WeekSummaryCard from '@/components/Overview/WeekSummaryCard'
 import type { ModerationCase, ModuleKey } from '@/types'
@@ -188,8 +189,13 @@ export default function DashboardOverview() {
     const effectiveAccess =
         memberContext?.effectiveAccess ?? selectedGuild?.effectiveAccess
     const canMusic = hasModuleAccess(effectiveAccess, 'music', 'view')
-    const canModeration = hasModuleAccess(effectiveAccess, 'moderation', 'view')
-    const canSettings = hasModuleAccess(effectiveAccess, 'settings', 'view')
+    // Moderation and levels belong to the server management tools, which are
+    // being retired: with MANAGEMENT_SUITE off their panels and requests go.
+    const managementOn = useFeatureFlags().isOn('MANAGEMENT_SUITE')
+    const canModeration =
+        managementOn && hasModuleAccess(effectiveAccess, 'moderation', 'view')
+    const canSettings =
+        managementOn && hasModuleAccess(effectiveAccess, 'settings', 'view')
     const { data: stats, isLoading: statsLoading } = useModerationStats(
         selectedGuild?.id,
         canModeration,
@@ -212,6 +218,7 @@ export default function DashboardOverview() {
         icon: ReactElement
         href: string
         module: ModuleKey
+        management?: boolean
     }> = useMemo(
         () => [
             {
@@ -244,6 +251,7 @@ export default function DashboardOverview() {
                 ),
                 icon: <Shield className='h-4 w-4' />,
                 href: '/moderation',
+                management: true,
                 module: 'moderation',
             },
             {
@@ -253,6 +261,7 @@ export default function DashboardOverview() {
                 ),
                 icon: <ShieldAlert className='h-4 w-4' />,
                 href: '/automod',
+                management: true,
                 module: 'moderation',
             },
             {
@@ -262,6 +271,7 @@ export default function DashboardOverview() {
                 ),
                 icon: <ScrollText className='h-4 w-4' />,
                 href: '/logs',
+                management: true,
                 module: 'moderation',
             },
             {
@@ -271,6 +281,7 @@ export default function DashboardOverview() {
                 ),
                 icon: <TrendingUp className='h-4 w-4' />,
                 href: '/levels',
+                management: true,
                 module: 'settings',
             },
         ],
@@ -279,12 +290,13 @@ export default function DashboardOverview() {
     const visibleQuickActions = useMemo(
         () =>
             quickActions.filter((action) => {
+                if (action.management && !managementOn) return false
                 if (!selectedGuild || !effectiveAccess) {
                     return true
                 }
                 return hasModuleAccess(effectiveAccess, action.module, 'view')
             }),
-        [quickActions, selectedGuild, effectiveAccess],
+        [quickActions, selectedGuild, effectiveAccess, managementOn],
     )
 
     if (!selectedGuild) {

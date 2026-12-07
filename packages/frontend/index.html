@@ -5,12 +5,12 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lucky — Free Discord music bot with autoplay & dashboard</title>
-    <meta name="description" content="Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free, no paywall." />
+    <meta name="description" content="Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free to use." />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Lucky — Free Discord music bot with autoplay & dashboard" />
-    <meta property="og:description" content="Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free, no paywall." />
+    <meta property="og:description" content="Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free to use." />
     <meta property="og:image" content="https://lucky.lucassantana.tech/og-image.png" />
     <meta property="og:url" content="https://lucky.lucassantana.tech" />
     <!-- canonical + per-route SEO head are injected at build time by scripts/prerender-seo.ts -->
@@ -18,7 +18,7 @@
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Lucky — Free Discord music bot with autoplay & dashboard" />
-    <meta name="twitter:description" content="Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free, no paywall." />
+    <meta name="twitter:description" content="Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free to use." />
     <meta name="twitter:image" content="https://lucky.lucassantana.tech/og-image.png" />
 
     <!-- JSON-LD Schema -->
@@ -27,9 +27,12 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Lucky",
-        "description": "The all-in-one Discord bot for your community",
-        "applicationCategory": "CommunicationApplication",
-        "operatingSystem": "Web",
+        "url": "https://lucky.lucassantana.tech/",
+        "image": "https://lucky.lucassantana.tech/og-image.png",
+        "description": "Free Discord music bot. Plays YouTube, Spotify and SoundCloud, learns your server's taste with autoplay, and has a web dashboard.",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Discord, Web",
+        "inLanguage": ["en", "pt-BR", "es"],
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -40,6 +43,11 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Lucky, the free Discord music bot</h1>
+      <p>Lucky plays YouTube, Spotify and SoundCloud in your voice channel, learns your server's taste and keeps the call playing with autoplay. Free to use, with a web dashboard.</p>
+      <p><a href="/invite">Add Lucky to Discord</a> · <a href="/docs">Documentation</a> · <a href="/docs/commands">Commands</a> · <a href="/support">Support</a></p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

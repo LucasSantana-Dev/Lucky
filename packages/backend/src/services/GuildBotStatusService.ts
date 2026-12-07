@@ -5,6 +5,7 @@ import {
 } from '@lucky/shared/constants'
 import { resolveEnvRedirectUri } from '../utils/oauthRedirectUri'
 import { debugLog, errorLog } from '@lucky/shared/utils'
+import { delay } from '@lucky/shared/utils/async'
 import type { DiscordGuild } from './DiscordOAuthService'
 import {
     getClient as getDiscordClient,
@@ -39,9 +40,6 @@ function retryAfterMs(response: Response, body: string): number | null {
     return ms <= MAX_RATE_LIMIT_WAIT_MS ? ms : null
 }
 
-const defaultSleep = (ms: number): Promise<void> =>
-    new Promise((resolve) => setTimeout(resolve, ms))
-
 /**
  * fetch() for the bot's REST calls that waits out a short 429 and tries
  * again. Any other answer, or a 429 asking for a long wait, comes back as
@@ -50,7 +48,7 @@ const defaultSleep = (ms: number): Promise<void> =>
 export async function fetchWithRateLimitRetry(
     url: string | URL,
     init: RequestInit,
-    sleep: (ms: number) => Promise<void> = defaultSleep,
+    sleep: (ms: number) => Promise<void> = delay,
 ): Promise<{ response: Response; body?: string }> {
     for (let attempt = 0; ; attempt++) {
         const response = await fetch(url, {

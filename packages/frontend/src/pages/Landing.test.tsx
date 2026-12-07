@@ -115,7 +115,7 @@ describe('Landing', () => {
         render(<Landing />)
         const logos = screen.getAllByAltText('Lucky')
         expect(logos.length).toBeGreaterThanOrEqual(2)
-        expect(screen.getByText(/Free music bot/i)).toBeInTheDocument()
+        expect(screen.getByText('Free Discord music bot')).toBeInTheDocument()
         expect(screen.queryByText(/Open source/i)).not.toBeInTheDocument()
         expect(
             screen.getByText(/Learns your server's taste\./i),
@@ -185,7 +185,7 @@ describe('Landing', () => {
         expect(screen.getByText('Now playing')).toBeInTheDocument()
         expect(
             screen.getByAltText(/Lucky playing a song in Discord/i),
-        ).toHaveAttribute('src', '/lucky-play-demo.gif')
+        ).toHaveAttribute('src', '/lucky-play-demo.webp')
         expect(
             screen.queryByText('LucasSantana-Dev / Lucky'),
         ).not.toBeInTheDocument()
@@ -220,7 +220,7 @@ describe('Landing', () => {
             screen.getByText(/Weekly recap, automatically/i),
         ).toBeInTheDocument()
         expect(
-            screen.getByText(/Effects, lyrics and 24\/7, no subscription/i),
+            screen.getByText(/Effects, lyrics and 24\/7 included/i),
         ).toBeInTheDocument()
         expect(
             screen.getByText(/Speaks your server's language/i),

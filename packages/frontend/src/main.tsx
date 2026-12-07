@@ -6,7 +6,7 @@ import { initSentry } from './lib/sentry'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary'
 import { Toaster } from './components/ui/sonner'
-import './lib/i18n'
+import { i18nReady } from './lib/i18n'
 // Self-hosted fonts (issue #2375): replaces the Google Fonts CDN @import
 // that sent every visitor's IP to Google on load (GDPR risk, LG Munchen
 // 2022). Weights match what --font-lucky-* in index.css actually uses.
@@ -24,6 +24,10 @@ import '@fontsource/jetbrains-mono/600.css'
 import './index.css'
 
 initSentry()
+
+// Wait for the visitor's language catalogue (fetched on demand unless it is
+// English) so the first paint is already in their language.
+await i18nReady.catch(() => undefined)
 
 const queryClient = new QueryClient({
     defaultOptions: {

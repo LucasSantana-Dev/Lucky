@@ -37,6 +37,8 @@ const apiLimiter = jest.fn()
 const writeLimiter = jest.fn()
 const requireAuth = jest.fn()
 const requireAdmin = jest.fn()
+const requireAdminViewer = jest.fn()
+const requireMaintainer = jest.fn()
 const errorHandler = jest.fn()
 
 jest.mock('../../../src/routes/weekSettings', () => ({
@@ -148,6 +150,11 @@ jest.mock('../../../src/routes/admin', () => ({
     setupAdminRoutes,
 }))
 
+const setupAdminGates = jest.fn()
+jest.mock('../../../src/routes/adminGates', () => ({
+    setupAdminGates,
+}))
+
 jest.mock('../../../src/routes/batchJobs', () => ({
     setupBatchJobRoutes,
 }))
@@ -163,6 +170,8 @@ jest.mock('../../../src/middleware/auth', () => ({
 
 jest.mock('../../../src/middleware/requireAdmin', () => ({
     requireAdmin,
+    requireAdminViewer,
+    requireMaintainer,
 }))
 
 jest.mock('../../../src/middleware/guildAccess', () => ({
@@ -202,18 +211,18 @@ describe('setupRoutes', () => {
         expect(setupWebhookPublicRoutes).toHaveBeenCalledWith(app)
         expect(setupSecurityRoutes).toHaveBeenCalledWith(app)
         expect(app.use).toHaveBeenCalledWith('/api/', apiLimiter)
-        expect(app.use).toHaveBeenCalledWith(
-            '/api/admin',
-            requireAuth,
-            requireAdmin,
-        )
-        expect(app.use).toHaveBeenCalledWith(
-            '/api/toggles/global',
-            requireAuth,
-            requireAdmin,
-            writeLimiter,
-        )
+        expect(setupAdminGates).toHaveBeenCalledWith(app)
         expect(setupAdminRoutes).toHaveBeenCalledWith(app)
+        // The prefix gates must be in place before any admin route exists.
+        expect(setupAdminGates.mock.invocationCallOrder[0]).toBeLessThan(
+            setupAdminRoutes.mock.invocationCallOrder[0],
+        )
+        expect(setupAdminGates.mock.invocationCallOrder[0]).toBeLessThan(
+            setupSupportRoutes.mock.invocationCallOrder[0],
+        )
+        expect(setupAdminGates.mock.invocationCallOrder[0]).toBeLessThan(
+            setupToggleRoutes.mock.invocationCallOrder[0],
+        )
         expect(setupWebhookApiRoutes).toHaveBeenCalledWith(app)
         expect(setupSupportRoutes).toHaveBeenCalledWith(app)
         expect(setupBatchJobRoutes).toHaveBeenCalledWith(app)

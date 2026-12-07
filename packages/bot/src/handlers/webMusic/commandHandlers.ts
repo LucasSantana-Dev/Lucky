@@ -1,5 +1,5 @@
-import { QueryType, QueueRepeatMode } from 'discord-player'
-import { warnLog } from '@lucky/shared/utils'
+import { markSessionEnd } from '../../services/musicManagement/sessionEndReason'
+import { QueueRepeatMode } from 'discord-player'
 import type { CustomClient } from '../../types'
 import {
     musicControlService,
@@ -10,16 +10,12 @@ import { buildQueueState, repeatModeToEnum } from './mappers'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import { setReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
 import { resumeAutoplay } from '../player/autoplayFailureStreak'
-import {
-    SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS,
-    TEXT_SEARCH_BLOCKED_EXTRACTORS,
-} from '../../functions/music/commands/play/handlers/resolveProvider'
-import { isUrl } from '../../functions/music/commands/play/queryUtils'
-import { isHostedYoutubeEnabled } from '../../config/featureFlags'
+import { searchTextWithFallbacks } from '../../utils/music/textSearchWithFallbacks'
 import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
 import type { GuildQueue, Track } from 'discord-player'
 import { dashboardVoiceChannel, startInVoiceChannel } from './voiceJoin'
-import { disarmEndLeaveNotice } from '../../services/musicManagement/leaveNotice'
+import { prepareIntentionalStop } from '../../services/musicManagement/intentionalStop'
+import { setChosenVolume } from '../player/transitionFade'
 
 type Result = MusicCommandResult
 
@@ -44,37 +40,15 @@ async function publishAndOk(
     return ok(cmd.id, cmd.guildId)
 }
 
-// The dashboard searches with engine AUTO, so a plain text query lands on
-// SpotifyExtractor first (its validate() claims any text). When Spotify comes
-// back empty, discord-player does not try the next extractor, so retry the
-// text query on YouTube (when hosted) and SoundCloud with the same block list
-// as the /play fallback arms. URLs resolve to a known target and are not retried.
-async function searchDashboardQuery(client: CustomClient, query: string) {
-    const result = await client.player.search(query, { requestedBy: undefined })
-    if (result?.tracks.length || isUrl(query)) return result
-
-    const fallbackEngines = isHostedYoutubeEnabled()
-        ? [QueryType.YOUTUBE_SEARCH, QueryType.SOUNDCLOUD_SEARCH]
-        : [QueryType.SOUNDCLOUD_SEARCH]
-    for (const searchEngine of fallbackEngines) {
-        try {
-            const fallback = await client.player.search(query, {
-                requestedBy: undefined,
-                searchEngine,
-                blockExtractors:
-                    searchEngine === QueryType.SOUNDCLOUD_SEARCH
-                        ? SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS
-                        : TEXT_SEARCH_BLOCKED_EXTRACTORS,
-            })
-            if (fallback?.tracks.length) return fallback
-        } catch (error) {
-            warnLog({
-                message: 'Dashboard play fallback search failed',
-                data: { query, searchEngine, error: String(error) },
-            })
-        }
-    }
-    return result
+// The dashboard searches with engine AUTO: see searchTextWithFallbacks for
+// why plain text is retried on YouTube and SoundCloud.
+function searchDashboardQuery(client: CustomClient, query: string) {
+    return searchTextWithFallbacks(
+        client,
+        query,
+        undefined,
+        'Dashboard play fallback search failed',
+    )
 }
 
 function getQueue(client: CustomClient, guildId: string) {
@@ -103,15 +77,15 @@ function jumpQueueAndSkip(queue: GuildQueue, tracks: Track[]): void {
 
 export async function handlePlay(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'play'>,
 ): Promise<Result> {
-    const query = cmd.data?.query as string
+    const query = cmd.data?.query
     if (!query) return fail(cmd.id, cmd.guildId, 'No query provided')
 
     const guild = client.guilds.cache.get(cmd.guildId)
     if (!guild) return fail(cmd.id, cmd.guildId, 'Guild not found')
 
-    const voiceChannelId = cmd.data?.voiceChannelId as string | undefined
+    const voiceChannelId = cmd.data?.voiceChannelId
     if (voiceChannelId && !guild.channels.cache.get(voiceChannelId)) {
         return fail(cmd.id, cmd.guildId, 'Voice channel not found')
     }
@@ -197,8 +171,10 @@ export async function handleStop(
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
-    // A stop on purpose: never read this teardown as the queue-end leave.
-    disarmEndLeaveNotice(cmd.guildId)
+    // Same teardown as /stop: without it the watchdog finds the session's
+    // snapshot and plays again 30 to 90 s later.
+    await prepareIntentionalStop(cmd.guildId)
+    markSessionEnd(cmd.guildId, 'stop_web')
     queue.node.stop()
     queue.clear()
     queue.delete()
@@ -208,11 +184,15 @@ export async function handleStop(
 
 export async function handleVolume(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'volume'>,
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
-    queue.node.setVolume(cmd.data?.volume as number)
+    const volume = cmd.data?.volume
+    if (typeof volume !== 'number')
+        return fail(cmd.id, cmd.guildId, 'Invalid volume')
+    // Through the fade, or its next tick puts the old level back.
+    setChosenVolume(queue, volume)
     return publishAndOk(client, cmd)
 }
 
@@ -228,11 +208,11 @@ export async function handleShuffle(
 
 export async function handleRepeat(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'repeat'>,
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
-    const mode = repeatModeToEnum(cmd.data?.mode as string)
+    const mode = repeatModeToEnum(cmd.data?.mode ?? 'off')
     queue.setRepeatMode(mode)
     if (mode === QueueRepeatMode.AUTOPLAY) resumeAutoplay(cmd.guildId)
     return publishAndOk(client, cmd)
@@ -240,11 +220,14 @@ export async function handleRepeat(
 
 export async function handleSeek(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'seek'>,
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
-    await queue.node.seek(cmd.data?.position as number)
+    const position = cmd.data?.position
+    if (typeof position !== 'number')
+        return fail(cmd.id, cmd.guildId, 'Invalid position')
+    await queue.node.seek(position)
     return publishAndOk(client, cmd)
 }
 

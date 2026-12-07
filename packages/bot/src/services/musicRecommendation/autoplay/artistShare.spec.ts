@@ -50,4 +50,53 @@ describe('artistRoomInWindow', () => {
     test('ignores tracks with no author', () => {
         expect(artistRoomInWindow([{ author: null }, {}], 1).size).toBe(0)
     })
+
+    test('an artist only autoplay chose gets 30% of the window', () => {
+        const pick = (author: string) => ({
+            author,
+            metadata: { isAutoplay: true },
+        })
+        const room = artistRoomInWindow(
+            [
+                pick('My Chemical Romance'),
+                pick('My Chemical Romance'),
+                pick('Paramore'),
+                ...by('Prince', 1),
+                ...by('Pitty', 6),
+            ],
+            1,
+        )
+        // Nobody asked for My Chemical Romance: 3 of 10, two already there.
+        expect(room.get('my chemical romance')).toBe(1)
+        expect(room.get('paramore')).toBe(2)
+        // Requested artists keep the 70% deep-dive share.
+        expect(room.get('prince')).toBe(6)
+    })
+
+    test('one request restores the deep-dive share for that artist', () => {
+        const room = artistRoomInWindow(
+            [
+                ...Array.from({ length: 4 }, () => ({
+                    author: 'My Chemical Romance',
+                    metadata: { isAutoplay: true },
+                })),
+                ...by('My Chemical Romance', 1),
+            ],
+            1,
+        )
+        // 70% of 6 is 4; five are there.
+        expect(room.get('my chemical romance')).toBe(0)
+        const fresh = artistRoomInWindow(
+            [
+                {
+                    author: 'My Chemical Romance',
+                    metadata: { isAutoplay: true },
+                },
+                ...by('My Chemical Romance', 1),
+            ],
+            2,
+        )
+        // 70% of 4 is 2; two are there.
+        expect(fresh.get('my chemical romance')).toBe(0)
+    })
 })

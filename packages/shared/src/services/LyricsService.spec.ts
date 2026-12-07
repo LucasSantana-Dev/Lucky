@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
-import axios from 'axios'
 import { LyricsService, stripBracketedAnnotations } from './LyricsService'
 
 describe('stripBracketedAnnotations', () => {
@@ -64,16 +63,21 @@ describe('LyricsService cleanSearchQuery', () => {
 
 describe('LyricsService searchLyrics', () => {
     const service = new LyricsService()
-    let get: jest.SpiedFunction<typeof axios.get>
+    let get: jest.SpiedFunction<typeof fetch>
+
+    const ok = (data: unknown): Response =>
+        ({ ok: true, status: 200, json: async () => data }) as Response
+    const status = (code: number): Response =>
+        ({ ok: false, status: code, json: async () => ({}) }) as Response
 
     beforeEach(() => {
         jest.restoreAllMocks()
-        get = jest.spyOn(axios, 'get')
+        get = jest.spyOn(globalThis, 'fetch')
     })
 
     it('finds lyrics by title alone through LRCLIB', async () => {
-        get.mockResolvedValueOnce({
-            data: [
+        get.mockResolvedValueOnce(
+            ok([
                 { trackName: 'Saint Pablo', instrumental: true },
                 {
                     trackName: 'Saint Pablo',
@@ -81,8 +85,8 @@ describe('LyricsService searchLyrics', () => {
                     instrumental: false,
                     plainLyrics: '  Yeah, yeah  ',
                 },
-            ],
-        })
+            ]),
+        )
 
         const result = await service.searchLyrics('Saint Pablo')
 
@@ -98,11 +102,9 @@ describe('LyricsService searchLyrics', () => {
     })
 
     it('narrows LRCLIB by artist when given', async () => {
-        get.mockResolvedValueOnce({
-            data: [
-                { trackName: 'Song', artistName: 'Band', plainLyrics: 'la' },
-            ],
-        })
+        get.mockResolvedValueOnce(
+            ok([{ trackName: 'Song', artistName: 'Band', plainLyrics: 'la' }]),
+        )
 
         await service.searchLyrics('Song', 'Band')
 
@@ -110,9 +112,9 @@ describe('LyricsService searchLyrics', () => {
     })
 
     it('falls back to lyrics.ovh when LRCLIB has nothing', async () => {
-        get.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({
-            data: { lyrics: 'from ovh' },
-        })
+        get.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(
+            ok({ lyrics: 'from ovh' }),
+        )
 
         const result = await service.searchLyrics('Song', 'Band')
 
@@ -123,9 +125,9 @@ describe('LyricsService searchLyrics', () => {
     })
 
     it('falls back to lyrics.ovh when LRCLIB fails', async () => {
-        get.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({
-            data: { lyrics: 'from ovh' },
-        })
+        get.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(
+            ok({ lyrics: 'from ovh' }),
+        )
 
         const result = await service.searchLyrics('Band - Song')
 
@@ -133,10 +135,38 @@ describe('LyricsService searchLyrics', () => {
     })
 
     it('returns NOT_FOUND when no source has lyrics', async () => {
-        get.mockResolvedValue({ data: [] })
+        get.mockResolvedValue(ok([]))
 
         const result = await service.searchLyrics('Nothing Here')
 
         expect(result).toMatchObject({ error: 'NOT_FOUND' })
+    })
+
+    it('treats a lyrics.ovh 404 as not found without erroring', async () => {
+        get.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(status(404))
+
+        const result = await service.searchLyrics('Song', 'Band')
+
+        expect(result).toMatchObject({ error: 'NOT_FOUND' })
+    })
+
+    it('falls back when LRCLIB answers with an error status', async () => {
+        get.mockResolvedValueOnce(status(500)).mockResolvedValueOnce(
+            ok({ lyrics: 'from ovh' }),
+        )
+
+        const result = await service.searchLyrics('Song', 'Band')
+
+        expect(result).toMatchObject({ lyrics: 'from ovh' })
+    })
+
+    it('sends the User-Agent header and a timeout signal', async () => {
+        get.mockResolvedValue(ok([]))
+
+        await service.searchLyrics('Song', 'Band')
+
+        const init = get.mock.calls[0][1] as RequestInit
+        expect(init.headers).toEqual({ 'User-Agent': 'Lucky/1.0' })
+        expect(init.signal).toBeInstanceOf(AbortSignal)
     })
 })

@@ -12,6 +12,7 @@ const collaborativePlaylistServiceMock = {
     resetContributions: jest.fn(),
 }
 const createInfoEmbedMock = jest.fn()
+const isEnabledMock = jest.fn<Promise<boolean>, [string, unknown]>()
 const createSuccessEmbedMock = jest.fn()
 const createWarningEmbedMock = jest.fn()
 
@@ -41,6 +42,17 @@ jest.mock('../../../utils/general/embeds', () => ({
         createWarningEmbedMock(title, message),
 }))
 
+jest.mock('@lucky/shared/services', () => ({
+    featureToggleService: {
+        isEnabled: (name: string, context: unknown) =>
+            isEnabledMock(name, context),
+    },
+}))
+
+jest.mock('../../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: async () => (key: string) => key,
+}))
+
 import playlistCommand from './playlist'
 
 function createInteraction(
@@ -49,6 +61,7 @@ function createInteraction(
 ): ChatInputCommandInteraction {
     return {
         guildId: 'guild-123',
+        user: { id: 'user-1' },
         options: {
             getString: jest.fn((key: string) => {
                 return key === 'action' ? action : null
@@ -67,6 +80,7 @@ describe('playlist command', () => {
         interactionReplyMock.mockResolvedValue(undefined)
         requireGuildMock.mockResolvedValue(true)
         requireMusicManagerMock.mockResolvedValue(true)
+        isEnabledMock.mockResolvedValue(true)
         createInfoEmbedMock.mockReturnValue({
             title: 'Info',
             description: 'Info embed',
@@ -154,6 +168,42 @@ describe('playlist command', () => {
     })
 
     describe('action: enable', () => {
+        it('refuses to turn it on while COLLABORATIVE_PLAYLIST is off', async () => {
+            isEnabledMock.mockResolvedValue(false)
+
+            await playlistCommand.execute({
+                interaction: createInteraction('enable'),
+            } as any)
+
+            expect(isEnabledMock).toHaveBeenCalledWith(
+                'COLLABORATIVE_PLAYLIST',
+                { guildId: 'guild-123', userId: 'user-1' },
+            )
+            expect(
+                collaborativePlaylistServiceMock.setMode,
+            ).not.toHaveBeenCalled()
+            expect(interactionReplyMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    content: {
+                        content: 'general.errors.featureDisabled',
+                        ephemeral: true,
+                    },
+                }),
+            )
+        })
+
+        it('still lets a server turn it off while the flag is off', async () => {
+            isEnabledMock.mockResolvedValue(false)
+
+            await playlistCommand.execute({
+                interaction: createInteraction('disable'),
+            } as any)
+
+            expect(
+                collaborativePlaylistServiceMock.setMode,
+            ).toHaveBeenCalledWith('guild-123', false)
+        })
+
         it('enables collaborative mode with default limit', async () => {
             const interaction = createInteraction('enable')
 

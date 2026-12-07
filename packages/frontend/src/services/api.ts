@@ -14,6 +14,7 @@ import type {
     ModuleKey,
     GuildChannelOption,
     GuildEmojiOption,
+    AdminRole,
 } from '@/types'
 import { ApiError } from './ApiError'
 import { createMusicApi } from './musicApi'
@@ -31,11 +32,23 @@ import { inferApiBase } from './apiBase'
 import { createRolesManageApi } from './rolesManageApi'
 import { createRoleGroupsApi } from './roleGroupsApi'
 import { createBatchJobsApi } from './batchJobsApi'
-import { createForumApi } from './forumApi'
 import { createRecommendationsApi } from './recommendationsApi'
 import { createPortraitApi } from './portraitApi'
 import { createAchievementsApi } from './achievementsApi'
 import type { OpsReading } from '@/types/operations'
+import type {
+    AdminAcquisition,
+    AdminCommandsResponse,
+    AdminOverview,
+    AdminPeriod,
+    AdminScope,
+    AdminServerDetail,
+    AdminServersResponse,
+    AdminSystem,
+} from '@lucky/shared/constants'
+
+/** Window and scope every admin metric endpoint takes. */
+export type AdminMetricsParams = { period: AdminPeriod; scope: AdminScope }
 
 export interface VoteStatus {
     hasVoted: boolean
@@ -189,9 +202,11 @@ export const api = {
 
     auth: {
         checkStatus: () =>
-            apiClient.get<{ authenticated: boolean; user?: User }>(
-                API_ROUTES.AUTH.status(),
-            ),
+            apiClient.get<{
+                authenticated: boolean
+                user?: User
+                adminRole?: AdminRole | null
+            }>(API_ROUTES.AUTH.status()),
         getUser: async () => {
             const response = await apiClient.get<User>(API_ROUTES.AUTH.user())
             return {
@@ -324,6 +339,9 @@ export const api = {
                     name: string
                     description: string
                     enabled?: boolean
+                    category?: string
+                    appliesOn?: string
+                    defaultEnabled?: boolean
                 }>
             }>('/features')
             return {
@@ -365,6 +383,22 @@ export const api = {
                 }>
             }>('/admin/guilds'),
         getOperations: () => apiClient.get<OpsReading>('/admin/operations'),
+        getOverview: (params: AdminMetricsParams) =>
+            apiClient.get<AdminOverview>('/admin/overview', { params }),
+        getServers: (params: AdminMetricsParams) =>
+            apiClient.get<AdminServersResponse>('/admin/servers', { params }),
+        getServer: (guildId: string, params: AdminMetricsParams) =>
+            apiClient.get<AdminServerDetail>(
+                `/admin/servers/${encodeURIComponent(guildId)}`,
+                { params },
+            ),
+        getCommands: (params: AdminMetricsParams) =>
+            apiClient.get<AdminCommandsResponse>('/admin/commands', {
+                params,
+            }),
+        getAcquisition: (params: AdminMetricsParams) =>
+            apiClient.get<AdminAcquisition>('/admin/acquisition', { params }),
+        getSystem: () => apiClient.get<AdminSystem>('/admin/system'),
     },
 
     trackHistory: {
@@ -531,7 +565,6 @@ export const api = {
     support: createSupportApi(apiClient, NORMALIZED_API_BASE),
     rolesManage: createRolesManageApi(apiClient),
     batchJobs: createBatchJobsApi(apiClient),
-    forum: createForumApi(apiClient),
     recommendations: createRecommendationsApi(apiClient),
     portrait: createPortraitApi(apiClient),
     achievements: createAchievementsApi(apiClient),

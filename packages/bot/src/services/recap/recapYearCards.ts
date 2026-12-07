@@ -6,9 +6,12 @@ import {
 import { warnLog } from '@lucky/shared/utils'
 import { cardHours } from '@lucky/shared/services/render/cardHours'
 import { isRecapRenderEnabled } from '../../config/featureFlags'
-import { recapIdentity } from './recapIdentity'
-import { fetchCovers, sanitizeCardText } from './recapCovers'
-import { requestRecapCard } from './recapRenderClient'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
+import {
+    fetchCovers,
+    sanitizeCardText,
+} from '@lucky/shared/services/render/recapCovers'
+import { requestRecapCard } from '@lucky/shared/services/render/recapRenderClient'
 import type { RecapCardPayload, RecapCardTrack } from './recapCard'
 import {
     lookupYearSound,

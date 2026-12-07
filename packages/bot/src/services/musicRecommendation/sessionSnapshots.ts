@@ -1,6 +1,10 @@
 import type { GuildQueue, Track } from 'discord-player'
 import { isHeldForRestart } from '../musicManagement/restartDrain'
 import { isPausedOnEmpty } from '../musicManagement/pausedOnEmpty'
+import {
+    isGuildHandedOut,
+    isGuildPausedForHandover,
+} from '../handover/guildHandoverState'
 import { restartNoticeLocation } from '../musicManagement/restartNotice'
 import { QueryType } from 'discord-player'
 import type { User } from 'discord.js'
@@ -20,6 +24,14 @@ import { trackSource } from '../../utils/music/trackFields'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
 import { isHost } from '../../utils/general/urlHost'
 import { textSearchBlockOptions } from '../../functions/music/commands/play/handlers/resolveProvider'
+import { planCurrentTrack, type CurrentTrackPlan } from './currentTrackPlan'
+import {
+    carrySessionTally,
+    currentBootId,
+    exportSessionTally,
+    parseSessionTally,
+    type SessionTally,
+} from '../musicManagement/sessionTally'
 
 /**
  * Extracts the structured Prisma error fields (`code` + `meta`) for logging.
@@ -58,6 +70,10 @@ export type SnapshotTrack = {
     // posted, so the new bot can turn it into a "back" note (restartNotice.ts).
     restartNoticeChannelId?: string
     restartNoticeMessageId?: string
+    // Current track only: the session's usage numbers (duration, tracks,
+    // skips), so the next bot goes on counting the same session instead of
+    // starting a new one at every deploy (sessionTally.ts).
+    sessionTally?: SessionTally
 }
 
 export type QueueSessionSnapshot = {
@@ -85,62 +101,15 @@ const MAX_SNAPSHOT_TRACKS = 25
 /** Maximum age in ms for a snapshot to be automatically restored (30 minutes). */
 const DEFAULT_MAX_SNAPSHOT_AGE_MS = 30 * 60 * 1_000
 
-/** A current track with less than this left is skipped on restore (#3151). */
-const MIN_REMAINING_TO_RESUME_MS = 15_000
-
-/** Positions below this restart from the top instead of seeking. */
-const MIN_SEEK_MS = 5_000
+/**
+ * A session tally is carried over only from a snapshot this recent: a deploy
+ * restores within seconds, the 30 s autosave plus a quick restart within a
+ * couple of minutes.
+ */
+const CARRY_MAX_SNAPSHOT_AGE_MS = 3 * 60 * 1_000
 
 /** How often playing queues are re-saved, so a crash loses little progress. */
 export const SNAPSHOT_AUTOSAVE_INTERVAL_MS = 30_000
-
-function durationStringToMs(duration: string): number | null {
-    const parts = duration.split(':').map(Number)
-    if (parts.length < 2 || parts.length > 3) return null
-    if (parts.some((p) => !Number.isFinite(p))) return null
-    const seconds = parts.reduce((total, part) => total * 60 + part, 0)
-    return seconds > 0 ? seconds * 1_000 : null
-}
-
-function trackLengthMs(track: SnapshotTrack): number | null {
-    if (typeof track.durationMs === 'number' && track.durationMs > 0) {
-        return track.durationMs
-    }
-    return durationStringToMs(track.duration)
-}
-
-type CurrentTrackPlan = { restore: false } | { restore: true; seekMs: number }
-
-/**
- * Decides how the snapshot's current track comes back after a restart (#3151):
- * from its saved position, from the top, or not at all. A track is dropped when
- * little of it is left, or when it would already have ended had it kept
- * playing since the save (a legacy snapshot without a position counts from
- * 0:00, the most generous assumption). A paused track does not advance, so
- * only the first rule applies to it.
- */
-function planCurrentTrack(
-    track: SnapshotTrack,
-    savedAt: number,
-    now: number,
-): CurrentTrackPlan {
-    const positionMs = Math.max(0, track.positionMs ?? 0)
-    const seekMs = positionMs >= MIN_SEEK_MS ? positionMs : 0
-    const lengthMs = trackLengthMs(track)
-    if (lengthMs === null) return { restore: true, seekMs }
-
-    const remainingMs = lengthMs - positionMs
-    if (
-        track.positionMs !== undefined &&
-        remainingMs < MIN_REMAINING_TO_RESUME_MS
-    ) {
-        return { restore: false }
-    }
-    if (!track.paused && now - savedAt > remainingMs) {
-        return { restore: false }
-    }
-    return { restore: true, seekMs }
-}
 
 type SearchOptions = {
     requestedBy?: User
@@ -213,12 +182,14 @@ function playbackState(
         state.durationMs = track.durationMS
     }
     if (typeof queue.node?.isPaused === 'function') {
-        // A session paused only to wait for a restart between songs, or by
-        // discord-player because its channel emptied, must come back
-        // playing, not paused: neither is a user's pause.
+        // A session paused only to wait for a restart between songs, to be
+        // handed to the standby at a track start, or by discord-player
+        // because its channel emptied, must come back playing, not paused:
+        // none is a user's pause.
         state.paused =
             queue.node.isPaused() &&
             !isHeldForRestart(queue.guild?.id ?? '') &&
+            !isGuildPausedForHandover(queue.guild?.id) &&
             !isPausedOnEmpty(queue)
     }
     return state
@@ -238,6 +209,25 @@ export function backfillTrackText(
     if (!track.title?.trim() && entry.title?.trim()) track.title = entry.title
     if (!track.author?.trim() && entry.author?.trim())
         track.author = entry.author
+}
+
+/**
+ * The restored current track goes on from where the old bot left it: what it
+ * already played counts toward this play (history, skip and autoplay
+ * outcome), and a start the old bot already counted is not counted again.
+ */
+function markResumedTrack(
+    track: Track,
+    resumedFromMs: number,
+    sessionCounted: boolean,
+): void {
+    if (resumedFromMs <= 0 && !sessionCounted) return
+    const existing = (track.metadata ?? {}) as Record<string, unknown>
+    track.setMetadata({
+        ...existing,
+        ...(resumedFromMs > 0 ? { resumedFromMs } : {}),
+        ...(sessionCounted ? { sessionCounted: true } : {}),
+    })
 }
 
 function applySnapshotMetadata(
@@ -303,9 +293,38 @@ export class MusicSessionSnapshotService {
         }
     }
 
+    // Set by the shutdown path once its own save has landed. Destroying the
+    // client then tears every voice connection down, and the player's
+    // connectionDestroyed/disconnect handlers would save each queue again
+    // with no audio resource left: position 0, so the next bot replays the
+    // track from the top instead of resuming it.
+    private frozen = false
+
+    /** Ignores every later save, keeping the snapshots shutdown just wrote. */
+    freeze(): void {
+        this.frozen = true
+    }
+
+    // Guilds whose last save landed (and was not deleted since).
+    private readonly persisted = new Set<string>()
+
+    /**
+     * True when this process is shutting down and the guild's session is
+     * saved for the next bot to restore. A session whose save was skipped or
+     * failed is not: its teardown is a real end.
+     */
+    isLeftForNextBot(guildId: string): boolean {
+        return this.frozen && this.persisted.has(guildId)
+    }
+
     async saveSnapshot(
         queue: GuildQueue,
     ): Promise<QueueSessionSnapshot | null> {
+        if (this.frozen) return null
+        // Handed to the standby (per-guild deploy handover): the standby owns
+        // the snapshot now. The voice teardown here would overwrite it with
+        // no track or position 0.
+        if (isGuildHandedOut(queue.guild?.id)) return null
         try {
             const guildId = queue.guild.id
             const currentTrack = queue.currentTrack
@@ -315,15 +334,20 @@ export class MusicSessionSnapshotService {
                 .map((track) => toSnapshotTrack(track as Track))
 
             if (!currentTrack && upcomingTracks.length === 0) {
+                this.persisted.delete(guildId)
                 return null
             }
 
+            const sessionTally = currentTrack
+                ? exportSessionTally(guildId, (currentTrack as Track).id)
+                : undefined
             const currentSnapshot = currentTrack
                 ? {
                       ...toSnapshotTrack(currentTrack as Track),
                       ...playbackState(queue, currentTrack as Track),
                       ...panelLocation(queue),
                       ...restartNoticeLocation(guildId),
+                      ...(sessionTally ? { sessionTally } : {}),
                   }
                 : null
             const sessionSnapshotId = randomUUID()
@@ -351,6 +375,7 @@ export class MusicSessionSnapshotService {
                 create: { guildId, ...data },
                 update: data,
             })
+            this.persisted.add(guildId)
 
             return {
                 sessionSnapshotId,
@@ -361,6 +386,7 @@ export class MusicSessionSnapshotService {
                 voiceChannelId: queue.channel?.id,
             }
         } catch (error) {
+            this.persisted.delete(queue.guild?.id)
             errorLog({
                 message: 'Failed to save music session snapshot',
                 error,
@@ -499,6 +525,9 @@ export class MusicSessionSnapshotService {
      * on subsequent connections.
      */
     async deleteSnapshot(guildId: string): Promise<void> {
+        // Handed to the standby: this process must not drop what it restores.
+        if (isGuildHandedOut(guildId)) return
+        this.persisted.delete(guildId)
         try {
             const prisma = getPrismaClient()
             await prisma.musicSessionSnapshot.deleteMany({ where: { guildId } })
@@ -709,6 +738,19 @@ export class MusicSessionSnapshotService {
             ]
             const fallbackEntries = new Set<SnapshotTrack>(droppedAutoplay)
             let primaryRestoredCount = 0
+            // From another process only (a deploy or a restart): this
+            // process's own tally is already in memory.
+            const parsedTally = parseSessionTally(
+                snapshot.currentTrack?.sessionTally,
+            )
+            // A snapshot older than a deploy's swap is a crash or an outage:
+            // the listeners heard nothing for that long, so a new session.
+            const carriedTally =
+                parsedTally &&
+                parsedTally.bootId !== currentBootId() &&
+                Date.now() - snapshot.savedAt <= CARRY_MAX_SNAPSHOT_AGE_MS
+                    ? parsedTally
+                    : undefined
 
             let restoredCount = 0
             let skippedYoutubeCount = 0
@@ -729,12 +771,45 @@ export class MusicSessionSnapshotService {
                     }
                 }
             }
+            // Playback starts with the first track that resolves, before the
+            // rest of the queue is searched: on a deploy each search kept the
+            // call silent (v2.107.0: 6 s between the rejoin and the stream
+            // for a queue of several songs; the budget is 7 s per swap).
+            // Until it starts, an abort undoes everything as before; once it
+            // has, the session is back and only a deleted queue (/stop)
+            // stops the rest from being added.
+            let playback: Promise<void> | null = null
+            let playbackError: unknown = null
+            const startPlayback = (): Promise<void> => {
+                // Before play(): the restored track's playerStart reads it.
+                carrySessionTally(queue.guild.id, carriedTally)
+                const play =
+                    resumeSeekMs > 0
+                        ? queue.node.play(undefined, { seek: resumeSeekMs })
+                        : queue.node.play()
+                // Caught at once: the rest of the queue is searched before
+                // this is awaited, so a rejection (play() or the pause)
+                // must not go unhandled meanwhile.
+                return Promise.resolve(play)
+                    .then(() => {
+                        if (resumePaused) queue.node.pause()
+                    })
+                    .catch((error: unknown) => {
+                        playbackError = error ?? new Error('play() failed')
+                    })
+            }
             try {
                 for (const entry of tracksToRestore) {
-                    // Aborted (caller's restore deadline elapsed): undo what we added
-                    // and bail, so we never leave a partial restore after the caller
-                    // moved on with an empty queue.
-                    if (options.signal?.aborted) {
+                    // A play() that already failed: stop searching, the
+                    // rollback below undoes what was added.
+                    if (playbackError) break
+                    if (playback) {
+                        if (queue.deleted) break
+                    } else if (options.signal?.aborted) {
+                        // Aborted (caller's restore deadline elapsed): undo
+                        // what we added and bail, so we never leave a partial
+                        // restore after the caller moved on with an empty
+                        // queue.
                         undoRestoredTracks()
                         return {
                             restoredCount: 0,
@@ -763,7 +838,9 @@ export class MusicSessionSnapshotService {
                     })
                     // Re-check after the await — the deadline may have elapsed during
                     // the search, so don't enqueue this track post-abort.
-                    if (options.signal?.aborted) {
+                    if (playback) {
+                        if (queue.deleted) break
+                    } else if (options.signal?.aborted) {
                         undoRestoredTracks()
                         return {
                             restoredCount: 0,
@@ -790,23 +867,42 @@ export class MusicSessionSnapshotService {
                     ) {
                         resumeSeekMs = currentPlan.seekMs
                         resumePaused = entry.paused === true
+                        markResumedTrack(
+                            track as Track,
+                            resumeSeekMs,
+                            carriedTally?.currentTrackCounted === true,
+                        )
                     }
                     restoredTracks.push(track as Track)
                     restoredCount += 1
                     if (!isFallback) primaryRestoredCount += 1
+                    if (!playback && !queue.node.isPlaying()) {
+                        playback = startPlayback()
+                    }
                 }
             } catch (loopError) {
-                // Rollback: clear partial queue state on any search/add failure
-                queue.clear()
-                errorLog({
-                    message:
-                        'Failed to restore track during restore loop; rolling back queue',
-                    error: loopError,
-                })
-                return {
-                    restoredCount: 0,
-                    sessionSnapshotId: null,
-                    skippedYoutubeCount: 0,
+                if (playback) {
+                    // The session already plays: keep it with the tracks
+                    // added so far rather than clear what the call hears.
+                    warnLog({
+                        message:
+                            'Failed to restore a queued track after playback resumed; keeping the rest',
+                        error: loopError,
+                        data: { guildId: queue.guild.id, restoredCount },
+                    })
+                } else {
+                    // Rollback: clear partial queue state on any search/add failure
+                    queue.clear()
+                    errorLog({
+                        message:
+                            'Failed to restore track during restore loop; rolling back queue',
+                        error: loopError,
+                    })
+                    return {
+                        restoredCount: 0,
+                        sessionSnapshotId: null,
+                        skippedYoutubeCount: 0,
+                    }
                 }
             }
 
@@ -830,7 +926,7 @@ export class MusicSessionSnapshotService {
                 // persisted copy of a session that never actually resumed:
                 // undoRestoredTracks() cannot bring back a row that is
                 // already gone from the database.
-                if (options.signal?.aborted) {
+                if (!playback && options.signal?.aborted) {
                     undoRestoredTracks()
                     return {
                         restoredCount: 0,
@@ -839,13 +935,18 @@ export class MusicSessionSnapshotService {
                     }
                 }
 
-                if (!queue.node.isPlaying()) {
-                    if (resumeSeekMs > 0) {
-                        await queue.node.play(undefined, { seek: resumeSeekMs })
-                    } else {
-                        await queue.node.play()
-                    }
-                    if (resumePaused) queue.node.pause()
+                if (playback) {
+                    await playback
+                } else if (!queue.node.isPlaying()) {
+                    await startPlayback()
+                }
+                if (playbackError) {
+                    // Nothing plays: leave no half-restored queue behind a
+                    // result that says nothing came back.
+                    undoRestoredTracks()
+                    throw playbackError
+                } else {
+                    carrySessionTally(queue.guild.id, carriedTally)
                 }
 
                 // Clear the snapshot now that playback has committed (or was

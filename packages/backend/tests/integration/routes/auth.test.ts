@@ -7,6 +7,7 @@ import { setupSessionMiddleware } from '../../../src/middleware/session'
 import { sessionService } from '../../../src/services/SessionService'
 import { discordOAuthService } from '../../../src/services/DiscordOAuthService'
 import { debugLog } from '@lucky/shared/utils'
+import { resetAdminRoleCacheForTests } from '../../../src/middleware/requireAdmin'
 import {
     MOCK_SESSION_DATA,
     MOCK_TOKEN_RESPONSE,
@@ -688,6 +689,7 @@ describe('Auth Routes Integration', () => {
                     discriminator: MOCK_SESSION_DATA.user.discriminator,
                     avatar: MOCK_SESSION_DATA.user.avatar,
                     isDeveloper: false,
+                    adminRole: null,
                 },
             })
         })
@@ -712,8 +714,46 @@ describe('Auth Routes Integration', () => {
                 user: {
                     id: '123456789',
                     isDeveloper: true,
+                    adminRole: 'developer',
                 },
             })
+        })
+
+        test('should report the maintainer role from the support server', async () => {
+            process.env.DISCORD_TOKEN = 'test-bot-token'
+            resetAdminRoleCacheForTests()
+            const fetchMock = jest
+                .spyOn(globalThis, 'fetch')
+                .mockImplementation((async (url: unknown) => {
+                    const target = String(url)
+                    if (target.endsWith('/roles')) {
+                        return new Response(
+                            JSON.stringify([{ id: '555555555555555555', name: 'Maintainer' }]),
+                            { status: 200 },
+                        )
+                    }
+                    return new Response(
+                        JSON.stringify({ roles: ['555555555555555555'] }),
+                        { status: 200 },
+                    )
+                }) as typeof fetch)
+            try {
+                getSessionServiceMock().getSession.mockResolvedValue(
+                    MOCK_SESSION_DATA,
+                )
+                const response = await request(app)
+                    .get('/api/auth/status')
+                    .set('Cookie', ['sessionId=valid_session_id'])
+                    .expect(200)
+                expect(response.body.user).toMatchObject({
+                    isDeveloper: false,
+                    adminRole: 'maintainer',
+                })
+            } finally {
+                fetchMock.mockRestore()
+                delete process.env.DISCORD_TOKEN
+                resetAdminRoleCacheForTests()
+            }
         })
 
         test('should return unauthenticated when session does not exist', async () => {

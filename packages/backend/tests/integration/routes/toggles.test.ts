@@ -48,13 +48,19 @@ jest.mock('@lucky/shared/services', () => ({
 
 jest.mock('@lucky/shared/config', () => ({
     getFeatureToggleConfig: jest.fn(() => ({
-        AUTOPLAY: {
-            name: 'AUTOPLAY',
+        COLLABORATIVE_PLAYLIST: {
+            name: 'COLLABORATIVE_PLAYLIST',
             description: 'Autoplay feature',
+            enabled: true,
+            category: 'music',
+            appliesOn: 'immediately',
         },
         LYRICS: {
             name: 'LYRICS',
             description: 'Lyrics feature',
+            enabled: false,
+            category: 'music',
+            appliesOn: 'immediately',
         },
     })),
 }))
@@ -77,15 +83,21 @@ describe('Toggles Routes Integration', () => {
                 typeof getFeatureToggleConfig
             >
         mockGetFeatureToggleConfig.mockReturnValue({
-            AUTOPLAY: {
-                name: 'AUTOPLAY',
+            COLLABORATIVE_PLAYLIST: {
+                name: 'COLLABORATIVE_PLAYLIST',
                 description: 'Autoplay feature',
+                enabled: true,
+                category: 'music',
+                appliesOn: 'immediately',
             },
             LYRICS: {
                 name: 'LYRICS',
                 description: 'Lyrics feature',
+                enabled: false,
+                category: 'music',
+                appliesOn: 'immediately',
             },
-        } as ReturnType<typeof getFeatureToggleConfig>)
+        } as unknown as ReturnType<typeof getFeatureToggleConfig>)
 
         const sharedServices = await import('@lucky/shared/services')
         featureToggleService = sharedServices.featureToggleService
@@ -111,7 +123,7 @@ describe('Toggles Routes Integration', () => {
             mockSessionService.getSession.mockResolvedValue(developerSession)
 
             const mockToggles = new Map([
-                ['AUTOPLAY', { name: 'AUTOPLAY' }],
+                ['COLLABORATIVE_PLAYLIST', { name: 'COLLABORATIVE_PLAYLIST' }],
                 ['LYRICS', { name: 'LYRICS' }],
             ])
 
@@ -132,7 +144,7 @@ describe('Toggles Routes Integration', () => {
             expect(mockFeatureToggleService.getAllToggles).toHaveBeenCalled()
             expect(
                 mockFeatureToggleService.getGlobalToggleStatus,
-            ).toHaveBeenCalledWith('AUTOPLAY')
+            ).toHaveBeenCalledWith('COLLABORATIVE_PLAYLIST')
         })
 
         test('should return 403 for non-developer', async () => {
@@ -171,8 +183,20 @@ describe('Toggles Routes Integration', () => {
                 .expect(200)
 
             expect(response.body.features).toEqual([
-                { name: 'AUTOPLAY', description: 'Autoplay feature' },
-                { name: 'LYRICS', description: 'Lyrics feature' },
+                {
+                    name: 'COLLABORATIVE_PLAYLIST',
+                    description: 'Autoplay feature',
+                    category: 'music',
+                    appliesOn: 'immediately',
+                    defaultEnabled: true,
+                },
+                {
+                    name: 'LYRICS',
+                    description: 'Lyrics feature',
+                    category: 'music',
+                    appliesOn: 'immediately',
+                    defaultEnabled: false,
+                },
             ])
         })
 
@@ -204,7 +228,9 @@ describe('Toggles Routes Integration', () => {
             >
             mockSessionService.getSession.mockResolvedValue(developerSession)
 
-            const mockToggles = new Map([['AUTOPLAY', { name: 'AUTOPLAY' }]])
+            const mockToggles = new Map([
+                ['COLLABORATIVE_PLAYLIST', { name: 'COLLABORATIVE_PLAYLIST' }],
+            ])
 
             const mockFeatureToggleService =
                 featureToggleService as jest.Mocked<typeof featureToggleService>
@@ -212,12 +238,12 @@ describe('Toggles Routes Integration', () => {
             mockFeatureToggleService.isEnabledGlobal.mockResolvedValue(true)
 
             const response = await request(app)
-                .get('/api/toggles/global/AUTOPLAY')
+                .get('/api/toggles/global/COLLABORATIVE_PLAYLIST')
                 .set('Cookie', ['sessionId=valid_session_id'])
                 .expect(200)
 
             expect(response.body).toEqual({
-                name: 'AUTOPLAY',
+                name: 'COLLABORATIVE_PLAYLIST',
                 enabled: true,
                 provider: 'database',
                 writable: false,
@@ -288,25 +314,27 @@ describe('Toggles Routes Integration', () => {
             >
             mockSessionService.getSession.mockResolvedValue(developerSession)
 
-            const mockToggles = new Map([['AUTOPLAY', { name: 'AUTOPLAY' }]])
+            const mockToggles = new Map([
+                ['COLLABORATIVE_PLAYLIST', { name: 'COLLABORATIVE_PLAYLIST' }],
+            ])
 
             const mockFeatureToggleService =
                 featureToggleService as jest.Mocked<typeof featureToggleService>
             mockFeatureToggleService.getAllToggles.mockReturnValue(mockToggles)
 
             const response = await request(app)
-                .post('/api/toggles/global/AUTOPLAY')
+                .post('/api/toggles/global/COLLABORATIVE_PLAYLIST')
                 .set('Cookie', ['sessionId=valid_session_id'])
                 .send({ enabled: true })
                 .expect(200)
 
             expect(response.body).toEqual({
                 success: true,
-                name: 'AUTOPLAY',
+                name: 'COLLABORATIVE_PLAYLIST',
                 enabled: true,
             })
             expect(mockSetGlobalFeatureToggle).toHaveBeenCalledWith(
-                'AUTOPLAY',
+                'COLLABORATIVE_PLAYLIST',
                 true,
             )
         })
@@ -323,7 +351,7 @@ describe('Toggles Routes Integration', () => {
             mockSessionService.getSession.mockResolvedValue(developerSession)
 
             const response = await request(app)
-                .post('/api/toggles/global/AUTOPLAY')
+                .post('/api/toggles/global/COLLABORATIVE_PLAYLIST')
                 .set('Cookie', ['sessionId=valid_session_id'])
                 .send({})
                 .expect(400)
@@ -362,7 +390,7 @@ describe('Toggles Routes Integration', () => {
             >
             mockSessionService.getSession.mockResolvedValue(MOCK_SESSION_DATA)
             featureToggleService.getGlobalStatesStrict.mockResolvedValue({
-                AUTOPLAY: true,
+                COLLABORATIVE_PLAYLIST: true,
                 LYRICS: false,
             })
 
@@ -373,13 +401,19 @@ describe('Toggles Routes Integration', () => {
 
             expect(response.body.features).toEqual([
                 {
-                    name: 'AUTOPLAY',
+                    name: 'COLLABORATIVE_PLAYLIST',
                     description: 'Autoplay feature',
+                    category: 'music',
+                    appliesOn: 'immediately',
+                    defaultEnabled: true,
                     enabled: true,
                 },
                 {
                     name: 'LYRICS',
                     description: 'Lyrics feature',
+                    category: 'music',
+                    appliesOn: 'immediately',
+                    defaultEnabled: false,
                     enabled: false,
                 },
             ])

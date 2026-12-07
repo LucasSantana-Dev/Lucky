@@ -41,8 +41,8 @@ export function setupMiddleware(app: Express): void {
 
     app.use(
         helmet({
-            // Same enforced CSP as the serving edges (vercel.json /
-            // nginx) — the backend serves the SPA index.html fallback in
+            // Same enforced CSP as the serving edges (Cloudflare Pages
+            // _headers / nginx) — the backend serves the SPA index.html fallback in
             // production (server.ts), so it must carry the same policy.
             // Flipped from Report-Only to enforce (PR 2 of #1283) after a
             // measurement window with zero violations across Sentry + the
@@ -76,6 +76,10 @@ export function setupMiddleware(app: Express): void {
                         'https://image-cdn-fa.spotifycdn.com',
                         'https://*.sndcdn.com',
                         'https://*.mzstatic.com',
+                        // Deezer album art and artist photos: Deezer is the
+                        // main catalog since #3613, so most covers live here.
+                        'https://cdn-images.dzcdn.net',
+                        'https://e-cdns-images.dzcdn.net',
                     ],
                     'connect-src': [
                         "'self'",

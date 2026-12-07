@@ -12,11 +12,12 @@ import { cspViolationsTotal } from '../utils/prometheus'
 /**
  * Same-origin sink for CSP violation reports (#1283).
  *
- * The CSP `report-uri` directive (set in nginx.conf and vercel.json while the
+ * The CSP `report-uri` directive (set in nginx.conf and
+ * packages/frontend/public/_headers while the
  * policy is in Report-Only mode) points browsers here so violations are
  * collected centrally instead of only surfacing in each user's console. Reports
  * are logged (greppable `csp-violation`) and forwarded to Sentry — the ADR's
- * intended destination — without committing the Sentry DSN to nginx/vercel.json.
+ * intended destination — without committing the Sentry DSN to nginx/_headers.
  *
  * Security posture for an unauthenticated public endpoint: a dedicated strict
  * rate limit, a small body cap, and a field allowlist (never log/forward

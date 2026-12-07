@@ -23,6 +23,8 @@ describe('featuresStore', () => {
             globalTogglesWritable: false,
             isLoading: false,
             loadError: null,
+            loadingBy: { catalog: false, global: false },
+            errorBy: { catalog: null, global: null },
         })
         vi.clearAllMocks()
     })
@@ -31,7 +33,12 @@ describe('featuresStore', () => {
         test('should fetch and set features', async () => {
             vi.mocked(api.features.list).mockResolvedValue({
                 data: {
-                    features: [{ name: 'AUTOPLAY', description: 'Auto play' }],
+                    features: [
+                        {
+                            name: 'COLLABORATIVE_PLAYLIST',
+                            description: 'Auto play',
+                        },
+                    ],
                 },
             } as never)
 
@@ -62,7 +69,7 @@ describe('featuresStore', () => {
 
     describe('fetchGlobalToggles', () => {
         test('should set global toggles', async () => {
-            const toggles = { AUTOPLAY: false, LYRICS: true }
+            const toggles = { COLLABORATIVE_PLAYLIST: false, LYRICS: true }
             vi.mocked(api.features.getGlobalToggles).mockResolvedValue({
                 data: {
                     toggles,
@@ -122,16 +129,17 @@ describe('featuresStore', () => {
 
             await useFeaturesStore
                 .getState()
-                .updateGlobalToggle('AUTOPLAY', false)
+                .updateGlobalToggle('COLLABORATIVE_PLAYLIST', false)
 
-            expect(useFeaturesStore.getState().globalToggles.AUTOPLAY).toBe(
-                false,
-            )
+            expect(
+                useFeaturesStore.getState().globalToggles
+                    .COLLABORATIVE_PLAYLIST,
+            ).toBe(false)
         })
 
         test('should rollback toggle on API failure', async () => {
             useFeaturesStore.setState({
-                globalToggles: { AUTOPLAY: true } as never,
+                globalToggles: { COLLABORATIVE_PLAYLIST: true } as never,
             })
 
             vi.mocked(api.features.updateGlobalToggle).mockRejectedValue(
@@ -141,13 +149,65 @@ describe('featuresStore', () => {
             await expect(
                 useFeaturesStore
                     .getState()
-                    .updateGlobalToggle('AUTOPLAY', false),
+                    .updateGlobalToggle('COLLABORATIVE_PLAYLIST', false),
             ).rejects.toThrow('Server error')
 
-            expect(useFeaturesStore.getState().globalToggles.AUTOPLAY).toBe(
-                true,
-            )
+            expect(
+                useFeaturesStore.getState().globalToggles
+                    .COLLABORATIVE_PLAYLIST,
+            ).toBe(true)
         })
+    })
+
+    describe('catalog and global toggles load together', () => {
+        test('a late catalog success keeps the global toggles error', async () => {
+            let finishCatalog: (v: unknown) => void = () => undefined
+            vi.mocked(api.features.list).mockReturnValue(
+                new Promise((resolve) => {
+                    finishCatalog = resolve
+                }) as never,
+            )
+            vi.mocked(api.features.getGlobalToggles).mockRejectedValue(
+                new Error('boom'),
+            )
+            const store = useFeaturesStore.getState()
+            const catalog = store.fetchFeatures()
+            await store.fetchGlobalToggles()
+            // The catalog is still loading: the page keeps its spinner.
+            expect(useFeaturesStore.getState().isLoading).toBe(true)
+            finishCatalog({ data: { features: [] } })
+            await catalog
+            const state = useFeaturesStore.getState()
+            expect(state.isLoading).toBe(false)
+            expect(state.loadError?.scope).toBe('global')
+        })
+    })
+
+    test('a retry wins over the request it replaced', async () => {
+        let finishFirst: (v: unknown) => void = () => undefined
+        vi.mocked(api.features.list)
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    finishFirst = resolve
+                }) as never,
+            )
+            .mockResolvedValueOnce({
+                data: { features: [{ name: 'LYRICS', description: 'new' }] },
+            } as never)
+        const store = useFeaturesStore.getState()
+        const first = store.fetchFeatures()
+        await store.fetchFeatures()
+        finishFirst({
+            data: {
+                features: [
+                    { name: 'COLLABORATIVE_PLAYLIST', description: 'old' },
+                ],
+            },
+        })
+        await first
+        const state = useFeaturesStore.getState()
+        expect(state.features.map((f) => f.name)).toEqual(['LYRICS'])
+        expect(state.isLoading).toBe(false)
     })
 
     describe('clearLoadError', () => {

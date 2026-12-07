@@ -1,7 +1,7 @@
+import { markSessionEnd } from '../../../services/musicManagement/sessionEndReason'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import Command from '../../../models/Command'
 import { interactionReply } from '../../../utils/general/interactionReply'
-import { clearSessionMoodCache } from '../../../services/musicRecommendation/autoplay/replenisher'
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import {
     requireGuild,
@@ -15,10 +15,8 @@ import {
 } from '../../../services/musicRecommendation/autoplayFeedbackPrompt'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { createSuccessEmbed } from '../../../utils/general/embeds'
-import { musicWatchdogService } from '../../../services/musicManagement/watchdog'
-import { musicSessionSnapshotService } from '../../../services/musicRecommendation/sessionSnapshots'
+import { prepareIntentionalStop } from '../../../services/musicManagement/intentionalStop'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
-import { disarmEndLeaveNotice } from '../../../services/musicManagement/leaveNotice'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -38,11 +36,8 @@ export default new Command({
         const stoppedAutoplay = captureAutoplayTrack(queue?.currentTrack)
 
         if (queue) {
-            musicWatchdogService.markIntentionalStop(queue.guild.id)
-            await musicSessionSnapshotService.deleteSnapshot(queue.guild.id)
-            clearSessionMoodCache(queue.guild.id)
-            // A stop on purpose: never read this teardown as the queue-end leave.
-            disarmEndLeaveNotice(queue.guild.id)
+            await prepareIntentionalStop(queue.guild.id)
+            markSessionEnd(queue.guild.id, 'stop')
         }
         // delete() swallows the playerFinish this stop would cause, so the
         // interrupted play is written to track_history by the queueDelete

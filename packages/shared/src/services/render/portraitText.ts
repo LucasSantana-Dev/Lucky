@@ -7,6 +7,8 @@ export type PortraitLanguage = 'pt-BR' | 'en' | 'es'
 
 type PortraitText = {
     heading: string
+    /** The yearly retrospective's personal card ("Minha retrospectiva"). */
+    yearHeading: string
     hoursLabel: string
     playsLabel: string
     finishedLabel: string
@@ -22,6 +24,7 @@ type PortraitText = {
 const TEXT: Record<PortraitLanguage, PortraitText> = {
     'pt-BR': {
         heading: 'RETRATO MUSICAL · {{name}}',
+        yearHeading: 'MEU {{year}} · {{name}}',
         hoursLabel: 'DE MÚSICA QUE VOCÊ PEDIU',
         playsLabel: 'MÚSICAS PEDIDAS',
         finishedLabel: 'OUVIDAS ATÉ O FIM',
@@ -45,6 +48,7 @@ const TEXT: Record<PortraitLanguage, PortraitText> = {
     },
     en: {
         heading: 'MUSIC PORTRAIT · {{name}}',
+        yearHeading: 'MY {{year}} · {{name}}',
         hoursLabel: 'OF MUSIC YOU REQUESTED',
         playsLabel: 'SONGS REQUESTED',
         finishedLabel: 'PLAYED TO THE END',
@@ -68,6 +72,7 @@ const TEXT: Record<PortraitLanguage, PortraitText> = {
     },
     es: {
         heading: 'RETRATO MUSICAL · {{name}}',
+        yearHeading: 'MI {{year}} · {{name}}',
         hoursLabel: 'DE MÚSICA QUE PEDISTE',
         playsLabel: 'CANCIONES PEDIDAS',
         finishedLabel: 'ESCUCHADAS HASTA EL FINAL',

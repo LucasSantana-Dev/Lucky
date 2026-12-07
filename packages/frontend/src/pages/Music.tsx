@@ -12,7 +12,6 @@ import {
     Shuffle,
     Repeat,
     Repeat1,
-    Volume2,
     Loader2,
     AlertCircle,
     ChevronDown,
@@ -25,12 +24,14 @@ import ImportPlaylist from '@/components/Music/ImportPlaylist'
 import QueueList from '@/components/Music/QueueList'
 import AutoplayGenres from '@/components/Music/AutoplayGenres'
 import AutoplayTelemetry from '@/components/Music/AutoplayTelemetry'
-import ForumThreadCta from '@/components/Music/ForumThreadCta'
 import EmptyState from '@/components/ui/EmptyState'
 import Skeleton from '@/components/ui/Skeleton'
 import type { QueueState } from '@/types'
 import { whyPlayedText } from '@/components/Music/whyPlayed'
 import TrackVote from '@/components/Music/TrackVote'
+import { formatPlaybackTime } from '@/lib/playbackTime'
+import TrackCover from '@/components/Music/TrackCover'
+import VolumeControl from '@/components/Music/VolumeControl'
 import TasteTipCard from '@/components/Music/TasteTipCard'
 import type { MusicActionKey } from '@/hooks/useMusicPlayer'
 
@@ -115,9 +116,6 @@ export default function MusicPage() {
                     </div>
                 </div>
                 <div className='flex items-center gap-3 shrink-0'>
-                    {guildId && (
-                        <ForumThreadCta guildId={guildId} slug='music' />
-                    )}
                     <ConnectionBadge connected={player.isConnected} />
                 </div>
             </header>
@@ -334,8 +332,12 @@ function NowPlayingHero({
         )
     }
 
-    const duration = currentTrack.duration || 0
-    const position = state.position || 0
+    // The bot reports both in milliseconds (durationMS and streamTime).
+    const duration = Math.max(0, currentTrack.duration || 0)
+    const position = Math.min(
+        Math.max(0, state.position || 0),
+        duration || Infinity,
+    )
     const progress = duration > 0 ? (position / duration) * 100 : 0
 
     return (
@@ -344,15 +346,11 @@ function NowPlayingHero({
                 <div className='grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 items-start'>
                     <div className='sm:col-span-1'>
                         <div className='w-full aspect-square rounded-lg bg-lucky-bg-active border border-lucky-border overflow-hidden flex items-center justify-center'>
-                            {currentTrack.thumbnail ? (
-                                <img
-                                    src={currentTrack.thumbnail}
-                                    alt={currentTrack.title}
-                                    className='w-full h-full object-cover'
-                                />
-                            ) : (
-                                <Music2 className='h-12 w-12 text-lucky-text-tertiary' />
-                            )}
+                            <TrackCover
+                                thumbnail={currentTrack.thumbnail}
+                                url={currentTrack.url}
+                                size='fill'
+                            />
                         </div>
                     </div>
 
@@ -403,7 +401,7 @@ function NowPlayingHero({
                             </div>
                             {}
                             <div className='relative flex justify-between type-body-sm text-lucky-text-tertiary'>
-                                <span>{formatSeconds(position)}</span>
+                                <span>{formatPlaybackTime(position)}</span>
                                 {isStale ? (
                                     <span
                                         role='status'
@@ -412,31 +410,18 @@ function NowPlayingHero({
                                         {t('music.progressMayBeOutdated')}
                                     </span>
                                 ) : null}
-                                <span>{formatSeconds(duration)}</span>
+                                <span>{formatPlaybackTime(duration)}</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <div className='mt-6 space-y-4'>
-                    <div className='flex items-center gap-2'>
-                        <Volume2
-                            className='h-4 w-4 text-lucky-text-tertiary flex-shrink-0'
-                            aria-hidden='true'
-                        />
-                        <input
-                            type='range'
-                            min='0'
-                            max='100'
-                            value={state.volume ?? 50}
-                            onChange={(e) =>
-                                onVolumeChange(parseInt(e.target.value, 10))
-                            }
-                            disabled={!controlsEnabled}
-                            className='flex-1 h-1 bg-lucky-bg-active rounded-full appearance-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
-                            aria-label={t('music.volume')}
-                        />
-                    </div>
+                    <VolumeControl
+                        volume={state.volume ?? 50}
+                        disabled={!controlsEnabled}
+                        onChange={onVolumeChange}
+                    />
 
                     <div
                         className='flex justify-center gap-2'
@@ -572,12 +557,6 @@ function getRepeatIcon(mode: 'off' | 'track' | 'queue' | 'autoplay') {
         default:
             return <Repeat className='h-4 w-4 opacity-50' />
     }
-}
-
-function formatSeconds(seconds: number): string {
-    const mins = Math.floor(seconds / 60)
-    const secs = Math.floor(seconds % 60)
-    return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
 function ConnectionBadge({ connected }: { connected: boolean }) {

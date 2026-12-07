@@ -15,7 +15,12 @@ export type YouTubeMatchTarget = {
     duration?: string
 }
 
-export type ScoredYouTubeCandidate = YtSearchCandidate & { score: number }
+export type ScoredYouTubeCandidate = YtSearchCandidate & {
+    score: number
+    // Taken from the artist's own channel past the normal length gate,
+    // because no hit matched the Spotify length (see LENGTH_RELAXED_*).
+    lengthRelaxed?: boolean
+}
 
 export type RejectedYouTubeCandidate = {
     id: string
@@ -26,10 +31,36 @@ export type RejectedYouTubeCandidate = {
 }
 
 const TITLE_MATCH_THRESHOLD = 0.75
+// A title in another script ("青のすみか" uploaded as "Where Our Blue Is")
+// only passes on the artist's own channel and this close in length.
+const TRANSLATED_TITLE_MAX_DELTA_SEC = 8
+const FAN_CHANNEL_MARKERS = [
+    'fan',
+    'fans',
+    'fanclub',
+    'clips',
+    'lyrics',
+    'cover',
+    'covers',
+    'nightcore',
+    'reaction',
+    'reacts',
+    'archive',
+    'subs',
+    'translations',
+]
 // Tighter than SoundCloud's 30 s: Spotify and YouTube "- Topic" durations
 // agree within a few seconds, and the 2026-10-14 report had a different
 // recording of the same song exactly 30 s off.
 const MAX_DURATION_DELTA_SEC = 20
+// Last resort when every hit failed only on length: the artist's own upload
+// of the same title is the album or video cut of the song Spotify lists as a
+// single edit ("Alive And Kicking" 4:49 on Spotify, 5:27 on Simple Minds'
+// channel; The Stupendium's videos run 30 to 40 s longer). Before this the
+// song was skipped as "all stages exhausted" (Lucky and Wiggler, 6/12).
+// Capped so a medley, an extended mix or a video with long skits still fails.
+const LENGTH_RELAXED_MAX_DELTA_SEC = 45
+const LENGTH_RELAXED_MAX_RATIO = 0.2
 
 // Markers of a different recording or a non-music upload. Only counted in a
 // tag of the title (see versionMarkers); a marker the Spotify title also tags
@@ -121,6 +152,13 @@ function parseDurationSec(duration?: string): number | null {
 const UNSPACED_SCRIPT_RE =
     /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 
+// A letter outside the Latin script: Japanese, Korean, Cyrillic, Greek...
+const NON_LATIN_LETTER_RE = /(?!\p{Script=Latin})\p{L}/u
+
+function hasNonLatinLetter(value: string): boolean {
+    return NON_LATIN_LETTER_RE.test(value)
+}
+
 function tokenScore(tokens: string[], candidateNorm: string): number {
     if (tokens.length === 0) return 0
     const candidateWords = new Set(candidateNorm.split(' '))
@@ -198,7 +236,17 @@ export function missingVersionMarkers(
 }
 
 type MatchContext = {
+    gateTitle: string
     gateTokens: string[]
+    // Words after the last ":" of a title in "Series: Song" form ("Atlas:
+    // Two" is uploaded as "Two"); empty when the title has no such part.
+    subtitleTokens: string[]
+    // Words of a title with masked letters ("Bull***t"), each "*" standing
+    // for one letter; null when nothing is masked.
+    maskedWords: string[] | null
+    // Latin-only gate title without spaces, folded (see isRespacedTitle);
+    // empty when the title has letters of another script.
+    gateCompact: string
     fullTokens: string[]
     requested: string
     requestedMarkers: string[]
@@ -212,7 +260,13 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
     const coreTitle = target.title.replace(TAG_RE, ' ').trim() || target.title
     const authorNorm = normalize(target.author)
     return {
+        gateTitle: coreTitle,
         gateTokens: words(coreTitle),
+        subtitleTokens: subtitleWords(coreTitle),
+        maskedWords: maskedTitleWords(coreTitle),
+        gateCompact: hasNonLatinLetter(coreTitle)
+            ? ''
+            : foldWords(normalize(coreTitle)).join(''),
         fullTokens: words(target.title),
         requested: normalize(
             `${target.sourceTitle} ${target.title} ${target.author}`,
@@ -226,6 +280,55 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
     }
 }
 
+function subtitleWords(coreTitle: string): string[] {
+    const cut = coreTitle.lastIndexOf(':')
+    if (cut <= 0) return []
+    const before = words(coreTitle.slice(0, cut))
+    const after = words(coreTitle.slice(cut + 1))
+    return before.length && after.length ? after : []
+}
+
+// Spotify censors some titles ("Bull***t", and the stored title may carry
+// Discord's escape as "Bull\*\*\*t"), while the upload spells the word.
+// Letters a masked title must keep for the mask to be trusted.
+const MASKED_TITLE_MIN_LETTERS = 3
+
+function maskedTitleWords(coreTitle: string): string[] | null {
+    const unescaped = coreTitle.replaceAll('\\', '')
+    if (!unescaped.includes('*')) return null
+    const masked = unescaped
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}*]+/gu, ' ')
+        .trim()
+    const tokens = masked.split(' ').filter((t) => t.replaceAll('*', ''))
+    // "S***" alone would match any word starting with "s": too loose.
+    const literal = tokens.join('').replaceAll('*', '').length
+    return literal < MASKED_TITLE_MIN_LETTERS ? null : tokens
+}
+
+// One letter per "*", so "bull***t" matches "bullshit" and not "bullet".
+// Compared character by character instead of a RegExp built from the title.
+function matchesMaskedWord(mask: string, word: string): boolean {
+    const maskChars = [...mask]
+    const wordChars = [...word]
+    if (maskChars.length !== wordChars.length) return false
+    return maskChars.every((c, i) =>
+        c === '*' ? /\p{L}/u.test(wordChars[i]) : c === wordChars[i],
+    )
+}
+
+function matchesMaskedTitle(mask: string[], titleNorm: string): boolean {
+    const titleWords = titleNorm.split(' ').filter(Boolean)
+    for (let start = 0; start + mask.length <= titleWords.length; start++) {
+        if (mask.every((m, i) => matchesMaskedWord(m, titleWords[start + i]))) {
+            return true
+        }
+    }
+    return false
+}
+
 function durationDelta(
     ctx: MatchContext,
     candidate: YtSearchCandidate,
@@ -233,6 +336,135 @@ function durationDelta(
     return ctx.trackSec !== null && candidate.durationSec !== null
         ? Math.abs(candidate.durationSec - ctx.trackSec)
         : null
+}
+
+// Romanized Japanese is spelled many ways for the same word: long vowels
+// ("Ohayou" / "Ohayo", "Houkago" / "Ho-kago") and doubled vowels ("Mata
+// Ashita"). Folding both sides the same way lets them compare equal.
+// Fold one word at a time: across a word boundary "Mata Ashita" and "Mata
+// Shita" would fold to the same letters.
+function foldRomaji(word: string): string {
+    return word.replaceAll('ou', 'o').replace(/([aeiou])\1+/g, '$1')
+}
+
+function foldWords(normalized: string): string[] {
+    return normalized.split(' ').filter(Boolean).map(foldRomaji)
+}
+
+// Below this many letters an artist is compared unfolded only: "Lou" would
+// fold to "lo" and match far too many channels.
+const FOLDED_ARTIST_MIN_LENGTH = 5
+
+function isArtistChannel(ctx: MatchContext, channel: string): boolean {
+    // Compared without spaces so "LeciBrandaoVEVO" counts as the artist,
+    // and folded so "Houkago Teatime - Topic" counts as "Ho-kago Tea Time".
+    const channelNorm = normalize(channel)
+    const channelCompact = channelNorm.replaceAll(' ', '')
+    const channelFolded = foldWords(channelNorm).join('')
+    return ctx.artists.some((a) => {
+        const artist = a.replaceAll(' ', '')
+        if (artist.length >= 2 && channelCompact.includes(artist)) return true
+        const folded = foldWords(a).join('')
+        return (
+            folded.length >= FOLDED_ARTIST_MIN_LENGTH &&
+            channelFolded.includes(folded)
+        )
+    })
+}
+
+// Minimum folded length for the respaced match: a short title ("Halo")
+// would join up with too many unrelated words.
+const RESPACED_TITLE_MIN_LENGTH = 6
+
+// A romanized title split differently than on Spotify: "Kirakira Days" as
+// "Kira Kira Days", "Tenshi Ni Furetayo!" as "Tenshi ni Fureta yo!",
+// "Ohayo, Mata Ashita" as "Ohayou, Mata Ashita" (Palácio do Loló and
+// Wiggler, 5/12). Passes when a run of whole words in the candidate joins up
+// to the whole Spotify title, so "Halo" never matches "Halogen".
+function isRespacedTitle(ctx: MatchContext, titleNorm: string): boolean {
+    const target = ctx.gateCompact
+    if (target.length < RESPACED_TITLE_MIN_LENGTH) return false
+    const candidateWords = foldWords(titleNorm)
+    for (let start = 0; start < candidateWords.length; start++) {
+        let joined = ''
+        for (let end = start; end < candidateWords.length; end++) {
+            joined += candidateWords[end]
+            if (joined === target) return true
+            if (joined.length >= target.length) break
+        }
+    }
+    return false
+}
+
+// The song uploaded under its title in another script: the Spotify title is
+// Japanese and the official video is "Where Our Blue Is" (Wiggler, 5/12), or
+// the Spotify title is romanized and the upload is in kana. Token overlap is
+// zero there, so the title gate alone would reject the right video.
+function isTranslatedTitleOnArtistChannel(
+    ctx: MatchContext,
+    candidate: YtSearchCandidate,
+): boolean {
+    if (
+        hasNonLatinLetter(ctx.gateTitle) === hasNonLatinLetter(candidate.title)
+    ) {
+        return false
+    }
+    if (!isArtistChannel(ctx, candidate.channel)) return false
+    // "Tatsuya Kitani Fan Channel" names the artist too: words a fan,
+    // clip or lyrics channel carries keep it on the title gate.
+    const channelNorm = normalize(candidate.channel)
+    if (FAN_CHANNEL_MARKERS.some((m) => hasPhrase(channelNorm, m))) {
+        return false
+    }
+    const delta = durationDelta(ctx, candidate)
+    return delta !== null && delta <= TRANSLATED_TITLE_MAX_DELTA_SEC
+}
+
+// The upload is titled with the subtitle alone, give or take the artist
+// name and tags: "Two", 'Sleeping At Last - "Two" (Official Lyric Video)',
+// but not "Two Hearts".
+function isSubtitleOnlyTitle(ctx: MatchContext, title: string): boolean {
+    if (ctx.subtitleTokens.length === 0) return false
+    const artistWords = new Set(ctx.artists.flatMap((a) => a.split(' ')))
+    const rest = words(title.replace(TAG_RE, ' ')).filter(
+        (w) => !artistWords.has(w),
+    )
+    return (
+        rest.length === ctx.subtitleTokens.length &&
+        rest.every((w, i) => w === ctx.subtitleTokens[i])
+    )
+}
+
+// Title gates beyond the plain token overlap, each for a title shape the
+// overlap cannot see (Wiggler and Palácio do Loló, 6/12):
+// - "Atlas: Two" uploaded as "Two": the part after ":" on the artist's
+//   own channel within 8 s.
+// - "&" (Tally Hall): no letters to compare, so only the artist's own
+//   upload this close in length passes.
+// - "Bull***t": the masked word spelled out.
+function passesAltTitleGate(
+    ctx: MatchContext,
+    candidate: YtSearchCandidate,
+    titleNorm: string,
+): boolean {
+    if (ctx.maskedWords && matchesMaskedTitle(ctx.maskedWords, titleNorm)) {
+        return true
+    }
+    const shortTitleOnArtistChannel = () => {
+        const delta = durationDelta(ctx, candidate)
+        return (
+            isOwnArtistChannel(ctx, candidate.channel) &&
+            delta !== null &&
+            delta <= TRANSLATED_TITLE_MAX_DELTA_SEC
+        )
+    }
+    if (ctx.gateTokens.length === 0) return shortTitleOnArtistChannel()
+    if (isSubtitleOnlyTitle(ctx, candidate.title)) {
+        // A one-word subtitle is in many titles ("Two Hearts"): only the
+        // artist's own upload this close in length passes.
+        return shortTitleOnArtistChannel()
+    }
+    return false
 }
 
 function rejectionReason(
@@ -243,7 +475,12 @@ function rejectionReason(
     const channelNorm = normalize(candidate.channel)
     const isUnrequested = (marker: string) => !hasPhrase(ctx.requested, marker)
 
-    if (tokenScore(ctx.gateTokens, titleNorm) < TITLE_MATCH_THRESHOLD) {
+    if (
+        tokenScore(ctx.gateTokens, titleNorm) < TITLE_MATCH_THRESHOLD &&
+        !isRespacedTitle(ctx, titleNorm) &&
+        !isTranslatedTitleOnArtistChannel(ctx, candidate) &&
+        !passesAltTitleGate(ctx, candidate, titleNorm)
+    ) {
         return 'title'
     }
     if (
@@ -286,11 +523,7 @@ function scoreCandidate(
 ): number {
     const titleNorm = normalize(candidate.title)
     const isTopic = / - topic$/i.test(candidate.channel.trim())
-    // Compared without spaces so "LeciBrandaoVEVO" counts as the artist.
-    const channelCompact = normalize(candidate.channel).replaceAll(' ', '')
-    const artistChannel = ctx.artists.some((a) =>
-        channelCompact.includes(a.replaceAll(' ', '')),
-    )
+    const artistChannel = isArtistChannel(ctx, candidate.channel)
     const artistMentioned =
         artistChannel || ctx.artists.some((a) => hasPhrase(titleNorm, a))
     const delta = durationDelta(ctx, candidate)
@@ -308,11 +541,14 @@ export function pickYouTubeCandidate(
     candidates: readonly YtSearchCandidate[],
 ): {
     pick: ScoredYouTubeCandidate | null
+    // Every validated hit, best first: the next one is tried when the pick
+    // turns out unplayable (removed, region-locked or age-restricted).
+    ranked: ScoredYouTubeCandidate[]
     rejected: RejectedYouTubeCandidate[]
 } {
     const ctx = buildContext(target)
     const rejected: RejectedYouTubeCandidate[] = []
-    let pick: ScoredYouTubeCandidate | null = null
+    const ranked: ScoredYouTubeCandidate[] = []
 
     for (const candidate of candidates) {
         const reason = rejectionReason(ctx, candidate)
@@ -320,12 +556,54 @@ export function pickYouTubeCandidate(
             rejected.push({ ...candidate, reason })
             continue
         }
-        const score = scoreCandidate(ctx, candidate)
-        // Strictly greater: on a tie the earlier search hit wins.
-        if (!pick || score > pick.score) pick = { ...candidate, score }
+        ranked.push({ ...candidate, score: scoreCandidate(ctx, candidate) })
     }
+    // Stable sort: on a tie the earlier search hit wins.
+    ranked.sort((a, b) => b.score - a.score)
+    if (ranked.length === 0) ranked.push(...lengthRelaxedPicks(ctx, rejected))
 
-    return { pick, rejected }
+    return { pick: ranked[0] ?? null, ranked, rejected }
+}
+
+/**
+ * Hits rejected only for their length, on the artist's own channel, within
+ * the relaxed bound: closest length first.
+ */
+function lengthRelaxedPicks(
+    ctx: MatchContext,
+    rejected: readonly RejectedYouTubeCandidate[],
+): ScoredYouTubeCandidate[] {
+    if (ctx.trackSec === null) return []
+    const limit = Math.min(
+        LENGTH_RELAXED_MAX_DELTA_SEC,
+        Math.max(
+            MAX_DURATION_DELTA_SEC,
+            ctx.trackSec * LENGTH_RELAXED_MAX_RATIO,
+        ),
+    )
+    return rejected
+        .filter((r) => r.reason === 'duration')
+        .filter((r) => isOwnArtistChannel(ctx, r.channel))
+        .map((r) => ({ candidate: r, delta: durationDelta(ctx, r) }))
+        .filter(
+            (c): c is { candidate: RejectedYouTubeCandidate; delta: number } =>
+                c.delta !== null && c.delta <= limit,
+        )
+        .sort((a, b) => a.delta - b.delta)
+        .map(({ candidate }) => ({
+            id: candidate.id,
+            title: candidate.title,
+            channel: candidate.channel,
+            durationSec: candidate.durationSec,
+            score: scoreCandidate(ctx, candidate),
+            lengthRelaxed: true,
+        }))
+}
+
+function isOwnArtistChannel(ctx: MatchContext, channel: string): boolean {
+    if (!isArtistChannel(ctx, channel)) return false
+    const channelNorm = normalize(channel)
+    return !FAN_CHANNEL_MARKERS.some((m) => hasPhrase(channelNorm, m))
 }
 
 export function youtubeWatchUrl(id: string): string {

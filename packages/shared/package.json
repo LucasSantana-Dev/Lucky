@@ -89,10 +89,9 @@
         "lint:fix": "npm run lint -- --fix"
     },
     "dependencies": {
+        "@prisma/adapter-pg": "^7.10.1",
         "@prisma/client": "^7.10.1",
         "@sentry/node": "^11.7.0",
-        "axios": "^1.21.1",
-        "bullmq": "^6.7.6",
         "chalk": "^6.0.1",
         "dotenv": "^18.0.10",
         "ioredis": "^6.0.0",
@@ -100,15 +99,9 @@
         "rrule": "^2.8.1",
         "zod": "^4.6.7"
     },
-    "optionalDependencies": {
-        "@infisical/sdk": "^5.3.1"
-    },
     "devDependencies": {
-        "@swc/cli": "^0.8.2",
-        "@swc/core": "^1.16.22",
         "@types/luxon": "^3.7.6",
         "@types/node": "^26.6.6",
-        "glob": "^14.0.5",
         "typedoc": "^0.28.20",
         "typedoc-plugin-coverage": "^4.0.3",
         "typescript": "^6.0.3"

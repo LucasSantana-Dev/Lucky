@@ -144,18 +144,23 @@ model GuildJoinSource {
 
 /// One row per GET /invite (obs P4, #2395). Written fire-and-forget by the
 /// backend route; the redirect never waits on it. No user or IP data: only the
-/// UTM fields and the referrer host. Joined to guild_membership_events by time
-/// window in the dashboards (approximate attribution). Retention 180d.
+/// UTM fields and the referrer host, and the guild it added once the OAuth
+/// callback comes back with its click id (exact attribution). Retention 180d.
 model InviteClick {
-  id           String   @id @default(cuid())
-  occurredAt   DateTime @default(now())
-  utmSource    String?
-  utmMedium    String?
-  utmCampaign  String?
-  utmContent   String?
-  referrerHost String?
+  id             String   @id @default(cuid())
+  occurredAt     DateTime @default(now())
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
+  utmContent     String?
+  referrerHost   String?
+  /// The guild this click ended up adding, set by the OAuth callback from the
+  /// click id carried in `state`. Null until a callback links it: a click
+  /// that added nothing, or an add whose callback failed or never ran.
+  guildDiscordId String?
 
   @@index([occurredAt])
+  @@index([guildDiscordId])
   @@map("invite_clicks")
 }
 
@@ -182,7 +187,7 @@ model ActivationEvent {
   guildDiscordId String
   /// Free-form String on purpose (no enum, avoids enum migrations). Values are
   /// restricted by the CHECK constraint activation_events_kind_check in
-  /// migration 20261203200000_taste_tip_kind; keep it in sync with
+  /// migration 20261206220000_recap_mix_event; keep it in sync with
   /// ACTIVATION_EVENT_KINDS (packages/shared/src/constants/invite.ts).
   kind           String
   reason         String?
@@ -191,6 +196,45 @@ model ActivationEvent {
   @@index([kind, occurredAt])
   @@index([guildDiscordId])
   @@map("activation_events")
+}
+
+/// One-time DM to the person who played the most in a guild that went quiet
+/// (dormantDm.ts). The user id is the key: one DM per person, ever. A row is
+/// written before the send, so two bot processes never DM the same person.
+model DormantDm {
+  userId     String    @id
+  guildId    String
+  /// sent, undeliverable (DMs closed, 50007) or failed. None is retried.
+  status     String
+  sentAt     DateTime  @default(now())
+  optedOutAt DateTime?
+
+  @@index([guildId, sentAt])
+  @@map("dormant_dms")
+}
+
+/// One DM to a guild's owner when the guild removes the bot, asking why
+/// (removalSurvey.ts). One per person per guild, claimed before the send.
+model RemovalSurvey {
+  id         String    @id @default(cuid())
+  userId     String
+  guildId    String
+  guildName  String
+  /// Bot language of the guild (en, pt-BR, es): the DM and its replies use it.
+  language   String    @default("en")
+  /// claimed, sent, undeliverable (50007: DMs closed or no shared server)
+  /// or failed. None is retried.
+  status     String
+  /// One of REMOVAL_REASONS in removalSurvey.ts, null until answered.
+  reason     String?
+  /// Free text, only for the "other" reason.
+  comment    String?
+  sentAt     DateTime  @default(now())
+  answeredAt DateTime?
+
+  @@unique([userId, guildId])
+  @@index([userId, sentAt])
+  @@map("removal_surveys")
 }
 
 model GuildFeatureToggle {
@@ -269,26 +313,13 @@ model GuildSettings {
   guild   Guild  @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
 
   // Music settings
-  defaultVolume   Int          @default(50)
-  maxQueueSize    Int          @default(100)
   autoPlayEnabled Boolean      @default(true)
   autoplayMode    AutoplayMode @default(similar)
   autoplayGenres  String[]     @default([])
   blockSertanejo  Boolean      @default(true)
-  repeatMode      Int          @default(0)
-  shuffleEnabled  Boolean      @default(false)
 
   // Bot settings
-  prefix     String? @default("/")
-  embedColor String? @default("0x5865F2")
-  language   String  @default("en")
-
-  // Permissions
-  allowPlaylists Boolean @default(true)
-  allowSpotify   Boolean @default(true)
-
-  // Rate limiting
-  commandCooldown Int @default(3) // seconds
+  language String @default("en")
 
   // DJ / moderation
   djRoleId           String?

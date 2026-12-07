@@ -1,4 +1,5 @@
 import { isIP } from 'node:net'
+import { mapWithConcurrency } from '../../utils/async'
 import { discardBody, mediaType, readCappedBody } from './recapHttp'
 
 /** Hard cap per cover, matching the renderer's own limit (64 KB decoded). */
@@ -15,6 +16,9 @@ const COVER_HOSTS = new Set([
     'mosaic.scdn.co',
     'image-cdn-ak.spotifycdn.com',
     'image-cdn-fa.spotifycdn.com',
+    // Deezer album art (the main catalog since #3613).
+    'cdn-images.dzcdn.net',
+    'e-cdns-images.dzcdn.net',
 ])
 // SoundCloud artwork shards i1..i9, matched exactly (no i10, xi1 or suffix tricks).
 const SOUNDCLOUD_SHARD = /^i[1-9]\.sndcdn\.com$/
@@ -31,6 +35,15 @@ const SPOTIFY_FALLBACK_SIZES = ['1e02', '4851']
 const SPOTIFY_ARTIST_PATH =
     /^\/image\/ab6761610000(?:e5eb|5174|f178)([0-9a-f]{24})$/
 const SPOTIFY_ARTIST_SIZES = ['5174', 'f178']
+// Deezer art: /images/<kind>/<md5>/<w>x<h>-<suffix>.jpg. cover_big (500px)
+// can pass the 64 KB cap, so the 250px file is tried first.
+const DEEZER_HOSTS = new Set([
+    'cdn-images.dzcdn.net',
+    'e-cdns-images.dzcdn.net',
+])
+const DEEZER_IMAGE_PATH =
+    /^\/images\/(cover|artist)\/([0-9a-f]{32})\/\d{2,4}x\d{2,4}(-[\w-]+\.jpg)$/
+const DEEZER_FALLBACK_SIZE = '250x250'
 
 // Stripped from card text: zero-width and bidi marks (200B-200F), bidi
 // embeddings/overrides (202A-202E), word joiner and invisible operators
@@ -95,7 +108,16 @@ export function resolveCoverUrl(raw: string | null | undefined): URL | null {
 
 /** URLs to try in order: smaller Spotify album sizes when the first is too big. */
 function coverCandidates(url: URL): URL[] {
-    if (url.hostname.replace(/\.$/, '') !== 'i.scdn.co') return [url]
+    const host = url.hostname.replace(/\.$/, '')
+    if (DEEZER_HOSTS.has(host)) {
+        const deezer = DEEZER_IMAGE_PATH.exec(url.pathname)
+        if (!deezer) return [url]
+        const small = new URL(
+            `https://${host}/images/${deezer[1]}/${deezer[2]}/${DEEZER_FALLBACK_SIZE}${deezer[3]}`,
+        )
+        return small.href === url.href ? [url] : [small, url]
+    }
+    if (host !== 'i.scdn.co') return [url]
     const album = SPOTIFY_ALBUM_PATH.exec(url.pathname)
     if (album) {
         return SPOTIFY_FALLBACK_SIZES.map(
@@ -215,29 +237,20 @@ export async function fetchCovers(
     const signal = options.signal
         ? AbortSignal.any([phase, options.signal])
         : phase
-    const results: Array<string | null> = urls.map(() => null)
-    let next = 0
-    const worker = async () => {
-        while (next < urls.length && !signal.aborted) {
-            const index = next++
-            results[index] = await fetchCover(urls[index], {
+    let started = 0
+    const results = await mapWithConcurrency(
+        urls,
+        options.concurrency ?? COVER_CONCURRENCY,
+        (url) => {
+            started++
+            return fetchCover(url, {
                 fetch: options.fetch,
                 signal,
                 stats: options.stats,
             })
-        }
-    }
-    await Promise.all(
-        Array.from(
-            {
-                length: Math.min(
-                    options.concurrency ?? COVER_CONCURRENCY,
-                    urls.length,
-                ),
-            },
-            worker,
-        ),
+        },
+        { signal, skipped: null },
     )
-    if (options.stats) options.stats.skipped += urls.length - next
+    if (options.stats) options.stats.skipped += urls.length - started
     return results
 }

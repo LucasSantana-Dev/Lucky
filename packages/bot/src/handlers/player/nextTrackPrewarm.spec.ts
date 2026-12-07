@@ -18,6 +18,7 @@ jest.mock('./spotifySourceCache', () => ({
 import {
     PREWARM_LEAD_MS,
     PREWARM_MAX_AGE_MS,
+    prewarmTrackStream,
     resetPrewarmForTests,
     scheduleNextTrackPrewarm,
     streamViaYtDlpPrewarmed,
@@ -61,6 +62,29 @@ describe('nextTrackPrewarm', () => {
 
         await expect(streamViaYtDlpPrewarmed(YT)).resolves.toBe(prewarmed)
         expect(streamViaYtDlpMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('prewarmTrackStream starts a known track now and the bridge takes it', async () => {
+        const prewarmed = new PassThrough()
+        streamViaYtDlpMock.mockResolvedValueOnce(prewarmed)
+
+        await expect(
+            prewarmTrackStream('g1', { url: YT, source: 'youtube' }),
+        ).resolves.toBe(true)
+        expect(streamViaYtDlpMock).toHaveBeenCalledWith(YT)
+
+        await expect(streamViaYtDlpPrewarmed(YT)).resolves.toBe(prewarmed)
+        expect(streamViaYtDlpMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('prewarmTrackStream starts nothing for a track with no YouTube source', async () => {
+        await expect(
+            prewarmTrackStream('g1', {
+                url: 'https://soundcloud.com/a/b',
+                source: 'soundcloud',
+            }),
+        ).resolves.toBe(false)
+        expect(streamViaYtDlpMock).not.toHaveBeenCalled()
     })
 
     it('hands a prewarmed stream out once only', async () => {

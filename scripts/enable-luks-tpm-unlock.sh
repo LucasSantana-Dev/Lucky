@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Switches the prod host from manual unlock (option A) to TPM2 auto-unlock
 # (option C) of the LUKS container behind /var/lib/docker.
-# Step 5, option C of docs/runbooks/encryption-at-rest.md.
+# Step 5, option C of docs/operations/runbooks/encryption-at-rest.md.
 # Run ON the prod host, interactively (systemd-cryptenroll asks for the current passphrase):
 #   scp scripts/enable-luks-tpm-unlock.sh luk-server@server-do-luk:/tmp/ && ssh -t luk-server@server-do-luk bash /tmp/enable-luks-tpm-unlock.sh
 # No downtime: the running stack is not touched. The reboot test is left manual on purpose.

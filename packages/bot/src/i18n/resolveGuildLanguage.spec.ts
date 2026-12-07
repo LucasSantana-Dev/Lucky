@@ -56,7 +56,60 @@ describe('pickLanguage (spec D3 ordering)', () => {
     })
 })
 
+describe("pickLanguage with the person's Discord language", () => {
+    it("answers in the person's language when the Guild never chose", () => {
+        // The 6/12 case: Spanish clients in an en-US Guild.
+        expect(
+            pickLanguage({ preferredLocale: 'en-US', userLocale: 'es-419' }),
+        ).toBe('es')
+        expect(pickLanguage({ userLocale: 'pt-BR' })).toBe('pt-BR')
+    })
+
+    it('treats the stored default (en) as not chosen', () => {
+        expect(
+            pickLanguage({ settingsLanguage: 'en', userLocale: 'es-ES' }),
+        ).toBe('es')
+    })
+
+    it("keeps a deliberate Guild choice over the person's language", () => {
+        expect(
+            pickLanguage({ settingsLanguage: 'pt-BR', userLocale: 'es-ES' }),
+        ).toBe('pt-BR')
+    })
+
+    it('uses English for a language without a translation', () => {
+        // Luk, 6/12: English is the default. A French client in a Brazilian
+        // Guild gets English, not the Guild's Portuguese.
+        expect(
+            pickLanguage({ preferredLocale: 'pt-BR', userLocale: 'fr' }),
+        ).toBe('en')
+    })
+})
+
 describe('resolveGuildLanguage', () => {
+    it('answers each person in their own language from one cached Guild', async () => {
+        const load = jest.fn(async () => ({
+            settingsLanguage: 'en',
+            preferredLocale: 'en-US',
+        }))
+        await expect(resolveGuildLanguage('gU', load, 'es-419')).resolves.toBe(
+            'es',
+        )
+        await expect(resolveGuildLanguage('gU', load, 'en-GB')).resolves.toBe(
+            'en',
+        )
+        await expect(resolveGuildLanguage('gU', load)).resolves.toBe('en')
+        expect(load).toHaveBeenCalledTimes(1)
+    })
+
+    it("uses the person's language outside a Guild", async () => {
+        const load = jest.fn(async () => ({}))
+        await expect(resolveGuildLanguage(null, load, 'pt-BR')).resolves.toBe(
+            'pt-BR',
+        )
+        expect(load).not.toHaveBeenCalled()
+    })
+
     it('returns the default without loading when there is no Guild', async () => {
         // The four non-Guild guards in the music commands hit this path.
         const load = jest.fn<Promise<never>, []>()

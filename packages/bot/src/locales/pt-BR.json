@@ -165,24 +165,16 @@
             "noDupes": "A fila não tem músicas repetidas."
         },
         "recap": {
-            "title": "A semana musical do seu servidor",
             "comebackTitle": "Semana sem música por aqui",
             "comebackBody": "Nas últimas semanas este servidor ouviu {{artists}}. O mix com as mais tocadas está a um clique, ou use `/play` com o que der vontade hoje.",
             "comebackBodyNoArtists": "O mix com as mais tocadas do servidor está a um clique, ou use `/play` com o que der vontade hoje.",
-            "period": "{{from}} a {{to}} (UTC)",
-            "playsName": "Músicas",
-            "playsValue": "{{plays}} tocadas · {{skips}} puladas",
             "listenedName": "Tempo ouvindo",
-            "autoplayName": "Autoplay",
-            "autoplayValue": "{{percent}}% das músicas",
             "topTracksName": "Mais tocadas",
             "cardAlt": "Resumo semanal: colagem das músicas mais tocadas",
             "topArtistsName": "Artistas mais tocados",
             "enabled": "📅 O resumo semanal vai sair em <#{{channel}}> uma vez por semana, no horário em que o servidor costuma ouvir música.",
             "disabled": "🔕 Resumo semanal desligado.",
             "offButton": "Desligar resumo semanal",
-            "feedbackButton": "O que falta?",
-            "inviteButton": "Adicionar o Lucky ao seu servidor",
             "offHint": "Administradores podem desligar pelo botão abaixo ou com /recap off",
             "alreadyOff": "O resumo semanal já está desligado.",
             "notTextChannel": "❌ Escolha um canal de texto ou o chat de um canal de voz para o resumo.",
@@ -190,7 +182,9 @@
             "failed": "❌ Não consegui atualizar o resumo semanal. Tente de novo daqui a pouco.",
             "needManageGuild": "Você precisa da permissão **Gerenciar servidor** para configurar o resumo semanal.",
             "mixButton": "Tocar o mix da semana",
-            "mixNoVoice": "Entre em um canal de voz primeiro.",
+            "mixArmed": "⏳ Combinado. O mix começa sozinho quando você entrar numa call deste servidor, até {{until}}.",
+            "mixArmCancel": "Cancelar",
+            "mixArmCancelled": "Cancelado. O mix não vai tocar sozinho.",
             "mixNoTracks": "Nenhuma música encontrada para o resumo desta semana.",
             "mixQueued_one": "▶️ {{count}} música do resumo da semana foi adicionada à fila.",
             "mixQueued_other": "▶️ {{count}} músicas do resumo da semana foram adicionadas à fila.",
@@ -223,7 +217,13 @@
             "yearHeroTimesLabel": "vezes",
             "yearHeroArtistsLabel": "ARTISTAS DO ANO",
             "yearHowButton": "Como contamos",
-            "yearHow": "🔎 **Como a retrospectiva é contada**\n• Vale o que tocou no servidor desde que o Lucky começou a guardar o histórico semanal (novembro de 2026), não o ano inteiro.\n• Os rankings contam só as músicas pedidas pela galera. O autoplay entra nas horas e no total, mas não no top.\n• Cada semana guarda as 50 mais tocadas, então números fora do topo podem ser um pouco maiores.\n• Os gêneros vêm das tags dos artistas mais pedidos (Last.fm e Spotify), e o álbum do ano soma as músicas do top que estão no mesmo disco.\n• Nada aqui diz quem pediu o quê: é a retrospectiva do servidor, não de cada pessoa.",
+            "yearHow": "🔎 **Como a retrospectiva é contada**\n• Vale o que tocou no servidor desde que o Lucky começou a guardar o histórico semanal (novembro de 2026), não o ano inteiro.\n• Os rankings contam só as músicas pedidas pela galera. O autoplay entra nas horas e no total, mas não no top.\n• Cada semana guarda as 50 mais tocadas, então números fora do topo podem ser um pouco maiores.\n• Os gêneros vêm das tags dos artistas mais pedidos (Last.fm e Spotify), e o álbum do ano soma as músicas do top que estão no mesmo disco.\n• O post não diz quem pediu o quê. O botão **Minha retrospectiva** mostra, só para quem clicou, as músicas que a pessoa pediu aqui nos últimos 30 dias (o histórico por pessoa guarda 30 dias).",
+            "yearMineButton": "Minha retrospectiva",
+            "yearMineReady": "🎧 Sua retrospectiva de {{year}} neste servidor, com as músicas que você pediu aqui nos últimos 30 dias. Só você está vendo.",
+            "yearMineNotEnough_zero": "Você ainda não pediu músicas neste servidor nos últimos 30 dias. A sua retrospectiva precisa de pelo menos {{min}}: peça com `/play` e volte aqui.",
+            "yearMineNotEnough_one": "Você pediu {{count}} música neste servidor nos últimos 30 dias. A sua retrospectiva precisa de pelo menos {{min}}: peça mais com `/play` e volte aqui.",
+            "yearMineNotEnough_other": "Você pediu {{count}} músicas neste servidor nos últimos 30 dias. A sua retrospectiva precisa de pelo menos {{min}}: peça mais com `/play` e volte aqui.",
+            "yearMineShared": "🎧 A retrospectiva de {{year}} de {{user}}. Toque em **Minha retrospectiva** no post do servidor para ver a sua.",
             "yearPersona": {
                 "loyal": {
                     "title": "Servidor fiel",
@@ -246,24 +246,6 @@
                     "line": "Pelo menos {{count}} artistas diferentes tocaram por aqui."
                 }
             },
-            "compareName": "Comparado à semana passada",
-            "compareUp": "📈 **+{{percent}}%** de músicas tocadas ({{previous}} → {{plays}})",
-            "compareDown": "📉 **-{{percent}}%** de músicas tocadas ({{previous}} → {{plays}})",
-            "compareSame": "➡️ Mesmo número de músicas da semana passada ({{plays}})",
-            "compareBack": "🎉 A música voltou depois de uma semana parada",
-            "compareArtistStays": "👑 {{artist}} continua no topo",
-            "compareArtistNew": "🆕 {{artist}} tomou o topo de {{previous}}",
-            "compareNewTracks_one": "🔥 {{count}} música do top não estava lá na semana passada",
-            "compareNewTracks_other": "🔥 {{count}} músicas do top não estavam lá na semana passada",
-            "newsName": "✨ Novidade da semana",
-            "djName": "🎧 DJs da semana",
-            "djLine": "**{{rank}}.** {{user}} · {{count}} pedidos",
-            "votersName": "💛 Obrigado a quem votou essa semana",
-            "votersValue": "{{users}}",
-            "votersMore": "{{users}} e mais {{count}}",
-            "milestoneName": "🎉 Marco do servidor",
-            "milestoneValue": "Este servidor chegou a {{count}} músicas tocadas com o Lucky.",
-            "newsPanel": "O painel ganhou cara nova: player no navegador, busca com sugestões que já toca na hora, capas, Gosto musical e a página Esta semana. [Abrir o player]({{url}})",
             "previewIntro": "👀 Só você vê esta prévia da semana até agora. O resumo fecha {{date}} ({{relative}}); a comparação usa os mesmos dias da semana passada.",
             "previewNotEnough": "Até agora nesta semana: {{plays}} músicas. O resumo sai quando a semana tem pelo menos {{min}}, então toque mais com `/play` e confira de novo.",
             "statusOff": "🔕 O resumo semanal está desligado. Ligue com `/recap channel`.",
@@ -298,8 +280,32 @@
                 "teamLine_one": "Ninguém dominou a fila: {{count}} pessoa pediu música.",
                 "teamLine_other": "Ninguém dominou a fila: {{count}} pessoas pediram música."
             },
-            "ideasName": "💡 O que o Lucky faz a seguir?",
-            "ideasValue": "Vote abaixo na ideia que você mais quer. Os votos de todos os servidores contam. Mais ideias, ou uma sua: [comunidade]({{url}})"
+            "headline": "🎧 O mix da semana do {{guild}} está pronto",
+            "shortDate": "{{day}}/{{month}}",
+            "summary": "{{from}} a {{to}} · {{plays}} músicas · {{listened}} ouvindo",
+            "trendUp": "📈 {{percent}}% a mais que a semana passada",
+            "trendDown": "📉 {{percent}}% a menos que a semana passada",
+            "trendBack": "🎉 a música voltou",
+            "djTop_one": "👑 DJ da semana: {{user}}, com {{count}} pedido",
+            "djTop_other": "👑 DJ da semana: {{user}}, com {{count}} pedidos",
+            "votersShort": "💛 Votaram no top.gg: {{users}}",
+            "votersShortMore": "💛 Votaram no top.gg: {{users}} e mais {{count}}",
+            "milestoneShort": "🎉 {{count}} músicas tocadas com o Lucky neste servidor",
+            "inviteShort": "Levar o Lucky pra outro servidor",
+            "ideasHeader": "**💡 O que o Lucky faz a seguir?** Vote: valem os votos de todos os servidores.",
+            "offShort": "Desligar",
+            "offHintShort": "Admins podem desligar o resumo semanal.",
+            "offDone": "🔕 Resumo semanal desligado.",
+            "djChallenge": "Quem tira a coroa? Basta um `/play`.",
+            "noDjChallenge": "Faltou a sua música no top da semana? Peça com `/play`.",
+            "smallTop": "🎵 A mais pedida de vocês na semana foi {{track}}. Quer ouvir de novo?",
+            "voteAsk": "💛 Curtindo o Lucky? Um voto no top.gg ajuda outros servidores a acharem ele.",
+            "tip": {
+                "autoplay": "💡 **Dica:** quando a fila acaba, o Lucky continua tocando no gosto de vocês. É só deixar rolar."
+            },
+            "news": {
+                "seamlessUpdates": "🔄 **Novidade:** quando o Lucky atualiza, a música continua de onde estava, sem voltar pro começo."
+            }
         },
         "stayConnected": {
             "enabled": "🔁 Modo 24/7 ativado. Vou ficar no canal de voz quando a fila acabar ou todos saírem, e pauso enquanto o canal estiver vazio.",
@@ -687,7 +693,8 @@
         },
         "restartNotice": {
             "updating": "🔄 Uma nova versão do Lucky está subindo. A música pode pausar por alguns segundos e volta sozinha.",
-            "back": "✅ Lucky atualizado, a música voltou."
+            "back": "✅ Lucky atualizado, a música voltou.",
+            "moving": "🔄 Este servidor está passando para a nova versão do Lucky. Tente de novo em alguns segundos."
         },
         "leaveNotice": {
             "empty": "👋 Saí do canal de voz porque ninguém estava ouvindo. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call.",
@@ -704,26 +711,30 @@
             "genre": "🏷️ Do gênero {{genre}} escolhido no servidor",
             "autoplay": "🔄 Escolhida pelo autoplay"
         },
-        "songDna": {
-            "samples": "Sampleia {{song}}",
-            "interpolates": "Interpola {{song}}",
-            "cover_of": "Cover de {{song}}",
-            "remix_of": "Remix de {{song}}"
-        },
         "serverPlaylist": {
             "title": "🎶 Playlist do servidor",
-            "body": "As músicas mais pedidas e mais curtidas (👍) aqui nos últimos 30 dias, em ordem aleatória. Bom pra começar a call:",
-            "more_one": "…e mais {{count}} música.",
-            "more_other": "…e mais {{count}} músicas.",
-            "button": "Tocar a playlist do servidor",
-            "footer": "Aparece no máximo 1 vez por dia, quando alguém entra na call. Administradores desligam com /recap off",
+            "body": "As mais pedidas e mais curtidas (👍) aqui nos últimos 30 dias, na ordem da lista. Comece a call com ela:",
+            "button": "Tocar a playlist",
+            "footer": "Aparece no máximo 1 vez por dia, quando alguém entra na call. Toque quando quiser: digite playlist no /play. Administradores desligam com /recap off",
             "noVoice": "Entre em um canal de voz primeiro.",
             "noTracks": "Não encontrei as músicas da playlist agora. Tente `/play` com o que der vontade.",
             "failed": "❌ Não consegui iniciar a playlist. Tente de novo daqui a pouco.",
             "queued_one": "▶️ {{count}} música da playlist do servidor foi adicionada à fila.",
             "queued_other": "▶️ {{count}} músicas da playlist do servidor foram adicionadas à fila.",
             "busy": "O Lucky já está tocando em outro canal de voz. Entre nele ou use `/play`.",
-            "expired": "Esta oferta expirou. Use `/play` com o que der vontade."
+            "expired": "Esta oferta expirou. Use `/play` com o que der vontade.",
+            "shuffleButton": "Aleatório",
+            "cardHeading": "PLAYLIST DO SERVIDOR",
+            "cardKicker": "AS FAVORITAS DA CASA",
+            "cardSongs": "MÚSICAS",
+            "cardRequests": "PEDIDOS",
+            "cardLikes": "CURTIDAS 👍",
+            "cardTracks": "TRACKLIST · ÚLTIMOS 30 DIAS",
+            "choice_one": "🎶 Playlist do servidor ({{count}} música mais pedida e curtida)",
+            "choice_other": "🎶 Playlist do servidor ({{count}} músicas mais pedidas e curtidas)",
+            "choiceMatch": "playlist do servidor",
+            "started_one": "▶️ Tocando a playlist do servidor: {{count}} música na fila, na ordem abaixo.",
+            "started_other": "▶️ Tocando a playlist do servidor: {{count}} músicas na fila, na ordem abaixo."
         },
         "portrait": {
             "locked": "🖼️ O retrato musical é o presente pra quem vota no Lucky no top.gg. Vote pelo botão abaixo e use `/portrait` de novo: fica liberado por 12 horas a cada voto.",
@@ -767,6 +778,81 @@
         "alreadyVoted": "Você já votou em **{{idea}}**. Votos até agora: {{count}}. [Converse sobre ela na comunidade]({{url}})",
         "gone": "Essa ideia não está mais aberta. Veja as novidades na [comunidade]({{url}}).",
         "failed": "Não deu pra contar seu voto agora. Tente de novo daqui a pouco.",
-        "counter": "Votos de servidores que usam o Lucky: {{count}}"
+        "counter": "Votos de servidores que usam o Lucky: {{count}}",
+        "form": {
+            "button": "Sugerir ideia",
+            "panel": {
+                "postTitle": "✏️ Sugira uma ideia aqui",
+                "title": "Tem uma ideia para o Lucky?",
+                "howItWorks": "Clique em **Sugerir ideia** e preencha um formulário curto: a ideia em poucas palavras, onde ela se encaixa e o que ela melhoraria.",
+                "credit": "O Lucky publica aqui como um post próprio, organizado e com o seu nome.",
+                "votes": "Toda ideia recebe votos dos servidores que usam o Lucky no recap semanal. O seu voto já conta primeiro."
+            },
+            "modal": {
+                "title": "Sugerir ideia",
+                "titleLabel": "Sua ideia em poucas palavras",
+                "titleHint": "Exemplo: Timer para parar a música sozinho",
+                "tagLabel": "Onde ela se encaixa?",
+                "problemLabel": "O que ela melhoraria?",
+                "problemHint": "O problema de hoje ou o que faz falta",
+                "howLabel": "Como funcionaria? (opcional)",
+                "howHint": "Um comando, um botão, um exemplo de uso"
+            },
+            "post": {
+                "mention": "💡 Nova ideia de {{user}}",
+                "author": "Ideia de {{name}}",
+                "problem": "🎯 O que melhora",
+                "how": "⚙️ Como funcionaria",
+                "by": "Sugerida por {{user}}",
+                "tag": "🏷️ {{tag}}",
+                "footer": "@{{username}} · enviada pelo formulário do Lucky",
+                "footerFrom": "@{{username}} · enviada de {{server}} pelo formulário do Lucky"
+            },
+            "posted": "Sua ideia está no ar: {{url}}. Seu voto já foi contado, e outros servidores podem votar nela no recap semanal.",
+            "cooldown": "Você acabou de enviar uma ideia. Dá pra enviar outra em {{minutes}} min.",
+            "unavailable": "As ideias estão fechadas agora. Tente de novo mais tarde.",
+            "failed": "Não deu pra publicar sua ideia agora. Tente de novo daqui a pouco.",
+            "empty": "Sua ideia chegou em branco. Escreva um título e o que ela melhoraria, e tente de novo."
+        },
+        "titles": {
+            "repeatButton": "Botão de repetir",
+            "ownPlaylists": "Suas playlists em qualquer servidor",
+            "queueJump": "Voltar ou pular pra qualquer música da fila",
+            "sleepTimer": "Timer pra parar a música"
+        }
+    },
+    "dormantDm": {
+        "body": "Oi! Sou o Luk, eu cuido do Lucky. Te escrevi porque você usou bastante o Lucky no **{{server}}**.\n\nQueria saber como foi pra você. Travou alguma coisa, faltou algum recurso ou o grupo só deu uma pausa?\n\nTenho um servidor pequeno onde eu mesmo leio e respondo tudo, e queria muito te ouvir por lá. Se preferir algo rápido, dá pra contar em duas linhas pelo botão.\n\nQuando quiserem voltar, é só usar o /play.\n\n-# Essa é a única mensagem que vou te mandar.",
+        "joinButton": "Falar com o Luk no servidor",
+        "tellButton": "Contar em 2 linhas",
+        "optOutButton": "Não receber mais",
+        "joinReply": "Valeu! O servidor ainda é pequeno, mas eu respondo tudo por lá: {{url}}",
+        "modalTitle": "Como foi?",
+        "reasonLabel": "O que aconteceu?",
+        "reasonStuck": "Algo travou",
+        "reasonMissing": "Faltou um recurso",
+        "reasonPause": "Só demos uma pausa",
+        "comeBackLabel": "O que faria vocês voltarem?",
+        "comeBackHint": "Opcional. Duas linhas já ajudam.",
+        "thanks": "Recebi, valeu!",
+        "thanksArtist": "Recebi, valeu! E bom gosto: {{artist}} dominou a fila de vocês.",
+        "optedOut": "Pronto, não mando mais nada.",
+        "replyReceived": "Recebi, o Luk vai ler."
+    },
+    "removalSurvey": {
+        "body": "Oi! Aqui é o Lucky. Vi que saí do **{{server}}** e queria entender o que faltou.\n\nSe foi você ou alguém da sua equipe, escolhe o motivo no menu abaixo. É um clique e cada resposta vira melhoria no bot.\n\n-# Essa é a única mensagem que vou te mandar sobre isso.",
+        "placeholder": "Escolha o motivo (1 clique)",
+        "reasonAudio": "O som travava ou falhava",
+        "reasonMissing": "Faltou um recurso ou comando",
+        "reasonOtherBot": "Vamos usar outro bot",
+        "reasonTooManyMessages": "Mandava mensagens demais",
+        "reasonTesting": "Só estava testando",
+        "reasonNotMe": "Não fui eu, não sei",
+        "reasonOther": "Outro (escrever)",
+        "modalTitle": "Por que eu saí?",
+        "commentLabel": "Conta pra mim o motivo",
+        "answered": "✅ Anotado: **{{reason}}**. Obrigado por contar. Se quiser me dar outra chance, é só me adicionar de novo: {{url}}",
+        "thanks": "Anotado. Obrigado por contar!",
+        "alreadyAnswered": "Você já respondeu, valeu!"
     }
 }

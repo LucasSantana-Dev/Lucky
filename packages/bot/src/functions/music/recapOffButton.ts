@@ -1,71 +1,67 @@
 import {
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle,
+    ComponentType,
     MessageFlags,
     PermissionFlagsBits,
+    type APIComponentInContainer,
+    type APIMessageTopLevelComponent,
     type ButtonInteraction,
 } from 'discord.js'
-import type { TFunction } from 'i18next'
 import { errorLog, infoLog } from '@lucky/shared/utils'
-import { TOP_GG_VOTE_URL } from '@lucky/shared/constants'
 import { recordActivationEvent } from '@lucky/shared/services'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { disableRecap } from '../../services/recap/recapStore'
-import { buildRecapMixButton } from './recapMixButton'
-import { buildTrackedInviteUrl } from '../../utils/general/trackedInviteUrl'
-import { buildFeedbackReportCustomId } from '../../services/feedbackService'
 
 /** Custom id of the "Turn off weekly recap" button on every recap (#2738). */
 export const RECAP_OFF_BUTTON_ID = 'recap_off'
 
 /**
- * Action row with "▶️ Play this week's mix", "🔕 Turn off", "💬 Feedback",
- * when a backend is configured an "Add Lucky to your server" link, and a
- * top.gg vote link (five buttons, the most one row holds).
- * The recap is the one message every member of an active guild sees each
- * week, so the links turn it into a referral surface: joins from it are
- * recorded as source `recap`, and votes lift Lucky in top.gg search.
+ * A Components V2 recap message (recapMessage.ts) without its buttons: every
+ * action row goes, and a muted "turned off" line takes the off switch's
+ * place. The text
+ * and the cards stay, since they are the server's week. Clearing all
+ * components, as the embed recap does, would empty a V2 message.
  */
-export function buildRecapOffRow(
-    t: TFunction,
-    /** `month` on the recap that carries the server portrait. */
-    inviteMedium: 'card' | 'month' = 'card',
-): ActionRowBuilder<ButtonBuilder> {
-    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-        buildRecapMixButton(t),
-        new ButtonBuilder()
-            .setCustomId(RECAP_OFF_BUTTON_ID)
-            .setLabel(t('music.recap.offButton'))
-            .setEmoji('🔕')
-            .setStyle(ButtonStyle.Secondary),
-        // Opens the /feedback form with `recap` as context. Feedback is asked
-        // in-guild on the recap rather than by DM; the growth decision rules
-        // out DMs to owners (decisions/2026-06-18-in-bot-growth.md).
-        new ButtonBuilder()
-            .setCustomId(buildFeedbackReportCustomId('recap'))
-            .setLabel(t('music.recap.feedbackButton'))
-            .setEmoji('💬')
-            .setStyle(ButtonStyle.Secondary),
-    )
-    const inviteUrl = buildTrackedInviteUrl('recap', inviteMedium)
-    if (inviteUrl) {
-        row.addComponents(
-            new ButtonBuilder()
-                .setURL(inviteUrl)
-                .setLabel(t('music.recap.inviteButton'))
-                .setEmoji('➕')
-                .setStyle(ButtonStyle.Link),
-        )
+export function recapComponentsWithoutButtons(
+    components: Array<{ toJSON(): unknown }>,
+    offDone: string,
+): APIMessageTopLevelComponent[] {
+    const done: APIMessageTopLevelComponent = {
+        type: ComponentType.TextDisplay,
+        content: `-# ${offDone}`,
     }
-    row.addComponents(
-        new ButtonBuilder()
-            .setURL(TOP_GG_VOTE_URL)
-            .setLabel(t('general.links.vote'))
-            .setEmoji('💛')
-            .setStyle(ButtonStyle.Link),
-    )
-    return row
+    let marked = false
+    const strip = (
+        children: APIComponentInContainer[],
+    ): APIComponentInContainer[] =>
+        children.flatMap((child): APIComponentInContainer[] => {
+            if (child.type === ComponentType.ActionRow) return []
+            if (child.type === ComponentType.Section) {
+                marked = true
+                return [
+                    {
+                        type: ComponentType.TextDisplay,
+                        content: `-# ${offDone}`,
+                    },
+                ]
+            }
+            return [child]
+        })
+    const kept = components
+        .map((c) => c.toJSON() as APIMessageTopLevelComponent)
+        .flatMap((c): APIMessageTopLevelComponent[] => {
+            if (c.type === ComponentType.Container) {
+                return [{ ...c, components: strip(c.components) }]
+            }
+            if (c.type === ComponentType.ActionRow) return []
+            if (c.type === ComponentType.Section) {
+                marked = true
+                return [done]
+            }
+            return [c]
+        })
+    // The second recap message keeps its off switch in a plain row: the
+    // line saying it is off goes at the end.
+    return marked ? kept : [...kept, done]
 }
 
 /**
@@ -99,7 +95,15 @@ export async function handleRecapOffButton(
             })
             void recordActivationEvent(guildId, 'recap_disabled', 'card')
         }
-        await interaction.editReply({ components: [] })
+        const message = interaction.message
+        await interaction.editReply({
+            components: message.flags.has(MessageFlags.IsComponentsV2)
+                ? recapComponentsWithoutButtons(
+                      message.components,
+                      t('music.recap.offDone'),
+                  )
+                : [],
+        })
         await reply(
             t(wasOn ? 'music.recap.disabled' : 'music.recap.alreadyOff'),
         )

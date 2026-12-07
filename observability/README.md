@@ -4,7 +4,7 @@ Phase P2a of `decisions/2026-09-26-lucky-owned-observability-stack.md`:
 Prometheus, Alertmanager, Grafana, node_exporter, and cAdvisor, provisioned
 entirely from files, running as the `observability` Compose profile alongside
 the app. See issue #2392. For a non-technical guide to the dashboards and
-what to do when an alert fires, see [`docs/observability.md`](../docs/observability.md).
+what to do when an alert fires, see [`docs/operations/observability.md`](../docs/operations/observability.md).
 
 ## Run it
 
@@ -13,7 +13,7 @@ docker compose --profile observability up -d
 ```
 
 This starts `prometheus`, `alertmanager` (plus the one-shot
-`alertmanager-config` renderer), `grafana`, `loki`, `alloy` (with its `docker-socket-proxy`), `node-exporter`,
+`alertmanager-config` renderer), `grafana`, `node-exporter`,
 and `cadvisor` in
 addition to whatever other profile(s)/services you already run. None of them
 bind a host port.
@@ -160,7 +160,7 @@ datasource, and the Sentry panels need a Sentry datasource; this profile
 provisions neither yet, so those panels stay empty here.
 
 No panel requires the viewer to read or write PromQL; see
-`docs/observability.md` for the plain-language guide and the alert runbook.
+`docs/operations/observability.md` for the plain-language guide and the alert runbook.
 
 ## Friction log (P2a gate)
 
@@ -254,54 +254,21 @@ values:
    confirm the disk-free stat panel shows a real percentage matching `df -h`
    on the host.
 
-## Logs: Loki + Alloy (P2b, #2393)
+## Logs: the homelab Loki
 
-`loki` (`grafana/loki:3.7.2`, 512m) stores 30 days of logs on the disposable
-`loki_data` volume (`observability/loki/loki.yaml`). Retention is by time only:
-Loki has no size cap. The ingestion limits (1 MB/s global) do not bound disk
-use: a log loop at the cap writes about 86 GB a day. The real backstop is the
-disk alerts (`LuckyDiskSpaceLow` at 20% free, `LuckyDiskSpaceCritical` at 10%).
-`alloy` (`grafana/alloy:v1.10.0`, 192m) ships only `lucky-bot`,
-`lucky-backend` and `lucky-render` (`observability/alloy/config.alloy`,
-explicit allowlist, so staging, tunnel, webhook and Postgres are never
-ingested).
+Lucky does not run a Loki of its own. Container logs reach the homelab Loki
+through the homelab promtail, and the homelab Grafana reads them there. Every
+log line at the configured level also goes to Sentry as a log record
+(`packages/shared/src/utils/monitoring/sentry.ts`), which is where day to day
+queries happen.
 
-Alloy never mounts the Docker socket. Access to the socket is root on the host
-whatever the mount flags (`:ro` protects the socket file, not the API), so the
-only holder is `docker-socket-proxy` (`tecnativa/docker-socket-proxy:0.3.0`,
-64m, alone with Alloy on the internal `lucky-docker-api` network, so no app
-service can read container env through it), which answers GET on `/containers` (list,
-inspect, logs) and `/networks` (discovery labels) and refuses every POST,
-exec, image and volume call.
-Alloy talks to it over `tcp://lucky-docker-socket-proxy:2375`.
+The profile once ran its own `loki`, `alloy` and `docker-socket-proxy`
+(P2b, #2393). Nothing ever read that copy: the homelab Grafana stayed on the
+homelab Loki and the cutover never happened. They were removed on 2026-12-07,
+see `decisions/2026-12-07-logs-stay-on-homelab-loki.md`. The dashboards keep
+their `ds_loki` variable, so in the profile Grafana the log panels stay empty
+until a Loki datasource is added.
 
-Alloy splits the `[LEVEL] ` token off each `[LEVEL] {json}` line, so those
-lines are stored as pure JSON and LogQL `| json` works on them. Lines that do
-not have that shape (pretty-format output, a crash stack trace) are stored
-unchanged with no `level` label, and `| json` does not apply to them. Labels: `service`, `env` (`LUCKY_ENV`, default
-`production`), `level`, plus `container_name` with the same value as `service`:
-the homelab promtail sets `container_name` and the dashboards select on it, so
-the same dashboard JSON reads both Lokis. Error and warning panels match both
-line shapes (with and without the token). guildId, userId and correlationId
-stay in the JSON body.
-
-The profile Grafana's Loki datasource points at `lucky-loki`. The
-"Lucky: logs" dashboard filters by service, level, guildId, userId,
-correlationId and free text, with no query to write.
-
-### Cutover from the homelab promtail (owner steps)
-
-Until these are done, the homelab keeps shipping Lucky logs to its own Loki and
-the homelab Grafana keeps reading them; nothing breaks if the profile is down.
-
-1. Bring the profile up on the host (see "Run it"; issue #3153 tracks that the
-   profile is not running in production today) and check that
-   "Lucky: logs" in the profile Grafana shows new lines from `lucky-bot`.
-2. In the homelab repo, drop the Lucky containers from the promtail scrape
-   config (its `lucky-*` / `container_name` match) and restart promtail, so
-   Lucky logs are not ingested twice.
-3. Point the homelab Grafana's Loki datasource used by the Lucky dashboards at
-   `http://lucky-loki:3100`. The homelab Grafana must join `lucky-network`
-   for that name to resolve, or keep using the profile Grafana for logs.
-4. Keep the `lucky-monitoring` network until 2 and 3 are done (ADR 2026-09-26
-   section 1); history in the homelab Loki ages out on its own retention.
+Lines are stored as `[LEVEL] {json}`: LogQL `| json` does not work on them,
+use `regexp`. Error and warning panels match on the `[ERROR]` and `[WARN]`
+prefix.

@@ -1,3 +1,10 @@
+import { recordGuildLeaveContext } from '../services/guildLeaveContext'
+import { isStandby } from '../services/handover/handoverState'
+import {
+    isGuildHandoverInFlight,
+    shouldHandleGuildInteraction,
+} from '../services/handover/guildHandoverState'
+import { forgetGuildSessionEnds } from '../services/musicManagement/sessionEndReason'
 import { suggestTracks } from './trackSuggestions'
 import { withLowSpotifyPriority } from '@lucky/shared/utils/spotify/spotifyGate'
 import {
@@ -26,6 +33,7 @@ import { interactionReply } from '../utils/general/interactionReply'
 import { translatedUserFriendlyError } from '../utils/general/friendlyError'
 import { mintCorrelationId } from '@lucky/shared/utils/support/correlationId'
 import { handleMessageCreate } from './messageHandler'
+import { whenManagementSuiteRead } from '../config/managementSuite'
 import { handleMemberEvents } from './memberHandler'
 import { handleAuditEvents } from './auditHandler'
 import { handleReactionEvents } from './reactionHandler'
@@ -50,15 +58,28 @@ import {
     handleIdeaVoteButton,
     IDEA_VOTE_BUTTON_PREFIX,
 } from '../services/ideaVote/ideaVote'
+import {
+    ensureIdeaPanel,
+    handleIdeaFormButton,
+    IDEA_FORM_BUTTON_ID,
+} from '../services/ideaVote/ideaForm'
 import { findOnboardingChannel } from './onboardingChannel'
 import { setupPendingPlayOnVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
 import { handlePortraitShareButton } from '../functions/music/portraitShareButton'
 import { PORTRAIT_SHARE_BUTTON_ID } from '../functions/music/commands/portrait'
 import {
+    handleYearMineButton,
+    handleYearMineShareButton,
+    RECAP_YEAR_MINE_BUTTON_ID,
+    isYearMineShareId,
+} from '../functions/music/recapYearMine'
+import {
     SERVER_PLAYLIST_BUTTON_ID,
+    SERVER_PLAYLIST_SHUFFLE_BUTTON_ID,
     setupServerPlaylistOffer,
 } from '../services/serverPlaylist/serverPlaylistOffer'
 import { handleServerPlaylistButton } from '../functions/music/serverPlaylistButton'
+import { serverPlaylistChoice } from '../functions/music/commands/play/serverPlaylistPlay'
 import { executeCommand, executeContextMenu } from './commandsHandler'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
 import {
@@ -75,7 +96,6 @@ import {
     recordActivationEvent,
 } from '@lucky/shared/services'
 import { syncAllGuildFollowerRoles } from '../twitch/followerRoleSync'
-import { aiDevToolkitService } from '../services/AiDevToolkitService'
 import { namedSessionService } from '../services/musicManagement/namedSessions'
 import { findLikedTracks } from '../services/likedTracks'
 import { suggestTasteArtists } from '../services/musicTaste/tasteProfile'
@@ -94,9 +114,17 @@ import {
     guildJoinsTotal,
     guildLeavesTotal,
 } from '../utils/monitoring/prometheus'
-import { handleForumThreadCreate } from './forumThreadHandler'
 import { startBatchJobWorker } from '../workers/batchJobWorker'
 import { handleFeedbackReportButton } from './feedbackButtonHandler'
+import {
+    DORMANT_DM_BUTTON_PREFIX,
+    handleDormantDmButton,
+} from '../services/dormantDm/dormantDm'
+import {
+    REMOVAL_SURVEY_SELECT_PREFIX,
+    handleRemovalSurveySelect,
+    sendRemovalSurvey,
+} from '../services/removalSurvey/removalSurvey'
 import {
     ensureHelpPanel,
     handleHelpRequestButton,
@@ -120,6 +148,9 @@ import {
 import {
     handleRecapMixButton,
     RECAP_MIX_BUTTON_ID,
+    RECAP_MIX_CANCEL_BUTTON_ID,
+    handleRecapMixCancelButton,
+    setupArmedMixOnVoiceJoin,
 } from '../functions/music/recapMixButton'
 import {
     handleYearHowButton,
@@ -129,38 +160,47 @@ import {
 import { noteReplyActivity } from './player/replyCleanup'
 
 function handleClientReady(client: Client): void {
-    client.once('clientReady', () => {
-        infoLog({ message: `Logged in as ${client.user?.tag}!` })
-        debugLog({
-            message: `Bot is ready with ${(client as CustomClient).commands.size} commands loaded`,
+    // A standby bot registers its events only when it takes over, after
+    // the gateway's ready already fired (deploy handover): run the ready
+    // work at once then.
+    if (client.isReady()) {
+        runReadyTasks(client)
+        return
+    }
+    client.once('clientReady', () => runReadyTasks(client))
+}
+
+function runReadyTasks(client: Client): void {
+    infoLog({ message: `Logged in as ${client.user?.tag}!` })
+    debugLog({
+        message: `Bot is ready with ${(client as CustomClient).commands.size} commands loaded`,
+    })
+    syncGuildsOnReady(client).catch((error) => {
+        errorLog({
+            message: 'guildMembershipService: on-ready sync failed',
+            error,
         })
-        syncGuildsOnReady(client).catch((error) => {
-            errorLog({
-                message: 'guildMembershipService: on-ready sync failed',
-                error,
-            })
+    })
+    // "Ask for help" panel pinned in the support server's help channel.
+    void ensureHelpPanel(client)
+    // "Suggest an idea" post pinned at the top of the ideas forum.
+    void ensureIdeaPanel(client)
+    // Tells feedback authors who opted in that their report's fix shipped,
+    // once per report, on the first boot of the release carrying it.
+    notifyFixedFeedbackAuthors(client).catch((error) => {
+        errorLog({
+            message: 'feedback fix notice: on-ready run failed',
+            error,
         })
-        // "Ask for help" panel pinned in the support server's help channel.
-        void ensureHelpPanel(client)
-        // Tells feedback authors who opted in that their report's fix shipped,
-        // once per report, on the first boot of the release carrying it.
-        notifyFixedFeedbackAuthors(client).catch((error) => {
-            errorLog({
-                message: 'feedback fix notice: on-ready run failed',
-                error,
-            })
-        })
-        // Product update for this release in the support server's
-        // announcements channel, published to every server that follows it.
-        void postReleaseUpdate(client)
-        if (process.env.AI_DEV_TOOLKIT_BOARD_ENABLED === 'true') {
-            aiDevToolkitService.start(client).catch((error) => {
-                errorLog({
-                    message: 'AiDevToolkitService: failed to start',
-                    error,
-                })
-            })
-        }
+    })
+    // Product update for this release in the support server's
+    // announcements channel, published to every server that follows it.
+    void postReleaseUpdate(client)
+    // Server management tools (being retired): batch jobs and the Twitch
+    // follower role sync only run while MANAGEMENT_SUITE is on. The flag is
+    // read at ready too (clientHandler/service.ts), so wait for it.
+    void whenManagementSuiteRead().then((managementOn) => {
+        if (!managementOn) return
         startBatchJobWorker().catch((error) => {
             errorLog({
                 message: 'Failed to start batch job worker',
@@ -484,7 +524,21 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
             (command === 'search' || command === 'play') &&
             focusedOption.name === 'query'
         ) {
-            await interaction.respond(await suggestTracks(focusedOption.value))
+            // /play also offers the server playlist, first, as a way to start.
+            const [playlist, tracks] = await Promise.all([
+                // A YouTube or SoundCloud provider pick means a search there.
+                command === 'play' && !interaction.options.getString('provider')
+                    ? translatorForInteraction(interaction).then((t) =>
+                          serverPlaylistChoice(
+                              interaction.guildId as string,
+                              focusedOption.value,
+                              t,
+                          ),
+                      )
+                    : [],
+                suggestTracks(focusedOption.value),
+            ])
+            await interaction.respond([...playlist, ...tracks].slice(0, 25))
             return
         }
 
@@ -563,13 +617,23 @@ function buttonFamily(id: string): string | null {
     if (id.startsWith(REMINDER_STOP_BUTTON_PREFIX)) {
         return 'reminder_stop_button'
     }
+    if (id.startsWith(DORMANT_DM_BUTTON_PREFIX)) return 'dormant_dm_button'
     if (id === HELP_REQUEST_BUTTON_ID) return 'help_request_button'
+    if (id === IDEA_FORM_BUTTON_ID) return 'idea_form_button'
     if (id === SESSION_RESUME_BUTTON_ID) return 'session_resume_button'
     if (id === RECAP_OFF_BUTTON_ID) return 'recap_off_button'
     if (id === RECAP_MIX_BUTTON_ID) return 'recap_mix_button'
-    if (id === SERVER_PLAYLIST_BUTTON_ID) return 'server_playlist_button'
+    if (id === RECAP_MIX_CANCEL_BUTTON_ID) return 'recap_mix_cancel_button'
+    if (
+        id === SERVER_PLAYLIST_BUTTON_ID ||
+        id === SERVER_PLAYLIST_SHUFFLE_BUTTON_ID
+    ) {
+        return 'server_playlist_button'
+    }
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
     if (id === RECAP_YEAR_HOW_BUTTON_ID) return 'recap_year_how_button'
+    if (id === RECAP_YEAR_MINE_BUTTON_ID) return 'recap_year_mine_button'
+    if (isYearMineShareId(id)) return 'recap_year_mine_share_button'
     if (id === PORTRAIT_SHARE_BUTTON_ID) return 'portrait_share_button'
     return 'reaction_role_button'
 }
@@ -690,6 +754,16 @@ async function routeButtonInteraction(
         await handleReminderStopButton(interaction)
         return
     }
+    // The one-time DM to a quiet guild's top requester (dormantDm.ts).
+    if (id.startsWith(DORMANT_DM_BUTTON_PREFIX)) {
+        await handleDormantDmButton(interaction)
+        return
+    }
+    // "Suggest an idea" on the ideas forum panel and on the weekly recap.
+    if (id === IDEA_FORM_BUTTON_ID) {
+        await handleIdeaFormButton(interaction)
+        return
+    }
     // "Ask for help" on the panel pinned in the support server's help channel.
     if (id === HELP_REQUEST_BUTTON_ID) {
         await handleHelpRequestButton(interaction)
@@ -710,19 +784,36 @@ async function routeButtonInteraction(
         await handleRecapMixButton(interaction)
         return
     }
+    // "Cancel" on the private note of a mix armed outside voice.
+    if (id === RECAP_MIX_CANCEL_BUTTON_ID) {
+        await handleRecapMixCancelButton(interaction)
+        return
+    }
     // "Share in the channel" on the private /portrait card.
     if (id === PORTRAIT_SHARE_BUTTON_ID) {
         await handlePortraitShareButton(interaction)
         return
     }
     // "Play the server playlist" on the offer posted when someone joins voice.
-    if (id === SERVER_PLAYLIST_BUTTON_ID) {
+    if (
+        id === SERVER_PLAYLIST_BUTTON_ID ||
+        id === SERVER_PLAYLIST_SHUFFLE_BUTTON_ID
+    ) {
         await handleServerPlaylistButton(interaction)
         return
     }
     // "Play the year's mix" on the yearly retrospective.
     if (id === RECAP_YEAR_MIX_BUTTON_ID) {
         await handleRecapMixButton(interaction, 'year')
+        return
+    }
+    // "My retrospective" on the yearly post and its share button.
+    if (id === RECAP_YEAR_MINE_BUTTON_ID) {
+        await handleYearMineButton(interaction)
+        return
+    }
+    if (isYearMineShareId(id)) {
+        await handleYearMineShareButton(interaction)
         return
     }
     if (id === RECAP_YEAR_HOW_BUTTON_ID) {
@@ -760,6 +851,15 @@ async function runInteraction(
                 interaction,
                 client: client as CustomClient,
             })
+            return
+        }
+
+        // "Why did you remove Lucky?" menu on the DM to the owner.
+        if (
+            interaction.isStringSelectMenu() &&
+            interaction.customId.startsWith(REMOVAL_SURVEY_SELECT_PREFIX)
+        ) {
+            await handleRemovalSurveySelect(interaction)
             return
         }
 
@@ -825,11 +925,17 @@ function handleGuildDelete(client: Client): void {
         // Keep metrics, DB state and in-memory caches untouched.
         if (unavailable) return
         guildLeavesTotal.inc()
+        // Ask the owner why, without holding up the leave bookkeeping (a DM
+        // and a few queries). Never throws.
+        void sendRemovalSurvey(client, guild)
         await recordGuildLeave(guild.id, guild.name).catch((error) => {
             errorLog({
                 message: 'Error recording guild leave',
                 error,
             })
+        })
+        await recordGuildLeaveContext(guild).catch((error: unknown) => {
+            errorLog({ message: 'Error recording guild leave context', error })
         })
         try {
             const duplicateDetection =
@@ -846,6 +952,8 @@ function handleGuildDelete(client: Client): void {
                 message: 'Error clearing history on guild delete:',
                 error: err,
             })
+        } finally {
+            forgetGuildSessionEnds(guild.id)
         }
     })
 }
@@ -877,13 +985,59 @@ function handleGuildScheduledEventCreate(client: Client): void {
     })
 }
 
-export default function handleEvents(client: Client) {
-    handleClientReady(client)
+/** "Moving to the new version, try again in a few seconds", only to its author. */
+export async function replyGuildMoving(
+    interaction: Interaction,
+): Promise<void> {
+    try {
+        if (interaction.isAutocomplete()) {
+            await interaction.respond([])
+            return
+        }
+        if (!interaction.isRepliable()) return
+        const t = await translatorForInteraction(interaction)
+        await interaction.reply({
+            content: t('music.restartNotice.moving'),
+            ephemeral: true,
+        })
+    } catch (error) {
+        debugLog({
+            message: 'Could not answer an interaction for a guild mid-move',
+            error,
+        })
+    }
+}
+
+const interactionClients = new WeakSet<Client>()
+
+/**
+ * Registers the interaction handler once per client. A deploy standby
+ * registers it early, to answer the guilds handed to it one by one, and the
+ * full event setup at its activation must not add a second one. Each
+ * process answers only the guilds it plays (guildHandoverState.ts): a
+ * standby the guilds it received, the old bot all but those it handed over.
+ */
+export function registerInteractionHandler(client: Client): void {
+    if (interactionClients.has(client)) return
+    interactionClients.add(client)
     client.on(Events.InteractionCreate, (interaction: Interaction) => {
+        if (!shouldHandleGuildInteraction(interaction.guildId, isStandby())) {
+            // The old bot, mid-move of this guild: the standby does not
+            // answer it yet, so say why instead of leaving it unanswered.
+            if (!isStandby() && isGuildHandoverInFlight(interaction.guildId)) {
+                void replyGuildMoving(interaction)
+            }
+            return
+        }
         handleInteractionCreate(client, interaction).catch((error) => {
             errorLog({ message: 'Error handling interaction:', error })
         })
     })
+}
+
+export default function handleEvents(client: Client) {
+    handleClientReady(client)
+    registerInteractionHandler(client)
     handleMessageCreate(client)
     handleMemberEvents(client)
     handleAuditEvents(client)
@@ -893,9 +1047,10 @@ export default function handleEvents(client: Client) {
     handleDebug(client)
     handleGuildCreate(client)
     setupPendingPlayOnVoiceJoin(client)
+    // After the pending /play: a /play waiting for the same join goes first.
+    setupArmedMixOnVoiceJoin(client)
     setupServerPlaylistOffer(client)
     handleGuildDelete(client)
     handleChannelDelete(client)
-    handleForumThreadCreate(client)
     handleGuildScheduledEventCreate(client)
 }

@@ -1,4 +1,4 @@
-import type { GuildQueue } from 'discord-player'
+import type { GuildQueue, Track } from 'discord-player'
 import { getPrismaClient } from '@lucky/shared/utils'
 import {
     MusicSessionSnapshotService,
@@ -9,6 +9,17 @@ import {
     requestRestartAtBoundary,
     resetRestartDrainForTests,
 } from '../musicManagement/restartDrain'
+import {
+    clearGuildPausedForHandover,
+    markGuildHandedOut,
+    markGuildPausedForHandover,
+    resetGuildHandoverStateForTests,
+} from '../handover/guildHandoverState'
+import {
+    noteSessionTrackStart,
+    takeSession,
+} from '../musicManagement/activeSessions'
+import { exportSessionTally } from '../musicManagement/sessionTally'
 
 jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
     getSongInfoMessage: jest.fn(() => undefined),
@@ -125,6 +136,28 @@ describe('MusicSessionSnapshotService', () => {
     })
 
     describe('saveSnapshot', () => {
+        it('keeps the shutdown snapshot once frozen, ignoring later saves', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-1' },
+                currentTrack: {
+                    title: 'Now Song',
+                    author: 'Now Artist',
+                    url: 'https://example.com/now',
+                    duration: '3:10',
+                    source: 'youtube',
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 0 },
+            } as unknown as GuildQueue
+
+            service.freeze()
+
+            await expect(service.saveSnapshot(queue)).resolves.toBeNull()
+            expect(mockUpsert).not.toHaveBeenCalled()
+        })
+
         it('overwrites the guild snapshot with one atomic upsert and returns it', async () => {
             const service = new MusicSessionSnapshotService()
             const queue = {
@@ -604,10 +637,10 @@ describe('MusicSessionSnapshotService', () => {
             expect(mockFindUnique).toHaveBeenCalledTimes(2)
         })
 
-        it('lets the waiter restore after the first restore aborts and rolls back', async () => {
-            // First restore adds T1, is held on T2's search, gets aborted and
-            // undoes T1. The waiter, started while T1 was queued, must re-run
-            // the empty-queue guard and restore, not skip the session.
+        it('lets the waiter restore after the first restore aborts before playback', async () => {
+            // First restore is held on T1's search and gets aborted before
+            // anything plays. The waiter, started meanwhile, must re-run the
+            // empty-queue guard and restore, not skip the session.
             mockFindUnique.mockResolvedValue(
                 snapshotRow({
                     upcomingTracks: [
@@ -643,19 +676,18 @@ describe('MusicSessionSnapshotService', () => {
             ;(queue.node.remove as jest.Mock).mockImplementation((t) => {
                 queued.delete(t)
             })
-            let releaseT2: () => void = () => undefined
+            let releaseT1: () => void = () => undefined
             let searchCalls = 0
             ;(queue.player.search as jest.Mock).mockImplementation(async () => {
                 searchCalls += 1
-                if (searchCalls === 2) {
+                const call = searchCalls
+                if (call === 1) {
                     await new Promise<void>((resolve) => {
-                        releaseT2 = resolve
+                        releaseT1 = resolve
                     })
                 }
                 return {
-                    tracks: [
-                        { title: `t${searchCalls}`, setMetadata: jest.fn() },
-                    ],
+                    tracks: [{ title: `t${call}`, setMetadata: jest.fn() }],
                 }
             })
             const controller = new AbortController()
@@ -663,13 +695,13 @@ describe('MusicSessionSnapshotService', () => {
             const first = service.restoreSnapshot(queue, undefined, {
                 signal: controller.signal,
             })
-            while (searchCalls < 2) {
+            while (searchCalls < 1) {
                 await new Promise((resolve) => setImmediate(resolve))
             }
-            expect(queued.size).toBe(1)
+            expect(queued.size).toBe(0)
             const waiter = service.restoreSnapshot(queue)
             controller.abort()
-            releaseT2()
+            releaseT1()
 
             expect((await first).restoredCount).toBe(0)
             expect((await waiter).restoredCount).toBe(2)
@@ -714,8 +746,10 @@ describe('MusicSessionSnapshotService', () => {
             expect(mockFindUnique).toHaveBeenCalledTimes(1)
         })
 
-        it('undoes only its own restored tracks when aborted mid-restore', async () => {
-            // Two-track snapshot; abort fires during the 2nd search (after track 1 added).
+        it('keeps the session once playback started when an abort lands mid-restore', async () => {
+            // Two-track snapshot; abort fires during the 2nd search, after
+            // track 1 was added and is playing: the session is back, so the
+            // abort no longer undoes it (only a deleted queue stops the rest).
             mockFindUnique.mockResolvedValueOnce(
                 snapshotRow({
                     upcomingTracks: [
@@ -759,11 +793,169 @@ describe('MusicSessionSnapshotService', () => {
                 signal: controller.signal,
             })
 
-            // Track 1 was added then undone via node.remove; nothing committed.
-            expect(result.restoredCount).toBe(0)
-            expect(queue.addTrack).toHaveBeenCalledTimes(1)
-            expect(queue.node.remove).toHaveBeenCalledTimes(1)
+            expect(result.restoredCount).toBe(2)
+            expect(queue.addTrack).toHaveBeenCalledTimes(2)
+            expect(queue.node.play).toHaveBeenCalledTimes(1)
+            expect(queue.node.remove).not.toHaveBeenCalled()
             expect(queue.clear).not.toHaveBeenCalled()
+        })
+
+        it('starts playback with the first track, before searching the rest', async () => {
+            mockFindUnique.mockResolvedValueOnce(
+                snapshotRow({
+                    upcomingTracks: [
+                        {
+                            title: 'T1',
+                            author: 'A1',
+                            url: 'u1',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                        {
+                            title: 'T2',
+                            author: 'A2',
+                            url: 'u2',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                    ],
+                }),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-play-first')
+
+            const result = await service.restoreSnapshot(queue)
+
+            expect(result.restoredCount).toBe(2)
+            const playOrder = (queue.node.play as jest.Mock).mock
+                .invocationCallOrder[0]
+            const secondSearch = (queue.player.search as jest.Mock).mock
+                .invocationCallOrder[1]
+            expect(playOrder).toBeLessThan(secondSearch)
+            expect(queue.node.play).toHaveBeenCalledTimes(1)
+        })
+
+        it('stops adding the rest once the queue is deleted after playback started', async () => {
+            mockFindUnique.mockResolvedValueOnce(
+                snapshotRow({
+                    upcomingTracks: [
+                        {
+                            title: 'T1',
+                            author: 'A1',
+                            url: 'u1',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                        {
+                            title: 'T2',
+                            author: 'A2',
+                            url: 'u2',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                    ],
+                }),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-stop-mid-restore')
+            let searchCalls = 0
+            ;(queue.player.search as jest.Mock).mockImplementation(async () => {
+                searchCalls += 1
+                // A /stop during the 2nd search deletes the queue.
+                if (searchCalls === 2)
+                    (queue as unknown as { deleted: boolean }).deleted = true
+                return { tracks: [{ title: 'x', setMetadata: jest.fn() }] }
+            })
+
+            const result = await service.restoreSnapshot(queue)
+
+            expect(result.restoredCount).toBe(1)
+            expect(queue.addTrack).toHaveBeenCalledTimes(1)
+        })
+
+        it('stops searching and undoes its tracks when the first play() fails', async () => {
+            mockFindUnique.mockResolvedValueOnce(
+                snapshotRow({
+                    upcomingTracks: [
+                        {
+                            title: 'T1',
+                            author: 'A1',
+                            url: 'u1',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                        {
+                            title: 'T2',
+                            author: 'A2',
+                            url: 'u2',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                        {
+                            title: 'T3',
+                            author: 'A3',
+                            url: 'u3',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                    ],
+                }),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-play-fails')
+            ;(queue.node.play as jest.Mock).mockRejectedValueOnce(
+                new Error('no stream'),
+            )
+            // A search takes real time: the failed play() is seen before
+            // the next one starts.
+            ;(queue.player.search as jest.Mock).mockImplementation(async () => {
+                await new Promise((resolve) => setImmediate(resolve))
+                return { tracks: [{ title: 'x', setMetadata: jest.fn() }] }
+            })
+
+            const result = await service.restoreSnapshot(queue)
+
+            expect(result.restoredCount).toBe(0)
+            expect(queue.player.search).toHaveBeenCalledTimes(2)
+            expect(queue.node.remove).toHaveBeenCalledTimes(2)
+            expect(mockDeleteMany).not.toHaveBeenCalled()
+        })
+
+        it('keeps what plays when a later search fails', async () => {
+            mockFindUnique.mockResolvedValueOnce(
+                snapshotRow({
+                    upcomingTracks: [
+                        {
+                            title: 'T1',
+                            author: 'A1',
+                            url: 'u1',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                        {
+                            title: 'T2',
+                            author: 'A2',
+                            url: 'u2',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                    ],
+                }),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-later-search-fails')
+            let searchCalls = 0
+            ;(queue.player.search as jest.Mock).mockImplementation(async () => {
+                searchCalls += 1
+                if (searchCalls === 2) throw new Error('search down')
+                return { tracks: [{ title: 'x', setMetadata: jest.fn() }] }
+            })
+
+            const result = await service.restoreSnapshot(queue)
+
+            expect(result.restoredCount).toBe(1)
+            expect(queue.clear).not.toHaveBeenCalled()
+            expect(mockDeleteMany).toHaveBeenCalled()
         })
 
         it('deletes the snapshot only after play() commits, not before (#2335)', async () => {
@@ -787,10 +979,10 @@ describe('MusicSessionSnapshotService', () => {
             expect(playOrder).toBeLessThan(deleteOrder)
         })
 
-        it('does not delete the snapshot when play() commits after an abort mid-restore (#2335)', async () => {
-            // If the abort lands before the commit point (still covered by the
-            // loop's own checks for a multi-track restore), the snapshot must
-            // survive so a later attempt can retry it.
+        it('does not delete the snapshot when the abort lands before playback (#2335)', async () => {
+            // If the abort lands before the commit point (the first track's
+            // play()), the snapshot must survive so a later attempt can
+            // retry it.
             mockFindUnique.mockResolvedValueOnce(
                 snapshotRow({
                     upcomingTracks: [
@@ -817,7 +1009,7 @@ describe('MusicSessionSnapshotService', () => {
             let searchCalls = 0
             ;(queue.player.search as jest.Mock).mockImplementation(async () => {
                 searchCalls += 1
-                if (searchCalls === 2) controller.abort()
+                if (searchCalls === 1) controller.abort()
                 return {
                     tracks: [
                         {
@@ -1161,6 +1353,19 @@ describe('MusicSessionSnapshotService', () => {
     })
 
     describe('deleteSnapshot / clearSnapshotIfStale', () => {
+        it('never deletes the snapshot of a guild handed to the standby', async () => {
+            const service = new MusicSessionSnapshotService()
+            markGuildHandedOut('g-gone')
+            try {
+                await service.deleteSnapshot('g-gone')
+                expect(mockDeleteMany).not.toHaveBeenCalled()
+                await service.deleteSnapshot('g-here')
+                expect(mockDeleteMany).toHaveBeenCalledTimes(1)
+            } finally {
+                resetGuildHandoverStateForTests()
+            }
+        })
+
         it('swallows delete errors', async () => {
             mockDeleteMany.mockRejectedValueOnce(new Error('db down'))
             const service = new MusicSessionSnapshotService()
@@ -1278,6 +1483,49 @@ describe('MusicSessionSnapshotService', () => {
                 })
             } finally {
                 resetRestartDrainForTests()
+            }
+        })
+
+        it('saves a session paused to be handed to the standby as playing', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-move' },
+                currentTrack: {
+                    title: 'Next Song',
+                    author: 'Artist',
+                    url: 'https://example.com/next',
+                    duration: '3:00',
+                    durationMS: 180_000,
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 150, isPaused: () => true },
+            } as unknown as GuildQueue
+            markGuildPausedForHandover('guild-move')
+            try {
+                const result = await service.saveSnapshot(queue)
+                expect(result?.currentTrack).toMatchObject({ paused: false })
+            } finally {
+                clearGuildPausedForHandover('guild-move')
+            }
+        })
+
+        it('ignores every save for a guild handed to the standby', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-gone' },
+                currentTrack: null,
+                tracks: { toArray: () => [{ title: 'x', url: 'u' }] },
+                channel: null,
+                node: { playbackTime: 0, isPaused: () => false },
+            } as unknown as GuildQueue
+            markGuildHandedOut('guild-gone')
+            try {
+                const result = await service.saveSnapshot(queue)
+                expect(result).toBeNull()
+                expect(mockUpsert).not.toHaveBeenCalled()
+            } finally {
+                resetGuildHandoverStateForTests()
             }
         })
 
@@ -1407,6 +1655,136 @@ describe('MusicSessionSnapshotService', () => {
             expect(queue.node.play).toHaveBeenCalledWith(undefined, {
                 seek: 95_000,
             })
+        })
+
+        it('goes on with the session the old bot started (deploy) and marks the resumed track', async () => {
+            const startedAt = Date.now() - 80 * MINUTE
+            mockFindUnique.mockResolvedValueOnce(
+                currentTrackRow({
+                    positionMs: 95_000,
+                    durationMs: 300_000,
+                    sessionTally: {
+                        bootId: 'old-bot',
+                        startedAt,
+                        tracks: 18,
+                        autoplayTracks: 6,
+                        skips: 2,
+                        errors: 0,
+                        peakListeners: 4,
+                        sourceTracks: 18,
+                        youtubeTracks: 10,
+                        streakSkips: 0,
+                        streakAutoplaySkips: 0,
+                        currentTrackCounted: true,
+                    },
+                }),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-carried')
+
+            await service.restoreSnapshot(queue)
+
+            const resumed = (queue.addTrack as jest.Mock).mock.calls[0][0]
+            expect(resumed.metadata).toMatchObject({
+                resumedFromMs: 95_000,
+                sessionCounted: true,
+            })
+            expect(exportSessionTally('guild-carried')).toMatchObject({
+                startedAt,
+                tracks: 18,
+                peakListeners: 4,
+            })
+            takeSession('guild-carried')
+        })
+
+        it('starts a new session from a snapshot older than a deploy (outage)', async () => {
+            mockFindUnique.mockResolvedValueOnce(
+                currentTrackRow(
+                    {
+                        positionMs: 95_000,
+                        durationMs: 3_600_000,
+                        sessionTally: {
+                            bootId: 'crashed-bot',
+                            startedAt: Date.now() - 60 * MINUTE,
+                            tracks: 9,
+                            autoplayTracks: 0,
+                            skips: 0,
+                            errors: 0,
+                            peakListeners: 2,
+                            sourceTracks: 9,
+                            youtubeTracks: 9,
+                            streakSkips: 0,
+                            streakAutoplaySkips: 0,
+                            currentTrackCounted: true,
+                        },
+                    },
+                    10 * MINUTE,
+                ),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-outage')
+
+            await service.restoreSnapshot(queue)
+
+            const resumed = (queue.addTrack as jest.Mock).mock.calls[0][0]
+            expect(resumed.metadata).not.toHaveProperty('sessionCounted')
+            expect(exportSessionTally('guild-outage')).toBeUndefined()
+        })
+
+        it('knows which sessions shutdown left for the next bot', async () => {
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-left' },
+                currentTrack: {
+                    title: 'Now Song',
+                    author: 'Now Artist',
+                    url: 'https://example.com/now',
+                    duration: '5:00',
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 1_000, isPaused: () => false },
+            } as unknown as GuildQueue
+            await service.saveSnapshot(queue)
+            expect(service.isLeftForNextBot('guild-left')).toBe(false)
+
+            service.freeze()
+
+            expect(service.isLeftForNextBot('guild-left')).toBe(true)
+            // Never saved: its teardown is a real end.
+            expect(service.isLeftForNextBot('guild-unsaved')).toBe(false)
+        })
+
+        it('saves the session tally with the current track', async () => {
+            noteSessionTrackStart(
+                'guild-tally',
+                { id: 'now', metadata: {} } as unknown as Track,
+                3,
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = {
+                guild: { id: 'guild-tally' },
+                currentTrack: {
+                    id: 'now',
+                    title: 'Now Song',
+                    author: 'Now Artist',
+                    url: 'https://example.com/now',
+                    duration: '5:00',
+                    durationMS: 300_000,
+                },
+                tracks: { toArray: () => [] },
+                channel: { id: 'channel-1' },
+                node: { playbackTime: 95_400, isPaused: () => false },
+            } as unknown as GuildQueue
+
+            const result = await service.saveSnapshot(queue)
+
+            expect(result?.currentTrack?.sessionTally).toMatchObject({
+                tracks: 1,
+                peakListeners: 3,
+                currentTrackCounted: true,
+            })
+            takeSession('guild-tally')
         })
 
         it('starts from the top when the saved position is only a few seconds in', async () => {

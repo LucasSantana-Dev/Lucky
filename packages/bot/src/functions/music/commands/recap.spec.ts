@@ -1,4 +1,4 @@
-import { ChannelType } from 'discord.js'
+import { ChannelType, MessageFlags } from 'discord.js'
 type AnyFn = (...args: any[]) => any
 const requireGuildMock = jest.fn()
 const interactionReplyMock = jest.fn()
@@ -15,7 +15,7 @@ const loadRecapHighlightsMock = jest.fn()
 const scheduledRecapSendMock = jest.fn(
     async (_guildId: string, boundary: Date) => boundary,
 )
-const buildRecapEmbedMock = jest.fn(() => 'RECAP_EMBED')
+const buildRecapContainerMock = jest.fn(() => 'RECAP_CONTAINER')
 const renderEnabledMock = jest.fn(() => true)
 
 jest.mock('../../../utils/command/commandValidations', () => ({
@@ -42,8 +42,9 @@ jest.mock('../../../services/recap/recapScheduler', () => ({
 jest.mock('../../../services/recap/recapSendTime', () => ({
     scheduledRecapSend: (...a: [string, Date]) => scheduledRecapSendMock(...a),
 }))
-jest.mock('../../../services/recap/recapEmbed', () => ({
-    buildRecapEmbed: (...a: unknown[]) => (buildRecapEmbedMock as AnyFn)(...a),
+jest.mock('../../../services/recap/recapMessage', () => ({
+    buildRecapContainer: (...a: unknown[]) =>
+        (buildRecapContainerMock as AnyFn)(...a),
 }))
 jest.mock('../../../config/featureFlags', () => ({
     isRecapRenderEnabled: () => renderEnabledMock(),
@@ -54,7 +55,7 @@ jest.mock('@lucky/shared/services', () => ({
     getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
     recordActivationEvent: (...a: unknown[]) => recordActivationEventMock(...a),
 }))
-jest.mock('../../../services/recap/recapIdentity', () => ({
+jest.mock('@lucky/shared/services/render/recapIdentity', () => ({
     recapIdentity: 'IDENTITY',
 }))
 jest.mock('../../../services/recap/recapYear', () => ({
@@ -279,20 +280,28 @@ describe('recap preview', () => {
             window.to,
             'IDENTITY',
         )
-        expect(getPreviousRecapMock).toHaveBeenCalledWith('g-1', window)
+        expect(getPreviousRecapMock).toHaveBeenCalledWith(
+            'g-1',
+            window,
+            undefined,
+        )
         expect(loadRecapHighlightsMock).toHaveBeenCalledWith('g-1', window, 12)
-        expect(buildRecapEmbedMock).toHaveBeenCalledWith(
-            { plays: 12 },
-            expect.any(Function),
-            { plays: 8 },
-            { djs: [], milestone: 100 },
+        expect(buildRecapContainerMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                recap: { plays: 12 },
+                previous: { plays: 8 },
+                highlights: { djs: [], milestone: 100 },
+                cardFile: null,
+            }),
         )
         expect(i.deferReply).toHaveBeenCalledWith({ flags: 64 })
-        expect(i.editReply).toHaveBeenCalledWith({
-            content: 'music.recap.previewIntro',
-            embeds: ['RECAP_EMBED'],
-            allowedMentions: { parse: [] },
-        })
+        const sent = i.editReply.mock.calls[0][0]
+        expect(sent.flags).toBe(MessageFlags.IsComponentsV2)
+        expect(sent.allowedMentions).toEqual({ parse: [] })
+        expect(sent.components[0].toJSON().content).toBe(
+            'music.recap.previewIntro',
+        )
+        expect(sent.components[1]).toBe('RECAP_CONTAINER')
     })
 
     it('says how many tracks are missing on a quiet week', async () => {
@@ -302,7 +311,7 @@ describe('recap preview', () => {
             interaction: interaction('preview'),
         } as any)
 
-        expect(buildRecapEmbedMock).not.toHaveBeenCalled()
+        expect(buildRecapContainerMock).not.toHaveBeenCalled()
         expect(replied()).toBe('music.recap.previewNotEnough')
     })
 
@@ -318,7 +327,7 @@ describe('recap preview', () => {
             undefined,
             new Date('2026-10-18T18:00:00.000Z'),
         )
-        expect(buildRecapEmbedMock).toHaveBeenCalled()
+        expect(buildRecapContainerMock).toHaveBeenCalled()
     })
 })
 

@@ -2,7 +2,6 @@ import { config } from 'dotenv'
 import { setLogLevel, debugLog } from '../utils/general/log'
 import { setEnvironmentLoaded } from './config'
 import { parseIntEnv } from '../utils/env'
-import { assertDefined } from '../utils/guards.js'
 import path from 'path'
 import fs from 'fs'
 
@@ -200,79 +199,10 @@ function configureLogging(): void {
     setLogLevel(logLevel as 0 | 1 | 2 | 3 | 4)
 }
 
-function isInfisicalConfigured(): boolean {
-    const clientId = process.env.INFISICAL_CLIENT_ID
-    const clientSecret = process.env.INFISICAL_CLIENT_SECRET
-    const projectId = process.env.INFISICAL_PROJECT_ID
-    const envSlug = process.env.INFISICAL_ENV
-    return (
-        typeof clientId === 'string' &&
-        clientId.length > 0 &&
-        typeof clientSecret === 'string' &&
-        clientSecret.length > 0 &&
-        typeof projectId === 'string' &&
-        projectId.length > 0 &&
-        typeof envSlug === 'string' &&
-        envSlug.length > 0
-    )
-}
-
-type InfisicalSecret = { secretKey: string; secretValue?: string | null }
-type InfisicalListSecretsResponse = { secrets?: InfisicalSecret[] }
-
-async function loadInfisicalSecrets(): Promise<void> {
-    if (!isInfisicalConfigured()) return
-    try {
-        const { InfisicalSDK } = await import('@infisical/sdk')
-        const siteUrl = process.env.INFISICAL_SITE_URL
-        const client = new InfisicalSDK(siteUrl ? { siteUrl } : undefined)
-        await client.auth().universalAuth.login({
-            clientId: assertDefined(process.env.INFISICAL_CLIENT_ID, 'INFISICAL_CLIENT_ID required when isInfisicalConfigured'),
-            clientSecret: assertDefined(process.env.INFISICAL_CLIENT_SECRET, 'INFISICAL_CLIENT_SECRET required when isInfisicalConfigured'),
-        })
-        const projectId = assertDefined(process.env.INFISICAL_PROJECT_ID, 'INFISICAL_PROJECT_ID required when isInfisicalConfigured')
-        const environment = assertDefined(process.env.INFISICAL_ENV, 'INFISICAL_ENV required when isInfisicalConfigured')
-        const secretPath = process.env.INFISICAL_SECRET_PATH ?? '/'
-        const response = (await client.secrets().listSecrets({
-            projectId,
-            environment,
-            secretPath,
-            expandSecretReferences: true,
-            viewSecretValue: true,
-            includeImports: true,
-        })) as InfisicalListSecretsResponse
-        const secrets = response.secrets ?? []
-        for (const secret of secrets) {
-            const key = secret.secretKey
-            const value = secret.secretValue
-            if (key && value != null && typeof value === 'string') {
-                process.env[key] = value
-            }
-        }
-        debugLog({
-            message: `Loaded ${secrets.length} secrets from Infisical (project: ${projectId}, env: ${environment})`,
-        })
-    } catch (err) {
-        const message = err instanceof Error ? err.message : String(err)
-        if (
-            message.includes('Cannot find module') ||
-            message.includes('MODULE_NOT_FOUND')
-        ) {
-            debugLog({
-                message:
-                    'Infisical SDK not installed; skip loading from Infisical. Install @infisical/sdk to use Infisical.',
-            })
-            return
-        }
-        throw err
-    }
-}
-
 /**
  * Load environment variables from .env files.
  * In development mode, it will try to load from .env.local first, then fall back to .env.
  * In production mode, it will only load from .env.
- * For Infisical-backed secrets, use loadEnvironmentAsync() and set INFISICAL_* env vars.
  */
 export function loadEnvironment(): NodeJS.ProcessEnv {
     const { result, loadedFile } = loadEnvironmentFiles()
@@ -291,30 +221,7 @@ export function loadEnvironment(): NodeJS.ProcessEnv {
 }
 
 /**
- * Async variant that loads .env first, then fetches Infisical secrets when configured.
- * Use this when INFISICAL_* env vars are set so secrets are loaded before the app runs.
- */
-export async function loadEnvironmentAsync(): Promise<NodeJS.ProcessEnv> {
-    const { result, loadedFile } = loadEnvironmentFiles()
-
-    handleEnvironmentErrors(result)
-
-    await loadInfisicalSecrets()
-
-    debugLog({
-        message: `Loaded environment from ${loadedFile} (NODE_ENV: ${process.env.NODE_ENV ?? 'not set'})`,
-    })
-
-    validateEnvironmentVariables()
-    configureLogging()
-    setEnvironmentLoaded()
-
-    return process.env
-}
-
-/**
- * Load environment: .env first, then Infisical secrets when INFISICAL_* is set.
- * Use in async entrypoints to support both .env and Infisical.
+ * Load environment from .env files.
  *
  * Asserts that all required environment variables are present.
  * Throws an error if any critical variables are missing.
@@ -322,9 +229,6 @@ export async function loadEnvironmentAsync(): Promise<NodeJS.ProcessEnv> {
 export async function ensureEnvironment(): Promise<NodeJS.ProcessEnv> {
     const { result, loadedFile } = loadEnvironmentFiles()
     handleEnvironmentErrors(result)
-    if (isInfisicalConfigured()) {
-        await loadInfisicalSecrets()
-    }
     debugLog({
         message: `Loaded environment from ${loadedFile} (NODE_ENV: ${process.env.NODE_ENV ?? 'not set'})`,
     })

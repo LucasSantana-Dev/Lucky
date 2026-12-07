@@ -20,6 +20,7 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
 import { SUPPORT_GUILD_ID } from '@lucky/shared/constants'
 import {
     buildIdeaVoteRow,
+    ideaLabel,
     clipLabel,
     communityUrl,
     handleIdeaVoteButton,
@@ -152,6 +153,26 @@ describe('buildIdeaVoteRow', () => {
         }>
         expect(button.label).toHaveLength(80)
         expect(button.custom_id).toBe(`${IDEA_VOTE_BUTTON_PREFIX}1`)
+    })
+})
+
+describe('buildIdeaVoteRow with the suggest button', () => {
+    it('ends the row with "Suggest an idea" when given a label', () => {
+        const row = buildIdeaVoteRow([{ id: '1', name: 'Idea' }], 'Suggest')
+        const ids = (
+            row!.toJSON().components as Array<{ custom_id: string }>
+        ).map((c) => c.custom_id)
+        expect(ids).toEqual([`${IDEA_VOTE_BUTTON_PREFIX}1`, 'idea_form'])
+        expect(row!.toJSON().components.at(-1)).toEqual(
+            expect.objectContaining({
+                custom_id: 'idea_form',
+                label: 'Suggest',
+            }),
+        )
+    })
+
+    it('stays hidden when there is no idea to vote on', () => {
+        expect(buildIdeaVoteRow([], 'Suggest')).toBeNull()
     })
 })
 
@@ -462,5 +483,25 @@ describe('handleIdeaVoteButton', () => {
         expect(interaction.reply).toHaveBeenCalledWith(
             expect.objectContaining({ content: 'ideas.failed' }),
         )
+    })
+})
+
+describe('ideaLabel', () => {
+    const { translatorFor } =
+        jest.requireActual<typeof import('../../i18n')>('../../i18n')
+    it('translates the team ideas and keeps their emoji', () => {
+        const pt = translatorFor('pt-BR')
+        expect(ideaLabel('🔁 Repeat button', pt)).toBe('🔁 Botão de repetir')
+        expect(ideaLabel('⏮️ Go back or jump to any queued song', pt)).toBe(
+            '⏮️ Voltar ou pular pra qualquer música da fila',
+        )
+    })
+
+    it('keeps a suggested idea in its own words', () => {
+        const pt = translatorFor('pt-BR')
+        expect(ideaLabel('🎚️ Equalizer presets', pt)).toBe(
+            '🎚️ Equalizer presets',
+        )
+        expect(ideaLabel('🔁 Repeat button')).toBe('🔁 Repeat button')
     })
 })

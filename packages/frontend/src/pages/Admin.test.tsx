@@ -72,10 +72,9 @@ describe('AdminPage', () => {
         ).toBeInTheDocument()
     })
 
-    test('draws one tab per admin page and renders the active one', () => {
-        mockAuthStore({ isAuthenticated: true, isDeveloper: true })
-        render(
-            <MemoryRouter initialEntries={['/admin/servers']}>
+    function renderAt(path: string) {
+        return render(
+            <MemoryRouter initialEntries={[path]}>
                 <Routes>
                     <Route path='/admin' element={<AdminPage />}>
                         <Route
@@ -86,25 +85,54 @@ describe('AdminPage', () => {
                 </Routes>
             </MemoryRouter>,
         )
-        expect(screen.getByText('Admin Panel')).toBeInTheDocument()
-        const tabs = screen.getByRole('navigation', { name: 'Admin sections' })
+    }
+
+    // The sections live in the admin sidebar now (AdminSidebar.test.tsx):
+    // the page itself has no tab strip, so the content gets the full width.
+    test('developer gets the page, the glossary and no section tabs', () => {
+        mockAuthStore({
+            isAuthenticated: true,
+            isDeveloper: true,
+            adminRole: 'developer',
+        })
+        renderAt('/admin/servers')
         expect(
-            Array.from(tabs.querySelectorAll('a')).map((a) =>
-                a.getAttribute('href'),
-            ),
-        ).toEqual([
-            '/admin/operations',
-            '/admin/servers',
-            '/admin/flags',
-            '/admin/support',
-        ])
-        expect(screen.getByRole('link', { name: 'Servers' })).toHaveAttribute(
-            'aria-current',
-            'page',
-        )
-        expect(
-            screen.getByRole('link', { name: 'Operations' }),
-        ).not.toHaveAttribute('aria-current')
+            screen.getByRole('heading', { level: 1, name: 'Admin Panel' }),
+        ).toBeInTheDocument()
         expect(screen.getByTestId('servers-page')).toBeInTheDocument()
+        expect(
+            screen.queryByRole('navigation', { name: 'Admin sections' }),
+        ).not.toBeInTheDocument()
+        expect(
+            screen.queryByTestId('admin-readonly-badge'),
+        ).not.toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Glossary' }),
+        ).toBeInTheDocument()
+    })
+
+    test('an old backend with only isDeveloper still gets the developer view', () => {
+        mockAuthStore({ isAuthenticated: true, isDeveloper: true })
+        renderAt('/admin/servers')
+        expect(screen.getByTestId('servers-page')).toBeInTheDocument()
+        expect(
+            screen.queryByTestId('admin-readonly-badge'),
+        ).not.toBeInTheDocument()
+    })
+
+    test('maintainer sees a read-only badge', () => {
+        mockAuthStore({ isAuthenticated: true, adminRole: 'maintainer' })
+        renderAt('/admin/servers')
+        expect(screen.getByTestId('admin-readonly-badge')).toHaveTextContent(
+            'Maintainer (read only)',
+        )
+    })
+
+    test('support sees a read-only badge', () => {
+        mockAuthStore({ isAuthenticated: true, adminRole: 'support' })
+        renderAt('/admin/servers')
+        expect(screen.getByTestId('admin-readonly-badge')).toHaveTextContent(
+            'Support (read only)',
+        )
     })
 })

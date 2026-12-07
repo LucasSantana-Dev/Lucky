@@ -70,6 +70,7 @@ describe('GET /invite', () => {
         expect(mockInfoLog).toHaveBeenCalledWith(
             expect.objectContaining({
                 data: {
+                    clickId: expect.stringMatching(/^[A-Za-z0-9_-]{12}$/),
                     utm_source: undefined,
                     utm_medium: undefined,
                     utm_campaign: undefined,
@@ -94,7 +95,9 @@ describe('GET /invite', () => {
             '/invite?utm_source=discordbotlist&utm_medium=directory&utm_campaign=bot-listing&utm_source=discordbotlist.com&utm_medium=bot_page',
         )
         const location = new URL(res.headers.location)
-        expect(location.searchParams.get('state')).toBe('src.discordbotlist')
+        expect(location.searchParams.get('state')).toMatch(
+            /^src\.discordbotlist\.[A-Za-z0-9_-]{12}$/,
+        )
     })
 
     test('still redirects when infoLog throws', async () => {
@@ -119,7 +122,9 @@ describe('GET /invite', () => {
             '/invite?utm_source=discordbotsgg&utm_medium=directory',
         )
         const location = new URL(res.headers.location)
-        expect(location.searchParams.get('state')).toBe('src.botsgg')
+        expect(location.searchParams.get('state')).toMatch(
+            /^src\.botsgg\.[A-Za-z0-9_-]{12}$/,
+        )
         expect(location.searchParams.get('response_type')).toBe('code')
         expect(location.searchParams.get('redirect_uri')).toContain(
             '/api/auth/callback',
@@ -129,7 +134,25 @@ describe('GET /invite', () => {
     test('stores sources off the allowlist as unknown', async () => {
         const res = await request(buildApp()).get('/invite?utm_source=<script>')
         const location = new URL(res.headers.location)
-        expect(location.searchParams.get('state')).toBe('src.unknown')
+        expect(location.searchParams.get('state')).toMatch(
+            /^src\.unknown\.[A-Za-z0-9_-]{12}$/,
+        )
+    })
+
+    // Roadmap 6/12: 52 clicks and 15 joins could not be tied together.
+    test('carries the click id in the state, the same id as the stored row and the log', async () => {
+        const res = await request(buildApp()).get('/invite?utm_source=topgg')
+        const state = new URL(res.headers.location).searchParams.get('state')
+        const clickId = state?.split('.')[2]
+        const row = mockInviteClickCreate.mock.calls[0][0] as {
+            data: { id: string }
+        }
+        const logged = (
+            mockInfoLog.mock.calls[0] as [{ data: { clickId: string } }]
+        )[0]
+        expect(clickId).toBeTruthy()
+        expect(row.data.id).toBe(clickId)
+        expect(logged.data.clickId).toBe(clickId)
     })
 
     describe('invite_clicks (#2395)', () => {
@@ -141,6 +164,7 @@ describe('GET /invite', () => {
                 .set('Referer', 'https://top.gg/bot/123?ref=abc')
             expect(mockInviteClickCreate).toHaveBeenCalledWith({
                 data: {
+                    id: expect.any(String),
                     utmSource: 'topgg',
                     utmMedium: 'directory',
                     utmCampaign: 'listing',
@@ -154,6 +178,7 @@ describe('GET /invite', () => {
             await request(buildApp()).get('/invite')
             expect(mockInviteClickCreate).toHaveBeenCalledWith({
                 data: {
+                    id: expect.any(String),
                     utmSource: null,
                     utmMedium: null,
                     utmCampaign: null,

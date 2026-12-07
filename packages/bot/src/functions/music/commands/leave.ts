@@ -1,3 +1,4 @@
+import { markSessionEnd } from '../../../services/musicManagement/sessionEndReason'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import { debugLog, errorLog, infoLog } from '@lucky/shared/utils'
 import Command from '../../../models/Command'
@@ -46,6 +47,7 @@ export default new Command({
             })
             if (queue) {
                 musicWatchdogService.markIntentionalStop(queue.guild.id)
+                markSessionEnd(queue.guild.id, 'leave')
                 collaborativePlaylistService.clearGuildState(queue.guild.id)
                 // A leave on purpose: never read this as the queue-end leave.
                 disarmEndLeaveNotice(queue.guild.id)

@@ -37,9 +37,6 @@ const manualChunkGroups: Array<{ name: string; packages: string[] }> = [
       '@radix-ui/react-dialog',
       '@radix-ui/react-select',
       '@radix-ui/react-dropdown-menu',
-      '@radix-ui/react-tabs',
-      '@radix-ui/react-toast',
-      '@radix-ui/react-tooltip',
       '@radix-ui/react-switch',
       '@radix-ui/react-checkbox',
       '@radix-ui/react-scroll-area',
@@ -61,10 +58,9 @@ const manualChunkGroups: Array<{ name: string; packages: string[] }> = [
       'sonner',
     ],
   },
-  {
-    name: 'vendor-forms',
-    packages: ['react-hook-form', '@hookform/resolvers', 'zod'],
-  },
+  // react-hook-form + zod are left out on purpose: only lazy settings pages
+  // use them, and a manual group here made every page (landing included)
+  // preload them through the entry chunk.
 ]
 
 export default defineConfig({
@@ -72,11 +68,15 @@ export default defineConfig({
   plugins: [
     react(),
     ...sentryPlugins,
-    visualizer({
-      open: false,
-      filename: 'dist/bundle-analysis.html',
-      title: 'Lucky Frontend Bundle Analysis',
-    }),
+    ...(process.env.ANALYZE
+      ? [
+          visualizer({
+            open: false,
+            filename: 'dist/bundle-analysis.html',
+            title: 'Lucky Frontend Bundle Analysis',
+          }),
+        ]
+      : []),
   ],
   resolve: {
     alias: {
@@ -103,20 +103,18 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) {
-            return undefined
-          }
-
-          for (const group of manualChunkGroups) {
-            if (group.packages.some((pkg) => id.includes(`/node_modules/${pkg}/`))) {
-              return group.name
-            }
-          }
-
-          return undefined
+        // Named vendor chunks. Earlier groups get a higher priority, so React
+        // lands in vendor-react even though the other groups pull it in as a
+        // dependency (includeDependenciesRecursively is on by default).
+        codeSplitting: {
+          groups: manualChunkGroups.map((group, index) => ({
+            name: group.name,
+            priority: manualChunkGroups.length - index,
+            test: (id: string) =>
+              group.packages.some((pkg) => id.includes(`/node_modules/${pkg}/`)),
+          })),
         },
       },
     },

@@ -32,11 +32,53 @@ import { buildFeedbackReportCustomId } from '../services/feedbackService'
 import { maybeAskAdminForFeedback } from '../services/onboarding/adminFeedbackPrompt'
 import { maybeSendTasteTip } from '../services/onboarding/tasteTip'
 import { scheduleMusicReplyCleanup } from './player/replyCleanup'
+import {
+    isManagementSuiteEnabled,
+    MANAGEMENT_COMMAND_NAMES,
+} from '../config/managementSuite'
+
+const MANAGEMENT_COMMANDS: ReadonlySet<string> = new Set(
+    MANAGEMENT_COMMAND_NAMES,
+)
 
 const CATEGORY_FLAG_MAP: Partial<Record<CommandCategory, FeatureToggleName>> = {
     moderation: 'MODERATION',
     automod: 'AUTOMOD',
-    management: 'AUTO_MESSAGES',
+}
+
+/**
+ * Single commands behind a flag of their own. AUTO_MESSAGES used to gate the
+ * whole management category, so switching it off also took /settings,
+ * /serversetup, /cleanup and the rest down with it.
+ */
+export const COMMAND_FLAG_MAP: Readonly<Record<string, FeatureToggleName>> = {
+    automessage: 'AUTO_MESSAGES',
+    embed: 'EMBED_BUILDER',
+    lastfm: 'LASTFM_INTEGRATION',
+}
+
+/**
+ * Subcommands of a flagged command that stay usable with its flag off, so a
+ * server can still see and clean up what it set up before (as
+ * `/playlist collaborative disable` does).
+ */
+const UNGATED_SUBCOMMANDS: Readonly<Record<string, readonly string[]>> = {
+    automessage: ['list'],
+    embed: ['list', 'delete'],
+    lastfm: ['status'],
+}
+
+const isUngatedSubcommand = (
+    interaction:
+        ChatInputCommandInteraction | MessageContextMenuCommandInteraction,
+): boolean => {
+    if (!interaction.isChatInputCommand?.()) return false
+    const allowed = Object.hasOwn(UNGATED_SUBCOMMANDS, interaction.commandName)
+        ? UNGATED_SUBCOMMANDS[interaction.commandName]
+        : undefined
+    if (!allowed) return false
+    const sub = interaction.options.getSubcommand(false)
+    return sub !== null && allowed.includes(sub)
 }
 
 type ExecuteCommandParams = {
@@ -106,19 +148,41 @@ const enforceBotPermissions = async (
 }
 
 /**
- * Resolve the feature toggle for a command category. Replies with an ephemeral
- * "disabled" notice and returns false when the category is gated off; returns
- * true when enabled or ungated. Shared by slash + context-menu execution.
+ * Resolve the feature toggle for a command (its own flag first, else its
+ * category's). Replies with an ephemeral "disabled" notice and returns false
+ * when it is gated off; returns true when enabled or ungated. Shared by
+ * slash + context-menu execution.
  */
 const isFeatureEnabledOrReply = async (
     category: CommandCategory,
     interaction:
         ChatInputCommandInteraction | MessageContextMenuCommandInteraction,
 ): Promise<boolean> => {
-    const categoryFlag = CATEGORY_FLAG_MAP[category]
-    if (!categoryFlag) return true
+    const name = interaction.commandName
+    // A retired server management command can still arrive until Discord
+    // drops its stale registration: answer that it is off.
+    if (MANAGEMENT_COMMANDS.has(name) && !isManagementSuiteEnabled()) {
+        const t = await translatorForInteraction(interaction)
+        await interactionReply({
+            interaction,
+            content: {
+                content: t('general.errors.featureDisabled'),
+                ephemeral: true,
+            },
+        })
+        return false
+    }
+    if (
+        Object.hasOwn(COMMAND_FLAG_MAP, name) &&
+        isUngatedSubcommand(interaction)
+    )
+        return true
+    const flag = Object.hasOwn(COMMAND_FLAG_MAP, name)
+        ? COMMAND_FLAG_MAP[name]
+        : CATEGORY_FLAG_MAP[category]
+    if (!flag) return true
 
-    const isEnabled = await featureToggleService.isEnabled(categoryFlag, {
+    const isEnabled = await featureToggleService.isEnabled(flag, {
         guildId: interaction.guild?.id ?? undefined,
         userId: interaction.user.id,
     })

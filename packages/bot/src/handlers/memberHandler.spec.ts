@@ -30,6 +30,7 @@ import {
     roleManagementService,
 } from '@lucky/shared/services'
 import { errorLog, debugLog } from '@lucky/shared/utils'
+import { __setManagementSuiteForTests } from '../config/managementSuite'
 
 function createMockClient(): Client & {
     eventHandlers: Map<string, Function[]>
@@ -65,8 +66,22 @@ describe('memberHandler', () => {
     let client: ReturnType<typeof createMockClient>
 
     beforeEach(() => {
+        __setManagementSuiteForTests(true)
         jest.clearAllMocks()
         ;(featureToggleService.isEnabled as jest.Mock).mockResolvedValue(true)
+    })
+
+    it('does nothing on member events while the management suite is off', async () => {
+        __setManagementSuiteForTests(false)
+        client = createMockClient()
+        handleMemberEvents(client as unknown as Client)
+        const member = { guild: { id: 'guild-1' } } as unknown as GuildMember
+
+        await triggerEvent(client, Events.GuildMemberAdd, member)
+        await triggerEvent(client, Events.GuildMemberRemove, member)
+
+        expect(autoMessageService.getWelcomeMessage).not.toHaveBeenCalled()
+        expect(featureToggleService.isEnabled).not.toHaveBeenCalled()
     })
 
     describe('GuildMemberAdd event', () => {

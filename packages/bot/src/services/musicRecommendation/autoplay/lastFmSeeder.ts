@@ -18,6 +18,7 @@ import {
 import type { AutoplayContext, SpotifySearchBudget } from './autoplayContext'
 import {
     claimSpotifySearch,
+    resetAutoplaySpotifyWindowForTests,
     spotifySearchBudgetFor,
 } from './spotifySearchBudget'
 import {
@@ -35,6 +36,11 @@ import {
     SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS,
     TEXT_SEARCH_BLOCKED_EXTRACTORS,
 } from '../../../functions/music/commands/play/handlers/resolveProvider'
+import {
+    deezerSearchText,
+    dressWithDeezer,
+    findDeezerMatch,
+} from '../../../functions/music/commands/play/handlers/deezerCatalogMatch'
 import type { ScoredTrack } from './diversitySelector'
 import type { AutoplayAuditCollector } from './autoplayAudit'
 import { isByArtist, withoutAutoplayEchoes } from './lastFmHits'
@@ -45,6 +51,9 @@ const MAX_SIMILAR_LOOKUPS = 15
 const SEARCH_RESULTS_LIMIT = 8
 const MAX_AUTOPLAY_DURATION_MS = 10 * 60 * 1000
 const AUTOPLAY_BUFFER_SIZE = 8
+// A YouTube hit this far from Deezer's length is another cut of the song
+// (extended, intro, a mix with a skit), not the one Deezer named.
+const DEEZER_DURATION_TOLERANCE_MS = 20_000
 
 const SPOTIFY_SEARCH_WINDOW = 20
 const SPOTIFY_SEARCH_MIN_SAMPLES = 10
@@ -103,6 +112,7 @@ export function recordSpotifySearchResult(
 export function resetSpotifySearchTracking(): void {
     spotifySearchResults = []
     spotifySearchWarnedAt = 0
+    resetAutoplaySpotifyWindowForTests()
 }
 
 export async function collectLastFmCandidates(
@@ -456,6 +466,48 @@ function recordSpotifyOutcome(engine: QueryType, hadResults: boolean): void {
     }
 }
 
+function nearDeezerLength(track: Track, deezerMs: number | null): boolean {
+    if (!deezerMs || !track.durationMS) return true
+    return Math.abs(track.durationMS - deezerMs) <= DEEZER_DURATION_TOLERANCE_MS
+}
+
+/**
+ * Deezer is the catalog of record (Luk, 2026-12-06): a Last.fm song is named
+ * on Deezer, YouTube is searched with Deezer's "Artist Title", and the first
+ * upload that passes `accept` (checked on the upload's own channel, so a
+ * re-upload by an unrelated channel still fails it), has Deezer's length and
+ * is the same song is shown under Deezer's title, artist and cover. Spotify
+ * is not asked, which keeps its development-mode quota for the reserve.
+ * Null when Deezer has no match or YouTube has no such upload; the engine
+ * list then runs as before.
+ */
+async function searchThroughDeezer(
+    queue: GuildQueue,
+    query: string,
+    requestedBy: User | null,
+    accept?: (track: Track) => boolean,
+): Promise<Track | null> {
+    const match = await findDeezerMatch(query)
+    if (!match) return null
+    try {
+        const result = await queue.player.search(
+            deezerSearchText(match),
+            searchOptionsFor(QueryType.YOUTUBE_SEARCH, requestedBy),
+        )
+        const found = result.tracks.find(
+            (t) =>
+                (!t.durationMS || t.durationMS <= MAX_AUTOPLAY_DURATION_MS) &&
+                (!accept || accept(t)) &&
+                nearDeezerLength(t, match.durationMs) &&
+                dressWithDeezer(t, match),
+        )
+        return found ?? null
+    } catch (err) {
+        logAndSwallow(err, 'lastFmSeeder.searchThroughDeezer', { query })
+        return null
+    }
+}
+
 export async function searchLastFmQuery(
     queue: GuildQueue,
     query: string,
@@ -475,6 +527,15 @@ export async function searchLastFmQuery(
     const engines: QueryType[] = isHostedYoutubeEnabled()
         ? [QueryType.SPOTIFY_SEARCH, QueryType.YOUTUBE_SEARCH, QueryType.AUTO]
         : [QueryType.SPOTIFY_SEARCH, QueryType.SOUNDCLOUD_SEARCH]
+    if (isHostedYoutubeEnabled()) {
+        const named = await searchThroughDeezer(
+            queue,
+            query,
+            requestedBy,
+            accept,
+        )
+        if (named) return [named]
+    }
     let hadError = false
     for (const engine of engines) {
         if (!mayUseEngine(engine, spotifyBudget)) continue

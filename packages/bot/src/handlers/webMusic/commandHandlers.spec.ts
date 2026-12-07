@@ -5,6 +5,8 @@ import {
     handlePrevious,
     handlePlay,
     handleRepeat,
+    handleVolume,
+    handleSeek,
 } from './commandHandlers'
 import { repeatModeToEnum } from './mappers'
 import { QueueRepeatMode } from 'discord-player'
@@ -90,6 +92,111 @@ jest.mock('../../services/musicManagement/leaveNotice', () => ({
         disarmEndLeaveNoticeMock(...args),
 }))
 
+const markIntentionalStopMock = jest.fn()
+jest.mock('../../services/musicManagement/watchdog', () => ({
+    musicWatchdogService: {
+        markIntentionalStop: (...args: unknown[]) =>
+            markIntentionalStopMock(...args),
+    },
+}))
+
+const deleteSnapshotMock = jest.fn(async (_guildId: string) => undefined)
+jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
+    musicSessionSnapshotService: {
+        deleteSnapshot: (guildId: string) => deleteSnapshotMock(guildId),
+    },
+}))
+
+jest.mock('../../services/musicRecommendation/autoplay/replenisher', () => ({
+    clearSessionMoodCache: jest.fn(),
+}))
+
+const setChosenVolumeMock = jest.fn()
+jest.mock('../player/transitionFade', () => ({
+    setChosenVolume: (...args: unknown[]) => setChosenVolumeMock(...args),
+}))
+
+describe('handleVolume', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        buildQueueStateMock.mockResolvedValue({ guildId: 'guild-1' })
+    })
+
+    it('sets the volume through the fade, so its next tick keeps it', async () => {
+        const queue = { node: { setVolume: jest.fn() } }
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        const result = await handleVolume(
+            {} as any,
+            { id: 'cmd-v', guildId: 'guild-1', data: { volume: 30 } } as any,
+        )
+
+        expect(setChosenVolumeMock).toHaveBeenCalledWith(queue, 30)
+        expect(result.success).toBe(true)
+    })
+
+    it('returns failure when no queue', async () => {
+        resolveGuildQueueMock.mockReturnValue({ queue: null })
+
+        const result = await handleVolume(
+            {} as any,
+            { id: 'cmd-v2', guildId: 'guild-1', data: { volume: 30 } } as any,
+        )
+
+        expect(setChosenVolumeMock).not.toHaveBeenCalled()
+        expect(result.success).toBe(false)
+    })
+
+    it('refuses a command without a volume instead of setting undefined', async () => {
+        resolveGuildQueueMock.mockReturnValue({ queue: { node: {} } })
+
+        const result = await handleVolume(
+            {} as any,
+            { id: 'cmd-v3', guildId: 'guild-1' } as any,
+        )
+
+        expect(setChosenVolumeMock).not.toHaveBeenCalled()
+        expect(result.error).toBe('Invalid volume')
+    })
+})
+
+describe('handleSeek', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        buildQueueStateMock.mockResolvedValue({ guildId: 'guild-1' })
+    })
+
+    it('seeks to the position in ms', async () => {
+        const seek = jest.fn()
+        resolveGuildQueueMock.mockReturnValue({ queue: { node: { seek } } })
+
+        const result = await handleSeek(
+            {} as any,
+            {
+                id: 'cmd-s',
+                guildId: 'guild-1',
+                data: { position: 4200 },
+            } as any,
+        )
+
+        expect(seek).toHaveBeenCalledWith(4200)
+        expect(result.success).toBe(true)
+    })
+
+    it('refuses a command without a position', async () => {
+        const seek = jest.fn()
+        resolveGuildQueueMock.mockReturnValue({ queue: { node: { seek } } })
+
+        const result = await handleSeek(
+            {} as any,
+            { id: 'cmd-s2', guildId: 'guild-1' } as any,
+        )
+
+        expect(seek).not.toHaveBeenCalled()
+        expect(result.error).toBe('Invalid position')
+    })
+})
+
 describe('handleStop', () => {
     beforeEach(() => {
         jest.clearAllMocks()
@@ -132,6 +239,29 @@ describe('handleStop', () => {
 
         expect(disarmEndLeaveNoticeMock).toHaveBeenCalledWith('guild-1')
         expect(callOrder).toEqual(['disarm', 'delete'])
+    })
+
+    it('marks the stop intentional and drops the snapshot before deleting the queue, so the watchdog does not play again', async () => {
+        const callOrder: string[] = []
+        markIntentionalStopMock.mockImplementation(() =>
+            callOrder.push('intentional'),
+        )
+        deleteSnapshotMock.mockImplementation(async () => {
+            callOrder.push('deleteSnapshot')
+        })
+        const del = jest.fn(() => callOrder.push('delete'))
+        resolveGuildQueueMock.mockReturnValue({
+            queue: { node: { stop: jest.fn() }, clear: jest.fn(), delete: del },
+        })
+
+        await handleStop(
+            {} as any,
+            { id: 'cmd-1', guildId: 'guild-1', data: {} } as any,
+        )
+
+        expect(markIntentionalStopMock).toHaveBeenCalledWith('guild-1')
+        expect(deleteSnapshotMock).toHaveBeenCalledWith('guild-1')
+        expect(callOrder).toEqual(['intentional', 'deleteSnapshot', 'delete'])
     })
 
     it('suppresses autoplay replenish for 30 seconds', async () => {

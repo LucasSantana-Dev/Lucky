@@ -6,7 +6,7 @@ import { supportLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { AppError } from '../errors/AppError'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
-import { requireAdmin } from '../middleware/requireAdmin'
+import { requireAdminViewer } from '../middleware/requireAdmin'
 import { SupportReportService } from '@lucky/shared/services'
 import { validateSupportImage } from '@lucky/shared/utils/support'
 import { getSupportUrl } from '@lucky/shared/config/config'
@@ -296,7 +296,7 @@ export function setupSupportRoutes(app: Express): void {
     app.get(
         '/api/admin/support',
         requireAuth,
-        requireAdmin,
+        requireAdminViewer,
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const parseResult = listSupportSchema.safeParse(req.query)
             if (!parseResult.success) {
@@ -321,7 +321,7 @@ export function setupSupportRoutes(app: Express): void {
     app.get(
         '/api/admin/support/:id',
         requireAuth,
-        requireAdmin,
+        requireAdminViewer,
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const parseResult = idParamSchema.safeParse(req.params)
             if (!parseResult.success) {
@@ -348,7 +348,7 @@ export function setupSupportRoutes(app: Express): void {
     app.get(
         '/api/admin/support/:id/image',
         requireAuth,
-        requireAdmin,
+        requireAdminViewer,
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const parseResult = idParamSchema.safeParse(req.params)
             if (!parseResult.success) {

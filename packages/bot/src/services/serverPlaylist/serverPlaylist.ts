@@ -18,6 +18,8 @@ export type ServerPlaylistTrack = {
     requests: number
     likes: number
     score: number
+    /** Latest artwork the guild played for it; the card's mosaic uses it. */
+    thumbnail?: string | null
 }
 
 /**
@@ -81,7 +83,7 @@ export async function getServerPlaylist(
     }
     for (const row of played) entryFor(row.title, row.author)
 
-    return [...byKey.values()]
+    const ranked = [...byKey.values()]
         .map((track) => ({
             ...track,
             score: track.requests + LIKE_WEIGHT * track.likes,
@@ -89,4 +91,43 @@ export async function getServerPlaylist(
         .filter((track) => track.score >= MIN_TRACK_SCORE)
         .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
         .slice(0, size)
+    return withThumbnails(guildId, since, ranked)
+}
+
+/**
+ * The latest artwork of each ranked song, one indexed read per song. A failed
+ * read leaves the songs without art: the card falls back to plain tiles.
+ */
+async function withThumbnails(
+    guildId: string,
+    since: Date,
+    tracks: ServerPlaylistTrack[],
+): Promise<ServerPlaylistTrack[]> {
+    if (tracks.length === 0) return tracks
+    try {
+        // One latest row per song: a song replayed all month cannot use up
+        // the rows of the others.
+        const db = getPrismaClient()
+        const rows = await Promise.all(
+            tracks.map((track) =>
+                db.trackHistory.findFirst({
+                    where: {
+                        guildId,
+                        playedAt: { gte: since },
+                        thumbnail: { not: null },
+                        title: track.title,
+                        author: track.author,
+                    },
+                    select: { thumbnail: true },
+                    orderBy: { playedAt: 'desc' },
+                }),
+            ),
+        )
+        return tracks.map((track, i) => ({
+            ...track,
+            thumbnail: rows[i]?.thumbnail ?? null,
+        }))
+    } catch {
+        return tracks
+    }
 }

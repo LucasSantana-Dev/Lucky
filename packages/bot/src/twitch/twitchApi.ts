@@ -1,5 +1,8 @@
 import { getTwitchUserAccessToken } from './token'
-import { throwIfRetryable, withRetry } from '../utils/httpRetryStrategy'
+import {
+    throwIfRetryable,
+    withRetry,
+} from '@lucky/shared/utils/httpRetryStrategy'
 
 const HELIX_USERS_URL = 'https://api.twitch.tv/helix/users'
 

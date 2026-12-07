@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
-import { setupMockApiResponses } from './helpers/api-helpers'
+import {
+    mockManagementSuiteOn,
+    setupMockApiResponses,
+} from './helpers/api-helpers'
 
 const GUILD_ID = '111111111111111111'
 const GUILD_STORAGE = JSON.stringify({
@@ -82,6 +85,7 @@ test.describe('Twitch Notifications Page', () => {
             })
         })
         await setupMockApiResponses(page)
+        await mockManagementSuiteOn(page)
         await page.route('**/api/guilds/*/me**', async (route) => {
             await route.fulfill({
                 status: 200,

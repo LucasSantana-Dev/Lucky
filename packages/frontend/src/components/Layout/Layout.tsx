@@ -8,10 +8,12 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Sidebar from './Sidebar'
+import { isAdminPath } from './navConfig'
 import VoteBadge from './VoteBadge'
 import HeaderSearch from './HeaderSearch'
 import MiniPlayer from './MiniPlayer'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/authStore'
 import { useGuildStore } from '@/stores/guildStore'
 import { getUserAvatarUrl } from '@/lib/discord'
@@ -165,6 +167,9 @@ function Layout({ children }: LayoutProps) {
     const location = useLocation()
     const routeCopy = useRouteCopy(location.pathname)
     const mainRef = useRef<HTMLElement>(null)
+    // The admin area uses the full width, and from lg up <main> is the one
+    // that scrolls, so the admin toolbar can stick to its top.
+    const adminArea = isAdminPath(location.pathname)
 
     // The tab follows the current route. A layout effect runs before the
     // pages' own effects, so a page that sets a more specific title
@@ -195,13 +200,25 @@ function Layout({ children }: LayoutProps) {
                 {t('ui.nav.skipToContent')}
             </a>
             <Sidebar />
-            <div className='flex min-w-0 flex-1 flex-col'>
+            <div
+                className={cn(
+                    'flex min-w-0 flex-1 flex-col',
+                    adminArea && 'lg:h-screen',
+                )}
+            >
                 <header className='lucky-shell-header sticky top-0 z-30 border-b border-lucky-border bg-lucky-bg-primary relative'>
                     {/* Compact context bar, not a page heading: it is a <p>,
                         and every routed page owns its own single H1. */}
                     {/* pl-16 (64px) clears the fixed mobile menu button in
                         Sidebar.tsx (left-3 + 44px = 56px right edge) below lg. */}
-                    <div className='mx-auto flex w-full max-w-[1400px] items-center justify-between gap-2 pl-16 sm:gap-4 pr-4 py-3.5 md:pr-6 md:py-4 lg:pl-6'>
+                    <div
+                        className={cn(
+                            'mx-auto flex w-full items-center justify-between gap-2 pl-16 sm:gap-4 pr-4 md:pr-6 lg:pl-6',
+                            adminArea
+                                ? 'py-2.5 md:py-3'
+                                : 'max-w-[1400px] py-3.5 md:py-4',
+                        )}
+                    >
                         <div className='min-w-0 md:w-56 md:shrink-0'>
                             <p className='type-body font-semibold text-lucky-text-primary leading-tight truncate'>
                                 {routeCopy.title}
@@ -224,10 +241,20 @@ function Layout({ children }: LayoutProps) {
                 <main
                     ref={mainRef}
                     id='lucky-main-content'
-                    className='flex-1 min-w-0 overflow-y-auto'
+                    className={cn(
+                        'scrollbar-thin flex-1 min-w-0 overflow-y-auto',
+                        adminArea && 'lg:min-h-0',
+                    )}
                     tabIndex={-1}
                 >
-                    <div className='mx-auto w-full max-w-[1400px] px-4 py-6 md:px-6 lg:px-8 lg:py-7'>
+                    <div
+                        className={cn(
+                            'mx-auto w-full',
+                            adminArea
+                                ? 'px-4 pb-6 pt-4 md:px-6'
+                                : 'max-w-[1400px] px-4 py-6 md:px-6 lg:px-8 lg:py-7',
+                        )}
+                    >
                         {children}
                     </div>
                 </main>

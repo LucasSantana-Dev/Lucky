@@ -3,6 +3,12 @@ import { ChannelType } from 'discord.js'
 import { setReplenishSuppressed } from './replenishSuppressionStore'
 import { MusicWatchdogService } from './watchdog'
 import { runBridgeStreamOnce } from '../../handlers/player/bridgeStreamsInFlight'
+import {
+    markGuildHandedOut,
+    markGuildReceived,
+    resetGuildHandoverStateForTests,
+} from '../handover/guildHandoverState'
+import { setStandby } from '../handover/handoverState'
 
 // The real module reads guild settings from Postgres.
 jest.mock('./queueLeaveOptions', () => {
@@ -1443,5 +1449,166 @@ describe('MusicWatchdogService — startPeriodicScan', () => {
         const recovered = await service.scanOrphanedSessions(getQueue)
 
         expect(recovered).toContain('guild-orphan')
+    })
+
+    it('can arm a guild again once its watchdog timer has fired', async () => {
+        listGuildIdsMock.mockResolvedValue(['guild-stalled'])
+        const queue = {
+            guild: { id: 'guild-stalled' },
+            currentTrack: { title: 'Song' },
+            connection: { state: { status: 'ready' } },
+            node: {
+                isPlaying: () => true,
+                isPaused: () => false,
+                play: jest.fn().mockResolvedValue(undefined),
+            },
+            tracks: { size: 0 },
+        }
+        const service = new MusicWatchdogService({ timeoutMs: 1_000 })
+        service.arm(queue as unknown as GuildQueue)
+        // Playing when the timer fires: nothing to do, no re-arm.
+        await jest.advanceTimersByTimeAsync(1_000)
+
+        queue.node.isPlaying = () => false
+        const recovered = await service.scanOrphanedSessions(
+            () => queue as unknown as GuildQueue,
+        )
+
+        expect(recovered).toEqual(['guild-stalled'])
+        service.clear('guild-stalled')
+    })
+
+    it('stops arming queues once the scan is stopped', async () => {
+        listGuildIdsMock.mockResolvedValue(['guild-late'])
+        const queue = {
+            guild: { id: 'guild-late' },
+            currentTrack: { title: 'Song' },
+            connection: { state: { status: 'ready' } },
+            node: { isPlaying: () => false, isPaused: () => false },
+            tracks: { size: 0 },
+        }
+        const service = new MusicWatchdogService()
+        service.stopPeriodicScan()
+
+        const recovered = await service.scanOrphanedSessions(
+            () => queue as unknown as GuildQueue,
+        )
+
+        expect(recovered).toEqual([])
+    })
+
+    it('leaves a queue that ran dry, a paused one and a deleted one alone', async () => {
+        listGuildIdsMock.mockResolvedValue(['dry', 'paused', 'gone'])
+        const base = {
+            currentTrack: null,
+            connection: { state: { status: 'ready' } },
+            node: {
+                isPlaying: () => false,
+                isPaused: () => false,
+                play: jest.fn(),
+            },
+            tracks: { size: 0 },
+        }
+        const queues: Record<string, unknown> = {
+            dry: { ...base, guild: { id: 'dry' } },
+            paused: {
+                ...base,
+                guild: { id: 'paused' },
+                tracks: { size: 2 },
+                node: { ...base.node, isPaused: () => true },
+            },
+            gone: {
+                ...base,
+                guild: { id: 'gone' },
+                tracks: { size: 2 },
+                deleted: true,
+            },
+        }
+
+        const service = new MusicWatchdogService({ scanIntervalMs: 60_000 })
+        const recovered = await service.scanOrphanedSessions(
+            (guildId) => queues[guildId] as GuildQueue,
+        )
+
+        expect(recovered).toEqual([])
+    })
+})
+
+describe('MusicWatchdogService: guild handed to the deploy standby', () => {
+    afterEach(() => resetGuildHandoverStateForTests())
+
+    it('checkAndRecover leaves it alone', async () => {
+        const rejoin = jest.fn()
+        const queue = {
+            guild: { id: 'g-moved' },
+            node: { isPlaying: () => false, isPaused: () => false },
+            connection: { state: { status: 'disconnected' }, rejoin },
+        } as unknown as GuildQueue
+        markGuildHandedOut('g-moved')
+        const service = new MusicWatchdogService()
+
+        await expect(service.checkAndRecover(queue)).resolves.toBe('none')
+
+        expect(rejoin).not.toHaveBeenCalled()
+        expect(service.getGuildState('g-moved')).toMatchObject({
+            lastRecoveryDetail: 'handed_over',
+        })
+    })
+
+    it('the orphan monitor does not rejoin it from its snapshot', async () => {
+        listGuildIdsMock.mockResolvedValue(['g-moved'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now(),
+            voiceChannelId: 'vc-1',
+        })
+        markGuildHandedOut('g-moved')
+        const player = {
+            nodes: { get: jest.fn().mockReturnValue(null) },
+        } as unknown as Player
+
+        await new MusicWatchdogService().scanOrphanSessions(player)
+
+        expect(getSnapshotMock).not.toHaveBeenCalled()
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
+    it('the periodic scan does not arm it', async () => {
+        listGuildIdsMock.mockResolvedValue(['g-moved'])
+        markGuildHandedOut('g-moved')
+        const queue = {
+            guild: { id: 'g-moved' },
+            deleted: false,
+            currentTrack: { title: 't' },
+            tracks: { size: 0 },
+            node: { isPlaying: () => false, isPaused: () => false },
+        } as unknown as GuildQueue
+
+        const recovered = await new MusicWatchdogService().scanOrphanedSessions(
+            () => queue,
+        )
+
+        expect(recovered).toEqual([])
+    })
+})
+
+describe('MusicWatchdogService: on a standby', () => {
+    afterEach(() => {
+        setStandby(false)
+        resetGuildHandoverStateForTests()
+    })
+
+    it('the orphan monitor only restores guilds it received', async () => {
+        listGuildIdsMock.mockResolvedValue(['g-old', 'g-moved'])
+        getSnapshotMock.mockResolvedValue(null)
+        setStandby(true)
+        markGuildReceived('g-moved')
+        const player = {
+            nodes: { get: jest.fn().mockReturnValue(null) },
+        } as unknown as Player
+
+        await new MusicWatchdogService().scanOrphanSessions(player)
+
+        expect(getSnapshotMock).toHaveBeenCalledTimes(1)
+        expect(getSnapshotMock).toHaveBeenCalledWith('g-moved')
     })
 })

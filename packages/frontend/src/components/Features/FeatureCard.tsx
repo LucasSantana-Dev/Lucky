@@ -1,4 +1,6 @@
 import { memo, useState, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
+import { RefreshCw } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
@@ -9,8 +11,9 @@ interface FeatureCardProps {
     feature: Feature
     enabled: boolean
     onToggle: (enabled: boolean) => void
-    isGlobal?: boolean
     readOnly?: boolean
+    /** The panel saved a value for this flag (it no longer follows the default). */
+    changedInPanel?: boolean
 }
 
 const formatFeatureName = (name: string): string => {
@@ -24,10 +27,21 @@ function FeatureCard({
     feature,
     enabled,
     onToggle,
-    isGlobal = false,
     readOnly = false,
+    changedInPanel = false,
 }: FeatureCardProps) {
+    const { t } = useTranslation()
     const [isUpdating, setIsUpdating] = useState(false)
+    const featureName = t(`ui.features.flags.${feature.name}.name`, {
+        defaultValue: formatFeatureName(feature.name),
+    })
+    const description = t(`ui.features.flags.${feature.name}.description`, {
+        defaultValue: feature.description,
+    })
+    const showDefault =
+        changedInPanel &&
+        feature.defaultEnabled !== undefined &&
+        feature.defaultEnabled !== enabled
 
     const handleToggle = useCallback(
         async (checked: boolean) => {
@@ -38,54 +52,66 @@ function FeatureCard({
             try {
                 await onToggle(checked)
                 toast.success(
-                    `${formatFeatureName(feature.name)} ${checked ? 'enabled' : 'disabled'}`,
+                    t(
+                        checked
+                            ? 'ui.features.toastOn'
+                            : 'ui.features.toastOff',
+                        { name: featureName },
+                    ),
                 )
             } catch {
-                toast.error(
-                    `Failed to update ${formatFeatureName(feature.name)}`,
-                )
+                toast.error(t('ui.features.toastFailed', { name: featureName }))
             } finally {
                 setIsUpdating(false)
             }
         },
-        [feature.name, onToggle, readOnly],
+        [featureName, onToggle, readOnly, t],
     )
 
-    const featureName = formatFeatureName(feature.name)
-
     return (
-        <article className='bg-lucky-bg-secondary rounded-xl p-5 border border-lucky-border'>
+        <article
+            className='bg-lucky-bg-secondary rounded-xl p-4 border border-lucky-border'
+            data-testid={`flag-${feature.name}`}
+        >
             <div className='flex items-start justify-between gap-4'>
-                <div className='min-w-0 flex-1'>
-                    <div className='flex flex-wrap items-center gap-2 mb-1'>
-                        <h3 className='font-semibold text-white'>
-                            {featureName}
-                        </h3>
-                        <Badge
-                            className={cn(
-                                'text-xs',
-                                isGlobal && !readOnly
-                                    ? 'bg-lucky-purple/20 text-lucky-brand-text'
-                                    : isGlobal
-                                      ? 'bg-lucky-bg-tertiary text-lucky-text-secondary'
-                                      : 'bg-lucky-blue/20 text-lucky-brand-text',
-                            )}
-                            aria-label={
-                                isGlobal
-                                    ? 'Global feature'
-                                    : 'Per-server feature'
-                            }
-                        >
-                            {readOnly
-                                ? 'Managed'
-                                : isGlobal
-                                  ? 'Global'
-                                  : 'Per-Server'}
-                        </Badge>
-                    </div>
+                <div className='min-w-0 flex-1 space-y-1'>
+                    <h4 className='font-semibold text-lucky-text-primary'>
+                        {featureName}
+                    </h4>
                     <p className='text-sm text-lucky-text-secondary'>
-                        {feature.description}
+                        {description}
                     </p>
+                    {(changedInPanel || feature.appliesOn === 'restart') && (
+                        <div className='flex flex-wrap gap-2 pt-1'>
+                            {changedInPanel && (
+                                <Badge className='bg-lucky-purple/20 text-lucky-brand-text text-xs'>
+                                    {showDefault
+                                        ? t('ui.features.changedFromDefault', {
+                                              state: t(
+                                                  feature.defaultEnabled
+                                                      ? 'ui.features.on'
+                                                      : 'ui.features.off',
+                                              ),
+                                          })
+                                        : t('ui.features.changedInPanel')}
+                                </Badge>
+                            )}
+                            {feature.appliesOn === 'restart' && (
+                                <Badge
+                                    className='bg-lucky-bg-tertiary text-lucky-text-secondary text-xs gap-1'
+                                    title={t(
+                                        'ui.features.appliesOnRestartHint',
+                                    )}
+                                >
+                                    <RefreshCw
+                                        className='h-3 w-3'
+                                        aria-hidden='true'
+                                    />
+                                    {t('ui.features.appliesOnRestart')}
+                                </Badge>
+                            )}
+                        </div>
+                    )}
                 </div>
                 <div className='flex items-center gap-3'>
                     <span
@@ -97,13 +123,15 @@ function FeatureCard({
                         )}
                         aria-live='polite'
                     >
-                        {enabled ? 'Enabled' : 'Disabled'}
+                        {enabled ? t('ui.features.on') : t('ui.features.off')}
                     </span>
                     <Switch
                         checked={enabled}
                         onCheckedChange={handleToggle}
                         disabled={isUpdating || readOnly}
-                        aria-label={`Toggle ${featureName}`}
+                        aria-label={t('ui.features.toggleAria', {
+                            name: featureName,
+                        })}
                     />
                 </div>
             </div>

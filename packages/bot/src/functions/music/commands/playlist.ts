@@ -11,7 +11,9 @@ import {
     requireGuild,
     requireMusicManager,
 } from '../../../utils/command/commandValidations'
+import { featureToggleService } from '@lucky/shared/services'
 import { collaborativePlaylistService } from '../../../services/musicRecommendation/collaborativePlaylist'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -96,6 +98,23 @@ export default new Command({
         }
 
         if (action === 'enable') {
+            // Only turning it on is gated: with the flag off a server that
+            // already had it on can still check, reset and disable it.
+            const allowed = await featureToggleService.isEnabled(
+                'COLLABORATIVE_PLAYLIST',
+                { guildId, userId: interaction.user.id },
+            )
+            if (!allowed) {
+                const t = await translatorForInteraction(interaction)
+                await interactionReply({
+                    interaction,
+                    content: {
+                        content: t('general.errors.featureDisabled'),
+                        ephemeral: true,
+                    },
+                })
+                return
+            }
             const state = collaborativePlaylistService.setMode(
                 guildId,
                 true,

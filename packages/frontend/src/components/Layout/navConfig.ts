@@ -44,6 +44,11 @@ export interface NavSection {
 
 export const ADMIN_PATHS = ['/admin', '/admin/support']
 
+/** /admin and every page below it: the admin area with its own sidebar. */
+export function isAdminPath(pathname: string): boolean {
+    return pathname === '/admin' || pathname.startsWith('/admin/')
+}
+
 export const navSections: NavSection[] = [
     {
         titleKey: 'sidebar.sections.listen',
@@ -131,48 +136,56 @@ export const navSections: NavSection[] = [
                 labelKey: 'sidebar.nav.modCases',
                 icon: Shield,
                 module: 'moderation',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/automod',
                 labelKey: 'sidebar.nav.autoModeration',
                 icon: ShieldAlert,
                 module: 'moderation',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/logs',
                 labelKey: 'sidebar.nav.serverLogs',
                 icon: ScrollText,
                 module: 'moderation',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/batch-jobs',
                 labelKey: 'sidebar.nav.batchJobs',
                 icon: ListChecks,
                 module: 'moderation',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/automessages',
                 labelKey: 'sidebar.nav.autoMessages',
                 icon: MessageSquare,
                 module: 'automation',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/embed-builder',
                 labelKey: 'sidebar.nav.embedBuilder',
                 icon: Layers,
                 module: 'automation',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/reaction-roles',
                 labelKey: 'sidebar.nav.reactionRoles',
                 icon: Link2,
                 module: 'automation',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/role-groups',
                 labelKey: 'sidebar.nav.roleGroups',
                 icon: Boxes,
                 module: 'automation',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/guild-automation',
@@ -180,24 +193,28 @@ export const navSections: NavSection[] = [
                 icon: GitBranch,
                 module: 'settings',
                 requiredMode: 'manage',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/roles',
                 labelKey: 'sidebar.nav.roles',
                 icon: Users,
                 module: 'settings',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/levels',
                 labelKey: 'sidebar.nav.levelSystem',
                 icon: Trophy,
                 module: 'settings',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/twitch',
                 labelKey: 'sidebar.nav.twitch',
                 icon: brandIconComponent('twitch'),
                 module: 'integrations',
+                featureFlag: 'MANAGEMENT_SUITE',
             },
             {
                 path: '/features',

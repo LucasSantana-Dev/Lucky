@@ -4,14 +4,20 @@ import {
     captureException,
     debugLog,
     errorLog,
+    findDeezerArtist,
+    findDeezerArtistPicture,
+    getDeezerRelatedArtists,
+    searchDeezerArtists,
+    type DeezerCatalogArtist,
     getPrismaClient,
     searchSpotifyArtists,
     getSpotifyRelatedArtists,
     getSimilarArtistsByName,
+    isSpotifyBlocked,
     pickArtistMatch,
     warnLog,
 } from '@lucky/shared/utils'
-import { withTimeout } from '@lucky/shared/utils/async'
+import { mapWithConcurrency, withTimeout } from '@lucky/shared/utils/async'
 import { TtlCache } from '@lucky/shared/utils/cache'
 import {
     artistKeyVariants,
@@ -73,6 +79,30 @@ const RESOLVE_CONCURRENCY = 6
 // The history ranking is two GROUP BY over 180 days; recomputed at most
 // this often per person and server.
 const HISTORY_CACHE_MS = 10 * 60 * 1000
+// Artist search and "similar to" sizes for the taste page.
+const SEARCH_LIMIT = 20
+const RELATED_LIMIT = 25
+// Ids of artists that came from Deezer, so they never pass for a Spotify id.
+const DEEZER_ID_PREFIX = 'deezer:'
+
+/** The column holds Spotify ids only: a Deezer id is stored as null. */
+function spotifyIdOf(id: string): string | null {
+    return id.startsWith(DEEZER_ID_PREFIX) ? null : id
+}
+
+function fromDeezerArtist(artist: DeezerCatalogArtist): SpotifyArtist {
+    return {
+        id: `${DEEZER_ID_PREFIX}${artist.id}`,
+        name: artist.name,
+        imageUrl: artist.imageUrl,
+        // Spotify's 0 to 100 scale, from fans: 10 M fans or more is 100.
+        popularity: Math.min(
+            100,
+            Math.round((Math.log10(Math.max(artist.fans, 1)) / 7) * 100),
+        ),
+        genres: [],
+    }
+}
 
 /**
  * Collects suggestions in tier order. One entry per artist: a second sighting
@@ -119,25 +149,6 @@ class SuggestionCollector {
     list(): ArtistSuggestion[] {
         return Array.from(this.byId.values())
     }
-}
-
-async function mapWithConcurrency<T, R>(
-    items: readonly T[],
-    limit: number,
-    fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-    const out = new Array<R>(items.length)
-    let next = 0
-    const worker = async () => {
-        while (next < items.length) {
-            const i = next++
-            out[i] = await fn(items[i] as T)
-        }
-    }
-    await Promise.all(
-        Array.from({ length: Math.min(limit, items.length) }, worker),
-    )
-    return out
 }
 
 /**
@@ -188,6 +199,11 @@ export class ArtistSuggestionService {
         maxEntries: 2000,
     })
     private readonly similarInFlight = new Set<string>()
+    // Name (artistKey) to Deezer's picture, or null when Deezer has none, so
+    // a ranking reloaded during the day costs no Deezer call.
+    private readonly deezerPictureCache = new TtlCache<{
+        imageUrl: string | null
+    }>({ ttlMs: 24 * 60 * 60 * 1000, maxEntries: 5000 })
     // Name lookups already running, shared by every caller.
     private readonly resolveInFlight = new Map<
         string,
@@ -920,34 +936,95 @@ export class ArtistSuggestionService {
     }
 
     /**
-     * Spotify photos for the names in a ranking (history authors such as
-     * "Taylor Swift - Topic" are cleaned first). Always answers: a name with
-     * no match, no Spotify setup or a slow lookup gets imageUrl null, and the
-     * page shows initials instead. Reuses the 24h name cache, so a ranking
-     * reloaded during the day costs no Spotify search.
+     * Photos for the names in a ranking (history authors such as "Taylor
+     * Swift - Topic" are cleaned first). Deezer is the catalog of record
+     * (Luk, 2026-12-06): it answers first, with no per-account quota, and
+     * Spotify only fills what Deezer has no picture for. Always answers: a
+     * name with no match or a slow lookup gets imageUrl null, and the page
+     * shows initials instead. Both answers are cached for a day.
      */
     async handleGetArtistPhotos(
         names: readonly string[],
     ): Promise<ArtistPhoto[]> {
         const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))]
-        const empty = unique.map((name) => ({ name, imageUrl: null }))
-        if (unique.length === 0 || !isSpotifyAuthConfigured()) return empty
+        if (unique.length === 0) return []
         const lookups = unique.map(
             (name) => primaryArtistFromAuthor(name) || name,
         )
+        const photos: ArtistPhoto[] = unique.map((name) => ({
+            name,
+            imageUrl: null,
+        }))
+        await this.fillPhotosFromDeezer(photos, lookups)
+        await this.fillPhotosFromSpotify(photos, lookups)
+        return photos
+    }
+
+    /** Spotify's photo for every name Deezer left empty. */
+    private async fillPhotosFromSpotify(
+        photos: ArtistPhoto[],
+        lookups: readonly string[],
+    ): Promise<void> {
+        // While Spotify is 429-blocked every search would be refused anyway.
+        if (!isSpotifyAuthConfigured() || isSpotifyBlocked()) return
+        const missing = photos.flatMap((photo, i) =>
+            photo.imageUrl ? [] : [{ photo, lookup: lookups[i] as string }],
+        )
+        if (missing.length === 0) return
         try {
             const found = await withTimeout(
-                this.resolveArtists(lookups),
+                this.resolveArtists(missing.map((m) => m.lookup)),
                 this.tierTimeoutMs,
                 'ranking:photos',
             )
-            return unique.map((name, i) => ({
-                name,
-                imageUrl: found[i]?.imageUrl ?? null,
-            }))
+            missing.forEach(({ photo }, i) => {
+                photo.imageUrl = found[i]?.imageUrl ?? null
+            })
         } catch (error) {
             warnLog({ message: 'Ranking artist photos timed out', error })
-            return empty
+        }
+    }
+
+    /**
+     * Deezer's picture for every photo still empty, exact names only, within
+     * the tier deadline; whatever is still missing stays null.
+     */
+    private async fillPhotosFromDeezer(
+        photos: ArtistPhoto[],
+        lookups: readonly string[],
+    ): Promise<void> {
+        const missing = photos.flatMap((photo, i) =>
+            photo.imageUrl ? [] : [{ photo, lookup: lookups[i] as string }],
+        )
+        if (missing.length === 0) return
+        const deadline = new AbortController()
+        const timer = setTimeout(() => deadline.abort(), this.tierTimeoutMs)
+        timer.unref?.()
+        try {
+            await mapWithConcurrency(
+                missing,
+                RESOLVE_CONCURRENCY,
+                async ({ photo, lookup }) => {
+                    const key = normalizeArtistKey(lookup)
+                    if (!key) return
+                    const cached = this.deezerPictureCache.get(key)
+                    if (cached) {
+                        photo.imageUrl = cached.imageUrl
+                        return
+                    }
+                    if (deadline.signal.aborted) return
+                    const imageUrl = await findDeezerArtistPicture(
+                        lookup,
+                        deadline.signal,
+                    )
+                    // A cut-off lookup is not an answer: asked again next time.
+                    if (deadline.signal.aborted && !imageUrl) return
+                    this.deezerPictureCache.set(key, { imageUrl })
+                    photo.imageUrl = imageUrl
+                },
+            )
+        } finally {
+            clearTimeout(timer)
         }
     }
 
@@ -956,6 +1033,12 @@ export class ArtistSuggestionService {
         if (!q) {
             throw AppError.badRequest('Missing query parameter q')
         }
+        // Deezer first (Luk, 6/12: Deezer is the main catalog): no quota,
+        // ~300 ms. Spotify only when Deezer has nothing.
+        const fromDeezer = (await searchDeezerArtists(q, SEARCH_LIMIT)).map(
+            fromDeezerArtist,
+        )
+        if (fromDeezer.length > 0) return fromDeezer
         if (!isSpotifyAuthConfigured()) {
             throw AppError.serviceUnavailable('Spotify not configured')
         }
@@ -963,9 +1046,15 @@ export class ArtistSuggestionService {
         if (!token) {
             throw AppError.serviceUnavailable('Failed to get Spotify token')
         }
-        return searchSpotifyArtists(token, q, 12)
+        return searchSpotifyArtists(token, q, SEARCH_LIMIT)
     }
 
+    /**
+     * Artists like this one. Deezer's "fans also like" first (one search and
+     * one call, no quota); the old path (Last.fm similar names, each looked
+     * up on Spotify, or Spotify's related) only when Deezer has nothing.
+     * An id from a Deezer search ("deezer:123") skips the name lookup.
+     */
     async handleGetRelatedArtists(
         artistId: string | undefined,
         artistName?: unknown,
@@ -973,6 +1062,21 @@ export class ArtistSuggestionService {
         if (!artistId) {
             throw AppError.badRequest('Missing artistId parameter')
         }
+        const name =
+            typeof artistName === 'string' && artistName.trim()
+                ? artistName.trim()
+                : undefined
+        const cacheKey = `related:${artistId}`
+        const cached = this.similarCache.get(cacheKey)
+        if (cached) return cached
+
+        const fromDeezer = await this.relatedFromDeezer(artistId, name)
+        if (fromDeezer.length > 0) {
+            this.similarCache.set(cacheKey, fromDeezer)
+            return fromDeezer
+        }
+        if (artistId.startsWith(DEEZER_ID_PREFIX) && !name) return []
+
         if (!isSpotifyAuthConfigured()) {
             throw AppError.serviceUnavailable('Spotify not configured')
         }
@@ -980,20 +1084,39 @@ export class ArtistSuggestionService {
         if (!token) {
             throw AppError.serviceUnavailable('Failed to get Spotify token')
         }
-        const name =
-            typeof artistName === 'string' && artistName.trim()
-                ? artistName.trim()
-                : undefined
-        const cached = this.similarCache.get(`related:${artistId}`)
-        if (cached) return cached
+        const spotifyId = artistId.startsWith(DEEZER_ID_PREFIX)
+            ? null
+            : artistId
         const related =
             (name
-                ? await getSimilarArtistsByName(token, name, 30)
-                : await getSpotifyRelatedArtists(token, artistId, 30)) ?? []
+                ? await getSimilarArtistsByName(token, name, RELATED_LIMIT)
+                : spotifyId
+                  ? await getSpotifyRelatedArtists(
+                        token,
+                        spotifyId,
+                        RELATED_LIMIT,
+                    )
+                  : []) ?? []
         if (related.length > 0) {
-            this.similarCache.set(`related:${artistId}`, related)
+            this.similarCache.set(cacheKey, related)
         }
         return related
+    }
+
+    private async relatedFromDeezer(
+        artistId: string,
+        name: string | undefined,
+    ): Promise<SpotifyArtist[]> {
+        const deezerId = artistId.startsWith(DEEZER_ID_PREFIX)
+            ? artistId.slice(DEEZER_ID_PREFIX.length)
+            : name
+              ? (await findDeezerArtist(name))?.id
+              : undefined
+        if (!deezerId) return []
+        const selfKey = name ? normalizeArtistKey(name) : ''
+        return (await getDeezerRelatedArtists(deezerId, RELATED_LIMIT))
+            .filter((a) => normalizeArtistKey(a.name) !== selfKey)
+            .map(fromDeezerArtist)
     }
 
     async handleGetPreferredArtists(
@@ -1034,8 +1157,10 @@ export class ArtistSuggestionService {
             throw AppError.badRequest(parsed.error.message)
         }
 
-        const { guildId, artistName, spotifyId, imageUrl, preference } =
-            parsed.data
+        const { guildId, artistName, imageUrl, preference } = parsed.data
+        const spotifyId = parsed.data.spotifyId
+            ? spotifyIdOf(parsed.data.spotifyId)
+            : parsed.data.spotifyId
         const variants = this.keyVariants(parsed.data.artistKey, artistName)
         const [artistKey] = variants
         if (!artistKey) {
@@ -1121,7 +1246,7 @@ export class ArtistSuggestionService {
                 },
                 update: {
                     artistName: item.artistName,
-                    spotifyId: item.artistId,
+                    spotifyId: spotifyIdOf(item.artistId),
                     imageUrl: item.imageUrl,
                     preference: item.preference,
                 },
@@ -1130,7 +1255,7 @@ export class ArtistSuggestionService {
                     guildId,
                     artistKey,
                     artistName: item.artistName,
-                    spotifyId: item.artistId,
+                    spotifyId: spotifyIdOf(item.artistId),
                     imageUrl: item.imageUrl,
                     preference: item.preference,
                 },

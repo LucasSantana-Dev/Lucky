@@ -70,19 +70,10 @@ describe('GuildSettingsService settings (Postgres source of truth)', () => {
     test('getGuildSettings maps a row, coalescing nullable columns', async () => {
         mockFindUnique.mockResolvedValue({
             guildId: 'guild-1',
-            defaultVolume: 80,
-            maxQueueSize: 100,
             autoPlayEnabled: true,
             autoplayMode: 'discover',
             autoplayGenres: ['rock'],
-            repeatMode: 0,
-            shuffleEnabled: false,
-            prefix: null,
-            embedColor: null,
             language: 'en',
-            allowPlaylists: true,
-            allowSpotify: true,
-            commandCooldown: 3,
             djRoleId: null,
             idleTimeoutMinutes: null,
             voteSkipThreshold: null,
@@ -92,8 +83,7 @@ describe('GuildSettingsService settings (Postgres source of truth)', () => {
 
         const s = await service.getGuildSettings('guild-1')
         expect(s).not.toBeNull()
-        expect(s!.defaultVolume).toBe(80)
-        expect(s!.prefix).toBe('/')
+        expect(s!.autoplayMode).toBe('discover')
         expect(s!.djRoleId).toBeUndefined()
         expect(s!.idleTimeoutMinutes).toBe(0)
         expect(s!.voteSkipThreshold).toBe(50)

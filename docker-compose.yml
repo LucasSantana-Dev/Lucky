@@ -107,7 +107,12 @@ services:
             args:
                 SERVICE: bot
                 NODE_ENV: production
-        container_name: lucky-bot
+        # No container_name: a deploy boots a standby replica of this service
+        # next to the running bot and hands over to it (scripts/deploy/
+        # bot-drain.sh bot_handover), which a fixed name forbids. The deploy
+        # renames the running replica to lucky-bot (bot_settle_name), the name
+        # checks, alerts and dashboards use; a manual `compose up` names it
+        # lucky-bot-N until the next deploy, or `docker rename` it by hand.
         # 2 CPUs, not the large-svc 1: each track start runs yt-dlp (Python,
         # its JS challenge solver, ffmpeg) next to the Node thread that sends
         # a voice packet every 20 ms. With 1 CPU the container was throttled
@@ -153,9 +158,6 @@ services:
             TWITCH_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:-}
             TWITCH_ACCESS_TOKEN: ${TWITCH_ACCESS_TOKEN:-}
             TWITCH_REFRESH_TOKEN: ${TWITCH_REFRESH_TOKEN:-}
-            AI_DEV_TOOLKIT_BOARD_ENABLED: ${AI_DEV_TOOLKIT_BOARD_ENABLED:-false}
-            AI_DEV_TOOLKIT_CHANNEL_ID: ${AI_DEV_TOOLKIT_CHANNEL_ID:-}
-            GITHUB_TOKEN: ${GITHUB_TOKEN:-}
             # ADR 2026-06-18: yt-dlp cookies to dodge YouTube's 403 bot
             # detection. Drop a Netscape-format cookies.txt at
             # ./secrets/youtube-cookies.txt on the host; no-ops if absent.
@@ -169,7 +171,7 @@ services:
         volumes:
             - ./downloads:/app/downloads
             # Named volume, not a bind mount: it lives under /var/lib/docker, which
-            # is LUKS-encrypted on prod (docs/runbooks/encryption-at-rest.md).
+            # is LUKS-encrypted on prod (docs/operations/runbooks/encryption-at-rest.md).
             - bot_logs:/app/logs
             # Directory mount (not single-file): a single-file bind-mount to a
             # host path that doesn't exist yet gets autocreated as a directory
@@ -234,6 +236,8 @@ services:
             CLIENT_SECRET: ${CLIENT_SECRET}
             WEBAPP_PORT: 3000
             DEVELOPER_USER_IDS: ${DEVELOPER_USER_IDS:-}
+            ADMIN_MAINTAINER_ROLES: ${ADMIN_MAINTAINER_ROLES:-}
+            ADMIN_SUPPORT_ROLES: ${ADMIN_SUPPORT_ROLES:-}
             # Admin panel > Operations reads recent errors from Sentry once
             # SENTRY_API_TOKEN (scope event:read) is in .env.
             SENTRY_ORG: ${SENTRY_ORG:-lucas-santana-gm}
@@ -275,7 +279,7 @@ services:
         image: ${IMAGE_PREFIX:-ghcr.io/lucassantana-dev/lucky}-nginx:${IMAGE_TAG:?IMAGE_TAG is required. A bare compose run would use a stale latest image. On prod set it to the 7 char sha in .deploy-last-good-sha}
         build:
             context: .
-            dockerfile: Dockerfile.nginx
+            dockerfile: nginx/Dockerfile
         container_name: lucky-nginx
         depends_on:
             - backend
@@ -499,98 +503,10 @@ services:
             - grafana_data:/var/lib/grafana
         networks:
             - lucky-network
-            # Shared monitoring network with the homelab stack. The Loki
-            # datasource now points at this profile's own `lucky-loki`
-            # (P2b, #2393); the network stays until the cutover from the
-            # homelab promtail is done (ADR 2026-09-26 section 1).
-            # See homelab PR #135.
+            # Shared monitoring network with the homelab stack, whose Loki
+            # (fed by the homelab promtail) holds the Lucky logs. See homelab
+            # PR #135 and decisions/2026-12-07-logs-stay-on-homelab-loki.md.
             - lucky-monitoring
-        profiles:
-            - observability
-        logging:
-            driver: "json-file"
-            options:
-                max-size: "10m"
-                max-file: "3"
-                tag: "{{.Name}}"
-
-    # Lucky-owned logs (ADR 2026-09-26 phase P2b, #2393). Loki keeps 30 days on
-    # the disposable `loki_data` volume; Alloy ships only the allowlisted app
-    # containers (observability/alloy/config.alloy). Neither binds a host port.
-    loki:
-        <<: *medium-svc
-        mem_limit: 512m
-        image: grafana/loki:3.7.2
-        container_name: lucky-loki
-        command:
-            - "-config.file=/etc/loki/loki.yaml"
-        volumes:
-            - ./observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
-            - loki_data:/loki
-        networks:
-            - lucky-network
-        profiles:
-            - observability
-        logging:
-            driver: "json-file"
-            options:
-                max-size: "10m"
-                max-file: "3"
-                tag: "{{.Name}}"
-
-    # Alloy never gets the Docker socket: full socket access is root on the
-    # host whatever the mount flags (`:ro` only protects the socket file, not
-    # the API). This proxy is the only holder and answers GET on /containers
-    # (list, inspect, logs) and /networks (discovery labels) plus /_ping,
-    # /version and /events; every POST, exec, image or volume call is
-    # refused. Even GET /containers/{id}/json exposes every container's env
-    # (secrets), so the proxy sits alone with alloy on the internal
-    # `lucky-docker-api` network: no app service can reach it. No host port.
-    docker-socket-proxy:
-        <<: *small-svc
-        mem_limit: 64m
-        image: tecnativa/docker-socket-proxy:0.3.0
-        container_name: lucky-docker-socket-proxy
-        environment:
-            CONTAINERS: 1
-            NETWORKS: 1
-            POST: 0
-        volumes:
-            - /var/run/docker.sock:/var/run/docker.sock:ro
-        networks:
-            - lucky-docker-api
-        profiles:
-            - observability
-        logging:
-            driver: "json-file"
-            options:
-                max-size: "10m"
-                max-file: "3"
-                tag: "{{.Name}}"
-
-    alloy:
-        <<: *small-svc
-        mem_limit: 192m
-        image: grafana/alloy:v1.10.0
-        container_name: lucky-alloy
-        depends_on:
-            - loki
-            - docker-socket-proxy
-        command:
-            - "run"
-            - "--storage.path=/var/lib/alloy/data"
-            - "/etc/alloy/config.alloy"
-        environment:
-            LUCKY_ENV: ${LUCKY_ENV:-production}
-        volumes:
-            - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
-            # Read positions, so a restart does not resend or skip lines.
-            - alloy_data:/var/lib/alloy/data
-        networks:
-            # lucky-network to push to lucky-loki; lucky-docker-api to reach
-            # the socket proxy (only alloy and the proxy join it).
-            - lucky-network
-            - lucky-docker-api
         profiles:
             - observability
         logging:
@@ -732,13 +648,11 @@ volumes:
     grafana_data:
     alertmanager_data:
     alertmanager_config:
-    loki_data:
-    alloy_data:
 
 networks:
     lucky-network:
         # Explicit name (not the Compose project-prefixed default): the
-        # observability/README.md and docs/observability.md forwarder
+        # observability/README.md and docs/operations/observability.md forwarder
         # recipes attach with `docker run --network lucky-network ...`,
         # which needs this exact network name to exist.
         name: lucky-network
@@ -754,8 +668,3 @@ networks:
     lucky-db-ro:
         name: lucky-db-ro
         driver: bridge
-    # Only docker-socket-proxy and alloy. internal: no route outside the host.
-    lucky-docker-api:
-        name: lucky-docker-api
-        driver: bridge
-        internal: true

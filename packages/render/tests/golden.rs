@@ -64,3 +64,8 @@ fn hero_story_card() {
 fn sound_card() {
     golden("sound");
 }
+
+#[test]
+fn playlist_card() {
+    golden("playlist");
+}

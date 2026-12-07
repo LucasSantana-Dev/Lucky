@@ -82,12 +82,12 @@ function DocsSidebar({ nav, open }: { nav: DocsNavGroup[]; open: boolean }) {
             aria-label='Documentation navigation'
         >
             <div className='sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto px-4 py-8 md:px-6'>
-                <nav className='space-y-7'>
+                <nav className='space-y-7' aria-label='Documentation pages'>
                     {nav.map((group) => (
                         <div key={group.heading}>
-                            <h4 className='mb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-lucky-text-muted'>
+                            <h2 className='mb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-lucky-text-muted'>
                                 {group.heading}
-                            </h4>
+                            </h2>
                             <ul className='space-y-0.5'>
                                 {group.items.map((item) => {
                                     const isActive = !item.external && pathname === item.href
@@ -131,9 +131,9 @@ function DocsToc({ toc, activeId }: { toc: DocsTocItem[]; activeId: string | nul
     return (
         <aside className='hidden lg:block' aria-label='On this page'>
             <div className='sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto px-6 py-10'>
-                <h4 className='mb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-lucky-text-muted'>
+                <h2 className='mb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-lucky-text-muted'>
                     On this page
-                </h4>
+                </h2>
                 <ul className='space-y-1.5 border-l border-lucky-border-soft pl-3'>
                     {toc.map((item) => {
                         const isActive = activeId === item.id

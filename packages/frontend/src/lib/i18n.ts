@@ -1,25 +1,60 @@
-import i18n from 'i18next'
+import i18n, { type BackendModule, type ResourceKey } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import en from '@/locales/en.json'
-import ptBR from '@/locales/pt-BR.json'
-import es from '@/locales/es.json'
 
 export const SUPPORTED_LANGUAGES = ['en', 'pt-BR', 'es'] as const
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]
 
-void i18n
+type Catalogue = Record<string, ResourceKey>
+
+// English ships in the main bundle: it is the fallback for every language and
+// what crawlers render. The other catalogues (~30 kB gzip each) are fetched
+// only by the visitors who use them, instead of every visitor downloading all
+// three on first load.
+const lazyCatalogues: Record<string, () => Promise<{ default: Catalogue }>> = {
+    'pt-BR': () => import('@/locales/pt-BR.json'),
+    es: () => import('@/locales/es.json'),
+}
+
+export const loadCatalogue = async (lng: string): Promise<Catalogue> => {
+    if (lng === 'en') return en as Catalogue
+    const load = lazyCatalogues[lng]
+    if (!load) return {}
+    return (await load()).default
+}
+
+// Each top-level group is exposed BOTH under the default `translation`
+// namespace (pages call t('group.key')) AND as its own namespace (pages
+// using useTranslation('group') + t('key')). Both conventions are in use.
+export const pickNamespace = (catalogue: Catalogue, ns: string): ResourceKey =>
+    ns === 'translation' ? catalogue : (catalogue[ns] ?? {})
+
+export const lazyLocaleBackend: BackendModule = {
+    type: 'backend',
+    init: () => {},
+    read: (lng, ns, callback) => {
+        loadCatalogue(lng).then(
+            (catalogue) => callback(null, pickNamespace(catalogue, ns)),
+            (err: unknown) =>
+                callback(err instanceof Error ? err : new Error(String(err)), null),
+        )
+    },
+}
+
+export const i18nReady = i18n
+    .use(lazyLocaleBackend)
     .use(LanguageDetector)
     .use(initReactI18next)
     .init({
-        // Each top-level group is exposed BOTH under the default `translation`
-        // namespace (pages call t('group.key')) AND as its own namespace (pages
-        // using useTranslation('group') + t('key')). Both conventions are in use.
         resources: {
             en: { translation: en, ...en },
-            'pt-BR': { translation: ptBR, ...ptBR },
-            es: { translation: es, ...es },
         },
+        partialBundledLanguages: true,
+        // Load every group namespace with the language, so a page calling
+        // useTranslation('group') never suspends on a missing namespace.
+        ns: ['translation', ...Object.keys(en)],
+        defaultNS: 'translation',
         fallbackLng: 'en',
         supportedLngs: SUPPORTED_LANGUAGES,
         interpolation: { escapeValue: false },

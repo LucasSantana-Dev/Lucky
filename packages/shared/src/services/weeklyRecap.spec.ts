@@ -547,6 +547,34 @@ describe('member scope (personal portrait)', () => {
         })
     })
 
+    it('narrows the member scope to one guild for the yearly card', async () => {
+        mockAggregate.mockResolvedValue({
+            _count: { _all: 0 },
+            _sum: { playDuration: 0 },
+        })
+        mockCount.mockResolvedValue(0)
+        mockGroupBy.mockResolvedValue([])
+
+        await getMemberRecap('user-1', FROM, TO, undefined, 5, 'g-9')
+
+        const where = {
+            playedBy: 'user-1',
+            isAutoplay: false,
+            playedAt: { gte: FROM, lt: TO },
+            guildId: 'g-9',
+        }
+        expect(mockAggregate).toHaveBeenCalledWith(
+            expect.objectContaining({ where }),
+        )
+        expect(mockCount).toHaveBeenCalledWith({
+            where: { ...where, skipped: true },
+        })
+        expect(mockGroupBy).toHaveBeenCalledTimes(2)
+        for (const [args] of mockGroupBy.mock.calls) {
+            expect(args.where).toEqual({ ...where, skipped: false })
+        }
+    })
+
     it('ranks card tracks over the member requests only', async () => {
         mockGroupBy.mockResolvedValue([
             { title: 'Song A', author: 'Artist A', _count: { _all: 3 } },

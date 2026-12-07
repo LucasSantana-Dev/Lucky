@@ -21,38 +21,38 @@ export const NAV: DocsNavGroup[] = [
     {
         heading: 'Getting started',
         items: [
-            { label: 'Overview', href: '/docs?page=overview' },
-            { label: 'Quick start', href: '/docs?page=quickstart' },
-            { label: 'Architecture', href: '/docs?page=architecture' },
+            { label: 'Overview', href: '/docs/overview' },
+            { label: 'Quick start', href: '/docs/quickstart' },
+            { label: 'Architecture', href: '/docs/architecture' },
         ],
     },
     {
         heading: 'Self-hosting',
         items: [
-            { label: 'Self-host setup', href: '/docs?page=self-host' },
-            { label: 'Configuration', href: '/docs?page=configuration' },
-            { label: 'Updating & deploys', href: '/docs?page=updating' },
-            { label: 'Backups', href: '/docs?page=backups' },
-            { label: 'Troubleshooting', href: '/docs?page=troubleshooting' },
+            { label: 'Self-host setup', href: '/docs/self-host' },
+            { label: 'Configuration', href: '/docs/configuration' },
+            { label: 'Updating & deploys', href: '/docs/updating' },
+            { label: 'Backups', href: '/docs/backups' },
+            { label: 'Troubleshooting', href: '/docs/troubleshooting' },
         ],
     },
     {
         heading: 'Using Lucky',
         items: [
-            { label: 'Music & autoplay', href: '/docs?page=music' },
-            { label: 'Moderation', href: '/docs?page=moderation' },
-            { label: 'Reaction roles & levels', href: '/docs?page=engagement' },
-            { label: 'Web dashboard', href: '/docs?page=dashboard' },
+            { label: 'Music & autoplay', href: '/docs/music' },
+            { label: 'Moderation', href: '/docs/moderation' },
+            { label: 'Reaction roles & levels', href: '/docs/engagement' },
+            { label: 'Web dashboard', href: '/docs/dashboard' },
         ],
     },
     {
         heading: 'Reference',
         items: [
-            { label: 'Command list', href: '/docs?page=commands' },
-            { label: 'Permissions', href: '/docs?page=permissions' },
-            { label: 'Environment variables', href: '/docs?page=env' },
-            { label: 'Integrations', href: '/docs?page=integrations' },
-            { label: 'FAQ', href: '/docs?page=faq' },
+            { label: 'Command list', href: '/docs/commands' },
+            { label: 'Permissions', href: '/docs/permissions' },
+            { label: 'Environment variables', href: '/docs/env' },
+            { label: 'Integrations', href: '/docs/integrations' },
+            { label: 'FAQ', href: '/docs/faq' },
         ],
     },
     {
@@ -85,8 +85,7 @@ export const PAGES: DocsPage[] = [
             <>
                 <p>
                     Lucky is an open-source Discord bot. Music, moderation,
-                    automation, and a web dashboard. Free forever, with no
-                    premium tier paywalling the good parts.
+                    automation, and a web dashboard, all free to use.
                 </p>
                 <h2 id='what-is-lucky'>What is Lucky</h2>
                 <p>
@@ -129,7 +128,7 @@ export const PAGES: DocsPage[] = [
                         <code>docker compose up -d</code>. The bot runs on your
                         box. Your guild data, moderation logs, and autoplay
                         history all stay on your hardware. See{' '}
-                        <a href='/docs?page=self-host'>Self-host setup</a> for
+                        <a href='/docs/self-host'>Self-host setup</a> for
                         the full walkthrough.
                     </li>
                 </ol>
@@ -202,7 +201,7 @@ export const PAGES: DocsPage[] = [
                     <code>postgres</code>, <code>redis</code>, and{' '}
                     <code>nginx</code>. All six are orchestrated with a single{' '}
                     <code>docker-compose.yml</code>. See{' '}
-                    <a href='/docs?page=architecture'>Architecture</a> for the
+                    <a href='/docs/architecture'>Architecture</a> for the
                     full diagram and rationale.
                 </p>
             </>
@@ -244,7 +243,7 @@ export const PAGES: DocsPage[] = [
                     </li>
                     <li>
                         Accept the requested permissions. Lucky uses{' '}
-                        <a href='/docs?page=permissions'>only what it needs</a>{' '}
+                        <a href='/docs/permissions'>only what it needs</a>{' '}
                         — you can deny anything you'd rather configure later.
                         Re-invite changes the grant.
                     </li>
@@ -314,10 +313,10 @@ export const PAGES: DocsPage[] = [
                 </ol>
                 <h2 id='next'>Next steps</h2>
                 <p>
-                    Read <a href='/docs?page=music'>Music & autoplay</a> and{' '}
-                    <a href='/docs?page=moderation'>Moderation</a> for the
+                    Read <a href='/docs/music'>Music & autoplay</a> and{' '}
+                    <a href='/docs/moderation'>Moderation</a> for the
                     feature deep dives, or jump to{' '}
-                    <a href='/docs?page=commands'>Command list</a> for the full
+                    <a href='/docs/commands'>Command list</a> for the full
                     reference.
                 </p>
             </>
@@ -533,7 +532,7 @@ $EDITOR .env`}</code>
                     <code>docker compose up</code>. An empty value fails the
                     compose guard on purpose. Optional integrations like Spotify
                     and Last.fm get their own keys. The full list with notes
-                    lives in <a href='/docs?page=env'>Environment variables</a>.
+                    lives in <a href='/docs/env'>Environment variables</a>.
                 </p>
                 <p>
                     <code>SESSION_SECRET</code> must be 32+ random bytes.
@@ -607,7 +606,7 @@ docker compose ps`}</code>
                 </ol>
                 <p>
                     If something fails, jump to{' '}
-                    <a href='/docs?page=troubleshooting'>Troubleshooting</a>.
+                    <a href='/docs/troubleshooting'>Troubleshooting</a>.
                 </p>
             </>
         ),
@@ -1828,7 +1827,7 @@ docker compose up -d <service>`}</code>
                             </td>
                             <td>
                                 For the auto-deploy receiver. See{' '}
-                                <a href='/docs?page=updating'>Updating</a>.
+                                <a href='/docs/updating'>Updating</a>.
                             </td>
                         </tr>
                     </tbody>
@@ -1942,9 +1941,9 @@ docker compose up -d <service>`}</code>
             <>
                 <h2 id='cost'>Is Lucky really free?</h2>
                 <p>
-                    Yes. ISC source. No premium tier on the hosted instance, no
-                    paywalled features, no "supporter" perks. If you self-host,
-                    you pay for your own hardware and that's it.
+                    Yes. The hosted bot is free to use and the source is ISC
+                    licensed. If you self-host, you pay for your own hardware
+                    and that's it.
                 </p>
                 <h2 id='limits'>Are there server-size limits?</h2>
                 <p>

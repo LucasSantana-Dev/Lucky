@@ -39,7 +39,19 @@ jest.mock('./djGate', () => ({
     mayControlMusic: async () => true,
 }))
 
-import { setupWebMusicHandler } from './index'
+import {
+    HANDOVER_RETRY_ERROR,
+    onWebMusicCommand,
+    setupWebMusicHandler,
+    stopWebMusicHandler,
+} from './index'
+import { setStandby } from '../../services/handover/handoverState'
+import {
+    markGuildHandedOut,
+    markGuildHandoverInFlight,
+    markGuildReceived,
+    resetGuildHandoverStateForTests,
+} from '../../services/handover/guildHandoverState'
 
 type FinishHandler = (q: { guild: { id: string } }) => unknown
 
@@ -119,6 +131,63 @@ describe('setupWebMusicHandler — periodic publish (#2160)', () => {
                 message: 'Error during periodic state publish',
                 data: expect.objectContaining({ guildId: 'g1' }),
             }),
+        )
+    })
+})
+
+describe('web commands during a per-guild deploy handover', () => {
+    // An unknown type: handleCommand answers it without touching a handler.
+    const cmd = (guildId: string) =>
+        ({ id: 'c1', type: 'nope', guildId }) as never
+
+    beforeEach(() => jest.clearAllMocks())
+    afterEach(() => {
+        resetGuildHandoverStateForTests()
+        setStandby(false)
+        stopWebMusicHandler()
+    })
+
+    it('subscribes once per client, so the standby activation adds nothing', async () => {
+        const { client } = makeClient()
+        await setupWebMusicHandler(client)
+        await setupWebMusicHandler(client)
+        expect(subscribeToCommands).toHaveBeenCalledTimes(1)
+    })
+
+    it('the old bot stays silent for a guild the standby plays', async () => {
+        const { client } = makeClient()
+        markGuildHandedOut('g-moved')
+        await onWebMusicCommand(client, cmd('g-moved'))
+        expect(sendResult).not.toHaveBeenCalled()
+
+        await onWebMusicCommand(client, cmd('g-here'))
+        expect(sendResult).toHaveBeenCalledTimes(1)
+    })
+
+    it('the old bot answers a guild in the middle of its move with a retry', async () => {
+        const { client } = makeClient()
+        markGuildHandedOut('g-moving')
+        markGuildHandoverInFlight('g-moving')
+        await onWebMusicCommand(client, cmd('g-moving'))
+        expect(sendResult).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: 'c1',
+                success: false,
+                error: HANDOVER_RETRY_ERROR,
+            }),
+        )
+    })
+
+    it('a standby answers only the guilds handed to it', async () => {
+        const { client } = makeClient()
+        setStandby(true)
+        markGuildReceived('g-moved')
+        await onWebMusicCommand(client, cmd('g-other'))
+        expect(sendResult).not.toHaveBeenCalled()
+
+        await onWebMusicCommand(client, cmd('g-moved'))
+        expect(sendResult).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 'c1', guildId: 'g-moved' }),
         )
     })
 })

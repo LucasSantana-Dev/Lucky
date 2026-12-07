@@ -9,6 +9,7 @@ import { api } from '@/services/api'
  */
 export const HIDDEN_UNTIL_ENABLED: readonly FeatureToggleName[] = [
     'SPOTIFY_INTEGRATION',
+    'MANAGEMENT_SUITE',
 ]
 
 type FlagsStatus = 'idle' | 'loading' | 'ready' | 'error'

@@ -34,6 +34,7 @@ describe('Login', () => {
                 isAuthenticated: false,
                 isLoading,
                 isDeveloper: false,
+                adminRole: null,
                 login: mockLogin,
                 logout: vi.fn(),
                 checkAuth: vi.fn(),

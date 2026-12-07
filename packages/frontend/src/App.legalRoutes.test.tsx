@@ -26,6 +26,7 @@ describe('App legal routes', () => {
                 isAuthenticated: false,
                 isLoading: false,
                 isDeveloper: false,
+                adminRole: null,
                 login: vi.fn(),
                 logout: vi.fn(),
                 checkAuth: vi.fn().mockResolvedValue(undefined),
