@@ -44,8 +44,8 @@ interface ArtistCardProps {
 }
 
 const SIZE = {
-    md: 'w-28 sm:w-32',
-    lg: 'w-32 sm:w-40',
+    md: 'w-full',
+    lg: 'w-full max-w-40',
 }
 
 /**
@@ -82,10 +82,7 @@ export default function ArtistCard({
 
     return (
         <div
-            className={cn(
-                'group/card relative shrink-0 snap-start',
-                SIZE[size],
-            )}
+            className={cn('group/card relative min-w-0', SIZE[size])}
             data-testid='artist-card'
         >
             <button

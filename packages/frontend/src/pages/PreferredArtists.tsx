@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -72,8 +79,10 @@ async function fetchSuggestionsWithRetry(
  * shelves already shown, so the page keeps going.
  */
 const SIMILAR_BATCH = 3
-/** Shelves above "Most played"; the rest go below "Artists to discover". */
-const SIMILAR_ABOVE = 2
+/** Cards shown in "Liked" and "Most played" before "See all" / "Show all". */
+const GRID_PREVIEW = 12
+/** Names per photo request (the backend's limit). */
+const PHOTO_BATCH = 20
 /** Shelves opened with "See similar" stay on top, up to this many. */
 const MAX_OPENED_SHELVES = 2
 /** Safety cap on endless shelves (each one is a request). */
@@ -111,6 +120,15 @@ function playedToArtist(played: PlayedArtist): SpotifyArtist {
     }
 }
 
+/** Wrapping grid of artist cards: rows grow down, never sideways. */
+function ArtistGrid({ children }: { children: ReactNode }) {
+    return (
+        <div className='grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-4 gap-y-7 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'>
+            {children}
+        </div>
+    )
+}
+
 export default function PreferredArtistsPage() {
     const { t } = useTranslation('preferredArtists')
     const { selectedGuild } = useGuildSelection()
@@ -142,6 +160,15 @@ export default function PreferredArtistsPage() {
     const [playedLoading, setPlayedLoading] = useState(true)
 
     const [opened, setOpened] = useState<SpotifyArtist[]>([])
+    // "For you" shows every similar list mixed, or one artist's list.
+    const [feedAnchor, setFeedAnchor] = useState<string | null>(null)
+    const [playedExpanded, setPlayedExpanded] = useState(false)
+    // Photos found for saved or ranked artists that came without one.
+    const [photoFill, setPhotoFill] = useState<Map<string, string | null>>(
+        new Map(),
+    )
+    const requestedPhotos = useRef<Set<string>>(new Set())
+    const feedRef = useRef<HTMLElement | null>(null)
     // "Edit" on the liked artists: each card gets a one-tap remove.
     const [editingLiked, setEditingLiked] = useState(false)
     // "See all" library: search, filter and sort over what you saved.
@@ -155,6 +182,8 @@ export default function PreferredArtistsPage() {
     const [anchorList, setAnchorList] = useState<SpotifyArtist[]>([])
     const [related, setRelated] = useState<Map<string, RelatedState>>(new Map())
     const requestedRelated = useRef<Set<string>>(new Set())
+    // Bumped by "Try again" on one artist's list, to ask for it again.
+    const [relatedRetry, setRelatedRetry] = useState(0)
 
     // Answers that arrive after a switch to another server are dropped, so
     // one server's likes and plays never show (or get saved) on another.
@@ -255,6 +284,8 @@ export default function PreferredArtistsPage() {
         setOpened([])
         setAnchorList([])
         setEditingLiked(false)
+        setFeedAnchor(null)
+        setPlayedExpanded(false)
         setRelated(new Map())
         requestedRelated.current = new Set()
         relatedGeneration.current += 1
@@ -445,7 +476,7 @@ export default function PreferredArtistsPage() {
                     )
                 })
         }
-    }, [anchors])
+    }, [anchors, relatedRetry])
 
     const openSimilar = useCallback((artist: SpotifyArtist) => {
         const key = normalizeArtistKey(artist.name)
@@ -453,9 +484,11 @@ export default function PreferredArtistsPage() {
             artist,
             ...prev.filter((a) => normalizeArtistKey(a.name) !== key),
         ])
-        if (typeof window !== 'undefined') {
-            window.scrollTo?.({ top: 0, behavior: 'smooth' })
-        }
+        setFeedAnchor(key)
+        feedRef.current?.scrollIntoView?.({
+            behavior: 'smooth',
+            block: 'start',
+        })
     }, [])
 
     const savePreference = useCallback(
@@ -688,7 +721,11 @@ export default function PreferredArtistsPage() {
         <ArtistCard
             key={`${keyPrefix}${artist.id}-${normalizeArtistKey(artist.name)}`}
             name={artist.name}
-            imageUrl={artist.imageUrl}
+            imageUrl={
+                artist.imageUrl ??
+                photoFill.get(foldArtistName(artist.name)) ??
+                null
+            }
             subtitle={subtitle}
             preference={preferenceOf(artist.name)}
             onOpen={() => openSimilar(artist)}
@@ -761,10 +798,26 @@ export default function PreferredArtistsPage() {
                 )
             }
         }
-        claimSimilar(anchors.slice(0, SIMILAR_ABOVE))
+        claimSimilar(anchors)
         const discover = take(suggestions)
-        claimSimilar(anchors.slice(SIMILAR_ABOVE))
-        return { playedShown, similar, discover }
+        // "For you": the lists dealt one card at a time, so the first rows
+        // already mix every artist you like with the server's suggestions.
+        const lists: { artists: SpotifyArtist[]; from: string | null }[] = [
+            ...anchors.map((a) => ({
+                artists: similar.get(normalizeArtistKey(a.name)) ?? [],
+                from: a.name,
+            })),
+            { artists: discover, from: null },
+        ]
+        const feed: { artist: SpotifyArtist; from: string | null }[] = []
+        const longest = Math.max(0, ...lists.map((l) => l.artists.length))
+        for (let i = 0; i < longest; i++) {
+            for (const list of lists) {
+                const artist = list.artists[i]
+                if (artist) feed.push({ artist, from: list.from })
+            }
+        }
+        return { playedShown, similar, discover, feed }
     }, [savedAtLoad, played, related, anchors, suggestions])
 
     // Endless shelves: the next batch loads when the end of the page shows.
@@ -780,40 +833,94 @@ export default function PreferredArtistsPage() {
         )
         observer.observe(node)
         return () => observer.disconnect()
-    }, [showMoreSimilar])
+    }, [showMoreSimilar, feedAnchor, preferencesLoaded])
 
-    const renderSimilar = (anchor: SpotifyArtist) => {
-        const key = normalizeArtistKey(anchor.name)
-        const state = related.get(key)
-        if (state?.status === 'error') return null
-        const artists = layout.similar.get(key) ?? []
-        if (state?.status === 'ready' && artists.length === 0) return null
-        return (
-            <Shelf
-                key={`similar-${key}`}
-                id={`similar-${key}`}
-                strapline={t('similarTo')}
-                title={capitalizeWords(anchor.name)}
-                anchor={
-                    <ArtistAvatar
-                        name={anchor.name}
-                        imageUrl={anchor.imageUrl}
-                        size='sm'
-                        className='h-12 w-12'
-                    />
-                }
-                placeholder={
-                    !state || state.status === 'loading' ? (
-                        <ShelfSkeleton />
-                    ) : undefined
-                }
-            >
-                {artists.map((artist) =>
-                    renderCard(artist, undefined, `${key}-`),
-                )}
-            </Shelf>
+    // Saved artists (and some from rankings or Deezer) come without a
+    // photo: ask for the missing ones in small batches, once per name.
+    const missingPhotoNames = useMemo(() => {
+        const names = [
+            ...[...preferences.values()]
+                .filter((p) => !p.imageUrl)
+                .map((p) => p.artistName),
+            ...anchors.filter((a) => !a.imageUrl).map((a) => a.name),
+            ...layout.playedShown.filter((p) => !p.imageUrl).map((p) => p.name),
+            ...layout.feed
+                .filter((f) => !f.artist.imageUrl)
+                .map((f) => f.artist.name),
+        ]
+        return [...new Set(names)].filter(
+            (n) => !requestedPhotos.current.has(foldArtistName(n)),
         )
+    }, [preferences, anchors, layout])
+
+    // Photos are the same on every server, so an answer is kept even after
+    // a switch; a failed batch is forgotten so the next render asks again.
+    useEffect(() => {
+        if (!guildId || missingPhotoNames.length === 0) return
+        for (let i = 0; i < missingPhotoNames.length; i += PHOTO_BATCH) {
+            const batch = missingPhotoNames.slice(i, i + PHOTO_BATCH)
+            batch.forEach((n) => requestedPhotos.current.add(foldArtistName(n)))
+            api.artists
+                .getPhotos(batch)
+                .then((res) => {
+                    setPhotoFill((prev) => {
+                        const map = new Map(prev)
+                        for (const photo of res.data.photos) {
+                            map.set(foldArtistName(photo.name), photo.imageUrl)
+                        }
+                        return map
+                    })
+                })
+                .catch(() => {
+                    // initials stay in place until the next try
+                    batch.forEach((n) =>
+                        requestedPhotos.current.delete(foldArtistName(n)),
+                    )
+                })
+        }
+    }, [guildId, missingPhotoNames])
+
+    const anchorKeys = anchors.map((a) => normalizeArtistKey(a.name))
+    const activeAnchor =
+        feedAnchor && anchorKeys.includes(feedAnchor) ? feedAnchor : null
+    // One artist's list is shown whole (only saved artists and the artist
+    // itself left out): the page-wide dedup would leave it short or empty.
+    const activeAnchorName =
+        anchors.find((a) => normalizeArtistKey(a.name) === activeAnchor)
+            ?.name ?? ''
+    const activeState = activeAnchor ? related.get(activeAnchor) : undefined
+    const feedItems = activeAnchor
+        ? (activeState?.status === 'ready' ? activeState.artists : [])
+              .filter((artist) => {
+                  const fold = foldArtistName(artist.name)
+                  return (
+                      fold &&
+                      fold !== foldArtistName(activeAnchorName) &&
+                      !savedAtLoad.has(fold)
+                  )
+              })
+              .map((artist) => ({ artist, from: null as string | null }))
+        : layout.feed
+    const retryActive = () => {
+        if (!activeAnchor) return
+        requestedRelated.current.delete(activeAnchor)
+        setRelated((prev) => {
+            const map = new Map(prev)
+            map.delete(activeAnchor)
+            return map
+        })
+        setRelatedRetry((n) => n + 1)
     }
+    const feedLoading =
+        anchors.length > 0 &&
+        anchors.every((a) => {
+            const state = related.get(normalizeArtistKey(a.name))
+            return !state || state.status === 'loading'
+        }) &&
+        feedItems.length === 0
+    const activeLoading =
+        activeAnchor !== null &&
+        (related.get(activeAnchor)?.status ?? 'loading') === 'loading'
 
     if (!selectedGuild) {
         return (
@@ -887,9 +994,9 @@ export default function PreferredArtistsPage() {
                             {t('noArtistsFound', { query: trimmedQuery })}
                         </p>
                     ) : (
-                        <div className='flex flex-wrap gap-x-5 gap-y-8'>
+                        <ArtistGrid>
                             {searchResults.map((artist) => renderCard(artist))}
-                        </div>
+                        </ArtistGrid>
                     )}
                 </section>
             ) : showAllLiked ? (
@@ -1001,7 +1108,7 @@ export default function PreferredArtistsPage() {
                                   : t('noBlocked')}
                         </p>
                     ) : (
-                        <div className='flex flex-wrap gap-x-5 gap-y-8'>
+                        <ArtistGrid>
                             {library.map((p) =>
                                 renderCard(
                                     prefToArtist(p),
@@ -1010,7 +1117,7 @@ export default function PreferredArtistsPage() {
                                     editingLiked ? libraryFilter : false,
                                 ),
                             )}
-                        </div>
+                        </ArtistGrid>
                     )}
                 </section>
             ) : (
@@ -1050,17 +1157,33 @@ export default function PreferredArtistsPage() {
                             ) : undefined
                         }
                     >
-                        {likedArtists.map((artist) =>
-                            renderCard(
-                                artist,
-                                undefined,
-                                'liked-',
-                                editingLiked && 'prefer',
-                            ),
-                        )}
+                        {likedArtists
+                            .slice(0, GRID_PREVIEW)
+                            .map((artist) =>
+                                renderCard(
+                                    artist,
+                                    undefined,
+                                    'liked-',
+                                    editingLiked && 'prefer',
+                                ),
+                            )}
                     </Shelf>
 
-                    {anchors.slice(0, SIMILAR_ABOVE).map(renderSimilar)}
+                    {blocked.length > 0 && (
+                        <p className='-mt-4 type-body-sm text-lucky-text-tertiary'>
+                            {t('blockedSummary', { count: blocked.length })}{' '}
+                            <button
+                                type='button'
+                                onClick={() => {
+                                    setLibraryFilter('block')
+                                    setSearchParams({ view: 'liked' })
+                                }}
+                                className='lucky-focus-visible rounded font-medium text-lucky-text-primary underline underline-offset-2 hover:text-lucky-brand'
+                            >
+                                {t('blockedSeeList')}
+                            </button>
+                        </p>
+                    )}
 
                     {(playedLoading || played.length > 0) && (
                         <Shelf
@@ -1069,11 +1192,33 @@ export default function PreferredArtistsPage() {
                                 server: selectedGuild.name,
                             })}
                             title={t('mostPlayed')}
+                            actions={
+                                layout.playedShown.length > GRID_PREVIEW ? (
+                                    <button
+                                        type='button'
+                                        onClick={() =>
+                                            setPlayedExpanded((v) => !v)
+                                        }
+                                        aria-expanded={playedExpanded}
+                                        className='lucky-focus-visible rounded-full px-4 py-1.5 type-body-sm font-medium ring-1 ring-lucky-border text-lucky-text-primary hover:bg-lucky-bg-tertiary'
+                                    >
+                                        {playedExpanded
+                                            ? t('showLess')
+                                            : t('seeAll', {
+                                                  count: layout.playedShown
+                                                      .length,
+                                              })}
+                                    </button>
+                                ) : undefined
+                            }
                             placeholder={
                                 playedLoading ? <ShelfSkeleton /> : undefined
                             }
                         >
-                            {layout.playedShown.map((p) =>
+                            {(playedExpanded
+                                ? layout.playedShown
+                                : layout.playedShown.slice(0, GRID_PREVIEW)
+                            ).map((p) =>
                                 renderCard(
                                     playedToArtist(p),
                                     t('plays', { count: p.plays }),
@@ -1083,14 +1228,105 @@ export default function PreferredArtistsPage() {
                         </Shelf>
                     )}
 
-                    <Shelf
-                        id='discover'
-                        strapline={t('forYouStrapline')}
-                        title={t('discover')}
-                        placeholder={
-                            suggestionsLoading ? (
-                                <ShelfSkeleton />
-                            ) : suggestionsError ? (
+                    <section
+                        ref={feedRef}
+                        aria-labelledby='shelf-for-you'
+                        className='scroll-mt-24 space-y-4'
+                    >
+                        <div>
+                            <p className='type-meta uppercase tracking-[0.14em] text-lucky-text-tertiary'>
+                                {t('forYouStrapline')}
+                            </p>
+                            <h2
+                                id='shelf-for-you'
+                                className='type-h2 text-lucky-text-primary'
+                            >
+                                {t('discover')}
+                            </h2>
+                        </div>
+                        {anchors.length > 0 && (
+                            <div
+                                role='radiogroup'
+                                aria-label={t('similarTo')}
+                                className='flex flex-wrap gap-2'
+                            >
+                                {[null, ...anchors].map((anchor) => {
+                                    const key = anchor
+                                        ? normalizeArtistKey(anchor.name)
+                                        : null
+                                    const selected = activeAnchor === key
+                                    return (
+                                        <button
+                                            key={key ?? 'all'}
+                                            type='button'
+                                            role='radio'
+                                            aria-checked={selected}
+                                            onClick={() => setFeedAnchor(key)}
+                                            className={
+                                                selected
+                                                    ? 'lucky-focus-visible flex items-center gap-2 rounded-full bg-lucky-text-primary py-1 pl-1 pr-3 type-body-sm font-medium text-lucky-bg-primary'
+                                                    : 'lucky-focus-visible flex items-center gap-2 rounded-full bg-lucky-bg-tertiary py-1 pl-1 pr-3 type-body-sm font-medium text-lucky-text-primary hover:bg-lucky-bg-secondary'
+                                            }
+                                        >
+                                            {anchor ? (
+                                                <ArtistAvatar
+                                                    name={anchor.name}
+                                                    imageUrl={
+                                                        anchor.imageUrl ??
+                                                        photoFill.get(
+                                                            foldArtistName(
+                                                                anchor.name,
+                                                            ),
+                                                        ) ??
+                                                        null
+                                                    }
+                                                    size='sm'
+                                                    className='h-6 w-6'
+                                                />
+                                            ) : (
+                                                <span className='w-1' />
+                                            )}
+                                            {anchor
+                                                ? t('similarToName', {
+                                                      name: capitalizeWords(
+                                                          anchor.name,
+                                                      ),
+                                                  })
+                                                : t('feedAll')}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        )}
+                        {(!activeAnchor &&
+                            suggestionsLoading &&
+                            feedItems.length === 0) ||
+                        feedLoading ||
+                        activeLoading ? (
+                            <ShelfSkeleton />
+                        ) : activeAnchor && activeState?.status === 'error' ? (
+                            <div className='flex flex-wrap items-center gap-3 rounded-xl border border-lucky-border p-5'>
+                                <p className='type-body-sm text-lucky-text-secondary'>
+                                    {t('similarUnavailable', {
+                                        name: capitalizeWords(activeAnchorName),
+                                    })}
+                                </p>
+                                <button
+                                    type='button'
+                                    onClick={retryActive}
+                                    className='lucky-focus-visible rounded-full bg-lucky-brand-strong px-4 py-1.5 type-body-sm font-medium text-white hover:bg-lucky-brand-deep'
+                                >
+                                    {t('tryAgain')}
+                                </button>
+                            </div>
+                        ) : activeAnchor && feedItems.length === 0 ? (
+                            <p className='type-body-sm text-lucky-text-tertiary'>
+                                {t('noSimilarFound', {
+                                    name: capitalizeWords(activeAnchorName),
+                                })}
+                            </p>
+                        ) : feedItems.length === 0 ? (
+                            suggestionsError ? (
                                 <div className='flex flex-wrap items-center gap-3 rounded-xl border border-lucky-border p-5'>
                                     <p className='type-body-sm text-lucky-text-secondary'>
                                         {t('suggestionsUnavailable')}
@@ -1103,90 +1339,43 @@ export default function PreferredArtistsPage() {
                                         {t('tryAgain')}
                                     </button>
                                 </div>
-                            ) : layout.discover.length === 0 ? (
+                            ) : (
                                 <p className='type-body-sm text-lucky-text-tertiary'>
                                     {t('noSuggestionsAvailable')}
                                 </p>
-                            ) : undefined
-                        }
-                    >
-                        {layout.discover.map((artist) =>
-                            renderCard(artist, undefined, 'discover-'),
+                            )
+                        ) : (
+                            <ArtistGrid>
+                                {feedItems.map(({ artist, from }) =>
+                                    renderCard(
+                                        artist,
+                                        from
+                                            ? t('similarToName', {
+                                                  name: capitalizeWords(from),
+                                              })
+                                            : undefined,
+                                        'feed-',
+                                    ),
+                                )}
+                            </ArtistGrid>
                         )}
-                    </Shelf>
-
-                    {anchors.slice(SIMILAR_ABOVE).map(renderSimilar)}
-
-                    <div ref={sentinelRef} className='flex justify-center'>
-                        {nextAnchors.length > 0 && canShowMore && (
-                            <button
-                                type='button'
-                                onClick={showMoreSimilar}
-                                className='lucky-focus-visible rounded-full px-5 py-2 type-body-sm font-medium ring-1 ring-lucky-border text-lucky-text-primary hover:bg-lucky-bg-tertiary'
+                        {!activeAnchor && (
+                            <div
+                                ref={sentinelRef}
+                                className='flex justify-center pt-2'
                             >
-                                {t('showMore')}
-                            </button>
-                        )}
-                    </div>
-
-                    {blocked.length > 0 && (
-                        <section
-                            aria-labelledby='blocked-title'
-                            className='space-y-3'
-                        >
-                            <div>
-                                <h2
-                                    id='blocked-title'
-                                    className='type-title text-lucky-text-primary'
-                                >
-                                    {t('blockedTitle', {
-                                        count: blocked.length,
-                                    })}
-                                </h2>
-                                <p className='type-body-sm text-lucky-text-tertiary'>
-                                    {t('blockedDescription')}
-                                </p>
+                                {nextAnchors.length > 0 && canShowMore && (
+                                    <button
+                                        type='button'
+                                        onClick={showMoreSimilar}
+                                        className='lucky-focus-visible rounded-full px-5 py-2 type-body-sm font-medium ring-1 ring-lucky-border text-lucky-text-primary hover:bg-lucky-bg-tertiary'
+                                    >
+                                        {t('showMore')}
+                                    </button>
+                                )}
                             </div>
-                            <ul className='divide-y divide-lucky-border-soft rounded-xl border border-lucky-border'>
-                                {blocked.map((pref) => {
-                                    const artist = prefToArtist(pref)
-                                    const name = capitalizeWords(
-                                        pref.artistName,
-                                    )
-                                    return (
-                                        <li
-                                            key={pref.artistKey}
-                                            className='flex items-center gap-3 px-4 py-2.5'
-                                        >
-                                            <ArtistAvatar
-                                                name={pref.artistName}
-                                                imageUrl={pref.imageUrl}
-                                                size='sm'
-                                            />
-                                            <span className='min-w-0 flex-1 truncate type-body-sm text-lucky-text-primary'>
-                                                {name}
-                                            </span>
-                                            <button
-                                                type='button'
-                                                onClick={() =>
-                                                    togglePreference(
-                                                        artist,
-                                                        'block',
-                                                    )
-                                                }
-                                                aria-label={t('unblockArtist', {
-                                                    name,
-                                                })}
-                                                className='lucky-focus-visible rounded-full px-3 py-1 text-xs font-medium ring-1 ring-lucky-border text-lucky-text-secondary hover:bg-lucky-bg-tertiary hover:text-lucky-text-primary'
-                                            >
-                                                {t('unblock')}
-                                            </button>
-                                        </li>
-                                    )
-                                })}
-                            </ul>
-                        </section>
-                    )}
+                        )}
+                    </section>
                 </>
             )}
         </div>
