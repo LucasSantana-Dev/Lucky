@@ -1576,7 +1576,7 @@ describe('track history when a queue is deleted mid-play', () => {
         const handlers = setupHandlers()
         const queue = makeQueue()
         const fromYoutube = { ...createTrack('yt-0'), durationMS: 200_000 }
-        resolveActualStreamSourceMock.mockReturnValueOnce('youtube')
+        resolveActualStreamSourceMock.mockReturnValueOnce('youtubei-native')
 
         await handlers.playerStart(queue, asTrack(fromYoutube))
         await handlers.queueDelete(queue)

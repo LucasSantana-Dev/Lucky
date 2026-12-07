@@ -333,7 +333,11 @@ const handlePlayerStart = async (
             source: streamSource,
         })
         if (!resume.sessionCounted) {
-            noteSessionTrackSource(queue.guild.id, streamSource === 'youtube')
+            noteSessionTrackSource(
+                queue.guild.id,
+                streamSource === 'youtube' ||
+                    streamSource === 'youtubei-native',
+            )
         }
         if (queue.node.volume !== constants.VOLUME)
             queue.node.setVolume(constants.VOLUME)

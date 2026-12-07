@@ -1,11 +1,11 @@
 import { debugLog } from '@lucky/shared/utils'
-import { searchYoutubeiCandidates } from './youtubeiSearch'
+import { searchYoutubeiCandidates } from './youtubeiNativeStream'
 import { searchYtDlpCandidates } from './ytdlpProcess'
 import type { YtSearchCandidate } from './ytdlpProcess'
 
 /**
  * Budget for the in-process search before falling back to yt-dlp. Innertube
- * search is one HTTP round trip (~0.6 s measured, see youtubeiSearch),
+ * search is one HTTP round trip (~0.6 s measured, see youtubeiNativeStream),
  * so 2 s is generous and caps what a hanging call can add.
  */
 export const YOUTUBEI_FAST_SEARCH_TIMEOUT_MS = 2_000
