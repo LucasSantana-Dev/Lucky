@@ -49,5 +49,8 @@ describe('managementSuite', () => {
         for (const name of MANAGEMENT_COMMAND_NAMES) {
             expect(HOSTED_COMMAND_NAMES.has(name)).toBe(false)
         }
+        // /leaderboard ranks the server's most played tracks and artists
+        // (track history), not XP: it is music and stays.
+        expect(MANAGEMENT_COMMAND_NAMES).not.toContain('leaderboard')
     })
 })
