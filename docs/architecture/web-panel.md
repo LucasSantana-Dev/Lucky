@@ -24,7 +24,7 @@ flowchart TD
     RL --> JS[express.json, raw body kept for /webhooks/topgg-votes]
     JS --> CK[cookieParser, express-session]
     CK --> PUB{public route?}
-    PUB -- yes --> P1["/invite, /api/add, health, /metrics, stats, /webhooks/topgg-votes, /api/internal/*, /api/service/*"]
+    PUB -- yes --> P1["/invite, /api/add, health, /metrics, stats, /webhooks/topgg-votes, /api/internal/*"]
     PUB -- no --> AL[apiLimiter on /api/]
     AL --> ADM{/api/admin?}
     ADM -- yes --> RA[requireAuth plus requireAdminViewer: developer, maintainer or support]

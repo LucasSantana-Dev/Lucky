@@ -35,7 +35,6 @@ import { topggStatsScheduler } from '../../utils/general/topggStatsScheduler'
 import { directoryStatsScheduler } from '../../utils/general/directoryStatsScheduler'
 import { channelPurgeScheduler } from '../../utils/general/channelPurgeScheduler'
 import { dataRetentionScheduler } from '../../utils/general/dataRetentionScheduler'
-import { criativariaLiveNotificationService } from '../../services/CriativariaLiveNotificationService'
 import { restoreSessionsOnStartup } from '../../services/musicManagement/sessionStartupRestore'
 import { isStandby, whenActive } from '../../services/handover/activeLease'
 
@@ -335,16 +334,6 @@ export async function startClient({
             } catch (error) {
                 errorLog({
                     message: 'Failed to start data retention scheduler',
-                    error,
-                })
-            }
-
-            try {
-                criativariaLiveNotificationService.start(client)
-            } catch (error) {
-                errorLog({
-                    message:
-                        'Failed to start Criativaria live notification service',
                     error,
                 })
             }

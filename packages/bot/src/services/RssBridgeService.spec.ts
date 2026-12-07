@@ -104,12 +104,10 @@ beforeEach(() => {
             updatedAt: new Date(),
         },
     ])
-    process.env.CRIATIVARIA_GUIDES_CHANNEL_ID = 'channel-123'
 })
 
 afterEach(() => {
     stopRssBridgeService()
-    delete process.env.CRIATIVARIA_GUIDES_CHANNEL_ID
 })
 
 describe('startRssBridgeService', () => {

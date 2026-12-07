@@ -47,8 +47,6 @@ export async function startRssBridgeService(client: Client): Promise<void> {
     }
 
     try {
-        const db = getPrismaClient()
-        await ensureBackwardCompatibleSubscription(db)
         infoLog({ message: 'RSS Bridge service started' })
         await pollRssFeedSubscriptions(client)
         pollInterval = setInterval(async () => {
@@ -68,47 +66,6 @@ export function stopRssBridgeService(): void {
         clearInterval(pollInterval)
         pollInterval = null
         infoLog({ message: 'RSS Bridge service stopped' })
-    }
-}
-
-async function ensureBackwardCompatibleSubscription(
-    db: ReturnType<typeof getPrismaClient>,
-): Promise<void> {
-    const feedUrl =
-        process.env.CRIATIVARIA_GUIDES_FEED_URL ||
-        'https://criativaria.com.br/rss.xml'
-    const channelId = process.env.CRIATIVARIA_GUIDES_CHANNEL_ID
-    const guildId = process.env.CRIATIVARIA_GUILD_ID
-
-    if (!channelId || !guildId) {
-        debugLog({
-            message: 'Backward compat RSS subscription: env not configured',
-        })
-        return
-    }
-
-    const existing = await db.rssFeedSubscription.findUnique({
-        where: {
-            guildId_feedUrl: {
-                guildId,
-                feedUrl,
-            },
-        },
-    })
-
-    if (!existing) {
-        await db.rssFeedSubscription.create({
-            data: {
-                guildId,
-                feedUrl,
-                channelId,
-                enabled: true,
-            },
-        })
-        debugLog({
-            message: 'Auto-seeded backward compatible RSS subscription',
-            data: { guildId, feedUrl, channelId },
-        })
     }
 }
 

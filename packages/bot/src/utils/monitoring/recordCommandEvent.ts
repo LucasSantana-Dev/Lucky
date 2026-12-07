@@ -104,7 +104,7 @@ export function recordCommandEvent(params: RecordCommandEventParams): void {
                 0,
         })
 
-        // Metrics last: a prom-client throw must never skip the DB row.
+        // Metrics last: a metrics client throw must never skip the DB row.
         commandsTotal.inc({ command, kind, outcome })
         commandDurationSeconds.observe({ command }, latencyMs / 1000)
 

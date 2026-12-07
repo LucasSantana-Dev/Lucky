@@ -229,9 +229,13 @@ describe('POST /api/security/csp-report (#1283)', () => {
                 await import('../../../src/utils/prometheus')
             const count = async () =>
                 (await cspViolationsTotal.get()).values.find(
-                    (v) =>
-                        v.labels.directive === 'font-src' &&
-                        v.labels.origin === 'third_party',
+                    ({
+                        labels,
+                    }: {
+                        labels: Partial<Record<string, string | number>>
+                    }) =>
+                        labels.directive === 'font-src' &&
+                        labels.origin === 'third_party',
                 )?.value ?? 0
             const before = await count()
             await post({

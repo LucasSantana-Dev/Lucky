@@ -33,12 +33,10 @@ const birthdaySchedulerStopMock = jest.fn()
 const recapSchedulerStopMock = jest.fn()
 const playProbeStopMock = jest.fn()
 const modDigestSchedulerStopMock = jest.fn()
-const aiDevToolkitStopMock = jest.fn()
 const weeklyDigestStartMock = jest.fn()
 const weeklyDigestStopMock = jest.fn()
 const heartbeatServiceStartMock = jest.fn()
 const heartbeatServiceStopMock = jest.fn()
-const criativariaLiveNotifStopMock = jest.fn()
 const stopTwitchServiceMock = jest.fn()
 const stopPresenceRotationMock = jest.fn()
 const stopBatchJobWorkerMock = jest.fn()
@@ -198,23 +196,10 @@ jest.mock('../../utils/moderation/modDigestScheduler', () => ({
     },
 }))
 
-jest.mock('../../services/AiDevToolkitService', () => ({
-    aiDevToolkitService: {
-        stop: (...args: unknown[]) => aiDevToolkitStopMock(...args),
-    },
-}))
-
 jest.mock('../../services/WeeklyDigestService', () => ({
     weeklyDigestService: {
         start: (...args: unknown[]) => weeklyDigestStartMock(...args),
         stop: (...args: unknown[]) => weeklyDigestStopMock(...args),
-    },
-}))
-
-jest.mock('../../services/CriativariaLiveNotificationService', () => ({
-    criativariaLiveNotificationService: {
-        start: jest.fn(),
-        stop: (...args: unknown[]) => criativariaLiveNotifStopMock(...args),
     },
 }))
 
@@ -810,7 +795,6 @@ describe('BotInitializer', () => {
             expect(recapSchedulerStopMock).toHaveBeenCalled()
             expect(playProbeStopMock).toHaveBeenCalled()
             expect(modDigestSchedulerStopMock).toHaveBeenCalled()
-            expect(aiDevToolkitStopMock).toHaveBeenCalled()
             expect(weeklyDigestStopMock).toHaveBeenCalled()
             expect(heartbeatServiceStopMock).toHaveBeenCalled()
             expect(stopTwitchServiceMock).toHaveBeenCalled()
@@ -827,7 +811,6 @@ describe('BotInitializer', () => {
             ['birthdayScheduler.stop', birthdaySchedulerStopMock],
             ['recapScheduler.stop', recapSchedulerStopMock],
             ['modDigestSchedulerService.stop', modDigestSchedulerStopMock],
-            ['aiDevToolkitService.stop', aiDevToolkitStopMock],
             ['weeklyDigestService.stop', weeklyDigestStopMock],
             ['heartbeatService.stop', heartbeatServiceStopMock],
             ['stopTwitchService', stopTwitchServiceMock],
@@ -894,11 +877,6 @@ describe('BotInitializer', () => {
                 ['mod digest scheduler', modDigestSchedulerStopMock],
                 ['channel purge scheduler', channelPurgeStop],
                 ['data retention scheduler', dataRetentionStop],
-                ['ai dev toolkit', aiDevToolkitStopMock],
-                [
-                    'criativaria live notifications',
-                    criativariaLiveNotifStopMock,
-                ],
                 ['weekly digest', weeklyDigestStopMock],
                 ['heartbeat', heartbeatServiceStopMock],
                 ['twitch', stopTwitchServiceMock],
