@@ -4,9 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import PreferredArtistsPage from './PreferredArtists'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 
-// Dedicated heading-structure check that renders the real SectionHeader /
-// EmptyState components (PreferredArtists.test.tsx mocks both out for its
-// interaction tests), so the single-h1 assertion is genuine.
+// Dedicated heading-structure check that renders the real EmptyState
+// component (PreferredArtists.test.tsx checks behaviour, not
+// headings), so the single-h1 assertion is genuine.
 
 vi.mock('@/hooks/useGuildSelection')
 vi.mock('@/hooks/usePageMetadata', () => ({ usePageMetadata: vi.fn() }))
@@ -20,6 +20,12 @@ vi.mock('@/services/api', () => ({
                 data: { artists: [] },
             }),
             search: vi.fn().mockResolvedValue({ data: { artists: [] } }),
+            getPhotos: vi.fn().mockResolvedValue({ data: { photos: [] } }),
+        },
+        trackHistory: {
+            getTopArtists: vi.fn().mockResolvedValue({
+                data: { artists: [] },
+            }),
         },
     },
 }))
