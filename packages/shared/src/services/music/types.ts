@@ -2,40 +2,80 @@ import type { WhyPlayed } from '../../types/music.js'
 
 export type { WhyPlayed }
 
-/** Music command types supported by the queue. */
-export type MusicCommandType =
-    | 'play'
-    | 'pause'
-    | 'resume'
-    | 'skip'
-    | 'previous'
-    | 'stop'
-    | 'volume'
-    | 'shuffle'
-    | 'repeat'
-    | 'queue_move'
-    | 'queue_remove'
-    | 'queue_clear'
-    | 'import_playlist'
-    | 'seek'
-    | 'get_state'
-    | 'stay_connected'
-    | 'recap_channel'
-    | 'recap_off'
-    | 'track_vote'
-
 /** Repeat mode for playback. */
 export type RepeatMode = 'off' | 'track' | 'queue' | 'autoplay'
 
-/** Music command issued by a user. */
-export interface MusicCommand {
+/** A like or dislike on a track, as the 👍/👎 on the Discord panel. */
+export type TrackVoteValue = 'like' | 'dislike'
+
+/**
+ * The payload each dashboard command carries to the bot, by type. `never`
+ * marks a command that carries no payload. The backend validates every body
+ * with zod before it builds the command, so these are the shapes on the wire.
+ */
+export interface MusicCommandPayloads {
+    play: {
+        query: string
+        voiceChannelId?: string
+        /** Jump the queue and skip what is playing, like `/play now:true`. */
+        now?: true
+    }
+    pause: never
+    resume: never
+    skip: never
+    previous: never
+    stop: never
+    volume: { volume: number }
+    shuffle: never
+    repeat: { mode: RepeatMode }
+    queue_move: { from: number; to: number }
+    queue_remove: { index: number }
+    queue_clear: never
+    import_playlist: { url: string; voiceChannelId?: string }
+    /** Position in milliseconds. */
+    seek: { position: number }
+    get_state: never
+    stay_connected: { enabled: boolean }
+    recap_channel: { channelId: string }
+    recap_off: never
+    /**
+     * No `vote` key reads the person's vote; `null` takes it back.
+     * `artist: true` also saves "More of / Less of" the track's artist.
+     */
+    track_vote: {
+        trackId: string
+        vote?: TrackVoteValue | null
+        artist?: true
+        username?: string
+    }
+}
+
+/** Music command types supported by the queue. */
+export type MusicCommandType = keyof MusicCommandPayloads
+
+/** The payload a command of type `T` carries, or `never` when it has none. */
+export type MusicCommandData<T extends MusicCommandType> =
+    MusicCommandPayloads[T]
+
+interface MusicCommandEnvelope {
     id: string
     guildId: string
     userId: string
-    type: MusicCommandType
-    data?: Record<string, unknown>
     timestamp: number
 }
+
+/**
+ * Music command issued by a user. `MusicCommand<'play'>` is a play command
+ * with its payload typed; plain `MusicCommand` is the union of every type, so
+ * checking `cmd.type` narrows `cmd.data`.
+ */
+export type MusicCommand<T extends MusicCommandType = MusicCommandType> = {
+    [K in T]: MusicCommandEnvelope & {
+        type: K
+        /** Optional on the wire: the bot still checks it before use. */
+        data?: MusicCommandData<K>
+    }
+}[T]
 
 /** Information about a playable track. */
 export interface TrackInfo {
