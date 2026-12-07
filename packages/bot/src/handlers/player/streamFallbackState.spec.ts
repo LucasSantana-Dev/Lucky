@@ -1,6 +1,8 @@
 import {
     clearBridgeStamps,
     getStreamBridgeFallbackLabel,
+    getStreamBridgeSource,
+    stampBridgeSource,
     stampFallbackStage,
     STREAM_BRIDGE_FALLBACK_METADATA_KEY,
 } from './streamFallbackState'
@@ -123,7 +125,7 @@ describe('stampFallbackStage', () => {
     })
 })
 
-describe('clearBridgeStamps', () => {
+describe('bridge source stamp', () => {
     function trackWith(metadata: unknown) {
         const track = {
             metadata,
@@ -134,10 +136,23 @@ describe('clearBridgeStamps', () => {
         return track
     }
 
-    it('clears the fallback stamp and keeps the rest', () => {
+    it('stamps youtubei-native, keeping existing metadata', () => {
+        const track = trackWith({ isAutoplay: true })
+        stampBridgeSource(track as never, 'youtubei-native')
+        expect(getStreamBridgeSource(track)).toBe('youtubei-native')
+        expect(track.metadata).toMatchObject({ isAutoplay: true })
+    })
+
+    it('reads nothing from an unstamped track', () => {
+        expect(getStreamBridgeSource({})).toBeUndefined()
+        expect(getStreamBridgeSource({ metadata: null })).toBeUndefined()
+    })
+
+    it('clears both bridge stamps and keeps the rest', () => {
         const track = trackWith({
             isAutoplay: true,
             [STREAM_BRIDGE_FALLBACK_METADATA_KEY]: 'soundcloud-full',
+            streamBridgeSource: 'youtubei-native',
         })
         clearBridgeStamps(track as never)
         expect(track.metadata).toEqual({ isAutoplay: true })
