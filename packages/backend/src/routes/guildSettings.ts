@@ -19,17 +19,7 @@ import { paramToString as p } from '../utils/paramCoerce'
 // test below enforces.
 export const settingsBody = z
     .object({
-        prefix: z.string().min(1).max(5).optional(),
-        embedColor: z
-            .string()
-            .regex(/^0x[0-9A-Fa-f]{6}$/, 'Must be a hex color like 0x5865F2')
-            .optional(),
         language: z.enum(SUPPORTED_BOT_LANGUAGES).optional(),
-        allowPlaylists: z.boolean().optional(),
-        allowSpotify: z.boolean().optional(),
-        commandCooldown: z.number().int().min(0).max(300).optional(),
-        maxQueueSize: z.number().int().min(1).max(1000).optional(),
-        defaultVolume: z.number().int().min(1).max(200).optional(),
         voteSkipThreshold: z.number().int().min(1).max(100).optional(),
     })
     .strict()
@@ -37,20 +27,16 @@ export const settingsBody = z
 // `slug` selects which module's settings UI is calling this endpoint. Reads
 // return the whole GuildSettings record, so authorization gates on 'settings'
 // access, not the requested module: a 'music:manage' grant must not imply
-// access to unrelated fields like prefix or embedColor.
+// access to unrelated fields like language or the DJ role.
 const moduleSlugParam = s.guildIdParam.extend({
     slug: z.enum(RBAC_MODULES),
 })
 
 // Writes are limited to the module's own columns (#2637). Every key must also
 // appear in `GUILD_SETTINGS_EDITABLE_FIELDS` (enforced by the route test).
-// repeatMode is discord-player's QueueRepeatMode: 0 off, 1 track, 2 queue.
 export const musicModuleSettingsBody = z
     .object({
-        defaultVolume: z.number().int().min(1).max(200).optional(),
         autoPlayEnabled: z.boolean().optional(),
-        repeatMode: z.number().int().min(0).max(2).optional(),
-        shuffleEnabled: z.boolean().optional(),
     })
     .strict()
 
@@ -77,14 +63,7 @@ function validateModuleSettingsBody(
 }
 
 const DEFAULT_GUILD_SETTINGS = {
-    prefix: '/',
-    embedColor: '0x5865F2',
     language: 'en',
-    allowPlaylists: true,
-    allowSpotify: true,
-    commandCooldown: 3,
-    maxQueueSize: 100,
-    defaultVolume: 50,
     voteSkipThreshold: 50,
 }
 

@@ -12,12 +12,7 @@ import {
     Settings,
     Save,
     Loader2,
-    Hash,
     Globe,
-    Palette,
-    Volume2,
-    ListMusic,
-    Timer,
     Percent,
     Music,
     AlertTriangle,
@@ -30,7 +25,6 @@ import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import {
     Select,
     SelectContent,
@@ -62,19 +56,11 @@ type SettingsLoadError = {
 }
 
 const DEFAULT_SETTINGS: ServerSettings = {
-    prefix: '/',
-    embedColor: '0x5865F2',
     language: 'en',
-    allowPlaylists: true,
-    allowSpotify: true,
-    commandCooldown: 3,
-    maxQueueSize: 100,
-    defaultVolume: 50,
     voteSkipThreshold: 50,
 }
 
-type NumberSettingsKey =
-    'commandCooldown' | 'maxQueueSize' | 'defaultVolume' | 'voteSkipThreshold'
+type NumberSettingsKey = 'voteSkipThreshold'
 
 // Mirrors the min/max bounds of `settingsBody` in
 // packages/backend/src/routes/guildSettings.ts. Keep these in sync if that
@@ -83,9 +69,6 @@ const NUMBER_FIELD_BOUNDS: Record<
     NumberSettingsKey,
     { min: number; max: number }
 > = {
-    commandCooldown: { min: 0, max: 300 },
-    maxQueueSize: { min: 1, max: 1000 },
-    defaultVolume: { min: 1, max: 200 },
     voteSkipThreshold: { min: 1, max: 100 },
 }
 
@@ -105,26 +88,19 @@ function clampNumberField(key: NumberSettingsKey, rawValue: string): number {
 }
 
 /**
- * Projects a loaded settings object down to the nine fields the strict
+ * Projects a loaded settings object down to the fields the strict
  * `settingsBody` schema (packages/backend/src/routes/guildSettings.ts)
  * accepts, and coerces `language` to a supported value. The GET response
  * returns the full `GuildSettings` row, which carries service-only columns
- * (id, guildId, shuffleEnabled, autoPlayEnabled, createdAt, ...) that the
+ * (id, guildId, autoPlayEnabled, createdAt, ...) that the
  * strict schema rejects outright, so keeping them in form state would 400
  * every save for a guild that already has a settings row (#2236).
  */
 function pickEditableSettings(source: ServerSettings): ServerSettings {
     return {
-        prefix: source.prefix,
-        embedColor: source.embedColor,
         language: isBotLanguage(source.language)
             ? source.language
             : DEFAULT_BOT_LANGUAGE,
-        allowPlaylists: source.allowPlaylists,
-        allowSpotify: source.allowSpotify,
-        commandCooldown: source.commandCooldown,
-        maxQueueSize: source.maxQueueSize,
-        defaultVolume: source.defaultVolume,
         voteSkipThreshold: source.voteSkipThreshold,
     }
 }
@@ -665,59 +641,6 @@ export default function ServerSettingsPage() {
             />
 
             <fieldset disabled={!canManageSettings} className='contents'>
-                {/* General Settings */}
-                <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0 }}
-                >
-                    <Card className='p-5 space-y-5 border border-lucky-border'>
-                        <div className='flex items-center gap-2'>
-                            <Settings className='w-5 h-5 text-lucky-text-secondary' />
-                            <h2 className='type-title text-lucky-text-primary'>
-                                {t('serverSettings.general')}
-                            </h2>
-                        </div>
-
-                        <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-                            <div className='space-y-2'>
-                                <Label className='type-meta text-lucky-text-secondary flex items-center gap-1.5'>
-                                    <Hash className='w-3 h-3' />{' '}
-                                    {t('serverSettings.commandPrefix')}
-                                </Label>
-                                <Input
-                                    value={settings.prefix}
-                                    onChange={(e) =>
-                                        update('prefix', e.target.value)
-                                    }
-                                    placeholder={t(
-                                        'serverSettings.commandPrefixPlaceholder',
-                                    )}
-                                    maxLength={5}
-                                    className='bg-lucky-bg-tertiary border-lucky-border text-white w-24'
-                                />
-                            </div>
-                            <div className='space-y-2'>
-                                <Label className='type-meta text-lucky-text-secondary flex items-center gap-1.5'>
-                                    <Palette className='w-3 h-3' />{' '}
-                                    {t('serverSettings.embedColor')}
-                                </Label>
-                                <Input
-                                    value={settings.embedColor}
-                                    onChange={(e) =>
-                                        update('embedColor', e.target.value)
-                                    }
-                                    placeholder={t(
-                                        'serverSettings.embedColorPlaceholder',
-                                    )}
-                                    maxLength={8}
-                                    className='bg-lucky-bg-tertiary border-lucky-border text-white'
-                                />
-                            </div>
-                        </div>
-                    </Card>
-                </motion.div>
-
                 {/* Language */}
                 <motion.div
                     initial={{ opacity: 0, y: 8 }}
@@ -774,118 +697,6 @@ export default function ServerSettingsPage() {
                         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
                             <div className='space-y-2'>
                                 <Label className='type-meta text-lucky-text-secondary flex items-center gap-1.5'>
-                                    <Volume2 className='w-3 h-3' />{' '}
-                                    {t('serverSettings.defaultVolume')}
-                                </Label>
-                                <Input
-                                    type='number'
-                                    min={NUMBER_FIELD_BOUNDS.defaultVolume.min}
-                                    max={NUMBER_FIELD_BOUNDS.defaultVolume.max}
-                                    value={
-                                        numberDrafts.defaultVolume ??
-                                        settings.defaultVolume
-                                    }
-                                    onChange={(e) =>
-                                        setNumberDrafts((prev) => ({
-                                            ...prev,
-                                            defaultVolume: e.target.value,
-                                        }))
-                                    }
-                                    onBlur={(e) => {
-                                        update(
-                                            'defaultVolume',
-                                            clampNumberField(
-                                                'defaultVolume',
-                                                e.target.value,
-                                            ),
-                                        )
-                                        setNumberDrafts((prev) => {
-                                            const next = { ...prev }
-                                            delete next.defaultVolume
-                                            return next
-                                        })
-                                    }}
-                                    className='bg-lucky-bg-tertiary border-lucky-border text-white'
-                                />
-                            </div>
-                            <div className='space-y-2'>
-                                <Label className='type-meta text-lucky-text-secondary flex items-center gap-1.5'>
-                                    <ListMusic className='w-3 h-3' />{' '}
-                                    {t('serverSettings.maxQueueSize')}
-                                </Label>
-                                <Input
-                                    type='number'
-                                    min={NUMBER_FIELD_BOUNDS.maxQueueSize.min}
-                                    max={NUMBER_FIELD_BOUNDS.maxQueueSize.max}
-                                    value={
-                                        numberDrafts.maxQueueSize ??
-                                        settings.maxQueueSize
-                                    }
-                                    onChange={(e) =>
-                                        setNumberDrafts((prev) => ({
-                                            ...prev,
-                                            maxQueueSize: e.target.value,
-                                        }))
-                                    }
-                                    onBlur={(e) => {
-                                        update(
-                                            'maxQueueSize',
-                                            clampNumberField(
-                                                'maxQueueSize',
-                                                e.target.value,
-                                            ),
-                                        )
-                                        setNumberDrafts((prev) => {
-                                            const next = { ...prev }
-                                            delete next.maxQueueSize
-                                            return next
-                                        })
-                                    }}
-                                    className='bg-lucky-bg-tertiary border-lucky-border text-white'
-                                />
-                            </div>
-                            <div className='space-y-2'>
-                                <Label className='type-meta text-lucky-text-secondary flex items-center gap-1.5'>
-                                    <Timer className='w-3 h-3' />{' '}
-                                    {t('serverSettings.commandCooldown')}
-                                </Label>
-                                <Input
-                                    type='number'
-                                    min={
-                                        NUMBER_FIELD_BOUNDS.commandCooldown.min
-                                    }
-                                    max={
-                                        NUMBER_FIELD_BOUNDS.commandCooldown.max
-                                    }
-                                    value={
-                                        numberDrafts.commandCooldown ??
-                                        settings.commandCooldown
-                                    }
-                                    onChange={(e) =>
-                                        setNumberDrafts((prev) => ({
-                                            ...prev,
-                                            commandCooldown: e.target.value,
-                                        }))
-                                    }
-                                    onBlur={(e) => {
-                                        update(
-                                            'commandCooldown',
-                                            clampNumberField(
-                                                'commandCooldown',
-                                                e.target.value,
-                                            ),
-                                        )
-                                        setNumberDrafts((prev) => {
-                                            const next = { ...prev }
-                                            delete next.commandCooldown
-                                            return next
-                                        })
-                                    }}
-                                    className='bg-lucky-bg-tertiary border-lucky-border text-white'
-                                />
-                            </div>
-                            <div className='space-y-2'>
-                                <Label className='type-meta text-lucky-text-secondary flex items-center gap-1.5'>
                                     <Percent className='w-3 h-3' />{' '}
                                     {t('serverSettings.voteSkipThreshold')}
                                 </Label>
@@ -926,64 +737,6 @@ export default function ServerSettingsPage() {
                                     className='bg-lucky-bg-tertiary border-lucky-border text-white'
                                 />
                             </div>
-                        </div>
-                    </Card>
-                </motion.div>
-
-                {/* Permissions */}
-                <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 }}
-                >
-                    <Card className='p-5 space-y-4 border border-lucky-border'>
-                        <div className='flex items-center justify-between'>
-                            <div className='flex items-center gap-3'>
-                                <div className='p-2 rounded-lg bg-lucky-brand/15'>
-                                    <ListMusic className='w-4 h-4 text-lucky-brand-text' />
-                                </div>
-                                <div>
-                                    <h3 className='type-body-sm font-semibold text-lucky-text-primary'>
-                                        {t('serverSettings.allowPlaylists')}
-                                    </h3>
-                                    <p className='type-meta text-lucky-text-tertiary mt-0.5 uppercase tracking-wide font-semibold'>
-                                        {t(
-                                            'serverSettings.allowPlaylistsDescription',
-                                        )}
-                                    </p>
-                                </div>
-                            </div>
-                            <Switch
-                                disabled={!canManageSettings}
-                                checked={settings.allowPlaylists}
-                                onCheckedChange={(v: boolean) =>
-                                    update('allowPlaylists', v)
-                                }
-                            />
-                        </div>
-                        <div className='flex items-center justify-between'>
-                            <div className='flex items-center gap-3'>
-                                <div className='p-2 rounded-lg bg-lucky-brand/15'>
-                                    <Music className='w-4 h-4 text-lucky-brand-text' />
-                                </div>
-                                <div>
-                                    <h3 className='type-body-sm font-semibold text-lucky-text-primary'>
-                                        {t('serverSettings.allowSpotify')}
-                                    </h3>
-                                    <p className='type-meta text-lucky-text-tertiary mt-0.5 uppercase tracking-wide font-semibold'>
-                                        {t(
-                                            'serverSettings.allowSpotifyDescription',
-                                        )}
-                                    </p>
-                                </div>
-                            </div>
-                            <Switch
-                                disabled={!canManageSettings}
-                                checked={settings.allowSpotify}
-                                onCheckedChange={(v: boolean) =>
-                                    update('allowSpotify', v)
-                                }
-                            />
                         </div>
                     </Card>
                 </motion.div>

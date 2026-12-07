@@ -313,26 +313,13 @@ model GuildSettings {
   guild   Guild  @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
 
   // Music settings
-  defaultVolume   Int          @default(50)
-  maxQueueSize    Int          @default(100)
   autoPlayEnabled Boolean      @default(true)
   autoplayMode    AutoplayMode @default(similar)
   autoplayGenres  String[]     @default([])
   blockSertanejo  Boolean      @default(true)
-  repeatMode      Int          @default(0)
-  shuffleEnabled  Boolean      @default(false)
 
   // Bot settings
-  prefix     String? @default("/")
-  embedColor String? @default("0x5865F2")
-  language   String  @default("en")
-
-  // Permissions
-  allowPlaylists Boolean @default(true)
-  allowSpotify   Boolean @default(true)
-
-  // Rate limiting
-  commandCooldown Int @default(3) // seconds
+  language String @default("en")
 
   // DJ / moderation
   djRoleId           String?

@@ -12,14 +12,7 @@ const GUILD_STORAGE = JSON.stringify({
 // `managerRoles`/`updatesChannel`/`disableWarnings`/`timezone` fields the
 // dashboard used to post (#2219).
 const MOCK_SETTINGS = {
-    prefix: '!',
-    embedColor: '0x5865F2',
     language: 'en',
-    allowPlaylists: true,
-    allowSpotify: true,
-    commandCooldown: 3,
-    maxQueueSize: 100,
-    defaultVolume: 50,
     voteSkipThreshold: 50,
 }
 
@@ -28,7 +21,7 @@ test.describe('Server Settings save payload', () => {
         await setupMockApiResponses(page)
     })
 
-    test('saves prefix and posts the real column name, not commandPrefix', async ({
+    test('saves the vote-skip threshold and posts only real column names', async ({
         page,
     }) => {
         let capturedBody: Record<string, unknown> | null = null
@@ -71,9 +64,10 @@ test.describe('Server Settings save payload', () => {
         await page.goto('/settings')
         await page.waitForLoadState('domcontentloaded')
 
-        const prefixInput = page.getByPlaceholder('!')
-        await expect(prefixInput).toBeVisible({ timeout: 10000 })
-        await prefixInput.fill('?')
+        const voteSkipInput = page.getByRole('spinbutton')
+        await expect(voteSkipInput).toBeVisible({ timeout: 10000 })
+        await voteSkipInput.fill('70')
+        await voteSkipInput.blur()
 
         const saveButton = page
             .getByRole('button', { name: /Save Changes/i })
@@ -82,7 +76,8 @@ test.describe('Server Settings save payload', () => {
 
         await expect.poll(() => capturedBody, { timeout: 5000 }).not.toBeNull()
 
-        expect(capturedBody).toMatchObject({ prefix: '?' })
+        expect(capturedBody).toMatchObject({ voteSkipThreshold: 70 })
         expect(capturedBody).not.toHaveProperty('commandPrefix')
+        expect(capturedBody).not.toHaveProperty('prefix')
     })
 })
