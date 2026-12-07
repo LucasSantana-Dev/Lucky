@@ -77,15 +77,15 @@ function jumpQueueAndSkip(queue: GuildQueue, tracks: Track[]): void {
 
 export async function handlePlay(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'play'>,
 ): Promise<Result> {
-    const query = cmd.data?.query as string
+    const query = cmd.data?.query
     if (!query) return fail(cmd.id, cmd.guildId, 'No query provided')
 
     const guild = client.guilds.cache.get(cmd.guildId)
     if (!guild) return fail(cmd.id, cmd.guildId, 'Guild not found')
 
-    const voiceChannelId = cmd.data?.voiceChannelId as string | undefined
+    const voiceChannelId = cmd.data?.voiceChannelId
     if (voiceChannelId && !guild.channels.cache.get(voiceChannelId)) {
         return fail(cmd.id, cmd.guildId, 'Voice channel not found')
     }
@@ -184,12 +184,15 @@ export async function handleStop(
 
 export async function handleVolume(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'volume'>,
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
+    const volume = cmd.data?.volume
+    if (typeof volume !== 'number')
+        return fail(cmd.id, cmd.guildId, 'Invalid volume')
     // Through the fade, or its next tick puts the old level back.
-    setChosenVolume(queue, cmd.data?.volume as number)
+    setChosenVolume(queue, volume)
     return publishAndOk(client, cmd)
 }
 
@@ -205,11 +208,11 @@ export async function handleShuffle(
 
 export async function handleRepeat(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'repeat'>,
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
-    const mode = repeatModeToEnum(cmd.data?.mode as string)
+    const mode = repeatModeToEnum(cmd.data?.mode ?? 'off')
     queue.setRepeatMode(mode)
     if (mode === QueueRepeatMode.AUTOPLAY) resumeAutoplay(cmd.guildId)
     return publishAndOk(client, cmd)
@@ -217,11 +220,14 @@ export async function handleRepeat(
 
 export async function handleSeek(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'seek'>,
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
-    await queue.node.seek(cmd.data?.position as number)
+    const position = cmd.data?.position
+    if (typeof position !== 'number')
+        return fail(cmd.id, cmd.guildId, 'Invalid position')
+    await queue.node.seek(position)
     return publishAndOk(client, cmd)
 }
 

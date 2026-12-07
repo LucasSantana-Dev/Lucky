@@ -6,6 +6,7 @@ import {
     handlePlay,
     handleRepeat,
     handleVolume,
+    handleSeek,
 } from './commandHandlers'
 import { repeatModeToEnum } from './mappers'
 import { QueueRepeatMode } from 'discord-player'
@@ -144,6 +145,55 @@ describe('handleVolume', () => {
 
         expect(setChosenVolumeMock).not.toHaveBeenCalled()
         expect(result.success).toBe(false)
+    })
+
+    it('refuses a command without a volume instead of setting undefined', async () => {
+        resolveGuildQueueMock.mockReturnValue({ queue: { node: {} } })
+
+        const result = await handleVolume(
+            {} as any,
+            { id: 'cmd-v3', guildId: 'guild-1' } as any,
+        )
+
+        expect(setChosenVolumeMock).not.toHaveBeenCalled()
+        expect(result.error).toBe('Invalid volume')
+    })
+})
+
+describe('handleSeek', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        buildQueueStateMock.mockResolvedValue({ guildId: 'guild-1' })
+    })
+
+    it('seeks to the position in ms', async () => {
+        const seek = jest.fn()
+        resolveGuildQueueMock.mockReturnValue({ queue: { node: { seek } } })
+
+        const result = await handleSeek(
+            {} as any,
+            {
+                id: 'cmd-s',
+                guildId: 'guild-1',
+                data: { position: 4200 },
+            } as any,
+        )
+
+        expect(seek).toHaveBeenCalledWith(4200)
+        expect(result.success).toBe(true)
+    })
+
+    it('refuses a command without a position', async () => {
+        const seek = jest.fn()
+        resolveGuildQueueMock.mockReturnValue({ queue: { node: { seek } } })
+
+        const result = await handleSeek(
+            {} as any,
+            { id: 'cmd-s2', guildId: 'guild-1' } as any,
+        )
+
+        expect(seek).not.toHaveBeenCalled()
+        expect(result.error).toBe('Invalid position')
     })
 })
 
