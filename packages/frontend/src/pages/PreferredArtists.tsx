@@ -32,10 +32,14 @@ function normalizeArtistKey(name: string): string {
  */
 const SUGGESTION_RETRY_DELAYS_MS = [3_000, 8_000]
 
+class StaleGuildError extends Error {}
+
 async function fetchSuggestionsWithRetry(
     guildId: string | undefined,
+    isStale: () => boolean,
 ): Promise<SpotifyArtist[]> {
     for (let attempt = 0; ; attempt++) {
+        if (isStale()) throw new StaleGuildError()
         try {
             const res = await api.artists.getSuggestions(guildId)
             return res.data.artists
@@ -44,6 +48,7 @@ async function fetchSuggestionsWithRetry(
             const retryable = err instanceof ApiError && err.status === 503
             if (!retryable || delay === undefined) throw err
             await new Promise((resolve) => setTimeout(resolve, delay))
+            if (isStale()) throw new StaleGuildError()
         }
     }
 }
@@ -116,10 +121,17 @@ export default function PreferredArtistsPage() {
     const [related, setRelated] = useState<Map<string, RelatedState>>(new Map())
     const requestedRelated = useRef<Set<string>>(new Set())
 
+    // Answers that arrive after a switch to another server are dropped, so
+    // one server's likes and plays never show (or get saved) on another.
+    const guildRef = useRef(guildId)
+    guildRef.current = guildId
+
     const loadPreferences = useCallback(async () => {
         if (!guildId) return
+        const isStale = () => guildRef.current !== guildId
         try {
             const res = await api.artists.getPreferences(guildId)
+            if (isStale()) return
             const map = new Map<string, ArtistPreference>()
             for (const p of res.data.preferences) map.set(p.artistKey, p)
             blockedAtLoad.current = new Set(
@@ -131,25 +143,30 @@ export default function PreferredArtistsPage() {
         } catch {
             // best-effort; the shelves still work without saved likes
         } finally {
-            setPreferencesLoaded(true)
+            if (!isStale()) setPreferencesLoaded(true)
         }
     }, [guildId])
 
     const loadSuggestions = useCallback(async () => {
+        const isStale = () => guildRef.current !== guildId
         setSuggestionsLoading(true)
         setSuggestionsError(false)
         try {
-            setSuggestions(await fetchSuggestionsWithRetry(guildId))
-        } catch {
+            const artists = await fetchSuggestionsWithRetry(guildId, isStale)
+            if (isStale()) return
+            setSuggestions(artists)
+            setSuggestionsLoading(false)
+        } catch (err) {
+            if (err instanceof StaleGuildError || isStale()) return
             setSuggestions([])
             setSuggestionsError(true)
-        } finally {
             setSuggestionsLoading(false)
         }
     }, [guildId])
 
     const loadPlayed = useCallback(async () => {
         if (!guildId) return
+        const isStale = () => guildRef.current !== guildId
         setPlayedLoading(true)
         try {
             const res = await api.trackHistory.getTopArtists(
@@ -170,6 +187,7 @@ export default function PreferredArtistsPage() {
                     // initials stand in for missing photos
                 }
             }
+            if (isStale()) return
             setPlayed(
                 ranked.map((a) => ({
                     name: a.artist,
@@ -178,9 +196,9 @@ export default function PreferredArtistsPage() {
                 })),
             )
         } catch {
-            setPlayed([])
+            if (!isStale()) setPlayed([])
         } finally {
-            setPlayedLoading(false)
+            if (!isStale()) setPlayedLoading(false)
         }
     }, [guildId])
 
@@ -188,7 +206,10 @@ export default function PreferredArtistsPage() {
         setOpened([])
         setRelated(new Map())
         requestedRelated.current = new Set()
+        setPreferences(new Map())
         setPreferencesLoaded(false)
+        setSuggestions([])
+        setPlayed([])
         void loadPreferences()
         void loadSuggestions()
         void loadPlayed()
@@ -332,7 +353,7 @@ export default function PreferredArtistsPage() {
                 ],
             })
             const saved = res.data.preferences?.[0]
-            if (saved) {
+            if (saved && guildRef.current === guildId) {
                 setPreferences((prev) => {
                     const map = new Map(prev)
                     map.delete(key)

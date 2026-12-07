@@ -479,6 +479,37 @@ describe('PreferredArtistsPage', () => {
         expect(mockSavePreferencesBatch).not.toHaveBeenCalled()
     })
 
+    test('drops answers for a server the user already left', async () => {
+        let resolveOld: (v: unknown) => void = () => {}
+        mockGetPreferences.mockImplementation((id: string) =>
+            id === 'guild-1'
+                ? new Promise((r) => {
+                      resolveOld = r
+                  })
+                : Promise.resolve({
+                      data: { preferences: [pref('Muse', 'prefer')] },
+                  }),
+        )
+        const view = renderPage()
+        vi.mocked(useGuildSelection).mockReturnValue({
+            selectedGuild: { id: 'guild-2', name: 'Other' },
+        } as any)
+        view.rerender(
+            <MemoryRouter initialEntries={['/music/artists']}>
+                <PreferredArtistsPage />
+            </MemoryRouter>,
+        )
+        const liked = await waitFor(() => region('Artists you like'))
+        await waitFor(() =>
+            expect(within(liked).getByText('Muse')).toBeInTheDocument(),
+        )
+        await act(async () => {
+            resolveOld({ data: { preferences: [pref('Radiohead', 'prefer')] } })
+        })
+        expect(within(liked).queryByText('Radiohead')).not.toBeInTheDocument()
+        expect(within(liked).getByText('Muse')).toBeInTheDocument()
+    })
+
     test('retries a 503 quietly before showing suggestions', async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true })
         try {
