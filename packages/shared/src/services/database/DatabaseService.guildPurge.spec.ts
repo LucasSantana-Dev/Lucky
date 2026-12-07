@@ -166,6 +166,13 @@ describe('DatabaseService.purgeDepartedGuildData', () => {
         })
     })
 
+    it('purges the DJ of the week awards with the recap weeks', () => {
+        expect(GUILD_PURGE_TARGETS).toContainEqual({
+            table: 'dj_week_awards',
+            model: 'djWeekAward',
+        })
+    })
+
     it('never deletes the guilds row or analytics tables', () => {
         const purged = GUILD_PURGE_TARGETS.map((t) => t.table)
         for (const kept of [
