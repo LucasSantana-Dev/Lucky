@@ -48,7 +48,7 @@ CREATE UNIQUE INDEX "global_feature_toggles_name_key" ON "global_feature_toggles
 
 **Populated by:** The admin panel (`POST /api/toggles/global/:name`) or directly via Prisma upsert. Table starts empty — all flags fall through to Vercel/env until explicitly overridden.
 
-**Flags:** 18 flags defined in `packages/shared/src/config/featureToggles.ts`, each with a category (music, integrations, moderation, community) the admin panel groups by (AUTOPLAY, LYRICS, ARTIST_COMMAND, ALBUM_COMMAND, etc.).
+**Flags:** 16 flags defined in `packages/shared/src/config/featureToggles.ts`, each with a category (music, integrations, moderation, community) the admin panel groups by (LYRICS, ARTIST_COMMAND, ALBUM_COMMAND, etc.).
 
 ## Applying the v2.8.0 migration on homelab
 

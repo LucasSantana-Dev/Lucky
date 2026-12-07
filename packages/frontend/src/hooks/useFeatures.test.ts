@@ -53,7 +53,7 @@ describe('useFeatures', () => {
             isLoading: false,
         }
         featuresState = {
-            globalToggles: { AUTOPLAY: true },
+            globalToggles: { COLLABORATIVE_PLAYLIST: true },
             globalToggleProvider: 'database',
             globalTogglesWritable: false,
             isLoading: false,
@@ -123,9 +123,12 @@ describe('useFeatures', () => {
     test('delegates global toggle updates', () => {
         const { result } = renderHook(() => useFeatures())
 
-        result.current.handleGlobalToggle('AUTOPLAY', false)
+        result.current.handleGlobalToggle('COLLABORATIVE_PLAYLIST', false)
 
-        expect(updateGlobalToggle).toHaveBeenCalledWith('AUTOPLAY', false)
+        expect(updateGlobalToggle).toHaveBeenCalledWith(
+            'COLLABORATIVE_PLAYLIST',
+            false,
+        )
     })
 
     test('shows error toast when global toggle update fails', async () => {
@@ -135,7 +138,7 @@ describe('useFeatures', () => {
         const { result } = renderHook(() => useFeatures())
 
         await act(async () => {
-            result.current.handleGlobalToggle('AUTOPLAY', false)
+            result.current.handleGlobalToggle('COLLABORATIVE_PLAYLIST', false)
             await new Promise((r) => setTimeout(r, 10))
         })
 

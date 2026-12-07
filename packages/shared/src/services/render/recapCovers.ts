@@ -1,4 +1,5 @@
 import { isIP } from 'node:net'
+import { mapWithConcurrency } from '../../utils/async'
 import { discardBody, mediaType, readCappedBody } from './recapHttp'
 
 /** Hard cap per cover, matching the renderer's own limit (64 KB decoded). */
@@ -215,29 +216,20 @@ export async function fetchCovers(
     const signal = options.signal
         ? AbortSignal.any([phase, options.signal])
         : phase
-    const results: Array<string | null> = urls.map(() => null)
-    let next = 0
-    const worker = async () => {
-        while (next < urls.length && !signal.aborted) {
-            const index = next++
-            results[index] = await fetchCover(urls[index], {
+    let started = 0
+    const results = await mapWithConcurrency(
+        urls,
+        options.concurrency ?? COVER_CONCURRENCY,
+        (url) => {
+            started++
+            return fetchCover(url, {
                 fetch: options.fetch,
                 signal,
                 stats: options.stats,
             })
-        }
-    }
-    await Promise.all(
-        Array.from(
-            {
-                length: Math.min(
-                    options.concurrency ?? COVER_CONCURRENCY,
-                    urls.length,
-                ),
-            },
-            worker,
-        ),
+        },
+        { signal, skipped: null },
     )
-    if (options.stats) options.stats.skipped += urls.length - next
+    if (options.stats) options.stats.skipped += urls.length - started
     return results
 }

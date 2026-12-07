@@ -9,6 +9,7 @@ import {
     requireDJRoleInGuild,
     requireSameVoiceChannel,
 } from '../../../utils/command/commandValidations'
+import { formatMs } from '../../../utils/music/relativeSeek'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 import { createErrorEmbed } from '../../../utils/general/embeds'
 import { buildCommandTrackEmbed } from '../../../utils/general/responseEmbeds'
@@ -35,13 +36,6 @@ function parseTimeToMs(timeStr: string): number | null {
     }
 
     return null
-}
-
-function formatMs(ms: number): string {
-    const totalSeconds = Math.floor(ms / 1000)
-    const minutes = Math.floor(totalSeconds / 60)
-    const seconds = totalSeconds % 60
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`
 }
 
 export default new Command({

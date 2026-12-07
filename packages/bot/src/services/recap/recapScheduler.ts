@@ -1,4 +1,4 @@
-import type { Client, Guild, TextChannel, VoiceChannel } from 'discord.js'
+import type { Guild, TextChannel, VoiceChannel } from 'discord.js'
 import { AttachmentBuilder, ChannelType, PermissionFlagsBits } from 'discord.js'
 import {
     countWeekVotes,
@@ -23,12 +23,12 @@ import {
     renderFallbackTotal,
 } from '../../utils/monitoring/prometheus'
 import { renderRecapCard } from './recapCard'
-import { recapIdentity } from './recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 import { archiveRecapWeeks } from './recapArchive'
 import { sweepAchievements } from '../achievements/achievementSweep'
 import { buildRecapMessage, type RecapMessageInput } from './recapMessage'
 import { loadRecapIdeas } from '../ideaVote/ideaVote'
-import type { RenderFailureReason } from './recapRenderClient'
+import type { RenderFailureReason } from '@lucky/shared/services/render/recapRenderClient'
 import {
     COMEBACK_WEEKS,
     comebackWindow,
@@ -902,11 +902,3 @@ export class RecapScheduler extends IntervalScheduler {
 }
 
 export const recapScheduler = new RecapScheduler()
-
-export function startRecapScheduler(client: Client): void {
-    recapScheduler.start(client)
-}
-
-export function stopRecapScheduler(): void {
-    recapScheduler.stop()
-}

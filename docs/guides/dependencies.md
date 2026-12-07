@@ -29,7 +29,6 @@ This document summarizes the project’s NPM dependencies: what is used where, w
 - **Core**: `@prisma/client`, `ioredis`, `zod`, `dotenv`, `uuid`, `chalk` – all current and maintained.
 - **Observability**: `@sentry/node` – keep on recent patch (e.g. 10.37).
 - **Feature flags**: `@vercel/flags-core` – global flag evaluation via `FLAGS`; per-guild overrides remain in PostgreSQL.
-- **Optional**: `@infisical/sdk` – optional; no hard dependency.
 
 ### `packages/bot`
 
@@ -65,7 +64,6 @@ This document summarizes the project’s NPM dependencies: what is used where, w
 - **No duplicate type packages in dependencies**: Put `@types/*` only in devDependencies where they are used.
 - **Single source for shared deps**: Prefer one version of `@prisma/client`, `zod`, `typescript` in the monorepo (root or shared) and align workspaces.
 - **No redundant runtimes**: Bot uses tsup; no `module-alias` or extra path hacks.
-- **Optional deps**: Keep `@infisical/sdk` optional so install and CI work without extra provider setup when possible.
 
 ## Upgrade order (suggested)
 

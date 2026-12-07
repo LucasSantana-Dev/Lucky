@@ -1,4 +1,4 @@
-import { registerExecutor, getExecutor, hasExecutor } from './executorRegistry'
+import { registerExecutor, getExecutor } from './executorRegistry'
 import type {
     BatchJobExecutor,
     BatchJobType,
@@ -13,15 +13,13 @@ function fakeExecutor(jobType: BatchJobType): BatchJobExecutor {
 }
 
 describe('executorRegistry', () => {
-    it('returns null and hasExecutor=false for an unregistered type', () => {
+    it('returns null for an unregistered type', () => {
         expect(getExecutor('purge_batch')).toBeNull()
-        expect(hasExecutor('purge_batch')).toBe(false)
     })
 
     it('registers and retrieves an executor by job type', () => {
         const exec = fakeExecutor('bulk_ban')
         registerExecutor(exec)
-        expect(hasExecutor('bulk_ban')).toBe(true)
         expect(getExecutor('bulk_ban')).toBe(exec)
     })
 

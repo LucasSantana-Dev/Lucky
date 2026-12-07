@@ -31,7 +31,6 @@ const QueueRepeatMode = {
     AUTOPLAY: 3,
 } as const
 
-const featureEnabledMock = jest.fn()
 const replenishQueueMock = jest.fn()
 const addTrackToHistoryMock = jest.fn()
 const sendNowPlayingEmbedMock = jest.fn()
@@ -90,11 +89,7 @@ jest.mock('../../services/musicManagement/restartNotice', () => ({
     postRestartNotice: (...a: unknown[]) => postRestartNoticeMock(...a),
 }))
 
-jest.mock('@lucky/shared/services', () => ({
-    featureToggleService: {
-        isEnabled: (...args: unknown[]) => featureEnabledMock(...args),
-    },
-}))
+jest.mock('@lucky/shared/services', () => ({}))
 
 jest.mock('../../services/musicManagement/queueOperations', () => ({
     replenishQueue: (...args: unknown[]) => replenishQueueMock(...args),
@@ -300,7 +295,6 @@ describe('trackHandlers autoplay replenishment', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         guildRecentSkipCounts.clear()
-        featureEnabledMock.mockResolvedValue(true)
         replenishQueueMock.mockResolvedValue(undefined)
         addTrackToHistoryMock.mockResolvedValue(undefined)
         sendNowPlayingEmbedMock.mockResolvedValue(undefined)
@@ -1200,7 +1194,6 @@ describe('track history playback fields (#2652)', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         guildRecentSkipCounts.clear()
-        featureEnabledMock.mockResolvedValue(true)
         replenishQueueMock.mockResolvedValue(undefined)
         addTrackToHistoryMock.mockResolvedValue(undefined)
         sendNowPlayingEmbedMock.mockResolvedValue(undefined)
@@ -1416,7 +1409,6 @@ describe('track history when a queue is deleted mid-play', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         guildRecentSkipCounts.clear()
-        featureEnabledMock.mockResolvedValue(true)
         replenishQueueMock.mockResolvedValue(undefined)
         addTrackToHistoryMock.mockResolvedValue(undefined)
         sendNowPlayingEmbedMock.mockResolvedValue(undefined)
@@ -2045,7 +2037,6 @@ describe('autoplay rejection feedback (#2933)', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         guildRecentSkipCounts.clear()
-        featureEnabledMock.mockResolvedValue(true)
         replenishQueueMock.mockResolvedValue(undefined)
         addTrackToHistoryMock.mockResolvedValue(undefined)
         sendNowPlayingEmbedMock.mockResolvedValue(undefined)

@@ -79,7 +79,7 @@ describe('GlobalTogglesSection', () => {
         mockStore([
             feature('MODERATION', 'moderation'),
             feature('LASTFM_INTEGRATION', 'integrations'),
-            feature('AUTOPLAY', 'music'),
+            feature('COLLABORATIVE_PLAYLIST', 'music'),
             feature('EMBED_BUILDER', 'community'),
         ])
         render(<GlobalTogglesSection {...baseProps} />)
@@ -95,7 +95,7 @@ describe('GlobalTogglesSection', () => {
         ])
         expect(
             within(screen.getByTestId('flags-category-music')).getByTestId(
-                'feature-card-AUTOPLAY',
+                'feature-card-COLLABORATIVE_PLAYLIST',
             ),
         ).toBeInTheDocument()
         expect(
@@ -106,7 +106,10 @@ describe('GlobalTogglesSection', () => {
     })
 
     test('keeps a flag without a category in an "Other" group', () => {
-        mockStore([feature('AUTOPLAY', 'music'), feature('NEW_FLAG')])
+        mockStore([
+            feature('COLLABORATIVE_PLAYLIST', 'music'),
+            feature('NEW_FLAG'),
+        ])
         render(<GlobalTogglesSection {...baseProps} />)
         expect(
             within(screen.getByTestId('flags-category-other')).getByTestId(
@@ -116,7 +119,7 @@ describe('GlobalTogglesSection', () => {
     })
 
     test('hides empty categories', () => {
-        mockStore([feature('AUTOPLAY', 'music')])
+        mockStore([feature('COLLABORATIVE_PLAYLIST', 'music')])
         render(<GlobalTogglesSection {...baseProps} />)
         expect(
             screen.queryByTestId('flags-category-moderation'),
@@ -125,14 +128,17 @@ describe('GlobalTogglesSection', () => {
 
     test('counts the flags that are on, overall and per category', () => {
         mockStore([
-            feature('AUTOPLAY', 'music'),
+            feature('COLLABORATIVE_PLAYLIST', 'music'),
             feature('LYRICS', 'music'),
             feature('MODERATION', 'moderation'),
         ])
         render(
             <GlobalTogglesSection
                 {...baseProps}
-                toggles={toggles({ AUTOPLAY: true, MODERATION: true })}
+                toggles={toggles({
+                    COLLABORATIVE_PLAYLIST: true,
+                    MODERATION: true,
+                })}
                 sources={{ LYRICS: 'database' }}
             />,
         )
@@ -145,17 +151,22 @@ describe('GlobalTogglesSection', () => {
     })
 
     test('marks the flags saved in the panel', () => {
-        mockStore([feature('AUTOPLAY', 'music'), feature('LYRICS', 'music')])
+        mockStore([
+            feature('COLLABORATIVE_PLAYLIST', 'music'),
+            feature('LYRICS', 'music'),
+        ])
         render(
             <GlobalTogglesSection
                 {...baseProps}
-                sources={{ AUTOPLAY: 'database', LYRICS: 'environment' }}
+                sources={{
+                    COLLABORATIVE_PLAYLIST: 'database',
+                    LYRICS: 'environment',
+                }}
             />,
         )
-        expect(screen.getByTestId('feature-card-AUTOPLAY')).toHaveAttribute(
-            'data-changed',
-            'true',
-        )
+        expect(
+            screen.getByTestId('feature-card-COLLABORATIVE_PLAYLIST'),
+        ).toHaveAttribute('data-changed', 'true')
         expect(screen.getByTestId('feature-card-LYRICS')).toHaveAttribute(
             'data-changed',
             'false',
@@ -163,12 +174,11 @@ describe('GlobalTogglesSection', () => {
     })
 
     test('defaults a missing toggle to off', () => {
-        mockStore([feature('AUTOPLAY', 'music')])
+        mockStore([feature('COLLABORATIVE_PLAYLIST', 'music')])
         render(<GlobalTogglesSection {...baseProps} />)
-        expect(screen.getByTestId('feature-card-AUTOPLAY')).toHaveAttribute(
-            'data-enabled',
-            'false',
-        )
+        expect(
+            screen.getByTestId('feature-card-COLLABORATIVE_PLAYLIST'),
+        ).toHaveAttribute('data-enabled', 'false')
     })
 
     test.each([
@@ -178,7 +188,7 @@ describe('GlobalTogglesSection', () => {
     ])(
         'writable=%s canEdit=%s gives readOnly=%s',
         (writable, canEdit, readOnly) => {
-            mockStore([feature('AUTOPLAY', 'music')])
+            mockStore([feature('COLLABORATIVE_PLAYLIST', 'music')])
             render(
                 <GlobalTogglesSection
                     {...baseProps}
@@ -186,15 +196,14 @@ describe('GlobalTogglesSection', () => {
                     canEdit={canEdit}
                 />,
             )
-            expect(screen.getByTestId('feature-card-AUTOPLAY')).toHaveAttribute(
-                'data-readonly',
-                readOnly,
-            )
+            expect(
+                screen.getByTestId('feature-card-COLLABORATIVE_PLAYLIST'),
+            ).toHaveAttribute('data-readonly', readOnly)
         },
     )
 
     test('a viewer who cannot edit does not get the external note', () => {
-        mockStore([feature('AUTOPLAY', 'music')])
+        mockStore([feature('COLLABORATIVE_PLAYLIST', 'music')])
         render(
             <GlobalTogglesSection
                 {...baseProps}
@@ -214,16 +223,18 @@ describe('GlobalTogglesSection', () => {
             name: FeatureToggleName,
             enabled: boolean,
         ) => void
-        mockStore([feature('AUTOPLAY', 'music')])
+        mockStore([feature('COLLABORATIVE_PLAYLIST', 'music')])
         render(
             <GlobalTogglesSection
                 {...baseProps}
-                toggles={toggles({ AUTOPLAY: false })}
+                toggles={toggles({ COLLABORATIVE_PLAYLIST: false })}
                 writable={true}
                 onToggle={onToggle}
             />,
         )
-        await user.click(screen.getByTestId('feature-card-AUTOPLAY'))
-        expect(onToggle).toHaveBeenCalledWith('AUTOPLAY', true)
+        await user.click(
+            screen.getByTestId('feature-card-COLLABORATIVE_PLAYLIST'),
+        )
+        expect(onToggle).toHaveBeenCalledWith('COLLABORATIVE_PLAYLIST', true)
     })
 })
