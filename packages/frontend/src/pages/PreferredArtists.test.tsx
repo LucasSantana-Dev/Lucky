@@ -474,6 +474,45 @@ describe('PreferredArtistsPage', () => {
         })
     })
 
+    test('"See all" searches, filters and sorts what you saved', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: {
+                preferences: [
+                    pref('Mitski', 'prefer', '2026-12-03T00:00:00.000Z'),
+                    pref('Abba', 'prefer', '2026-12-01T00:00:00.000Z'),
+                    pref('Radiohead', 'prefer', '2026-12-02T00:00:00.000Z'),
+                    pref('Slipknot', 'block'),
+                ],
+            },
+        })
+        renderPage('/music/artists?view=liked')
+        const names = () =>
+            screen
+                .getAllByTestId('artist-card')
+                .map((card) => card.querySelector('p[title]')?.textContent)
+        await waitFor(() =>
+            expect(names()).toEqual(['Mitski', 'Radiohead', 'Abba']),
+        )
+
+        fireEvent.change(screen.getByRole('combobox'), {
+            target: { value: 'az' },
+        })
+        expect(names()).toEqual(['Abba', 'Mitski', 'Radiohead'])
+
+        fireEvent.change(
+            screen.getByRole('searchbox', { name: 'Search your artists' }),
+            { target: { value: 'radio' } },
+        )
+        expect(names()).toEqual(['Radiohead'])
+
+        fireEvent.change(
+            screen.getByRole('searchbox', { name: 'Search your artists' }),
+            { target: { value: '' } },
+        )
+        fireEvent.click(screen.getByRole('radio', { name: "Don't recommend" }))
+        expect(names()).toEqual(['Slipknot'])
+    })
+
     test('"Edit" removes a liked artist in one tap', async () => {
         mockGetPreferences.mockResolvedValue({
             data: {

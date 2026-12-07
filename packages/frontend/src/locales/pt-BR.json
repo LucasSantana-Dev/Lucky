@@ -1567,7 +1567,16 @@
         "playFailed": "Não deu pra tocar. Entre num canal de voz e tente de novo.",
         "editLiked": "Editar",
         "doneEditing": "Concluir",
-        "removeArtist": "Tirar {{name}} das curtidas"
+        "removeArtist": "Tirar {{name}} das curtidas",
+        "filterLibrary": "Mostrar",
+        "filterLiked": "Curtidos",
+        "filterBlocked": "Não recomendar",
+        "searchLibrary": "Buscar nos seus artistas",
+        "sortBy": "Ordenar",
+        "sortRecent": "Mais recentes",
+        "sortAz": "A a Z",
+        "sortZa": "Z a A",
+        "noBlocked": "Nenhum artista bloqueado"
     },
     "reactionRoles": {
         "title": "Título",

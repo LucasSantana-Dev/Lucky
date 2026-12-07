@@ -1567,7 +1567,16 @@
         "playFailed": "No se pudo reproducir. Entra a un canal de voz e inténtalo de nuevo.",
         "editLiked": "Editar",
         "doneEditing": "Listo",
-        "removeArtist": "Quitar a {{name}} de tus me gusta"
+        "removeArtist": "Quitar a {{name}} de tus me gusta",
+        "filterLibrary": "Mostrar",
+        "filterLiked": "Me gusta",
+        "filterBlocked": "No recomendar",
+        "searchLibrary": "Buscar en tus artistas",
+        "sortBy": "Ordenar",
+        "sortRecent": "Más recientes",
+        "sortAz": "A a Z",
+        "sortZa": "Z a A",
+        "noBlocked": "Ningún artista bloqueado"
     },
     "reactionRoles": {
         "title": "Título",

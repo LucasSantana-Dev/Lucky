@@ -1567,7 +1567,16 @@
         "playFailed": "Couldn't play it. Join a voice channel and try again.",
         "editLiked": "Edit",
         "doneEditing": "Done",
-        "removeArtist": "Remove {{name}} from your likes"
+        "removeArtist": "Remove {{name}} from your likes",
+        "filterLibrary": "Show",
+        "filterLiked": "Liked",
+        "filterBlocked": "Don't recommend",
+        "searchLibrary": "Search your artists",
+        "sortBy": "Sort",
+        "sortRecent": "Most recent",
+        "sortAz": "A to Z",
+        "sortZa": "Z to A",
+        "noBlocked": "No blocked artists"
     },
     "reactionRoles": {
         "title": "Title",

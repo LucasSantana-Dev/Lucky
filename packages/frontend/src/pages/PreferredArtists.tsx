@@ -144,6 +144,14 @@ export default function PreferredArtistsPage() {
     const [opened, setOpened] = useState<SpotifyArtist[]>([])
     // "Edit" on the liked artists: each card gets a one-tap remove.
     const [editingLiked, setEditingLiked] = useState(false)
+    // "See all" library: search, filter and sort over what you saved.
+    const [libraryQuery, setLibraryQuery] = useState('')
+    const [libraryFilter, setLibraryFilter] = useState<'prefer' | 'block'>(
+        'prefer',
+    )
+    const [librarySort, setLibrarySort] = useState<'recent' | 'az' | 'za'>(
+        'recent',
+    )
     const [anchorList, setAnchorList] = useState<SpotifyArtist[]>([])
     const [related, setRelated] = useState<Map<string, RelatedState>>(new Map())
     const requestedRelated = useRef<Set<string>>(new Set())
@@ -611,9 +619,39 @@ export default function PreferredArtistsPage() {
         [guildId, findPreference, applyLocal, savePreference, t],
     )
 
+    const library = useMemo(() => {
+        const needle = foldArtistName(libraryQuery)
+        const items = [...preferences.values()].filter(
+            (p) =>
+                p.preference === libraryFilter &&
+                (!needle || foldArtistName(p.artistName).includes(needle)),
+        )
+        const byName = (a: ArtistPreference, b: ArtistPreference) =>
+            a.artistName.localeCompare(b.artistName, undefined, {
+                sensitivity: 'base',
+            })
+        items.sort((a, b) =>
+            librarySort === 'az'
+                ? byName(a, b)
+                : librarySort === 'za'
+                  ? byName(b, a)
+                  : Date.parse(b.updatedAt ?? '') -
+                    Date.parse(a.updatedAt ?? ''),
+        )
+        return items
+    }, [preferences, libraryQuery, libraryFilter, librarySort])
+    const savedCount = useMemo(
+        () =>
+            [...preferences.values()].filter(
+                (p) => p.preference === libraryFilter,
+            ).length,
+        [preferences, libraryFilter],
+    )
+
     useEffect(() => {
-        if (liked.length === 0) setEditingLiked(false)
-    }, [liked.length])
+        if (showAllLiked ? savedCount === 0 : liked.length === 0)
+            setEditingLiked(false)
+    }, [liked.length, savedCount, showAllLiked])
 
     const playArtist = useCallback(
         async (artist: SpotifyArtist, now: boolean) => {
@@ -645,7 +683,7 @@ export default function PreferredArtistsPage() {
         artist: SpotifyArtist,
         subtitle?: string,
         keyPrefix = '',
-        removable = false,
+        removable: false | 'prefer' | 'block' = false,
     ) => (
         <ArtistCard
             key={`${keyPrefix}${artist.id}-${normalizeArtistKey(artist.name)}`}
@@ -659,13 +697,15 @@ export default function PreferredArtistsPage() {
             onPlayNow={() => void playArtist(artist, true)}
             onQueue={() => void playArtist(artist, false)}
             onRemove={
-                removable ? () => togglePreference(artist, 'prefer') : undefined
+                removable
+                    ? () => togglePreference(artist, removable)
+                    : undefined
             }
         />
     )
 
-    const editButton =
-        liked.length > 0 ? (
+    const renderEditButton = (visible: boolean) =>
+        visible ? (
             <button
                 type='button'
                 onClick={() => setEditingLiked((v) => !v)}
@@ -679,6 +719,7 @@ export default function PreferredArtistsPage() {
                 {editingLiked ? t('doneEditing') : t('editLiked')}
             </button>
         ) : null
+    const editButton = renderEditButton(liked.length > 0)
 
     // Each artist shows once on the page, in this order: your likes, the
     // server's most played, the "Parecido com" shelves top to bottom, then
@@ -862,13 +903,15 @@ export default function PreferredArtistsPage() {
                                 id='liked-all'
                                 className='type-h2 text-lucky-text-primary'
                             >
-                                {t('likedArtistsCount', {
-                                    count: liked.length,
-                                })}
+                                {libraryFilter === 'prefer'
+                                    ? t('likedArtistsCount', {
+                                          count: savedCount,
+                                      })
+                                    : t('blockedTitle', { count: savedCount })}
                             </h2>
                         </div>
                         <div className='flex items-center gap-2'>
-                            {editButton}
+                            {renderEditButton(savedCount > 0)}
                             <button
                                 type='button'
                                 onClick={() => setSearchParams({})}
@@ -878,11 +921,97 @@ export default function PreferredArtistsPage() {
                             </button>
                         </div>
                     </div>
-                    <div className='flex flex-wrap gap-x-5 gap-y-8'>
-                        {likedArtists.map((artist) =>
-                            renderCard(artist, undefined, '', editingLiked),
-                        )}
+                    <div className='flex flex-wrap items-center gap-3'>
+                        <div
+                            role='radiogroup'
+                            aria-label={t('filterLibrary')}
+                            className='flex gap-2'
+                        >
+                            <button
+                                type='button'
+                                role='radio'
+                                aria-checked={libraryFilter === 'prefer'}
+                                onClick={() => setLibraryFilter('prefer')}
+                                className={
+                                    libraryFilter === 'prefer'
+                                        ? 'lucky-focus-visible rounded-full bg-lucky-text-primary px-4 py-1.5 type-body-sm font-medium text-lucky-bg-primary'
+                                        : 'lucky-focus-visible rounded-full bg-lucky-bg-tertiary px-4 py-1.5 type-body-sm font-medium text-lucky-text-primary hover:bg-lucky-bg-secondary'
+                                }
+                            >
+                                {t('filterLiked')}
+                            </button>
+                            <button
+                                type='button'
+                                role='radio'
+                                aria-checked={libraryFilter === 'block'}
+                                onClick={() => setLibraryFilter('block')}
+                                className={
+                                    libraryFilter === 'block'
+                                        ? 'lucky-focus-visible rounded-full bg-lucky-text-primary px-4 py-1.5 type-body-sm font-medium text-lucky-bg-primary'
+                                        : 'lucky-focus-visible rounded-full bg-lucky-bg-tertiary px-4 py-1.5 type-body-sm font-medium text-lucky-text-primary hover:bg-lucky-bg-secondary'
+                                }
+                            >
+                                {t('filterBlocked')}
+                            </button>
+                        </div>
+                        <div className='relative min-w-48 flex-1 sm:max-w-xs'>
+                            <Search
+                                className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-lucky-text-subtle'
+                                aria-hidden='true'
+                            />
+                            <input
+                                type='search'
+                                value={libraryQuery}
+                                onChange={(e) =>
+                                    setLibraryQuery(e.target.value)
+                                }
+                                placeholder={t('searchLibrary')}
+                                aria-label={t('searchLibrary')}
+                                className='w-full rounded-full border border-lucky-border bg-lucky-bg-tertiary py-1.5 pl-9 pr-3 type-body-sm text-lucky-text-primary placeholder:text-lucky-text-subtle focus:border-lucky-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus'
+                            />
+                        </div>
+                        <label className='ml-auto flex items-center gap-2 type-body-sm text-lucky-text-secondary'>
+                            {t('sortBy')}
+                            <select
+                                value={librarySort}
+                                onChange={(e) =>
+                                    setLibrarySort(
+                                        e.target.value as
+                                            'recent' | 'az' | 'za',
+                                    )
+                                }
+                                className='lucky-focus-visible rounded-full border border-lucky-border bg-lucky-bg-tertiary px-3 py-1.5 type-body-sm text-lucky-text-primary'
+                            >
+                                <option value='recent'>
+                                    {t('sortRecent')}
+                                </option>
+                                <option value='az'>{t('sortAz')}</option>
+                                <option value='za'>{t('sortZa')}</option>
+                            </select>
+                        </label>
                     </div>
+                    {library.length === 0 ? (
+                        <p className='type-body-sm text-lucky-text-tertiary'>
+                            {libraryQuery.trim()
+                                ? t('noArtistsFound', {
+                                      query: libraryQuery.trim(),
+                                  })
+                                : libraryFilter === 'prefer'
+                                  ? t('noLikedTitle')
+                                  : t('noBlocked')}
+                        </p>
+                    ) : (
+                        <div className='flex flex-wrap gap-x-5 gap-y-8'>
+                            {library.map((p) =>
+                                renderCard(
+                                    prefToArtist(p),
+                                    undefined,
+                                    '',
+                                    editingLiked ? libraryFilter : false,
+                                ),
+                            )}
+                        </div>
+                    )}
                 </section>
             ) : (
                 <>
@@ -926,7 +1055,7 @@ export default function PreferredArtistsPage() {
                                 artist,
                                 undefined,
                                 'liked-',
-                                editingLiked,
+                                editingLiked && 'prefer',
                             ),
                         )}
                     </Shelf>
