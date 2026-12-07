@@ -771,12 +771,40 @@ export class MusicSessionSnapshotService {
                     }
                 }
             }
+            // Playback starts with the first track that resolves, before the
+            // rest of the queue is searched: on a deploy each search kept the
+            // call silent (v2.107.0: 6 s between the rejoin and the stream
+            // for a queue of several songs; the budget is 7 s per swap).
+            // Until it starts, an abort undoes everything as before; once it
+            // has, the session is back and only a deleted queue (/stop)
+            // stops the rest from being added.
+            let playback: Promise<void> | null = null
+            let playbackError: unknown = null
+            const startPlayback = (): Promise<void> => {
+                // Before play(): the restored track's playerStart reads it.
+                carrySessionTally(queue.guild.id, carriedTally)
+                const play =
+                    resumeSeekMs > 0
+                        ? queue.node.play(undefined, { seek: resumeSeekMs })
+                        : queue.node.play()
+                return Promise.resolve(play).then(
+                    () => {
+                        if (resumePaused) queue.node.pause()
+                    },
+                    (error: unknown) => {
+                        playbackError = error ?? new Error('play() failed')
+                    },
+                )
+            }
             try {
                 for (const entry of tracksToRestore) {
-                    // Aborted (caller's restore deadline elapsed): undo what we added
-                    // and bail, so we never leave a partial restore after the caller
-                    // moved on with an empty queue.
-                    if (options.signal?.aborted) {
+                    if (playback) {
+                        if (queue.deleted) break
+                    } else if (options.signal?.aborted) {
+                        // Aborted (caller's restore deadline elapsed): undo
+                        // what we added and bail, so we never leave a partial
+                        // restore after the caller moved on with an empty
+                        // queue.
                         undoRestoredTracks()
                         return {
                             restoredCount: 0,
@@ -805,7 +833,9 @@ export class MusicSessionSnapshotService {
                     })
                     // Re-check after the await — the deadline may have elapsed during
                     // the search, so don't enqueue this track post-abort.
-                    if (options.signal?.aborted) {
+                    if (playback) {
+                        if (queue.deleted) break
+                    } else if (options.signal?.aborted) {
                         undoRestoredTracks()
                         return {
                             restoredCount: 0,
@@ -841,19 +871,33 @@ export class MusicSessionSnapshotService {
                     restoredTracks.push(track as Track)
                     restoredCount += 1
                     if (!isFallback) primaryRestoredCount += 1
+                    if (!playback && !queue.node.isPlaying()) {
+                        playback = startPlayback()
+                    }
                 }
             } catch (loopError) {
-                // Rollback: clear partial queue state on any search/add failure
-                queue.clear()
-                errorLog({
-                    message:
-                        'Failed to restore track during restore loop; rolling back queue',
-                    error: loopError,
-                })
-                return {
-                    restoredCount: 0,
-                    sessionSnapshotId: null,
-                    skippedYoutubeCount: 0,
+                if (playback) {
+                    // The session already plays: keep it with the tracks
+                    // added so far rather than clear what the call hears.
+                    warnLog({
+                        message:
+                            'Failed to restore a queued track after playback resumed; keeping the rest',
+                        error: loopError,
+                        data: { guildId: queue.guild.id, restoredCount },
+                    })
+                } else {
+                    // Rollback: clear partial queue state on any search/add failure
+                    queue.clear()
+                    errorLog({
+                        message:
+                            'Failed to restore track during restore loop; rolling back queue',
+                        error: loopError,
+                    })
+                    return {
+                        restoredCount: 0,
+                        sessionSnapshotId: null,
+                        skippedYoutubeCount: 0,
+                    }
                 }
             }
 
@@ -877,7 +921,7 @@ export class MusicSessionSnapshotService {
                 // persisted copy of a session that never actually resumed:
                 // undoRestoredTracks() cannot bring back a row that is
                 // already gone from the database.
-                if (options.signal?.aborted) {
+                if (!playback && options.signal?.aborted) {
                     undoRestoredTracks()
                     return {
                         restoredCount: 0,
@@ -886,16 +930,14 @@ export class MusicSessionSnapshotService {
                     }
                 }
 
-                // Before play(): the restored track's playerStart reads it.
-                carrySessionTally(queue.guild.id, carriedTally)
-
-                if (!queue.node.isPlaying()) {
-                    if (resumeSeekMs > 0) {
-                        await queue.node.play(undefined, { seek: resumeSeekMs })
-                    } else {
-                        await queue.node.play()
-                    }
-                    if (resumePaused) queue.node.pause()
+                if (playback) {
+                    await playback
+                    if (playbackError) throw playbackError
+                } else if (!queue.node.isPlaying()) {
+                    await startPlayback()
+                    if (playbackError) throw playbackError
+                } else {
+                    carrySessionTally(queue.guild.id, carriedTally)
                 }
 
                 // Clear the snapshot now that playback has committed (or was

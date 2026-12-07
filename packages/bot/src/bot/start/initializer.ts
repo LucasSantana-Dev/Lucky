@@ -18,6 +18,7 @@ import {
     activeLeaseHolderId,
     claimActiveLease,
     onActivation,
+    onActivationRequested,
     releaseActiveLease,
     whenActive,
 } from '../../services/handover/activeLease'
@@ -205,15 +206,24 @@ export class BotInitializer {
         // Runs inside the activation, before the ready work (session
         // restore) starts, so the restored sessions have their handlers
         // from the first event.
+        // The old bot saves its sessions as soon as the deploy stops it:
+        // warm their streams from the deploy's request, a second or two
+        // before the lease is free, instead of at the takeover (v2.107.0:
+        // the restore waited 3 s on a prewarm started at the takeover).
+        // Once, whichever comes first: a takeover without a request (the
+        // old bot died) still warms them.
+        let prewarmed = false
+        const prewarmOnce = (): void => {
+            if (prewarmed || options.skipPlayer === true) return
+            prewarmed = true
+            void prewarmSnapshotStreams()
+        }
+        onActivationRequested(prewarmOnce)
         onActivation(() => {
             // Active now: the old bot is gone, no guild comes one by one.
             void stopGuildReceiver()
             if (!this.client) return
-            // The old bot saved its sessions before it let the lease go:
-            // warm their streams while the restore rejoins.
-            if (options.skipPlayer !== true) {
-                void prewarmSnapshotStreams()
-            }
+            prewarmOnce()
             if (this.client.player) {
                 setupClientVoiceHandlers(this.client)
                 this.startPlayerServices()
