@@ -114,11 +114,19 @@ export default function VolumeControl({
                 step={1}
                 value={shown}
                 onChange={(e) => {
+                    const next = clampVolume(Number(e.target.value))
                     lastSentRef.current = null
+                    setDraft(next)
+                    // A drag whose release never reaches the input (a touch
+                    // cancelled by a scroll) is still sent once it rests.
                     clearTimer()
-                    setDraft(clampVolume(Number(e.target.value)))
+                    timerRef.current = setTimeout(() => {
+                        timerRef.current = null
+                        commit(next)
+                    }, DRAFT_TIMEOUT_MS)
                 }}
                 onPointerUp={commitDraft}
+                onPointerCancel={commitDraft}
                 onKeyUp={commitDraft}
                 onBlur={commitDraft}
                 disabled={disabled}

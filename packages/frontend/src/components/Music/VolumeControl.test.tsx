@@ -48,6 +48,28 @@ describe('VolumeControl', () => {
         expect(slider).toHaveValue('50')
     })
 
+    test('sends a drag whose release never arrives once it rests', () => {
+        vi.useFakeTimers()
+        const onChange = vi.fn()
+        render(<VolumeControl volume={50} onChange={onChange} />)
+        const slider = screen.getByRole('slider', { name: 'Volume' })
+        fireEvent.change(slider, { target: { value: '15' } })
+        expect(onChange).not.toHaveBeenCalled()
+        act(() => {
+            vi.advanceTimersByTime(DRAFT_TIMEOUT_MS)
+        })
+        expect(onChange).toHaveBeenCalledWith(15)
+    })
+
+    test('sends the drag when the pointer is cancelled', () => {
+        const onChange = vi.fn()
+        render(<VolumeControl volume={50} onChange={onChange} />)
+        const slider = screen.getByRole('slider', { name: 'Volume' })
+        fireEvent.change(slider, { target: { value: '25' } })
+        fireEvent.pointerCancel(slider)
+        expect(onChange).toHaveBeenCalledWith(25)
+    })
+
     test('does not send the volume it already has', () => {
         const onChange = vi.fn()
         render(<VolumeControl volume={50} onChange={onChange} />)
