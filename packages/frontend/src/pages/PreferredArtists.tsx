@@ -464,9 +464,12 @@ export default function PreferredArtistsPage() {
                 guildId,
                 items: [
                     {
+                        // An artist saved under another spelling keeps its
+                        // row, so one artist never has two (liked and
+                        // blocked at once).
                         artistId: artist.id,
-                        artistKey: key,
-                        artistName: artist.name,
+                        artistKey: previous?.artistKey ?? key,
+                        artistName: previous?.artistName ?? artist.name,
                         imageUrl: artist.imageUrl,
                         preference: next,
                     },
@@ -568,7 +571,7 @@ export default function PreferredArtistsPage() {
                 }
                 pendingKeys.current.add(key)
                 restorePrevious()
-                savePreference(artist, previous?.preference ?? null, undefined)
+                savePreference(artist, previous?.preference ?? null, previous)
                     .catch(() => {
                         if (guildRef.current !== guildId) return
                         applyLocal(artist, next)

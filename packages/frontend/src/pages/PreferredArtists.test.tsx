@@ -442,6 +442,38 @@ describe('PreferredArtistsPage', () => {
         expect(within(discover).queryByText('The Weeknd')).toBeNull()
     })
 
+    test('liking an artist blocked under another spelling updates that row', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: { preferences: [pref('Weeknd', 'block')] },
+        })
+        mockSearch.mockResolvedValue({
+            data: { artists: [artist('The Weeknd')] },
+        })
+        renderPage()
+        await waitFor(() => expect(mockGetPreferences).toHaveBeenCalled())
+        fireEvent.change(screen.getByRole('searchbox'), {
+            target: { value: 'weeknd' },
+        })
+        const like = await screen.findByRole(
+            'button',
+            { name: 'Like The Weeknd' },
+            { timeout: 2000 },
+        )
+        await act(async () => {
+            fireEvent.click(like)
+        })
+        expect(mockSavePreferencesBatch).toHaveBeenCalledWith({
+            guildId: 'guild-1',
+            items: [
+                expect.objectContaining({
+                    artistKey: 'weeknd',
+                    artistName: 'Weeknd',
+                    preference: 'prefer',
+                }),
+            ],
+        })
+    })
+
     test('"Edit" removes a liked artist in one tap', async () => {
         mockGetPreferences.mockResolvedValue({
             data: {
