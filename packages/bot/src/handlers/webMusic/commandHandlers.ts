@@ -15,6 +15,7 @@ import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
 import type { GuildQueue, Track } from 'discord-player'
 import { dashboardVoiceChannel, startInVoiceChannel } from './voiceJoin'
 import { prepareIntentionalStop } from '../../services/musicManagement/intentionalStop'
+import { setChosenVolume } from '../player/transitionFade'
 
 type Result = MusicCommandResult
 
@@ -187,7 +188,8 @@ export async function handleVolume(
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
-    queue.node.setVolume(cmd.data?.volume as number)
+    // Through the fade, or its next tick puts the old level back.
+    setChosenVolume(queue, cmd.data?.volume as number)
     return publishAndOk(client, cmd)
 }
 

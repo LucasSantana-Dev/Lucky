@@ -19,10 +19,12 @@ import {
     clearTransitionFadePreferences,
     isTransitionFadeEnabled,
     reapplyTransitionFade,
+    setChosenVolume,
     setTransitionFadePreference,
     startTransitionFade,
     stopTransitionFade,
 } from './transitionFade'
+import { chosenVolume, clearChosenVolumes } from './chosenVolume'
 
 const GUILD = '123456789012345678'
 
@@ -199,6 +201,23 @@ describe('transitionFade', () => {
         jest.advanceTimersByTime(FADE_TICK_MS)
 
         expect(setVolume).toHaveBeenLastCalledWith(50)
+    })
+
+    it('keeps a volume set from the web player mid-track', () => {
+        clearChosenVolumes()
+        const { queue, setVolume, state } = fakeQueue()
+        startTransitionFade(queue as never)
+        state.current = 60_000
+        jest.advanceTimersByTime(FADE_TICK_MS)
+        expect(setVolume).toHaveBeenLastCalledWith(80)
+
+        // Before: only node.setVolume, and the next tick wrote 80 back.
+        setChosenVolume(queue as never, 30)
+        jest.advanceTimersByTime(FADE_TICK_MS * 3)
+
+        expect(setVolume).toHaveBeenLastCalledWith(30)
+        expect(chosenVolume(GUILD)).toBe(30)
+        clearChosenVolumes()
     })
 
     it('keeps the chosen volume although the ramp writes the cache', () => {
