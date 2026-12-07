@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.107.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.0...v2.107.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **bot:** bring a deploy swap's silence under 7 s ([#3663](https://github.com/LucasSantana-Dev/Lucky/issues/3663)) ([d22aa5d](https://github.com/LucasSantana-Dev/Lucky/commit/d22aa5df5a06f620250b871190227acf4d0b1b01))
+* **bot:** let the graceful shutdown own SIGTERM so the lease is released ([#3662](https://github.com/LucasSantana-Dev/Lucky/issues/3662)) ([6d3fe08](https://github.com/LucasSantana-Dev/Lucky/commit/6d3fe08f0ae2dd79beaa4aedd5f05260f8101e60))
+* **bot:** make the web player's volume slider change the volume ([#3656](https://github.com/LucasSantana-Dev/Lucky/issues/3656)) ([c675031](https://github.com/LucasSantana-Dev/Lucky/commit/c6750313dbcef671a569517035ab0ad33e467911))
+* **deploy:** count only new migrations as a schema change ([#3661](https://github.com/LucasSantana-Dev/Lucky/issues/3661)) ([5ef5cc6](https://github.com/LucasSantana-Dev/Lucky/commit/5ef5cc66dcee39ec325513d7fb9cb58763f3bd35))
+* **play:** never play a hit that is not the Deezer song ([#3669](https://github.com/LucasSantana-Dev/Lucky/issues/3669)) ([02ac4ae](https://github.com/LucasSantana-Dev/Lucky/commit/02ac4ae5f4a4b9e6ea2ef16c5a3478fc52ff0a8d))
+* **render:** bump serde_json for RUSTSEC-2026-0649 ([#3667](https://github.com/LucasSantana-Dev/Lucky/issues/3667)) ([0b1342b](https://github.com/LucasSantana-Dev/Lucky/commit/0b1342be7ac23626f6f0b573d745619eafdde344))
+
 ## [2.107.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.106.0...v2.107.0) (2026-12-07)
 
 
