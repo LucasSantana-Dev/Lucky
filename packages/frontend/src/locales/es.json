@@ -1451,7 +1451,6 @@
         "commandInProgress": "Ejecutando el comando…",
         "dismissError": "Cerrar",
         "playerNotConnected": "El reproductor no está conectado",
-        "viewDiscussion": "Ver la conversación en Discord",
         "tasteTip": {
             "title": "Enséñale al autoplay lo que te gusta",
             "intro": "Este servidor ya pasó las 50 canciones con Lucky. El autoplay aprende de ti:",
@@ -2127,7 +2126,7 @@
                 },
                 "RSS_BRIDGE": {
                     "name": "Feeds RSS",
-                    "description": "Publica en Discord las novedades de feeds RSS (guías de Criativaria)."
+                    "description": "Publica en Discord las novedades de feeds RSS."
                 },
                 "MODERATION": {
                     "name": "Moderación",

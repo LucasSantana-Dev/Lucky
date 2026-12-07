@@ -47,7 +47,6 @@ jest.mock('../functions/music/commands/play/serverPlaylistPlay', () => ({
         serverPlaylistChoiceMock(...(args as [])),
 }))
 const cleanupGuildStateMock = jest.fn()
-const aiDevToolkitStartMock = jest.fn()
 const recordGuildJoinMock = jest.fn(async () => undefined)
 const recordGuildLeaveMock = jest.fn(async () => undefined)
 const syncGuildsOnReadyMock = jest.fn(async () => undefined)
@@ -219,12 +218,6 @@ jest.mock('@lucky/shared/utils', () => ({
 
 jest.mock('@lucky/shared/utils/support/correlationId', () => ({
     mintCorrelationId: () => 'test-cid',
-}))
-
-jest.mock('../services/AiDevToolkitService', () => ({
-    aiDevToolkitService: {
-        start: (...args: unknown[]) => aiDevToolkitStartMock(...args),
-    },
 }))
 
 const recordGuildLeaveContextMock = jest.fn((..._args: unknown[]) =>
@@ -1445,10 +1438,7 @@ describe('eventHandler', () => {
             return call?.[1] as ((client: unknown) => void) | undefined
         }
 
-        it('starts ai dev toolkit service when enabled', async () => {
-            process.env.AI_DEV_TOOLKIT_BOARD_ENABLED = 'true'
-            aiDevToolkitStartMock.mockResolvedValue(undefined)
-
+        it('runs the ready work on clientReady', async () => {
             const { client, onceMock } = createMockClient()
             const mockClient = {
                 ...client,
@@ -1462,15 +1452,10 @@ describe('eventHandler', () => {
 
             await new Promise<void>((resolve) => setImmediate(resolve))
 
-            expect(aiDevToolkitStartMock).toHaveBeenCalled()
-
-            delete process.env.AI_DEV_TOOLKIT_BOARD_ENABLED
+            expect(syncGuildsOnReadyMock).toHaveBeenCalled()
         })
 
         it('runs the ready work at once when registered after ready (deploy standby taking over)', async () => {
-            process.env.AI_DEV_TOOLKIT_BOARD_ENABLED = 'true'
-            aiDevToolkitStartMock.mockResolvedValue(undefined)
-
             const { client, onceMock } = createMockClient()
             const mockClient = {
                 ...client,
@@ -1482,9 +1467,7 @@ describe('eventHandler', () => {
             await new Promise<void>((resolve) => setImmediate(resolve))
 
             expect(getClientReadyHandler(onceMock)).toBeUndefined()
-            expect(aiDevToolkitStartMock).toHaveBeenCalled()
-
-            delete process.env.AI_DEV_TOOLKIT_BOARD_ENABLED
+            expect(syncGuildsOnReadyMock).toHaveBeenCalled()
         })
     })
 

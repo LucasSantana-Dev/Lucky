@@ -88,7 +88,7 @@ Each one starts in its own `try/catch` in `clientHandler/service.ts`: mod
 digest, birthday, recap (weekly recap and yearly retrospective), first play
 reminder, play probe (only with a Player), reminder, support session,
 giveaway, top.gg stats (every 30 min, also writes member reach to Redis),
-directory stats, channel purge, data retention, Criativaria live.
+directory stats, channel purge, data retention.
 
 ## Interaction routing
 

@@ -86,23 +86,6 @@ describe('requestLogger', () => {
         expect(errorLog).not.toHaveBeenCalled()
     })
 
-    test('logs info, not warn, for a 404 the route flags as an expected miss', () => {
-        const next = jest.fn() as unknown as NextFunction
-        const { res, emit } = makeRes(404, { expectedNotFound: true })
-        requestLogger(makeReq('/api/guilds/1/threads/x'), res, next)
-        emit('finish')
-        expect(infoLog).toHaveBeenCalled()
-        expect(warnLog).not.toHaveBeenCalled()
-    })
-
-    test('still logs warn for a flagged route that answers a real error status', () => {
-        const next = jest.fn() as unknown as NextFunction
-        const { res, emit } = makeRes(400, { expectedNotFound: true })
-        requestLogger(makeReq('/api/guilds/1/threads/x'), res, next)
-        emit('finish')
-        expect(warnLog).toHaveBeenCalled()
-    })
-
     test('logs warn for 4xx responses', () => {
         const next = jest.fn() as unknown as NextFunction
         const { res, emit } = makeRes(404)
