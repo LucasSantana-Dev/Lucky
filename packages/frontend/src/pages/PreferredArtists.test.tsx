@@ -53,6 +53,7 @@ const mockDeletePreference = vi.fn()
 const mockGetSuggestions = vi.fn()
 const mockGetPhotos = vi.fn()
 const mockGetTopArtists = vi.fn()
+const mockPlay = vi.fn()
 
 vi.mock('@/services/api', () => ({
     api: {
@@ -68,6 +69,9 @@ vi.mock('@/services/api', () => ({
         },
         trackHistory: {
             getTopArtists: (...a: unknown[]) => mockGetTopArtists(...a),
+        },
+        music: {
+            play: (...a: unknown[]) => mockPlay(...a),
         },
     },
 }))
@@ -242,7 +246,7 @@ describe('PreferredArtistsPage', () => {
         const played = await waitFor(() => region('Most played'))
         expect(within(played).getByText('162 plays')).toBeInTheDocument()
         expect(screen.getByText('On Test Server')).toBeInTheDocument()
-        expect(mockGetTopArtists).toHaveBeenCalledWith('guild-1', 20)
+        expect(mockGetTopArtists).toHaveBeenCalledWith('guild-1', 30)
     })
 
     test('a like saves at once, opens its similar shelf and offers undo', async () => {
@@ -295,6 +299,258 @@ describe('PreferredArtistsPage', () => {
             options.action.onClick()
         })
         expect(mockDeletePreference).toHaveBeenCalledWith('mitski', 'guild-1')
+    })
+
+    test('shows each artist once across the shelves', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: { preferences: [pref('Radiohead', 'prefer')] },
+        })
+        mockGetTopArtists.mockResolvedValue({
+            data: {
+                artists: [
+                    { artist: 'Radiohead', plays: 40 },
+                    { artist: 'Kanye West', plays: 12 },
+                ],
+            },
+        })
+        mockGetSuggestions.mockResolvedValue({
+            data: {
+                artists: [
+                    artist('Kanye West'),
+                    artist('Mitski'),
+                    artist('Radiohead'),
+                    artist('Björk'),
+                ],
+            },
+        })
+        mockGetRelated.mockImplementation(
+            async (_id: string, name: string) => ({
+                data: {
+                    artists:
+                        name === 'Radiohead'
+                            ? [
+                                  artist('Kanye West'),
+                                  artist('Thom Yorke'),
+                                  artist('Mitski'),
+                              ]
+                            : [],
+                },
+            }),
+        )
+        renderPage()
+
+        await waitFor(() =>
+            expect(
+                within(region('Radiohead')).getByText('Thom Yorke'),
+            ).toBeInTheDocument(),
+        )
+        const similar = region('Radiohead')
+        expect(within(similar).getByText('Mitski')).toBeInTheDocument()
+        expect(within(similar).queryByText('Kanye West')).toBeNull()
+        const played = region('Most played')
+        expect(within(played).getByText('Kanye West')).toBeInTheDocument()
+        expect(within(played).queryByText('Radiohead')).toBeNull()
+        await waitFor(() =>
+            expect(
+                within(region('Artists to discover')).getByText('Björk'),
+            ).toBeInTheDocument(),
+        )
+        expect(screen.getAllByText('Mitski')).toHaveLength(1)
+        expect(screen.getAllByText('Kanye West')).toHaveLength(1)
+    })
+
+    test('the menu plays a song by the artist', async () => {
+        mockGetSuggestions.mockResolvedValue({
+            data: { artists: [artist('Mitski')] },
+        })
+        mockPlay.mockResolvedValue({ data: { success: true } })
+        renderPage()
+        const discover = await waitFor(() => region('Artists to discover'))
+        const more = await within(discover).findByRole('button', {
+            name: 'More options for Mitski',
+        })
+        await act(async () => {
+            fireEvent.keyDown(more, { key: 'Enter' })
+        })
+        const playNow = await screen.findByRole('menuitem', {
+            name: 'Play now',
+        })
+        await act(async () => {
+            fireEvent.click(playNow)
+        })
+        expect(mockPlay).toHaveBeenCalledWith(
+            'guild-1',
+            'Mitski',
+            undefined,
+            true,
+        )
+        await waitFor(() =>
+            expect(mockToast).toHaveBeenCalledWith('Playing a song by Mitski'),
+        )
+    })
+
+    test('"Show more" adds the next similar shelves', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: {
+                preferences: ['Abba', 'Bjork', 'Cher', 'Drake'].map((n) =>
+                    pref(n, 'prefer'),
+                ),
+            },
+        })
+        mockGetRelated.mockImplementation(
+            async (_id: string, name: string) => ({
+                data: { artists: [artist(`${name} Friend`)] },
+            }),
+        )
+        renderPage()
+
+        const showMore = await screen.findByRole('button', {
+            name: 'Show more',
+        })
+        expect(mockGetRelated).toHaveBeenCalledTimes(3)
+        expect(screen.queryByRole('region', { name: 'Drake' })).toBeNull()
+        await act(async () => {
+            fireEvent.click(showMore)
+        })
+        await waitFor(() =>
+            expect(
+                within(region('Drake')).getByText('Drake Friend'),
+            ).toBeInTheDocument(),
+        )
+        expect(mockGetRelated).toHaveBeenCalledWith('drake', 'Drake')
+    })
+
+    test('a like saved under another spelling still counts', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: {
+                preferences: [pref('Bjork', 'prefer'), pref('Weeknd', 'block')],
+            },
+        })
+        mockGetSuggestions.mockResolvedValue({
+            data: {
+                artists: [
+                    artist('Björk'),
+                    artist('The Weeknd'),
+                    artist('Mitski'),
+                ],
+            },
+        })
+        renderPage()
+        const discover = await waitFor(() => region('Artists to discover'))
+        await within(discover).findByText('Mitski')
+        expect(within(discover).queryByText('Björk')).toBeNull()
+        expect(within(discover).queryByText('The Weeknd')).toBeNull()
+    })
+
+    test('liking an artist blocked under another spelling updates that row', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: { preferences: [pref('Weeknd', 'block')] },
+        })
+        mockSearch.mockResolvedValue({
+            data: { artists: [artist('The Weeknd')] },
+        })
+        renderPage()
+        await waitFor(() => expect(mockGetPreferences).toHaveBeenCalled())
+        fireEvent.change(screen.getByRole('searchbox'), {
+            target: { value: 'weeknd' },
+        })
+        const like = await screen.findByRole(
+            'button',
+            { name: 'Like The Weeknd' },
+            { timeout: 2000 },
+        )
+        await act(async () => {
+            fireEvent.click(like)
+        })
+        expect(mockSavePreferencesBatch).toHaveBeenCalledWith({
+            guildId: 'guild-1',
+            items: [
+                expect.objectContaining({
+                    artistKey: 'weeknd',
+                    artistName: 'Weeknd',
+                    preference: 'prefer',
+                }),
+            ],
+        })
+    })
+
+    test('"See all" searches, filters and sorts what you saved', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: {
+                preferences: [
+                    pref('Mitski', 'prefer', '2026-12-03T00:00:00.000Z'),
+                    pref('Abba', 'prefer', '2026-12-01T00:00:00.000Z'),
+                    pref('Radiohead', 'prefer', '2026-12-02T00:00:00.000Z'),
+                    pref('Slipknot', 'block'),
+                ],
+            },
+        })
+        renderPage('/music/artists?view=liked')
+        const names = () =>
+            screen
+                .getAllByTestId('artist-card')
+                .map((card) => card.querySelector('p[title]')?.textContent)
+        await waitFor(() =>
+            expect(names()).toEqual(['Mitski', 'Radiohead', 'Abba']),
+        )
+
+        fireEvent.change(screen.getByRole('combobox'), {
+            target: { value: 'az' },
+        })
+        expect(names()).toEqual(['Abba', 'Mitski', 'Radiohead'])
+
+        fireEvent.change(
+            screen.getByRole('searchbox', { name: 'Search your artists' }),
+            { target: { value: 'radio' } },
+        )
+        expect(names()).toEqual(['Radiohead'])
+
+        fireEvent.change(
+            screen.getByRole('searchbox', { name: 'Search your artists' }),
+            { target: { value: '' } },
+        )
+        fireEvent.click(screen.getByRole('radio', { name: "Don't recommend" }))
+        expect(names()).toEqual(['Slipknot'])
+    })
+
+    test('"Edit" removes a liked artist in one tap', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: {
+                preferences: [
+                    pref('Radiohead', 'prefer'),
+                    pref('Mitski', 'prefer'),
+                ],
+            },
+        })
+        renderPage()
+        const liked = await waitFor(() => region('Artists you like'))
+        const edit = await within(liked).findByRole('button', {
+            name: 'Edit',
+        })
+        await act(async () => {
+            fireEvent.click(edit)
+        })
+        await act(async () => {
+            fireEvent.click(
+                within(liked).getByRole('button', {
+                    name: 'Remove Radiohead from your likes',
+                }),
+            )
+        })
+        expect(mockDeletePreference).toHaveBeenCalledWith(
+            'radiohead',
+            'guild-1',
+        )
+        await waitFor(() =>
+            expect(within(liked).queryByText('Radiohead')).toBeNull(),
+        )
+        expect(
+            within(liked).getByRole('button', {
+                name: 'Remove Mitski from your likes',
+            }),
+        ).toBeInTheDocument()
+        await waitFor(() => expect(mockToast).toHaveBeenCalled())
+        expect(mockToast.mock.calls[0]?.[1]?.action?.label).toBe('Undo')
     })
 
     test('clicking the heart again removes the like', async () => {

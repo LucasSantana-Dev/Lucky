@@ -43,8 +43,36 @@ test.describe('Musical taste page', () => {
         await expect(
             discover.getByRole('button', { name: 'Remove like from Mitski' }),
         ).toHaveAttribute('aria-pressed', 'true')
+        const liked = page.getByRole('region', { name: 'Artists you like' })
+        await expect(liked.getByText('Mitski')).toHaveCount(1)
+        // The page stays where the like was made.
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+    })
+
+    test('"Edit" removes a liked artist in one tap', async ({ page }) => {
+        const saves: unknown[] = []
+        await setupMockApiResponses(page)
+        await mockTaste(page, saves)
+        await page.addInitScript((guild) => {
+            localStorage.setItem('selectedGuild', guild)
+            localStorage.setItem('lucky-language', 'en')
+        }, GUILD_STORAGE)
+        await page.goto('/music/artists')
+
+        const liked = page.getByRole('region', { name: 'Artists you like' })
+        await liked.getByRole('button', { name: 'Edit' }).click()
+        await liked
+            .getByRole('button', { name: 'Remove Radiohead from your likes' })
+            .click()
         await expect(
-            page.getByRole('heading', { name: 'Mitski' }),
+            liked.getByRole('button', {
+                name: 'Remove Radiohead from your likes',
+            }),
+        ).toHaveCount(0)
+        await expect(
+            liked.getByRole('button', {
+                name: 'Remove Kendrick Lamar from your likes',
+            }),
         ).toBeVisible()
     })
 })

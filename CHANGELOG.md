@@ -2454,6 +2454,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- feat(taste): musical taste page with Deezer similar artists and search, one name per page, endless similar shelves, artist menu (play now, queue), one-tap remove in Edit mode
 - feat(frontend): the Musical taste page is laid out as shelves: artists you like, a "Similar to" shelf for each of them and for the server's most played, the server's most played with play counts, artists to discover and a "Don't recommend" list; like and don't-recommend save at once with undo, and clicking an artist opens its similar shelf (#3655)
 - feat(frontend): the song suggestions in Search & Play and the header search have a play button (and Shift+Enter) that plays the song right away, skipping the current one like `/play now:true`; picking a row or Enter still queues it
 - feat(frontend): connect and sign-in buttons use each service's own color and logo: "Sign in with Discord" is Discord blurple, the landing CTA shows the Discord mark, Twitch add/save buttons use Twitch purple, linked Spotify/Last.fm states show the service logo, and Spotify green follows the current #1ED760
