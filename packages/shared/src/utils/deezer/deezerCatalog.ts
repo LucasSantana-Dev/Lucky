@@ -157,6 +157,83 @@ export async function findDeezerArtistPicture(
     return realPicture(match?.picture_medium)
 }
 
+export interface DeezerCatalogArtist {
+    /** Deezer's numeric artist id, as a string. */
+    id: string
+    name: string
+    /** 250 px picture, null when Deezer has only its placeholder. */
+    imageUrl: string | null
+    fans: number
+}
+
+type RawDeezerArtist = {
+    id?: number
+    name?: string
+    picture_medium?: string
+    nb_fan?: number
+}
+
+function mapArtists(raw: RawDeezerArtist[] | undefined): DeezerCatalogArtist[] {
+    return (raw ?? []).flatMap((a) =>
+        typeof a.id === 'number' && typeof a.name === 'string' && a.name
+            ? [
+                  {
+                      id: String(a.id),
+                      name: a.name,
+                      imageUrl: realPicture(a.picture_medium),
+                      fans: typeof a.nb_fan === 'number' ? a.nb_fan : 0,
+                  },
+              ]
+            : [],
+    )
+}
+
+/** Artist search, Deezer's relevance order. Empty on any failure. */
+export async function searchDeezerArtists(
+    query: string,
+    limit = 12,
+    signal?: AbortSignal,
+): Promise<DeezerCatalogArtist[]> {
+    const q = query.trim()
+    const wanted = clampLimit(limit)
+    if (!q || wanted === 0) return []
+    const body = await deezerGet<{ data?: RawDeezerArtist[] }>(
+        `/search/artist?q=${encodeURIComponent(q)}&limit=${wanted}`,
+        signal,
+    )
+    return mapArtists(body?.data).slice(0, wanted)
+}
+
+/**
+ * The Deezer artist with exactly this name (folded like artist keys), or
+ * null. The first exact match wins: Deezer ranks by relevance, so the
+ * well-known artist comes before a namesake.
+ */
+export async function findDeezerArtist(
+    name: string,
+    signal?: AbortSignal,
+): Promise<DeezerCatalogArtist | null> {
+    const wanted = normalizeArtistKey(name)
+    if (!wanted) return null
+    const found = await searchDeezerArtists(name, 5, signal)
+    return found.find((a) => normalizeArtistKey(a.name) === wanted) ?? null
+}
+
+/** Deezer's "fans also like" list for an artist id. Empty on any failure. */
+export async function getDeezerRelatedArtists(
+    deezerArtistId: string,
+    limit = 25,
+    signal?: AbortSignal,
+): Promise<DeezerCatalogArtist[]> {
+    const wanted = clampLimit(limit)
+    if (!/^\d+$/.test(deezerArtistId) || wanted === 0) return []
+    const body = await deezerGet<{ data?: RawDeezerArtist[] }>(
+        `/artist/${deezerArtistId}/related?limit=${wanted}`,
+        signal,
+    )
+    return mapArtists(body?.data).slice(0, wanted)
+}
+
 /** Test seam: forget any quota pause. */
 export function resetDeezerCatalogForTests(): void {
     pausedUntil = 0

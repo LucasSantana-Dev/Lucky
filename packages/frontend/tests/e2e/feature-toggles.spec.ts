@@ -52,7 +52,7 @@ test.describe('Feature Toggles', () => {
         await waitForFeatures(page)
 
         const toggle = page.getByRole('switch', {
-            name: 'Switch Autoplay on or off',
+            name: 'Switch Lyrics on or off',
         })
         const before = await toggle.getAttribute('aria-checked')
         await expect(toggle).toBeDisabled()

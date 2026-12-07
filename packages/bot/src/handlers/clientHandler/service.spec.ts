@@ -628,6 +628,52 @@ describe('service', () => {
             expect(order).toContain('put')
         })
 
+        it('registers commands only once the session restore finished', async () => {
+            const { restoreSessionsOnStartup } =
+                await import('../../services/musicManagement/sessionStartupRestore')
+            const order: string[] = []
+            let finishRestore: () => void = () => undefined
+            ;(restoreSessionsOnStartup as jest.Mock).mockImplementationOnce(
+                () =>
+                    new Promise<void>((resolve) => {
+                        finishRestore = () => {
+                            order.push('restored')
+                            resolve()
+                        }
+                    }),
+            )
+            ;(REST as unknown as jest.Mock).mockImplementationOnce(() => ({
+                setToken: jest.fn().mockReturnThis(),
+                put: jest.fn(async () => {
+                    order.push('put')
+                }),
+            }))
+
+            const mockClient = {
+                login: jest.fn().mockResolvedValue('client'),
+                once: jest.fn((event, handler) => {
+                    if (event === 'clientReady') {
+                        Promise.resolve().then(() => handler())
+                    }
+                }),
+                user: null,
+                commands: { map: jest.fn().mockReturnValue([]) },
+                contextMenus: { map: jest.fn().mockReturnValue([]) },
+                guilds: { cache: { values: jest.fn().mockReturnValue([]) } },
+            }
+
+            const startPromise = startClient({ client: mockClient as any })
+            for (let i = 0; i < 5; i++) {
+                await new Promise((resolve) => setImmediate(resolve))
+            }
+            expect(order).toEqual([])
+
+            finishRestore()
+            await startPromise
+
+            expect(order).toEqual(['restored', 'put'])
+        })
+
         it.each([
             ['with a Player', { search: jest.fn() }, 1],
             ['without a Player (skipPlayer)', null, 0],
