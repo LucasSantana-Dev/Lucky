@@ -59,11 +59,6 @@ jest.mock('./lastfmScrobbler', () => ({
     clearLastFmTrackTiming: jest.fn(),
 }))
 
-const mockSongDnaLine = jest.fn()
-jest.mock('./songDnaLine', () => ({
-    songDnaLine: (...args: unknown[]) => mockSongDnaLine(...args),
-}))
-
 import type { Track, GuildQueue } from 'discord-player'
 import type { TextChannel, Guild, Message, EmbedBuilder } from 'discord.js'
 import {
@@ -97,7 +92,6 @@ describe('nowPlayingDisplay', () => {
         mockCreateNowPlayingButtons.mockReturnValue(['panel-row'])
         mockGetAutoplayCount.mockResolvedValue(3)
         mockGetAcceptanceRates.mockResolvedValue([])
-        mockSongDnaLine.mockResolvedValue('')
 
         mockGuild = {
             id: 'guild-123',
@@ -351,51 +345,6 @@ describe('nowPlayingDisplay', () => {
             )
 
             expect(sentPayload().embeds[0].data.description).not.toContain('-#')
-        })
-
-        it('puts the song DNA line under the title', async () => {
-            mockSongDnaLine.mockResolvedValue('\n-# 🧬 Samples X')
-
-            await sendNowPlayingEmbed(
-                mockQueue as GuildQueue,
-                mockTrack as Track,
-                false,
-            )
-
-            expect(sentPayload().embeds[0].data.description).toBe(
-                '[**Test Track**](https://example.com/track) · Test Artist (3:30)\n-# 🧬 Samples X\n\n⏭️ Nothing queued. Use /play to add songs.',
-            )
-            expect(mockSongDnaLine).toHaveBeenCalledWith(
-                'guild-123',
-                mockTrack,
-                expect.any(Function),
-                expect.any(Function),
-            )
-        })
-
-        it('redraws for a found DNA link only while that song still plays', async () => {
-            await sendNowPlayingEmbed(
-                mockQueue as GuildQueue,
-                mockTrack as Track,
-                false,
-            )
-            const onFound = mockSongDnaLine.mock.calls[0][3] as () => void
-            jest.useFakeTimers()
-            try {
-                ;(mockQueue as { currentTrack: unknown }).currentTrack = {
-                    id: 'another',
-                }
-                onFound()
-                expect(jest.getTimerCount()).toBe(0)
-
-                ;(mockQueue as { currentTrack: unknown }).currentTrack =
-                    mockTrack
-                onFound()
-                expect(jest.getTimerCount()).toBe(1)
-            } finally {
-                jest.clearAllTimers()
-                jest.useRealTimers()
-            }
         })
 
         it('never renders an empty title or author', async () => {

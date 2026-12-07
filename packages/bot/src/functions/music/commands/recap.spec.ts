@@ -55,7 +55,7 @@ jest.mock('@lucky/shared/services', () => ({
     getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
     recordActivationEvent: (...a: unknown[]) => recordActivationEventMock(...a),
 }))
-jest.mock('../../../services/recap/recapIdentity', () => ({
+jest.mock('@lucky/shared/services/render/recapIdentity', () => ({
     recapIdentity: 'IDENTITY',
 }))
 jest.mock('../../../services/recap/recapYear', () => ({

@@ -70,13 +70,13 @@ describe('FeaturesPage', () => {
         mockFeaturesStore({
             features: [
                 {
-                    name: 'AUTOPLAY',
+                    name: 'COLLABORATIVE_PLAYLIST',
                     description: 'Autoplay desc',
                     isGlobal: false,
                 },
             ],
         })
-        mockFeatures({ globalToggles: { AUTOPLAY: true } })
+        mockFeatures({ globalToggles: { COLLABORATIVE_PLAYLIST: true } })
         render(
             <MemoryRouter>
                 <FeaturesPage />

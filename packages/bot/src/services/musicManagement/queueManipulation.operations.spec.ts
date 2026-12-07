@@ -80,10 +80,6 @@ jest.mock('../../spotify/spotifyApi', () => ({
     getArtistGenres: jest.fn().mockResolvedValue([]),
 }))
 
-jest.mock('../../spotify/spotifyUserSeeds', () => ({
-    getUserSpotifySeeds: jest.fn(),
-}))
-
 jest.mock('../../services/musicRecommendation/feedbackService', () => ({
     recommendationFeedbackService: {
         getLikedTrackWeights: jest.fn(),

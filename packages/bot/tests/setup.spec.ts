@@ -1,6 +1,3 @@
-const clearAllSeedsCache = jest.fn()
-jest.mock('../src/spotify/spotifyUserSeeds', () => ({ clearAllSeedsCache }))
-
 const recentlyPlayedTracks = { clear: jest.fn() }
 const trackIdSet = { clear: jest.fn() }
 const lastPlayedTracks = { clear: jest.fn() }
@@ -34,7 +31,6 @@ describe('tests/setup clearAllCaches', () => {
     it('calls every module reset function without throwing (regression for #1986)', async () => {
         await expect(clearAllCaches()).resolves.toBeUndefined()
 
-        expect(clearAllSeedsCache).toHaveBeenCalled()
         expect(lastPlayedTracks.clear).toHaveBeenCalled()
         expect(recentlyPlayedTracks.clear).toHaveBeenCalled()
         expect(trackIdSet.clear).toHaveBeenCalled()

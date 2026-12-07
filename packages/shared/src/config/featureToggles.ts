@@ -4,13 +4,6 @@ import type {
 } from '../types/featureToggle'
 
 const defaultToggles: Record<FeatureToggleName, FeatureToggleConfig> = {
-    AUTOPLAY: {
-        name: 'AUTOPLAY',
-        enabled: true,
-        description: 'Enable autoplay functionality',
-        category: 'music',
-        appliesOn: 'immediately',
-    },
     LYRICS: {
         name: 'LYRICS',
         enabled: false,
@@ -130,14 +123,6 @@ const defaultToggles: Record<FeatureToggleName, FeatureToggleConfig> = {
         description: 'Enable RSS feed polling for Criativaria guides',
         category: 'integrations',
         appliesOn: 'restart',
-    },
-    SONG_DNA: {
-        name: 'SONG_DNA',
-        enabled: false,
-        description:
-            'Show what the playing song samples, interpolates, covers or remixes (Genius, needs GENIUS_ACCESS_TOKEN and a Genius license)',
-        category: 'music',
-        appliesOn: 'immediately',
     },
     MANAGEMENT_SUITE: {
         name: 'MANAGEMENT_SUITE',

@@ -9,12 +9,13 @@ jest.mock('@lucky/shared/utils', () => ({
 jest.mock('../../config/featureFlags', () => ({
     isRecapRenderEnabled: () => renderEnabledMock(),
 }))
-jest.mock('../recap/recapCovers', () => ({
+jest.mock('@lucky/shared/services/render/recapCovers', () => ({
     fetchCovers: (...a: unknown[]) => fetchCoversMock(...a),
-    sanitizeCardText: jest.requireActual('../recap/recapCovers')
-        .sanitizeCardText,
+    sanitizeCardText: jest.requireActual(
+        '@lucky/shared/services/render/recapCovers',
+    ).sanitizeCardText,
 }))
-jest.mock('../recap/recapRenderClient', () => ({
+jest.mock('@lucky/shared/services/render/recapRenderClient', () => ({
     requestRecapCard: (...a: unknown[]) => requestRecapCardMock(...a),
 }))
 

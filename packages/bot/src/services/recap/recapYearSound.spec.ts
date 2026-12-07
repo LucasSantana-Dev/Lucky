@@ -8,7 +8,7 @@ jest.mock('@lucky/shared/utils', () => ({
     warnLog: jest.fn(),
 }))
 jest.mock('../../lastfm', () => ({ getArtistTopTags: jest.fn() }))
-jest.mock('./recapIdentity', () => ({
+jest.mock('@lucky/shared/services/render/recapIdentity', () => ({
     recapIdentity: {
         track: (title: string, author: string) => ({
             key: `${title.toLowerCase()}::${author.toLowerCase()}`,

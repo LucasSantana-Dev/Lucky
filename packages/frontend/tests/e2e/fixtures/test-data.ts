@@ -116,11 +116,11 @@ export const MOCK_FEATURES = [
         text: 'Queues the most played songs of an artist.',
     },
     {
-        name: 'AUTOPLAY',
-        description: 'Enable autoplay for music queue',
+        name: 'COLLABORATIVE_PLAYLIST',
+        description: 'Enable collaborative queue mode',
         category: 'music',
-        label: 'Autoplay',
-        text: 'When the queue ends, the bot keeps playing similar songs.',
+        label: 'Collaborative queue',
+        text: 'Lets a server turn on collaborative mode (/playlist collaborative), with a song limit per person. Switching it off only blocks turning it on.',
     },
     {
         name: 'LYRICS',
@@ -154,7 +154,7 @@ export const MOCK_FEATURES = [
 
 export const MOCK_GLOBAL_TOGGLES = {
     ARTIST_COMMAND: false,
-    AUTOPLAY: true,
+    COLLABORATIVE_PLAYLIST: true,
     LYRICS: true,
     ALBUM_COMMAND: true,
     REACTION_ROLES: false,
@@ -163,7 +163,7 @@ export const MOCK_GLOBAL_TOGGLES = {
 
 export const MOCK_SERVER_TOGGLES = {
     ARTIST_COMMAND: true,
-    AUTOPLAY: false,
+    COLLABORATIVE_PLAYLIST: false,
     LYRICS: true,
     ALBUM_COMMAND: true,
     REACTION_ROLES: true,

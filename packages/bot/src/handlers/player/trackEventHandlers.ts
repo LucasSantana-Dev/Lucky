@@ -24,7 +24,6 @@ import { replenishQueue } from '../../services/musicManagement/queueOperations'
 import { keepRequestsAheadOfAutoplay } from '../../services/musicManagement/queueEditOps'
 import { clearAutoplayGuildState } from '../../services/musicRecommendation/autoplay/replenisher'
 import { resetAutoplayCount } from '../../utils/music/autoplayManager'
-import { featureToggleService } from '@lucky/shared/services'
 import { constants } from '@lucky/shared/config'
 import {
     scheduleNowPlayingRefresh,
@@ -77,7 +76,6 @@ import {
     noteTrackEnd,
     takeSessionSources,
     takeSkipStreak,
-    getTrackRequesterId,
     isAutoplayTrack,
     isRecommendationAutoplay,
     recordImplicitTrackFeedback,
@@ -251,11 +249,7 @@ async function handleQueueReplenishment(
     queue: GuildQueue,
     track: Track,
 ): Promise<void> {
-    const autoplayEnabled = await isAutoplayReplenishmentEnabled(
-        queue,
-        getTrackRequesterId(track),
-    )
-    if (autoplayEnabled && queue.repeatMode === QueueRepeatMode.AUTOPLAY) {
+    if (queue.repeatMode === QueueRepeatMode.AUTOPLAY) {
         const refill = () =>
             replenishQueue(queue, undefined, () =>
                 getRecentSkipCount(queue.guild.id),
@@ -399,8 +393,7 @@ async function replenishIfAutoplay(
         })
         return
     }
-    const autoplayEnabled = await isAutoplayReplenishmentEnabled(queue)
-    if (autoplayEnabled && queue.repeatMode === QueueRepeatMode.AUTOPLAY) {
+    if (queue.repeatMode === QueueRepeatMode.AUTOPLAY) {
         await replenishQueue(queue, finishedTrack, () =>
             getRecentSkipCount(queue.guild.id),
         )
@@ -775,14 +768,4 @@ async function recordSkipOutcome(
             outcome: 'rejected',
         })
     }
-}
-
-async function isAutoplayReplenishmentEnabled(
-    queue: GuildQueue,
-    userId?: string,
-): Promise<boolean> {
-    return featureToggleService.isEnabled('AUTOPLAY', {
-        guildId: queue.guild.id,
-        userId,
-    })
 }

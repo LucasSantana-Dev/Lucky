@@ -80,7 +80,7 @@ import {
     RECAP_MIX_CANCEL_BUTTON_ID,
 } from './recapMixButton'
 import type { CustomClient } from '../../types'
-import { recapIdentity } from '../../services/recap/recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 
 const TOP_TRACKS = [
     { title: 'Track A', author: 'Artist 1', plays: 10 },

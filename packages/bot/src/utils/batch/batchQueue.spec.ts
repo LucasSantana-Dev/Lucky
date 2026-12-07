@@ -6,7 +6,6 @@ function makeModule(redis: Record<string, unknown> | null) {
 
     let mod: {
         enqueueBatchJob: (id: string) => Promise<unknown>
-        getBatchQueue: () => unknown
     }
     jest.isolateModules(() => {
         jest.doMock('@lucky/shared/services', () => ({
@@ -28,27 +27,21 @@ describe('batchQueue', () => {
             expect(result).toBeNull()
             expect(warnLog).toHaveBeenCalled()
         })
-
-        it('getBatchQueue returns null', () => {
-            const { mod } = makeModule(null)
-            expect(mod.getBatchQueue()).toBeNull()
-        })
     })
 
     describe('when redis is available', () => {
-        it('getBatchQueue initializes and returns queue', () => {
+        it('enqueueBatchJob initializes the queue', async () => {
             const { mod, MockQueue } = makeModule({})
-            const q = mod.getBatchQueue()
-            expect(q).toBeTruthy()
+            await mod.enqueueBatchJob('job-1')
             expect(MockQueue).toHaveBeenCalledWith('batch-jobs', {
                 connection: {},
             })
         })
 
-        it('getBatchQueue returns same instance on repeated calls', () => {
+        it('enqueueBatchJob reuses the same queue on repeated calls', async () => {
             const { mod, MockQueue } = makeModule({})
-            mod.getBatchQueue()
-            mod.getBatchQueue()
+            await mod.enqueueBatchJob('job-1')
+            await mod.enqueueBatchJob('job-2')
             expect(MockQueue).toHaveBeenCalledTimes(1)
         })
 
@@ -75,12 +68,12 @@ describe('batchQueue', () => {
     })
 
     describe('when Queue constructor throws', () => {
-        it('getBatchQueue returns null and logs error', () => {
+        it('enqueueBatchJob returns null and logs error', async () => {
             const errorLog = jest.fn()
             const ThrowingQueue = jest.fn(() => {
                 throw new Error('connection refused')
             })
-            let mod: { getBatchQueue: () => unknown }
+            let mod: { enqueueBatchJob: (id: string) => Promise<unknown> }
             jest.isolateModules(() => {
                 jest.doMock('@lucky/shared/services', () => ({
                     redisClient: { getClient: () => ({}) },
@@ -93,7 +86,7 @@ describe('batchQueue', () => {
                 // eslint-disable-next-line @typescript-eslint/no-require-imports
                 mod = require('./batchQueue')
             })
-            expect(mod!.getBatchQueue()).toBeNull()
+            expect(await mod!.enqueueBatchJob('job-1')).toBeNull()
             expect(errorLog).toHaveBeenCalled()
         })
     })

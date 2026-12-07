@@ -66,7 +66,6 @@ import { modDigestSchedulerService } from '../../utils/moderation/modDigestSched
 import { channelPurgeScheduler } from '../../utils/general/channelPurgeScheduler'
 import { dataRetentionScheduler } from '../../utils/general/dataRetentionScheduler'
 import { aiDevToolkitService } from '../../services/AiDevToolkitService'
-import { dependencyCheckService } from '../../services/DependencyCheckService'
 import { criativariaLiveNotificationService } from '../../services/CriativariaLiveNotificationService'
 import { weeklyDigestService } from '../../services/WeeklyDigestService'
 import { stopTwitchService } from '../../twitch'
@@ -456,10 +455,6 @@ export class BotInitializer {
             [
                 'Error stopping AI dev toolkit service:',
                 () => aiDevToolkitService.stop(),
-            ],
-            [
-                'Error stopping dependency check service:',
-                () => dependencyCheckService.stop(),
             ],
             [
                 'Error stopping Criativaria live notification service:',
