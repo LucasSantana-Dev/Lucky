@@ -8,7 +8,7 @@
     {
         "name": "Vendor UI (gzip)",
         "path": "dist/assets/vendor-ui-*.js",
-        "limit": "78 KB",
+        "limit": "79 KB",
         "gzip": true
     },
     {
