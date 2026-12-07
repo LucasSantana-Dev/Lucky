@@ -42,7 +42,6 @@ export const MANAGEMENT_COMMAND_NAMES: readonly string[] = [
     'afk',
     'birthday',
     'giveaway',
-    'leaderboard',
     'level',
     'reactionrole',
     'remind',
