@@ -1,6 +1,6 @@
 # youtubei.js native stream as a bridge stage between yt-dlp and SoundCloud
 
-- Status: Accepted
+- Status: Superseded (stage removed 2026-12-06, see the amendment at the end)
 - Date: 2026-10-21
 - Deciders: Lucas Santana
 - Method: prod logs over the last 60 days (Loki), a read of discord-player-youtubei 3.1.0 and
@@ -87,3 +87,18 @@ error or an empty answer. The yt-dlp search spawned a Python process and took 1.
 instance already running in the bot. The native stream stays a late stage: in prod it mostly
 fails with "Stream extraction failed", so only the search moves. Read `searchVia` on the
 "Bridge: streamed via yt-dlp YouTube search" lines to see which client answered.
+
+## Amendment 2026-12-06: stage removed
+
+- Revisit trigger met. Sentry, 14 days, about 7,900 streams by the `stage` attribute of
+  "Bridge: streamed via ...": yt-dlp about 5,460, soundcloud-full 2,424, youtubei-native 24
+  (0.3%), soundcloud-title 14, soundcloud-core 4.
+- The stage also carried the BotGuard worker path fix (`botGuardWorkerDir.ts`) after the
+  LUCKY-8Q crash loop of 2026-11-25.
+- Removed: the bridge stage, `streamViaYoutubei`, `botGuardWorkerDir.ts`, the
+  `youtubei_native` play stage and the `youtubei-native` value of `track_stream_source`.
+  After yt-dlp the bridge goes straight to SoundCloud again.
+- Kept: the youtubei.js search (`youtubeiSearch.ts`, used first by `youtubeSearch.ts`) and the
+  packages `simple-ytdl-core`, `googlevideo` (with its root override) and `bgutils-js`.
+  discord-player-youtubei 3.1.0 imports simple-ytdl-core at load, which imports googlevideo,
+  and declares bgutils-js and googlevideo as peers, so the extractor still needs all three.
