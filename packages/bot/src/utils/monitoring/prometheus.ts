@@ -18,6 +18,10 @@ import {
 } from '../../services/handover/handoverState'
 import { currentSwapPlan } from '../../services/musicManagement/swapPlanFacts'
 import {
+    isOwnerAdminGuild,
+    type OwnerAdminGuild,
+} from '../../services/musicManagement/ownerAdminGuilds'
+import {
     handoverInFlightGuildIds,
     isGuildHandedOut,
     isGuildMigrationActive,
@@ -95,11 +99,12 @@ export const gatewayConnectedGauge = new Gauge({
  * with a current track, playing or paused, in a voice channel that has at
  * least one member who is not a bot. scripts/deploy.sh reads it before
  * recreating the bot so a deploy waits for the room to empty (#2872).
+ * Servers where the owner is admin (ownerAdminGuilds.ts) never count.
  * Reports -1 when the queues cannot be read, so the deploy never mistakes
  * an error for an empty room.
  */
 type ListenerQueue = {
-    guild?: { id: string }
+    guild?: OwnerAdminGuild
     currentTrack?: unknown
     node: { isPlaying(): boolean; isPaused(): boolean }
     channel?: {
@@ -114,6 +119,8 @@ function hasListener(queue: ListenerQueue | undefined): boolean {
     if (!queue?.currentTrack) return false
     // Held at a track boundary for a restart: waiting, not listening mid-song.
     if (queue.guild && isHeldForRestart(queue.guild.id)) return false
+    // The owner's admin servers never hold a deploy.
+    if (isOwnerAdminGuild(queue.guild)) return false
     if (!queue.node.isPlaying() && !queue.node.isPaused()) return false
     return Boolean(queue.channel?.members?.some((member) => !member.user.bot))
 }
@@ -145,7 +152,7 @@ const activeListenerSessionsCollect: CollectFunction<Gauge> =
 
 export const activeListenerSessionsGauge = new Gauge({
     name: 'lucky_bot_active_listener_sessions',
-    help: 'Music sessions (current track playing or paused) whose voice channel has at least one non-bot member. -1 when the queues could not be read. The deploy waits for 0 before recreating the bot.',
+    help: 'Music sessions (current track playing or paused) whose voice channel has at least one non-bot member, leaving out the servers where the owner is admin. -1 when the queues could not be read. The deploy waits for 0 before recreating the bot.',
     registers: [registry],
     collect: activeListenerSessionsCollect,
 })
