@@ -94,21 +94,7 @@ export function dressWithDeezer(
     track: Track | undefined,
     match: DeezerMatch,
 ): boolean {
-    if (!track?.title) return false
-    const foundWords = wordsOf(cleanTitle(track.title))
-    const title = cleanTitle(match.title) || match.title
-    if (fieldTypoCost(title, foundWords) === null) return false
-    if (hasVersionMarker(track.title) && !hasVersionMarker(match.title)) {
-        return false
-    }
-    // The artist must be credited too, on the channel ("Matuê - Topic") or
-    // in the title ("Matuê - Vampira"): a short title like "Vampira" is
-    // also another artist's song, a cover or a lyric upload.
-    const creditWords = [...wordsOf(track.author ?? ''), ...foundWords]
-    const credited = artistsOf(match.artist).some(
-        (artist) => fieldTypoCost(artist, creditWords) !== null,
-    )
-    if (!credited) return false
+    if (!track || !isDeezerSong(track, match)) return false
     // Same escaping the Track constructor applies to extractor titles.
     track.title = escapeMarkdown(match.title)
     track.cleanTitle = match.title
@@ -122,4 +108,30 @@ export function dressWithDeezer(
             : {}
     track.setMetadata({ ...existing, catalog: 'deezer' })
     return true
+}
+
+/**
+ * True when the found track is Deezer's song: its title has every word of
+ * Deezer's, no remix or live marker Deezer's title lacks, and the artist is
+ * credited. Reads the track only.
+ */
+export function isDeezerSong(
+    track: Pick<Track, 'title' | 'author'>,
+    match: DeezerMatch,
+): boolean {
+    if (!track.title) return false
+    const foundWords = wordsOf(cleanTitle(track.title))
+    const title = cleanTitle(match.title) || match.title
+    if (fieldTypoCost(title, foundWords) === null) return false
+    if (hasVersionMarker(track.title) && !hasVersionMarker(match.title)) {
+        return false
+    }
+    // The artist must be credited too, on the channel ("Matuê - Topic") or
+    // in the title ("Matuê - Vampira"): a short title like "Vampira" is
+    // also another artist's song, a cover or a lyric upload.
+    const creditWords = [...wordsOf(track.author ?? ''), ...foundWords]
+    const credited = artistsOf(match.artist).some(
+        (artist) => fieldTypoCost(artist, creditWords) !== null,
+    )
+    return credited
 }

@@ -35,6 +35,7 @@ import {
     AsmrBlockedError,
     assertNotAsmr,
     assertQueryNotAsmr,
+    isAsmrTrack,
 } from '../../../../../utils/music/asmrFilter'
 
 import { trackTypoCost, wordsOf } from './queryMatch'
@@ -42,6 +43,7 @@ import {
     deezerSearchText,
     dressWithDeezer,
     findDeezerMatch,
+    isDeezerSong,
     type DeezerMatch,
 } from './deezerCatalogMatch'
 
@@ -316,9 +318,12 @@ function keepDeezerSong(
     result: SearchResult,
     deezer: DeezerMatch,
 ): SearchResult {
-    const index = result.tracks.findIndex((track) =>
-        dressWithDeezer(track, deezer),
+    // assertNotAsmr only saw the first hit: a later one is checked here,
+    // before Deezer's clean name hides what the upload was called.
+    const index = result.tracks.findIndex(
+        (track) => !isAsmrTrack(track) && isDeezerSong(track, deezer),
     )
+    if (index >= 0) dressWithDeezer(result.tracks[index], deezer)
     infoLog({
         message: 'Play: resolved through the Deezer catalog',
         data: {

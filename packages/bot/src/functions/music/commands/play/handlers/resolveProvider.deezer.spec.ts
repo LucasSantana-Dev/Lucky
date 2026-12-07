@@ -182,6 +182,35 @@ describe('resolveQueryWithFallbacks with the Deezer catalog', () => {
         expect(trailer.title).toBe('Gelin 530.Bölüm Fragmanı')
     })
 
+    it("skips a later hit that is ASMR even when it names Deezer's song", async () => {
+        findDeezerMatchMock.mockResolvedValue(vampira)
+        const trailer = upload('Gelin 530.Bölüm Fragmanı', 'Kanal 7')
+        const asmr = upload('Matuê - Vampira ASMR', 'Matuê')
+        const found = upload('Matuê - Vampira (Clipe Oficial)', 'Matuê')
+        let played: any
+        const player: any = {
+            play: jest.fn(async (_c: unknown, _q: unknown, opts: any) => {
+                const ranked = await opts.afterSearch(
+                    searchResult([trailer, asmr, found]),
+                )
+                played = ranked.tracks[0]
+                return { track: played }
+            }),
+        }
+
+        await resolveQueryWithFallbacks({
+            player,
+            voiceChannel: channel,
+            query: 'vampira matue',
+            requestedProvider: 'default',
+            searchEngine: QueryType.SPOTIFY_SEARCH,
+            playOptions: {},
+        })
+
+        expect(played).toBe(found)
+        expect(asmr.title).toBe('Matuê - Vampira ASMR')
+    })
+
     it("never plays a hit that is not Deezer's song: SoundCloud, then the old search", async () => {
         findDeezerMatchMock.mockResolvedValue(song530)
         const trailer = upload(
