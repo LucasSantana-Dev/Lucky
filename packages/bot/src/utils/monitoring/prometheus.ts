@@ -5,7 +5,7 @@ import {
     Gauge,
     Histogram,
     type CollectFunction,
-} from 'prom-client'
+} from '@prometheus-io/client'
 import { getPrismaClient, errorLog } from '@lucky/shared/utils'
 import { getStoredClient } from '../../bot/clientStore'
 import {
