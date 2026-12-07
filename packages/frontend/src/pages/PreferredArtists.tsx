@@ -375,10 +375,16 @@ export default function PreferredArtistsPage() {
     ])
 
     const canShowMore = anchorList.length < MAX_SIMILAR_SHELVES
+    // The next batch waits for the shelves already asked for, so a short
+    // page does not fire a burst of requests.
+    const similarLoading = anchorList.some((a) => {
+        const state = related.get(normalizeArtistKey(a.name))
+        return !state || state.status === 'loading'
+    })
     const showMoreSimilar = useCallback(() => {
-        if (nextAnchors.length === 0 || !canShowMore) return
+        if (nextAnchors.length === 0 || !canShowMore || similarLoading) return
         setAnchorList((prev) => [...prev, ...nextAnchors])
-    }, [nextAnchors, canShowMore])
+    }, [nextAnchors, canShowMore, similarLoading])
 
     // First batch once likes and plays are in.
     useEffect(() => {

@@ -85,6 +85,11 @@ const RELATED_LIMIT = 25
 // Ids of artists that came from Deezer, so they never pass for a Spotify id.
 const DEEZER_ID_PREFIX = 'deezer:'
 
+/** The column holds Spotify ids only: a Deezer id is stored as null. */
+function spotifyIdOf(id: string): string | null {
+    return id.startsWith(DEEZER_ID_PREFIX) ? null : id
+}
+
 function fromDeezerArtist(artist: DeezerCatalogArtist): SpotifyArtist {
     return {
         id: `${DEEZER_ID_PREFIX}${artist.id}`,
@@ -1152,8 +1157,10 @@ export class ArtistSuggestionService {
             throw AppError.badRequest(parsed.error.message)
         }
 
-        const { guildId, artistName, spotifyId, imageUrl, preference } =
-            parsed.data
+        const { guildId, artistName, imageUrl, preference } = parsed.data
+        const spotifyId = parsed.data.spotifyId
+            ? spotifyIdOf(parsed.data.spotifyId)
+            : parsed.data.spotifyId
         const variants = this.keyVariants(parsed.data.artistKey, artistName)
         const [artistKey] = variants
         if (!artistKey) {
@@ -1239,7 +1246,7 @@ export class ArtistSuggestionService {
                 },
                 update: {
                     artistName: item.artistName,
-                    spotifyId: item.artistId,
+                    spotifyId: spotifyIdOf(item.artistId),
                     imageUrl: item.imageUrl,
                     preference: item.preference,
                 },
@@ -1248,7 +1255,7 @@ export class ArtistSuggestionService {
                     guildId,
                     artistKey,
                     artistName: item.artistName,
-                    spotifyId: item.artistId,
+                    spotifyId: spotifyIdOf(item.artistId),
                     imageUrl: item.imageUrl,
                     preference: item.preference,
                 },

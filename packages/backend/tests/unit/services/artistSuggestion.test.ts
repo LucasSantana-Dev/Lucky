@@ -853,6 +853,28 @@ describe('ArtistSuggestionService', () => {
     })
 
     describe('handleBatchSavePreferences', () => {
+        test('stores a Deezer id as no Spotify id', async () => {
+            mockPrisma.userArtistPreference.findMany.mockResolvedValue([])
+            mockPrisma.userArtistPreference.upsert.mockImplementation(
+                async (args: unknown) => args,
+            )
+            await service.handleBatchSavePreferences('user_123', {
+                guildId: 'guild_1',
+                items: [
+                    {
+                        artistId: 'deezer:399',
+                        artistKey: 'radiohead',
+                        artistName: 'Radiohead',
+                        imageUrl: null,
+                        preference: 'prefer',
+                    },
+                ],
+            })
+            const call = mockPrisma.userArtistPreference.upsert.mock.calls[0][0]
+            expect(call.create.spotifyId).toBeNull()
+            expect(call.update.spotifyId).toBeNull()
+        })
+
         test('should throw 401 when discordUserId is missing', async () => {
             const error = (await service
                 .handleBatchSavePreferences(undefined, {
