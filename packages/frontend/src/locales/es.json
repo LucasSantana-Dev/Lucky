@@ -1576,7 +1576,13 @@
         "sortRecent": "Más recientes",
         "sortAz": "A a Z",
         "sortZa": "Z a A",
-        "noBlocked": "Ningún artista bloqueado"
+        "noBlocked": "Ningún artista bloqueado",
+        "similarToName": "Parecido a {{name}}",
+        "feedAll": "Todo",
+        "showLess": "Mostrar menos",
+        "blockedSummary_one": "No quieres escuchar a {{count}} artista.",
+        "blockedSummary_other": "No quieres escuchar a {{count}} artistas.",
+        "blockedSeeList": "Ver la lista"
     },
     "reactionRoles": {
         "title": "Título",

@@ -117,6 +117,16 @@ function renderPage(path = '/music/artists') {
 }
 
 const region = (name: string | RegExp) => screen.getByRole('region', { name })
+const feed = () => region('Artists to discover')
+/** Names in the "For you" grid, in order, with their "Like X" line. */
+const feedCards = () =>
+    within(feed())
+        .queryAllByTestId('artist-card')
+        .map((card) =>
+            [...card.querySelectorAll('p')]
+                .map((p) => p.textContent)
+                .join(' | '),
+        )
 
 describe('PreferredArtistsPage', () => {
     beforeEach(() => {
@@ -184,6 +194,24 @@ describe('PreferredArtistsPage', () => {
         ).toBeInTheDocument()
     })
 
+    test('fills in photos missing from saved artists', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: { preferences: [pref('Slipknot', 'prefer')] },
+        })
+        mockGetPhotos.mockResolvedValue({
+            data: {
+                photos: [{ name: 'Slipknot', imageUrl: 'https://x/s.jpg' }],
+            },
+        })
+        const { container } = renderPage()
+        await waitFor(() =>
+            expect(
+                container.querySelector('img[src="https://x/s.jpg"]'),
+            ).not.toBeNull(),
+        )
+        expect(mockGetPhotos).toHaveBeenCalledWith(['Slipknot'])
+    })
+
     test('explains how to start when nothing is liked yet', async () => {
         renderPage()
         expect(
@@ -191,7 +219,7 @@ describe('PreferredArtistsPage', () => {
         ).toBeInTheDocument()
     })
 
-    test('builds a similar shelf for each liked artist, then most played', async () => {
+    test('mixes artists similar to each liked and played one in one grid', async () => {
         mockGetPreferences.mockResolvedValue({
             data: { preferences: [pref('Radiohead', 'prefer')] },
         })
@@ -215,20 +243,20 @@ describe('PreferredArtistsPage', () => {
         )
         renderPage()
 
-        const radiohead = await waitFor(() => region('Radiohead'))
+        // Dealt one card per artist: the anchor itself is left out.
         await waitFor(() =>
-            expect(
-                within(radiohead).getByText('Portishead'),
-            ).toBeInTheDocument(),
+            expect(feedCards()).toEqual([
+                'Portishead | Like Radiohead',
+                'Travis Scott | Like Kanye West',
+            ]),
         )
-        // The anchor itself is not suggested as similar to itself.
-        expect(within(radiohead).queryAllByTestId('artist-card')).toHaveLength(
-            1,
+        expect(
+            within(feed()).getByRole('radio', { name: 'All' }),
+        ).toHaveAttribute('aria-checked', 'true')
+        fireEvent.click(
+            within(feed()).getByRole('radio', { name: 'Like Kanye West' }),
         )
-        const kanye = await waitFor(() => region('Kanye West'))
-        await waitFor(() =>
-            expect(within(kanye).getByText('Travis Scott')).toBeInTheDocument(),
-        )
+        expect(feedCards()).toEqual(['Travis Scott'])
         expect(mockGetRelated).toHaveBeenCalledTimes(2)
     })
 
@@ -282,9 +310,7 @@ describe('PreferredArtistsPage', () => {
             }),
         ).toHaveAttribute('aria-pressed', 'true')
         await waitFor(() =>
-            expect(
-                within(region('Mitski')).getByText('Phoebe Bridgers'),
-            ).toBeInTheDocument(),
+            expect(feedCards()).toContain('Phoebe Bridgers | Like Mitski'),
         )
         expect(
             within(region('Artists you like')).getByText('Mitski'),
@@ -301,7 +327,7 @@ describe('PreferredArtistsPage', () => {
         expect(mockDeletePreference).toHaveBeenCalledWith('mitski', 'guild-1')
     })
 
-    test('shows each artist once across the shelves', async () => {
+    test('shows each artist once across the page', async () => {
         mockGetPreferences.mockResolvedValue({
             data: { preferences: [pref('Radiohead', 'prefer')] },
         })
@@ -340,21 +366,15 @@ describe('PreferredArtistsPage', () => {
         renderPage()
 
         await waitFor(() =>
-            expect(
-                within(region('Radiohead')).getByText('Thom Yorke'),
-            ).toBeInTheDocument(),
+            expect(feedCards()).toEqual([
+                'Thom Yorke | Like Radiohead',
+                'Björk',
+                'Mitski | Like Radiohead',
+            ]),
         )
-        const similar = region('Radiohead')
-        expect(within(similar).getByText('Mitski')).toBeInTheDocument()
-        expect(within(similar).queryByText('Kanye West')).toBeNull()
         const played = region('Most played')
         expect(within(played).getByText('Kanye West')).toBeInTheDocument()
         expect(within(played).queryByText('Radiohead')).toBeNull()
-        await waitFor(() =>
-            expect(
-                within(region('Artists to discover')).getByText('Björk'),
-            ).toBeInTheDocument(),
-        )
         expect(screen.getAllByText('Mitski')).toHaveLength(1)
         expect(screen.getAllByText('Kanye West')).toHaveLength(1)
     })
@@ -408,14 +428,12 @@ describe('PreferredArtistsPage', () => {
             name: 'Show more',
         })
         expect(mockGetRelated).toHaveBeenCalledTimes(3)
-        expect(screen.queryByRole('region', { name: 'Drake' })).toBeNull()
+        expect(feedCards()).not.toContain('Drake Friend | Like Drake')
         await act(async () => {
             fireEvent.click(showMore)
         })
         await waitFor(() =>
-            expect(
-                within(region('Drake')).getByText('Drake Friend'),
-            ).toBeInTheDocument(),
+            expect(feedCards()).toContain('Drake Friend | Like Drake'),
         )
         expect(mockGetRelated).toHaveBeenCalledWith('drake', 'Drake')
     })
@@ -599,7 +617,7 @@ describe('PreferredArtistsPage', () => {
         ).toHaveAttribute('aria-pressed', 'false')
     })
 
-    test('blocked artists are listed apart and stay out of discovery', async () => {
+    test('blocked artists stay out of discovery and open from a link', async () => {
         mockGetPreferences.mockResolvedValue({
             data: { preferences: [pref('Slipknot', 'block')] },
         })
@@ -608,17 +626,20 @@ describe('PreferredArtistsPage', () => {
         })
         renderPage()
 
-        const blocked = await waitFor(() => region("Don't recommend (1)"))
-        expect(within(blocked).getByText('Slipknot')).toBeInTheDocument()
-        const discover = region('Artists to discover')
-        await waitFor(() =>
-            expect(within(discover).getByText('Mitski')).toBeInTheDocument(),
-        )
-        expect(within(discover).queryByText('Slipknot')).not.toBeInTheDocument()
-
+        await waitFor(() => expect(feedCards()).toEqual(['Mitski']))
+        expect(
+            screen.getByText(/You don't want to hear 1 artist/),
+        ).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'See the list' }))
+        expect(
+            await screen.findByRole('heading', { name: "Don't recommend (1)" }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('radio', { name: "Don't recommend" }),
+        ).toHaveAttribute('aria-checked', 'true')
         await act(async () => {
             fireEvent.click(
-                within(blocked).getByRole('button', {
+                screen.getByRole('button', {
                     name: 'Recommend Slipknot again',
                 }),
             )
@@ -726,11 +747,10 @@ describe('PreferredArtistsPage', () => {
                 name: 'See artists similar to Mitski',
             }),
         )
-        await waitFor(() =>
-            expect(
-                within(region('Mitski')).getByText('Japanese Breakfast'),
-            ).toBeInTheDocument(),
-        )
+        await waitFor(() => expect(feedCards()).toEqual(['Japanese Breakfast']))
+        expect(
+            within(feed()).getByRole('radio', { name: 'Like Mitski' }),
+        ).toHaveAttribute('aria-checked', 'true')
         expect(mockGetRelated).toHaveBeenCalledWith('id-mitski', 'Mitski')
         expect(mockSavePreferencesBatch).not.toHaveBeenCalled()
     })
@@ -796,27 +816,26 @@ describe('PreferredArtistsPage', () => {
         })
     })
 
-    test('an artist unblocked from the list comes back to the shelves', async () => {
+    test('an artist unblocked comes back to discovery', async () => {
         mockGetPreferences.mockResolvedValue({
             data: { preferences: [pref('Slipknot', 'block')] },
         })
         mockGetSuggestions.mockResolvedValue({
             data: { artists: [artist('Slipknot')] },
         })
-        renderPage()
-        const blocked = await waitFor(() => region("Don't recommend (1)"))
+        renderPage('/music/artists?view=liked')
+        fireEvent.click(
+            await screen.findByRole('radio', { name: "Don't recommend" }),
+        )
         await act(async () => {
             fireEvent.click(
-                within(blocked).getByRole('button', {
+                await screen.findByRole('button', {
                     name: 'Recommend Slipknot again',
                 }),
             )
         })
-        await waitFor(() =>
-            expect(
-                within(region('Artists to discover')).getByText('Slipknot'),
-            ).toBeInTheDocument(),
-        )
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+        await waitFor(() => expect(feedCards()).toEqual(['Slipknot']))
     })
 
     test('retries a 503 quietly before showing suggestions', async () => {

@@ -19,14 +19,12 @@ test.describe('Musical taste page', () => {
             page.getByRole('heading', { name: 'Artists you like' }),
         ).toBeVisible({ timeout: 10_000 })
         await expect(
-            page.getByRole('heading', { name: 'Radiohead' }),
+            page.getByRole('radio', { name: 'Like Radiohead' }),
         ).toBeVisible()
         await expect(
             page.getByRole('heading', { name: 'Most played' }),
         ).toBeVisible()
-        await expect(
-            page.getByRole('heading', { name: /Don't recommend/ }),
-        ).toBeVisible()
+        await expect(page.getByText(/You don't want to hear/)).toBeVisible()
 
         const like = page.getByRole('button', { name: 'Like Mitski' })
         await like.scrollIntoViewIfNeeded()
