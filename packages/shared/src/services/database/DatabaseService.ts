@@ -172,7 +172,10 @@ export class DatabaseService {
 
     /** Deletes track history, expired rate limit records, and server logs older than 30 days,
      * user feedback (#2477), command events (#2391) and activation events older than their own 180-day window (except taste_tip, the once-per-guild marker),
-     * invite clicks after 180 days and top.gg vote events after 400 days (#2395). */
+     * invite clicks after 180 days and top.gg vote events after 400 days (#2395).
+     * Autoplay picks (recommendations) go after 180 days, and support report
+     * screenshots are cleared after 180 days while the report text stays
+     * (owner decision 2026-12-07, docs/architecture/database.md). */
     async cleanupOldData(): Promise<Result<number>> {
         return this.executeWithFallback(async () => {
             const thirtyDaysAgo = new Date(
@@ -191,6 +194,8 @@ export class DatabaseService {
                 activationEvents,
                 inviteClicks,
                 topggVoteEvents,
+                recommendations,
+                reportImages,
             ] = await Promise.all([
                 this.prisma.trackHistory.deleteMany({
                     where: { playedAt: { lt: thirtyDaysAgo } },
@@ -226,6 +231,16 @@ export class DatabaseService {
                         },
                     },
                 }),
+                this.prisma.recommendation.deleteMany({
+                    where: { createdAt: { lt: oneHundredEightyDaysAgo } },
+                }),
+                this.prisma.supportReport.updateMany({
+                    where: {
+                        createdAt: { lt: oneHundredEightyDaysAgo },
+                        image: { not: null },
+                    },
+                    data: { image: null, imageMimeType: null },
+                }),
             ])
 
             return (
@@ -236,7 +251,9 @@ export class DatabaseService {
                 commandEvents.count +
                 activationEvents.count +
                 inviteClicks.count +
-                topggVoteEvents.count
+                topggVoteEvents.count +
+                recommendations.count +
+                reportImages.count
             )
         }, 'cleanup_old_data')
     }
