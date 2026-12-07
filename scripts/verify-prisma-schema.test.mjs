@@ -73,6 +73,12 @@ test('usesModel counts client calls and raw SQL, not the purge list', () => {
         false,
     )
     assert.equal(usesModel('const trackHistory = []', th), false)
+    assert.equal(usesModel('// read from track_history later', th), false)
+    assert.equal(usesModel('/* prisma.trackHistory.create() */', th), false)
+    assert.equal(
+        usesModel("fetch('https://x.dev') // then\nFROM track_history", th),
+        true,
+    )
 })
 
 test('checkUsage fails an unused model unless listed, and a stale list entry', () => {
