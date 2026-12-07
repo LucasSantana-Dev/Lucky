@@ -82,6 +82,8 @@ export function stripComments(source) {
 
 const SQL_VERB = /\b(FROM|JOIN|INTO|UPDATE|TABLE)\s+"?(\w+)"?/gi
 
+const CLIENT_CALL = /\.(\w+)\s*\.\s*\w+\s*\(/g
+
 /**
  * True when a source file uses the model: a client call such as
  * `prisma.trackHistory.findMany` or `tx.trackHistory.create`, or raw SQL
@@ -92,8 +94,9 @@ export function usesModel(source, model) {
         .split('\n')
         .filter((l) => !/table: '\w+'/.test(l) && !/model: '\w+'/.test(l))
         .join('\n')
-    const call = new RegExp(`\\.${model.accessor}\\s*\\.\\s*\\w+\\s*\\(`)
-    if (call.test(lines)) return true
+    for (const [, accessor] of lines.matchAll(CLIENT_CALL)) {
+        if (accessor === model.accessor) return true
+    }
     for (const [, , table] of lines.matchAll(SQL_VERB)) {
         if (table === model.table) return true
     }
