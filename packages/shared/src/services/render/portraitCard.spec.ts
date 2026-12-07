@@ -27,6 +27,7 @@ jest.mock('./recapIdentity', () => ({ recapIdentity: {} }))
 import {
     MIN_PORTRAIT_PLAYS,
     PORTRAIT_WINDOW_DAYS,
+    portraitWindow,
     buildPortraitHero,
     portraitPersona,
     renderPortrait,
@@ -165,6 +166,20 @@ describe('renderPortrait', () => {
         })
     })
 
+    it('draws the yearly card from the requests in one guild', async () => {
+        await renderPortrait('u1', 'Luk', 'g1', 'pt-BR', {
+            now: NOW,
+            year: { year: NOW.getUTCFullYear(), guildId: 'g1' },
+        })
+
+        const call = getMemberRecapMock.mock.calls[0]
+        expect(call[5]).toBe('g1')
+        expect(getMemberCardTracksMock.mock.calls[0][5]).toBe('g1')
+        expect(requestRecapCardMock.mock.calls[0][0]).toMatchObject({
+            heading: `MEU ${NOW.getUTCFullYear()} · LUK`,
+        })
+    })
+
     it('needs enough requests and never calls the renderer without them', async () => {
         getMemberRecapMock.mockResolvedValue(
             recap({ plays: MIN_PORTRAIT_PLAYS - 1 }),
@@ -221,5 +236,33 @@ describe('renderPortrait', () => {
         await expect(
             renderPortrait('u1', 'Luk', 'g1', 'pt-BR', { now: NOW }),
         ).resolves.toEqual({ ok: false, reason: 'unavailable', plays: 0 })
+    })
+})
+
+describe('portraitWindow', () => {
+    const DAY = 24 * 60 * 60 * 1000
+
+    it('is the last 30 days without a year', () => {
+        const now = new Date('2026-12-13T18:00:00Z')
+        const { from, to } = portraitWindow(now)
+        expect(to).toEqual(now)
+        expect(now.getTime() - from.getTime()).toBe(30 * DAY)
+    })
+
+    it('stays inside the year in January and in early January', () => {
+        const jan = portraitWindow(new Date('2027-01-10T00:00:00Z'), 2026)
+        expect(jan.to).toEqual(new Date('2027-01-01T00:00:00Z'))
+        expect(jan.from).toEqual(new Date('2026-12-11T00:00:00Z'))
+
+        const early = portraitWindow(new Date('2026-01-05T00:00:00Z'), 2026)
+        expect(early.from).toEqual(new Date('2026-01-01T00:00:00Z'))
+    })
+
+    it('is empty once the year is long gone', () => {
+        const { from, to } = portraitWindow(
+            new Date('2027-03-01T00:00:00Z'),
+            2026,
+        )
+        expect(from).toEqual(to)
     })
 })

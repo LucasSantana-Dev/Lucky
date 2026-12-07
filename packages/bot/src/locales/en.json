@@ -166,24 +166,16 @@
             "noDupes": "No repeated songs in the queue."
         },
         "recap": {
-            "title": "Your server's week in music",
             "comebackTitle": "Quiet week around here",
             "comebackBody": "Lately this server has been playing {{artists}}. The mix with your most played songs is one click away, or use `/play` with whatever you feel like today.",
             "comebackBodyNoArtists": "The mix with your most played songs is one click away, or use `/play` with whatever you feel like today.",
-            "period": "{{from}} to {{to}} (UTC)",
-            "playsName": "Plays",
-            "playsValue": "{{plays}} tracks · {{skips}} skipped",
             "listenedName": "Time listened",
-            "autoplayName": "Autoplay",
-            "autoplayValue": "{{percent}}% of the tracks",
             "topTracksName": "Top tracks",
             "cardAlt": "Weekly recap: top tracks collage",
             "topArtistsName": "Top artists",
             "enabled": "📅 The weekly recap will post in <#{{channel}}> once a week, at the hour this server usually listens to music.",
             "disabled": "🔕 Weekly recap turned off.",
             "offButton": "Turn off weekly recap",
-            "feedbackButton": "What's missing?",
-            "inviteButton": "Add Lucky to your server",
             "offHint": "Admins can turn this off with the button below or /recap off",
             "alreadyOff": "The weekly recap is already off.",
             "notTextChannel": "❌ Pick a text channel or a voice channel chat for the recap.",
@@ -191,7 +183,9 @@
             "failed": "❌ Couldn't update the weekly recap. Try again in a moment.",
             "needManageGuild": "You need the **Manage Server** permission to configure the weekly recap.",
             "mixButton": "Play this week's mix",
-            "mixNoVoice": "Join a voice channel first.",
+            "mixArmed": "⏳ Done. The mix starts on its own when you join a voice channel in this server, until {{until}}.",
+            "mixArmCancel": "Cancel",
+            "mixArmCancelled": "Cancelled. The mix won't start on its own.",
             "mixNoTracks": "No tracks found for this week's recap.",
             "mixQueued_one": "▶️ Queued {{count}} track from this week's recap.",
             "mixQueued_other": "▶️ Queued {{count}} tracks from this week's recap.",
@@ -224,7 +218,13 @@
             "yearHeroTimesLabel": "times",
             "yearHeroArtistsLabel": "ARTISTS OF THE YEAR",
             "yearHowButton": "How we count",
-            "yearHow": "🔎 **How the retrospective is counted**\n• It covers what played in this server since Lucky started keeping weekly history (November 2026), not the whole year.\n• Rankings count only songs people asked for. Autoplay counts toward hours and totals, not the top lists.\n• Each week keeps its top 50, so numbers outside the top can be a little higher.\n• Genres come from the tags of the most requested artists (Last.fm and Spotify), and the album of the year adds up the top songs from the same record.\n• Nothing here says who asked for what: it is the server's retrospective, not anyone's own.",
+            "yearHow": "🔎 **How the retrospective is counted**\n• It covers what played in this server since Lucky started keeping weekly history (November 2026), not the whole year.\n• Rankings count only songs people asked for. Autoplay counts toward hours and totals, not the top lists.\n• Each week keeps its top 50, so numbers outside the top can be a little higher.\n• Genres come from the tags of the most requested artists (Last.fm and Spotify), and the album of the year adds up the top songs from the same record.\n• The post does not say who asked for what. The **My retrospective** button shows, only to whoever taps it, the songs they requested here in the last 30 days (per-person history keeps 30 days).",
+            "yearMineButton": "My retrospective",
+            "yearMineReady": "🎧 Your {{year}} retrospective in this server, from the songs you requested here in the last 30 days. Only you can see it.",
+            "yearMineNotEnough_zero": "You have not requested any songs in this server in the last 30 days. Your retrospective needs at least {{min}}: request some with `/play` and come back.",
+            "yearMineNotEnough_one": "You requested {{count}} song in this server in the last 30 days. Your retrospective needs at least {{min}}: request more with `/play` and come back.",
+            "yearMineNotEnough_other": "You requested {{count}} songs in this server in the last 30 days. Your retrospective needs at least {{min}}: request more with `/play` and come back.",
+            "yearMineShared": "🎧 {{user}}'s {{year}} retrospective. Tap **My retrospective** on the server's post to see yours.",
             "yearPersona": {
                 "loyal": {
                     "title": "Loyal server",
@@ -247,24 +247,6 @@
                     "line": "At least {{count}} different artists played here."
                 }
             },
-            "compareName": "Compared with last week",
-            "compareUp": "📈 **+{{percent}}%** tracks played ({{previous}} → {{plays}})",
-            "compareDown": "📉 **-{{percent}}%** tracks played ({{previous}} → {{plays}})",
-            "compareSame": "➡️ Same number of tracks as last week ({{plays}})",
-            "compareBack": "🎉 Music is back after a quiet week",
-            "compareArtistStays": "👑 {{artist}} stays at the top",
-            "compareArtistNew": "🆕 {{artist}} took the top spot from {{previous}}",
-            "compareNewTracks_one": "🔥 {{count}} song in the top wasn't there last week",
-            "compareNewTracks_other": "🔥 {{count}} songs in the top weren't there last week",
-            "newsName": "✨ New this week",
-            "djName": "🎧 DJs of the week",
-            "djLine": "**{{rank}}.** {{user}} · {{count}} requests",
-            "votersName": "💛 Thanks to this week's voters",
-            "votersValue": "{{users}}",
-            "votersMore": "{{users}} and {{count}} more",
-            "milestoneName": "🎉 Server milestone",
-            "milestoneValue": "This server just reached {{count}} songs played with Lucky.",
-            "newsPanel": "The dashboard has a new look: a web player, search that suggests as you type and plays right away, album covers, Musical Taste and the This week page. [Open the player]({{url}})",
             "previewIntro": "👀 Only you can see this preview of the week so far. The recap closes {{date}} ({{relative}}); the comparison uses the same days of last week.",
             "previewNotEnough": "So far this week: {{plays}} tracks. The recap posts once the week has at least {{min}}, so play more with `/play` and check again.",
             "statusOff": "🔕 The weekly recap is off. Turn it on with `/recap channel`.",
@@ -299,8 +281,32 @@
                 "teamLine_one": "Nobody ruled the queue: {{count}} person requested songs.",
                 "teamLine_other": "Nobody ruled the queue: {{count}} people requested songs."
             },
-            "ideasName": "💡 What should Lucky do next?",
-            "ideasValue": "Vote below for the idea you want most. Votes from every server count. More ideas, or one of your own: [community]({{url}})"
+            "headline": "🎧 {{guild}}'s mix of the week is ready",
+            "shortDate": "{{month}}/{{day}}",
+            "summary": "{{from}} to {{to}} · {{plays}} songs · {{listened}} listened",
+            "trendUp": "📈 {{percent}}% more than last week",
+            "trendDown": "📉 {{percent}}% less than last week",
+            "trendBack": "🎉 music is back",
+            "djTop_one": "👑 DJ of the week: {{user}}, with {{count}} request",
+            "djTop_other": "👑 DJ of the week: {{user}}, with {{count}} requests",
+            "votersShort": "💛 Voted on top.gg: {{users}}",
+            "votersShortMore": "💛 Voted on top.gg: {{users}} and {{count}} more",
+            "milestoneShort": "🎉 {{count}} songs played with Lucky on this server",
+            "inviteShort": "Take Lucky to another server",
+            "ideasHeader": "**💡 What should Lucky do next?** Vote: votes from every server count.",
+            "offShort": "Turn off",
+            "offHintShort": "Admins can turn off the weekly recap.",
+            "offDone": "🔕 Weekly recap turned off.",
+            "djChallenge": "Who takes the crown? One `/play` is all it takes.",
+            "noDjChallenge": "Your song missing from this week's top? Request it with `/play`.",
+            "smallTop": "🎵 Your most played song this week was {{track}}. Want to hear it again?",
+            "voteAsk": "💛 Enjoying Lucky? A vote on top.gg helps other servers find it.",
+            "tip": {
+                "autoplay": "💡 **Tip:** when the queue ends, Lucky keeps playing to your taste. Just let it roll."
+            },
+            "news": {
+                "seamlessUpdates": "🔄 **New:** when Lucky updates, your song keeps going from where it was instead of starting over."
+            }
         },
         "stayConnected": {
             "enabled": "🔁 24/7 mode is on. I'll stay in the voice channel when the queue ends or everyone leaves, and pause while the channel is empty.",
@@ -688,7 +694,8 @@
         },
         "restartNotice": {
             "updating": "🔄 A new version of Lucky is rolling out. The music may pause for a few seconds and will come back on its own.",
-            "back": "✅ Lucky is updated and the music is back."
+            "back": "✅ Lucky is updated and the music is back.",
+            "moving": "🔄 This server is moving to the new version of Lucky. Try again in a few seconds."
         },
         "leaveNotice": {
             "empty": "👋 I left the voice channel because nobody was listening. Use `/play` to bring me back, or `/247` to keep me in the call.",
@@ -705,26 +712,30 @@
             "genre": "🏷️ From the {{genre}} genre this server picked",
             "autoplay": "🔄 Picked by autoplay"
         },
-        "songDna": {
-            "samples": "Samples {{song}}",
-            "interpolates": "Interpolates {{song}}",
-            "cover_of": "Cover of {{song}}",
-            "remix_of": "Remix of {{song}}"
-        },
         "serverPlaylist": {
             "title": "🎶 Server playlist",
-            "body": "The most requested and most liked (👍) songs here in the last 30 days, shuffled. A good way to start the call:",
-            "more_one": "…and {{count}} more song.",
-            "more_other": "…and {{count}} more songs.",
-            "button": "Play the server playlist",
-            "footer": "Shows up at most once a day, when someone joins voice. Admins can turn it off with /recap off",
+            "body": "The most requested and most liked (👍) songs here in the last 30 days, in the listed order. Start the call with it:",
+            "button": "Play the playlist",
+            "footer": "Shows up at most once a day, when someone joins voice. Play it anytime: type playlist in /play. Admins turn it off with /recap off",
             "noVoice": "Join a voice channel first.",
             "noTracks": "I couldn't find the playlist songs right now. Try `/play` with whatever you feel like.",
             "failed": "❌ I couldn't start the playlist. Try again in a moment.",
             "queued_one": "▶️ {{count}} song from the server playlist was added to the queue.",
             "queued_other": "▶️ {{count}} songs from the server playlist were added to the queue.",
             "busy": "Lucky is already playing in another voice channel. Join it or use `/play`.",
-            "expired": "This offer expired. Use `/play` with whatever you feel like."
+            "expired": "This offer expired. Use `/play` with whatever you feel like.",
+            "shuffleButton": "Shuffle",
+            "cardHeading": "SERVER PLAYLIST",
+            "cardKicker": "THE HOUSE FAVORITES",
+            "cardSongs": "SONGS",
+            "cardRequests": "REQUESTS",
+            "cardLikes": "LIKES 👍",
+            "cardTracks": "TRACKLIST · LAST 30 DAYS",
+            "choice_one": "🎶 Server playlist ({{count}} most requested and liked song)",
+            "choice_other": "🎶 Server playlist ({{count}} most requested and liked songs)",
+            "choiceMatch": "server playlist",
+            "started_one": "▶️ Playing the server playlist: {{count}} song queued, in the order below.",
+            "started_other": "▶️ Playing the server playlist: {{count}} songs queued, in the order below."
         },
         "portrait": {
             "locked": "🖼️ The music portrait is the thank-you for voting for Lucky on top.gg. Vote with the button below and run `/portrait` again: each vote unlocks it for 12 hours.",
@@ -768,6 +779,81 @@
         "alreadyVoted": "You already voted for **{{idea}}**. Votes so far: {{count}}. [Talk about it in the community]({{url}})",
         "gone": "That idea isn't open anymore. See what's new in the [community]({{url}}).",
         "failed": "Couldn't count your vote right now. Try again in a moment.",
-        "counter": "Votes from servers using Lucky: {{count}}"
+        "counter": "Votes from servers using Lucky: {{count}}",
+        "form": {
+            "button": "Suggest an idea",
+            "panel": {
+                "postTitle": "✏️ Suggest an idea here",
+                "title": "Have an idea for Lucky?",
+                "howItWorks": "Press **Suggest an idea** and fill in a short form: the idea in a few words, where it fits and what it would make better.",
+                "credit": "Lucky posts it here as its own post, organised and with your name on it.",
+                "votes": "Every idea gets votes from the servers that use Lucky in the weekly recap. Your vote counts first."
+            },
+            "modal": {
+                "title": "Suggest an idea",
+                "titleLabel": "Your idea in a few words",
+                "titleHint": "Example: Sleep timer that stops the music",
+                "tagLabel": "Where does it fit?",
+                "problemLabel": "What would it make better?",
+                "problemHint": "The problem today or what you miss",
+                "howLabel": "How would it work? (optional)",
+                "howHint": "A command, a button, an example of using it"
+            },
+            "post": {
+                "mention": "💡 New idea from {{user}}",
+                "author": "Idea by {{name}}",
+                "problem": "🎯 What it makes better",
+                "how": "⚙️ How it would work",
+                "by": "Suggested by {{user}}",
+                "tag": "🏷️ {{tag}}",
+                "footer": "@{{username}} · sent with the Lucky form",
+                "footerFrom": "@{{username}} · sent from {{server}} with the Lucky form"
+            },
+            "posted": "Your idea is up: {{url}}. Your vote is already counted, and other servers can vote on it in the weekly recap.",
+            "cooldown": "You just sent an idea. You can send another in {{minutes}} min.",
+            "unavailable": "Ideas are closed right now. Try again later.",
+            "failed": "Couldn't post your idea right now. Try again in a moment.",
+            "empty": "Your idea came in blank. Write a title and what it would make better, then try again."
+        },
+        "titles": {
+            "repeatButton": "Repeat button",
+            "ownPlaylists": "Your own playlists, in every server",
+            "queueJump": "Go back or jump to any queued song",
+            "sleepTimer": "Sleep timer"
+        }
+    },
+    "dormantDm": {
+        "body": "Hey! I'm Luk, I look after Lucky. I'm writing because you used Lucky quite a bit in **{{server}}**.\n\nI'd love to know how it went for you. Did something break, was a feature missing, or did the group just take a break?\n\nI have a small server where I read and answer everything myself, and I'd really like to hear from you there. If you'd rather keep it quick, you can tell me in two lines with the button.\n\nWhenever you want to come back, just use /play.\n\n-# This is the only message I'll send you.",
+        "joinButton": "Talk to Luk in the server",
+        "tellButton": "Tell me in 2 lines",
+        "optOutButton": "No more messages",
+        "joinReply": "Thanks! The server is still small, but I answer everything there: {{url}}",
+        "modalTitle": "How did it go?",
+        "reasonLabel": "What happened?",
+        "reasonStuck": "Something broke",
+        "reasonMissing": "A feature was missing",
+        "reasonPause": "We just took a break",
+        "comeBackLabel": "What would make you come back?",
+        "comeBackHint": "Optional. Two lines are plenty.",
+        "thanks": "Got it, thanks!",
+        "thanksArtist": "Got it, thanks! And good taste: {{artist}} ruled your queue.",
+        "optedOut": "Done, I won't send anything else.",
+        "replyReceived": "Got it, Luk will read it."
+    },
+    "removalSurvey": {
+        "body": "Hey! Lucky here. I saw that I left **{{server}}** and I'd like to understand what was missing.\n\nIf it was you or someone on your team, pick the reason in the menu below. It's one click, and every answer turns into an improvement to the bot.\n\n-# This is the only message I'll send you about it.",
+        "placeholder": "Pick the reason (1 click)",
+        "reasonAudio": "The sound stuttered or failed",
+        "reasonMissing": "A feature or command was missing",
+        "reasonOtherBot": "We're using another bot",
+        "reasonTooManyMessages": "It sent too many messages",
+        "reasonTesting": "I was just testing it",
+        "reasonNotMe": "It wasn't me, I don't know",
+        "reasonOther": "Other (write it)",
+        "modalTitle": "Why did I leave?",
+        "commentLabel": "Tell me the reason",
+        "answered": "✅ Noted: **{{reason}}**. Thanks for telling me. If you want to give me another try, just add me again: {{url}}",
+        "thanks": "Noted. Thanks for telling me!",
+        "alreadyAnswered": "You already answered, thanks!"
     }
 }

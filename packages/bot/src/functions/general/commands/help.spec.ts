@@ -52,6 +52,10 @@ import {
     createMockClient,
     createMockInteraction,
 } from '../../../../tests/utils/command/fixtures.js'
+import {
+    __resetFeatureHiddenCommandsForTests,
+    refreshFeatureHiddenCommands,
+} from '../../../config/commandFeatureFlags.js'
 
 function makeCommand(name: string, description: string, category = 'general') {
     return {
@@ -99,7 +103,10 @@ function makeSelectInteraction(selected: string, ownerId = 'u1') {
 
 const originalMusicOnly = process.env.HOSTED_MUSIC_ONLY_COMMANDS
 
-beforeEach(() => {
+beforeEach(async () => {
+    // /ban and other management commands sit behind MANAGEMENT_SUITE; read
+    // every flag as on so these cases only cover the help layout.
+    await refreshFeatureHiddenCommands(async () => true)
     interactionReply.mockClear().mockResolvedValue(undefined)
     ;(errorLog as jest.Mock).mockClear()
     // Most cases use made-up command names; the hosted filter (#2736) has
@@ -108,6 +115,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+    __resetFeatureHiddenCommandsForTests()
     if (originalMusicOnly === undefined) {
         delete process.env.HOSTED_MUSIC_ONLY_COMMANDS
     } else {

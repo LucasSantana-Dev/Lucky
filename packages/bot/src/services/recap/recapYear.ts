@@ -16,6 +16,8 @@ import type { YearCards } from './recapYearCards'
 
 /** The yearly mix button; its handler lives with the weekly mix. */
 export const RECAP_YEAR_MIX_BUTTON_ID = 'recap_year_mix'
+/** "My retrospective": a private card of one's own year in the server. */
+export const RECAP_YEAR_MINE_BUTTON_ID = 'recap_year_mine'
 /** "How we count": an ephemeral note on what the numbers mean. */
 export const RECAP_YEAR_HOW_BUTTON_ID = 'recap_year_how'
 export const YEAR_HERO_FILE = 'retrospectiva.jpg'
@@ -158,6 +160,14 @@ export function buildYearMixButton(t: TFunction): ButtonBuilder {
         .setStyle(ButtonStyle.Primary)
 }
 
+export function buildYearMineButton(t: TFunction): ButtonBuilder {
+    return new ButtonBuilder()
+        .setCustomId(RECAP_YEAR_MINE_BUTTON_ID)
+        .setLabel(t('music.recap.yearMineButton'))
+        .setEmoji('🎧')
+        .setStyle(ButtonStyle.Primary)
+}
+
 /** An embed that only shows an attached image. */
 function imageEmbed(file: string): EmbedBuilder {
     return new EmbedBuilder()
@@ -239,11 +249,15 @@ export async function handleYearHowButton(
     })
 }
 
-/** The year's mix and the off button, like every recap post (#2738). */
+/**
+ * "My retrospective", the year's mix and the off button, like every recap
+ * post (#2738).
+ */
 export function buildYearRecapRow(
     t: TFunction,
 ): ActionRowBuilder<ButtonBuilder> {
     return new ActionRowBuilder<ButtonBuilder>().addComponents(
+        buildYearMineButton(t),
         buildYearMixButton(t),
         new ButtonBuilder()
             .setCustomId(RECAP_YEAR_HOW_BUTTON_ID)

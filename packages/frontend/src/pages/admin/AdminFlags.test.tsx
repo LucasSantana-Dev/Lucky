@@ -5,10 +5,23 @@ import { MemoryRouter } from 'react-router-dom'
 import AdminFlagsPage from './AdminFlags'
 import { useFeatures } from '@/hooks/useFeatures'
 import type { FeatureToggleState } from '@/types'
+import { useAuthStore } from '@/stores/authStore'
 
 vi.mock('@/hooks/useFeatures')
 vi.mock('@/components/Features/GlobalTogglesSection', () => ({
-    default: () => <div data-testid='global-toggles' />,
+    default: ({
+        writable,
+        canEdit,
+    }: {
+        writable: boolean
+        canEdit?: boolean
+    }) => (
+        <div
+            data-testid='global-toggles'
+            data-writable={String(writable)}
+            data-can-edit={String(canEdit)}
+        />
+    ),
 }))
 
 function mockFeatures(overrides: Record<string, unknown> = {}) {
@@ -27,6 +40,9 @@ function mockFeatures(overrides: Record<string, unknown> = {}) {
 describe('AdminFlagsPage', () => {
     beforeEach(() => {
         vi.clearAllMocks()
+        // Each test starts signed out of any admin role; the auth store is
+        // a shared singleton.
+        useAuthStore.setState({ adminRole: null, isDeveloper: false })
     })
 
     test('renders the global toggles', () => {
@@ -84,5 +100,40 @@ describe('AdminFlagsPage', () => {
         })
         render(<AdminFlagsPage />, { wrapper: MemoryRouter })
         expect(screen.getByText('Re-authenticate')).toBeInTheDocument()
+    })
+
+    test('developer can change writable toggles', () => {
+        useAuthStore.setState({ adminRole: 'developer', isDeveloper: true })
+        mockFeatures({ globalTogglesWritable: true })
+        render(<AdminFlagsPage />, { wrapper: MemoryRouter })
+        expect(screen.getByTestId('global-toggles')).toHaveAttribute(
+            'data-writable',
+            'true',
+        )
+        expect(screen.getByTestId('global-toggles')).toHaveAttribute(
+            'data-can-edit',
+            'true',
+        )
+        expect(screen.queryByTestId('flags-readonly')).not.toBeInTheDocument()
+    })
+
+    test('maintainer sees the toggles read only, with a note', () => {
+        useAuthStore.setState({ adminRole: 'maintainer', isDeveloper: false })
+        mockFeatures({ globalTogglesWritable: true })
+        render(<AdminFlagsPage />, { wrapper: MemoryRouter })
+        // The provider is writable; only the viewer's role blocks edits, so
+        // the section must not call the toggles externally managed.
+        expect(screen.getByTestId('global-toggles')).toHaveAttribute(
+            'data-writable',
+            'true',
+        )
+        expect(screen.getByTestId('global-toggles')).toHaveAttribute(
+            'data-can-edit',
+            'false',
+        )
+        expect(screen.getByTestId('flags-readonly')).toHaveTextContent(
+            'only developers change the switches',
+        )
+        useAuthStore.setState({ adminRole: null })
     })
 })

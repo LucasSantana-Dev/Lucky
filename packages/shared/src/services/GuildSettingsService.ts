@@ -18,20 +18,11 @@ function prismaErrorMeta(error: unknown): Record<string, unknown> | undefined {
 /** Guild-specific music and command settings. */
 export interface GuildSettings {
     guildId: string
-    defaultVolume: number
-    maxQueueSize: number
     autoPlayEnabled: boolean
     autoplayMode?: 'similar' | 'discover' | 'popular'
     autoplayGenres?: string[]
     blockSertanejo?: boolean
-    repeatMode: number
-    shuffleEnabled: boolean
-    prefix: string
-    embedColor: string
     language: string
-    allowPlaylists: boolean
-    allowSpotify: boolean
-    commandCooldown: number
     djRoleId?: string
     idleTimeoutMinutes?: number
     voteSkipThreshold?: number
@@ -72,20 +63,11 @@ export interface AutoplayCounter {
  * versa — the route's zod schema keys must all appear here.
  */
 export const GUILD_SETTINGS_EDITABLE_FIELDS = [
-    'defaultVolume',
-    'maxQueueSize',
     'autoPlayEnabled',
     'autoplayMode',
     'autoplayGenres',
     'blockSertanejo',
-    'repeatMode',
-    'shuffleEnabled',
-    'prefix',
-    'embedColor',
     'language',
-    'allowPlaylists',
-    'allowSpotify',
-    'commandCooldown',
     'djRoleId',
     'supportCategoryId',
     'supportAgentRoleId',
@@ -110,20 +92,11 @@ export class GuildSettingsService {
     private getDefaultSettings(): GuildSettings {
         return {
             guildId: '',
-            defaultVolume: 50,
-            maxQueueSize: 100,
             autoPlayEnabled: true,
             autoplayMode: 'similar',
             autoplayGenres: [],
             blockSertanejo: true,
-            repeatMode: 0,
-            shuffleEnabled: false,
-            prefix: '/',
-            embedColor: '0x5865F2',
             language: 'en',
-            allowPlaylists: true,
-            allowSpotify: true,
-            commandCooldown: 3,
             djRoleId: undefined,
             idleTimeoutMinutes: 0,
             voteSkipThreshold: 50,
@@ -137,20 +110,11 @@ export class GuildSettingsService {
     /** Maps a `guild_settings` row to the public GuildSettings shape. */
     private rowToSettings(row: {
         guildId: string
-        defaultVolume: number
-        maxQueueSize: number
         autoPlayEnabled: boolean
         autoplayMode: string
         autoplayGenres: string[]
         blockSertanejo: boolean
-        repeatMode: number
-        shuffleEnabled: boolean
-        prefix: string | null
-        embedColor: string | null
         language: string
-        allowPlaylists: boolean
-        allowSpotify: boolean
-        commandCooldown: number
         djRoleId: string | null
         idleTimeoutMinutes: number | null
         voteSkipThreshold: number | null
@@ -164,20 +128,11 @@ export class GuildSettingsService {
         const defaults = this.getDefaultSettings()
         return {
             guildId: row.guildId,
-            defaultVolume: row.defaultVolume,
-            maxQueueSize: row.maxQueueSize,
             autoPlayEnabled: row.autoPlayEnabled,
             autoplayMode: row.autoplayMode as GuildSettings['autoplayMode'],
             autoplayGenres: row.autoplayGenres,
             blockSertanejo: row.blockSertanejo ?? defaults.blockSertanejo,
-            repeatMode: row.repeatMode,
-            shuffleEnabled: row.shuffleEnabled,
-            prefix: row.prefix ?? defaults.prefix,
-            embedColor: row.embedColor ?? defaults.embedColor,
             language: row.language,
-            allowPlaylists: row.allowPlaylists,
-            allowSpotify: row.allowSpotify,
-            commandCooldown: row.commandCooldown,
             djRoleId: row.djRoleId ?? undefined,
             idleTimeoutMinutes: row.idleTimeoutMinutes ?? 0,
             voteSkipThreshold: row.voteSkipThreshold ?? 50,

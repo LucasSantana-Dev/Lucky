@@ -80,7 +80,7 @@ export function resolveIdeasForum(client: Client): ForumChannel | null {
     return (forum as ForumChannel | undefined) ?? null
 }
 
-function shippedTagId(forum: ForumChannel): string | null {
+export function shippedTagId(forum: ForumChannel): string | null {
     const tag = forum.availableTags.find(
         (t) => t.name.trim().toLowerCase() === SHIPPED_TAG,
     )
@@ -126,7 +126,9 @@ export function rankIdeas(
 
 /** Archived public posts, newest first, page by page up to the cap. A failed
  * page keeps what was read so far. */
-async function readArchived(forum: ForumChannel): Promise<ThreadChannel[]> {
+export async function readArchived(
+    forum: ForumChannel,
+): Promise<ThreadChannel[]> {
     const out: ThreadChannel[] = []
     let before: Date | undefined
     for (let page = 0; page < ARCHIVED_MAX_PAGES; page++) {
@@ -190,35 +192,68 @@ export function clipLabel(text: string): string {
         : text
 }
 
-/** One button per idea, on its own row under the recap's buttons. */
+/** Custom id of the "Suggest an idea" button (ideaForm.ts handles it). */
+export const IDEA_FORM_BUTTON_ID = 'idea_form'
+
+/**
+ * Forum titles of the ideas the support team posted, by key under
+ * `ideas.titles`. The forum is in English, so a recap in another language
+ * shows these translated; any other title (an idea someone suggested) keeps
+ * its own words. Matched on the words alone, so the post's emoji may change.
+ */
+const IDEA_TITLE_KEYS: Record<string, string> = {
+    'repeat button': 'repeatButton',
+    'your own playlists, in every server': 'ownPlaylists',
+    'go back or jump to any queued song': 'queueJump',
+    'sleep timer': 'sleepTimer',
+}
+
+/** Leading emoji and spaces of a forum title ("🔁 Repeat button"). */
+const LEAD = /^[^\p{L}\p{N}]+/u
+
+/** The idea's title in the recap's language, emoji kept. */
+export function ideaLabel(name: string, t?: TFunction): string {
+    const words = name.replace(LEAD, '')
+    const key = IDEA_TITLE_KEYS[words.trim().toLowerCase()]
+    if (!t || !key) return name
+    const lead = name.slice(0, name.length - words.length)
+    return `${lead}${t(`ideas.titles.${key}`)}`
+}
+
+/** One button per idea, on its own row under the recap's buttons. With a
+ * label, the row ends with "Suggest an idea", so people in any server can
+ * add theirs without joining the support server. Every button is grey: the
+ * recap's one coloured button is "Play this week's mix". */
 export function buildIdeaVoteRow(
     ideas: RecapIdea[],
+    suggestLabel?: string,
+    t?: TFunction,
 ): ActionRowBuilder<ButtonBuilder> | null {
     if (ideas.length === 0) return null
-    return new ActionRowBuilder<ButtonBuilder>().addComponents(
-        ideas.map((idea) =>
+    const buttons = ideas.map((idea) => {
+        const button = new ButtonBuilder()
+            .setCustomId(`${IDEA_VOTE_BUTTON_PREFIX}${idea.id}`)
+            .setLabel(clipLabel(ideaLabel(idea.name, t)))
+            .setStyle(ButtonStyle.Secondary)
+        // A title that opens with its own emoji ("🔁 Repeat button") keeps
+        // it; a second 💡 next to it reads as clutter.
+        return LEAD.test(idea.name) ? button : button.setEmoji('💡')
+    })
+    if (suggestLabel) {
+        buttons.push(
             new ButtonBuilder()
-                .setCustomId(`${IDEA_VOTE_BUTTON_PREFIX}${idea.id}`)
-                .setLabel(clipLabel(idea.name))
-                .setEmoji('💡')
+                .setCustomId(IDEA_FORM_BUTTON_ID)
+                .setLabel(clipLabel(suggestLabel))
+                .setEmoji('✏️')
                 .setStyle(ButtonStyle.Secondary),
-        ),
-    )
+        )
+    }
+    return new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)
 }
 
 /** Tracked link to the support server, falling back to the raw invite. */
 export function communityUrl(medium: string): string {
     return buildTrackedCommunityUrl('bot', medium) ?? SUPPORT_SERVER_INVITE_URL
-}
-
-/** The recap field that sits above the vote buttons. */
-export function recapIdeasField(t: TFunction): { name: string; value: string } {
-    return {
-        name: t('music.recap.ideasName'),
-        value: t('music.recap.ideasValue', {
-            url: communityUrl('recap_ideas'),
-        }),
-    }
 }
 
 /**
@@ -339,7 +374,7 @@ export async function handleIdeaVoteButton(
         )
         const url = communityUrl('idea_voted')
         // Forum titles are user text: no Markdown tricks, no pings.
-        const idea = escapeMarkdown(thread.name)
+        const idea = escapeMarkdown(ideaLabel(thread.name, t))
         await interaction.reply({
             content: added
                 ? t('ideas.voted', { idea, count, url })

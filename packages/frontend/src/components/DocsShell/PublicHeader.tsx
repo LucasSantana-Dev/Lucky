@@ -63,7 +63,7 @@ export default function PublicHeader({
                         className='inline-flex items-center gap-2 text-lucky-text-strong hover:text-lucky-brand-text transition-colors'
                     >
                         <img
-                            src='/lucky-logo.png'
+                            src='/lucky-logo-128.webp'
                             alt='Lucky'
                             width='24'
                             height='24'
@@ -82,7 +82,10 @@ export default function PublicHeader({
                         {breadcrumb}
                     </span>
                 </div>
-                <nav className='flex items-center gap-1 font-mono text-xs text-lucky-text-muted'>
+                <nav
+                    className='flex items-center gap-1 font-mono text-xs text-lucky-text-muted'
+                    aria-label={t('common.siteNavigation')}
+                >
                     <Link
                         to='/docs'
                         className={`${linkBase} ${current === 'docs' ? linkActive : linkInactive}`}

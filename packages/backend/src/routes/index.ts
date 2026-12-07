@@ -22,19 +22,16 @@ import { setupMusicRoutes } from './music'
 import { setupArtistsRoutes } from './artists'
 import { setupTrackSearchRoutes } from './trackSearch'
 import { setupInternalNotifyRoutes } from './internalNotify'
-import { setupServiceGuildRoutes } from './serviceGuild'
-import { setupServiceAnnounceRoutes } from './serviceAnnounce'
 import { setupWebhookApiRoutes, setupWebhookPublicRoutes } from './webhooks'
 import { setupAdminRoutes } from './admin'
-import { apiLimiter, writeLimiter } from '../middleware/rateLimit'
+import { setupAdminGates } from './adminGates'
+import { apiLimiter } from '../middleware/rateLimit'
 import { requireAuth } from '../middleware/auth'
-import { requireAdmin } from '../middleware/requireAdmin'
 import { requireGuildModuleAccess } from '../middleware/guildAccess'
 import { errorHandler } from '../middleware/errorHandler'
 import { setupHealthRoutes } from './health'
 import { setupMetricsRoute } from './metrics'
 import { setupStatsRoutes } from './stats'
-import { setupForumsRoutes } from './forums'
 import { setupInviteRoute } from './invite'
 import { setupCommunityRoute } from './community'
 import { setupAddRoute } from './add'
@@ -44,6 +41,7 @@ import { setupBatchJobRoutes } from './batchJobs'
 import { setupPortraitRoutes } from './portrait'
 import { setupAchievementRoutes } from './achievements'
 import { isRolesManagePath } from './rolesManageGuard'
+import { setupManagementSuiteGate } from './managementSuiteGate'
 
 type GuildGuardConfig = {
     path: string
@@ -135,17 +133,16 @@ export function setupRoutes(app: Express): void {
     setupHealthRoutes(app)
     setupMetricsRoute(app)
     setupStatsRoutes(app)
-    setupForumsRoutes(app)
     setupInternalNotifyRoutes(app)
-    setupServiceGuildRoutes(app)
-    setupServiceAnnounceRoutes(app)
     setupWebhookPublicRoutes(app)
     // Public, unauthenticated CSP report sink — registered before the shared
     // /api limiter/guards so it uses its own strict limiter (#1283).
     setupSecurityRoutes(app)
     app.use('/api/', apiLimiter)
-    app.use('/api/admin', requireAuth, requireAdmin)
-    app.use('/api/toggles/global', requireAuth, requireAdmin, writeLimiter)
+    // Before the guild guards: a retired management route is a 404 for
+    // everyone, signed in or not, while MANAGEMENT_SUITE is off.
+    setupManagementSuiteGate(app)
+    setupAdminGates(app)
     setupWebhookApiRoutes(app)
     setupAdminRoutes(app)
 

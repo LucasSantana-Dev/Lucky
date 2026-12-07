@@ -7,6 +7,7 @@ import {
     type ModuleKey,
 } from '@lucky/shared/services'
 import { errorLog, warnLog } from '@lucky/shared/utils'
+import { mapWithConcurrency } from '@lucky/shared/utils/async'
 import { TtlCache } from '@lucky/shared/utils/cache'
 import {
     DiscordApiError,
@@ -49,25 +50,6 @@ export interface AuthorizedGuild extends GuildWithBotStatus {
 /** Max guild contexts resolved at once per request, so a user in many guilds
  * does not fan out one Discord member lookup per guild simultaneously. */
 const CONTEXT_CONCURRENCY = 5
-
-async function mapWithConcurrency<T, R>(
-    items: readonly T[],
-    limit: number,
-    fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-    const results = new Array<R>(items.length)
-    let next = 0
-    const worker = async (): Promise<void> => {
-        while (next < items.length) {
-            const index = next++
-            results[index] = await fn(items[index])
-        }
-    }
-    await Promise.all(
-        Array.from({ length: Math.min(limit, items.length) }, worker),
-    )
-    return results
-}
 
 class GuildAccessService {
     private readonly userGuildCacheTtlSeconds = 30

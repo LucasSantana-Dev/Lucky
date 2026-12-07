@@ -19,7 +19,9 @@ scrape_configs:
   # the shared `lucky-network`, no host port needed.
   - job_name: lucky-bot
     static_configs:
-      - targets: ["bot:9091"]
+      # The container name, not the service: during a deploy handover two bot
+      # replicas share the service name; only the active one is lucky-bot.
+      - targets: ["lucky-bot:9091"]
 
   # Lucky backend mounts /metrics on the same Express app as the API
   # (WEBAPP_PORT, default 3000).

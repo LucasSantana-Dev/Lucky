@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
@@ -12,16 +12,25 @@ import {
 import { UPDATES_FOLLOW_URL } from '@lucky/shared/constants'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAuthStore } from '@/stores/authStore'
+import { selectAdminRole } from '@/lib/adminRole'
 import { cn } from '@/lib/utils'
 import type { AccessMode, ModuleKey } from '@/types'
-import { ADMIN_PATHS, navSections, type NavSection } from './navConfig'
+import {
+    ADMIN_PATHS,
+    isAdminPath,
+    navSections,
+    type NavSection,
+} from './navConfig'
 import { useFeatureFlags } from '@/hooks/useFeatureFlag'
 import { useNavigation } from './useNavigation'
+
+// Only admins under /admin/* need it, so it is not in the main bundle.
+const AdminSidebar = lazy(() => import('@/components/Admin/AdminSidebar'))
 
 interface NavSectionsProps {
     isActive: (path: string) => boolean
     canViewModule: (module: ModuleKey, requiredMode?: AccessMode) => boolean
-    isDeveloper: boolean
+    hasAdminAccess: boolean
 }
 
 interface NavLinkItemProps {
@@ -167,7 +176,7 @@ function NavSectionBlock({
 function NavSections({
     isActive,
     canViewModule,
-    isDeveloper,
+    hasAdminAccess,
 }: NavSectionsProps) {
     const { t } = useTranslation()
     const adminLinks = [
@@ -194,7 +203,7 @@ function NavSections({
                         bordered={index > 0}
                     />
                 ))}
-                {isDeveloper && (
+                {hasAdminAccess && (
                     <div className='border-t border-lucky-border/70 pt-4'>
                         <SectionTitle>{t('ui.nav.admin')}</SectionTitle>
                         <ul className='space-y-0.5' role='list'>
@@ -222,7 +231,7 @@ function SidebarBrand() {
             className='lucky-focus-visible flex shrink-0 items-center gap-2.5 border-b border-lucky-border px-4 py-4 text-lucky-text-primary transition-colors hover:text-lucky-brand-text'
         >
             <img
-                src='/lucky-logo.png'
+                src='/lucky-logo-128.webp'
                 alt='Lucky'
                 width='26'
                 height='26'
@@ -262,7 +271,9 @@ function SidebarUpdatesLink() {
 function Sidebar() {
     const { t } = useTranslation()
     const location = useLocation()
-    const { isDeveloper } = useAuthStore()
+    const auth = useAuthStore()
+    // Any admin role (developer, maintainer, support) sees the admin links.
+    const hasAdminAccess = selectAdminRole(auth) !== null
     const { isActive, canViewModule } = useNavigation()
     const [mobileOpen, setMobileOpen] = useState(false)
     const prefersReducedMotion = useReducedMotion()
@@ -271,13 +282,21 @@ function Sidebar() {
         setMobileOpen(false)
     }, [location.pathname])
 
-    const sidebarContent = (
+    // Under /admin/* the admin's own sidebar takes this place, so there is
+    // one level of navigation and the page keeps its full width.
+    const adminArea = hasAdminAccess && isAdminPath(location.pathname)
+
+    const sidebarContent = adminArea ? (
+        <Suspense fallback={<SidebarBrand />}>
+            <AdminSidebar />
+        </Suspense>
+    ) : (
         <div className='flex h-full flex-col'>
             <SidebarBrand />
             <NavSections
                 isActive={isActive}
                 canViewModule={canViewModule}
-                isDeveloper={isDeveloper}
+                hasAdminAccess={hasAdminAccess}
             />
             <SidebarUpdatesLink />
         </div>

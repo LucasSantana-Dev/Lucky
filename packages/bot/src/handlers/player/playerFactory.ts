@@ -15,6 +15,7 @@ import {
 } from './resilientStreamBridge'
 import { refreshSoundCloudClientId } from './soundcloudMatcher'
 import { setExtractorDegraded } from './extractorHealth'
+import { trackExtractorRegistration } from './extractorReadiness'
 import { logSpotifyApiFailures } from './spotifyApiFailureLog'
 import { useSpotifyApiForIsrc } from './spotifyIsrc'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
@@ -61,12 +62,13 @@ const registerExtractors = (player: Player): void => {
     // Register all extractors asynchronously in initialization order:
     //   Spotify → play-dl SoundCloud init (yt-dlp bridge) → YouTube → SoundCloud extractor → Apple Music → Vimeo → Attachments
     // Fire without awaiting so createPlayer() returns synchronously.
-    registerExtractorsInOrder(player).catch((error) => {
+    const registration = registerExtractorsInOrder(player).catch((error) => {
         errorLog({
             message: 'Extractor init failed — music features degraded',
             error,
         })
     })
+    trackExtractorRegistration(player, registration)
 }
 
 export const registerExtractorsInOrder = async (

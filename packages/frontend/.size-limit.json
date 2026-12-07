@@ -2,37 +2,37 @@
     {
         "name": "Main bundle (gzip)",
         "path": "dist/assets/index-*.js",
-        "limit": "75 KB",
+        "limit": "25 KB",
         "gzip": true
     },
     {
         "name": "Vendor UI (gzip)",
         "path": "dist/assets/vendor-ui-*.js",
-        "limit": "77 KB",
+        "limit": "78 KB",
         "gzip": true
     },
     {
         "name": "Vendor React (gzip)",
         "path": "dist/assets/vendor-react-*.js",
-        "limit": "66 KB",
+        "limit": "69 KB",
         "gzip": true
     },
     {
         "name": "Vendor Radix (gzip)",
         "path": "dist/assets/vendor-radix-*.js",
-        "limit": "51 KB",
-        "gzip": true
-    },
-    {
-        "name": "Vendor Forms (gzip)",
-        "path": "dist/assets/vendor-forms-*.js",
-        "limit": "29 KB",
+        "limit": "53 KB",
         "gzip": true
     },
     {
         "name": "Vendor State (gzip)",
         "path": "dist/assets/vendor-state-*.js",
         "limit": "30 KB",
+        "gzip": true
+    },
+    {
+        "name": "i18n + English catalogue (gzip)",
+        "path": "dist/assets/i18n-*.js",
+        "limit": "45 KB",
         "gzip": true
     }
 ]

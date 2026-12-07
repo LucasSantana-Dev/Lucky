@@ -19,7 +19,8 @@
         "name": "Nombre",
         "error": "Error",
         "color": "Color",
-        "selectServerDesc": "Selecciona un servidor para continuar"
+        "selectServerDesc": "Selecciona un servidor para continuar",
+        "siteNavigation": "Sitio"
     },
     "linkResult": {
         "spotifyLinked": "Cuenta de Spotify vinculada correctamente.",
@@ -218,13 +219,13 @@
     "landing": {
         "meta": {
             "title": "Lucky: bot de música gratis para Discord con autoplay y resumen semanal",
-            "description": "Lucky aprende el gusto de tu servidor y mantiene la música sonando con autoplay, sin necesidad de DJ. Gratis y sin muros de pago."
+            "description": "Lucky aprende el gusto de tu servidor y mantiene la música sonando con autoplay, sin necesidad de DJ. De uso gratuito."
         },
         "hero": {
-            "eyebrow": "Bot de música gratis · sin muros de pago",
+            "eyebrow": "Bot de música gratis para Discord",
             "headlineLine1": "Aprende el gusto de tu servidor.",
             "headlineLine2": "Mantiene la música sonando.",
-            "subtitle": "Sin necesidad de DJ. Busca por nombre o pega un enlace de Spotify y el autoplay sigue desde ahí. Gratis y sin muros de pago.",
+            "subtitle": "Sin necesidad de DJ. Busca por nombre o pega un enlace de Spotify y el autoplay sigue desde ahí. De uso gratuito.",
             "ctaPrimary": "Añadir a Discord",
             "ctaDashboard": "Abrir el panel",
             "dashboardHint": "¿Ya tienes a Lucky en tu servidor? Entra con Discord para controlar la música, vincular Last.fm y ver tu semana desde el navegador."
@@ -286,7 +287,7 @@
         },
         "features": {
             "heading": "Todo lo que un bot de música debe hacer, gratis",
-            "subheading": "Lo que otros bots cobran con suscripción aquí es gratis. Sin plan premium que esconda lo mejor.",
+            "subheading": "Autoplay, efectos, letras, 24/7 y resumen semanal, todo gratis para usar.",
             "items": {
                 "music": {
                     "title": "Música con autoplay inteligente",
@@ -297,7 +298,7 @@
                     "description": "Una vez por semana, Lucky publica un resumen de lo que escuchó el servidor: canciones más escuchadas, reproducciones totales y tiempo de escucha."
                 },
                 "free": {
-                    "title": "Efectos, letras y 24/7, sin suscripción",
+                    "title": "Efectos, letras y 24/7 incluidos",
                     "description": "Bass boost, nightcore y otros efectos, la letra de la canción actual, autoplay ilimitado y un modo 24/7 que se queda en la llamada."
                 },
                 "languages": {
@@ -434,16 +435,7 @@
         "accessDenied": "Acceso denegado",
         "accessDeniedDesc": "Esta página es solo para administradores del bot.",
         "globalFeatureToggles": "Funciones globales",
-        "manageFeatureFlags": "Gestiona los módulos en todos los servidores",
-        "serverManagement": "Gestión de servidores",
-        "viewAndManageBotActivity": "Consulta y gestiona la actividad del bot en todos los servidores",
-        "tabs": {
-            "label": "Secciones del admin",
-            "operations": "Operación",
-            "servers": "Servidores",
-            "flags": "Flags",
-            "support": "Soporte"
-        },
+        "manageFeatureFlags": "Activa o desactiva funciones del bot en todos los servidores, agrupadas por tipo",
         "operations": {
             "title": "Operación",
             "subtitle": "Lo que está pasando ahora. Solo lectura, se actualiza cada minuto.",
@@ -489,6 +481,579 @@
             "errorLastSeen": "último a las {{time}}",
             "loadFailed": "No se pudo cargar la operación ahora.",
             "refreshFailed": "La última actualización falló. Mostrando la anterior."
+        },
+        "access": {
+            "pageDenied": "Tu acceso no incluye esta página. Pídeselo al dueño si lo necesitas.",
+            "badge": {
+                "maintainer": "Maintainer (solo lectura)",
+                "support": "Soporte (solo lectura)"
+            },
+            "flagsReadOnly": "Solo lectura: solo los desarrolladores cambian los interruptores."
+        },
+        "nav": {
+            "label": "Secciones de admin",
+            "groups": {
+                "monitor": "Seguir",
+                "analyze": "Analizar",
+                "manage": "Gestionar"
+            },
+            "overview": "Resumen",
+            "live": "En vivo",
+            "servers": "Servidores",
+            "commands": "Comandos",
+            "acquisition": "Adquisición",
+            "support": "Soporte",
+            "flags": "Flags",
+            "system": "Sistema",
+            "backToDashboard": "Volver al panel",
+            "badge": "Admin"
+        },
+        "toolbar": {
+            "label": "Filtros",
+            "periods": {
+                "24h": "24 h",
+                "7d": "7 días",
+                "14d": "14 días",
+                "30d": "30 días"
+            },
+            "externalOnly": "Solo externos",
+            "updatedAt": "Actualizado a las {{time}}",
+            "refresh": "Actualizar",
+            "updateLabel": "Actualización"
+        },
+        "hint": {
+            "explain": "¿Qué es {{name}}?"
+        },
+        "delta": {
+            "new": "nuevo",
+            "flat": "sin cambio",
+            "vsPrevious": "comparado con el período anterior",
+            "good": "bueno",
+            "bad": "malo",
+            "none": "sin comparación",
+            "noneHelp": "El historial de canciones guarda 30 días, así que no se puede comparar con el período anterior."
+        },
+        "state": {
+            "loadFailed": "No se pudieron cargar estos datos.",
+            "retry": "Reintentar"
+        },
+        "table": {
+            "search": "Buscar",
+            "count_one": "{{shown}} de {{total}} fila",
+            "count_other": "{{shown}} de {{total}} filas",
+            "exportCsv": "Exportar CSV",
+            "empty": "Nada coincide con estos filtros.",
+            "pagination": "Páginas",
+            "previous": "Página anterior",
+            "next": "Página siguiente",
+            "page": "Página {{page}} de {{pages}}",
+            "columns": "Columnas",
+            "columnsHint": "Elige qué mostrar. Las columnas que no caben se ocultan solas. El CSV las incluye todas.",
+            "columnsReset": "Volver a lo predeterminado",
+            "sortBy": "Ordenar por",
+            "ascending": "Orden ascendente",
+            "descending": "Orden descendente"
+        },
+        "overview": {
+            "title": "Resumen",
+            "subtitle": "Cómo va Lucky en el período elegido, comparado con el período anterior.",
+            "liveNow": "En vivo ahora",
+            "liveUnavailable": "Sin lectura del bot ahora.",
+            "openLive": "Abrir En vivo",
+            "allClear": "Nada requiere atención ahora.",
+            "supportTitle": "Soporte",
+            "supportNew_one": "{{count}} reporte nuevo",
+            "supportNew_other": "{{count}} reportes nuevos",
+            "recentLeaves": "Se fueron hace poco",
+            "none": "Ninguno",
+            "leftDetail": "{{when}}, canciones reproducidas: {{plays}}",
+            "lastPlayed": "última canción {{when}}",
+            "failingCommands": "Comandos que fallan",
+            "commandFailing_one": "{{count}} fallo, {{rate}}",
+            "commandFailing_other": "{{count}} fallos, {{rate}}",
+            "playsSummary": "Canciones puestas por intervalo del período, {{total}} en total.",
+            "activeSummary": "Servidores activos por intervalo del período, pico de {{max}}.",
+            "joinsSummary": "Servidores añadidos: {{joins}}; eliminados: {{leaves}}.",
+            "joined": "Agregaron",
+            "left": "Quitaron"
+        },
+        "live": {
+            "title": "En vivo",
+            "subtitle": "Lo que suena ahora y los errores de las últimas 24 h. Se actualiza cada minuto.",
+            "origin": "Servidores",
+            "origins": {
+                "all": "Todos los servidores",
+                "external": "Servidores externos",
+                "internal": "Servidores del dueño"
+            },
+            "statusLabel": "Estado",
+            "statuses": {
+                "all": "Cualquier estado",
+                "playing": "Sonando ahora",
+                "paused": "En pausa",
+                "idle": "Esperando"
+            },
+            "sortLabel": "Ordenar por",
+            "sorts": {
+                "listeners": "Más oyentes",
+                "duration": "Más tiempo",
+                "tracks": "Más canciones"
+            },
+            "noMatch": "Ninguna sesión coincide con estos filtros."
+        },
+        "servers": {
+            "title": "Servidores",
+            "subtitle": "Cada servidor con Lucky, con su uso en el período elegido. Haz clic en una fila para ver detalles.",
+            "search": "Buscar por nombre o id",
+            "empty": "Ningún servidor coincide con estos filtros.",
+            "never": "nunca",
+            "unknownSource": "desconocido",
+            "copyId": "Copiar id",
+            "filters": {
+                "presence": "Lucky está",
+                "presenceOptions": {
+                    "all": "Dentro o fuera",
+                    "in": "En el servidor",
+                    "left": "Fuera (se fue)"
+                },
+                "any": "Cualquiera",
+                "played": "Ya puso música",
+                "playedOptions": {
+                    "all": "Da igual",
+                    "yes": "Sí",
+                    "no": "No"
+                },
+                "clear": "Limpiar filtros"
+            }
+        },
+        "detail": {
+            "title": "Servidor",
+            "back": "Volver a servidores",
+            "internal": "Servidor del dueño",
+            "leftOn": "Se fue el {{date}}",
+            "noTimeline": "Todavía no hay eventos.",
+            "noTracks": "Ninguna canción en este período.",
+            "noRequesters": "Nadie pidió música en este período.",
+            "plays_one": "{{n}} canción",
+            "plays_other": "{{n}} canciones",
+            "commandsTitle": "Comandos en este servidor",
+            "noCommands": "Ningún comando en este período.",
+            "noSettings": "No hay configuración guardada.",
+            "unset": "sin definir",
+            "on": "activado",
+            "off": "desactivado",
+            "events": {
+                "join": "Se agregó Lucky",
+                "leave": "Se quitó Lucky",
+                "first_play": "Primera canción",
+                "support_report": "Reporte de soporte",
+                "session_ended": "Terminó una sesión de música"
+            }
+        },
+        "commands": {
+            "title": "Comandos",
+            "subtitle": "Cómo se usa cada comando y con qué frecuencia falla.",
+            "search": "Buscar comando o error",
+            "empty": "Ningún comando coincide con estos filtros.",
+            "onlyErrors": "Solo comandos con fallos",
+            "errorClassesTitle": "Fallos por tipo",
+            "noErrorClasses": "Ningún fallo en este período."
+        },
+        "acquisition": {
+            "title": "Adquisición",
+            "subtitle": "Cómo encuentran Lucky los servidores, empiezan a usarlo y por qué algunos se van.",
+            "funnelTitle": "De la invitación al uso habitual",
+            "fromPrevious": "{{pct}} del paso anterior",
+            "noBase": "sin base",
+            "noSources": "Ningún origen de invitación en este período.",
+            "noLeaves": "Ningún servidor se fue en este período.",
+            "noSessions": "Ninguna sesión terminó en este período.",
+            "reasons": {
+                "queue_end": "Se acabó la cola",
+                "empty_channel": "Todos salieron del canal",
+                "stop": "Alguien usó /stop",
+                "restart": "El bot se reinició (actualización)",
+                "idle": "Nadie lo usó por un rato",
+                "kicked": "Se quitó Lucky",
+                "error": "Un error",
+                "none": "Sin motivo indicado",
+                "unknown": "Desconocido"
+            }
+        },
+        "system": {
+            "title": "Sistema",
+            "subtitle": "¿Funciona todo? Se actualiza cada minuto.",
+            "ok": "bien",
+            "fail": "fallando",
+            "allOk": "Todo funciona",
+            "failing_one": "{{count}} fallando",
+            "failing_other": "{{count}} fallando",
+            "noChecks": "No se informaron comprobaciones.",
+            "uptimeDays": "{{days}} d {{hours}} h",
+            "uptimeHours": "{{hours}} h {{minutes}} min",
+            "noSnapshot": "sin lectura",
+            "seconds_one": "hace {{n}} s",
+            "seconds_other": "hace {{n}} s",
+            "toggles": "{{enabled}} de {{total}} activos",
+            "runtime": "Entorno",
+            "staleSnapshot": "lectura atrasada"
+        },
+        "support": {
+            "search": "Buscar reportes",
+            "truncated_one": "Mostrando el informe más reciente ({{count}}). Los más antiguos no entran en la búsqueda.",
+            "truncated_other": "Mostrando los {{count}} informes más recientes. Los más antiguos no entran en la búsqueda."
+        },
+        "glossary": {
+            "open": "Glosario",
+            "title": "Glosario",
+            "intro": "Qué significa cada número, columna y etiqueta del panel de admin, en palabras simples. El historial de canciones cubre los últimos 30 días.",
+            "groups": {
+                "health": "Estado de los servidores",
+                "servers": "Servidores",
+                "music": "Música",
+                "commands": "Comandos",
+                "charts": "Gráficos y paneles",
+                "acquisition": "Adquisición",
+                "live": "En vivo",
+                "system": "Sistema",
+                "filters": "Filtros"
+            },
+            "metrics": {
+                "totalServers": {
+                    "label": "Servidores con Lucky",
+                    "short": "Servidores donde está Lucky ahora",
+                    "help": "Cuántos servidores tienen Lucky instalado hoy. Es un total, así que no tiene comparación con el período anterior."
+                },
+                "activeServers": {
+                    "label": "Servidores activos",
+                    "short": "Pusieron música o usaron algún comando en el período",
+                    "help": "Servidores que pusieron música o usaron algún comando en el período. Es el número principal de crecimiento: cuanto más alto, mejor."
+                },
+                "playingServers": {
+                    "label": "Servidores con música",
+                    "short": "Pusieron al menos una canción en el período",
+                    "help": "Servidores que pusieron al menos una canción en el período, contando el autoplay. Cuanto más alto, mejor."
+                },
+                "newServers": {
+                    "label": "Servidores nuevos",
+                    "short": "Agregaron Lucky en el período",
+                    "help": "Servidores que agregaron Lucky en el período. Cuanto más alto, mejor."
+                },
+                "leftServers": {
+                    "label": "Servidores que se fueron",
+                    "short": "Quitaron Lucky en el período",
+                    "help": "Servidores que quitaron Lucky (o fueron borrados) en el período. Cuanto más bajo, mejor."
+                },
+                "server": {
+                    "label": "Servidor",
+                    "short": "Nombre e id en Discord",
+                    "help": "El servidor de Discord: nombre e id. Haz clic en la fila para abrir la página del servidor; el botón de copiar copia el id."
+                },
+                "health": {
+                    "label": "Estado",
+                    "short": "Cómo usa Lucky el servidor últimamente",
+                    "help": "Una etiqueta de cuánto ha usado Lucky el servidor últimamente, de activo a se fue. Abre el glosario para ver la regla de cada una."
+                },
+                "members": {
+                    "label": "Miembros",
+                    "short": "Personas en el servidor",
+                    "help": "Cuántas personas hay en el servidor, según Discord."
+                },
+                "joinedAt": {
+                    "label": "Agregado el",
+                    "short": "Cuándo entró Lucky",
+                    "help": "El día en que Lucky fue agregado al servidor."
+                },
+                "joinSource": {
+                    "label": "Origen",
+                    "short": "De dónde vino la invitación",
+                    "help": "Dónde encontró la invitación quien agregó Lucky (sitio, top.gg, un enlace compartido). Queda vacío cuando no se sabe."
+                },
+                "lastPlay": {
+                    "label": "Última canción",
+                    "short": "Cuándo puso música por última vez",
+                    "help": "Hace cuánto puso el servidor su última canción. Cuanto más reciente, mejor."
+                },
+                "plays": {
+                    "label": "Canciones puestas",
+                    "short": "Toda canción puesta, con autoplay",
+                    "help": "Toda canción que empezó a sonar en el período, contando las que eligió el autoplay. Cuanto más alto, mejor."
+                },
+                "requestedPlays": {
+                    "label": "Canciones pedidas",
+                    "short": "Sonaron porque alguien las pidió",
+                    "help": "Canciones que sonaron porque una persona las pidió, sin contar el autoplay. Muestra el uso real: cuanto más alto, mejor."
+                },
+                "requesters": {
+                    "label": "Personas pidiendo música",
+                    "short": "Personas distintas que pidieron",
+                    "help": "Cuántas personas distintas le pidieron una canción a Lucky en el período. Cuanto más alto, mejor."
+                },
+                "skipRate": {
+                    "label": "Canciones saltadas",
+                    "short": "Parte de las canciones saltadas",
+                    "help": "De cada 100 canciones puestas, cuántas se saltaron antes del final. Cuanto más bajo, mejor: un número alto indica que no gustó lo que sonó."
+                },
+                "autoplayShare": {
+                    "label": "Parte del autoplay",
+                    "short": "Canciones elegidas por el autoplay",
+                    "help": "De cada 100 canciones puestas, cuántas eligió el autoplay solo. No es bueno ni malo: muestra cuánto se usa el autoplay."
+                },
+                "topTracks": {
+                    "label": "Canciones más puestas",
+                    "short": "Las que más sonaron",
+                    "help": "Las canciones que este servidor más puso en el período, con cuántas veces."
+                },
+                "topRequesters": {
+                    "label": "Quién pide más música",
+                    "short": "Personas que más pidieron",
+                    "help": "Los ids de Discord de las personas que más canciones pidieron en este servidor, con cuántas."
+                },
+                "commands": {
+                    "label": "Comandos usados",
+                    "short": "Cada comando ejecutado",
+                    "help": "Cuántas veces se usó un comando de Lucky (como /play) en el período. Más alto significa más uso."
+                },
+                "command": {
+                    "label": "Comando",
+                    "short": "Nombre del comando",
+                    "help": "El nombre del comando, tal como se escribe en Discord."
+                },
+                "commandUsers": {
+                    "label": "Personas",
+                    "short": "Personas distintas que lo usaron",
+                    "help": "Cuántas personas distintas usaron este comando."
+                },
+                "commandServers": {
+                    "label": "Servidores",
+                    "short": "Servidores donde se usó",
+                    "help": "En cuántos servidores distintos se usó este comando."
+                },
+                "commandErrors": {
+                    "label": "Fallos",
+                    "short": "Veces que falló de nuestro lado",
+                    "help": "Cuántas veces falló el comando por un problema en Lucky. Cuanto más bajo, mejor."
+                },
+                "userErrors": {
+                    "label": "Uso incorrecto",
+                    "short": "Se detuvo por un error de uso",
+                    "help": "Veces que el comando se detuvo por cómo se usó (por ejemplo, nadie en un canal de voz). No es un fallo, pero un número alto puede indicar que el comando confunde."
+                },
+                "denied": {
+                    "label": "Bloqueados",
+                    "short": "Frenados por falta de permiso",
+                    "help": "Veces que el comando se bloqueó porque la persona o Lucky no tenían permiso en el servidor."
+                },
+                "commandErrorRate": {
+                    "label": "Tasa de error",
+                    "short": "Parte de los comandos que fallaron",
+                    "help": "De cada 100 comandos usados, cuántos fallaron por un problema en Lucky. Cuanto más bajo, mejor; más de 5 de cada 100 merece revisión."
+                },
+                "commandP50Ms": {
+                    "label": "Tiempo de respuesta habitual",
+                    "short": "La mitad responde más rápido",
+                    "help": "El tiempo que Lucky suele tardar en responder: la mitad de los comandos responde más rápido que esto. Cuanto más bajo, mejor."
+                },
+                "commandP95Ms": {
+                    "label": "Tiempo de respuesta (95% por debajo)",
+                    "short": "El 95% de los comandos responde más rápido",
+                    "help": "Tiempo de respuesta de los casos más lentos: 95 de cada 100 comandos responden más rápido que esto. Cuanto más bajo, mejor; muestra cuándo Lucky se siente lento."
+                },
+                "lastErrorClass": {
+                    "label": "Último error",
+                    "short": "Tipo del fallo más reciente",
+                    "help": "El nombre técnico del último fallo de este comando. Sirve para avisar al equipo de qué se rompió."
+                },
+                "lastErrorAt": {
+                    "label": "Último fallo",
+                    "short": "Cuándo falló por última vez",
+                    "help": "Hace cuánto falló este comando por última vez."
+                },
+                "errorClass": {
+                    "label": "Tipo de error",
+                    "short": "Fallos agrupados por tipo",
+                    "help": "Fallos agrupados por su nombre técnico, con el comando donde ocurrieron. Lo de arriba es lo que más se rompe."
+                },
+                "chartPlays": {
+                    "label": "Canciones puestas en el tiempo",
+                    "short": "Una barra por hora (24 h) o por día",
+                    "help": "Cuántas canciones sonaron en cada hora (vista de 24 h) o cada día. Barras más altas significan más música."
+                },
+                "chartActive": {
+                    "label": "Servidores activos en el tiempo",
+                    "short": "Servidores activos y los que pusieron música",
+                    "help": "Para cada hora o día: la barra ancha son los servidores activos (música o comando) y la barra fina dentro son los que pusieron música. Más alto es mejor."
+                },
+                "chartJoinsLeaves": {
+                    "label": "Servidores que entran y salen",
+                    "short": "Verde arriba: agregaron. Rojo abajo: quitaron",
+                    "help": "Para cada hora o día, las barras verdes sobre la línea son servidores que agregaron Lucky y las rojas debajo los que lo quitaron. Más verde que rojo es crecimiento."
+                },
+                "healthDistribution": {
+                    "label": "Servidores por estado",
+                    "short": "Haz clic en un estado para ver esos servidores",
+                    "help": "Cuántos servidores hay en cada estado ahora. Haz clic en un estado para abrir la lista de servidores filtrada."
+                },
+                "attention": {
+                    "label": "Requiere atención",
+                    "short": "Qué mirar primero",
+                    "help": "Cosas que vale la pena mirar hoy: reportes nuevos de soporte, servidores que se fueron, servidores en riesgo y comandos que fallan."
+                },
+                "timeline": {
+                    "label": "Historial",
+                    "short": "Qué pasó en este servidor",
+                    "help": "Eventos de este servidor en orden: cuándo entró o salió Lucky, primera canción, reportes y similares."
+                },
+                "settings": {
+                    "label": "Configuración",
+                    "short": "Cómo configuró Lucky el servidor",
+                    "help": "La configuración que este servidor eligió para Lucky, tal como está guardada. Solo lectura."
+                },
+                "clicks": {
+                    "label": "Clics en la invitación",
+                    "short": "Clics en un enlace de invitación",
+                    "help": "Cuántas veces alguien hizo clic en un enlace de invitación de Lucky. Es el inicio del embudo."
+                },
+                "joins": {
+                    "label": "Servidores agregados",
+                    "short": "Se agregó Lucky al servidor",
+                    "help": "Servidores que agregaron Lucky en el período. Cuanto más alto, mejor."
+                },
+                "firstPlay": {
+                    "label": "Pusieron una primera canción",
+                    "short": "Servidores nuevos que pusieron música",
+                    "help": "Servidores nuevos que llegaron a poner al menos una canción. Muestra si se entiende cómo empezar."
+                },
+                "returned": {
+                    "label": "Volvieron",
+                    "short": "Pusieron música otro día",
+                    "help": "Servidores nuevos que volvieron a poner música otro día después del primero. La mejor señal de que Lucky fue útil."
+                },
+                "conversion": {
+                    "label": "Conversión",
+                    "short": "Parte que llegó al paso siguiente",
+                    "help": "De cada 100 que llegaron a un paso, cuántos llegaron al siguiente. Cuanto más alto, mejor."
+                },
+                "source": {
+                    "label": "Orígenes de la invitación",
+                    "short": "De dónde vinieron las invitaciones",
+                    "help": "Cada lugar donde se compartió un enlace de invitación, con clics, servidores agregados y primeras canciones. Muestra qué canales traen servidores que usan Lucky de verdad."
+                },
+                "leaveReasons": {
+                    "label": "Por qué se fueron los servidores",
+                    "short": "Motivos registrados cuando quitaron Lucky",
+                    "help": "Cuando se quita Lucky registramos un motivo cuando se puede. La barra más larga es el motivo más común."
+                },
+                "sessionEndReasons": {
+                    "label": "Por qué paró la música",
+                    "short": "Cómo terminaron las sesiones",
+                    "help": "Cómo terminó cada sesión de música: se acabó la cola, todos salieron del canal, alguien usó /stop, etc."
+                },
+                "sessionsNow": {
+                    "label": "sesiones ahora",
+                    "short": "Servidores con música ahora",
+                    "help": "Servidores donde Lucky está en un canal de voz ahora."
+                },
+                "listenersNow": {
+                    "label": "oyentes ahora",
+                    "short": "Personas en voz con Lucky",
+                    "help": "Personas en un canal de voz con Lucky ahora, sin contar bots."
+                },
+                "sessionDuration": {
+                    "label": "Duración",
+                    "short": "Tiempo desde que empezó la sesión",
+                    "help": "Cuánto tiempo lleva Lucky en el canal de voz en esta sesión."
+                },
+                "sessionTracks": {
+                    "label": "Canciones",
+                    "short": "Canciones puestas en la sesión",
+                    "help": "Cuántas canciones sonaron en esta sesión hasta ahora."
+                },
+                "sessionListeners": {
+                    "label": "Oyentes",
+                    "short": "Personas escuchando ahora",
+                    "help": "Personas en el canal de voz ahora, sin contar bots."
+                },
+                "checks": {
+                    "label": "Comprobaciones",
+                    "short": "Cada parte del sistema, bien o fallando",
+                    "help": "Lucky prueba cada parte de la que depende (base de datos, caché, Discord y otras). Verde funciona; rojo necesita a alguien del equipo."
+                },
+                "checkLatency": {
+                    "label": "Tiempo de respuesta",
+                    "short": "Cuánto tardó la comprobación",
+                    "help": "Cuánto tardó esa parte en responder la prueba. Cuanto más bajo, mejor."
+                },
+                "version": {
+                    "label": "Versión",
+                    "short": "Versión del servidor del panel",
+                    "help": "Qué versión del servidor del panel está corriendo, con el código de la release al lado."
+                },
+                "uptime": {
+                    "label": "Funcionando hace",
+                    "short": "Tiempo desde el último reinicio",
+                    "help": "Cuánto lleva el servidor del panel funcionando sin reiniciar. Un tiempo muy corto puede indicar que se reinició por un problema."
+                },
+                "snapshotAge": {
+                    "label": "Última lectura del bot",
+                    "short": "Antigüedad de los datos en vivo",
+                    "help": "El bot envía lo que suena cada minuto. Más de 3 minutos indica que el bot puede estar reiniciando o trabado."
+                },
+                "errorSource": {
+                    "label": "Fuente de errores",
+                    "short": "De dónde se leen los errores",
+                    "help": "El servicio del que el panel lee los errores (por ejemplo, Sentry). \"none\" significa que no se están recolectando."
+                },
+                "toggles": {
+                    "label": "Interruptores globales",
+                    "short": "Funciones activadas para todos",
+                    "help": "Cuántos interruptores globales de funciones están activos, del total. Abre Flags para verlos."
+                },
+                "period": {
+                    "label": "Período",
+                    "short": "Ventana de tiempo de los números",
+                    "help": "La ventana de tiempo de todos los números de la página. Las flechas comparan con la ventana del mismo tamaño justo antes. El historial de canciones guarda los últimos 30 días, así que en 30 días los números de música quedan sin comparación."
+                },
+                "scope": {
+                    "label": "Qué servidores",
+                    "short": "Solo externos o todos",
+                    "help": "Activado: solo servidores de usuarios reales. Sin los servidores de Luk, de soporte, de listados y de prueba. Desactivado: todos los servidores."
+                }
+            },
+            "health": {
+                "new": {
+                    "label": "Nuevo",
+                    "rule": "Agregó Lucky hace menos de 7 días y todavía no puso música."
+                },
+                "testing": {
+                    "label": "Probando",
+                    "rule": "Puso música en los últimos 7 días, pero en menos de 3 días de los últimos 30."
+                },
+                "active": {
+                    "label": "Activo",
+                    "rule": "Puso música en los últimos 7 días, en 3 días o más de los últimos 30."
+                },
+                "at_risk": {
+                    "label": "En riesgo",
+                    "rule": "La última canción fue hace entre 7 y 14 días."
+                },
+                "dormant": {
+                    "label": "Dormido",
+                    "rule": "La última canción fue hace entre 14 y 30 días."
+                },
+                "inactive": {
+                    "label": "Inactivo",
+                    "rule": "Tiene Lucky hace 30 días o más y no puso música en los últimos 30 días."
+                },
+                "never_played": {
+                    "label": "Nunca puso música",
+                    "rule": "Agregó Lucky hace entre 7 y 30 días y todavía no puso música."
+                },
+                "left": {
+                    "label": "Se fue",
+                    "rule": "Lucky ya no está en este servidor."
+                }
+            }
         }
     },
     "autoMessages": {
@@ -886,7 +1451,6 @@
         "commandInProgress": "Ejecutando el comando…",
         "dismissError": "Cerrar",
         "playerNotConnected": "El reproductor no está conectado",
-        "viewDiscussion": "Ver la conversación en Discord",
         "tasteTip": {
             "title": "Enséñale al autoplay lo que te gusta",
             "intro": "Este servidor ya pasó las 50 canciones con Lucky. El autoplay aprende de ti:",
@@ -946,30 +1510,81 @@
     },
     "preferredArtists": {
         "noServerSelected": "Ningún servidor seleccionado",
-        "selectServerToManageArtists": "Selecciona un servidor para gestionar los artistas preferidos",
-        "musicPersonalization": "Personalización musical",
+        "selectServerToManageArtists": "Elige un servidor para ver y ajustar tu gusto musical en él",
         "musicalTaste": "Gusto musical",
-        "chooseArtistsDescription": "Elige artistas para guiar las recomendaciones del autoplay. Cuando hay varias personas en el canal de voz, Lucky combina las preferencias de todos.",
-        "discoverTab": "Descubrir",
-        "preferredTab": "Preferidos",
-        "blockedTab": "Bloqueados",
-        "searchForArtist": "Busca un artista...",
+        "pageDescription": "El autoplay pone más de los artistas que te gustan y evita los que no quieres escuchar. Con varias personas en la llamada, mezcla el gusto de todos.",
+        "searchForArtist": "Busca un artista",
+        "clearSearch": "Borrar búsqueda",
+        "resultsFor": "Resultados para \"{{query}}\"",
         "searching": "Buscando...",
-        "failedToSearchArtists": "No se pudieron buscar artistas",
-        "noArtistsFound": "No se encontraron artistas para \"{{query}}\"",
-        "suggestionsUnavailable": "Las sugerencias están tardando más de lo normal. Inténtalo de nuevo o busca un artista arriba.",
-        "noSuggestionsAvailable": "No hay sugerencias disponibles. Prueba a buscar artistas arriba.",
-        "noPreferredArtistsYet": "Todavía no tienes artistas preferidos",
-        "addFromDiscover": "Añade algunos desde Descubrir.",
-        "noBlockedArtists": "No hay artistas bloqueados",
-        "blockArtistsDescription": "Bloquea artistas que no quieres que Lucky ponga en autoplay.",
-        "preferArtist": "Preferir",
-        "blockArtist": "Bloquear",
-        "savePreferences": "Guardar preferencias ({{count}})",
-        "saving": "Guardando...",
-        "prefer": "Preferir",
-        "block": "Bloquear",
-        "tryAgain": "Intentar de nuevo"
+        "failedToSearchArtists": "La búsqueda falló. Inténtalo de nuevo en un momento.",
+        "noArtistsFound": "No se encontró ningún artista para \"{{query}}\"",
+        "yourTasteStrapline": "Tu gusto",
+        "likedArtists": "Artistas que te gustan",
+        "likedArtistsCount_one": "{{count}} artista que te gusta",
+        "likedArtistsCount_other": "{{count}} artistas que te gustan",
+        "seeAll": "Ver todos ({{count}})",
+        "back": "Volver",
+        "noLikedTitle": "Todavía no te gusta ningún artista",
+        "noLikedDescription": "Toca el corazón de cualquier artista abajo y el autoplay empieza a traer más de él.",
+        "similarTo": "Parecido a",
+        "onServerStrapline": "En {{server}}",
+        "mostPlayed": "Más escuchados",
+        "plays_one": "{{count}} vez",
+        "plays_other": "{{count}} veces",
+        "forYouStrapline": "Para ti",
+        "discover": "Artistas para descubrir",
+        "suggestionsUnavailable": "Las sugerencias tardan más de lo normal. Inténtalo de nuevo o busca un artista arriba.",
+        "noSuggestionsAvailable": "No hay sugerencias ahora. Busca un artista arriba.",
+        "tryAgain": "Intentar de nuevo",
+        "blockedTitle_one": "No recomendar ({{count}})",
+        "blockedTitle_other": "No recomendar ({{count}})",
+        "blockedDescription": "El autoplay nunca elige a estos artistas. Lo que alguien pida suena igual.",
+        "unblock": "Recomendar de nuevo",
+        "likeArtist": "Me gusta {{name}}",
+        "unlikeArtist": "Quitar me gusta de {{name}}",
+        "blockArtistNamed": "No recomendar a {{name}}",
+        "unblockArtist": "Recomendar a {{name}} de nuevo",
+        "openSimilar": "Ver artistas parecidos a {{name}}",
+        "shelfPrevious": "Anterior",
+        "shelfNext": "Siguiente",
+        "toastLiked": "Te gusta {{name}}. El autoplay traerá más de él.",
+        "toastUnliked": "Quitaste el me gusta de {{name}}",
+        "toastBlocked": "El autoplay no recomendará a {{name}}",
+        "toastUnblocked": "{{name}} puede recomendarse de nuevo",
+        "undo": "Deshacer",
+        "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
+        "moreOptions": "Más opciones de {{name}}",
+        "playNow": "Reproducir ahora",
+        "addToQueue": "Añadir a la cola",
+        "showSimilar": "Ver artistas parecidos",
+        "like": "Me gusta",
+        "unlike": "Quitar me gusta",
+        "blockArtist": "No recomendar",
+        "showMore": "Mostrar más",
+        "toastPlaying": "Sonando una canción de {{name}}",
+        "toastQueued": "Canción de {{name}} añadida a la cola",
+        "playFailed": "No se pudo reproducir. Entra a un canal de voz e inténtalo de nuevo.",
+        "editLiked": "Editar",
+        "doneEditing": "Listo",
+        "removeArtist": "Quitar a {{name}} de tus me gusta",
+        "filterLibrary": "Mostrar",
+        "filterLiked": "Me gusta",
+        "filterBlocked": "No recomendar",
+        "searchLibrary": "Buscar en tus artistas",
+        "sortBy": "Ordenar",
+        "sortRecent": "Más recientes",
+        "sortAz": "A a Z",
+        "sortZa": "Z a A",
+        "noBlocked": "Ningún artista bloqueado",
+        "similarToName": "Parecido a {{name}}",
+        "feedAll": "Todo",
+        "showLess": "Mostrar menos",
+        "blockedSummary_one": "No quieres escuchar a {{count}} artista.",
+        "blockedSummary_other": "No quieres escuchar a {{count}} artistas.",
+        "blockedSeeList": "Ver la lista",
+        "similarUnavailable": "No se pudieron cargar artistas parecidos a {{name}}.",
+        "noSimilarFound": "Ningún artista nuevo parecido a {{name}} por ahora."
     },
     "reactionRoles": {
         "title": "Título",
@@ -1064,21 +1679,9 @@
         "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo.",
         "accessDenied": "Ya no tienes acceso a los ajustes de este servidor.",
         "networkError": "No se pudo conectar con la API. Revisa tu conexión e inténtalo de nuevo.",
-        "general": "General",
-        "commandPrefix": "Prefijo de comandos",
-        "commandPrefixPlaceholder": "!",
-        "embedColor": "Color del embed",
-        "embedColorPlaceholder": "0x5865F2",
         "language": "Idioma",
         "musicDefaults": "Música por defecto",
-        "defaultVolume": "Volumen por defecto",
-        "maxQueueSize": "Tamaño máximo de la cola",
-        "commandCooldown": "Espera entre comandos (segundos)",
         "voteSkipThreshold": "Umbral de votos para saltar (%)",
-        "allowPlaylists": "Permitir playlists",
-        "allowPlaylistsDescription": "Deja que los miembros pongan playlists completas en la cola, no solo canciones sueltas",
-        "allowSpotify": "Permitir Spotify",
-        "allowSpotifyDescription": "Deja que los miembros pongan canciones en la cola desde enlaces de Spotify",
         "accessControl": "Control de acceso",
         "accessControlDescription": "Asigna permisos del panel web según los roles",
         "addRuleLabel": "Añadir regla",
@@ -1445,19 +2048,9 @@
             "saveFailed": "No se pudo guardar la configuración de música",
             "title": "Configuración de música",
             "description": "Ajusta cómo el bot reproduce música en tu servidor",
-            "volumeLevel": "Nivel de volumen",
-            "volumeHint": "Volumen predeterminado (1 a 200)",
             "autoplay": "Autoplay",
             "autoplayHint": "Sigue reproduciendo solo cuando la cola termina",
             "autoplayToggle": "Activar o desactivar el autoplay",
-            "repeatMode": "Modo de repetición",
-            "repeatSelect": "Elige el modo de repetición",
-            "repeatOff": "Desactivado",
-            "repeatTrack": "Repetir canción",
-            "repeatQueue": "Repetir cola",
-            "repeatHint": "Elige cómo se repite la música",
-            "shuffleHint": "Reproduce la cola en orden aleatorio",
-            "shuffleToggle": "Activar o desactivar el modo aleatorio",
             "save": "Guardar configuración"
         },
         "admin": {
@@ -1489,7 +2082,114 @@
             "title": "Módulos",
             "availableDescription": "Módulos disponibles en este bot. Habla con un administrador si necesitas uno que está desactivado.",
             "toggleFailed": "No se pudo actualizar el módulo global",
-            "reauth": "Volver a iniciar sesión"
+            "reauth": "Volver a iniciar sesión",
+            "on": "Activado",
+            "off": "Desactivado",
+            "summary": "{{on}} de {{total}} activadas",
+            "summaryChanged_one": "{{count}} cambiada en el panel",
+            "summaryChanged_other": "{{count}} cambiadas en el panel",
+            "writableNote": "Activa o desactiva funciones en todos los servidores. El cambio se aplica al momento, salvo donde se indica.",
+            "externalNote": "Estos interruptores se gestionan fuera del panel y no se pueden cambiar aquí.",
+            "changedInPanel": "Guardada en el panel",
+            "changedFromDefault": "Cambiada en el panel (por defecto: {{state}})",
+            "appliesOnRestart": "Se aplica por completo tras reiniciar el bot",
+            "appliesOnRestartHint": "Parte de esta función solo lee el interruptor cuando el bot arranca, así que el cambio se aplica por completo en el próximo reinicio (deploy).",
+            "toggleAria": "Activar o desactivar {{name}}",
+            "toastOn": "{{name}} activado",
+            "toastOff": "{{name}} desactivado",
+            "toastFailed": "No se pudo actualizar {{name}}",
+            "categories": {
+                "music": {
+                    "title": "Música",
+                    "description": "Lo que suena y cómo llegan las canciones a la cola."
+                },
+                "integrations": {
+                    "title": "Integraciones",
+                    "description": "Servicios externos conectados al bot."
+                },
+                "moderation": {
+                    "title": "Moderación",
+                    "description": "Mantener los servidores seguros y registrar lo que pasa."
+                },
+                "community": {
+                    "title": "Comunidad",
+                    "description": "Roles, bienvenidas y mensajes del servidor."
+                },
+                "other": {
+                    "title": "Otras",
+                    "description": "Flags todavía sin categoría."
+                }
+            },
+            "flags": {
+                "LYRICS": {
+                    "name": "Letras",
+                    "description": "El comando /lyrics, que muestra la letra de la canción que suena."
+                },
+                "ARTIST_COMMAND": {
+                    "name": "Comando /artist",
+                    "description": "Pone en la cola las canciones más escuchadas de un artista."
+                },
+                "ALBUM_COMMAND": {
+                    "name": "Comando /album",
+                    "description": "Pone un álbum entero en la cola."
+                },
+                "COLLABORATIVE_PLAYLIST": {
+                    "name": "Cola colaborativa",
+                    "description": "Permite que un servidor active el modo colaborativo (/playlist collaborative), con límite de canciones por persona. Desactivarlo aquí solo impide activarlo."
+                },
+                "MANAGEMENT_SUITE": {
+                    "name": "Herramientas de gestión del servidor",
+                    "description": "Moderación, automod, registros, roles, niveles, sorteos, recordatorios, cumpleaños, tickets, Twitch, mensajes automáticos, embeds y acciones en lote. Apagado: desaparece del bot, del panel y de la API, y sus tareas programadas se detienen. Se aplica tras reiniciar el bot. En retirada: 0 usos en 30 días."
+                },
+                "LASTFM_INTEGRATION": {
+                    "name": "Last.fm",
+                    "description": "El comando /lastfm y el registro de canciones en el Last.fm de quien vinculó la cuenta."
+                },
+                "SPOTIFY_INTEGRATION": {
+                    "name": "Spotify",
+                    "description": "Vincular la cuenta de Spotify, el comando /spotify y la página de Spotify del panel."
+                },
+                "TWITCH_NOTIFICATIONS": {
+                    "name": "Avisos de Twitch",
+                    "description": "Avisa en Discord cuando un canal de Twitch empieza en directo."
+                },
+                "RSS_BRIDGE": {
+                    "name": "Feeds RSS",
+                    "description": "Publica en Discord las novedades de feeds RSS."
+                },
+                "MODERATION": {
+                    "name": "Moderación",
+                    "description": "Comandos de baneo, expulsión, aviso y silenciamiento."
+                },
+                "AUTOMOD": {
+                    "name": "Automod",
+                    "description": "Moderación automática de spam en los mensajes."
+                },
+                "SERVER_LOGS": {
+                    "name": "Registros del servidor",
+                    "description": "Registro de auditoría en un canal. Cada servidor activa el suyo."
+                },
+                "REACTION_ROLES": {
+                    "name": "Roles por reacción",
+                    "description": "Mensajes con botones o reacciones que dan roles."
+                },
+                "ROLE_MANAGEMENT": {
+                    "name": "Roles exclusivos",
+                    "description": "Grupos de roles en los que una persona solo puede tener uno a la vez."
+                },
+                "AUTO_MESSAGES": {
+                    "name": "Comando /automessage",
+                    "description": "Configurar mensajes de bienvenida y de salida con el comando."
+                },
+                "WELCOME_MESSAGES": {
+                    "name": "Bienvenida y salida",
+                    "description": "Envía los mensajes de bienvenida y de salida cuando alguien entra o sale."
+                },
+                "EMBED_BUILDER": {
+                    "name": "Comando /embed",
+                    "description": "Crea mensajes con formato (embeds) a partir de plantillas."
+                }
+            }
         },
         "vote": {
             "title": "Vota por Lucky en top.gg para desbloquear ventajas",

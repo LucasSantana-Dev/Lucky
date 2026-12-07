@@ -5,13 +5,23 @@ import {
     Gauge,
     Histogram,
     type CollectFunction,
-} from 'prom-client'
+} from '@prometheus-io/client'
 import { getPrismaClient, errorLog } from '@lucky/shared/utils'
 import { getStoredClient } from '../../bot/clientStore'
 import {
     isHeldForRestart,
     isHoldGraceOver,
 } from '../../services/musicManagement/restartDrain'
+import {
+    holdsActiveLease,
+    isStandby,
+} from '../../services/handover/handoverState'
+import { currentSwapPlan } from '../../services/musicManagement/swapPlanFacts'
+import {
+    handoverInFlightGuildIds,
+    isGuildHandedOut,
+    isGuildMigrationActive,
+} from '../../services/handover/guildHandoverState'
 
 /**
  * Shared Prometheus registry for the bot. All metrics MUST be registered
@@ -156,6 +166,106 @@ export const restartDrainSupportedGauge = new Gauge({
 })
 
 /**
+ * Gauges: deploy handover (activeLease.ts). The deploy starts a second bot
+ * next to the running one only when the running one exposes
+ * handover_supported, and waits for the new one to report standby 1 before
+ * it stops the old one, then for standby 0 once it asked it to take over.
+ */
+export const handoverSupportedGauge = new Gauge({
+    name: 'lucky_bot_handover_supported',
+    help: '1 while this bot holds the Redis active lease, so a second bot can boot as a standby next to it and take over on SIGWINCH after it stops; 0 without the lease (a standby would not wait for it).',
+    registers: [registry],
+    collect(this: Gauge) {
+        this.set(holdsActiveLease() ? 1 : 0)
+    },
+})
+
+export const standbyGauge = new Gauge({
+    name: 'lucky_bot_standby',
+    help: '1 while this bot waits as a deploy standby, 0 once it is the active bot.',
+    registers: [registry],
+    collect(this: Gauge) {
+        this.set(isStandby() ? 1 : 0)
+    },
+})
+
+/**
+ * Gauges: per-guild deploy handover (guildHandover.ts). The deploy sends
+ * SIGWINCH instead of stopping the old bot right away only when it exposes
+ * guild_handover_supported, then waits for guild_handover_pending to read 0:
+ * every queue moved to the standby at its own track boundary. Pending is -1
+ * outside the migration (no standby was found, or a handover reached
+ * nobody), so the deploy falls back to stopping the bot as before, and -2
+ * when the queues cannot be read.
+ */
+export const guildHandoverSupportedGauge = new Gauge({
+    name: 'lucky_bot_guild_handover_supported',
+    help: "Always 1: on SIGUSR2 with a standby present, the bot hands each guild over to it at that guild's next track.",
+    registers: [registry],
+    collect(this: Gauge) {
+        this.set(1)
+    },
+})
+
+export const guildHandoverPendingGauge = new Gauge({
+    name: 'lucky_bot_guild_handover_pending',
+    help: 'Queues not yet handed to the standby during a per-guild handover. -1 outside one, -2 when unreadable.',
+    registers: [registry],
+    collect(this: Gauge) {
+        if (!isGuildMigrationActive()) {
+            this.set(-1)
+            return
+        }
+        try {
+            const queues = getStoredClient()?.player?.nodes?.cache
+            // A guild whose handover is running counts until its id is
+            // published: its queue already left the player at the delete.
+            const pending = new Set(handoverInFlightGuildIds())
+            for (const queue of queues?.values() ?? []) {
+                if (!isGuildHandedOut(queue.guild.id))
+                    pending.add(queue.guild.id)
+            }
+            this.set(pending.size)
+        } catch (error) {
+            this.set(-2)
+            errorLog({
+                message:
+                    'prometheus: failed to collect lucky_bot_guild_handover_pending',
+                error,
+            })
+        }
+    },
+})
+
+/**
+ * Gauges: the deploy swap plan (swapPlan.ts), read fresh on each scrape.
+ * Observational for now; the deploy is meant to wait on them later so it
+ * can pick a quiet moment BEFORE it holds anyone. Blocking:
+ * external servers in their first session with someone in the call.
+ * Protected mid-track: servers in their 2nd or 3rd session more than a
+ * minute from the end of a requested track. -1 when unreadable.
+ */
+export const swapBlockingSessionsGauge = new Gauge({
+    name: 'lucky_bot_swap_blocking_sessions',
+    help: 'Sessions of external servers in their first session with someone listening. -1 when unreadable.',
+    registers: [registry],
+    async collect(this: Gauge) {
+        const plan = await currentSwapPlan()
+        this.set(plan ? plan.tiers.blocking.length : -1)
+    },
+})
+
+export const swapProtectedMidTrackGauge = new Gauge({
+    name: 'lucky_bot_swap_protected_mid_track_sessions',
+    help: 'Sessions of servers in their 2nd or 3rd session more than a minute from the end of a requested track. -1 when unreadable.',
+    registers: [registry],
+    async collect(this: Gauge) {
+        const plan = await currentSwapPlan()
+        this.set(plan ? plan.protectedMidTrack.length : -1)
+    },
+})
+
+/**
  * Counter: Guild Automation usage from the Discord `/guildconfig` command,
  * labelled by operation type (plan|apply|reconcile). Mirrors the backend's
  * `lucky_guild_automation_usage_total` so the migration-freeze demand signal
@@ -206,6 +316,19 @@ export const recapCardPostedTotal = new Counter({
 export const recapMixPlayedTotal = new Counter({
     name: 'lucky_bot_recap_mix_played_total',
     help: "Count of times the Play this week's mix button was clicked on the weekly recap card.",
+    registers: [registry],
+})
+
+/**
+ * Counter: the recap mix by step. `armed` is a click outside voice,
+ * `armed_played` the join that started it, `played` a click inside voice,
+ * `cancelled` the Cancel on the note, `armed_no_tracks`/`armed_failed` a join
+ * that could not start it.
+ */
+export const recapMixArmedTotal = new Counter({
+    name: 'lucky_bot_recap_mix_steps_total',
+    help: 'Recap mix steps: armed outside voice, started on join, played on click, cancelled.',
+    labelNames: ['stage'],
     registers: [registry],
 })
 

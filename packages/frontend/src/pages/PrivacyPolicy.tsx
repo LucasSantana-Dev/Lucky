@@ -6,7 +6,7 @@ import { metaFor } from '@/lib/seo/routeMeta'
 
 const ISSUES_URL = 'https://github.com/LucasSantana-Dev/Lucky/issues'
 const DELETION_DOC_URL =
-    'https://github.com/LucasSantana-Dev/Lucky/blob/main/docs/DATA_RETENTION.md'
+    'https://github.com/LucasSantana-Dev/Lucky/blob/main/docs/product/data-retention.md'
 
 const TOC: DocsTocItem[] = [
     { id: 'scope', label: 'Scope and controller' },
@@ -41,7 +41,7 @@ export default function PrivacyPolicyPage() {
             toc={TOC}
             breadcrumb='Legal / Privacy'
             title='Privacy Policy'
-            lastUpdated='November 20, 2026'
+            lastUpdated='December 6, 2026'
         >
             <p>
                 This policy explains how Lucky collects, uses, and protects data
@@ -109,6 +109,15 @@ export default function PrivacyPolicyPage() {
                     and screenshot you attach
                 </li>
                 <li>top.gg votes: your user id, last vote time and streak</li>
+                <li>
+                    One-time feedback message: when a server that played a lot
+                    stops playing for a week, the member who requested the most
+                    songs there may get one direct message asking how it went.
+                    We keep that member&apos;s id, the server id, when it was
+                    sent and whether they asked for no more messages, so no one
+                    is ever messaged twice. Replies to it are stored as
+                    feedback.
+                </li>
                 <li>
                     Premium subscriptions: the Stripe customer and subscription
                     ids and status for the server. Card details are handled by

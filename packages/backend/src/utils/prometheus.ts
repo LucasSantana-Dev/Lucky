@@ -3,7 +3,7 @@ import {
     collectDefaultMetrics,
     Counter,
     Histogram,
-} from 'prom-client'
+} from '@prometheus-io/client'
 
 /**
  * Shared Prometheus registry for the backend. Mounted at GET /metrics.

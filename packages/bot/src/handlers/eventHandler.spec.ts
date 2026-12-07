@@ -4,7 +4,14 @@ import {
     type ChatInputCommandInteraction,
     type Interaction,
 } from 'discord.js'
-import handleEvents from './eventHandler'
+import handleEvents, { registerInteractionHandler } from './eventHandler'
+import { setStandby } from '../services/handover/handoverState'
+import {
+    markGuildHandedOut,
+    markGuildHandoverInFlight,
+    markGuildReceived,
+    resetGuildHandoverStateForTests,
+} from '../services/handover/guildHandoverState'
 import { asClient } from '../../tests/utils/handlers/handlerFixtures'
 
 const interactionReplyMock = jest.fn()
@@ -34,8 +41,12 @@ const suggestTracksMock = jest.fn()
 jest.mock('./trackSuggestions', () => ({
     suggestTracks: (...args: unknown[]) => suggestTracksMock(...args),
 }))
+const serverPlaylistChoiceMock = jest.fn(async () => [] as unknown[])
+jest.mock('../functions/music/commands/play/serverPlaylistPlay', () => ({
+    serverPlaylistChoice: (...args: unknown[]) =>
+        serverPlaylistChoiceMock(...(args as [])),
+}))
 const cleanupGuildStateMock = jest.fn()
-const aiDevToolkitStartMock = jest.fn()
 const recordGuildJoinMock = jest.fn(async () => undefined)
 const recordGuildLeaveMock = jest.fn(async () => undefined)
 const syncGuildsOnReadyMock = jest.fn(async () => undefined)
@@ -145,6 +156,14 @@ jest.mock('@lucky/shared/services', () => ({
 const translatorForInteractionMock = jest.fn(async () => (key: string) => key)
 const handlePortraitShareButtonMock = jest.fn()
 // The portrait button reads history and votes through the shared Prisma client.
+jest.mock('../functions/music/recapYearMine', () => ({
+    handleYearMineButton: jest.fn(),
+    handleYearMineShareButton: jest.fn(),
+    RECAP_YEAR_MINE_BUTTON_ID: 'recap_year_mine',
+    isYearMineShareId: (id: string) =>
+        id === 'recap_year_mine_share' ||
+        id.startsWith('recap_year_mine_share:'),
+}))
 jest.mock('../functions/music/portraitShareButton', () => ({
     handlePortraitShareButton: (...args: unknown[]) =>
         handlePortraitShareButtonMock(...args),
@@ -201,12 +220,25 @@ jest.mock('@lucky/shared/utils/support/correlationId', () => ({
     mintCorrelationId: () => 'test-cid',
 }))
 
-jest.mock('../services/AiDevToolkitService', () => ({
-    aiDevToolkitService: {
-        start: (...args: unknown[]) => aiDevToolkitStartMock(...args),
-    },
+const recordGuildLeaveContextMock = jest.fn((..._args: unknown[]) =>
+    Promise.resolve(undefined),
+)
+jest.mock('../services/guildLeaveContext', () => ({
+    recordGuildLeaveContext: (...args: unknown[]) =>
+        recordGuildLeaveContextMock(...args),
 }))
-
+const sendRemovalSurveyMock = jest.fn((..._args: unknown[]) =>
+    Promise.resolve('sent'),
+)
+const handleRemovalSurveySelectMock = jest.fn((..._args: unknown[]) =>
+    Promise.resolve(undefined),
+)
+jest.mock('../services/removalSurvey/removalSurvey', () => ({
+    REMOVAL_SURVEY_SELECT_PREFIX: 'removal_survey:',
+    sendRemovalSurvey: (...args: unknown[]) => sendRemovalSurveyMock(...args),
+    handleRemovalSurveySelect: (...args: unknown[]) =>
+        handleRemovalSurveySelectMock(...args),
+}))
 jest.mock('../services/guildMembershipService', () => ({
     recordGuildJoin: async (...args: Parameters<typeof recordGuildJoinMock>) =>
         recordGuildJoinMock(...args),
@@ -233,6 +265,7 @@ function createMockClient() {
     const client = {
         on: onMock,
         once: onceMock,
+        isReady: () => false,
         commands: new Map<
             string,
             { execute: (...args: unknown[]) => Promise<void> }
@@ -261,6 +294,7 @@ type AutocompleteMockOptions = {
     focusedName?: string
     focusedValue?: string
     artist?: string | null
+    provider?: string | null
     respondMock?: jest.Mock
 }
 
@@ -282,7 +316,11 @@ function createAutocompleteInteraction(
                 name: options.focusedName ?? 'name',
                 value: options.focusedValue ?? '',
             }),
-            getString: jest.fn().mockReturnValue(options.artist ?? null),
+            getString: jest.fn((name: string) =>
+                name === 'provider'
+                    ? (options.provider ?? null)
+                    : (options.artist ?? null),
+            ),
         },
         respond: respondMock,
     } as unknown as Interaction
@@ -755,6 +793,56 @@ describe('eventHandler', () => {
             expect(respondMock).toHaveBeenCalledWith(choices)
         })
 
+        it('puts the server playlist first among the /play suggestions', async () => {
+            const playlist = {
+                name: '🎶 Server playlist (10 songs)',
+                value: 'lucky:server-playlist',
+            }
+            const track = {
+                name: 'Playlist, Someone',
+                value: 'https://open.spotify.com/track/t3',
+            }
+            serverPlaylistChoiceMock.mockResolvedValueOnce([playlist])
+            suggestTracksMock.mockResolvedValue([track])
+            const respondMock = jest.fn()
+
+            await dispatchAutocomplete(
+                createAutocompleteInteraction({
+                    commandName: 'play',
+                    subcommand: null,
+                    focusedName: 'query',
+                    focusedValue: 'playlist',
+                    respondMock,
+                }),
+            )
+
+            expect(serverPlaylistChoiceMock).toHaveBeenCalledWith(
+                expect.any(String),
+                'playlist',
+                expect.any(Function),
+            )
+            expect(respondMock).toHaveBeenCalledWith([playlist, track])
+        })
+
+        it('leaves the server playlist out when a provider is picked', async () => {
+            suggestTracksMock.mockResolvedValue([])
+            const respondMock = jest.fn()
+
+            await dispatchAutocomplete(
+                createAutocompleteInteraction({
+                    commandName: 'play',
+                    subcommand: null,
+                    focusedName: 'query',
+                    focusedValue: '',
+                    provider: 'youtube',
+                    respondMock,
+                }),
+            )
+
+            expect(serverPlaylistChoiceMock).not.toHaveBeenCalled()
+            expect(respondMock).toHaveBeenCalledWith([])
+        })
+
         it('suggests Spotify albums for the /album query option', async () => {
             searchSpotifyAlbumsMock.mockResolvedValue([
                 {
@@ -1182,6 +1270,16 @@ describe('eventHandler', () => {
             })
         })
 
+        it('routes the removal survey menu from a DM', async () => {
+            await dispatch({
+                isStringSelectMenu: () => true,
+                customId: 'removal_survey:1577335998763769898',
+                message: { id: 'dm-message' },
+            })
+            expect(handleRemovalSurveySelectMock).toHaveBeenCalledTimes(1)
+            expect(handleHelpCategorySelectMock).not.toHaveBeenCalled()
+        })
+
         it('still handles the original error when the recorder also throws', async () => {
             handleMusicButtonInteractionMock.mockRejectedValue(
                 new Error('boom'),
@@ -1240,6 +1338,22 @@ describe('eventHandler', () => {
 
                 expect(cleanupGuildStateMock).toHaveBeenCalledWith(
                     'guild-delete-123',
+                )
+            })
+
+            it('asks the owner why on a real leave, not on an outage', async () => {
+                const { client, onMock } = createMockClient()
+                handleEvents(asClient(client))
+                const handler = getGuildDeleteHandler(onMock)
+
+                await handler?.({ id: 'guild-left', available: false })
+                expect(sendRemovalSurveyMock).not.toHaveBeenCalled()
+
+                const left = { id: 'guild-left', ownerId: 'owner-1' }
+                await handler?.(left)
+                expect(sendRemovalSurveyMock).toHaveBeenCalledWith(
+                    expect.anything(),
+                    left,
                 )
             })
 
@@ -1324,10 +1438,7 @@ describe('eventHandler', () => {
             return call?.[1] as ((client: unknown) => void) | undefined
         }
 
-        it('starts ai dev toolkit service when enabled', async () => {
-            process.env.AI_DEV_TOOLKIT_BOARD_ENABLED = 'true'
-            aiDevToolkitStartMock.mockResolvedValue(undefined)
-
+        it('runs the ready work on clientReady', async () => {
             const { client, onceMock } = createMockClient()
             const mockClient = {
                 ...client,
@@ -1341,9 +1452,22 @@ describe('eventHandler', () => {
 
             await new Promise<void>((resolve) => setImmediate(resolve))
 
-            expect(aiDevToolkitStartMock).toHaveBeenCalled()
+            expect(syncGuildsOnReadyMock).toHaveBeenCalled()
+        })
 
-            delete process.env.AI_DEV_TOOLKIT_BOARD_ENABLED
+        it('runs the ready work at once when registered after ready (deploy standby taking over)', async () => {
+            const { client, onceMock } = createMockClient()
+            const mockClient = {
+                ...client,
+                isReady: () => true,
+                user: { tag: 'TestBot#0001' },
+            }
+
+            handleEvents(asClient(mockClient))
+            await new Promise<void>((resolve) => setImmediate(resolve))
+
+            expect(getClientReadyHandler(onceMock)).toBeUndefined()
+            expect(syncGuildsOnReadyMock).toHaveBeenCalled()
         })
     })
 
@@ -1730,6 +1854,10 @@ describe('eventHandler', () => {
                     'db-leave-guild',
                     'DB Leave Guild',
                 )
+                // How long it stayed, what it played, how its last session ended.
+                expect(recordGuildLeaveContextMock).toHaveBeenCalledWith(
+                    expect.objectContaining({ id: 'db-leave-guild' }),
+                )
             })
 
             it('does not record a leave for an unavailable guild', async () => {
@@ -1787,5 +1915,109 @@ describe('eventHandler', () => {
                 )
             })
         })
+    })
+})
+
+describe('interaction handler during a per-guild deploy handover', () => {
+    const unknownCommand = (guildId: string | null) =>
+        ({
+            guildId,
+            isAutocomplete: () => false,
+            isButton: () => false,
+            isMessageContextMenuCommand: () => false,
+            isChannelSelectMenu: () => false,
+            isStringSelectMenu: () => false,
+            isChatInputCommand: () => true,
+            commandName: 'unknown',
+            replied: false,
+            deferred: false,
+        }) as unknown as Interaction
+    const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+    beforeEach(() => jest.clearAllMocks())
+    afterEach(() => {
+        resetGuildHandoverStateForTests()
+        setStandby(false)
+    })
+
+    it('registers once per client, so the standby activation adds no second handler', () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        handleEvents(asClient(client))
+        const registrations = onMock.mock.calls.filter(
+            (args) => args[0] === Events.InteractionCreate,
+        )
+        expect(registrations).toHaveLength(1)
+    })
+
+    it('the old bot ignores a guild it handed over and answers the rest', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        markGuildHandedOut('g-moved')
+
+        handler?.(unknownCommand('g-moved'))
+        await flush()
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+
+        handler?.(unknownCommand('g-here'))
+        await flush()
+        expect(interactionReplyMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('the old bot tells the user to retry for a guild it is moving right now', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        markGuildHandedOut('g-moving')
+        markGuildHandoverInFlight('g-moving')
+        const reply = jest.fn(async () => undefined)
+        const interaction = Object.assign(unknownCommand('g-moving'), {
+            isRepliable: () => true,
+            reply,
+        })
+
+        handler?.(interaction as unknown as Interaction)
+        await flush()
+
+        expect(reply).toHaveBeenCalledWith({
+            content: 'music.restartNotice.moving',
+            ephemeral: true,
+        })
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+
+    it('the old bot stays silent for a guild already moved', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        markGuildHandedOut('g-moved')
+        const reply = jest.fn(async () => undefined)
+        const interaction = Object.assign(unknownCommand('g-moved'), {
+            isRepliable: () => true,
+            reply,
+        })
+
+        handler?.(interaction as unknown as Interaction)
+        await flush()
+
+        expect(reply).not.toHaveBeenCalled()
+    })
+
+    it('a standby answers only the guilds it received, and no DMs', async () => {
+        const { client, onMock } = createMockClient()
+        registerInteractionHandler(asClient(client))
+        const handler = getInteractionCreateHandler(onMock)
+        setStandby(true)
+        markGuildReceived('g-moved')
+
+        handler?.(unknownCommand('g-other'))
+        handler?.(unknownCommand(null))
+        await flush()
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+
+        handler?.(unknownCommand('g-moved'))
+        await flush()
+        expect(interactionReplyMock).toHaveBeenCalledTimes(1)
     })
 })

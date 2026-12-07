@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { PAGES } from '@/data/docsContent'
 import {
     PUBLIC_ROUTES,
     ROUTE_META_BY_PATH,
     DISALLOWED_PATHS,
     SITE_ORIGIN,
+    DOCS_PAGES_META,
     assertRouteMetaValid,
+    docsCanonicalUrl,
+    docsMetaFor,
     metaFor,
     type RouteMeta,
 } from './routeMeta'
@@ -15,7 +19,9 @@ describe('routeMeta', () => {
     })
 
     it('covers exactly the verified public routes', () => {
-        const paths = PUBLIC_ROUTES.map((r) => r.path).sort()
+        const paths = PUBLIC_ROUTES.map((r) => r.path)
+            .filter((p) => !p.startsWith('/docs/'))
+            .sort()
         expect(paths).toEqual(
             [
                 '/',
@@ -46,9 +52,9 @@ describe('routeMeta', () => {
     })
 
     it('lists only canonical (non-alias) routes in the sitemap set', () => {
-        const inSitemap = PUBLIC_ROUTES.filter((r) => r.sitemap !== false).map(
-            (r) => r.path,
-        )
+        const inSitemap = PUBLIC_ROUTES.filter(
+            (r) => r.sitemap !== false && !r.path.startsWith('/docs/'),
+        ).map((r) => r.path)
         expect(inSitemap.sort()).toEqual(
             [
                 '/',
@@ -96,5 +102,30 @@ describe('routeMeta', () => {
 
     it('metaFor throws on an unregistered path', () => {
         expect(() => metaFor('/nope')).toThrow(/no metadata registered/)
+    })
+
+    it('has one docs entry per docs page, same slug and title', () => {
+        expect(DOCS_PAGES_META.map((d) => [d.slug, d.title])).toEqual(
+            PAGES.map((p) => [p.slug, p.title]),
+        )
+    })
+
+    it('prerenders every docs page at /docs/<slug> and lists it in the sitemap', () => {
+        for (const p of PAGES) {
+            const route = ROUTE_META_BY_PATH[`/docs/${p.slug}`]
+            expect(route?.title).toBe(`${p.title} — Lucky docs`)
+            if (p.slug === 'overview') {
+                expect(route?.canonical).toBe('/docs')
+                expect(route?.sitemap).toBe(false)
+            } else {
+                expect(route?.sitemap).not.toBe(false)
+            }
+        }
+    })
+
+    it('canonicalizes docs pages to their path URL', () => {
+        expect(docsCanonicalUrl('music')).toBe(`${SITE_ORIGIN}/docs/music`)
+        expect(docsCanonicalUrl('overview')).toBe(`${SITE_ORIGIN}/docs`)
+        expect(docsMetaFor('nope').title).toBe('Documentation — Lucky')
     })
 })

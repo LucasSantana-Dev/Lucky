@@ -1,3 +1,4 @@
+import { endSession } from './sessionEndReason'
 import type { GuildQueue, Player } from 'discord-player'
 import type { VoiceChannel } from 'discord.js'
 import { ChannelType } from 'discord.js'
@@ -7,6 +8,7 @@ import { musicSessionSnapshotService } from '../../services/musicRecommendation/
 import { isReplenishSuppressed } from './replenishSuppressionStore'
 import { queueLeaveOptionsFor } from './queueLeaveOptions'
 import { isBridgeStreamInFlight } from '../../handlers/player/bridgeStreamsInFlight'
+import { ownsGuild } from '../handover/guildHandoverState'
 
 export type RecoveryAction =
     'none' | 'rejoin' | 'requeue_current' | 'play_next' | 'failed'
@@ -49,6 +51,8 @@ export class MusicWatchdogService {
     private readonly recoveryPollIntervalMs: number
     private readonly scanIntervalMs: number
     private scanTimer: ReturnType<typeof setInterval> | null = null
+    // Set by stopPeriodicScan: a scan still in flight stops arming queues.
+    private scanStopped = false
     private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
     private readonly states = new Map<string, WatchdogGuildState>()
     private readonly intentionalStops = new Set<string>()
@@ -237,9 +241,25 @@ export class MusicWatchdogService {
         this.touch(guildId)
 
         const timer = setTimeout(() => {
+            // A fired timer no longer watches the guild: the periodic scan
+            // must be able to arm it again.
+            if (this.timers.get(guildId) === timer) this.timers.delete(guildId)
             void this.checkAndRecover(queue)
         }, this.timeoutMs)
         this.timers.set(guildId, timer)
+    }
+
+    // Info when it acted or failed, so recoveries can be counted in the logs.
+    private logRecoveryResult(
+        guildId: string,
+        action: RecoveryAction,
+        detail: string,
+    ): void {
+        const log = action === 'none' ? debugLog : infoLog
+        log({
+            message: 'Music watchdog recovery result',
+            data: { guildId, action, detail },
+        })
     }
 
     async checkAndRecover(queue: GuildQueue): Promise<RecoveryAction> {
@@ -249,6 +269,13 @@ export class MusicWatchdogService {
         if (this.intentionalStops.has(guildId)) {
             state.lastRecoveryAction = 'none'
             state.lastRecoveryDetail = 'intentional_stop'
+            return 'none'
+        }
+
+        // The other bot plays it (per-guild deploy handover).
+        if (!ownsGuild(guildId)) {
+            state.lastRecoveryAction = 'none'
+            state.lastRecoveryDetail = 'handed_over'
             return 'none'
         }
 
@@ -288,6 +315,7 @@ export class MusicWatchdogService {
                         state.lastRecoveryAction = action
                         state.lastRecoveryDetail = detail
                         state.lastRecoveryAt = Date.now()
+                        this.logRecoveryResult(guildId, action, detail)
                         return action
                     }
                 }
@@ -298,6 +326,7 @@ export class MusicWatchdogService {
                     state.lastRecoveryAction = action
                     state.lastRecoveryDetail = detail
                     state.lastRecoveryAt = Date.now()
+                    this.logRecoveryResult(guildId, action, detail)
                     return action
                 }
             }
@@ -350,10 +379,7 @@ export class MusicWatchdogService {
         state.lastRecoveryDetail = detail
         state.lastRecoveryAt = Date.now()
 
-        debugLog({
-            message: 'Music watchdog recovery result',
-            data: { guildId, action, detail },
-        })
+        this.logRecoveryResult(guildId, action, detail)
 
         if (rearm) this.arm(queue)
 
@@ -404,6 +430,10 @@ export class MusicWatchdogService {
         player: Player,
         guildId: string,
     ): Promise<void> {
+        // Per-guild deploy handover: a guild the other bot plays is not an
+        // orphan. A standby rejoins only the guilds handed to it; the old
+        // bot autosaves snapshots of the ones it still plays.
+        if (!ownsGuild(guildId)) return
         const existingQueue = player.nodes.get(guildId)
         if (existingQueue && isLiveQueue(existingQueue)) return
         if (this.intentionalStops.has(guildId)) return
@@ -447,7 +477,8 @@ export class MusicWatchdogService {
             // deleting it leaves an unconnected node registered for the guild,
             // which the next scan then reads as a live session.
             const discardCreatedQueue = (): void => {
-                if (!existingQueue) queue.delete()
+                if (existingQueue) return
+                endSession(queue, guildId, 'recovery_failed')
             }
 
             if (!existingQueue) {
@@ -588,10 +619,16 @@ export class MusicWatchdogService {
         try {
             const guildIds = await musicSessionSnapshotService.listGuildIds()
             for (const guildId of guildIds) {
+                if (this.scanStopped) break
                 const queue = getQueue(guildId)
-                if (!queue) continue
-                if (queue.node.isPlaying()) continue
+                if (!queue || queue.deleted) continue
+                if (!ownsGuild(guildId)) continue
+                if (queue.node.isPlaying() || queue.node.isPaused()) continue
                 if (this.timers.has(guildId)) continue
+                if (this.intentionalStops.has(guildId)) continue
+                // A queue that ran dry is waiting for discord-player's leave,
+                // not stalled: nothing to bring back.
+                if (!queue.currentTrack && queue.tracks.size === 0) continue
 
                 debugLog({
                     message: 'Watchdog scan: arming orphaned session',
@@ -611,6 +648,7 @@ export class MusicWatchdogService {
 
     startPeriodicScan(getQueue: (guildId: string) => GuildQueue | null): void {
         if (this.scanTimer) return
+        this.scanStopped = false
 
         infoLog({
             message: `Music watchdog periodic scan started (interval: ${this.scanIntervalMs}ms)`,
@@ -627,6 +665,7 @@ export class MusicWatchdogService {
     }
 
     stopPeriodicScan(): void {
+        this.scanStopped = true
         if (this.scanTimer) {
             clearInterval(this.scanTimer)
             this.scanTimer = null

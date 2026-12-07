@@ -7,8 +7,9 @@ import {
 } from '@lucky/shared/utils'
 import type { YearRecapPayload } from '@lucky/shared/services'
 import { warnLog } from '@lucky/shared/utils'
+import { mapWithConcurrency } from '@lucky/shared/utils/async'
 import { getArtistTopTags } from '../../lastfm'
-import { recapIdentity } from './recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 
 /** Artists whose tags decide the server's genres. */
 const GENRE_ARTISTS = 15
@@ -106,26 +107,17 @@ const EMPTY: YearSound = {
 }
 
 /** Runs `fn` over `items` with a few in flight; stops starting after `signal`. */
-async function mapLimit<T, R>(
+function mapLimit<T, R>(
     items: T[],
     signal: AbortSignal,
     fn: (item: T) => Promise<R | null>,
 ): Promise<Array<R | null>> {
-    const results: Array<R | null> = items.map(() => null)
-    let next = 0
-    const worker = async () => {
-        while (next < items.length && !signal.aborted) {
-            const index = next++
-            results[index] = await fn(items[index]).catch(() => null)
-        }
-    }
-    await Promise.all(
-        Array.from(
-            { length: Math.min(LOOKUP_CONCURRENCY, items.length) },
-            worker,
-        ),
+    return mapWithConcurrency(
+        items,
+        LOOKUP_CONCURRENCY,
+        (item) => fn(item).catch(() => null),
+        { signal, skipped: null },
     )
-    return results
 }
 
 function artistKey(name: string): string {

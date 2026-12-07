@@ -1,4 +1,11 @@
-import { Client, Collection, REST, Routes } from 'discord.js'
+import {
+    Client,
+    Collection,
+    GatewayIntentBits,
+    Partials,
+    REST,
+    Routes,
+} from 'discord.js'
 import { createClient, startClient, stopPresenceRotation } from './service'
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -72,6 +79,16 @@ jest.mock('../../services/recap/recapScheduler', () => ({
     recapScheduler: { start: jest.fn(), stop: jest.fn() },
 }))
 
+const handoverMock = {
+    standby: false,
+    activate: () => undefined as void,
+    active: Promise.resolve(),
+}
+jest.mock('../../services/handover/activeLease', () => ({
+    isStandby: () => handoverMock.standby,
+    whenActive: () => handoverMock.active,
+}))
+
 jest.mock('../../services/musicManagement/sessionStartupRestore', () => ({
     restoreSessionsOnStartup: jest.fn().mockResolvedValue(undefined),
 }))
@@ -115,7 +132,11 @@ describe('service', () => {
             const client = await createClient()
 
             expect(Client).toHaveBeenCalledWith({
-                intents: expect.arrayContaining([expect.any(Number)]),
+                intents: expect.arrayContaining([
+                    GatewayIntentBits.Guilds,
+                    GatewayIntentBits.DirectMessages,
+                ]),
+                partials: [Partials.Channel],
             })
             expect(client.commands).toBeInstanceOf(Collection)
             expect(debugLog).toHaveBeenCalledWith({
@@ -491,6 +512,55 @@ describe('service', () => {
             })
         })
 
+        it('resolves at login as a deploy standby and runs the ready work only once it takes over', async () => {
+            const { restoreSessionsOnStartup } =
+                await import('../../services/musicManagement/sessionStartupRestore')
+            ;(restoreSessionsOnStartup as jest.Mock).mockClear()
+            const { reminderScheduler } =
+                await import('../../utils/general/reminderScheduler')
+            ;(reminderScheduler.start as jest.Mock).mockClear()
+            ;(REST as unknown as jest.Mock).mockClear()
+            handoverMock.standby = true
+            handoverMock.active = new Promise<void>((resolve) => {
+                handoverMock.activate = () => {
+                    handoverMock.standby = false
+                    resolve()
+                }
+            })
+
+            const mockClient = {
+                login: jest.fn().mockResolvedValue('client'),
+                once: jest.fn((event, handler) => {
+                    if (event === 'clientReady') {
+                        Promise.resolve().then(() => handler())
+                    }
+                }),
+                user: null,
+                commands: { map: jest.fn().mockReturnValue([]) },
+                contextMenus: { map: jest.fn().mockReturnValue([]) },
+                guilds: { cache: { values: jest.fn().mockReturnValue([]) } },
+            }
+
+            try {
+                await startClient({ client: mockClient as any })
+                await new Promise((resolve) => setImmediate(resolve))
+                expect(restoreSessionsOnStartup).not.toHaveBeenCalled()
+                expect(reminderScheduler.start).not.toHaveBeenCalled()
+                expect(REST).not.toHaveBeenCalled()
+
+                handoverMock.activate()
+                await new Promise((resolve) => setImmediate(resolve))
+                expect(restoreSessionsOnStartup).toHaveBeenCalledWith(
+                    mockClient,
+                )
+                await new Promise((resolve) => setImmediate(resolve))
+                expect(reminderScheduler.start).toHaveBeenCalled()
+            } finally {
+                handoverMock.standby = false
+                handoverMock.active = Promise.resolve()
+            }
+        })
+
         // Regression guard for #1983: restoreSessionsOnStartup was fully
         // implemented and tested but never wired into any ready handler, so
         // saved voice sessions silently never came back after a redeploy.
@@ -516,6 +586,92 @@ describe('service', () => {
             await startPromise
 
             expect(restoreSessionsOnStartup).toHaveBeenCalledWith(mockClient)
+        })
+
+        // The deploy pause: listeners hear nothing until the restore runs, so
+        // it must not wait behind the command registration PUT (about 2.7 s).
+        it('starts the session restore before registering commands', async () => {
+            const { restoreSessionsOnStartup } =
+                await import('../../services/musicManagement/sessionStartupRestore')
+            const order: string[] = []
+            ;(restoreSessionsOnStartup as jest.Mock).mockImplementationOnce(
+                async () => {
+                    order.push('restore')
+                },
+            )
+            ;(REST as unknown as jest.Mock).mockImplementationOnce(() => ({
+                setToken: jest.fn().mockReturnThis(),
+                put: jest.fn(async () => {
+                    order.push('put')
+                }),
+            }))
+
+            const mockClient = {
+                login: jest.fn().mockResolvedValue('client'),
+                once: jest.fn((event, handler) => {
+                    if (event === 'clientReady') {
+                        Promise.resolve().then(() => handler())
+                    }
+                }),
+                user: null,
+                commands: { map: jest.fn().mockReturnValue([]) },
+                contextMenus: { map: jest.fn().mockReturnValue([]) },
+                guilds: { cache: { values: jest.fn().mockReturnValue([]) } },
+            }
+
+            const startPromise = startClient({ client: mockClient as any })
+            await new Promise((resolve) => setImmediate(resolve))
+            await startPromise
+            await new Promise((resolve) => setImmediate(resolve))
+
+            expect(order[0]).toBe('restore')
+            expect(order).toContain('put')
+        })
+
+        it('registers commands only once the session restore finished', async () => {
+            const { restoreSessionsOnStartup } =
+                await import('../../services/musicManagement/sessionStartupRestore')
+            const order: string[] = []
+            let finishRestore: () => void = () => undefined
+            ;(restoreSessionsOnStartup as jest.Mock).mockImplementationOnce(
+                () =>
+                    new Promise<void>((resolve) => {
+                        finishRestore = () => {
+                            order.push('restored')
+                            resolve()
+                        }
+                    }),
+            )
+            ;(REST as unknown as jest.Mock).mockImplementationOnce(() => ({
+                setToken: jest.fn().mockReturnThis(),
+                put: jest.fn(async () => {
+                    order.push('put')
+                }),
+            }))
+
+            const mockClient = {
+                login: jest.fn().mockResolvedValue('client'),
+                once: jest.fn((event, handler) => {
+                    if (event === 'clientReady') {
+                        Promise.resolve().then(() => handler())
+                    }
+                }),
+                user: null,
+                commands: { map: jest.fn().mockReturnValue([]) },
+                contextMenus: { map: jest.fn().mockReturnValue([]) },
+                guilds: { cache: { values: jest.fn().mockReturnValue([]) } },
+            }
+
+            const startPromise = startClient({ client: mockClient as any })
+            for (let i = 0; i < 5; i++) {
+                await new Promise((resolve) => setImmediate(resolve))
+            }
+            expect(order).toEqual([])
+
+            finishRestore()
+            await startPromise
+
+            expect(order).toEqual(['restored', 'put'])
         })
 
         it.each([

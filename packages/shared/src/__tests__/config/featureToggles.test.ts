@@ -16,14 +16,15 @@ describe('featureToggles.ts', () => {
     it('returns defaults when no FEATURE_* env vars are set', () => {
         const config = getFeatureToggleConfig()
 
-        expect(config.AUTOPLAY.enabled).toBe(true)
         expect(config.LYRICS.enabled).toBe(false)
-        expect(config.AUTOPLAY.description).toContain('autoplay')
+        expect(config.COLLABORATIVE_PLAYLIST.enabled).toBe(true)
     })
 
     it('treats empty-string env values as unset', () => {
-        process.env.FEATURE_AUTOPLAY = ''
-        expect(getFeatureToggleConfig().AUTOPLAY.enabled).toBe(true)
+        process.env.FEATURE_COLLABORATIVE_PLAYLIST = ''
+        expect(getFeatureToggleConfig().COLLABORATIVE_PLAYLIST.enabled).toBe(
+            true,
+        )
     })
 
     it.each([
@@ -40,7 +41,9 @@ describe('featureToggles.ts', () => {
     })
 
     it('can disable a default-enabled toggle via env', () => {
-        process.env.FEATURE_AUTOPLAY = 'false'
-        expect(getFeatureToggleConfig().AUTOPLAY.enabled).toBe(false)
+        process.env.FEATURE_COLLABORATIVE_PLAYLIST = 'false'
+        expect(getFeatureToggleConfig().COLLABORATIVE_PLAYLIST.enabled).toBe(
+            false,
+        )
     })
 })

@@ -22,6 +22,7 @@ const initProviderHealthMock = jest.fn()
 const redisClientConnectMock = jest.fn()
 const redisClientDisconnectMock = jest.fn()
 const musicWatchdogStartMock = jest.fn()
+const musicWatchdogStartPeriodicScanMock = jest.fn()
 const musicWatchdogStopMock = jest.fn()
 const musicWatchdogStopPeriodicScanMock = jest.fn()
 const startMetricsServerMock = jest.fn()
@@ -32,13 +33,10 @@ const birthdaySchedulerStopMock = jest.fn()
 const recapSchedulerStopMock = jest.fn()
 const playProbeStopMock = jest.fn()
 const modDigestSchedulerStopMock = jest.fn()
-const aiDevToolkitStopMock = jest.fn()
-const dependencyCheckStopMock = jest.fn()
 const weeklyDigestStartMock = jest.fn()
 const weeklyDigestStopMock = jest.fn()
 const heartbeatServiceStartMock = jest.fn()
 const heartbeatServiceStopMock = jest.fn()
-const criativariaLiveNotifStopMock = jest.fn()
 const stopTwitchServiceMock = jest.fn()
 const stopPresenceRotationMock = jest.fn()
 const stopBatchJobWorkerMock = jest.fn()
@@ -67,16 +65,48 @@ jest.mock('../../utils/monitoring/commandEventBuffer', () => ({
 const saveSnapshotMock = jest.fn()
 const startAutosaveMock = jest.fn()
 const stopAutosaveMock = jest.fn()
+const freezeSnapshotsMock = jest.fn()
 jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
         saveSnapshot: (...args: unknown[]) => saveSnapshotMock(...args),
         startAutosave: (...args: unknown[]) => startAutosaveMock(...args),
         stopAutosave: (...args: unknown[]) => stopAutosaveMock(...args),
+        freeze: (...args: unknown[]) => freezeSnapshotsMock(...args),
     },
 }))
 
+jest.mock('../../services/musicManagement/startupStreamPrewarm', () => ({
+    prewarmSnapshotStreams: jest.fn().mockResolvedValue(0),
+}))
+
+const setupClientVoiceHandlersMock = jest.fn()
 jest.mock('../../handlers/player', () => ({
     createPlayerWithHandlers: (...args: unknown[]) => createPlayerMock(...args),
+    setupClientVoiceHandlers: (...args: unknown[]) =>
+        setupClientVoiceHandlersMock(...args),
+}))
+
+const claimActiveLeaseMock = jest.fn()
+const releaseActiveLeaseMock = jest.fn().mockResolvedValue(undefined)
+let activationHooks: Array<() => void> = []
+let activationRequestHooks: Array<() => void> = []
+let activate: () => void = () => undefined
+let activePromise: Promise<void> = Promise.resolve()
+jest.mock('../../services/handover/activeLease', () => ({
+    claimActiveLease: () => claimActiveLeaseMock(),
+    releaseActiveLease: () => releaseActiveLeaseMock(),
+    onActivation: (hook: () => void) => activationHooks.push(hook),
+    onActivationRequested: (hook: () => void) =>
+        activationRequestHooks.push(hook),
+    whenActive: () => activePromise,
+    activeLeaseHolderId: () => 'holder-1',
+}))
+
+const startGuildReceiverMock = jest.fn()
+const stopGuildReceiverMock = jest.fn()
+jest.mock('../../services/handover/guildReceiver', () => ({
+    startGuildReceiver: (...args: unknown[]) => startGuildReceiverMock(...args),
+    stopGuildReceiver: () => stopGuildReceiverMock(),
 }))
 
 jest.mock('../../handlers/commandsHandler', () => ({
@@ -100,9 +130,12 @@ jest.mock('../../workers/batchJobWorker', () => ({
     },
 }))
 
+const registerInteractionHandlerMock = jest.fn()
 jest.mock('../../handlers/eventHandler', () => ({
     __esModule: true,
     default: (...args: unknown[]) => handleEventsMock(...args),
+    registerInteractionHandler: (...args: unknown[]) =>
+        registerInteractionHandlerMock(...args),
 }))
 
 jest.mock('../../services/musicManagement/search/providerHealth', () => ({
@@ -128,6 +161,8 @@ jest.mock('../../services/musicManagement/watchdog', () => ({
             musicWatchdogStartMock(...args),
         stopOrphanSessionMonitor: (...args: unknown[]) =>
             musicWatchdogStopMock(...args),
+        startPeriodicScan: (...args: unknown[]) =>
+            musicWatchdogStartPeriodicScanMock(...args),
         stopPeriodicScan: (...args: unknown[]) =>
             musicWatchdogStopPeriodicScanMock(...args),
     },
@@ -164,29 +199,10 @@ jest.mock('../../utils/moderation/modDigestScheduler', () => ({
     },
 }))
 
-jest.mock('../../services/AiDevToolkitService', () => ({
-    aiDevToolkitService: {
-        stop: (...args: unknown[]) => aiDevToolkitStopMock(...args),
-    },
-}))
-
-jest.mock('../../services/DependencyCheckService', () => ({
-    dependencyCheckService: {
-        stop: (...args: unknown[]) => dependencyCheckStopMock(...args),
-    },
-}))
-
 jest.mock('../../services/WeeklyDigestService', () => ({
     weeklyDigestService: {
         start: (...args: unknown[]) => weeklyDigestStartMock(...args),
         stop: (...args: unknown[]) => weeklyDigestStopMock(...args),
-    },
-}))
-
-jest.mock('../../services/CriativariaLiveNotificationService', () => ({
-    criativariaLiveNotificationService: {
-        start: jest.fn(),
-        stop: (...args: unknown[]) => criativariaLiveNotifStopMock(...args),
     },
 }))
 
@@ -236,9 +252,136 @@ describe('BotInitializer', () => {
         handleEventsMock.mockReturnValue(undefined)
         initProviderHealthMock.mockResolvedValue(undefined)
         startClientMock.mockResolvedValue(undefined)
+        claimActiveLeaseMock.mockResolvedValue('active')
+        startGuildReceiverMock.mockResolvedValue(true)
+        stopGuildReceiverMock.mockResolvedValue(undefined)
+        activationHooks = []
+        activationRequestHooks = []
+        activePromise = Promise.resolve()
+    })
+
+    describe('deploy handover standby', () => {
+        beforeEach(() => {
+            claimActiveLeaseMock.mockResolvedValue('standby')
+            activePromise = new Promise<void>((resolve) => {
+                activate = () => {
+                    for (const hook of activationHooks.splice(0)) hook()
+                    resolve()
+                }
+            })
+        })
+
+        it('warms the saved streams once, from the deploy request before the takeover', async () => {
+            startGuildReceiverMock.mockResolvedValue(false)
+            const init = initializer.initializeBot()
+            await new Promise((resolve) => setImmediate(resolve))
+            const { prewarmSnapshotStreams } = jest.requireMock(
+                '../../services/musicManagement/startupStreamPrewarm',
+            ) as { prewarmSnapshotStreams: jest.Mock }
+            prewarmSnapshotStreams.mockClear()
+
+            for (const hook of activationRequestHooks.splice(0)) hook()
+            expect(prewarmSnapshotStreams).toHaveBeenCalledTimes(1)
+
+            activate()
+            await init
+            expect(prewarmSnapshotStreams).toHaveBeenCalledTimes(1)
+        })
+
+        it('logs in and serves metrics but registers nothing that acts until it takes over', async () => {
+            // Without the per-guild receiver (no Redis) nothing comes early.
+            startGuildReceiverMock.mockResolvedValue(false)
+            const init = initializer.initializeBot()
+            await new Promise((resolve) => setImmediate(resolve))
+
+            expect(createPlayerMock).toHaveBeenCalledWith(
+                expect.objectContaining({ clientVoiceHandlers: false }),
+            )
+            expect(startClientMock).toHaveBeenCalled()
+            expect(startMetricsServerMock).toHaveBeenCalled()
+            expect(handleEventsMock).not.toHaveBeenCalled()
+            expect(setupClientVoiceHandlersMock).not.toHaveBeenCalled()
+            expect(musicWatchdogStartMock).not.toHaveBeenCalled()
+            expect(setupWebMusicHandlerMock).not.toHaveBeenCalled()
+            expect(heartbeatServiceStartMock).not.toHaveBeenCalled()
+            const { prewarmSnapshotStreams } = jest.requireMock(
+                '../../services/musicManagement/startupStreamPrewarm',
+            ) as { prewarmSnapshotStreams: jest.Mock }
+            // The saved sessions are stale until the old bot stops.
+            expect(prewarmSnapshotStreams).not.toHaveBeenCalled()
+
+            activate()
+            const result = await init
+            expect(prewarmSnapshotStreams).toHaveBeenCalled()
+
+            expect(result.success).toBe(true)
+            expect(handleEventsMock).toHaveBeenCalled()
+            expect(setupClientVoiceHandlersMock).toHaveBeenCalled()
+            expect(musicWatchdogStartMock).toHaveBeenCalled()
+            expect(setupWebMusicHandlerMock).toHaveBeenCalled()
+            expect(heartbeatServiceStartMock).toHaveBeenCalled()
+        })
+
+        it('answers handed-over guilds and takes them one by one before it takes over', async () => {
+            const init = initializer.initializeBot()
+            await new Promise((resolve) => setImmediate(resolve))
+
+            const client = initializer.getClient()
+            expect(registerInteractionHandlerMock).toHaveBeenCalledWith(client)
+            expect(startGuildReceiverMock).toHaveBeenCalledWith(
+                client,
+                'holder-1',
+                undefined,
+                expect.any(Function),
+            )
+            // Web dashboard commands for the guilds it receives.
+            expect(setupWebMusicHandlerMock).toHaveBeenCalledWith(client)
+            expect(stopGuildReceiverMock).not.toHaveBeenCalled()
+            // Nothing that reacts to voice or recovers before a guild comes.
+            expect(setupClientVoiceHandlersMock).not.toHaveBeenCalled()
+            expect(musicWatchdogStartMock).not.toHaveBeenCalled()
+
+            // The first guild received: keep it safe before the activation.
+            const firstGuild = startGuildReceiverMock.mock
+                .calls[0][3] as () => void
+            firstGuild()
+            expect(setupClientVoiceHandlersMock).toHaveBeenCalledWith(client)
+            expect(musicWatchdogStartMock).toHaveBeenCalled()
+            expect(startAutosaveMock).toHaveBeenCalled()
+
+            activate()
+            await init
+            // Active now: the old bot is gone, nothing comes one by one.
+            expect(stopGuildReceiverMock).toHaveBeenCalledTimes(1)
+        })
+
+        it('a standby shut down by the deploy stops announcing itself', async () => {
+            const init = initializer.initializeBot()
+            await new Promise((resolve) => setImmediate(resolve))
+            await initializer.shutdown()
+            expect(stopGuildReceiverMock).toHaveBeenCalled()
+            activate()
+            await init
+        })
+
+        it('an active bot never starts the guild receiver', async () => {
+            claimActiveLeaseMock.mockResolvedValue('active')
+            await initializer.initializeBot()
+            expect(startGuildReceiverMock).not.toHaveBeenCalled()
+            expect(registerInteractionHandlerMock).not.toHaveBeenCalled()
+        })
     })
 
     describe('initializeBot', () => {
+        it('lets the lease go when the boot fails before the client exists', async () => {
+            createClientMock.mockRejectedValueOnce(new Error('no token'))
+
+            const result = await initializer.initializeBot()
+
+            expect(result.success).toBe(false)
+            expect(releaseActiveLeaseMock).toHaveBeenCalled()
+        })
+
         it('initializes bot successfully with default options', async () => {
             const result = await initializer.initializeBot()
 
@@ -277,6 +420,23 @@ describe('BotInitializer', () => {
 
             isReadyMock.mockReturnValue(false)
             expect(options.isReady()).toBe(false)
+        })
+
+        it('starts the watchdog scan that re-arms a session stalled mid-track', async () => {
+            const queueA = { guild: { id: 'a' } }
+            createPlayerMock.mockResolvedValue({
+                nodes: {
+                    get: (guildId: string) =>
+                        guildId === 'a' ? queueA : undefined,
+                },
+            })
+            await initializer.initializeBot()
+
+            expect(musicWatchdogStartPeriodicScanMock).toHaveBeenCalledTimes(1)
+            const getQueue = musicWatchdogStartPeriodicScanMock.mock
+                .calls[0][0] as (guildId: string) => unknown
+            expect(getQueue('a')).toBe(queueA)
+            expect(getQueue('b')).toBeNull()
         })
 
         it('starts the live sessions log and the panel snapshot with the same sources', async () => {
@@ -539,9 +699,17 @@ describe('BotInitializer', () => {
             await new Promise((r) => setImmediate(r))
             expect(saveSnapshotMock).toHaveBeenCalledTimes(2)
             expect(client?.destroy).not.toHaveBeenCalled()
+            expect(freezeSnapshotsMock).not.toHaveBeenCalled()
             resolveB()
             await done
             expect(client?.destroy).toHaveBeenCalled()
+            // Frozen before the voice teardown, whose handlers would save
+            // every queue again at position 0.
+            expect(
+                freezeSnapshotsMock.mock.invocationCallOrder[0],
+            ).toBeLessThan(
+                (client?.destroy as jest.Mock).mock.invocationCallOrder[0],
+            )
         })
 
         it('does not hang shutdown when a snapshot save never settles', async () => {
@@ -648,8 +816,6 @@ describe('BotInitializer', () => {
             expect(recapSchedulerStopMock).toHaveBeenCalled()
             expect(playProbeStopMock).toHaveBeenCalled()
             expect(modDigestSchedulerStopMock).toHaveBeenCalled()
-            expect(aiDevToolkitStopMock).toHaveBeenCalled()
-            expect(dependencyCheckStopMock).toHaveBeenCalled()
             expect(weeklyDigestStopMock).toHaveBeenCalled()
             expect(heartbeatServiceStopMock).toHaveBeenCalled()
             expect(stopTwitchServiceMock).toHaveBeenCalled()
@@ -666,8 +832,6 @@ describe('BotInitializer', () => {
             ['birthdayScheduler.stop', birthdaySchedulerStopMock],
             ['recapScheduler.stop', recapSchedulerStopMock],
             ['modDigestSchedulerService.stop', modDigestSchedulerStopMock],
-            ['aiDevToolkitService.stop', aiDevToolkitStopMock],
-            ['dependencyCheckService.stop', dependencyCheckStopMock],
             ['weeklyDigestService.stop', weeklyDigestStopMock],
             ['heartbeatService.stop', heartbeatServiceStopMock],
             ['stopTwitchService', stopTwitchServiceMock],
@@ -734,12 +898,6 @@ describe('BotInitializer', () => {
                 ['mod digest scheduler', modDigestSchedulerStopMock],
                 ['channel purge scheduler', channelPurgeStop],
                 ['data retention scheduler', dataRetentionStop],
-                ['ai dev toolkit', aiDevToolkitStopMock],
-                ['dependency check', dependencyCheckStopMock],
-                [
-                    'criativaria live notifications',
-                    criativariaLiveNotifStopMock,
-                ],
                 ['weekly digest', weeklyDigestStopMock],
                 ['heartbeat', heartbeatServiceStopMock],
                 ['twitch', stopTwitchServiceMock],

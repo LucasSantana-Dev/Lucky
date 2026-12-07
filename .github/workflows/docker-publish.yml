@@ -58,7 +58,7 @@ jobs:
                       dockerfile: Dockerfile
                       target: production-frontend
                     - service: nginx
-                      dockerfile: Dockerfile.nginx
+                      dockerfile: nginx/Dockerfile
                       target: ''
                     # Own build context (not repo root): the root .dockerignore
                     # drops Dockerfile* and tests/, so the crate builds from

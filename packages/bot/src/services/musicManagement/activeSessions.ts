@@ -1,6 +1,9 @@
 import type { GuildQueue, Track } from 'discord-player'
 import { errorLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
 import type { OpsLiveSession } from '@lucky/shared/constants'
+import { getInternalGuildIds } from './internalGuilds'
+
+export { getInternalGuildIds }
 
 /**
  * Periodic reading of who is listening right now: how many guilds the bot is
@@ -15,25 +18,9 @@ import type { OpsLiveSession } from '@lucky/shared/constants'
  *   (group by guildName, filter external:true).
  */
 
-// Job and Palácio do Loló. INTERNAL_GUILD_IDS (comma separated) replaces this.
-const DEFAULT_INTERNAL_GUILD_IDS = ['1091067952599674980', '436677047159619594']
-
 const DEFAULT_INTERVAL_MS = 10 * 60 * 1000
 const MIN_INTERVAL_MS = 60 * 1000
 const FIRST_REPORT_DELAY_MS = 60 * 1000
-
-export function getInternalGuildIds(): Set<string> {
-    const raw = process.env.INTERNAL_GUILD_IDS
-    if (raw === undefined || raw.trim() === '') {
-        return new Set(DEFAULT_INTERNAL_GUILD_IDS)
-    }
-    return new Set(
-        raw
-            .split(',')
-            .map((id) => id.trim())
-            .filter((id) => /^\d{17,20}$/.test(id)),
-    )
-}
 
 export function getActiveSessionsReportIntervalMs(): number {
     const parsed = Number(process.env.ACTIVE_SESSIONS_REPORT_INTERVAL_MS)
@@ -52,6 +39,8 @@ type SessionStats = {
     skips: number
     errors: number
     peakListeners: number
+    /** The track whose start was counted last (survives a deploy). */
+    lastTrackId?: string
 }
 
 const sessions = new Map<string, SessionStats>()
@@ -72,17 +61,24 @@ function statsFor(guildId: string, now: number): SessionStats {
     return stats
 }
 
+/**
+ * `alreadyCounted`: the previous bot process counted this start before a
+ * deploy moved the session here (sessionTally.ts); only the listeners count.
+ */
 export function noteSessionTrackStart(
     guildId: string,
     track: Track,
     listeners: number,
     now = Date.now(),
+    alreadyCounted = false,
 ): void {
     const stats = statsFor(guildId, now)
+    stats.peakListeners = Math.max(stats.peakListeners, listeners)
+    stats.lastTrackId = track.id
+    if (alreadyCounted) return
     stats.tracks += 1
     const metadata = track.metadata as { isAutoplay?: boolean } | undefined
     if (metadata?.isAutoplay === true) stats.autoplayTracks += 1
-    stats.peakListeners = Math.max(stats.peakListeners, listeners)
 }
 
 /** A track the listeners cut short (same rule as the end-of-session streak). */
@@ -93,6 +89,44 @@ export function noteSessionSkip(guildId: string): void {
 
 export function noteSessionError(guildId: string, now = Date.now()): void {
     statsFor(guildId, now).errors += 1
+}
+
+export type SessionStatsCopy = Omit<SessionStats, 'lastTrackId'>
+
+/**
+ * A copy of the session's tally, left in place, and whether `currentTrackId`
+ * is the track counted last. Undefined when the guild has no session.
+ */
+export function peekSession(
+    guildId: string,
+    currentTrackId?: string,
+): { stats: SessionStatsCopy; currentTrackCounted: boolean } | undefined {
+    const stats = sessions.get(guildId)
+    if (!stats) return undefined
+    const { lastTrackId, ...copy } = stats
+    return {
+        stats: copy,
+        currentTrackCounted:
+            currentTrackId !== undefined && lastTrackId === currentTrackId,
+    }
+}
+
+/**
+ * Folds a tally carried over from the previous bot process into this one's:
+ * the session started when the first of the two did, and the counts add up.
+ */
+export function mergeSession(
+    guildId: string,
+    carried: SessionStatsCopy,
+    now = Date.now(),
+): void {
+    const stats = statsFor(guildId, now)
+    stats.startedAt = Math.min(stats.startedAt, carried.startedAt)
+    stats.tracks += carried.tracks
+    stats.autoplayTracks += carried.autoplayTracks
+    stats.skips += carried.skips
+    stats.errors += carried.errors
+    stats.peakListeners = Math.max(stats.peakListeners, carried.peakListeners)
 }
 
 /** Removes and returns the session's tally, read once when it ends. */

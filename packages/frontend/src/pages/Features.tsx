@@ -3,6 +3,7 @@ import { Shield } from 'lucide-react'
 import Skeleton from '@/components/ui/Skeleton'
 import FeatureCard from '@/components/Features/FeatureCard'
 import FeatureErrorBanner from '@/components/Features/FeatureErrorBanner'
+import { groupFeaturesByCategory } from '@/components/Features/featureCategories'
 import { useFeaturesStore } from '@/stores/featuresStore'
 import { useFeatures } from '@/hooks/useFeatures'
 import { usePageMetadata } from '@/hooks/usePageMetadata'
@@ -55,17 +56,43 @@ export default function FeaturesPage() {
                 <p className='text-sm text-lucky-text-secondary mb-6'>
                     {t('ui.features.availableDescription')}
                 </p>
-                <div className='grid grid-cols-1 gap-4'>
-                    {features.map((feature) => (
-                        <FeatureCard
-                            key={feature.name}
-                            feature={feature}
-                            enabled={globalToggles[feature.name] ?? true}
-                            onToggle={() => {}}
-                            isGlobal
-                            readOnly
-                        />
-                    ))}
+                <div className='space-y-6'>
+                    {groupFeaturesByCategory(features).map(
+                        ({ category, features: group }) => (
+                            <section
+                                key={category}
+                                aria-labelledby={`modules-${category}`}
+                                className='space-y-3'
+                            >
+                                <h3
+                                    id={`modules-${category}`}
+                                    className='text-base font-semibold text-lucky-text-primary'
+                                >
+                                    {t(
+                                        `ui.features.categories.${category}.title`,
+                                    )}
+                                </h3>
+                                <div className='grid grid-cols-1 gap-3 xl:grid-cols-2'>
+                                    {group.map((feature) => (
+                                        <FeatureCard
+                                            key={feature.name}
+                                            feature={feature}
+                                            // The catalog carries the real
+                                            // global state for everyone; the
+                                            // toggles map only loads for admins.
+                                            enabled={
+                                                feature.enabled ??
+                                                globalToggles[feature.name] ??
+                                                true
+                                            }
+                                            onToggle={() => {}}
+                                            readOnly
+                                        />
+                                    ))}
+                                </div>
+                            </section>
+                        ),
+                    )}
                 </div>
             </section>
         </main>

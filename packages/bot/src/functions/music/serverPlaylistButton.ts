@@ -2,13 +2,24 @@ import {
     MessageFlags,
     type ButtonInteraction,
     type GuildMember,
+    type VoiceBasedChannel,
 } from 'discord.js'
+import type { Track } from 'discord-player'
 import { errorLog, telemetryLog } from '@lucky/shared/utils'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
-import { getServerPlaylist } from '../../services/serverPlaylist/serverPlaylist'
+import {
+    getServerPlaylist,
+    type ServerPlaylistTrack,
+} from '../../services/serverPlaylist/serverPlaylist'
 import type { CustomClient } from '../../types'
-import { OFFER_TTL_MS } from '../../services/serverPlaylist/serverPlaylistOffer'
-import { findMixTracks, playMix } from './recapMixButton'
+import {
+    OFFER_TTL_MS,
+    SERVER_PLAYLIST_SHUFFLE_BUTTON_ID,
+} from '../../services/serverPlaylist/serverPlaylistOffer'
+import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
+import { findMixTracks, playMix, type MixStarter } from './recapMixButton'
+
+export type PlaylistOrder = 'ranked' | 'shuffled'
 
 const clicked = new Set<string>()
 
@@ -22,10 +33,85 @@ export function shuffled<T>(items: T[], random = Math.random): T[] {
     return copy
 }
 
+/** What starting the playlist needs from a button click or a /play. */
+export type PlaylistStarter = MixStarter
+
+export type PlaylistStart =
+    | {
+          ok: true
+          queued: number
+          tracks: ServerPlaylistTrack[]
+          /** False when music was already on and the songs joined the queue. */
+          started: boolean
+      }
+    | { ok: false; reason: 'no_tracks' | 'failed' }
+
 /**
- * "Play the server playlist": the guild's favorites, shuffled, into the
- * clicker's voice channel. The offer's button is removed once it played, so
- * a second member does not queue the same list again.
+ * Starts the guild's playlist in `voiceChannel`. The first song that resolves
+ * starts playing at once and the rest are searched after it, in order, so the
+ * call hears music in the time of one search instead of ten. When the bot is
+ * already playing, the songs go to the end of the queue.
+ */
+export async function startServerPlaylist(
+    client: CustomClient,
+    starter: PlaylistStarter,
+    voiceChannel: VoiceBasedChannel,
+    order: PlaylistOrder,
+    load: typeof getServerPlaylist = getServerPlaylist,
+): Promise<PlaylistStart> {
+    const guildId = starter.guildId as string
+    const tracks = await load(guildId)
+    const ordered = order === 'shuffled' ? shuffled(tracks) : tracks
+
+    let first: Track | null = null
+    let next = 0
+    while (!first && next < ordered.length) {
+        const [hit] = await findMixTracks(client, starter, [ordered[next]], 1)
+        next++
+        first = hit ?? null
+    }
+    if (!first) return { ok: false, reason: 'no_tracks' }
+
+    // Read right before playing: what decides between starting and queueing.
+    const started = !resolveGuildQueue(client, guildId).queue?.currentTrack
+    try {
+        await playMix(client, starter, voiceChannel, [first])
+    } catch (error) {
+        errorLog({
+            message: 'server playlist: play failed',
+            error,
+            data: { guildId },
+        })
+        return { ok: false, reason: 'failed' }
+    }
+
+    const rest = ordered.slice(next)
+    const found =
+        rest.length > 0
+            ? await findMixTracks(client, starter, rest, rest.length)
+            : []
+    let queued = 1
+    const { queue } = resolveGuildQueue(client, guildId)
+    if (queue && found.length > 0) {
+        for (const track of found) {
+            track.requestedBy = starter.user
+            queue.addTrack(track)
+        }
+        queued += found.length
+    }
+    telemetryLog('server_playlist', {
+        guildId,
+        kind: 'played',
+        order,
+        queued: String(queued),
+    })
+    return { ok: true, queued, tracks: ordered, started }
+}
+
+/**
+ * "Play the server playlist" (ranked) and "Shuffle" on the offer: the
+ * guild's favorites into the clicker's voice channel. The offer's buttons are
+ * removed once it played, so a second member does not queue the list again.
  */
 export async function handleServerPlaylistButton(
     interaction: ButtonInteraction,
@@ -41,15 +127,19 @@ export async function handleServerPlaylistButton(
     }
     clicked.add(messageId)
     try {
-        await playServerPlaylist(interaction, guildId)
+        const order: PlaylistOrder =
+            interaction.customId === SERVER_PLAYLIST_SHUFFLE_BUTTON_ID
+                ? 'shuffled'
+                : 'ranked'
+        await playFromButton(interaction, order)
     } finally {
         clicked.delete(messageId)
     }
 }
 
-async function playServerPlaylist(
+async function playFromButton(
     interaction: ButtonInteraction,
-    guildId: string,
+    order: PlaylistOrder,
 ): Promise<void> {
     await interaction.deferUpdate()
 
@@ -78,36 +168,24 @@ async function playServerPlaylist(
         return
     }
 
-    const tracks = await getServerPlaylist(guildId)
     const client = interaction.client as unknown as CustomClient
-    const found =
-        tracks.length > 0
-            ? await findMixTracks(
-                  client,
-                  interaction,
-                  shuffled(tracks),
-                  tracks.length,
-              )
-            : []
-    if (found.length === 0) {
-        await reply(t('music.serverPlaylist.noTracks'))
+    const result = await startServerPlaylist(
+        client,
+        interaction,
+        voiceChannel,
+        order,
+    )
+    if (!result.ok) {
+        await reply(
+            t(
+                result.reason === 'failed'
+                    ? 'music.serverPlaylist.failed'
+                    : 'music.serverPlaylist.noTracks',
+            ),
+        )
         return
     }
 
-    let queued: number
-    try {
-        queued = await playMix(client, interaction, voiceChannel, found)
-    } catch (error) {
-        errorLog({
-            message: 'server playlist button: play failed',
-            error,
-            data: { guildId },
-        })
-        await reply(t('music.serverPlaylist.failed'))
-        return
-    }
-
-    telemetryLog('server_playlist', { guildId, kind: 'played' })
     await interaction.message.edit({ components: [] }).catch(() => undefined)
-    await reply(t('music.serverPlaylist.queued', { count: queued }))
+    await reply(t('music.serverPlaylist.queued', { count: result.queued }))
 }

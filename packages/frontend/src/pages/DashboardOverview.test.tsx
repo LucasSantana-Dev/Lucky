@@ -11,6 +11,7 @@ import {
 import { useRecentTracks } from '@/hooks/useTrackHistoryQueries'
 import { useLevelLeaderboard } from '@/hooks/useLevelQueries'
 import { useGuildRecap, useNowPlaying } from '@/hooks/useOverviewMusic'
+import { useFeatureFlagsStore } from '@/stores/featureFlagsStore'
 
 vi.mock('@/stores/guildStore')
 vi.mock('@/hooks/useModerationQueries')
@@ -191,6 +192,10 @@ const renderPage = () =>
 describe('DashboardOverview', () => {
     beforeEach(() => {
         vi.clearAllMocks()
+        useFeatureFlagsStore.setState({
+            flags: { MANAGEMENT_SUITE: true },
+            status: 'ready',
+        })
     })
 
     test('shows select server when no guild', () => {
@@ -364,6 +369,34 @@ describe('DashboardOverview', () => {
         expect(screen.getByText('Moderation Cases')).toBeInTheDocument()
         expect(screen.getByText('Auto-Moderation')).toBeInTheDocument()
         expect(screen.getByText('Server Logs')).toBeInTheDocument()
+    })
+
+    test('drops moderation and levels while MANAGEMENT_SUITE is off', () => {
+        useFeatureFlagsStore.setState({
+            flags: { MANAGEMENT_SUITE: false },
+            status: 'ready',
+        })
+        mockGuildStoreFn(mockGuild)
+        setupQueryHookMocks(
+            mockStats,
+            { cases: mockCases },
+            mockTracks,
+            mockLeaderboard,
+        )
+        renderPage()
+        expect(screen.getByText('Quick Actions')).toBeInTheDocument()
+        expect(screen.queryByText('Moderation Cases')).not.toBeInTheDocument()
+        expect(screen.queryByText('Server Logs')).not.toBeInTheDocument()
+        expect(screen.queryByText('Level Leaderboard')).not.toBeInTheDocument()
+        expect(vi.mocked(useModerationStats)).toHaveBeenLastCalledWith(
+            mockGuild.id,
+            false,
+        )
+        expect(vi.mocked(useLevelLeaderboard)).toHaveBeenLastCalledWith(
+            mockGuild.id,
+            5,
+            false,
+        )
     })
 
     test('renders every quick action row with title and description', () => {

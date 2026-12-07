@@ -15,6 +15,12 @@ jest.mock('../../utils/general/embeds', () => ({
 }))
 
 import { ensureAudible, setupVoiceAudibilityCheck } from './voiceAudibility'
+import {
+    markGuildHandedOut,
+    markGuildReceived,
+    resetGuildHandoverStateForTests,
+} from '../../services/handover/guildHandoverState'
+import { setStandby } from '../../services/handover/handoverState'
 
 type StateOptions = {
     channelType?: ChannelType | null
@@ -132,6 +138,34 @@ describe('setupVoiceAudibilityCheck', () => {
         const { state } = buildState({ memberId: 'someone', permissions: [] })
         await listeners[0]({ channelId: null, serverMute: false }, state)
         expect(send).not.toHaveBeenCalled()
+    })
+
+    it('leaves a guild handed to the deploy standby to the standby', async () => {
+        const { listeners, send } = buildClient()
+        const { state } = buildState({ permissions: [] })
+        markGuildHandedOut('guild-1')
+        try {
+            await listeners[0]({ channelId: null, serverMute: false }, state)
+        } finally {
+            resetGuildHandoverStateForTests()
+        }
+        expect(send).not.toHaveBeenCalled()
+    })
+
+    it('on a standby, checks only a guild it received', async () => {
+        const { listeners, send } = buildClient()
+        const { state } = buildState({ permissions: [] })
+        setStandby(true)
+        try {
+            await listeners[0]({ channelId: null, serverMute: false }, state)
+            expect(send).not.toHaveBeenCalled()
+            markGuildReceived('guild-1')
+            await listeners[0]({ channelId: null, serverMute: false }, state)
+        } finally {
+            setStandby(false)
+            resetGuildHandoverStateForTests()
+        }
+        expect(send).toHaveBeenCalledTimes(1)
     })
 
     it('tells the channel when it joins without Speak', async () => {

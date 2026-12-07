@@ -422,7 +422,7 @@ CMD ["node", "packages/backend/dist/index.js"]
 FROM nginxinc/nginx-unprivileged:1.31-alpine AS production-frontend
 
 # Patch Alpine OS packages to current Alpine 3.21 package index versions.
-# See Dockerfile.nginx for context (same base image, same CVE exposure).
+# See nginx/Dockerfile for context (same base image, same CVE exposure).
 USER root
 RUN apk upgrade --no-cache && rm -rf /var/cache/apk/*
 USER nginx

@@ -14,6 +14,8 @@
  * served-HTML shell. See ADR 2026-06-01-public-route-seo-rendering.
  */
 
+import docsPagesMeta from './docsPagesMeta.json'
+
 export const SITE_ORIGIN = 'https://lucky.lucassantana.tech'
 
 export interface RouteMeta {
@@ -33,12 +35,12 @@ export interface RouteMeta {
  * `guardedRoute('automation', …)`) and redirects logged-out visitors to `/`, so it is
  * intentionally NOT prerendered despite issue #1131 listing it.
  */
-export const PUBLIC_ROUTES: RouteMeta[] = [
+const CORE_ROUTES: RouteMeta[] = [
     {
         path: '/',
         title: 'Lucky — Free Discord music bot with autoplay & dashboard',
         description:
-            "Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free, no paywall.",
+            "Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free to use.",
     },
     {
         path: '/docs',
@@ -86,6 +88,52 @@ export const PUBLIC_ROUTES: RouteMeta[] = [
         sitemap: false,
     },
 ]
+
+/**
+ * Docs pages (`/docs/<slug>`), one indexable URL each. Slugs and titles must
+ * match `PAGES` in `src/data/docsContent.tsx` (checked by routeMeta.test.ts);
+ * this list stays free of React so the build-time prerender can import it.
+ * `overview` is what `/docs` renders, so its canonical is `/docs`.
+ */
+export const DOCS_PAGES_META: Array<{
+    slug: string
+    title: string
+    description: string
+}> = docsPagesMeta
+
+const DOCS_META_BY_SLUG = new Map(DOCS_PAGES_META.map((d) => [d.slug, d]))
+
+export function docsPath(slug: string): string {
+    return slug === 'overview' ? '/docs' : `/docs/${slug}`
+}
+
+export function docsCanonicalUrl(slug: string): string {
+    return SITE_ORIGIN + docsPath(slug)
+}
+
+/** Title and description of a docs page; unknown slugs read as a generic page. */
+export function docsMetaFor(slug: string): {
+    title: string
+    description: string
+} {
+    const d = DOCS_META_BY_SLUG.get(slug)
+    if (!d) {
+        return {
+            title: 'Documentation — Lucky',
+            description: 'Documentation for Lucky, the free Discord music bot.',
+        }
+    }
+    return { title: `${d.title} — Lucky docs`, description: d.description }
+}
+
+/** Prerendered `/docs/<slug>` routes; `/docs/overview` is an alias of `/docs`. */
+export const DOCS_ROUTES: RouteMeta[] = DOCS_PAGES_META.map((d) => ({
+    path: `/docs/${d.slug}`,
+    ...docsMetaFor(d.slug),
+    ...(d.slug === 'overview' ? { canonical: '/docs', sitemap: false } : {}),
+}))
+
+export const PUBLIC_ROUTES: RouteMeta[] = [...CORE_ROUTES, ...DOCS_ROUTES]
 
 /** Path → metadata lookup for the runtime hook. */
 export const ROUTE_META_BY_PATH: Record<string, RouteMeta> = Object.fromEntries(

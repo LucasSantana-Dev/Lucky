@@ -1,4 +1,3 @@
-import axios from 'axios'
 import { errorLog } from '../utils/general/log'
 
 export interface LyricsResult {
@@ -117,15 +116,19 @@ export class LyricsService {
         const params = new URLSearchParams({ track_name: title })
         if (artist) params.set('artist_name', artist)
 
-        const response = await axios.get<LrclibTrack[]>(
+        const response = await fetch(
             `https://lrclib.net/api/search?${params.toString()}`,
             {
-                timeout: LyricsService.TIMEOUT,
+                signal: AbortSignal.timeout(LyricsService.TIMEOUT),
                 headers: { 'User-Agent': 'Lucky/1.0' },
             },
         )
+        if (!response.ok) {
+            throw new Error(`LRCLIB responded with ${response.status}`)
+        }
 
-        const hits = Array.isArray(response.data) ? response.data : []
+        const data = (await response.json()) as LrclibTrack[] | null
+        const hits = Array.isArray(data) ? data : []
         const hit = hits.find(
             (h) =>
                 !h.instrumental &&
@@ -154,30 +157,30 @@ export class LyricsService {
 
         const url = `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`
 
-        try {
-            const response = await axios.get<{ lyrics?: string }>(url, {
-                timeout: LyricsService.TIMEOUT,
-                headers: {
-                    'User-Agent': 'Lucky/1.0',
-                },
-            })
-
-            if (response.data && response.data.lyrics) {
-                return {
-                    title,
-                    artist,
-                    lyrics: response.data.lyrics.trim(),
-                    source: 'lyrics.ovh',
-                }
-            }
-
-            return null
-        } catch (error) {
-            if (axios.isAxiosError(error) && error.response?.status === 404) {
-                return null // Not found, try next source
-            }
-            throw error
+        const response = await fetch(url, {
+            signal: AbortSignal.timeout(LyricsService.TIMEOUT),
+            headers: {
+                'User-Agent': 'Lucky/1.0',
+            },
+        })
+        if (response.status === 404) {
+            return null // Not found, try next source
         }
+        if (!response.ok) {
+            throw new Error(`lyrics.ovh responded with ${response.status}`)
+        }
+
+        const data = (await response.json()) as { lyrics?: string } | null
+        if (data && data.lyrics) {
+            return {
+                title,
+                artist,
+                lyrics: data.lyrics.trim(),
+                source: 'lyrics.ovh',
+            }
+        }
+
+        return null
     }
 
     /**

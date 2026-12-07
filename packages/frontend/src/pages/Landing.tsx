@@ -72,14 +72,16 @@ export default function Landing() {
     return (
         <div className='lucky-shell min-h-screen dark text-white bg-lucky-surface-canvas'>
             <TopNav onOpenDashboard={login} />
-            <Hero
-                stats={stats}
-                prefersReducedMotion={prefersReducedMotion ?? false}
-                onOpenDashboard={login}
-            />
-            <FeatureGrid />
-            <CommandList />
-            <ClosingCta />
+            <main id='main'>
+                <Hero
+                    stats={stats}
+                    prefersReducedMotion={prefersReducedMotion ?? false}
+                    onOpenDashboard={login}
+                />
+                <FeatureGrid />
+                <CommandList />
+                <ClosingCta />
+            </main>
             <FooterSection />
         </div>
     )
@@ -171,7 +173,7 @@ function Hero({ stats, prefersReducedMotion, onOpenDashboard }: HeroProps) {
                 <motion.div className='min-w-0' {...animProps}>
                     <div className='mb-6 flex items-center gap-3'>
                         <img
-                            src='/lucky-logo.png'
+                            src='/lucky-logo-128.webp'
                             alt='Lucky'
                             width='64'
                             height='64'
@@ -272,12 +274,12 @@ function NowPlayingCard() {
                 </span>
             </header>
             <img
-                src='/lucky-play-demo.gif'
+                src='/lucky-play-demo.webp'
                 alt={t('landing.nowPlaying.alt')}
                 width='510'
                 height='672'
                 loading='eager'
-                decoding='async'
+                fetchPriority='high'
                 className='block h-auto w-full'
             />
             <figcaption className='border-t border-lucky-border-soft px-4 py-3 text-xs text-lucky-text-body'>
@@ -384,7 +386,7 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                     className='inline-flex items-center gap-2 text-lucky-text-strong hover:text-lucky-brand-text transition-colors'
                 >
                     <img
-                        src='/lucky-logo.png'
+                        src='/lucky-logo-128.webp'
                         alt='Lucky'
                         width='28'
                         height='28'
@@ -598,9 +600,9 @@ function FooterColumn({
 }) {
     return (
         <div>
-            <h4 className='mb-4 font-mono text-[11px] uppercase tracking-[0.2em] text-lucky-text-muted'>
+            <h2 className='mb-4 font-mono text-[11px] uppercase tracking-[0.2em] text-lucky-text-muted'>
                 {heading}
-            </h4>
+            </h2>
             <ul className='space-y-2.5'>
                 {links.map(({ href, label, external }) => (
                     <li key={href}>

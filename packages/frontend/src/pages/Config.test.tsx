@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import ConfigPage from './Config'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
+import { useFeatureFlagsStore } from '@/stores/featureFlagsStore'
 
 vi.mock('@/hooks/useGuildSelection')
 vi.mock('@/hooks/usePageMetadata', () => ({ usePageMetadata: vi.fn() }))
@@ -19,6 +20,10 @@ const mockGuild = { id: '123', name: 'Test Guild' }
 describe('ConfigPage', () => {
     beforeEach(() => {
         vi.clearAllMocks()
+        useFeatureFlagsStore.setState({
+            flags: { MANAGEMENT_SUITE: true },
+            status: 'ready',
+        })
     })
 
     test('shows select server message when no guild', () => {
@@ -47,6 +52,23 @@ describe('ConfigPage', () => {
         )
         expect(screen.getByText('Music Module')).toBeInTheDocument()
         expect(screen.getByText('Moderation')).toBeInTheDocument()
+    })
+
+    test('lists only the music module while MANAGEMENT_SUITE is off', () => {
+        useFeatureFlagsStore.setState({
+            flags: { MANAGEMENT_SUITE: false },
+            status: 'ready',
+        })
+        vi.mocked(useGuildSelection).mockReturnValue({
+            selectedGuild: mockGuild,
+        } as any)
+        render(
+            <MemoryRouter>
+                <ConfigPage />
+            </MemoryRouter>,
+        )
+        expect(screen.getByText('Music Module')).toBeInTheDocument()
+        expect(screen.queryByText('Moderation')).not.toBeInTheDocument()
     })
 
     test('clicking module card shows back button', async () => {

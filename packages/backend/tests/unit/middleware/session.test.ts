@@ -193,21 +193,10 @@ describe('Session Middleware', () => {
         jest.resetModules()
 
         try {
-            // Override the already-registered global mocks in place:
-            // session-file-store's default export is a jest.fn(), so
-            // mockImplementationOnce self-cleans after this test's single
-            // call, and MemoryStore's class name is restored in the finally
-            // block below — neither leaves state for later tests.
             const { errorLog } = await import('@lucky/shared/utils')
-            const { default: sessionFileStoreFactory } =
-                await import('session-file-store')
             const { default: session } = await import('express-session')
             const { setupSessionMiddleware } =
                 await import('../../../src/middleware/session')
-
-            jest.mocked(sessionFileStoreFactory).mockImplementationOnce(() => {
-                throw new Error('file store unavailable')
-            })
 
             const MemoryStoreClass = session.MemoryStore
             const originalMemoryStoreName = MemoryStoreClass.name

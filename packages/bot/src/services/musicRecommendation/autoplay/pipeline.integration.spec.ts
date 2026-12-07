@@ -51,10 +51,6 @@ jest.mock('./lastFmSeeds', () => ({
     LASTFM_SEED_COUNT: 3,
 }))
 
-jest.mock('../../../spotify/spotifyUserSeeds', () => ({
-    getUserSpotifySeeds: jest.fn().mockResolvedValue(null),
-}))
-
 import {
     collectRecommendationCandidates,
     shouldIncludeCandidate,
@@ -76,7 +72,6 @@ import {
     getArtistPopularity,
     searchSpotifyTrack,
 } from '../../../spotify/spotifyApi'
-import { getUserSpotifySeeds } from '../../../spotify/spotifyUserSeeds'
 
 function makeTrack(overrides: Partial<Track> = {}): Track {
     return {
@@ -141,7 +136,6 @@ describe('autoplay pipeline integration', () => {
         jest.mocked(getArtistGenres).mockResolvedValue([])
         jest.mocked(getArtistPopularity).mockResolvedValue(null)
         jest.mocked(searchSpotifyTrack).mockResolvedValue(null)
-        jest.mocked(getUserSpotifySeeds).mockResolvedValue(null)
     })
 
     describe('cross-locale veto via real candidateScorer', () => {

@@ -7,7 +7,13 @@ import {
     announceRestartToListeners,
     clearRestartNotices,
 } from './services/musicManagement/restartNotice'
+import {
+    startSwapPlanLog,
+    stopSwapPlanLog,
+} from './services/musicManagement/swapPlanFacts'
 import { suppressLeaveNotices } from './services/musicManagement/leaveNotice'
+import { requestActivation } from './services/handover/activeLease'
+import { startGuildMigration } from './services/handover/guildHandover'
 import {
     setupErrorHandlers,
     flushSentry,
@@ -20,7 +26,6 @@ import {
     sanitizeStack,
 } from '@lucky/shared/utils'
 import { initializeBot, shutdown as shutdownBot } from './bot/start'
-import { dependencyCheckService } from './services/DependencyCheckService'
 import { installExitDiagnostics } from './utils/monitoring/exitDiagnostics'
 
 // Installed when this module's body starts, so every exit from here on
@@ -58,6 +63,18 @@ async function gracefulShutdown(signal: string): Promise<void> {
     process.exit(0)
 }
 
+/**
+ * SIGWINCH. A standby: the deploy stopped the old bot, take over. The active
+ * bot: a standby is ready, move each guild to it at its next track
+ * (guildHandover.ts); without a standby nothing happens, the music goes on.
+ */
+function onHandoverSignal(): void {
+    if (requestActivation()) return
+    startGuildMigration().catch((error: unknown) => {
+        errorLog({ message: 'Guild handover: could not start', error })
+    })
+}
+
 async function main(): Promise<void> {
     // Every request to api.spotify.com goes through one gate that shares the
     // 429 block with the backend and caps bursts (spotifyGate.ts).
@@ -71,15 +88,27 @@ async function main(): Promise<void> {
     // Listeners get a short note in the panel's chat, so the pause before
     // their next song does not look like a bug (restartNotice.ts).
     process.on('SIGUSR2', () => {
-        if (requestRestartAtBoundary()) void announceRestartToListeners()
+        if (requestRestartAtBoundary()) {
+            void announceRestartToListeners()
+            startSwapPlanLog()
+        }
     })
-    onRestartReleased(() => void clearRestartNotices())
+    onRestartReleased(() => {
+        void clearRestartNotices()
+        stopSwapPlanLog()
+    })
+    // Deploy handover (activeLease.ts, guildHandover.ts). SIGWINCH because
+    // its default is to do nothing, so an older bot that gets it keeps
+    // playing.
+    process.on('SIGWINCH', onHandoverSignal)
 
     await ensureEnvironment()
     // A signal during the await above already started the shutdown.
     if (isShuttingDown) return
 
-    setupErrorHandlers()
+    // SIGTERM/SIGINT belong to gracefulShutdown above: the shared handler
+    // would race it to process.exit before the active lease is released.
+    setupErrorHandlers({ handleSignals: false })
     initializeSentry({
         appName: 'lucky',
         serviceName: 'bot',
@@ -92,10 +121,6 @@ async function main(): Promise<void> {
             runtime: 'discord-bot',
         },
     })
-
-    if (process.env.DEPENDENCY_CHECK_ENABLED === 'true') {
-        dependencyCheckService.start()
-    }
 
     debugLog({
         message: `Starting bot in environment: ${process.env.NODE_ENV ?? 'default'}`,

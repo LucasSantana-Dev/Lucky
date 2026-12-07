@@ -66,14 +66,6 @@ process.on('beforeExit', clearAllCaches)
 
 export async function clearAllCaches() {
     try {
-        const { clearAllSeedsCache } =
-            await import('../src/spotify/spotifyUserSeeds')
-        clearAllSeedsCache()
-    } catch {
-        // May not be loaded
-    }
-
-    try {
         const {
             recentlyPlayedTracks,
             trackIdSet,

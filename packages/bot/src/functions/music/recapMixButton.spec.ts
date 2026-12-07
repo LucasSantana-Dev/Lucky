@@ -13,10 +13,19 @@ const recapMixPlayedTotalIncMock = jest.fn()
 const errorLogMock = jest.fn()
 const resolveGuildQueueMock = jest.fn()
 const getGuildSettingsMock = jest.fn()
+const recordActivationEventMock = jest.fn()
+const stepIncMock = jest.fn()
+const stepLabelsMock = jest.fn(() => ({ inc: stepIncMock }))
+const armMixMock = jest.fn()
+const cancelArmedMixMock = jest.fn()
+const hasArmedMixMock = jest.fn()
+const takeArmedMixMock = jest.fn()
+const hasPendingPlayInGuildMock = jest.fn()
 
 jest.mock('@lucky/shared/services', () => ({
     getWeeklyRecap: (...a: unknown[]) => getWeeklyRecapMock(...a),
     getYearRecap: (...a: unknown[]) => getYearRecapMock(...a),
+    recordActivationEvent: (...a: unknown[]) => recordActivationEventMock(...a),
     guildSettingsService: {
         getGuildSettings: (...a: unknown[]) => getGuildSettingsMock(...a),
     },
@@ -26,6 +35,16 @@ jest.mock('@lucky/shared/config', () => ({
 }))
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: (...a: unknown[]) => errorLogMock(...a),
+    infoLog: jest.fn(),
+}))
+jest.mock('../../services/recap/armedMix', () => ({
+    armMix: (...a: unknown[]) => armMixMock(...a),
+    cancelArmedMix: (...a: unknown[]) => cancelArmedMixMock(...a),
+    hasArmedMix: (...a: unknown[]) => hasArmedMixMock(...a),
+    takeArmedMix: (...a: unknown[]) => takeArmedMixMock(...a),
+}))
+jest.mock('../../services/onboarding/playOnVoiceJoin', () => ({
+    hasPendingPlayInGuild: (...a: unknown[]) => hasPendingPlayInGuildMock(...a),
 }))
 jest.mock('../../i18n/translatorForInteraction', () => ({
     translatorForInteraction:
@@ -48,15 +67,20 @@ jest.mock('../../services/musicManagement/queueResolver', () => ({
 }))
 jest.mock('../../utils/monitoring/prometheus', () => ({
     recapMixPlayedTotal: { inc: recapMixPlayedTotalIncMock },
+    recapMixArmedTotal: { labels: stepLabelsMock },
 }))
 
 import {
     buildRecapMixButton,
+    handleArmedMixVoiceJoin,
     handleRecapMixButton,
+    handleRecapMixCancelButton,
     mixYear,
     RECAP_MIX_BUTTON_ID,
+    RECAP_MIX_CANCEL_BUTTON_ID,
 } from './recapMixButton'
-import { recapIdentity } from '../../services/recap/recapIdentity'
+import type { CustomClient } from '../../types'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 
 const TOP_TRACKS = [
     { title: 'Track A', author: 'Artist 1', plays: 10 },
@@ -74,6 +98,7 @@ function makeInteraction(inVoice = true) {
     return {
         customId: RECAP_MIX_BUTTON_ID,
         guildId: 'g-1',
+        channelId: 'text-1',
         user: { id: 'u-1' },
         channel: {},
         client: { player: playerMock },
@@ -127,6 +152,9 @@ describe('handleRecapMixButton (#2739)', () => {
         resolveGuildQueueMock.mockReturnValue({
             queue: { addTrack: addTrackMock },
         })
+        recordActivationEventMock.mockResolvedValue(true)
+        armMixMock.mockResolvedValue(Date.UTC(2026, 11, 22, 18))
+        cancelArmedMixMock.mockResolvedValue(false)
     })
 
     it.each([
@@ -155,13 +183,54 @@ describe('handleRecapMixButton (#2739)', () => {
         ).toBeLessThan(getWeeklyRecapMock.mock.invocationCallOrder[0])
     })
 
-    it('replies with no-voice message when user is not in a voice channel', async () => {
+    it('arms the mix for 48 h when the member is outside voice', async () => {
         const interaction = makeInteraction(false)
         await handleRecapMixButton(interaction as unknown as ButtonInteraction)
-        expect(interaction.followUp).toHaveBeenCalledWith(
-            ephemeral('music.recap.mixNoVoice'),
+        expect(armMixMock).toHaveBeenCalledWith('g-1', 'u-1', {
+            scope: 'week',
+            channelId: 'text-1',
+        })
+        const until = Math.floor(Date.UTC(2026, 11, 22, 18) / 1000)
+        const sent = interaction.followUp.mock.calls[0][0]
+        expect(sent.content).toBe(
+            `music.recap.mixArmed:${JSON.stringify({ until: `<t:${until}:f>` })}`,
         )
+        expect(sent.flags).toBe(MessageFlags.Ephemeral)
+        expect(sent.components[0].toJSON().components[0]).toMatchObject({
+            custom_id: RECAP_MIX_CANCEL_BUTTON_ID,
+            label: 'music.recap.mixArmCancel',
+        })
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'armed',
+        )
+        expect(stepLabelsMock).toHaveBeenCalledWith('armed')
         expect(playMock).not.toHaveBeenCalled()
+    })
+
+    it('arms the year mix with its own scope', async () => {
+        const interaction = makeInteraction(false)
+        await handleRecapMixButton(
+            interaction as unknown as ButtonInteraction,
+            'year',
+        )
+        expect(armMixMock).toHaveBeenCalledWith(
+            'g-1',
+            'u-1',
+            expect.objectContaining({ scope: 'year' }),
+        )
+    })
+
+    it('drops an earlier arm and counts the play when the click starts it', async () => {
+        const interaction = makeInteraction()
+        await handleRecapMixButton(interaction as unknown as ButtonInteraction)
+        expect(cancelArmedMixMock).toHaveBeenCalledWith('g-1', 'u-1')
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'played',
+        )
     })
 
     it('replies with no-tracks when recap has no top tracks', async () => {
@@ -266,6 +335,22 @@ describe('handleRecapMixButton (#2739)', () => {
         expect(recapMixPlayedTotalIncMock).not.toHaveBeenCalled()
     })
 
+    it('finds the songs on YouTube when the Spotify search throws', async () => {
+        // Spotify 429: AUTO throws for every song, the YouTube arm finds them.
+        searchMock.mockReset()
+        searchMock.mockImplementation(
+            async (query: string, opts: { searchEngine?: string }) => {
+                if (!opts?.searchEngine) throw new Error('Spotify 429')
+                return hit(query.startsWith('Track A') ? TRACK_A : TRACK_B)
+            },
+        )
+        const interaction = makeInteraction()
+        await handleRecapMixButton(interaction as unknown as ButtonInteraction)
+        expect(playMock).toHaveBeenCalledTimes(1)
+        expect(playMock.mock.calls[0][1]).toBe(TRACK_A)
+        expect(addTrackMock).toHaveBeenCalledWith(TRACK_B)
+    })
+
     it('skips tracks where search returns no results', async () => {
         searchMock.mockReset()
         searchMock
@@ -315,5 +400,233 @@ describe('year mix', () => {
         expect(extra).toEqual([{ topTracks: [], to: 'now' }])
         expect(playMock).toHaveBeenCalledTimes(1)
         expect(addTrackMock).toHaveBeenCalledWith(TRACK_B)
+    })
+})
+
+describe('cancel on the armed-mix note', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        recordActivationEventMock.mockResolvedValue(true)
+    })
+
+    function cancelInteraction() {
+        return {
+            customId: RECAP_MIX_CANCEL_BUTTON_ID,
+            guildId: 'g-1',
+            user: { id: 'u-1' },
+            update: jest.fn().mockResolvedValue(undefined),
+        }
+    }
+
+    it('disarms the mix and swaps the note for the cancelled text', async () => {
+        cancelArmedMixMock.mockResolvedValue(true)
+        const interaction = cancelInteraction()
+        await handleRecapMixCancelButton(
+            interaction as unknown as ButtonInteraction,
+        )
+        expect(cancelArmedMixMock).toHaveBeenCalledWith('g-1', 'u-1')
+        expect(interaction.update).toHaveBeenCalledWith({
+            content: 'music.recap.mixArmCancelled',
+            components: [],
+        })
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'cancelled',
+        )
+    })
+
+    it('does not count a cancel when nothing was armed', async () => {
+        cancelArmedMixMock.mockResolvedValue(false)
+        const interaction = cancelInteraction()
+        await handleRecapMixCancelButton(
+            interaction as unknown as ButtonInteraction,
+        )
+        expect(interaction.update).toHaveBeenCalled()
+        expect(recordActivationEventMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('armed mix on voice join', () => {
+    const voiceChannel = {
+        id: 'vc-1',
+        members: new Map([['u-1', { id: 'u-1', user: { bot: false } }]]),
+    }
+    const textChannel = { id: 'text-1', isTextBased: () => true }
+
+    function joinState(overrides: Record<string, unknown> = {}) {
+        return {
+            id: 'u-1',
+            channelId: 'vc-1',
+            channel: voiceChannel,
+            member: { user: { id: 'u-1', bot: false } },
+            guild: {
+                id: 'g-1',
+                members: { me: { voice: { channelId: null } } },
+                channels: { cache: new Map([['text-1', textChannel]]) },
+            },
+            ...overrides,
+        }
+    }
+
+    const client = {
+        player: { search: searchMock, play: playMock },
+    } as unknown as CustomClient
+
+    const join = (state = joinState(), oldChannelId: string | null = null) =>
+        handleArmedMixVoiceJoin(
+            client,
+            { channelId: oldChannelId },
+            state as never,
+        )
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getWeeklyRecapMock.mockResolvedValue({ topTracks: TOP_TRACKS })
+        searchMock.mockImplementation(async (query: string) =>
+            hit(query.startsWith('Track A') ? TRACK_A : TRACK_B),
+        )
+        playMock.mockResolvedValue(undefined)
+        getGuildSettingsMock.mockResolvedValue({ stayConnected: false })
+        recordActivationEventMock.mockResolvedValue(true)
+        hasArmedMixMock.mockResolvedValue(true)
+        hasPendingPlayInGuildMock.mockReturnValue(false)
+        takeArmedMixMock.mockResolvedValue({
+            scope: 'week',
+            channelId: 'text-1',
+            armedAt: 0,
+        })
+        // No queue before the play, the queue the play made after it.
+        resolveGuildQueueMock
+            .mockReturnValueOnce({ queue: null })
+            .mockReturnValue({ queue: { addTrack: addTrackMock } })
+    })
+
+    it('starts the mix in the joined channel, panel in the recap channel', async () => {
+        await expect(join()).resolves.toBe(true)
+        expect(takeArmedMixMock).toHaveBeenCalledWith('g-1', 'u-1')
+        expect(playMock).toHaveBeenCalledWith(
+            voiceChannel,
+            TRACK_A,
+            expect.objectContaining({
+                nodeOptions: expect.objectContaining({
+                    metadata: expect.objectContaining({ channel: textChannel }),
+                }),
+            }),
+        )
+        expect(addTrackMock).toHaveBeenCalledWith(TRACK_B)
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'armed_played',
+        )
+        expect(recapMixPlayedTotalIncMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('ignores a move between channels', async () => {
+        await expect(join(joinState(), 'vc-0')).resolves.toBe(false)
+        expect(hasArmedMixMock).not.toHaveBeenCalled()
+    })
+
+    it('ignores bots', async () => {
+        await expect(
+            join(joinState({ member: { user: { id: 'b', bot: true } } })),
+        ).resolves.toBe(false)
+        expect(hasArmedMixMock).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the member armed nothing', async () => {
+        hasArmedMixMock.mockResolvedValue(false)
+        await expect(join()).resolves.toBe(false)
+        expect(takeArmedMixMock).not.toHaveBeenCalled()
+    })
+
+    it('keeps the mix armed while Lucky already plays in the server', async () => {
+        resolveGuildQueueMock.mockReset().mockReturnValue({
+            queue: { deleted: false, currentTrack: {}, isEmpty: () => false },
+        })
+        await expect(join()).resolves.toBe(false)
+        expect(takeArmedMixMock).not.toHaveBeenCalled()
+        expect(playMock).not.toHaveBeenCalled()
+    })
+
+    it('keeps the mix armed while the bot sits in a voice channel', async () => {
+        const state = joinState()
+        ;(state.guild as { members: unknown }).members = {
+            me: { voice: { channelId: 'vc-9' } },
+        }
+        await expect(join(state)).resolves.toBe(false)
+        expect(takeArmedMixMock).not.toHaveBeenCalled()
+    })
+
+    it('lets a refused /play waiting for the same join go first', async () => {
+        hasPendingPlayInGuildMock.mockReturnValue(true)
+        await expect(join()).resolves.toBe(false)
+        expect(takeArmedMixMock).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when another process claimed the mix first', async () => {
+        takeArmedMixMock.mockResolvedValue(null)
+        await expect(join()).resolves.toBe(false)
+        expect(playMock).not.toHaveBeenCalled()
+    })
+
+    it('puts the mix back, with its original arm time, when the play fails', async () => {
+        const mix = { scope: 'week', channelId: 'text-1', armedAt: 123 }
+        takeArmedMixMock.mockResolvedValue(mix)
+        playMock.mockRejectedValue(new Error('connection failed'))
+        await expect(join()).resolves.toBe(false)
+        expect(armMixMock).toHaveBeenCalledWith('g-1', 'u-1', mix)
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'armed_failed',
+        )
+    })
+
+    it('starts one mix when two armed members join in the same tick', async () => {
+        let release: () => void = () => {}
+        getWeeklyRecapMock.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    release = () => resolve({ topTracks: TOP_TRACKS })
+                }),
+        )
+        const first = join()
+        await new Promise((r) => setImmediate(r))
+        const second = join(
+            joinState({
+                id: 'u-2',
+                member: { user: { id: 'u-2', bot: false } },
+            }),
+        )
+        await expect(second).resolves.toBe(false)
+        release()
+        await expect(first).resolves.toBe(true)
+        expect(takeArmedMixMock).toHaveBeenCalledTimes(1)
+        expect(playMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('counts a join that found no songs', async () => {
+        getWeeklyRecapMock.mockResolvedValue({ topTracks: [] })
+        await expect(join()).resolves.toBe(false)
+        expect(armMixMock).toHaveBeenCalled()
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'armed_no_tracks',
+        )
+    })
+
+    it('falls back to the voice channel chat when the recap channel is gone', async () => {
+        takeArmedMixMock.mockResolvedValue({
+            scope: 'week',
+            channelId: 'deleted',
+            armedAt: 0,
+        })
+        await join()
+        expect(playMock.mock.calls[0][2].nodeOptions.metadata.channel).toBe(
+            voiceChannel,
+        )
     })
 })

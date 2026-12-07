@@ -24,6 +24,11 @@ jest.mock('@lucky/shared/utils', () => {
         ...actual,
         getPrismaClient: jest.fn(),
         searchSpotifyArtists: jest.fn(),
+        findDeezerArtistPicture: jest.fn(async () => null),
+        searchDeezerArtists: jest.fn(async () => []),
+        findDeezerArtist: jest.fn(async () => null),
+        getDeezerRelatedArtists: jest.fn(async () => []),
+        isSpotifyBlocked: jest.fn(() => false),
         getSpotifyRelatedArtists: jest.fn(),
         getSimilarArtistsByName: jest.fn(),
         errorLog: jest.fn(),
@@ -505,8 +510,34 @@ describe('ArtistSuggestionService', () => {
             expect(searchSpotifyArtists).toHaveBeenCalledWith(
                 'token_123',
                 'test',
-                12,
+                20,
             )
+        })
+
+        test('answers from Deezer first and skips Spotify', async () => {
+            const { searchDeezerArtists, searchSpotifyArtists } =
+                await import('@lucky/shared/utils')
+            jest.mocked(searchDeezerArtists).mockResolvedValueOnce([
+                {
+                    id: '399',
+                    name: 'Radiohead',
+                    imageUrl: 'https://e-cdns-images.dzcdn.net/r.jpg',
+                    fans: 4_000_000,
+                },
+            ])
+
+            const results = await service.handleSearchArtists('radiohead')
+
+            expect(results).toEqual([
+                {
+                    id: 'deezer:399',
+                    name: 'Radiohead',
+                    imageUrl: 'https://e-cdns-images.dzcdn.net/r.jpg',
+                    popularity: 94,
+                    genres: [],
+                },
+            ])
+            expect(searchSpotifyArtists).not.toHaveBeenCalled()
         })
     })
 
@@ -548,7 +579,7 @@ describe('ArtistSuggestionService', () => {
             expect(getSpotifyRelatedArtists).toHaveBeenCalledWith(
                 'token_123',
                 'artist_1',
-                30,
+                25,
             )
         })
 
@@ -568,9 +599,50 @@ describe('ArtistSuggestionService', () => {
             expect(getSimilarArtistsByName).toHaveBeenCalledWith(
                 'token_123',
                 'Anitta',
-                30,
+                25,
             )
             expect(getSpotifyRelatedArtists).not.toHaveBeenCalled()
+        })
+
+        test("uses Deezer's related list by name, without the artist itself", async () => {
+            const {
+                findDeezerArtist,
+                getDeezerRelatedArtists,
+                getSimilarArtistsByName,
+            } = await import('@lucky/shared/utils')
+            jest.mocked(findDeezerArtist).mockResolvedValueOnce({
+                id: '399',
+                name: 'Radiohead',
+                imageUrl: null,
+                fans: 1,
+            })
+            jest.mocked(getDeezerRelatedArtists).mockResolvedValueOnce([
+                { id: '1', name: 'Radiohead', imageUrl: null, fans: 1 },
+                { id: '2', name: 'Thom Yorke', imageUrl: null, fans: 10 },
+            ])
+
+            const results = await service.handleGetRelatedArtists(
+                'spotify_rh',
+                'Radiohead',
+            )
+
+            expect(results.map((a) => a.id)).toEqual(['deezer:2'])
+            expect(getDeezerRelatedArtists).toHaveBeenCalledWith('399', 25)
+            expect(getSimilarArtistsByName).not.toHaveBeenCalled()
+        })
+
+        test('a Deezer id skips the name lookup', async () => {
+            const { findDeezerArtist, getDeezerRelatedArtists } =
+                await import('@lucky/shared/utils')
+            jest.mocked(getDeezerRelatedArtists).mockResolvedValueOnce([
+                { id: '2', name: 'Thom Yorke', imageUrl: null, fans: 10 },
+            ])
+
+            const results = await service.handleGetRelatedArtists('deezer:399')
+
+            expect(results.map((a) => a.name)).toEqual(['Thom Yorke'])
+            expect(findDeezerArtist).not.toHaveBeenCalled()
+            expect(getDeezerRelatedArtists).toHaveBeenCalledWith('399', 25)
         })
     })
 
@@ -781,6 +853,28 @@ describe('ArtistSuggestionService', () => {
     })
 
     describe('handleBatchSavePreferences', () => {
+        test('stores a Deezer id as no Spotify id', async () => {
+            mockPrisma.userArtistPreference.findMany.mockResolvedValue([])
+            mockPrisma.userArtistPreference.upsert.mockImplementation(
+                async (args: unknown) => args,
+            )
+            await service.handleBatchSavePreferences('user_123', {
+                guildId: 'guild_1',
+                items: [
+                    {
+                        artistId: 'deezer:399',
+                        artistKey: 'radiohead',
+                        artistName: 'Radiohead',
+                        imageUrl: null,
+                        preference: 'prefer',
+                    },
+                ],
+            })
+            const call = mockPrisma.userArtistPreference.upsert.mock.calls[0][0]
+            expect(call.create.spotifyId).toBeNull()
+            expect(call.update.spotifyId).toBeNull()
+        })
+
         test('should throw 401 when discordUserId is missing', async () => {
             const error = (await service
                 .handleBatchSavePreferences(undefined, {
@@ -1170,6 +1264,52 @@ describe('ArtistSuggestionService', () => {
             } finally {
                 global.fetch = originalFetch
             }
+        })
+    })
+
+    describe('handleGetArtistPhotos', () => {
+        test('takes Deezer first and asks Spotify only for what it lacks', async () => {
+            const utils = await import('@lucky/shared/utils')
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
+            jest.mocked(getSpotifyClientToken).mockResolvedValue('token_123')
+            jest.mocked(utils.findDeezerArtistPicture).mockImplementation(
+                async (name: string) =>
+                    name === 'Matuê' ? 'https://deezer/matue.jpg' : null,
+            )
+            jest.mocked(utils.searchSpotifyArtists).mockImplementation(
+                echoSearch(),
+            )
+
+            const photos = await service.handleGetArtistPhotos([
+                'Matuê',
+                'Teto',
+                'Matuê',
+            ])
+
+            expect(photos).toEqual([
+                { name: 'Matuê', imageUrl: 'https://deezer/matue.jpg' },
+                { name: 'Teto', imageUrl: mockSpotifyArtist.imageUrl },
+            ])
+            expect(utils.searchSpotifyArtists).toHaveBeenCalledTimes(1)
+            expect(
+                jest.mocked(utils.searchSpotifyArtists).mock.calls[0]?.[1],
+            ).toBe('Teto')
+        })
+
+        test('skips Spotify while it is blocked and caches Deezer answers', async () => {
+            const utils = await import('@lucky/shared/utils')
+            jest.mocked(isSpotifyAuthConfigured).mockReturnValue(true)
+            jest.mocked(utils.isSpotifyBlocked).mockReturnValue(true)
+            jest.mocked(utils.findDeezerArtistPicture).mockResolvedValue(null)
+
+            await expect(
+                service.handleGetArtistPhotos(['Teto']),
+            ).resolves.toEqual([{ name: 'Teto', imageUrl: null }])
+            await service.handleGetArtistPhotos(['Teto'])
+
+            expect(utils.searchSpotifyArtists).not.toHaveBeenCalled()
+            expect(utils.findDeezerArtistPicture).toHaveBeenCalledTimes(1)
+            jest.mocked(utils.isSpotifyBlocked).mockReturnValue(false)
         })
     })
 })

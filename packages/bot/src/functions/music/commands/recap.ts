@@ -1,5 +1,10 @@
 import { SlashCommandBuilder } from '@discordjs/builders'
-import { ChannelType, MessageFlags, PermissionFlagsBits } from 'discord.js'
+import {
+    ChannelType,
+    MessageFlags,
+    PermissionFlagsBits,
+    TextDisplayBuilder,
+} from 'discord.js'
 import { errorLog, infoLog } from '@lucky/shared/utils'
 import Command from '../../../models/Command'
 import type { CommandExecuteParams } from '../../../types/CommandData'
@@ -24,13 +29,13 @@ import {
     getYearRecap,
     recordActivationEvent,
 } from '@lucky/shared/services'
-import { recapIdentity } from '../../../services/recap/recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 import {
     latestRecapBoundary,
     nextRecapBoundary,
     yearRecapDue,
 } from '../../../services/recap/recapWindow'
-import { buildRecapEmbed } from '../../../services/recap/recapEmbed'
+import { buildRecapContainer } from '../../../services/recap/recapMessage'
 import { scheduledRecapSend } from '../../../services/recap/recapSendTime'
 import { isRecapRenderEnabled } from '../../../config/featureFlags'
 import {
@@ -203,19 +208,37 @@ export default new Command({
                     )
                     return
                 }
-                const previous = await getPreviousRecap(guild.id, window)
+                const previous = await getPreviousRecap(
+                    guild.id,
+                    window,
+                    guild.joinedTimestamp,
+                )
                 const highlights = await loadRecapHighlights(
                     guild.id,
                     window,
                     recap.plays,
                 )
                 const closes = nextRecapBoundary(now)
+                // The text version of the post (no card, no ideas), under
+                // the intro: the cards are rendered only on Sunday.
                 await interaction.editReply({
-                    content: t('music.recap.previewIntro', {
-                        date: stamp(closes, 'F'),
-                        relative: stamp(closes, 'R'),
-                    }),
-                    embeds: [buildRecapEmbed(recap, t, previous, highlights)],
+                    components: [
+                        new TextDisplayBuilder().setContent(
+                            t('music.recap.previewIntro', {
+                                date: stamp(closes, 'F'),
+                                relative: stamp(closes, 'R'),
+                            }),
+                        ),
+                        buildRecapContainer({
+                            recap,
+                            t,
+                            guildName: guild.name,
+                            previous,
+                            highlights,
+                            cardFile: null,
+                        }),
+                    ],
+                    flags: MessageFlags.IsComponentsV2,
                     allowedMentions: { parse: [] },
                 })
                 return

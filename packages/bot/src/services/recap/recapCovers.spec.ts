@@ -4,7 +4,7 @@ import {
     fetchCovers,
     resolveCoverUrl,
     sanitizeCardText,
-} from './recapCovers'
+} from '@lucky/shared/services/render/recapCovers'
 
 type AnyFn = (...args: any[]) => any
 
@@ -57,8 +57,20 @@ describe('resolveCoverUrl allowlist', () => {
         'https://i9.sndcdn.com./artworks-x.jpg',
         'https://is1-ssl.mzstatic.com/image/thumb/x.jpg',
         'https://I.SCDN.CO./image/abc',
+        'https://e-cdns-images.dzcdn.net/images/cover/x/500x500.jpg',
     ])('accepts %s', (url) => {
         expect(resolveCoverUrl(url)).not.toBeNull()
+    })
+
+    it('asks Deezer for the 250px cover first, under the 64 KB cap', () => {
+        const hash = '0123456789abcdef0123456789abcdef'
+        expect(
+            resolveCoverUrl(
+                `https://cdn-images.dzcdn.net/images/cover/${hash}/500x500-000000-80-0-0.jpg`,
+            )?.href,
+        ).toBe(
+            `https://cdn-images.dzcdn.net/images/cover/${hash}/250x250-000000-80-0-0.jpg`,
+        )
     })
 
     it.each([
@@ -71,6 +83,7 @@ describe('resolveCoverUrl allowlist', () => {
         ['sndcdn prefix xi1', 'https://xi1.sndcdn.com/x'],
         ['sndcdn suffix trick', 'https://i1.sndcdn.com.evil.com/x'],
         ['bare mzstatic', 'https://mzstatic.com/x'],
+        ['other dzcdn host', 'https://evil.dzcdn.net/x.jpg'],
         ['credentials', 'https://user:pw@i.scdn.co/x'],
         ['userinfo host trick', 'https://i.scdn.co@evil.example/x'],
         ['custom port', 'https://i.scdn.co:8443/x'],

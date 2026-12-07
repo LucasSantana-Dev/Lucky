@@ -23,7 +23,7 @@ import {
     archivableBoundaries,
     archiveRecapWeeks,
 } from './recapArchive'
-import { recapIdentity } from './recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 
 const at = (iso: string) => new Date(iso)
 // 2026-11-22 is a Sunday.

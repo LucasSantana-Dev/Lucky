@@ -1,4 +1,11 @@
-import { Client, GatewayIntentBits, REST, Routes, Collection } from 'discord.js'
+import {
+    Client,
+    GatewayIntentBits,
+    Partials,
+    REST,
+    Routes,
+    Collection,
+} from 'discord.js'
 import type { Player } from 'discord-player'
 import { errorLog, infoLog, debugLog } from '@lucky/shared/utils'
 import type { CustomClient } from '../../types'
@@ -13,10 +20,12 @@ import {
     splitCommandsForRegistration,
 } from '../../config/hostedCommands'
 import { refreshFeatureHiddenCommands } from '../../config/commandFeatureFlags'
+import { refreshManagementSuite } from '../../config/managementSuite'
 import { localizeCommandPayload } from '../../config/commandLocalizations'
 import { modDigestSchedulerService } from '../../utils/moderation/modDigestScheduler'
 import { birthdayScheduler } from '../../utils/general/birthdayScheduler'
 import { recapScheduler } from '../../services/recap/recapScheduler'
+import { dormantDmScheduler } from '../../services/dormantDm/dormantDm'
 import { firstPlayReminderScheduler } from '../../services/onboarding/firstPlayReminder'
 import { playProbeScheduler } from '../../services/playProbe/playProbe'
 import { reminderScheduler } from '../../utils/general/reminderScheduler'
@@ -26,8 +35,8 @@ import { topggStatsScheduler } from '../../utils/general/topggStatsScheduler'
 import { directoryStatsScheduler } from '../../utils/general/directoryStatsScheduler'
 import { channelPurgeScheduler } from '../../utils/general/channelPurgeScheduler'
 import { dataRetentionScheduler } from '../../utils/general/dataRetentionScheduler'
-import { criativariaLiveNotificationService } from '../../services/CriativariaLiveNotificationService'
 import { restoreSessionsOnStartup } from '../../services/musicManagement/sessionStartupRestore'
+import { isStandby, whenActive } from '../../services/handover/activeLease'
 
 let presenceControls: {
     stop: () => void
@@ -60,7 +69,12 @@ export async function createClient(): Promise<CustomClient> {
                 GatewayIntentBits.GuildMessages,
                 GatewayIntentBits.GuildVoiceStates,
                 GatewayIntentBits.GuildMessageReactions,
+                // Replies typed into the one-time quiet-guild DM reach the
+                // feedback channel (dormantDm.ts). Not privileged; DM
+                // channels arrive uncached, hence the Channel partial.
+                GatewayIntentBits.DirectMessages,
             ],
+            partials: [Partials.Channel],
         }) as CustomClient
 
         client.commands = new Collection<string, Command>()
@@ -76,6 +90,24 @@ export async function createClient(): Promise<CustomClient> {
     }
 }
 
+// How long the non-music ready work waits for the session restore.
+export const BOOT_WORK_RESTORE_WAIT_MS = 10_000
+
+async function settleWithin(work: Promise<unknown>, ms: number): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+        work.then(
+            () => undefined,
+            () => undefined,
+        ),
+        new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, ms)
+            timer.unref?.()
+        }),
+    ])
+    clearTimeout(timer)
+}
+
 export async function startClient({
     client,
 }: {
@@ -88,7 +120,34 @@ export async function startClient({
     }
 
     const readyPromise = new Promise<void>((resolve) => {
-        client.once('clientReady', async () => {
+        const runReady = async (): Promise<void> => {
+            // Restore music sessions first, in the background. On a deploy
+            // the listeners hear nothing until this runs, and the command
+            // registration, Twitch and RSS below took about 3.7 s in front
+            // of it (2.101.0). The restore has its own error handling and
+            // waits for the extractors itself.
+            const restoring = restoreSessionsOnStartup(client).catch(
+                (error) => {
+                    errorLog({
+                        message: 'Failed to restore music sessions on startup',
+                        error,
+                    })
+                },
+            )
+            // Everything below is not music: it waits for the restore,
+            // bounded. Run beside it, the schedulers' first ticks (recap
+            // cards, stats posts, the retention sweep) shared the bot's 2
+            // CPUs with the restored sessions' yt-dlp, which took 4.4 to
+            // 5.2 s instead of 2.5 s (v2.107.0; the budget is 7 s of
+            // silence per swap). With no session to restore it is at once.
+            await settleWithin(restoring, BOOT_WORK_RESTORE_WAIT_MS)
+
+            // Server management tools (being retired): read once per boot,
+            // before their schedulers and Twitch below decide to start.
+            const managementOn = await refreshManagementSuite((flag) =>
+                featureToggleService.isEnabledGlobalStrict(flag),
+            )
+
             try {
                 if (client.user) {
                     infoLog({
@@ -166,9 +225,11 @@ export async function startClient({
                 // The one-off cleanup is `npm run commands:clear-guild` (#1886),
                 // run once global registration is confirmed live.
 
-                const { startTwitchService } =
-                    await import('../../twitch/index.js')
-                await startTwitchService(client)
+                if (managementOn) {
+                    const { startTwitchService } =
+                        await import('../../twitch/index.js')
+                    await startTwitchService(client)
+                }
 
                 const { startRssBridgeService } =
                     await import('../../services/RssBridgeService.js')
@@ -180,22 +241,11 @@ export async function startClient({
                 })
             }
 
-            // Restore music sessions in the background without blocking
-            // scheduler startup. The restore has its own error handling
-            // and does per-guild work sequentially; failure isolation is
-            // preserved, but the delay should not suppress schedulers.
-            restoreSessionsOnStartup(client).catch((error) => {
-                errorLog({
-                    message: 'Failed to restore music sessions on startup',
-                    error,
-                })
-            })
-
             // Run the digest scheduler startup independently so an upstream
             // failure (command registration, twitch service) cannot suppress
             // weekly digests for the entire process.
             try {
-                modDigestSchedulerService.start(client)
+                if (managementOn) modDigestSchedulerService.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start mod digest scheduler',
@@ -204,7 +254,7 @@ export async function startClient({
             }
 
             try {
-                birthdayScheduler.start(client)
+                if (managementOn) birthdayScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start birthday scheduler',
@@ -217,6 +267,15 @@ export async function startClient({
             } catch (error) {
                 errorLog({
                     message: 'Failed to start recap scheduler',
+                    error,
+                })
+            }
+
+            try {
+                dormantDmScheduler.start(client)
+            } catch (error) {
+                errorLog({
+                    message: 'Failed to start dormant DM scheduler',
                     error,
                 })
             }
@@ -244,7 +303,7 @@ export async function startClient({
             }
 
             try {
-                reminderScheduler.start(client)
+                if (managementOn) reminderScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start reminder scheduler',
@@ -253,7 +312,7 @@ export async function startClient({
             }
 
             try {
-                supportSessionScheduler.start(client)
+                if (managementOn) supportSessionScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start support session scheduler',
@@ -262,7 +321,7 @@ export async function startClient({
             }
 
             try {
-                giveawayScheduler.start(client)
+                if (managementOn) giveawayScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start giveaway scheduler',
@@ -289,7 +348,7 @@ export async function startClient({
             }
 
             try {
-                channelPurgeScheduler.start(client)
+                if (managementOn) channelPurgeScheduler.start(client)
             } catch (error) {
                 errorLog({
                     message: 'Failed to start channel purge scheduler',
@@ -305,17 +364,24 @@ export async function startClient({
                     error,
                 })
             }
+        }
 
-            try {
-                criativariaLiveNotificationService.start(client)
-            } catch (error) {
-                errorLog({
+        client.once('clientReady', async () => {
+            if (isStandby()) {
+                // Deploy handover: logged in and warm, but another bot is
+                // still the active one. Everything above (restore, command
+                // registration, schedulers) waits for the deploy to hand
+                // over, so the standby has no side effects until then.
+                infoLog({
                     message:
-                        'Failed to start Criativaria live notification service',
-                    error,
+                        'Handover: standby logged in, waiting to take over',
                 })
+                resolve()
+                await whenActive()
+                await runReady()
+                return
             }
-
+            await runReady()
             resolve()
         })
     })
