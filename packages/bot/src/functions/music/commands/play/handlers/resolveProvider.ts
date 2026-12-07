@@ -727,10 +727,14 @@ async function resolveFallbackArms(
         const youtube = await tryYoutubeArm(ctx, lastError)
         if (youtube) return youtube
     } else if (!ctx.spotifyBlocked) {
+        // The Deezer chain searched YouTube as its primary arm, so it skips
+        // the YouTube arm without YouTube being disabled.
         warnPrimaryFailed(
             ctx,
             lastError,
-            'Primary search failed, YouTube disabled, falling back to SoundCloud',
+            ctx.searchEngine === QueryType.YOUTUBE_SEARCH
+                ? 'Primary YouTube search failed, falling back to SoundCloud'
+                : 'Primary search failed, YouTube disabled, falling back to SoundCloud',
         )
     }
 
