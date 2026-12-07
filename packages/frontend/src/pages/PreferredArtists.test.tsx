@@ -510,6 +510,59 @@ describe('PreferredArtistsPage', () => {
         expect(within(liked).getByText('Muse')).toBeInTheDocument()
     })
 
+    test('ignores a second click while the first save runs', async () => {
+        mockGetSuggestions.mockResolvedValue({
+            data: { artists: [artist('Mitski')] },
+        })
+        let finish: (v: unknown) => void = () => {}
+        mockSavePreferencesBatch.mockImplementationOnce(
+            () =>
+                new Promise((r) => {
+                    finish = r
+                }),
+        )
+        renderPage()
+        const discover = await waitFor(() => region('Artists to discover'))
+        fireEvent.click(
+            await within(discover).findByRole('button', {
+                name: 'Like Mitski',
+            }),
+        )
+        fireEvent.click(
+            within(discover).getByRole('button', {
+                name: 'Remove like from Mitski',
+            }),
+        )
+        expect(mockSavePreferencesBatch).toHaveBeenCalledTimes(1)
+        expect(mockDeletePreference).not.toHaveBeenCalled()
+        await act(async () => {
+            finish({ data: { preferences: [pref('Mitski', 'prefer')] } })
+        })
+    })
+
+    test('an artist unblocked from the list comes back to the shelves', async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: { preferences: [pref('Slipknot', 'block')] },
+        })
+        mockGetSuggestions.mockResolvedValue({
+            data: { artists: [artist('Slipknot')] },
+        })
+        renderPage()
+        const blocked = await waitFor(() => region("Don't recommend (1)"))
+        await act(async () => {
+            fireEvent.click(
+                within(blocked).getByRole('button', {
+                    name: 'Recommend Slipknot again',
+                }),
+            )
+        })
+        await waitFor(() =>
+            expect(
+                within(region('Artists to discover')).getByText('Slipknot'),
+            ).toBeInTheDocument(),
+        )
+    })
+
     test('retries a 503 quietly before showing suggestions', async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true })
         try {

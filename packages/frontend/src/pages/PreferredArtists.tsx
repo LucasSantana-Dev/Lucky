@@ -108,7 +108,7 @@ export default function PreferredArtistsPage() {
     const [preferencesLoaded, setPreferencesLoaded] = useState(false)
     // Artists blocked before this visit stay out of the discovery shelves;
     // one blocked now stays visible (greyed) so the undo has a target.
-    const blockedAtLoad = useRef<Set<string>>(new Set())
+    const [hiddenBlocked, setHiddenBlocked] = useState<Set<string>>(new Set())
 
     const [suggestions, setSuggestions] = useState<SpotifyArtist[]>([])
     const [suggestionsLoading, setSuggestionsLoading] = useState(true)
@@ -125,6 +125,11 @@ export default function PreferredArtistsPage() {
     // one server's likes and plays never show (or get saved) on another.
     const guildRef = useRef(guildId)
     guildRef.current = guildId
+    // Bumped on each server switch: related-artist answers from before it
+    // are dropped.
+    const relatedGeneration = useRef(0)
+    // One save per artist at a time, so answers never land out of order.
+    const pendingKeys = useRef<Set<string>>(new Set())
 
     const loadPreferences = useCallback(async () => {
         if (!guildId) return
@@ -134,10 +139,12 @@ export default function PreferredArtistsPage() {
             if (isStale()) return
             const map = new Map<string, ArtistPreference>()
             for (const p of res.data.preferences) map.set(p.artistKey, p)
-            blockedAtLoad.current = new Set(
-                res.data.preferences
-                    .filter((p) => p.preference === 'block')
-                    .map((p) => p.artistKey),
+            setHiddenBlocked(
+                new Set(
+                    res.data.preferences
+                        .filter((p) => p.preference === 'block')
+                        .map((p) => p.artistKey),
+                ),
             )
             setPreferences(map)
         } catch {
@@ -206,6 +213,9 @@ export default function PreferredArtistsPage() {
         setOpened([])
         setRelated(new Map())
         requestedRelated.current = new Set()
+        relatedGeneration.current += 1
+        pendingKeys.current = new Set()
+        setHiddenBlocked(new Set())
         setPreferences(new Map())
         setPreferencesLoaded(false)
         setSuggestions([])
@@ -268,7 +278,7 @@ export default function PreferredArtistsPage() {
         const pick: SpotifyArtist[] = []
         const add = (artist: SpotifyArtist) => {
             const key = normalizeArtistKey(artist.name)
-            if (!key || seen.has(key) || blockedAtLoad.current.has(key)) return
+            if (!key || seen.has(key) || hiddenBlocked.has(key)) return
             seen.add(key)
             pick.push(artist)
         }
@@ -282,7 +292,7 @@ export default function PreferredArtistsPage() {
             add(candidate)
         }
         return pick
-    }, [opened, liked, played])
+    }, [opened, liked, played, hiddenBlocked])
 
     useEffect(() => {
         for (const anchor of anchors) {
@@ -292,24 +302,29 @@ export default function PreferredArtistsPage() {
             setRelated((prev) =>
                 new Map(prev).set(key, { status: 'loading', artists: [] }),
             )
+            const generation = relatedGeneration.current
             api.artists
                 .getRelated(anchor.id, anchor.name)
-                .then((res) =>
+                .then((res) => {
+                    if (generation !== relatedGeneration.current) return
                     setRelated((prev) =>
                         new Map(prev).set(key, {
                             status: 'ready',
                             artists: res.data.artists,
                         }),
-                    ),
-                )
-                .catch(() =>
+                    )
+                })
+                .catch(() => {
+                    if (generation !== relatedGeneration.current) return
+                    // Forget the attempt so opening the artist again retries.
+                    requestedRelated.current.delete(key)
                     setRelated((prev) =>
                         new Map(prev).set(key, {
                             status: 'error',
                             artists: [],
                         }),
-                    ),
-                )
+                    )
+                })
         }
     }, [anchors])
 
@@ -399,28 +414,58 @@ export default function PreferredArtistsPage() {
         [guildId],
     )
 
+    const preferencesRef = useRef(preferences)
+    preferencesRef.current = preferences
+
     const togglePreference = useCallback(
         (artist: SpotifyArtist, wanted: 'prefer' | 'block') => {
             const key = normalizeArtistKey(artist.name)
-            if (!key || !guildId) return
+            if (!key || !guildId || pendingKeys.current.has(key)) return
             const previous = preferences.get(key)
             const next: TastePreference =
                 previous?.preference === wanted ? null : wanted
             const name = capitalizeWords(artist.name)
 
+            const restorePrevious = () => {
+                if (previous) applyLocal(artist, previous.preference, previous)
+                else applyLocal(artist, null)
+            }
+            const unhide = () =>
+                setHiddenBlocked((prev) => {
+                    if (!prev.has(key)) return prev
+                    const set = new Set(prev)
+                    set.delete(key)
+                    return set
+                })
+
             applyLocal(artist, next)
+            if (next !== 'block') unhide()
             if (next === 'prefer') openSimilar(artist)
 
             const undo = () => {
-                if (previous) applyLocal(artist, previous.preference, previous)
-                else applyLocal(artist, null)
-                savePreference(
-                    artist,
-                    previous?.preference ?? null,
-                    undefined,
-                ).catch(() => toast.error(t('saveFailed')))
+                // Too late once the server changed, a save for this artist
+                // is running, or the artist was edited again since.
+                const current =
+                    preferencesRef.current.get(key)?.preference ?? null
+                if (
+                    guildRef.current !== guildId ||
+                    pendingKeys.current.has(key) ||
+                    current !== next
+                ) {
+                    return
+                }
+                pendingKeys.current.add(key)
+                restorePrevious()
+                savePreference(artist, previous?.preference ?? null, undefined)
+                    .catch(() => {
+                        if (guildRef.current !== guildId) return
+                        applyLocal(artist, next)
+                        toast.error(t('saveFailed'))
+                    })
+                    .finally(() => pendingKeys.current.delete(key))
             }
 
+            pendingKeys.current.add(key)
             savePreference(artist, next, previous)
                 .then(() => {
                     const message =
@@ -436,11 +481,11 @@ export default function PreferredArtistsPage() {
                     })
                 })
                 .catch(() => {
-                    if (previous)
-                        applyLocal(artist, previous.preference, previous)
-                    else applyLocal(artist, null)
+                    if (guildRef.current !== guildId) return
+                    restorePrevious()
                     toast.error(t('saveFailed'))
                 })
+                .finally(() => pendingKeys.current.delete(key))
         },
         [guildId, preferences, applyLocal, openSimilar, savePreference, t],
     )
@@ -465,7 +510,7 @@ export default function PreferredArtistsPage() {
     const withoutBlocked = (artists: SpotifyArtist[], exclude?: string) =>
         artists.filter((a) => {
             const key = normalizeArtistKey(a.name)
-            return key && key !== exclude && !blockedAtLoad.current.has(key)
+            return key && key !== exclude && !hiddenBlocked.has(key)
         })
 
     if (!selectedGuild) {
@@ -663,7 +708,7 @@ export default function PreferredArtistsPage() {
                             {played
                                 .filter(
                                     (p) =>
-                                        !blockedAtLoad.current.has(
+                                        !hiddenBlocked.has(
                                             normalizeArtistKey(p.name),
                                         ),
                                 )
