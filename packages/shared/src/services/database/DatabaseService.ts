@@ -37,7 +37,6 @@ export const GUILD_PURGE_TARGETS = [
     { table: 'giveaways', model: 'giveaway' },
     { table: 'track_history', model: 'trackHistory' },
     { table: 'recap_weeks', model: 'recapWeek' },
-    { table: 'dj_week_awards', model: 'djWeekAward' },
     { table: 'recommendations', model: 'recommendation' },
     { table: 'user_track_feedbacks', model: 'userTrackFeedback' },
     { table: 'user_artist_preferences', model: 'userArtistPreference' },
@@ -102,6 +101,10 @@ export const GUILD_PURGE_KEPT_TABLES = [
     {
         table: 'removal_surveys',
         reason: 'written because the guild left; the answer is the point',
+    },
+    {
+        table: 'dj_week_awards',
+        reason: "counts toward a person's DJ badge across guilds",
     },
     {
         table: 'user_achievements',
