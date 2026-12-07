@@ -21,32 +21,9 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relations
-  preferences   UserPreferences?
   trackFeedback UserTrackFeedback[]
 
   @@map("users")
-}
-
-model UserPreferences {
-  id     String @id @default(cuid())
-  userId String @unique
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  // Music preferences
-  preferredVolume Int     @default(50)
-  autoPlayEnabled Boolean @default(true)
-  repeatMode      Int     @default(0) // 0: off, 1: queue, 2: track
-  shuffleEnabled  Boolean @default(false)
-
-  // UI preferences
-  embedColor     String? @default("0x5865F2")
-  showLyrics     Boolean @default(true)
-  showThumbnails Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@map("user_preferences")
 }
 
 // Guild Management
@@ -63,7 +40,6 @@ model Guild {
 
   // Relations
   settings                     GuildSettings?
-  sessions                     GuildSession[]
   trackHistory                 TrackHistory[]
   recapWeeks                   RecapWeek[]
   twitchNotifications          TwitchNotification[]
@@ -87,9 +63,7 @@ model Guild {
   modDigestConfig              ModDigestConfig?
   embedTemplates               EmbedTemplate[]
   autoMessages                 AutoMessage[]
-  customCommands               CustomCommand[]
   serverLogs                   ServerLog[]
-  starboardEntries             StarboardEntry[]
   levelConfig                  LevelConfig?
   memberXPs                    MemberXP[]
   levelRewards                 LevelReward[]
@@ -98,7 +72,6 @@ model Guild {
   subscription                 GuildSubscription?
   reactionRoleMessages         ReactionRoleMessage[]
   roleGroups                   RoleGroup[]
-  forumThreads                 GuildForumThread[]
   batchJobs                    BatchJob[]
 afkStatuses                  AfkStatus[]
   reminders                   Reminder[]
@@ -478,31 +451,6 @@ model GuildAutomationDrift {
 // Note: user_sessions table exists in DB but is unmanaged by Prisma.
 // UserSession model removed to prevent FK constraint generation issues.
 
-model GuildSession {
-  id      String @id @default(cuid())
-  guildId String
-  guild   Guild  @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
-
-  // Queue session data
-  currentTrack   Json? // Current playing track
-  queuePosition  Int     @default(0)
-  isPlaying      Boolean @default(false)
-  isPaused       Boolean @default(false)
-  volume         Int     @default(50)
-  repeatMode     Int     @default(0)
-  shuffleEnabled Boolean @default(false)
-
-  // Queue data
-  queue        Json? // Full queue as JSON
-  queueHistory Json? // Recently played tracks
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([guildId])
-  @@map("guild_sessions")
-}
-
 // Named saved queues (user-saved music sessions, restorable by name)
 model NamedQueue {
   id      String @id @default(cuid())
@@ -841,7 +789,7 @@ model RoleGroup {
   guildId      String
   guild        Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
   name         String
-  color        String? // hex "0x5865F2" (matches UserPreferences.embedColor); converted to int for Discord
+  color        String? // hex "0x5865F2"; converted to int for Discord
   hoist        Boolean  @default(false)
   mentionable  Boolean  @default(false)
   buttonStyle  String? // "Primary" | "Secondary" | "Success" | "Danger"
@@ -1032,37 +980,6 @@ model AutoMessage {
   @@map("auto_messages")
 }
 
-model CustomCommand {
-  id              String    @id @default(cuid())
-  guildId         String
-  guild           Guild     @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
-  name            String
-  description     String?
-  response        String?
-  embedId         String?
-  embedData       Json?
-  enabled         Boolean   @default(true)
-  useCount        Int       @default(0)
-  lastUsed        DateTime?
-  allowedRoles    String[]  @default([])
-  allowedChannels String[]  @default([])
-  // Smart-command dispatch seam (ADR 2026-07-03). "basic" = static reply
-  // (default). Other kinds (e.g. "job_post") scan the text after the command
-  // name against the guild's reaction-role labels and ping the matches; `config`
-  // holds per-kind settings (validated by a per-kind zod schema), e.g.
-  // { targetChannelId, notifyRoleLabel }. String (not enum) so new kinds need
-  // no migration.
-  commandKind     String    @default("basic")
-  config          Json?
-  createdBy       String
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  @@unique([guildId, name])
-  @@index([guildId])
-  @@map("custom_commands")
-}
-
 model ServerLog {
   id          String   @id @default(cuid())
   guildId     String
@@ -1113,58 +1030,6 @@ model LogSettings {
   updatedAt         DateTime @updatedAt
 
   @@map("log_settings")
-}
-
-model StarboardConfig {
-  id        String   @id @default(cuid())
-  guildId   String   @unique
-  channelId String
-  emoji     String   @default("⭐")
-  threshold Int      @default(3)
-  selfStar  Boolean  @default(false)
-  // Engagement seeding: the bot pre-adds the starboard emoji to messages so
-  // members discover the feature. seedChannelIds empty = all channels (the
-  // starboard channel itself is always excluded). All per-guild config —
-  // nothing guild-specific in code.
-  seedReaction       Boolean  @default(false)
-  seedChannelIds     String[] @default([])
-  // DM a member the first time they star a message, explaining the feature.
-  firstStarDm        Boolean  @default(false)
-  firstStarDmMessage String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@map("starboard_configs")
-}
-
-model StarboardEntry {
-  id             String   @id @default(cuid())
-  guildId        String
-  guild          Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
-  messageId      String
-  channelId      String
-  authorId       String
-  starboardMsgId String?
-  starCount      Int      @default(0)
-  content        String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@unique([guildId, messageId])
-  @@index([guildId])
-  @@map("starboard_entries")
-}
-
-/// Tracks which members already received the one-time first-star DM.
-model StarboardDmSent {
-  id        String   @id @default(cuid())
-  guildId   String
-  userId    String
-  createdAt DateTime @default(now())
-
-  @@unique([guildId, userId])
-  @@index([guildId])
-  @@map("starboard_dm_sents")
 }
 
 model ChannelCleanupConfig {
@@ -1231,18 +1096,6 @@ model LevelReward {
   @@map("level_rewards")
 }
 
-model LiveBoard {
-  id        String   @id @default(cuid())
-  key       String   @unique
-  channelId String
-  messageId String
-  metadata  Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@map("live_boards")
-}
-
 model AutoRole {
   id           String   @id @default(cuid())
   guildId      String
@@ -1293,19 +1146,6 @@ model GuildSubscription {
   @@index([guildId])
   @@index([status])
   @@map("guild_subscriptions")
-}
-
-// Stripe webhook dedupe — events are idempotent by Stripe event.id.
-// Prevents double-processing on Stripe's automatic retries.
-model StripeWebhookEvent {
-  id        String   @id @default(cuid())
-  eventId   String   @unique
-  type      String
-  payload   Json
-  createdAt DateTime @default(now())
-
-  @@index([type, createdAt])
-  @@map("stripe_webhook_events")
 }
 
 // Support Report — user-submitted error reports with optional screenshot.
@@ -1423,26 +1263,6 @@ model Session {
 
   @@index([expiresAt], map: "idx_sessions_expires_at")
   @@map("sessions")
-}
-
-// Forum thread ↔ web-slug mapping. Populated by the bot listener when a
-// forum thread tagged `<!-- official:v1:<slug> -->` is created or updated.
-// Used by the web app to render per-guild "Ver discussão no Discord" CTAs.
-model GuildForumThread {
-  id        String   @id @default(cuid())
-  guildId   String
-  guild     Guild    @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
-  threadId  String
-  slug      String
-  title     String
-  archived  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([guildId, slug])
-  @@unique([guildId, threadId])
-  @@index([guildId])
-  @@map("guild_forum_threads")
 }
 
 // Batch / bulk-operation jobs (e.g. bulk-move-messages). Executed by an
