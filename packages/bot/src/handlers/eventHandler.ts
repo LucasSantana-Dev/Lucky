@@ -96,7 +96,6 @@ import {
     recordActivationEvent,
 } from '@lucky/shared/services'
 import { syncAllGuildFollowerRoles } from '../twitch/followerRoleSync'
-import { aiDevToolkitService } from '../services/AiDevToolkitService'
 import { namedSessionService } from '../services/musicManagement/namedSessions'
 import { findLikedTracks } from '../services/likedTracks'
 import { suggestTasteArtists } from '../services/musicTaste/tasteProfile'
@@ -115,7 +114,6 @@ import {
     guildJoinsTotal,
     guildLeavesTotal,
 } from '../utils/monitoring/prometheus'
-import { handleForumThreadCreate } from './forumThreadHandler'
 import { startBatchJobWorker } from '../workers/batchJobWorker'
 import { handleFeedbackReportButton } from './feedbackButtonHandler'
 import {
@@ -198,14 +196,6 @@ function runReadyTasks(client: Client): void {
     // Product update for this release in the support server's
     // announcements channel, published to every server that follows it.
     void postReleaseUpdate(client)
-    if (process.env.AI_DEV_TOOLKIT_BOARD_ENABLED === 'true') {
-        aiDevToolkitService.start(client).catch((error) => {
-            errorLog({
-                message: 'AiDevToolkitService: failed to start',
-                error,
-            })
-        })
-    }
     // Server management tools (being retired): batch jobs and the Twitch
     // follower role sync only run while MANAGEMENT_SUITE is on. The flag is
     // read at ready too (clientHandler/service.ts), so wait for it.
@@ -1062,6 +1052,5 @@ export default function handleEvents(client: Client) {
     setupServerPlaylistOffer(client)
     handleGuildDelete(client)
     handleChannelDelete(client)
-    handleForumThreadCreate(client)
     handleGuildScheduledEventCreate(client)
 }

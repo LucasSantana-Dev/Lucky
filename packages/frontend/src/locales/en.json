@@ -1451,7 +1451,6 @@
         "commandInProgress": "Working on that command…",
         "dismissError": "Dismiss",
         "playerNotConnected": "Player is not connected",
-        "viewDiscussion": "View discussion on Discord",
         "tasteTip": {
             "title": "Teach autoplay what you like",
             "intro": "This server has passed 50 songs with Lucky. Autoplay learns from you:",
@@ -2127,7 +2126,7 @@
                 },
                 "RSS_BRIDGE": {
                     "name": "RSS feeds",
-                    "description": "Posts new items from RSS feeds in Discord (Criativaria guides)."
+                    "description": "Posts new items from RSS feeds in Discord."
                 },
                 "MODERATION": {
                     "name": "Moderation",

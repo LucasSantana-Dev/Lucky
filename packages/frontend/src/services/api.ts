@@ -32,7 +32,6 @@ import { inferApiBase } from './apiBase'
 import { createRolesManageApi } from './rolesManageApi'
 import { createRoleGroupsApi } from './roleGroupsApi'
 import { createBatchJobsApi } from './batchJobsApi'
-import { createForumApi } from './forumApi'
 import { createRecommendationsApi } from './recommendationsApi'
 import { createPortraitApi } from './portraitApi'
 import { createAchievementsApi } from './achievementsApi'
@@ -566,7 +565,6 @@ export const api = {
     support: createSupportApi(apiClient, NORMALIZED_API_BASE),
     rolesManage: createRolesManageApi(apiClient),
     batchJobs: createBatchJobsApi(apiClient),
-    forum: createForumApi(apiClient),
     recommendations: createRecommendationsApi(apiClient),
     portrait: createPortraitApi(apiClient),
     achievements: createAchievementsApi(apiClient),
