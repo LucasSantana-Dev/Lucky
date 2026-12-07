@@ -21,7 +21,7 @@ This document summarizes the project’s NPM dependencies: what is used where, w
 ### Root (`package.json`)
 
 - **dependencies**: `@prisma/client` only – used by shared (workspace). `cors` lives in `packages/backend` only so root stays minimal.
-- **devDependencies**: ESLint, Prettier, TypeScript tooling, Jest, `unfetch` (Jest/polyfill if needed). Keep one source of truth for lint/format/TS versions at root when possible.
+- **devDependencies**: ESLint, Prettier, TypeScript tooling, Jest. Keep one source of truth for lint/format/TS versions at root when possible.
 - **Voice runtime**: `opusscript` – pure-JS Opus codec path to avoid native optional dependency issues.
 
 ### `packages/shared`
@@ -29,7 +29,6 @@ This document summarizes the project’s NPM dependencies: what is used where, w
 - **Core**: `@prisma/client`, `ioredis`, `zod`, `dotenv`, `uuid`, `chalk` – all current and maintained.
 - **Observability**: `@sentry/node` – keep on recent patch (e.g. 10.37).
 - **Feature flags**: `@vercel/flags-core` – global flag evaluation via `FLAGS`; per-guild overrides remain in PostgreSQL.
-- **Optional**: `@infisical/sdk` – optional; no hard dependency.
 
 ### `packages/bot`
 
@@ -65,13 +64,12 @@ This document summarizes the project’s NPM dependencies: what is used where, w
 - **No duplicate type packages in dependencies**: Put `@types/*` only in devDependencies where they are used.
 - **Single source for shared deps**: Prefer one version of `@prisma/client`, `zod`, `typescript` in the monorepo (root or shared) and align workspaces.
 - **No redundant runtimes**: Bot uses tsup; no `module-alias` or extra path hacks.
-- **Optional deps**: Keep `@infisical/sdk` optional so install and CI work without extra provider setup when possible.
 
 ## Upgrade order (suggested)
 
 1. **Low risk**: Patch/minor updates – Prisma 7.2 → 7.3, Sentry 10.34 → 10.37, ioredis, ws, etc. Run tests and typecheck.
 2. **Backend types**: `@types/cors`, `@types/express`, `@types/express-session` are in backend devDependencies. Root has no `cors` or `@types/cors` (backend-only).
-3. **Bot cleanup**: `module-alias` removed from bot. Keep `unfetch`/`isomorphic-unfetch` in tsup `external` so a transitive dependency resolves at build time.
+3. **Bot cleanup**: `module-alias` removed from bot.
 4. **Major upgrades**: Tailwind 4, React 19, and Vite 7 are done. Future upgrades: Zod 4 when @hookform/resolvers supports it.
 
 ## Scripts and tooling

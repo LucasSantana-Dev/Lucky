@@ -26,7 +26,6 @@ import {
     sanitizeStack,
 } from '@lucky/shared/utils'
 import { initializeBot, shutdown as shutdownBot } from './bot/start'
-import { dependencyCheckService } from './services/DependencyCheckService'
 import { installExitDiagnostics } from './utils/monitoring/exitDiagnostics'
 
 // Installed when this module's body starts, so every exit from here on
@@ -120,10 +119,6 @@ async function main(): Promise<void> {
             runtime: 'discord-bot',
         },
     })
-
-    if (process.env.DEPENDENCY_CHECK_ENABLED === 'true') {
-        dependencyCheckService.start()
-    }
 
     debugLog({
         message: `Starting bot in environment: ${process.env.NODE_ENV ?? 'default'}`,

@@ -1,10 +1,11 @@
 # Architecture Decision Records
 
-150 ADRs, indexed by status, newest first within each group. Generated from each file's own Status field (or, for the 3 files with none, from its content) - see #1964.
+151 ADRs, indexed by status, newest first within each group. Generated from each file's own Status field (or, for the 3 files with none, from its content) - see #1964.
 
 
-## Accepted (141)
+## Accepted (142)
 
+- [2026-12-07 - Container logs stay on the homelab Loki; Lucky's own Loki and Alloy are removed](2026-12-07-logs-stay-on-homelab-loki.md) - _Accepted (amends section 1 of `2026-09-26-lucky-owned-observability-stack.md`, logs only)_
 - [2026-11-24 - Autoplay: seed-grounded picks rank first, the listener's Last.fm library only fills](2026-11-24-autoplay-seed-first.md)
 - [2026-11-13 - Stale remote branches: archive the unrecoverable ones as tags, then delete](2026-11-13-stale-branch-archive-then-delete.md)
 - [2026-11-13 - Music-first test: the acquisition phase never ran, so it restarts and every read moves 4 weeks](2026-11-13-music-first-acquisition-restart.md) - _Accepted (amends the dates of `2026-09-27-music-first-positioning.md` and decisions 5 and 7 of `2026-10-18-music-first-business-review-amendments.md`)_

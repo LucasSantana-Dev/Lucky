@@ -4,7 +4,7 @@ import {
     type RecapPayload,
 } from '@lucky/shared/services'
 import { errorLog, getPrismaClient, type Prisma } from '@lucky/shared/utils'
-import { recapIdentity } from './recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 import { recapWindow } from './recapWindow'
 
 const DAY_MS = 24 * 60 * 60 * 1000

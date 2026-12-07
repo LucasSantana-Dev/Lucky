@@ -530,12 +530,10 @@ export function adminFlagCatalog() {
     ) => ({ name, description: name, category, appliesOn, defaultEnabled })
     return {
         features: [
-            flag('AUTOPLAY', 'music', true),
             flag('LYRICS', 'music', false),
             flag('ARTIST_COMMAND', 'music', true),
             flag('ALBUM_COMMAND', 'music', true),
             flag('COLLABORATIVE_PLAYLIST', 'music', true),
-            flag('SONG_DNA', 'music', false),
             flag('LASTFM_INTEGRATION', 'integrations', true),
             flag('SPOTIFY_INTEGRATION', 'integrations', false, 'restart'),
             flag('TWITCH_NOTIFICATIONS', 'integrations', true, 'restart'),

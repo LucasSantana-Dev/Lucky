@@ -20,7 +20,7 @@ import {
     type RecapPayload,
 } from '@lucky/shared/services'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
-import { recapIdentity } from '../../services/recap/recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 import {
     comebackWindow,
     latestRecapBoundary,

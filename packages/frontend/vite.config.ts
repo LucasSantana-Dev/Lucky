@@ -37,8 +37,6 @@ const manualChunkGroups: Array<{ name: string; packages: string[] }> = [
       '@radix-ui/react-dialog',
       '@radix-ui/react-select',
       '@radix-ui/react-dropdown-menu',
-      '@radix-ui/react-tabs',
-      '@radix-ui/react-toast',
       '@radix-ui/react-switch',
       '@radix-ui/react-checkbox',
       '@radix-ui/react-scroll-area',
@@ -70,11 +68,15 @@ export default defineConfig({
   plugins: [
     react(),
     ...sentryPlugins,
-    visualizer({
-      open: false,
-      filename: 'dist/bundle-analysis.html',
-      title: 'Lucky Frontend Bundle Analysis',
-    }),
+    ...(process.env.ANALYZE
+      ? [
+          visualizer({
+            open: false,
+            filename: 'dist/bundle-analysis.html',
+            title: 'Lucky Frontend Bundle Analysis',
+          }),
+        ]
+      : []),
   ],
   resolve: {
     alias: {

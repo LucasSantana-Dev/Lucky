@@ -16,7 +16,6 @@ export type FeatureCategory =
     'music' | 'integrations' | 'moderation' | 'community'
 
 export type FeatureToggleName =
-    | 'AUTOPLAY'
     | 'LYRICS'
     | 'REACTION_ROLES'
     | 'ROLE_MANAGEMENT'
@@ -33,7 +32,6 @@ export type FeatureToggleName =
     | 'EMBED_BUILDER'
     | 'COLLABORATIVE_PLAYLIST'
     | 'RSS_BRIDGE'
-    | 'SONG_DNA'
     | 'MANAGEMENT_SUITE'
 
 export type FeatureToggleState = Record<FeatureToggleName, boolean>

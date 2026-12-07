@@ -711,12 +711,6 @@
             "genre": "🏷️ Do gênero {{genre}} escolhido no servidor",
             "autoplay": "🔄 Escolhida pelo autoplay"
         },
-        "songDna": {
-            "samples": "Sampleia {{song}}",
-            "interpolates": "Interpola {{song}}",
-            "cover_of": "Cover de {{song}}",
-            "remix_of": "Remix de {{song}}"
-        },
         "serverPlaylist": {
             "title": "🎶 Playlist do servidor",
             "body": "As mais pedidas e mais curtidas (👍) aqui nos últimos 30 dias, na ordem da lista. Comece a call com ela:",

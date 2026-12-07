@@ -26,10 +26,3 @@ export function registerExecutor(executor: BatchJobExecutor): void {
 export function getExecutor(jobType: BatchJobType): BatchJobExecutor | null {
     return executorMap.get(jobType) ?? null
 }
-
-/**
- * Checks if an executor is registered for a job type.
- */
-export function hasExecutor(jobType: BatchJobType): boolean {
-    return executorMap.has(jobType)
-}

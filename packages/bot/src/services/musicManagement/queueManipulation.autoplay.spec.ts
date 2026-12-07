@@ -92,13 +92,6 @@ jest.mock('../../spotify/spotifyApi', () => ({
     getArtistGenres: jest.fn().mockResolvedValue([]),
 }))
 
-const getUserSpotifySeedsMock = jest.fn()
-
-jest.mock('../../spotify/spotifyUserSeeds', () => ({
-    getUserSpotifySeeds: (...args: unknown[]) =>
-        getUserSpotifySeedsMock(...args),
-}))
-
 const dislikedTrackWeightsMock = jest.fn()
 const likedTrackWeightsMock = jest.fn()
 const getPreferredArtistKeysMock = jest.fn()
@@ -356,7 +349,6 @@ describe('queueManipulation — multi-user VC blend', () => {
         getGuildImplicitDislikeKeysMock.mockReturnValue(new Set())
         getSimilarTracksMock.mockResolvedValue([])
         getArtistTopTagsMock.mockResolvedValue([])
-        getUserSpotifySeedsMock.mockResolvedValue(null)
 
         // resetMocks: true clears direct jest.fn() implementations between tests;
         // re-establish safe defaults so unrelated tests don't throw on .catch()/.length

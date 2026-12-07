@@ -37,7 +37,7 @@ jest.mock('../musicRecommendation/sessionSnapshots', () => ({
 jest.mock('../onboarding/playOnVoiceJoin', () => ({
     hasPendingPlayInGuild: (...a: unknown[]) => hasPendingPlayMock(...a),
 }))
-jest.mock('../recap/recapCovers', () => ({
+jest.mock('@lucky/shared/services/render/recapCovers', () => ({
     sanitizeCardText: (text: string) =>
         text.replace(/[\u200B-\u200F\u202A-\u202E]/g, ''),
 }))

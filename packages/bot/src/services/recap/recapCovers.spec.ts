@@ -4,7 +4,7 @@ import {
     fetchCovers,
     resolveCoverUrl,
     sanitizeCardText,
-} from './recapCovers'
+} from '@lucky/shared/services/render/recapCovers'
 
 type AnyFn = (...args: any[]) => any
 

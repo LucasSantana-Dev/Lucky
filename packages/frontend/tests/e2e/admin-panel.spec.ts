@@ -394,7 +394,7 @@ test.describe('Admin panel', () => {
             'Comunidade',
         ])
         await expect(page.getByTestId('flags-summary')).toHaveText(
-            '15 de 18 ligadas · 1 mudada no painel',
+            '14 de 16 ligadas · 1 mudada no painel',
         )
         await expect(page.getByTestId('flag-LYRICS')).toContainText(
             'Mudada no painel (padrão: Desligado)',

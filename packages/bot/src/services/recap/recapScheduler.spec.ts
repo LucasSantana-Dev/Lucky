@@ -116,7 +116,7 @@ import {
     resolveRecapChannel,
 } from './recapScheduler'
 import { recapWindow } from './recapWindow'
-import { recapIdentity } from './recapIdentity'
+import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 
 type Json = Record<string, any>
 /** Every component of a Components V2 message, nested ones included. */
