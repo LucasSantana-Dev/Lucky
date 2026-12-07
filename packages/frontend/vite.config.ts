@@ -68,11 +68,15 @@ export default defineConfig({
   plugins: [
     react(),
     ...sentryPlugins,
-    visualizer({
-      open: false,
-      filename: 'dist/bundle-analysis.html',
-      title: 'Lucky Frontend Bundle Analysis',
-    }),
+    ...(process.env.ANALYZE
+      ? [
+          visualizer({
+            open: false,
+            filename: 'dist/bundle-analysis.html',
+            title: 'Lucky Frontend Bundle Analysis',
+          }),
+        ]
+      : []),
   ],
   resolve: {
     alias: {
