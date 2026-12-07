@@ -16,6 +16,7 @@ import {
     claimActiveLease,
     isStandby,
     onActivation,
+    onActivationRequested,
     releaseActiveLease,
     requestActivation,
     resetActiveLeaseForTests,
@@ -379,6 +380,29 @@ describe('activeLease', () => {
         other.store.delete(ACTIVE_LEASE_KEY)
         await jest.advanceTimersByTimeAsync(300)
         expect(later).toHaveBeenCalledTimes(1)
+    })
+
+    it('runs activation request hooks when the deploy asks, before the lease is free', async () => {
+        const redis = fakeRedis()
+        redis.store.set(ACTIVE_LEASE_KEY, 'other-container:1:abcd')
+        resetActiveLeaseForTests(redis)
+        await claimActiveLease()
+        const requested = jest.fn()
+        const taken = jest.fn()
+        onActivationRequested(() => {
+            throw new Error('hook')
+        })
+        onActivationRequested(requested)
+        onActivation(taken)
+
+        requestActivation()
+        expect(requested).toHaveBeenCalledTimes(1)
+        expect(taken).not.toHaveBeenCalled()
+
+        redis.store.delete(ACTIVE_LEASE_KEY)
+        await jest.advanceTimersByTimeAsync(300)
+        expect(taken).toHaveBeenCalledTimes(1)
+        expect(requested).toHaveBeenCalledTimes(1)
     })
 
     it('takes over once the wait is over when Redis keeps failing', async () => {

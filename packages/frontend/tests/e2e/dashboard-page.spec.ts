@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
-import { setupMockApiResponses } from './helpers/api-helpers'
+import {
+    mockManagementSuiteOn,
+    setupMockApiResponses,
+} from './helpers/api-helpers'
 import { navigateToDashboard, waitForDashboard } from './helpers/page-helpers'
 import { getServerSelector } from './helpers/ui-helpers'
 import { MOCK_API_RESPONSES, MOCK_GUILDS } from './fixtures/test-data'
@@ -19,6 +22,7 @@ async function mockGuilds(page: Page, guilds: unknown[]): Promise<void> {
 test.describe('Dashboard Page', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockApiResponses(page)
+        await mockManagementSuiteOn(page)
     })
 
     test('auto-selects first server with bot when available', async ({

@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
-import { setupMockApiResponses } from './helpers/api-helpers'
+import {
+    mockManagementSuiteOn,
+    setupMockApiResponses,
+} from './helpers/api-helpers'
 
 const GUILD_STORAGE = JSON.stringify({
     id: '111111111111111111',
@@ -58,6 +61,7 @@ function mockModerationCases(
 test.describe('Moderation Page', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockApiResponses(page)
+        await mockManagementSuiteOn(page)
     })
 
     test('shows no server selected when no guild', async ({ page }) => {
