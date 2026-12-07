@@ -106,7 +106,9 @@ async function main(): Promise<void> {
     // A signal during the await above already started the shutdown.
     if (isShuttingDown) return
 
-    setupErrorHandlers()
+    // SIGTERM/SIGINT belong to gracefulShutdown above: the shared handler
+    // would race it to process.exit before the active lease is released.
+    setupErrorHandlers({ handleSignals: false })
     initializeSentry({
         appName: 'lucky',
         serviceName: 'bot',
