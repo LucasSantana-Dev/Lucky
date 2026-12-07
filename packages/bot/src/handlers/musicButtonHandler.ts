@@ -53,7 +53,7 @@ import {
     isExpiredInteractionError,
     recordExpiredInteraction,
 } from '../utils/general/expiredInteraction'
-import { disarmEndLeaveNotice } from '../services/musicManagement/leaveNotice'
+import { prepareIntentionalStop } from '../services/musicManagement/intentionalStop'
 
 type NonNullQueue = GuildQueue
 
@@ -441,8 +441,9 @@ async function handleStop(
 ): Promise<void> {
     // Before queue.delete(): the track is gone afterwards.
     const stoppedAutoplay = captureAutoplayTrack(queue.currentTrack)
-    // A stop on purpose: never read this teardown as the queue-end leave.
-    disarmEndLeaveNotice(queue.guild.id)
+    // Same teardown as /stop: without it the watchdog finds the session's
+    // snapshot and plays again 30 to 90 s later.
+    await prepareIntentionalStop(queue.guild.id)
     endSession(queue, queue.guild.id, 'stop')
     setReplenishSuppressed(queue.guild.id, 30_000)
     const t = await translatorForInteraction(interaction)

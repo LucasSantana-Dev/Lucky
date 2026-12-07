@@ -41,8 +41,12 @@ The per-Guild runtime playback state — voice connection, current Track, Queue,
 _Avoid_: Voice client, audio player. Don't reach into `discord-player` APIs directly — use the resolver.
 
 **Session** / **GuildSession**:
-A persisted snapshot of a Player's state (current track, queue position, volume, repeat mode, full queue JSON) for one Guild. Used to save/restore playback across bot restarts or `/session` commands.
+A persisted snapshot of a Player's state (current track, queue position, volume, repeat mode, full queue JSON) for one Guild. Used to save/restore playback across bot restarts or `/session` commands. The watchdog's orphan scan (`recoverOrphanSession`, every 60 s) also reads it: a Guild with a recent snapshot, no live queue and someone in the call gets the bot back and playing. So a snapshot that outlives the session it describes is read as a crash, not a stop.
 _Avoid_: Saved queue, playlist.
+
+**Intentional Stop**:
+A teardown the user asked for (`/stop`, the Stop button on the panel, the web player's Stop). Before the queue is deleted it must flag the stop on the watchdog and delete the Session snapshot, or the queueDelete handler saves a new snapshot and the orphan scan plays again 30 to 90 s later. All three paths go through `prepareIntentionalStop(guildId)` in `packages/bot/src/services/musicManagement/intentionalStop.ts`; a new stop path must too. `/leave`, the idle timeout and a kick from the call flag the stop on their own.
+_Avoid_: Pause (keeps the queue), leave (also leaves the call).
 
 ### Music (autoplay + recommendations)
 
