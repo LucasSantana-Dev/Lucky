@@ -2454,6 +2454,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- feat(taste): musical taste in wrapping grids with one For you feed filtered by artist, missing artist photos filled in
 - feat(taste): musical taste page with Deezer similar artists and search, one name per page, endless similar shelves, artist menu (play now, queue), one-tap remove in Edit mode
 - feat(frontend): the Musical taste page is laid out as shelves: artists you like, a "Similar to" shelf for each of them and for the server's most played, the server's most played with play counts, artists to discover and a "Don't recommend" list; like and don't-recommend save at once with undo, and clicking an artist opens its similar shelf (#3655)
 - feat(frontend): the song suggestions in Search & Play and the header search have a play button (and Shift+Enter) that plays the song right away, skipping the current one like `/play now:true`; picking a row or Enter still queues it
