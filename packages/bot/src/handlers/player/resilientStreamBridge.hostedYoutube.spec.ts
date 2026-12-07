@@ -10,11 +10,16 @@ const mockSpawn = jest.fn()
 const mockStreamViaSoundCloud = jest.fn()
 const mockIsAvailable = jest.fn()
 
-// The youtubei-first search runs for real too; its package is mocked so a
-// load (the first thing it does once past the guard) can be asserted against.
+// The youtubei stage runs for real too; its packages are mocked so a load
+// (the first thing it does once past the guard) can be asserted against.
 const mockGetInnertube = jest.fn()
+const mockCreateAdaptiveStream = jest.fn()
 jest.mock('discord-player-youtubei', () => ({
     getInnertube: (...args: unknown[]) => mockGetInnertube(...args),
+}))
+jest.mock('simple-ytdl-core', () => ({
+    createAdaptiveStreamMultiStep: (...args: unknown[]) =>
+        mockCreateAdaptiveStream(...args),
 }))
 jest.mock('node:child_process', () => ({
     spawn: (...args: unknown[]) => mockSpawn(...args),
@@ -124,6 +129,7 @@ describe('createResilientStream: HOSTED_YOUTUBE_ENABLED = false (#2475 follow-up
         expect(result).toBe('soundcloud-stream')
         expect(mockSpawn).not.toHaveBeenCalled()
         expect(mockGetInnertube).not.toHaveBeenCalled()
+        expect(mockCreateAdaptiveStream).not.toHaveBeenCalled()
     })
 
     it('never spawns yt-dlp for a Spotify-sourced track, falls straight to SoundCloud', async () => {
@@ -135,6 +141,7 @@ describe('createResilientStream: HOSTED_YOUTUBE_ENABLED = false (#2475 follow-up
         expect(result).toBe('soundcloud-stream')
         expect(mockSpawn).not.toHaveBeenCalled()
         expect(mockGetInnertube).not.toHaveBeenCalled()
+        expect(mockCreateAdaptiveStream).not.toHaveBeenCalled()
     })
 })
 
@@ -142,7 +149,7 @@ describe('createResilientStream: HOSTED_YOUTUBE_ENABLED = false (#2475 follow-up
 // requires YouTube to be switchable off on the hosted bot within 24h, so with
 // HOSTED_YOUTUBE_ENABLED off no bridge stage may reach YouTube: no yt-dlp
 // spawn (the only way the bgutil po_token sidecar and the cookies file are
-// ever used), no yt-dlp search, no youtubei search. The controls at the end prove the
+// ever used), no yt-dlp search, no youtubei. The controls at the end prove the
 // spies here do catch those paths, so the "not called" checks are not vacuous.
 type FakeProc = EventEmitter & {
     stdout: PassThrough
@@ -196,6 +203,7 @@ describe('createResilientStream: kill-switch guardrail', () => {
         expect(mockSpawn).not.toHaveBeenCalled()
         expect(fetchSpy).not.toHaveBeenCalled()
         expect(mockGetInnertube).not.toHaveBeenCalled()
+        expect(mockCreateAdaptiveStream).not.toHaveBeenCalled()
     }
 
     it.each(['false', '0', ' FALSE '])(
@@ -286,7 +294,7 @@ describe('createResilientStream: kill-switch guardrail', () => {
         expect(args).not.toContain('--cookies')
     })
 
-    it('control: with YouTube on, the same Spotify play does reach yt-dlp and the youtubei search', async () => {
+    it('control: with YouTube on, the same Spotify play does reach yt-dlp and youtubei', async () => {
         process.env.HOSTED_YOUTUBE_ENABLED = 'true'
         mockSpawn.mockImplementation(() => {
             const proc = makeFakeProc()
@@ -294,7 +302,8 @@ describe('createResilientStream: kill-switch guardrail', () => {
             return proc
         })
         mockGetInnertube.mockRejectedValue(new Error('innertube down'))
-        // The Spotify search tries youtubei first, then yt-dlp; both fail.
+        // yt-dlp and the SoundCloud searches race (#2871); youtubei is only
+        // reached once both of them came back empty.
         mockStreamViaSoundCloud.mockResolvedValue(null)
 
         await expect(
