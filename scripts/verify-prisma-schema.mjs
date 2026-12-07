@@ -2,7 +2,8 @@ import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
-// Keeps prisma/schema.prisma honest. Two rules, both found broken in the
+// Keeps prisma/schema.prisma honest. Three rules (the third keeps
+// docs/architecture/database.md complete), both found broken in the
 // database audit of Dec 2026 (docs/architecture/database.md):
 //
 // 1. Every table that holds a guild id is in GUILD_PURGE_TARGETS or
@@ -13,6 +14,7 @@ import path from 'node:path'
 //    code left at all (only the purge list named them). A model with no code
 //    must be listed in UNUSED_MODELS with the reason it still exists, and is
 //    dropped from that list when its table is dropped.
+// 3. Every table is named in docs/architecture/database.md.
 //
 // Pure file parsing: no build, no database.
 
@@ -78,6 +80,11 @@ export function usesModel(source, model) {
         if (table === model.table) return true
     }
     return false
+}
+
+/** Tables the database page does not name in backticks. */
+export function findUndocumentedTables(models, doc) {
+    return models.map((m) => m.table).filter((t) => !doc.includes(`\`${t}\``))
 }
 
 export function checkUsage(models, sources, unused = UNUSED_MODELS) {
@@ -170,13 +177,22 @@ async function main() {
         )
     }
     errors.push(...checkUsage(models, sources))
+    const doc = await readFile(
+        path.join(repoRoot, 'docs/architecture/database.md'),
+        'utf8',
+    )
+    for (const table of findUndocumentedTables(models, doc)) {
+        errors.push(
+            `${table} is missing from docs/architecture/database.md: add its dictionary row.`,
+        )
+    }
 
     if (errors.length) {
         for (const e of errors) console.error(`✗ ${e}`)
         process.exit(1)
     }
     console.log(
-        `✓ ${models.length} models: every one used or listed, every guild table has a purge rule.`,
+        `✓ ${models.length} models: every one used or listed, purge rule and doc row present.`,
     )
 }
 

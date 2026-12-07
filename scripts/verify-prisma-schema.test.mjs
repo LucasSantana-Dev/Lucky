@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import {
     checkUsage,
+    findUndocumentedTables,
     findUncoveredGuildTables,
     parseModels,
     parsePurgeTables,
@@ -97,4 +98,12 @@ test('checkUsage fails an unused model unless listed, and a stale list entry', (
         })[0],
         /no longer in the schema/,
     )
+})
+
+test('findUndocumentedTables reports tables the page does not name', () => {
+    const doc = 'rows: `track_history`, `dj_week_awards`, users'
+    assert.deepEqual(findUndocumentedTables(parseModels(schema), doc), [
+        'invite_clicks',
+        'users',
+    ])
 })
