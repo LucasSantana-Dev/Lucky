@@ -36,6 +36,7 @@ import { buildListPageEmbed } from '../utils/general/responseEmbeds'
 import { levelService } from '@lucky/shared/services'
 import { setReplenishSuppressed } from '../services/musicManagement/replenishSuppressionStore'
 import { resumeAutoplay } from './player/autoplayFailureStreak'
+import { scheduleFollowUpCleanup } from './player/replyCleanup'
 import { buildTasteArtistRow } from '../services/musicTaste/tasteArtistButtons'
 import { voteAskAfterLike } from '../services/topgg/voteAsk'
 import {
@@ -53,7 +54,7 @@ import {
     isExpiredInteractionError,
     recordExpiredInteraction,
 } from '../utils/general/expiredInteraction'
-import { disarmEndLeaveNotice } from '../services/musicManagement/leaveNotice'
+import { prepareIntentionalStop } from '../services/musicManagement/intentionalStop'
 
 type NonNullQueue = GuildQueue
 
@@ -229,16 +230,20 @@ async function handleTrackFeedback(
     feedback: 'like' | 'dislike',
 ): Promise<void> {
     const t = await translatorForInteraction(interaction)
-    const reply = (
+    // The answer leaves on its own so it does not bury the panel: only the
+    // clicker sees it, but it stacks up in their view.
+    const reply = async (
         content: string,
         components: Array<ActionRowBuilder<ButtonBuilder> | null> = [],
-    ) =>
-        interaction.followUp({
+    ) => {
+        const message = await interaction.followUp({
             content,
             ephemeral: true,
             allowedMentions: { parse: [] },
             components: components.filter((row) => row !== null),
         })
+        if (message) scheduleFollowUpCleanup(interaction, message)
+    }
 
     const track = queue.currentTrack
     const trackKey = track
@@ -441,8 +446,9 @@ async function handleStop(
 ): Promise<void> {
     // Before queue.delete(): the track is gone afterwards.
     const stoppedAutoplay = captureAutoplayTrack(queue.currentTrack)
-    // A stop on purpose: never read this teardown as the queue-end leave.
-    disarmEndLeaveNotice(queue.guild.id)
+    // Same teardown as /stop: without it the watchdog finds the session's
+    // snapshot and plays again 30 to 90 s later.
+    await prepareIntentionalStop(queue.guild.id)
     endSession(queue, queue.guild.id, 'stop')
     setReplenishSuppressed(queue.guild.id, 30_000)
     const t = await translatorForInteraction(interaction)

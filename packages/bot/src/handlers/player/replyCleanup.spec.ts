@@ -24,7 +24,9 @@ import {
     INTERACTIVE_REPLY_IDLE_MS,
     PLAIN_REPLY_TTL_MS,
     noteReplyActivity,
+    noteReplySettled,
     resetReplyCleanupForTests,
+    scheduleFollowUpCleanup,
     scheduleMusicReplyCleanup,
 } from './replyCleanup'
 
@@ -156,5 +158,82 @@ describe('scheduleMusicReplyCleanup', () => {
         await scheduleMusicReplyCleanup(interaction)
         await jest.advanceTimersByTimeAsync(15 * 60_000)
         expect(deleteReply).not.toHaveBeenCalled()
+    })
+})
+
+describe('scheduleFollowUpCleanup', () => {
+    function makeButtonInteraction() {
+        const deleteReply = jest.fn(async (_id?: string) => undefined)
+        const interaction = {
+            guildId: 'guild-1',
+            channelId: 'channel-1',
+            createdTimestamp: Date.now(),
+            deleteReply,
+        }
+        return { interaction: interaction as never, deleteReply }
+    }
+
+    beforeEach(() => {
+        jest.useFakeTimers()
+        // Ephemeral follow-ups leave even with no panel in the channel.
+        getSongInfoMessageMock.mockReturnValue(undefined)
+    })
+
+    afterEach(() => {
+        resetReplyCleanupForTests()
+        jest.useRealTimers()
+    })
+
+    it('deletes a plain ephemeral answer by its own id once read', async () => {
+        const { interaction, deleteReply } = makeButtonInteraction()
+        scheduleFollowUpCleanup(interaction, {
+            id: 'followup-1',
+            components: [],
+        })
+
+        await jest.advanceTimersByTimeAsync(PLAIN_REPLY_TTL_MS - 1)
+        expect(deleteReply).not.toHaveBeenCalled()
+        await jest.advanceTimersByTimeAsync(1)
+        expect(deleteReply).toHaveBeenCalledWith('followup-1')
+    })
+
+    it('gives an answer with buttons time to be used', async () => {
+        const { interaction, deleteReply } = makeButtonInteraction()
+        scheduleFollowUpCleanup(interaction, {
+            id: 'followup-2',
+            components: [{}] as never,
+        })
+
+        await jest.advanceTimersByTimeAsync(INTERACTIVE_REPLY_IDLE_MS - 1)
+        expect(deleteReply).not.toHaveBeenCalled()
+        await jest.advanceTimersByTimeAsync(1)
+        expect(deleteReply).toHaveBeenCalledWith('followup-2')
+    })
+
+    it('leaves soon after its buttons are answered', async () => {
+        const { interaction, deleteReply } = makeButtonInteraction()
+        scheduleFollowUpCleanup(interaction, {
+            id: 'followup-3',
+            components: [{}] as never,
+        })
+        await jest.advanceTimersByTimeAsync(10_000)
+        noteReplyActivity('followup-3')
+        noteReplySettled('followup-3')
+
+        await jest.advanceTimersByTimeAsync(PLAIN_REPLY_TTL_MS)
+        expect(deleteReply).toHaveBeenCalledWith('followup-3')
+    })
+
+    it('swallows a failed delete', async () => {
+        const { interaction, deleteReply } = makeButtonInteraction()
+        deleteReply.mockRejectedValueOnce(new Error('Unknown Message'))
+        scheduleFollowUpCleanup(interaction, {
+            id: 'followup-4',
+            components: [],
+        })
+        await expect(
+            jest.advanceTimersByTimeAsync(PLAIN_REPLY_TTL_MS),
+        ).resolves.toBeUndefined()
+        expect(deleteReply).toHaveBeenCalledTimes(1)
     })
 })

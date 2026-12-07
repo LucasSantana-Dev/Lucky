@@ -86,6 +86,30 @@ export const GUILD_PURGE_KEPT_TABLES = [
     { table: 'user_feedback', reason: 'product feedback, own 180-day sweep' },
     { table: 'guild_subscriptions', reason: 'billing record (Stripe)' },
     { table: 'support_reports', reason: 'support triage, guildId optional' },
+    {
+        table: 'invite_clicks',
+        reason: 'acquisition analytics, own 180-day sweep',
+    },
+    {
+        table: 'idea_votes',
+        reason: 'votes on support-server ideas, not guild data',
+    },
+    {
+        table: 'dormant_dms',
+        reason: 'one DM per person ever; the row is what stops a second one',
+    },
+    {
+        table: 'removal_surveys',
+        reason: 'written because the guild left; the answer is the point',
+    },
+    {
+        table: 'dj_week_awards',
+        reason: "counts toward a person's DJ badge across guilds",
+    },
+    {
+        table: 'user_achievements',
+        reason: 'badges belong to the person and are kept for good',
+    },
 ] as const
 
 export type GuildPurgeSummary = {
@@ -172,7 +196,10 @@ export class DatabaseService {
 
     /** Deletes track history, expired rate limit records, and server logs older than 30 days,
      * user feedback (#2477), command events (#2391) and activation events older than their own 180-day window (except taste_tip, the once-per-guild marker),
-     * invite clicks after 180 days and top.gg vote events after 400 days (#2395). */
+     * invite clicks after 180 days and top.gg vote events after 400 days (#2395).
+     * Autoplay picks (recommendations) go after 180 days, and support report
+     * screenshots are cleared after 180 days while the report text stays
+     * (owner decision 2026-12-07, docs/architecture/database.md). */
     async cleanupOldData(): Promise<Result<number>> {
         return this.executeWithFallback(async () => {
             const thirtyDaysAgo = new Date(
@@ -191,6 +218,8 @@ export class DatabaseService {
                 activationEvents,
                 inviteClicks,
                 topggVoteEvents,
+                recommendations,
+                reportImages,
             ] = await Promise.all([
                 this.prisma.trackHistory.deleteMany({
                     where: { playedAt: { lt: thirtyDaysAgo } },
@@ -226,6 +255,16 @@ export class DatabaseService {
                         },
                     },
                 }),
+                this.prisma.recommendation.deleteMany({
+                    where: { createdAt: { lt: oneHundredEightyDaysAgo } },
+                }),
+                this.prisma.supportReport.updateMany({
+                    where: {
+                        createdAt: { lt: oneHundredEightyDaysAgo },
+                        image: { not: null },
+                    },
+                    data: { image: null, imageMimeType: null },
+                }),
             ])
 
             return (
@@ -236,7 +275,9 @@ export class DatabaseService {
                 commandEvents.count +
                 activationEvents.count +
                 inviteClicks.count +
-                topggVoteEvents.count
+                topggVoteEvents.count +
+                recommendations.count +
+                reportImages.count
             )
         }, 'cleanup_old_data')
     }

@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.107.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.106.0...v2.107.0) (2026-12-07)
+
+
+### Features
+
+* **frontend:** rebuild musical taste page as shelves with instant likes ([#3655](https://github.com/LucasSantana-Dev/Lucky/issues/3655)) ([950e400](https://github.com/LucasSantana-Dev/Lucky/commit/950e4004126e9ddac722b1f8b1f6a6db503692af))
+* hide the server management suite behind MANAGEMENT_SUITE ([#3629](https://github.com/LucasSantana-Dev/Lucky/issues/3629)) ([e7f13b3](https://github.com/LucasSantana-Dev/Lucky/commit/e7f13b379f5257568845275299fd81c3d3f973fd))
+* **taste:** faster similar artists, no repeats and easy removal on musical taste ([#3657](https://github.com/LucasSantana-Dev/Lucky/issues/3657)) ([482db2d](https://github.com/LucasSantana-Dev/Lucky/commit/482db2d06b3c594d44bbe098938df15303c47981))
+* **taste:** grids instead of sideways rows and missing photos filled in ([#3659](https://github.com/LucasSantana-Dev/Lucky/issues/3659)) ([ffda94a](https://github.com/LucasSantana-Dev/Lucky/commit/ffda94aee937717b3a3e3cb81a306f6b28d4b675))
+
+
+### Bug Fixes
+
+* **autoplay:** stop autoplay from looping on an artist nobody asked for ([#3658](https://github.com/LucasSantana-Dev/Lucky/issues/3658)) ([c4876f2](https://github.com/LucasSantana-Dev/Lucky/commit/c4876f2d34d71d3bded405f122003ff8002be051))
+* **bot:** keep a listening session whole across a deploy ([#3624](https://github.com/LucasSantana-Dev/Lucky/issues/3624)) ([e1d83fd](https://github.com/LucasSantana-Dev/Lucky/commit/e1d83fdde936e9e0edaea260c405bffc3bb88893))
+* **bot:** keep the music /leaderboard out of the management suite ([#3640](https://github.com/LucasSantana-Dev/Lucky/issues/3640)) ([3c19edf](https://github.com/LucasSantana-Dev/Lucky/commit/3c19edfa1f6fb9f9d6e19410400f761864fa6cdd))
+* **bot:** let autoplay feedback answers leave the chat on their own ([#3653](https://github.com/LucasSantana-Dev/Lucky/issues/3653)) ([42baf20](https://github.com/LucasSantana-Dev/Lucky/commit/42baf207fbf1698b85b7fa6eca6a34f5fa2bed97))
+* **music:** stop button and web stop no longer play again after a minute ([#3645](https://github.com/LucasSantana-Dev/Lucky/issues/3645)) ([d1b8972](https://github.com/LucasSantana-Dev/Lucky/commit/d1b8972c98eded88571f20bfd4d70a03b478f8ed))
+* **settings:** remove nine panel settings that never changed anything ([#3649](https://github.com/LucasSantana-Dev/Lucky/issues/3649)) ([9494888](https://github.com/LucasSantana-Dev/Lucky/commit/9494888e92fb8749a025e541dfd1e6ba6bb848e2))
+* **web:** show the cover, the right time and a working volume in the player ([#3654](https://github.com/LucasSantana-Dev/Lucky/issues/3654)) ([ddea1ce](https://github.com/LucasSantana-Dev/Lucky/commit/ddea1ce0eb2f2d48abdb8dcb06de1eafa460bbe1))
+
 ## [2.106.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.105.0...v2.106.0) (2026-12-06)
 
 
@@ -2454,6 +2475,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- feat(taste): musical taste in wrapping grids with one For you feed filtered by artist, missing artist photos filled in
+- feat(taste): musical taste page with Deezer similar artists and search, one name per page, endless similar shelves, artist menu (play now, queue), one-tap remove in Edit mode
+- feat(frontend): the Musical taste page is laid out as shelves: artists you like, a "Similar to" shelf for each of them and for the server's most played, the server's most played with play counts, artists to discover and a "Don't recommend" list; like and don't-recommend save at once with undo, and clicking an artist opens its similar shelf (#3655)
 - feat(frontend): the song suggestions in Search & Play and the header search have a play button (and Shift+Enter) that plays the song right away, skipping the current one like `/play now:true`; picking a row or Enter still queues it
 - feat(frontend): connect and sign-in buttons use each service's own color and logo: "Sign in with Discord" is Discord blurple, the landing CTA shows the Discord mark, Twitch add/save buttons use Twitch purple, linked Spotify/Last.fm states show the service logo, and Spotify green follows the current #1ED760
 - feat(recap): the recap scheduler stores each finished week of every guild that played (plays, skips, time listened and the top 50 tracks and artists, no user ids) in a new `recap_weeks` table that the 30-day history sweep leaves alone, so a yearly retrospective has data; its first run back-fills the weeks still in the history
@@ -2466,6 +2490,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat(bot): `/play` expands Spotify share links (`spotify.link`, `spotify.app.link`) to the open.spotify.com link, and a Spotify artist link queues that artist's top tracks like `/artist` instead of replying that the link is not supported
 
 ### Fixed
+- fix(bot): the web player's volume slider changes the volume: the transition fade wrote the old level back on its next tick (every 200 ms, all track long), so only `/volume` worked; a volume chosen from either now also lasts across tracks instead of going back to 50 on each new one, and the panel shows the chosen level instead of the fade's current step
+- fix(web): the web player shows the right time (the bot sends milliseconds, the player read seconds: Purple Rain showed 8750:00), loads Deezer covers and artist photos (the site CSP blocked the Deezer CDN) with the YouTube frame or a note tile when an image fails, and the volume slider sends one change when released instead of one per pixel, with mute and a percentage (#3654)
+- fix(bot): the Stop button on the music panel and the web player's Stop no longer bring the music back 30 to 90 s later when someone is still in the call: like `/stop`, they mark the stop as intentional and drop the saved session before ending it (#3645)
 - fix(spotify): with `SPOTIFY_INTEGRATION` off (the default), the Spotify account integration is hidden everywhere: no Spotify item or `/spotify` page in the panel, no `/spotify` command, no Spotify fields or relink hint in `/taste`, and autoplay no longer reads linked accounts; playing Spotify links is unaffected (#3506)
 - fix(lastfm): every linked listener in the voice call who is not deafened now gets now-playing updates and scrobbles, not only whoever requested the song; read calls log the Last.fm error code and pause for 15 minutes after a 403 (Last.fm requires Pro for API keys since 2026-12-01) and 2 minutes after a rate limit; a failed link exchange is logged (#3505)
 - fix(deps): cross-spawn 7.1.2 to pick up the GHSA-ghv9-86vm-4v8m advisory fix, which the Security check blocks on

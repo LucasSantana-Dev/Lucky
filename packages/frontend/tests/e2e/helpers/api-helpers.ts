@@ -33,6 +33,33 @@ export async function mockFeaturesList(page: Page): Promise<void> {
     })
 }
 
+/**
+ * The management pages (moderation, automod, Twitch, logs, auto messages,
+ * module config) sit behind MANAGEMENT_SUITE, which is off in production and
+ * counts as off until /api/features says otherwise. Specs for those pages
+ * call this so they keep covering them while the code exists.
+ */
+export const MANAGEMENT_SUITE_ON = {
+    name: 'MANAGEMENT_SUITE',
+    description: 'Server management pages and commands',
+    enabled: true,
+}
+
+export async function mockManagementSuiteOn(page: Page): Promise<void> {
+    await page.route('**/api/features', async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                features: [
+                    ...MOCK_API_RESPONSES.featuresList.features,
+                    MANAGEMENT_SUITE_ON,
+                ],
+            }),
+        })
+    })
+}
+
 export async function mockGlobalToggles(page: Page): Promise<void> {
     await page.route('**/api/toggles/global', async (route) => {
         await route.fulfill({

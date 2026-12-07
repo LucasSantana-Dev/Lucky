@@ -336,29 +336,24 @@ describe('guildStore', () => {
         test('should merge partial settings', () => {
             useGuildStore.setState({
                 serverSettings: {
-                    prefix: '!',
-                    embedColor: '0x5865F2',
                     language: 'en',
-                    allowPlaylists: true,
-                    allowSpotify: true,
-                    commandCooldown: 3,
-                    maxQueueSize: 100,
-                    defaultVolume: 50,
                     voteSkipThreshold: 50,
                 },
             })
 
-            useGuildStore.getState().updateServerSettings({ prefix: '?' })
+            useGuildStore
+                .getState()
+                .updateServerSettings({ voteSkipThreshold: 70 })
 
-            expect(useGuildStore.getState().serverSettings?.prefix).toBe('?')
-            expect(useGuildStore.getState().serverSettings?.embedColor).toBe(
-                '0x5865F2',
-            )
+            expect(
+                useGuildStore.getState().serverSettings?.voteSkipThreshold,
+            ).toBe(70)
+            expect(useGuildStore.getState().serverSettings?.language).toBe('en')
         })
 
         test('should no-op when settings is null', () => {
             useGuildStore.setState({ serverSettings: null })
-            useGuildStore.getState().updateServerSettings({ prefix: '?' })
+            useGuildStore.getState().updateServerSettings({ language: 'es' })
             expect(useGuildStore.getState().serverSettings).toBeNull()
         })
     })

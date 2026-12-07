@@ -120,6 +120,29 @@ describe('sessionMood', () => {
             )
             expect(detectSessionMood(boundary).deepDiveArtist).toBeNull()
         })
+
+        it('ignores autoplay picks, so autoplay cannot start its own deep dive', () => {
+            const pick = (author: string) => ({
+                author,
+                durationMS: 200000,
+                isAutoplay: true,
+            })
+            const autoplayOnly = [
+                pick('My Chemical Romance'),
+                pick('My Chemical Romance'),
+                pick('My Chemical Romance'),
+                pick('My Chemical Romance'),
+            ]
+            expect(detectSessionMood(autoplayOnly).deepDiveArtist).toBeNull()
+
+            const requested = [
+                pick('Prince'),
+                { author: 'Prince', durationMS: 200000 },
+                { author: 'Prince', durationMS: 200000 },
+                { author: 'Prince', durationMS: 200000 },
+            ]
+            expect(detectSessionMood(requested).deepDiveArtist).toBe('prince')
+        })
     })
 
     describe('detectSessionMood - duration preferences', () => {
@@ -303,7 +326,8 @@ describe('sessionMood', () => {
                 { author: 'Artist C', duration: '6:15', isAutoplay: true },
             ]
             const mood = detectSessionMood(combo)
-            expect(mood.deepDiveArtist).toBe('artist a')
+            // One request plus two autoplay picks is not a deep dive.
+            expect(mood.deepDiveArtist).toBeNull()
             expect(mood.preferLong).toBe(true)
             expect(mood.restless).toBe(true)
         })

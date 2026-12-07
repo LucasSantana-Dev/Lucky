@@ -13,14 +13,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mockGuild = { id: '123', name: 'Test Guild', canManageRbac: false }
 const mockSettings = {
-    prefix: '!',
-    embedColor: '0x5865F2',
     language: 'en',
-    allowPlaylists: true,
-    allowSpotify: true,
-    commandCooldown: 3,
-    maxQueueSize: 100,
-    defaultVolume: 50,
     voteSkipThreshold: 50,
 }
 
@@ -126,9 +119,9 @@ describe('ServerSettingsPage', () => {
         })
         renderPage()
 
-        const prefix = await screen.findByPlaceholderText(/prefix|!/i)
-        expect(prefix).toBeDisabled()
-        expect(prefix.closest('fieldset')).toBeDisabled()
+        const voteSkip = await screen.findByDisplayValue('50')
+        expect(voteSkip).toBeDisabled()
+        expect(voteSkip.closest('fieldset')).toBeDisabled()
     })
 
     test('disables the language select without settings manage access', async () => {
@@ -146,8 +139,8 @@ describe('ServerSettingsPage', () => {
         mockGuildStoreFn(mockGuild)
         renderPage()
 
-        const prefix = await screen.findByPlaceholderText(/prefix|!/i)
-        expect(prefix).toBeEnabled()
+        const voteSkip = await screen.findByDisplayValue('50')
+        expect(voteSkip).toBeEnabled()
     })
 
     test('shows both save bars with settings manage access', async () => {
@@ -198,23 +191,12 @@ describe('ServerSettingsPage', () => {
         expect(
             screen.getByText(/General configuration for Test Guild/),
         ).toBeInTheDocument()
-        expect(screen.getByText('General')).toBeInTheDocument()
         expect(screen.getByText('Language')).toBeInTheDocument()
         expect(screen.getByText('Music Defaults')).toBeInTheDocument()
-        expect(screen.getByText('Allow Playlists')).toBeInTheDocument()
-    })
-
-    test('renders prefix input', async () => {
-        mockGuildStoreFn(mockGuild)
-        vi.mocked(api.guilds.getSettings).mockResolvedValue({
-            data: { settings: mockSettings },
-        } as any)
-
-        renderPage()
-
-        await waitFor(() => {
-            expect(screen.getByPlaceholderText('!')).toBeInTheDocument()
-        })
+        // The no-op settings the bot never read are gone from the form.
+        expect(screen.queryByText('Allow Playlists')).not.toBeInTheDocument()
+        expect(screen.queryByText('Default Volume')).not.toBeInTheDocument()
+        expect(screen.queryByText('Embed Color')).not.toBeInTheDocument()
     })
 
     test('save button calls updateSettings', async () => {
@@ -240,14 +222,15 @@ describe('ServerSettingsPage', () => {
             expect(api.guilds.updateSettings).toHaveBeenCalledWith(
                 '123',
                 expect.objectContaining({
-                    prefix: '!',
+                    voteSkipThreshold: 50,
                 }),
             )
         })
-        // Regression guard for #2219: the payload must carry the real
-        // `prefix` column, never the old dead `commandPrefix` field name.
+        // Regression guard for #2219: never the old dead `commandPrefix`
+        // field name, nor the dropped `prefix` column.
         const payload = vi.mocked(api.guilds.updateSettings).mock.calls[0][1]
         expect(payload).not.toHaveProperty('commandPrefix')
+        expect(payload).not.toHaveProperty('prefix')
     })
 
     test('strips service-only fields from a loaded settings row before saving', async () => {
@@ -262,7 +245,6 @@ describe('ServerSettingsPage', () => {
                     ...mockSettings,
                     id: 'row-1',
                     guildId: mockGuild.id,
-                    shuffleEnabled: true,
                     autoPlayEnabled: true,
                     createdAt: '2026-01-01T00:00:00.000Z',
                     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -288,23 +270,13 @@ describe('ServerSettingsPage', () => {
 
         const payload = vi.mocked(api.guilds.updateSettings).mock.calls[0][1]
         expect(Object.keys(payload as object).sort()).toEqual(
-            [
-                'allowPlaylists',
-                'allowSpotify',
-                'commandCooldown',
-                'defaultVolume',
-                'embedColor',
-                'language',
-                'maxQueueSize',
-                'prefix',
-                'voteSkipThreshold',
-            ].sort(),
+            ['language', 'voteSkipThreshold'].sort(),
         )
     })
 
-    test('clamps a cleared maxQueueSize to the field minimum instead of posting 0', async () => {
+    test('clamps a cleared voteSkipThreshold to the field minimum instead of posting 0', async () => {
         // Regression guard for #2236: Number('') === 0, which fails the
-        // backend's min(1) bound on maxQueueSize and 400s the save.
+        // backend's min(1) bound on voteSkipThreshold and 400s the save.
         const user = userEvent.setup()
         mockGuildStoreFn(mockGuild)
         vi.mocked(api.guilds.getSettings).mockResolvedValue({
@@ -318,8 +290,8 @@ describe('ServerSettingsPage', () => {
             expect(screen.getByText('Music Defaults')).toBeInTheDocument()
         })
 
-        const maxQueueSizeInput = screen.getByDisplayValue('100')
-        await user.clear(maxQueueSizeInput)
+        const voteSkipInput = screen.getByDisplayValue('50')
+        await user.clear(voteSkipInput)
 
         const saveButton = screen.getAllByRole('button', {
             name: /Save Changes/,
@@ -329,12 +301,12 @@ describe('ServerSettingsPage', () => {
         await waitFor(() => {
             expect(api.guilds.updateSettings).toHaveBeenCalledWith(
                 '123',
-                expect.objectContaining({ maxQueueSize: 1 }),
+                expect.objectContaining({ voteSkipThreshold: 1 }),
             )
         })
     })
 
-    test('clamps an over-max commandCooldown to its schema maximum on save', async () => {
+    test('clamps an over-max voteSkipThreshold to its schema maximum on save', async () => {
         const user = userEvent.setup()
         mockGuildStoreFn(mockGuild)
         vi.mocked(api.guilds.getSettings).mockResolvedValue({
@@ -348,9 +320,9 @@ describe('ServerSettingsPage', () => {
             expect(screen.getByText('Music Defaults')).toBeInTheDocument()
         })
 
-        const commandCooldownInput = screen.getByDisplayValue('3')
-        await user.clear(commandCooldownInput)
-        await user.type(commandCooldownInput, '500')
+        const voteSkipInput = screen.getByDisplayValue('50')
+        await user.clear(voteSkipInput)
+        await user.type(voteSkipInput, '500')
 
         const saveButton = screen.getAllByRole('button', {
             name: /Save Changes/,
@@ -360,8 +332,8 @@ describe('ServerSettingsPage', () => {
         await waitFor(() => {
             expect(api.guilds.updateSettings).toHaveBeenCalledWith(
                 '123',
-                // 500 exceeds NUMBER_FIELD_BOUNDS.commandCooldown.max (300).
-                expect.objectContaining({ commandCooldown: 300 }),
+                // 500 exceeds NUMBER_FIELD_BOUNDS.voteSkipThreshold.max (100).
+                expect.objectContaining({ voteSkipThreshold: 100 }),
             )
         })
     })
@@ -451,26 +423,6 @@ describe('ServerSettingsPage', () => {
         })
     })
 
-    test('permission switches toggle', async () => {
-        const user = userEvent.setup()
-        mockGuildStoreFn(mockGuild)
-        vi.mocked(api.guilds.getSettings).mockResolvedValue({
-            data: { settings: { ...mockSettings, allowPlaylists: false } },
-        } as any)
-
-        renderPage()
-
-        await waitFor(() => {
-            expect(screen.getByText('Allow Playlists')).toBeInTheDocument()
-        })
-
-        const [allowPlaylistsSwitch] = screen.getAllByRole('switch')
-        expect(allowPlaylistsSwitch).not.toBeChecked()
-
-        await user.click(allowPlaylistsSwitch)
-        expect(allowPlaylistsSwitch).toBeChecked()
-    })
-
     test('shows actionable load error and retry when settings fetch fails', async () => {
         const user = userEvent.setup()
         mockGuildStoreFn(mockGuild)
@@ -495,7 +447,7 @@ describe('ServerSettingsPage', () => {
         await user.click(screen.getByRole('button', { name: 'Retry' }))
 
         await waitFor(() => {
-            expect(screen.getByText('General')).toBeInTheDocument()
+            expect(screen.getByText('Music Defaults')).toBeInTheDocument()
         })
     })
 
@@ -825,22 +777,6 @@ describe('ServerSettingsPage', () => {
         await user.click(removeBtn)
 
         expect(screen.queryByTitle('Remove rule')).not.toBeInTheDocument()
-    })
-
-    test('updates prefix on input change', async () => {
-        const user = userEvent.setup()
-        mockGuildStoreFn(mockGuild)
-        vi.mocked(api.guilds.getSettings).mockResolvedValue({
-            data: { settings: mockSettings },
-        } as any)
-
-        renderPage()
-
-        const prefixInput = await screen.findByPlaceholderText('!')
-        await user.clear(prefixInput)
-        await user.type(prefixInput, '/')
-
-        expect(prefixInput).toHaveValue('/')
     })
 
     test('Add Rule button is disabled and tooltip-free while rbac loads', async () => {

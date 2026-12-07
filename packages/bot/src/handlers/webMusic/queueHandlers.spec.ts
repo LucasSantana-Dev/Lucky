@@ -1,3 +1,8 @@
+import type {
+    MusicCommand,
+    MusicCommandData,
+    MusicCommandType,
+} from '@lucky/shared/services'
 import {
     handleImportPlaylist,
     handleQueueClear,
@@ -9,7 +14,6 @@ const publishStateMock = jest.fn()
 const buildQueueStateMock = jest.fn()
 const resolveGuildQueueMock = jest.fn()
 type QueueHandlerClient = Parameters<typeof handleQueueMove>[0]
-type QueueHandlerCommand = Parameters<typeof handleQueueMove>[1]
 
 jest.mock('@lucky/shared/services', () => ({
     musicControlService: {
@@ -36,47 +40,51 @@ jest.mock('./voiceJoin', () => ({
 
 type QueueHandlerCase = {
     name: string
-    run: (
-        _client: QueueHandlerClient,
-        _cmd: QueueHandlerCommand,
-    ) => Promise<{
+    run: (_client: QueueHandlerClient) => Promise<{
         success: boolean
         error?: string
     }>
-    data: Record<string, unknown>
     expectedError: string
 }
 
 const missCases: QueueHandlerCase[] = [
     {
         name: 'handleQueueMove',
-        run: handleQueueMove,
-        data: { from: 0, to: 1 },
+        run: (client) =>
+            handleQueueMove(
+                client,
+                createCommand('queue_move', { from: 0, to: 1 }),
+            ),
         expectedError: 'No active queue',
     },
     {
         name: 'handleQueueRemove',
-        run: handleQueueRemove,
-        data: { index: 0 },
+        run: (client) =>
+            handleQueueRemove(
+                client,
+                createCommand('queue_remove', { index: 0 }),
+            ),
         expectedError: 'No active queue',
     },
     {
         name: 'handleQueueClear',
-        run: handleQueueClear,
-        data: {},
+        run: (client) => handleQueueClear(client, createCommand('queue_clear')),
         expectedError: 'No active queue',
     },
 ]
 
-function createCommand(data: Record<string, unknown>): QueueHandlerCommand {
+function createCommand<T extends MusicCommandType>(
+    type: T,
+    data?: MusicCommandData<T>,
+): MusicCommand<T> {
     return {
         id: 'cmd-1',
         guildId: 'guild-1',
         userId: 'user-1',
-        type: 'queue_clear',
+        type,
         timestamp: Date.now(),
         data,
-    }
+    } as MusicCommand<T>
 }
 
 function createClient(): QueueHandlerClient {
@@ -106,10 +114,7 @@ describe('web music queueHandlers queue resolution', () => {
     for (const testCase of missCases) {
         it(`returns queue miss error in ${testCase.name}`, async () => {
             const client = createClient()
-            const result = await testCase.run(
-                client,
-                createCommand(testCase.data),
-            )
+            const result = await testCase.run(client)
 
             expect(resolveGuildQueueMock).toHaveBeenCalledWith(
                 client,
@@ -120,6 +125,29 @@ describe('web music queueHandlers queue resolution', () => {
             expect(publishStateMock).not.toHaveBeenCalled()
         })
     }
+
+    it('refuses a move or remove without positions, touching nothing', async () => {
+        const clear = jest.fn()
+        const removeTrack = jest.fn()
+        resolveGuildQueueMock.mockReturnValue({
+            queue: {
+                tracks: { toArray: () => [{}, {}], clear },
+                removeTrack,
+            },
+        })
+        const client = createClient()
+
+        const moved = await handleQueueMove(client, createCommand('queue_move'))
+        const removed = await handleQueueRemove(
+            client,
+            createCommand('queue_remove'),
+        )
+
+        expect(moved.error).toBe('Invalid track positions')
+        expect(removed.error).toBe('Invalid track index')
+        expect(clear).not.toHaveBeenCalled()
+        expect(removeTrack).not.toHaveBeenCalled()
+    })
 
     it('publishes state when queue clear resolves queue', async () => {
         const clear = jest.fn()
@@ -138,7 +166,10 @@ describe('web music queueHandlers queue resolution', () => {
             },
         })
 
-        const result = await handleQueueClear(createClient(), createCommand({}))
+        const result = await handleQueueClear(
+            createClient(),
+            createCommand('queue_clear'),
+        )
 
         expect(clear).toHaveBeenCalled()
         expect(buildQueueStateMock).toHaveBeenCalled()
@@ -164,7 +195,9 @@ describe('web music queueHandlers queue resolution', () => {
 
         const result = await handleImportPlaylist(
             client,
-            createCommand({ url: 'https://youtube.com/playlist?list=1' }),
+            createCommand('import_playlist', {
+                url: 'https://youtube.com/playlist?list=1',
+            }),
         )
 
         expect(addTrack).toHaveBeenCalledTimes(1)
@@ -184,7 +217,7 @@ describe('web music queueHandlers queue resolution', () => {
             tracks: [song],
             playlist: { title: 'Mix' },
         } as never)
-        const cmd = createCommand({
+        const cmd = createCommand('import_playlist', {
             url: 'https://open.spotify.com/playlist/1',
         })
 
@@ -215,7 +248,9 @@ describe('web music queueHandlers queue resolution', () => {
 
         const result = await handleImportPlaylist(
             client,
-            createCommand({ url: 'https://open.spotify.com/playlist/1' }),
+            createCommand('import_playlist', {
+                url: 'https://open.spotify.com/playlist/1',
+            }),
         )
 
         expect(result.success).toBe(false)

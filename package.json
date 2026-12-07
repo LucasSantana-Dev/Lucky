@@ -1,6 +1,6 @@
 {
     "name": "lucky-bot",
-    "version": "2.106.0",
+    "version": "2.107.0",
     "description": "All-in-one Discord bot platform — music, moderation, auto-mod, custom commands, and web dashboard",
     "type": "module",
     "workspaces": [
@@ -19,6 +19,7 @@
         "verify:json-imports": "node --test scripts/verify-json-import-attributes.test.mjs && node scripts/verify-json-import-attributes.mjs",
         "verify:test-assertions": "node scripts/verify-test-assertions.mjs",
         "verify:doc-links": "node scripts/verify-doc-links.mjs",
+        "verify:prisma-schema": "node scripts/verify-prisma-schema.mjs",
         "dev:bot": "npm run dev --workspace=packages/bot",
         "dev:backend": "npm run dev --workspace=packages/backend",
         "dev:frontend": "npm run dev --workspace=packages/frontend",
@@ -142,6 +143,7 @@
         "qs": "6.17.1",
         "find-my-way": "9.8.0",
         "deepmerge-ts": "8.0.2",
+        "mysql2": "3.24.3",
         "googlevideo": "5.0.1"
     }
 }

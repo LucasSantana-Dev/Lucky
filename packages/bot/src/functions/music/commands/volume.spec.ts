@@ -1,4 +1,8 @@
 import volumeCommand from './volume'
+import {
+    clearChosenVolumes,
+    rememberChosenVolume,
+} from '../../../handlers/player/chosenVolume'
 
 const requireGuildMock = jest.fn()
 const requireDJRoleMock = jest.fn()
@@ -47,9 +51,9 @@ jest.mock('../../../utils/general/embeds', () => ({
         createErrorEmbedMock(...args),
 }))
 
-const reapplyTransitionFadeMock = jest.fn()
+const setChosenVolumeMock = jest.fn()
 jest.mock('../../../handlers/player/transitionFade', () => ({
-    reapplyTransitionFade: (...a: unknown[]) => reapplyTransitionFadeMock(...a),
+    setChosenVolume: (...a: unknown[]) => setChosenVolumeMock(...a),
 }))
 jest.mock('../../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
@@ -57,6 +61,7 @@ jest.mock('../../../services/musicManagement/queueResolver', () => ({
 
 function createQueue(volume = 50) {
     return {
+        guild: { id: 'guild-1' },
         node: {
             volume,
             setVolume: jest.fn(),
@@ -76,6 +81,7 @@ function makeInteraction(value: number | null = null) {
 describe('volume command', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        clearChosenVolumes()
         requireGuildMock.mockResolvedValue(true)
         requireDJRoleMock.mockResolvedValue(true)
         requireQueueMock.mockResolvedValue(true)
@@ -96,7 +102,7 @@ describe('volume command', () => {
             interaction,
         )
         expect(requireQueueMock).not.toHaveBeenCalled()
-        expect(queue.node.setVolume).not.toHaveBeenCalled()
+        expect(setChosenVolumeMock).not.toHaveBeenCalled()
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })
 
@@ -140,8 +146,10 @@ describe('volume command', () => {
         expect(interactionReplyMock).not.toHaveBeenCalled()
     })
 
-    it('shows current volume when no value provided', async () => {
-        const queue = createQueue(75)
+    it('shows the chosen volume, not the faded level, when no value provided', async () => {
+        // node.volume is the fade's current step; the chosen level is 75.
+        const queue = createQueue(12)
+        rememberChosenVolume('guild-1', 75)
         resolveGuildQueueMock.mockReturnValue({ queue })
 
         await volumeCommand.execute({
@@ -153,7 +161,7 @@ describe('volume command', () => {
             'Current volume',
             expect.stringContaining('75%'),
         )
-        expect(queue.node.setVolume).not.toHaveBeenCalled()
+        expect(setChosenVolumeMock).not.toHaveBeenCalled()
     })
 
     it('sets volume to valid value', async () => {
@@ -165,9 +173,8 @@ describe('volume command', () => {
             interaction: makeInteraction(80),
         } as any)
 
-        expect(queue.node.setVolume).toHaveBeenCalledWith(80)
-        // A running fade picks the new level up at once.
-        expect(reapplyTransitionFadeMock).toHaveBeenCalledWith(queue)
+        // Through the fade, so a running ramp picks the new level up.
+        expect(setChosenVolumeMock).toHaveBeenCalledWith(queue, 80)
         expect(createSuccessEmbedMock).toHaveBeenCalledWith(
             'Volume changed',
             expect.stringContaining('80%'),
@@ -183,7 +190,7 @@ describe('volume command', () => {
             interaction: makeInteraction(200),
         } as any)
 
-        expect(queue.node.setVolume).toHaveBeenCalledWith(200)
+        expect(setChosenVolumeMock).toHaveBeenCalledWith(queue, 200)
     })
 
     it('rejects volume above 200', async () => {
@@ -199,7 +206,7 @@ describe('volume command', () => {
             'Error',
             expect.stringContaining('between 1 and 200'),
         )
-        expect(queue.node.setVolume).not.toHaveBeenCalled()
+        expect(setChosenVolumeMock).not.toHaveBeenCalled()
     })
 
     it('rejects volume below 1', async () => {

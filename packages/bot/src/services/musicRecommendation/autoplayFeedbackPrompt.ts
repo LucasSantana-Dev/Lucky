@@ -15,6 +15,10 @@ import {
 } from '../../utils/monitoring/prometheus'
 import { recommendationFeedbackService } from './feedbackService'
 import {
+    noteReplySettled,
+    scheduleFollowUpCleanup,
+} from '../../handlers/player/replyCleanup'
+import {
     isExpiredInteractionError,
     recordExpiredInteraction,
 } from '../../utils/general/expiredInteraction'
@@ -163,12 +167,15 @@ export async function maybePromptAutoplayFeedback(
                 .setEmoji('👎')
                 .setStyle(ButtonStyle.Secondary),
         )
-        await interaction.followUp({
+        const message = await interaction.followUp({
             content: t('music.autoplayFeedback.prompt'),
             components: [row],
             ephemeral: true,
             allowedMentions: { parse: [] },
         })
+        // Unanswered, the question leaves after a while instead of piling
+        // up under the panel.
+        if (message) scheduleFollowUpCleanup(interaction, message)
         autoplayFeedbackPromptsTotal.inc()
     } catch (error) {
         if (isExpiredInteractionError(error)) {
@@ -256,6 +263,7 @@ export async function handleAutoplayFeedbackButton(
             components: [],
             allowedMentions: { parse: [] },
         })
+        if (interaction.message) noteReplySettled(interaction.message.id)
     } catch (error) {
         if (isExpiredInteractionError(error)) {
             recordExpiredInteraction(
