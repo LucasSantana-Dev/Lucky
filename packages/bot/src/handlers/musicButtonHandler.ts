@@ -36,6 +36,7 @@ import { buildListPageEmbed } from '../utils/general/responseEmbeds'
 import { levelService } from '@lucky/shared/services'
 import { setReplenishSuppressed } from '../services/musicManagement/replenishSuppressionStore'
 import { resumeAutoplay } from './player/autoplayFailureStreak'
+import { scheduleFollowUpCleanup } from './player/replyCleanup'
 import { buildTasteArtistRow } from '../services/musicTaste/tasteArtistButtons'
 import { voteAskAfterLike } from '../services/topgg/voteAsk'
 import {
@@ -229,16 +230,20 @@ async function handleTrackFeedback(
     feedback: 'like' | 'dislike',
 ): Promise<void> {
     const t = await translatorForInteraction(interaction)
-    const reply = (
+    // The answer leaves on its own so it does not bury the panel: only the
+    // clicker sees it, but it stacks up in their view.
+    const reply = async (
         content: string,
         components: Array<ActionRowBuilder<ButtonBuilder> | null> = [],
-    ) =>
-        interaction.followUp({
+    ) => {
+        const message = await interaction.followUp({
             content,
             ephemeral: true,
             allowedMentions: { parse: [] },
             components: components.filter((row) => row !== null),
         })
+        if (message) scheduleFollowUpCleanup(interaction, message)
+    }
 
     const track = queue.currentTrack
     const trackKey = track

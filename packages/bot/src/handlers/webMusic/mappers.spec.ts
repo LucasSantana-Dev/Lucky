@@ -12,6 +12,10 @@ jest.mock('../../services/musicManagement/queueResolver', () => ({
 }))
 
 import {
+    clearChosenVolumes,
+    rememberChosenVolume,
+} from '../player/chosenVolume'
+import {
     mapTrack,
     repeatModeToString,
     repeatModeToEnum,
@@ -192,14 +196,17 @@ describe('buildQueueState', () => {
             node: {
                 isPlaying: () => true,
                 isPaused: () => false,
-                volume: 80,
+                // The fade's current step, not what the listeners chose.
+                volume: 23,
                 streamTime: 12000,
             },
             repeatMode: QueueRepeatMode.QUEUE,
             channel: { id: 'vc-1', name: 'Music' },
         }
         resolveGuildQueueMock.mockReturnValue({ queue: mockQueue } as never)
+        rememberChosenVolume('guild-1', 80)
         const state = await buildQueueState({} as never, 'guild-1')
+        clearChosenVolumes()
         expect(state.guildId).toBe('guild-1')
         expect(state.currentTrack?.title).toBe('Song')
         expect(state.tracks).toHaveLength(1)

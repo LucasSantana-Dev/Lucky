@@ -89,12 +89,15 @@ jest.mock('../../handlers/player', () => ({
 const claimActiveLeaseMock = jest.fn()
 const releaseActiveLeaseMock = jest.fn().mockResolvedValue(undefined)
 let activationHooks: Array<() => void> = []
+let activationRequestHooks: Array<() => void> = []
 let activate: () => void = () => undefined
 let activePromise: Promise<void> = Promise.resolve()
 jest.mock('../../services/handover/activeLease', () => ({
     claimActiveLease: () => claimActiveLeaseMock(),
     releaseActiveLease: () => releaseActiveLeaseMock(),
     onActivation: (hook: () => void) => activationHooks.push(hook),
+    onActivationRequested: (hook: () => void) =>
+        activationRequestHooks.push(hook),
     whenActive: () => activePromise,
     activeLeaseHolderId: () => 'holder-1',
 }))
@@ -253,6 +256,7 @@ describe('BotInitializer', () => {
         startGuildReceiverMock.mockResolvedValue(true)
         stopGuildReceiverMock.mockResolvedValue(undefined)
         activationHooks = []
+        activationRequestHooks = []
         activePromise = Promise.resolve()
     })
 
@@ -265,6 +269,23 @@ describe('BotInitializer', () => {
                     resolve()
                 }
             })
+        })
+
+        it('warms the saved streams once, from the deploy request before the takeover', async () => {
+            startGuildReceiverMock.mockResolvedValue(false)
+            const init = initializer.initializeBot()
+            await new Promise((resolve) => setImmediate(resolve))
+            const { prewarmSnapshotStreams } = jest.requireMock(
+                '../../services/musicManagement/startupStreamPrewarm',
+            ) as { prewarmSnapshotStreams: jest.Mock }
+            prewarmSnapshotStreams.mockClear()
+
+            for (const hook of activationRequestHooks.splice(0)) hook()
+            expect(prewarmSnapshotStreams).toHaveBeenCalledTimes(1)
+
+            activate()
+            await init
+            expect(prewarmSnapshotStreams).toHaveBeenCalledTimes(1)
         })
 
         it('logs in and serves metrics but registers nothing that acts until it takes over', async () => {

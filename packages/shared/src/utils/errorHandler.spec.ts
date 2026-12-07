@@ -116,3 +116,32 @@ describe('setupErrorHandlers unhandledRejection', () => {
         expect(exitSpy).toHaveBeenCalledWith(1)
     })
 })
+
+describe('setupErrorHandlers signals', () => {
+    function registeredEvents(
+        options?: Parameters<typeof setupErrorHandlers>[0],
+    ) {
+        const onSpy = jest
+            .spyOn(process, 'on')
+            .mockImplementation((() => process) as never)
+        setupErrorHandlers(options)
+        const events = onSpy.mock.calls.map(([event]) => event)
+        onSpy.mockRestore()
+        return events
+    }
+
+    it('exits on SIGTERM and SIGINT by default (backend)', () => {
+        expect(registeredEvents()).toEqual(
+            expect.arrayContaining(['SIGTERM', 'SIGINT']),
+        )
+    })
+
+    it('leaves SIGTERM and SIGINT to a process with its own shutdown (bot)', () => {
+        const events = registeredEvents({ handleSignals: false })
+        expect(events).not.toContain('SIGTERM')
+        expect(events).not.toContain('SIGINT')
+        expect(events).toEqual(
+            expect.arrayContaining(['uncaughtException', 'unhandledRejection']),
+        )
+    })
+})

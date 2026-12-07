@@ -1,6 +1,7 @@
 import type { GuildQueue } from 'discord-player'
 import { debugLog, errorLog } from '@lucky/shared/utils'
 import { guildSettingsService } from '@lucky/shared/services'
+import { rememberChosenVolume } from './chosenVolume'
 
 /**
  * Smooth transitions between tracks: the volume ramps up at the start of a
@@ -27,6 +28,18 @@ type Fade = {
     volume: number
 }
 const fades = new Map<string, Fade>()
+
+/**
+ * Sets the volume a listener chose (from /volume or the web player): the
+ * transformer, the ramp's target when a fade is running, and the level the
+ * next tracks start at. Without the ramp update the next tick wrote the old
+ * level back within 200 ms, so a change from the web player did nothing.
+ */
+export function setChosenVolume(queue: GuildQueue, volume: number): void {
+    rememberChosenVolume(queue.guild.id, volume)
+    queue.node.setVolume(volume)
+    reapplyTransitionFade(queue)
+}
 
 /**
  * Each guild's choice, read from the database once per process. Track

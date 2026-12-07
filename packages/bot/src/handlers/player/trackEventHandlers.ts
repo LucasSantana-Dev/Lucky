@@ -10,6 +10,7 @@ import { handOverAtTrackStart } from '../../services/handover/guildHandover'
 import { isGuildHandedOut } from '../../services/handover/guildHandoverState'
 import { postRestartNotice } from '../../services/musicManagement/restartNotice'
 import { startTransitionFade, stopTransitionFade } from './transitionFade'
+import { chosenVolume } from './chosenVolume'
 import { QueueRepeatMode } from 'discord-player'
 import {
     infoLog,
@@ -24,7 +25,6 @@ import { replenishQueue } from '../../services/musicManagement/queueOperations'
 import { keepRequestsAheadOfAutoplay } from '../../services/musicManagement/queueEditOps'
 import { clearAutoplayGuildState } from '../../services/musicRecommendation/autoplay/replenisher'
 import { resetAutoplayCount } from '../../utils/music/autoplayManager'
-import { constants } from '@lucky/shared/config'
 import {
     scheduleNowPlayingRefresh,
     sendNowPlayingEmbed,
@@ -333,10 +333,16 @@ const handlePlayerStart = async (
             source: streamSource,
         })
         if (!resume.sessionCounted) {
-            noteSessionTrackSource(queue.guild.id, streamSource === 'youtube')
+            noteSessionTrackSource(
+                queue.guild.id,
+                streamSource === 'youtube' ||
+                    streamSource === 'youtubei-native',
+            )
         }
-        if (queue.node.volume !== constants.VOLUME)
-            queue.node.setVolume(constants.VOLUME)
+        // The fade leaves the transformer at its last faded level, so every
+        // track starts from the level the listeners chose (default 50).
+        const startVolume = chosenVolume(queue.guild.id)
+        if (queue.node.volume !== startVolume) queue.node.setVolume(startVolume)
         // After the reset above, which would otherwise overwrite the fade's
         // silent start. A fade failure must not skip the bookkeeping below.
         try {

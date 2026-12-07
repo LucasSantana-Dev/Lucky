@@ -1,16 +1,28 @@
 import type { Response } from 'express'
-import { MusicControlService, type MusicCommand } from '@lucky/shared/services'
+import {
+    MusicControlService,
+    type MusicCommand,
+    type MusicCommandData,
+    type MusicCommandType,
+} from '@lucky/shared/services'
 
 export function param(val: string | string[]): string {
     return typeof val === 'string' ? val : val[0]
 }
 
-export function buildCommand(
+/**
+ * A command for the bot, with the payload its type expects. Commands that
+ * carry no payload take no `data` argument.
+ */
+export function buildCommand<T extends MusicCommandType>(
     guildId: string,
     userId: string,
-    type: MusicCommand['type'],
-    data?: Record<string, unknown>,
-): MusicCommand {
+    type: T,
+    ...[data]: [MusicCommandData<T>] extends [never]
+        ? []
+        : [data: MusicCommandData<T>]
+): MusicCommand<T> {
+    // TS cannot tie `type` and `data` to one member of a generic union.
     return {
         id: MusicControlService.createCommandId(),
         guildId,
@@ -18,7 +30,7 @@ export function buildCommand(
         type,
         data,
         timestamp: Date.now(),
-    }
+    } as MusicCommand<T>
 }
 
 export const sseClients = new Map<string, Set<Response>>()
