@@ -22,8 +22,6 @@ import { setupMusicRoutes } from './music'
 import { setupArtistsRoutes } from './artists'
 import { setupTrackSearchRoutes } from './trackSearch'
 import { setupInternalNotifyRoutes } from './internalNotify'
-import { setupServiceGuildRoutes } from './serviceGuild'
-import { setupServiceAnnounceRoutes } from './serviceAnnounce'
 import { setupWebhookApiRoutes, setupWebhookPublicRoutes } from './webhooks'
 import { setupAdminRoutes } from './admin'
 import { setupAdminGates } from './adminGates'
@@ -34,7 +32,6 @@ import { errorHandler } from '../middleware/errorHandler'
 import { setupHealthRoutes } from './health'
 import { setupMetricsRoute } from './metrics'
 import { setupStatsRoutes } from './stats'
-import { setupForumsRoutes } from './forums'
 import { setupInviteRoute } from './invite'
 import { setupCommunityRoute } from './community'
 import { setupAddRoute } from './add'
@@ -136,10 +133,7 @@ export function setupRoutes(app: Express): void {
     setupHealthRoutes(app)
     setupMetricsRoute(app)
     setupStatsRoutes(app)
-    setupForumsRoutes(app)
     setupInternalNotifyRoutes(app)
-    setupServiceGuildRoutes(app)
-    setupServiceAnnounceRoutes(app)
     setupWebhookPublicRoutes(app)
     // Public, unauthenticated CSP report sink — registered before the shared
     // /api limiter/guards so it uses its own strict limiter (#1283).

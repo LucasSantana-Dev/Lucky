@@ -14,12 +14,12 @@ import {
 import Command from '../../../models/Command.js'
 import { infoLog, errorLog } from '@lucky/shared/utils'
 import { interactionReply } from '../../../utils/general/interactionReply.js'
-import { guildAutomationUsageTotal } from '../../../utils/monitoring/prometheus.js'
-import {
-    formatCriativariaSummary,
-    resolveSetupMode,
-    runCriativariaSetup,
-} from './helpers/serversetupCriativaria.js'
+
+type SetupMode = 'apply' | 'dry-run'
+
+function resolveSetupMode(modeValue: string | null): SetupMode {
+    return modeValue === 'dry-run' ? 'dry-run' : 'apply'
+}
 
 interface ChannelDef {
     name: string
@@ -260,16 +260,10 @@ export default new Command({
                 .setName('template')
                 .setDescription('Server template to apply')
                 .setRequired(true)
-                .addChoices(
-                    {
-                        name: 'forge-space',
-                        value: 'forge-space',
-                    },
-                    {
-                        name: 'criativaria',
-                        value: 'criativaria',
-                    },
-                ),
+                .addChoices({
+                    name: 'forge-space',
+                    value: 'forge-space',
+                }),
         )
         .addStringOption((option) =>
             option
@@ -307,42 +301,6 @@ export default new Command({
 
         const template = interaction.options.getString('template', true)
         const mode = resolveSetupMode(interaction.options.getString('mode'))
-
-        if (template === 'criativaria') {
-            infoLog({
-                message: 'serversetup: criativaria invoked',
-                data: {
-                    guildId: interaction.guild.id,
-                    userId: interaction.user.id,
-                    mode,
-                },
-            })
-            guildAutomationUsageTotal.inc({ operation: 'criativaria' })
-
-            await interaction.deferReply({ flags: MessageFlags.Ephemeral })
-            try {
-                const result = await runCriativariaSetup(
-                    interaction.guild,
-                    mode,
-                )
-                await interaction.editReply(
-                    formatCriativariaSummary(result, mode),
-                )
-                infoLog({
-                    message: `serversetup: Criativaria template executed in ${mode} mode for ${interaction.guild.name}`,
-                })
-            } catch (error) {
-                errorLog({
-                    message:
-                        'serversetup: Failed to execute Criativaria template',
-                    error,
-                })
-                await interaction.editReply(
-                    '❌ Failed to run Criativaria setup. Check logs and try again.',
-                )
-            }
-            return
-        }
 
         if (template !== 'forge-space') {
             await interactionReply({

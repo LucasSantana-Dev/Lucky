@@ -51,9 +51,6 @@ vi.mock('@/components/Music/AutoplayTelemetry', () => ({
         <div data-testid='autoplay-telemetry'>AutoplayTelemetry</div>
     ),
 }))
-vi.mock('@/components/Music/ForumThreadCta', () => ({
-    default: () => <div data-testid='forum-thread-cta'>ForumThreadCta</div>,
-}))
 
 const mockGuild = { id: '123', name: 'Test Guild' }
 
@@ -145,7 +142,6 @@ describe('MusicPage', () => {
         expect(screen.getByTestId('queue-list')).toBeInTheDocument()
         expect(screen.getByTestId('autoplay-genres')).toBeInTheDocument()
         expect(screen.getByTestId('autoplay-telemetry')).toBeInTheDocument()
-        expect(screen.getByTestId('forum-thread-cta')).toBeInTheDocument()
     })
 
     test("renders exactly one H1 (Layout's header is a non-heading label)", () => {

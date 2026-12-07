@@ -7,14 +7,12 @@ import type {
     Message,
 } from 'discord.js'
 import { ChannelType, EmbedBuilder } from 'discord.js'
-import Parser from 'rss-parser'
 import { COLOR } from '@lucky/shared/constants'
 import {
     getPrismaClient,
     debugLog,
     errorLog,
     infoLog,
-    warnLog,
     parseIntEnv,
 } from '@lucky/shared/utils'
 
@@ -222,14 +220,11 @@ export class WeeklyDigestService {
 
             const upcomingEvents = await this.getUpcomingEvents(guild)
 
-            const newGuides = await this.getNewGuidesThisWeek()
-
             const embed = this.buildDigestEmbed(
                 currentMemberCount,
                 memberDelta,
                 topMessages,
                 upcomingEvents,
-                newGuides,
             )
 
             await digestChannel.send({ embeds: [embed] })
@@ -342,79 +337,11 @@ export class WeeklyDigestService {
         }
     }
 
-    private async getNewGuidesThisWeek(): Promise<
-        Array<{ title: string; link: string }>
-    > {
-        try {
-            const feedUrl =
-                process.env.CRIATIVARIA_GUIDES_FEED_URL ||
-                'https://criativaria.com.br/rss.xml'
-
-            const parser = new Parser()
-
-            const feed = await parser.parseURL(feedUrl)
-
-            if (!feed.items || feed.items.length === 0) {
-                return []
-            }
-
-            const now = this.clock()
-            const oneWeekAgo = now - MS_PER_WEEK
-            const guides: Array<{ title: string; link: string }> = []
-
-            for (const item of feed.items) {
-                if (!item.title || !item.link) continue
-
-                if (item.pubDate) {
-                    const parsed = Date.parse(item.pubDate as string)
-                    if (Number.isNaN(parsed)) {
-                        continue
-                    }
-                    const itemTime = parsed
-                    if (itemTime < oneWeekAgo) {
-                        continue
-                    }
-                    if (itemTime > now) {
-                        continue
-                    }
-                } else {
-                    continue
-                }
-
-                guides.push({
-                    title: item.title,
-
-                    link: item.link,
-                })
-
-                if (guides.length >= 3) break
-            }
-
-            return guides
-        } catch (error: unknown) {
-            // A 404 or network hiccup on an external feed is not actionable;
-            // log at warn so it doesn't page oncall (LUCKY-4X).
-            warnLog({
-                message: 'rss feed unavailable, skipping guides section',
-                error,
-                data: {
-                    feedUrl:
-                        process.env.CRIATIVARIA_GUIDES_FEED_URL ||
-                        'https://criativaria.com.br/rss.xml',
-                    reason:
-                        error instanceof Error ? error.message : String(error),
-                },
-            })
-            return []
-        }
-    }
-
     private buildDigestEmbed(
         memberCount: number,
         memberDelta: number,
         topMessages: ReactionCount[],
         upcomingEvents: string[],
-        newGuides: Array<{ title: string; link: string }>,
     ): EmbedBuilder {
         const embed = new EmbedBuilder()
             .setColor(COLOR.LUCKY_PURPLE)
@@ -466,35 +393,6 @@ export class WeeklyDigestService {
                 value: 'Nada agendado',
                 inline: false,
             })
-        }
-
-        if (newGuides.length > 0) {
-            const MAX_FIELD_VALUE = 1024
-            const MAX_TITLE_LENGTH = 80
-            const truncatedGuides = newGuides.map((guide) => {
-                const title =
-                    guide.title.length > MAX_TITLE_LENGTH
-                        ? `${guide.title.substring(0, MAX_TITLE_LENGTH)}…`
-                        : guide.title
-                return `[📚 ${title}](${guide.link})`
-            })
-
-            let guidesList = ''
-            for (const guide of truncatedGuides) {
-                const line = `${guidesList ? '\n' : ''}${guide}`
-                if ((guidesList + line).length > MAX_FIELD_VALUE) {
-                    continue
-                }
-                guidesList = guidesList + line
-            }
-
-            if (guidesList) {
-                embed.addFields({
-                    name: '📚 Novos guias da semana',
-                    value: guidesList,
-                    inline: false,
-                })
-            }
         }
 
         return embed

@@ -65,8 +65,6 @@ import { directoryStatsScheduler } from '../../utils/general/directoryStatsSched
 import { modDigestSchedulerService } from '../../utils/moderation/modDigestScheduler'
 import { channelPurgeScheduler } from '../../utils/general/channelPurgeScheduler'
 import { dataRetentionScheduler } from '../../utils/general/dataRetentionScheduler'
-import { aiDevToolkitService } from '../../services/AiDevToolkitService'
-import { criativariaLiveNotificationService } from '../../services/CriativariaLiveNotificationService'
 import { weeklyDigestService } from '../../services/WeeklyDigestService'
 import { stopTwitchService } from '../../twitch'
 import { stopBatchJobWorker } from '../../workers/batchJobWorker'
@@ -451,14 +449,6 @@ export class BotInitializer {
             [
                 'Error stopping data retention scheduler:',
                 () => dataRetentionScheduler.stop(),
-            ],
-            [
-                'Error stopping AI dev toolkit service:',
-                () => aiDevToolkitService.stop(),
-            ],
-            [
-                'Error stopping Criativaria live notification service:',
-                () => criativariaLiveNotificationService.stop(),
             ],
             [
                 'Error stopping weekly digest service:',

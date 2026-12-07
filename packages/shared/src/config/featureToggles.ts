@@ -120,7 +120,7 @@ const defaultToggles: Record<FeatureToggleName, FeatureToggleConfig> = {
     RSS_BRIDGE: {
         name: 'RSS_BRIDGE',
         enabled: true,
-        description: 'Enable RSS feed polling for Criativaria guides',
+        description: 'Enable RSS feed polling',
         category: 'integrations',
         appliesOn: 'restart',
     },
