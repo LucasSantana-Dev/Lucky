@@ -4,7 +4,11 @@ import {
     captureException,
     debugLog,
     errorLog,
+    findDeezerArtist,
     findDeezerArtistPicture,
+    getDeezerRelatedArtists,
+    searchDeezerArtists,
+    type DeezerCatalogArtist,
     getPrismaClient,
     searchSpotifyArtists,
     getSpotifyRelatedArtists,
@@ -75,6 +79,25 @@ const RESOLVE_CONCURRENCY = 6
 // The history ranking is two GROUP BY over 180 days; recomputed at most
 // this often per person and server.
 const HISTORY_CACHE_MS = 10 * 60 * 1000
+// Artist search and "similar to" sizes for the taste page.
+const SEARCH_LIMIT = 20
+const RELATED_LIMIT = 25
+// Ids of artists that came from Deezer, so they never pass for a Spotify id.
+const DEEZER_ID_PREFIX = 'deezer:'
+
+function fromDeezerArtist(artist: DeezerCatalogArtist): SpotifyArtist {
+    return {
+        id: `${DEEZER_ID_PREFIX}${artist.id}`,
+        name: artist.name,
+        imageUrl: artist.imageUrl,
+        // Spotify's 0 to 100 scale, from fans: 10 M fans or more is 100.
+        popularity: Math.min(
+            100,
+            Math.round((Math.log10(Math.max(artist.fans, 1)) / 7) * 100),
+        ),
+        genres: [],
+    }
+}
 
 /**
  * Collects suggestions in tier order. One entry per artist: a second sighting
@@ -1005,6 +1028,12 @@ export class ArtistSuggestionService {
         if (!q) {
             throw AppError.badRequest('Missing query parameter q')
         }
+        // Deezer first (Luk, 6/12: Deezer is the main catalog): no quota,
+        // ~300 ms. Spotify only when Deezer has nothing.
+        const fromDeezer = (await searchDeezerArtists(q, SEARCH_LIMIT)).map(
+            fromDeezerArtist,
+        )
+        if (fromDeezer.length > 0) return fromDeezer
         if (!isSpotifyAuthConfigured()) {
             throw AppError.serviceUnavailable('Spotify not configured')
         }
@@ -1012,9 +1041,15 @@ export class ArtistSuggestionService {
         if (!token) {
             throw AppError.serviceUnavailable('Failed to get Spotify token')
         }
-        return searchSpotifyArtists(token, q, 12)
+        return searchSpotifyArtists(token, q, SEARCH_LIMIT)
     }
 
+    /**
+     * Artists like this one. Deezer's "fans also like" first (one search and
+     * one call, no quota); the old path (Last.fm similar names, each looked
+     * up on Spotify, or Spotify's related) only when Deezer has nothing.
+     * An id from a Deezer search ("deezer:123") skips the name lookup.
+     */
     async handleGetRelatedArtists(
         artistId: string | undefined,
         artistName?: unknown,
@@ -1022,6 +1057,21 @@ export class ArtistSuggestionService {
         if (!artistId) {
             throw AppError.badRequest('Missing artistId parameter')
         }
+        const name =
+            typeof artistName === 'string' && artistName.trim()
+                ? artistName.trim()
+                : undefined
+        const cacheKey = `related:${artistId}`
+        const cached = this.similarCache.get(cacheKey)
+        if (cached) return cached
+
+        const fromDeezer = await this.relatedFromDeezer(artistId, name)
+        if (fromDeezer.length > 0) {
+            this.similarCache.set(cacheKey, fromDeezer)
+            return fromDeezer
+        }
+        if (artistId.startsWith(DEEZER_ID_PREFIX) && !name) return []
+
         if (!isSpotifyAuthConfigured()) {
             throw AppError.serviceUnavailable('Spotify not configured')
         }
@@ -1029,20 +1079,39 @@ export class ArtistSuggestionService {
         if (!token) {
             throw AppError.serviceUnavailable('Failed to get Spotify token')
         }
-        const name =
-            typeof artistName === 'string' && artistName.trim()
-                ? artistName.trim()
-                : undefined
-        const cached = this.similarCache.get(`related:${artistId}`)
-        if (cached) return cached
+        const spotifyId = artistId.startsWith(DEEZER_ID_PREFIX)
+            ? null
+            : artistId
         const related =
             (name
-                ? await getSimilarArtistsByName(token, name, 30)
-                : await getSpotifyRelatedArtists(token, artistId, 30)) ?? []
+                ? await getSimilarArtistsByName(token, name, RELATED_LIMIT)
+                : spotifyId
+                  ? await getSpotifyRelatedArtists(
+                        token,
+                        spotifyId,
+                        RELATED_LIMIT,
+                    )
+                  : []) ?? []
         if (related.length > 0) {
-            this.similarCache.set(`related:${artistId}`, related)
+            this.similarCache.set(cacheKey, related)
         }
         return related
+    }
+
+    private async relatedFromDeezer(
+        artistId: string,
+        name: string | undefined,
+    ): Promise<SpotifyArtist[]> {
+        const deezerId = artistId.startsWith(DEEZER_ID_PREFIX)
+            ? artistId.slice(DEEZER_ID_PREFIX.length)
+            : name
+              ? (await findDeezerArtist(name))?.id
+              : undefined
+        if (!deezerId) return []
+        const selfKey = name ? normalizeArtistKey(name) : ''
+        return (await getDeezerRelatedArtists(deezerId, RELATED_LIMIT))
+            .filter((a) => normalizeArtistKey(a.name) !== selfKey)
+            .map(fromDeezerArtist)
     }
 
     async handleGetPreferredArtists(

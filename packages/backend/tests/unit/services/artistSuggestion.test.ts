@@ -25,6 +25,9 @@ jest.mock('@lucky/shared/utils', () => {
         getPrismaClient: jest.fn(),
         searchSpotifyArtists: jest.fn(),
         findDeezerArtistPicture: jest.fn(async () => null),
+        searchDeezerArtists: jest.fn(async () => []),
+        findDeezerArtist: jest.fn(async () => null),
+        getDeezerRelatedArtists: jest.fn(async () => []),
         isSpotifyBlocked: jest.fn(() => false),
         getSpotifyRelatedArtists: jest.fn(),
         getSimilarArtistsByName: jest.fn(),
@@ -507,8 +510,34 @@ describe('ArtistSuggestionService', () => {
             expect(searchSpotifyArtists).toHaveBeenCalledWith(
                 'token_123',
                 'test',
-                12,
+                20,
             )
+        })
+
+        test('answers from Deezer first and skips Spotify', async () => {
+            const { searchDeezerArtists, searchSpotifyArtists } =
+                await import('@lucky/shared/utils')
+            jest.mocked(searchDeezerArtists).mockResolvedValueOnce([
+                {
+                    id: '399',
+                    name: 'Radiohead',
+                    imageUrl: 'https://e-cdns-images.dzcdn.net/r.jpg',
+                    fans: 4_000_000,
+                },
+            ])
+
+            const results = await service.handleSearchArtists('radiohead')
+
+            expect(results).toEqual([
+                {
+                    id: 'deezer:399',
+                    name: 'Radiohead',
+                    imageUrl: 'https://e-cdns-images.dzcdn.net/r.jpg',
+                    popularity: 94,
+                    genres: [],
+                },
+            ])
+            expect(searchSpotifyArtists).not.toHaveBeenCalled()
         })
     })
 
@@ -550,7 +579,7 @@ describe('ArtistSuggestionService', () => {
             expect(getSpotifyRelatedArtists).toHaveBeenCalledWith(
                 'token_123',
                 'artist_1',
-                30,
+                25,
             )
         })
 
@@ -570,9 +599,50 @@ describe('ArtistSuggestionService', () => {
             expect(getSimilarArtistsByName).toHaveBeenCalledWith(
                 'token_123',
                 'Anitta',
-                30,
+                25,
             )
             expect(getSpotifyRelatedArtists).not.toHaveBeenCalled()
+        })
+
+        test("uses Deezer's related list by name, without the artist itself", async () => {
+            const {
+                findDeezerArtist,
+                getDeezerRelatedArtists,
+                getSimilarArtistsByName,
+            } = await import('@lucky/shared/utils')
+            jest.mocked(findDeezerArtist).mockResolvedValueOnce({
+                id: '399',
+                name: 'Radiohead',
+                imageUrl: null,
+                fans: 1,
+            })
+            jest.mocked(getDeezerRelatedArtists).mockResolvedValueOnce([
+                { id: '1', name: 'Radiohead', imageUrl: null, fans: 1 },
+                { id: '2', name: 'Thom Yorke', imageUrl: null, fans: 10 },
+            ])
+
+            const results = await service.handleGetRelatedArtists(
+                'spotify_rh',
+                'Radiohead',
+            )
+
+            expect(results.map((a) => a.id)).toEqual(['deezer:2'])
+            expect(getDeezerRelatedArtists).toHaveBeenCalledWith('399', 25)
+            expect(getSimilarArtistsByName).not.toHaveBeenCalled()
+        })
+
+        test('a Deezer id skips the name lookup', async () => {
+            const { findDeezerArtist, getDeezerRelatedArtists } =
+                await import('@lucky/shared/utils')
+            jest.mocked(getDeezerRelatedArtists).mockResolvedValueOnce([
+                { id: '2', name: 'Thom Yorke', imageUrl: null, fans: 10 },
+            ])
+
+            const results = await service.handleGetRelatedArtists('deezer:399')
+
+            expect(results.map((a) => a.name)).toEqual(['Thom Yorke'])
+            expect(findDeezerArtist).not.toHaveBeenCalled()
+            expect(getDeezerRelatedArtists).toHaveBeenCalledWith('399', 25)
         })
     })
 

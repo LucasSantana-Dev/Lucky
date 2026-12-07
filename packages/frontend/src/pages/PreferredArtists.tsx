@@ -25,6 +25,18 @@ function normalizeArtistKey(name: string): string {
 }
 
 /**
+ * Looser key to spot the same artist under another spelling: accents
+ * dropped and a leading "The" ignored, so "Björk" matches a like saved as
+ * "Bjork" and "The Weeknd" one saved as "Weeknd".
+ */
+function foldArtistName(name: string): string {
+    const withoutThe = name.trim().replace(/^the\s+/i, '')
+    return normalizeArtistKey(
+        withoutThe.normalize('NFD').replace(/\p{M}+/gu, ''),
+    )
+}
+
+/**
  * A 503 here means Spotify answered too slowly (a slow or rate-limited
  * lookup), and that slow lookup keeps filling the server's caches after the
  * answer, so a second try a few seconds later usually has artists. Retry
@@ -53,11 +65,20 @@ async function fetchSuggestionsWithRetry(
     }
 }
 
-/** Shelves "Parecido com" built from liked and most played artists. */
-const MAX_SIMILAR_SHELVES = 3
-/** Shelves opened by a click or a like stay on top, up to this many. */
+/**
+ * "Parecido com" shelves added at a time: on load, and each time the end of
+ * the page comes into view (or "Show more" is pressed). Anchors come from
+ * your likes, then what the server plays most, then artists found in the
+ * shelves already shown, so the page keeps going.
+ */
+const SIMILAR_BATCH = 3
+/** Shelves above "Most played"; the rest go below "Artists to discover". */
+const SIMILAR_ABOVE = 2
+/** Shelves opened with "See similar" stay on top, up to this many. */
 const MAX_OPENED_SHELVES = 2
-const TOP_PLAYED_LIMIT = 20
+/** Safety cap on endless shelves (each one is a request). */
+const MAX_SIMILAR_SHELVES = 30
+const TOP_PLAYED_LIMIT = 30
 
 interface PlayedArtist {
     name: string
@@ -109,6 +130,9 @@ export default function PreferredArtistsPage() {
     // Artists blocked before this visit stay out of the discovery shelves;
     // one blocked now stays visible (greyed) so the undo has a target.
     const [hiddenBlocked, setHiddenBlocked] = useState<Set<string>>(new Set())
+    // Artists liked before this visit are left out of the other shelves (each
+    // name shows once); one liked now stays where it is, heart filled.
+    const [likedAtLoad, setLikedAtLoad] = useState<Set<string>>(new Set())
 
     const [suggestions, setSuggestions] = useState<SpotifyArtist[]>([])
     const [suggestionsLoading, setSuggestionsLoading] = useState(true)
@@ -118,6 +142,9 @@ export default function PreferredArtistsPage() {
     const [playedLoading, setPlayedLoading] = useState(true)
 
     const [opened, setOpened] = useState<SpotifyArtist[]>([])
+    // "Edit" on the liked artists: each card gets a one-tap remove.
+    const [editingLiked, setEditingLiked] = useState(false)
+    const [anchorList, setAnchorList] = useState<SpotifyArtist[]>([])
     const [related, setRelated] = useState<Map<string, RelatedState>>(new Map())
     const requestedRelated = useRef<Set<string>>(new Set())
 
@@ -143,6 +170,13 @@ export default function PreferredArtistsPage() {
                 new Set(
                     res.data.preferences
                         .filter((p) => p.preference === 'block')
+                        .map((p) => p.artistKey),
+                ),
+            )
+            setLikedAtLoad(
+                new Set(
+                    res.data.preferences
+                        .filter((p) => p.preference === 'prefer')
                         .map((p) => p.artistKey),
                 ),
             )
@@ -211,11 +245,14 @@ export default function PreferredArtistsPage() {
 
     useEffect(() => {
         setOpened([])
+        setAnchorList([])
+        setEditingLiked(false)
         setRelated(new Map())
         requestedRelated.current = new Set()
         relatedGeneration.current += 1
         pendingKeys.current = new Set()
         setHiddenBlocked(new Set())
+        setLikedAtLoad(new Set())
         setPreferences(new Map())
         setPreferencesLoaded(false)
         setSuggestions([])
@@ -265,34 +302,102 @@ export default function PreferredArtistsPage() {
         [preferences],
     )
 
-    const preferenceOf = useCallback(
-        (name: string): TastePreference =>
-            preferences.get(normalizeArtistKey(name))?.preference ?? null,
-        [preferences],
+    // Every saved artist by its loose key, to match other spellings.
+    const savedByFold = useMemo(() => {
+        const map = new Map<string, ArtistPreference>()
+        for (const p of preferences.values()) {
+            const fold = foldArtistName(p.artistName)
+            if (fold) map.set(fold, p)
+        }
+        return map
+    }, [preferences])
+
+    const findPreference = useCallback(
+        (name: string): ArtistPreference | undefined =>
+            preferences.get(normalizeArtistKey(name)) ??
+            savedByFold.get(foldArtistName(name)),
+        [preferences, savedByFold],
     )
 
-    // Anchors of the "Parecido com" shelves: what you opened or just liked,
-    // then your likes (newest first), then what the server plays most.
-    const anchors = useMemo(() => {
-        const seen = new Set<string>()
+    const preferenceOf = useCallback(
+        (name: string): TastePreference =>
+            findPreference(name)?.preference ?? null,
+        [findPreference],
+    )
+
+    // Loose keys of artists saved before this visit (liked or blocked):
+    // they stay out of every discovery shelf, whatever the spelling.
+    const savedAtLoad = useMemo(() => {
+        const set = new Set<string>()
+        for (const p of preferences.values()) {
+            if (likedAtLoad.has(p.artistKey) || hiddenBlocked.has(p.artistKey))
+                set.add(foldArtistName(p.artistName))
+        }
+        return set
+    }, [preferences, likedAtLoad, hiddenBlocked])
+
+    // Next anchors for "Parecido com" shelves, in order: your likes (newest
+    // first), what the server plays most, then artists from the shelves
+    // already loaded (round robin), so scrolling keeps finding new ones.
+    const nextAnchors = useMemo(() => {
+        const taken = new Set(
+            [...opened, ...anchorList].map((a) => normalizeArtistKey(a.name)),
+        )
         const pick: SpotifyArtist[] = []
         const add = (artist: SpotifyArtist) => {
             const key = normalizeArtistKey(artist.name)
-            if (!key || seen.has(key) || hiddenBlocked.has(key)) return
-            seen.add(key)
+            if (!key || taken.has(key) || hiddenBlocked.has(key)) return
+            if (findPreference(artist.name)?.preference === 'block') return
+            taken.add(key)
             pick.push(artist)
         }
-        opened.slice(0, MAX_OPENED_SHELVES).forEach(add)
-        const base = pick.length
-        for (const candidate of [
-            ...liked.map(prefToArtist),
-            ...played.map(playedToArtist),
-        ]) {
-            if (pick.length - base >= MAX_SIMILAR_SHELVES) break
-            add(candidate)
+        liked.map(prefToArtist).forEach(add)
+        played.map(playedToArtist).forEach(add)
+        const lists = [...opened, ...anchorList].map(
+            (a) => related.get(normalizeArtistKey(a.name))?.artists ?? [],
+        )
+        const longest = Math.max(0, ...lists.map((l) => l.length))
+        for (let i = 0; i < longest && pick.length < SIMILAR_BATCH; i++) {
+            for (const list of lists) {
+                const artist = list[i]
+                if (artist) add(artist)
+            }
         }
-        return pick
-    }, [opened, liked, played, hiddenBlocked])
+        return pick.slice(0, SIMILAR_BATCH)
+    }, [
+        opened,
+        anchorList,
+        liked,
+        played,
+        related,
+        hiddenBlocked,
+        findPreference,
+    ])
+
+    const canShowMore = anchorList.length < MAX_SIMILAR_SHELVES
+    const showMoreSimilar = useCallback(() => {
+        if (nextAnchors.length === 0 || !canShowMore) return
+        setAnchorList((prev) => [...prev, ...nextAnchors])
+    }, [nextAnchors, canShowMore])
+
+    // First batch once likes and plays are in.
+    useEffect(() => {
+        if (!preferencesLoaded || playedLoading || anchorList.length > 0) return
+        showMoreSimilar()
+    }, [preferencesLoaded, playedLoading, anchorList.length, showMoreSimilar])
+
+    const anchors = useMemo(() => {
+        const seen = new Set<string>()
+        return [...opened.slice(0, MAX_OPENED_SHELVES), ...anchorList].filter(
+            (artist) => {
+                const key = normalizeArtistKey(artist.name)
+                if (!key || seen.has(key) || hiddenBlocked.has(key))
+                    return false
+                seen.add(key)
+                return true
+            },
+        )
+    }, [opened, anchorList, hiddenBlocked])
 
     useEffect(() => {
         for (const anchor of anchors) {
@@ -387,8 +492,14 @@ export default function PreferredArtistsPage() {
             restore?: ArtistPreference,
         ) => {
             const key = normalizeArtistKey(artist.name)
+            const fold = foldArtistName(artist.name)
             setPreferences((prev) => {
                 const map = new Map(prev)
+                // Drop the same artist saved under another spelling.
+                for (const [k, p] of prev) {
+                    if (k !== key && foldArtistName(p.artistName) === fold)
+                        map.delete(k)
+                }
                 if (restore) {
                     map.set(restore.artistKey, restore)
                 } else if (next === null) {
@@ -421,7 +532,7 @@ export default function PreferredArtistsPage() {
         (artist: SpotifyArtist, wanted: 'prefer' | 'block') => {
             const key = normalizeArtistKey(artist.name)
             if (!key || !guildId || pendingKeys.current.has(key)) return
-            const previous = preferences.get(key)
+            const previous = findPreference(artist.name)
             const next: TastePreference =
                 previous?.preference === wanted ? null : wanted
             const name = capitalizeWords(artist.name)
@@ -438,9 +549,10 @@ export default function PreferredArtistsPage() {
                     return set
                 })
 
+            // The heart changes at once and the page stays put: a like
+            // feeds the next "Parecido com" shelves instead of moving things.
             applyLocal(artist, next)
             if (next !== 'block') unhide()
-            if (next === 'prefer') openSimilar(artist)
 
             const undo = () => {
                 // Too late once the server changed, a save for this artist
@@ -487,13 +599,44 @@ export default function PreferredArtistsPage() {
                 })
                 .finally(() => pendingKeys.current.delete(key))
         },
-        [guildId, preferences, applyLocal, openSimilar, savePreference, t],
+        [guildId, findPreference, applyLocal, savePreference, t],
+    )
+
+    useEffect(() => {
+        if (liked.length === 0) setEditingLiked(false)
+    }, [liked.length])
+
+    const playArtist = useCallback(
+        async (artist: SpotifyArtist, now: boolean) => {
+            if (!guildId) return
+            const name = capitalizeWords(artist.name)
+            try {
+                const res = await api.music.play(guildId, name, undefined, now)
+                if (res.data?.success === false) {
+                    toast.error(res.data.error || t('playFailed'))
+                    return
+                }
+                toast(
+                    now
+                        ? t('toastPlaying', { name })
+                        : t('toastQueued', { name }),
+                )
+            } catch (err) {
+                toast.error(
+                    err instanceof ApiError && err.message
+                        ? err.message
+                        : t('playFailed'),
+                )
+            }
+        },
+        [guildId, t],
     )
 
     const renderCard = (
         artist: SpotifyArtist,
         subtitle?: string,
         keyPrefix = '',
+        removable = false,
     ) => (
         <ArtistCard
             key={`${keyPrefix}${artist.id}-${normalizeArtistKey(artist.name)}`}
@@ -504,14 +647,123 @@ export default function PreferredArtistsPage() {
             onOpen={() => openSimilar(artist)}
             onPrefer={() => togglePreference(artist, 'prefer')}
             onBlock={() => togglePreference(artist, 'block')}
+            onPlayNow={() => void playArtist(artist, true)}
+            onQueue={() => void playArtist(artist, false)}
+            onRemove={
+                removable ? () => togglePreference(artist, 'prefer') : undefined
+            }
         />
     )
 
-    const withoutBlocked = (artists: SpotifyArtist[], exclude?: string) =>
-        artists.filter((a) => {
-            const key = normalizeArtistKey(a.name)
-            return key && key !== exclude && !hiddenBlocked.has(key)
+    const editButton =
+        liked.length > 0 ? (
+            <button
+                type='button'
+                onClick={() => setEditingLiked((v) => !v)}
+                aria-pressed={editingLiked}
+                className={
+                    editingLiked
+                        ? 'lucky-focus-visible rounded-full bg-lucky-brand-strong px-4 py-1.5 type-body-sm font-medium text-white hover:bg-lucky-brand-deep'
+                        : 'lucky-focus-visible rounded-full px-4 py-1.5 type-body-sm font-medium ring-1 ring-lucky-border text-lucky-text-primary hover:bg-lucky-bg-tertiary'
+                }
+            >
+                {editingLiked ? t('doneEditing') : t('editLiked')}
+            </button>
+        ) : null
+
+    // Each artist shows once on the page, in this order: your likes, the
+    // server's most played, the "Parecido com" shelves top to bottom, then
+    // "Artists to discover". Only shelves already loaded claim names, and
+    // one liked or blocked during the visit stays where it was clicked.
+    const layout = useMemo(() => {
+        const claimed = new Set<string>(savedAtLoad)
+        const take = (artists: readonly SpotifyArtist[]) => {
+            const out: SpotifyArtist[] = []
+            for (const artist of artists) {
+                const key = foldArtistName(artist.name)
+                if (!key || claimed.has(key)) continue
+                claimed.add(key)
+                out.push(artist)
+            }
+            return out
+        }
+        const playedShown = played.filter((p) => {
+            const key = foldArtistName(p.name)
+            if (!key || claimed.has(key)) return false
+            claimed.add(key)
+            return true
         })
+        const similar = new Map<string, SpotifyArtist[]>()
+        const claimSimilar = (list: SpotifyArtist[]) => {
+            for (const anchor of list) {
+                const key = normalizeArtistKey(anchor.name)
+                const state = related.get(key)
+                if (state?.status !== 'ready') continue
+                similar.set(
+                    key,
+                    take(
+                        state.artists.filter(
+                            (a) =>
+                                foldArtistName(a.name) !==
+                                foldArtistName(anchor.name),
+                        ),
+                    ),
+                )
+            }
+        }
+        claimSimilar(anchors.slice(0, SIMILAR_ABOVE))
+        const discover = take(suggestions)
+        claimSimilar(anchors.slice(SIMILAR_ABOVE))
+        return { playedShown, similar, discover }
+    }, [savedAtLoad, played, related, anchors, suggestions])
+
+    // Endless shelves: the next batch loads when the end of the page shows.
+    const sentinelRef = useRef<HTMLDivElement | null>(null)
+    useEffect(() => {
+        const node = sentinelRef.current
+        if (!node || typeof IntersectionObserver === 'undefined') return
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((e) => e.isIntersecting)) showMoreSimilar()
+            },
+            { rootMargin: '400px 0px' },
+        )
+        observer.observe(node)
+        return () => observer.disconnect()
+    }, [showMoreSimilar])
+
+    const renderSimilar = (anchor: SpotifyArtist) => {
+        const key = normalizeArtistKey(anchor.name)
+        const state = related.get(key)
+        if (state?.status === 'error') return null
+        const artists = layout.similar.get(key) ?? []
+        if (state?.status === 'ready' && artists.length === 0) return null
+        return (
+            <Shelf
+                key={`similar-${key}`}
+                id={`similar-${key}`}
+                strapline={t('similarTo')}
+                title={capitalizeWords(anchor.name)}
+                anchor={
+                    <ArtistAvatar
+                        name={anchor.name}
+                        imageUrl={anchor.imageUrl}
+                        size='sm'
+                        className='h-12 w-12'
+                    />
+                }
+                placeholder={
+                    !state || state.status === 'loading' ? (
+                        <ShelfSkeleton />
+                    ) : undefined
+                }
+            >
+                {artists.map((artist) =>
+                    renderCard(artist, undefined, `${key}-`),
+                )}
+            </Shelf>
+        )
+    }
 
     if (!selectedGuild) {
         return (
@@ -606,16 +858,21 @@ export default function PreferredArtistsPage() {
                                 })}
                             </h2>
                         </div>
-                        <button
-                            type='button'
-                            onClick={() => setSearchParams({})}
-                            className='lucky-focus-visible rounded-full px-4 py-1.5 type-body-sm font-medium ring-1 ring-lucky-border text-lucky-text-primary hover:bg-lucky-bg-tertiary'
-                        >
-                            {t('back')}
-                        </button>
+                        <div className='flex items-center gap-2'>
+                            {editButton}
+                            <button
+                                type='button'
+                                onClick={() => setSearchParams({})}
+                                className='lucky-focus-visible rounded-full px-4 py-1.5 type-body-sm font-medium ring-1 ring-lucky-border text-lucky-text-primary hover:bg-lucky-bg-tertiary'
+                            >
+                                {t('back')}
+                            </button>
+                        </div>
                     </div>
                     <div className='flex flex-wrap gap-x-5 gap-y-8'>
-                        {likedArtists.map((artist) => renderCard(artist))}
+                        {likedArtists.map((artist) =>
+                            renderCard(artist, undefined, '', editingLiked),
+                        )}
                     </div>
                 </section>
             ) : (
@@ -626,15 +883,18 @@ export default function PreferredArtistsPage() {
                         title={t('likedArtists')}
                         actions={
                             liked.length > 0 ? (
-                                <button
-                                    type='button'
-                                    onClick={() =>
-                                        setSearchParams({ view: 'liked' })
-                                    }
-                                    className='lucky-focus-visible rounded-full px-4 py-1.5 type-body-sm font-medium ring-1 ring-lucky-border text-lucky-text-primary hover:bg-lucky-bg-tertiary'
-                                >
-                                    {t('seeAll', { count: liked.length })}
-                                </button>
+                                <div className='flex items-center gap-2'>
+                                    {editButton}
+                                    <button
+                                        type='button'
+                                        onClick={() =>
+                                            setSearchParams({ view: 'liked' })
+                                        }
+                                        className='lucky-focus-visible rounded-full px-4 py-1.5 type-body-sm font-medium ring-1 ring-lucky-border text-lucky-text-primary hover:bg-lucky-bg-tertiary'
+                                    >
+                                        {t('seeAll', { count: liked.length })}
+                                    </button>
+                                </div>
                             ) : undefined
                         }
                         placeholder={
@@ -653,46 +913,16 @@ export default function PreferredArtistsPage() {
                         }
                     >
                         {likedArtists.map((artist) =>
-                            renderCard(artist, undefined, 'liked-'),
+                            renderCard(
+                                artist,
+                                undefined,
+                                'liked-',
+                                editingLiked,
+                            ),
                         )}
                     </Shelf>
 
-                    {anchors.map((anchor) => {
-                        const key = normalizeArtistKey(anchor.name)
-                        const state = related.get(key)
-                        const artists = withoutBlocked(
-                            state?.artists ?? [],
-                            key,
-                        )
-                        if (state?.status === 'error') return null
-                        if (state?.status === 'ready' && artists.length === 0)
-                            return null
-                        return (
-                            <Shelf
-                                key={`similar-${key}`}
-                                id={`similar-${key}`}
-                                strapline={t('similarTo')}
-                                title={capitalizeWords(anchor.name)}
-                                anchor={
-                                    <ArtistAvatar
-                                        name={anchor.name}
-                                        imageUrl={anchor.imageUrl}
-                                        size='sm'
-                                        className='h-12 w-12'
-                                    />
-                                }
-                                placeholder={
-                                    !state || state.status === 'loading' ? (
-                                        <ShelfSkeleton />
-                                    ) : undefined
-                                }
-                            >
-                                {artists.map((artist) =>
-                                    renderCard(artist, undefined, `${key}-`),
-                                )}
-                            </Shelf>
-                        )
-                    })}
+                    {anchors.slice(0, SIMILAR_ABOVE).map(renderSimilar)}
 
                     {(playedLoading || played.length > 0) && (
                         <Shelf
@@ -705,20 +935,13 @@ export default function PreferredArtistsPage() {
                                 playedLoading ? <ShelfSkeleton /> : undefined
                             }
                         >
-                            {played
-                                .filter(
-                                    (p) =>
-                                        !hiddenBlocked.has(
-                                            normalizeArtistKey(p.name),
-                                        ),
-                                )
-                                .map((p) =>
-                                    renderCard(
-                                        playedToArtist(p),
-                                        t('plays', { count: p.plays }),
-                                        'played-',
-                                    ),
-                                )}
+                            {layout.playedShown.map((p) =>
+                                renderCard(
+                                    playedToArtist(p),
+                                    t('plays', { count: p.plays }),
+                                    'played-',
+                                ),
+                            )}
                         </Shelf>
                     )}
 
@@ -742,17 +965,31 @@ export default function PreferredArtistsPage() {
                                         {t('tryAgain')}
                                     </button>
                                 </div>
-                            ) : withoutBlocked(suggestions).length === 0 ? (
+                            ) : layout.discover.length === 0 ? (
                                 <p className='type-body-sm text-lucky-text-tertiary'>
                                     {t('noSuggestionsAvailable')}
                                 </p>
                             ) : undefined
                         }
                     >
-                        {withoutBlocked(suggestions).map((artist) =>
+                        {layout.discover.map((artist) =>
                             renderCard(artist, undefined, 'discover-'),
                         )}
                     </Shelf>
+
+                    {anchors.slice(SIMILAR_ABOVE).map(renderSimilar)}
+
+                    <div ref={sentinelRef} className='flex justify-center'>
+                        {nextAnchors.length > 0 && canShowMore && (
+                            <button
+                                type='button'
+                                onClick={showMoreSimilar}
+                                className='lucky-focus-visible rounded-full px-5 py-2 type-body-sm font-medium ring-1 ring-lucky-border text-lucky-text-primary hover:bg-lucky-bg-tertiary'
+                            >
+                                {t('showMore')}
+                            </button>
+                        )}
+                    </div>
 
                     {blocked.length > 0 && (
                         <section
