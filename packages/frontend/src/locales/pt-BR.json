@@ -1582,7 +1582,9 @@
         "showLess": "Mostrar menos",
         "blockedSummary_one": "Você não quer ouvir {{count}} artista.",
         "blockedSummary_other": "Você não quer ouvir {{count}} artistas.",
-        "blockedSeeList": "Ver a lista"
+        "blockedSeeList": "Ver a lista",
+        "similarUnavailable": "Não deu pra carregar artistas parecidos com {{name}}.",
+        "noSimilarFound": "Nenhum artista novo parecido com {{name}} por enquanto."
     },
     "reactionRoles": {
         "title": "Título",

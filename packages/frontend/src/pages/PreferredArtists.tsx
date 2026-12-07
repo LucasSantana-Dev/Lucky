@@ -182,6 +182,8 @@ export default function PreferredArtistsPage() {
     const [anchorList, setAnchorList] = useState<SpotifyArtist[]>([])
     const [related, setRelated] = useState<Map<string, RelatedState>>(new Map())
     const requestedRelated = useRef<Set<string>>(new Set())
+    // Bumped by "Try again" on one artist's list, to ask for it again.
+    const [relatedRetry, setRelatedRetry] = useState(0)
 
     // Answers that arrive after a switch to another server are dropped, so
     // one server's likes and plays never show (or get saved) on another.
@@ -474,7 +476,7 @@ export default function PreferredArtistsPage() {
                     )
                 })
         }
-    }, [anchors])
+    }, [anchors, relatedRetry])
 
     const openSimilar = useCallback((artist: SpotifyArtist) => {
         const key = normalizeArtistKey(artist.name)
@@ -851,16 +853,16 @@ export default function PreferredArtistsPage() {
         )
     }, [preferences, anchors, layout])
 
+    // Photos are the same on every server, so an answer is kept even after
+    // a switch; a failed batch is forgotten so the next render asks again.
     useEffect(() => {
         if (!guildId || missingPhotoNames.length === 0) return
-        const isStale = () => guildRef.current !== guildId
         for (let i = 0; i < missingPhotoNames.length; i += PHOTO_BATCH) {
             const batch = missingPhotoNames.slice(i, i + PHOTO_BATCH)
             batch.forEach((n) => requestedPhotos.current.add(foldArtistName(n)))
             api.artists
                 .getPhotos(batch)
                 .then((res) => {
-                    if (isStale()) return
                     setPhotoFill((prev) => {
                         const map = new Map(prev)
                         for (const photo of res.data.photos) {
@@ -870,7 +872,10 @@ export default function PreferredArtistsPage() {
                     })
                 })
                 .catch(() => {
-                    // initials stay in place
+                    // initials stay in place until the next try
+                    batch.forEach((n) =>
+                        requestedPhotos.current.delete(foldArtistName(n)),
+                    )
                 })
         }
     }, [guildId, missingPhotoNames])
@@ -878,12 +883,34 @@ export default function PreferredArtistsPage() {
     const anchorKeys = anchors.map((a) => normalizeArtistKey(a.name))
     const activeAnchor =
         feedAnchor && anchorKeys.includes(feedAnchor) ? feedAnchor : null
+    // One artist's list is shown whole (only saved artists and the artist
+    // itself left out): the page-wide dedup would leave it short or empty.
+    const activeAnchorName =
+        anchors.find((a) => normalizeArtistKey(a.name) === activeAnchor)
+            ?.name ?? ''
+    const activeState = activeAnchor ? related.get(activeAnchor) : undefined
     const feedItems = activeAnchor
-        ? (layout.similar.get(activeAnchor) ?? []).map((artist) => ({
-              artist,
-              from: null as string | null,
-          }))
+        ? (activeState?.status === 'ready' ? activeState.artists : [])
+              .filter((artist) => {
+                  const fold = foldArtistName(artist.name)
+                  return (
+                      fold &&
+                      fold !== foldArtistName(activeAnchorName) &&
+                      !savedAtLoad.has(fold)
+                  )
+              })
+              .map((artist) => ({ artist, from: null as string | null }))
         : layout.feed
+    const retryActive = () => {
+        if (!activeAnchor) return
+        requestedRelated.current.delete(activeAnchor)
+        setRelated((prev) => {
+            const map = new Map(prev)
+            map.delete(activeAnchor)
+            return map
+        })
+        setRelatedRetry((n) => n + 1)
+    }
     const feedLoading =
         anchors.length > 0 &&
         anchors.every((a) => {
@@ -1271,10 +1298,33 @@ export default function PreferredArtistsPage() {
                                 })}
                             </div>
                         )}
-                        {(suggestionsLoading && feedItems.length === 0) ||
+                        {(!activeAnchor &&
+                            suggestionsLoading &&
+                            feedItems.length === 0) ||
                         feedLoading ||
                         activeLoading ? (
                             <ShelfSkeleton />
+                        ) : activeAnchor && activeState?.status === 'error' ? (
+                            <div className='flex flex-wrap items-center gap-3 rounded-xl border border-lucky-border p-5'>
+                                <p className='type-body-sm text-lucky-text-secondary'>
+                                    {t('similarUnavailable', {
+                                        name: capitalizeWords(activeAnchorName),
+                                    })}
+                                </p>
+                                <button
+                                    type='button'
+                                    onClick={retryActive}
+                                    className='lucky-focus-visible rounded-full bg-lucky-brand-strong px-4 py-1.5 type-body-sm font-medium text-white hover:bg-lucky-brand-deep'
+                                >
+                                    {t('tryAgain')}
+                                </button>
+                            </div>
+                        ) : activeAnchor && feedItems.length === 0 ? (
+                            <p className='type-body-sm text-lucky-text-tertiary'>
+                                {t('noSimilarFound', {
+                                    name: capitalizeWords(activeAnchorName),
+                                })}
+                            </p>
                         ) : feedItems.length === 0 ? (
                             suggestionsError ? (
                                 <div className='flex flex-wrap items-center gap-3 rounded-xl border border-lucky-border p-5'>

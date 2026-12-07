@@ -277,6 +277,44 @@ describe('PreferredArtistsPage', () => {
         expect(mockGetTopArtists).toHaveBeenCalledWith('guild-1', 30)
     })
 
+    test("one artist's list shows whole and retries on its own", async () => {
+        mockGetPreferences.mockResolvedValue({
+            data: {
+                preferences: [
+                    pref('Radiohead', 'prefer'),
+                    pref('Muse', 'prefer'),
+                ],
+            },
+        })
+        mockGetRelated.mockImplementation(async (_id: string, name: string) =>
+            name === 'Radiohead'
+                ? { data: { artists: [artist('Portishead')] } }
+                : Promise.reject(new Error('down')),
+        )
+        renderPage()
+        await waitFor(() =>
+            expect(feedCards()).toEqual(['Portishead | Like Radiohead']),
+        )
+        fireEvent.click(
+            within(feed()).getByRole('radio', { name: 'Like Muse' }),
+        )
+        expect(
+            await within(feed()).findByText("Couldn't load artists like Muse."),
+        ).toBeInTheDocument()
+        mockGetRelated.mockResolvedValue({
+            data: { artists: [artist('Portishead'), artist('Placebo')] },
+        })
+        await act(async () => {
+            fireEvent.click(
+                within(feed()).getByRole('button', { name: 'Try again' }),
+            )
+        })
+        // Not cut by the page-wide dedup: Portishead shows here too.
+        await waitFor(() =>
+            expect(feedCards()).toEqual(['Portishead', 'Placebo']),
+        )
+    })
+
     test('a like saves at once, opens its similar shelf and offers undo', async () => {
         mockGetSuggestions.mockResolvedValue({
             data: { artists: [artist('Mitski')] },
