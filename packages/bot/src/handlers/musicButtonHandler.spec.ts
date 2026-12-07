@@ -6,6 +6,27 @@ const refreshMusicComponentsMock = jest.fn((..._args: unknown[]) => [
 ])
 const setFeedbackMock = jest.fn<Promise<boolean>, unknown[]>()
 
+const markIntentionalStopMock = jest.fn()
+jest.mock('../services/musicManagement/watchdog', () => ({
+    musicWatchdogService: {
+        markIntentionalStop: (...args: unknown[]) =>
+            markIntentionalStopMock(...args),
+    },
+}))
+
+const deleteSnapshotMock = jest.fn(async (_guildId: string) => undefined)
+jest.mock('../services/musicRecommendation/sessionSnapshots', () => ({
+    musicSessionSnapshotService: {
+        deleteSnapshot: (guildId: string) => deleteSnapshotMock(guildId),
+    },
+}))
+
+const clearSessionMoodCacheMock = jest.fn()
+jest.mock('../services/musicRecommendation/autoplay/replenisher', () => ({
+    clearSessionMoodCache: (...args: unknown[]) =>
+        clearSessionMoodCacheMock(...args),
+}))
+
 const errorLogMock = jest.fn()
 const expiredMock = jest.fn()
 const disarmEndLeaveNoticeMock = jest.fn()
@@ -495,6 +516,25 @@ describe('handleMusicButtonInteraction - autoplay feedback prompt', () => {
 
         expect(disarmEndLeaveNoticeMock).toHaveBeenCalledWith(queue.guild.id)
         expect(callOrder).toEqual(['disarm', 'delete'])
+    })
+
+    it('stop marks the stop intentional and drops the snapshot before deleting the queue, so the watchdog does not play again', async () => {
+        const { interaction, queue } = stopFrom('np-1')
+        const callOrder: string[] = []
+        markIntentionalStopMock.mockImplementation(() =>
+            callOrder.push('intentional'),
+        )
+        deleteSnapshotMock.mockImplementation(async () => {
+            callOrder.push('deleteSnapshot')
+        })
+        queue.delete.mockImplementation(() => callOrder.push('delete'))
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(markIntentionalStopMock).toHaveBeenCalledWith(queue.guild.id)
+        expect(deleteSnapshotMock).toHaveBeenCalledWith(queue.guild.id)
+        expect(clearSessionMoodCacheMock).toHaveBeenCalledWith(queue.guild.id)
+        expect(callOrder).toEqual(['intentional', 'deleteSnapshot', 'delete'])
     })
 
     it('stop from another message takes the buttons off the now-playing message, in its own channel', async () => {
