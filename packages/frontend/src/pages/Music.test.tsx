@@ -63,7 +63,8 @@ const mockTrack = {
     author: 'Test Artist',
     url: 'https://youtube.com/watch?v=test',
     thumbnail: 'https://example.com/thumb.jpg',
-    duration: 180,
+    // The bot sends durationMS: milliseconds, like the position.
+    duration: 180_000,
     durationFormatted: '3:00',
     requestedBy: 'User',
     source: 'youtube' as const,
@@ -305,13 +306,44 @@ describe('MusicPage', () => {
             ...mockPlayer,
             state: { ...mockPlayer.state, tracks: [mockTrack] },
         } as any)
-        render(
+        const { container } = render(
             <MemoryRouter>
                 <MusicPage />
             </MemoryRouter>,
         )
-        const img = screen.getByRole('img', { name: 'Test Song' })
+        const img = container.querySelector('img')
         expect(img).toHaveAttribute('src', mockTrack.thumbnail)
+    })
+
+    test('falls back to the YouTube frame, then a note, when the cover fails', () => {
+        vi.mocked(useGuildSelection).mockReturnValue({
+            selectedGuild: mockGuild,
+        } as any)
+        vi.mocked(useMusicPlayer).mockReturnValue({
+            ...mockPlayer,
+            state: {
+                ...mockPlayer.state,
+                tracks: [
+                    {
+                        ...mockTrack,
+                        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                    },
+                ],
+            },
+        } as any)
+        const { container } = render(
+            <MemoryRouter>
+                <MusicPage />
+            </MemoryRouter>,
+        )
+        fireEvent.error(container.querySelector('img')!)
+        expect(container.querySelector('img')).toHaveAttribute(
+            'src',
+            'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg',
+        )
+        fireEvent.error(container.querySelector('img')!)
+        expect(container.querySelector('img')).toBeNull()
+        expect(screen.getByTestId('track-cover-fallback')).toBeInTheDocument()
     })
 
     test('shows pause button when track is playing', () => {
@@ -583,9 +615,14 @@ describe('MusicPage', () => {
                 <MusicPage />
             </MemoryRouter>,
         )
-        fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), {
-            target: { value: '80' },
-        })
+        const slider = screen.getByRole('slider', { name: 'Volume' })
+        fireEvent.change(slider, { target: { value: '70' } })
+        fireEvent.change(slider, { target: { value: '80' } })
+        // Dragging only moves the thumb: one command when the drag ends.
+        expect(mockSetVolume).not.toHaveBeenCalled()
+        expect(slider).toHaveValue('80')
+        fireEvent.pointerUp(slider)
+        expect(mockSetVolume).toHaveBeenCalledTimes(1)
         expect(mockSetVolume).toHaveBeenCalledWith(80)
     })
 
@@ -598,7 +635,8 @@ describe('MusicPage', () => {
             state: {
                 ...mockPlayer.state,
                 tracks: [mockTrack],
-                position: 65,
+                // Milliseconds, as the bot sends them (streamTime).
+                position: 65_000,
             },
         } as any)
         render(

@@ -76,6 +76,10 @@ export function setupMiddleware(app: Express): void {
                         'https://image-cdn-fa.spotifycdn.com',
                         'https://*.sndcdn.com',
                         'https://*.mzstatic.com',
+                        // Deezer album art and artist photos: Deezer is the
+                        // main catalog since #3613, so most covers live here.
+                        'https://cdn-images.dzcdn.net',
+                        'https://e-cdns-images.dzcdn.net',
                     ],
                     'connect-src': [
                         "'self'",

@@ -558,6 +558,62 @@
 }
 
 @layer components {
+  /* Range input in the brand colors: filled part up to --range-fill. */
+  .lucky-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 1rem;
+    background: transparent;
+    accent-color: var(--color-lucky-brand);
+  }
+  .lucky-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      var(--color-lucky-brand) var(--range-fill, 0%),
+      var(--color-lucky-bg-active) var(--range-fill, 0%)
+    );
+  }
+  .lucky-range::-moz-range-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: var(--color-lucky-bg-active);
+  }
+  .lucky-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 9999px;
+    background: var(--color-lucky-brand);
+  }
+  .lucky-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--color-lucky-text-primary);
+    box-shadow: 0 0 0 3px var(--color-lucky-brand);
+  }
+  .lucky-range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--color-lucky-text-primary);
+    box-shadow: 0 0 0 3px var(--color-lucky-brand);
+  }
+  .lucky-range:focus-visible {
+    outline: none;
+  }
+  .lucky-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px var(--color-lucky-brand), 0 0 0 6px var(--color-lucky-focus);
+  }
+  .lucky-range:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px var(--color-lucky-brand), 0 0 0 6px var(--color-lucky-focus);
+  }
+
   .lucky-shell {
     position: relative;
     min-height: 100vh;
