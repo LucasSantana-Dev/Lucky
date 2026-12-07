@@ -787,14 +787,16 @@ export class MusicSessionSnapshotService {
                     resumeSeekMs > 0
                         ? queue.node.play(undefined, { seek: resumeSeekMs })
                         : queue.node.play()
-                return Promise.resolve(play).then(
-                    () => {
+                // Caught at once: the rest of the queue is searched before
+                // this is awaited, so a rejection (play() or the pause)
+                // must not go unhandled meanwhile.
+                return Promise.resolve(play)
+                    .then(() => {
                         if (resumePaused) queue.node.pause()
-                    },
-                    (error: unknown) => {
+                    })
+                    .catch((error: unknown) => {
                         playbackError = error ?? new Error('play() failed')
-                    },
-                )
+                    })
             }
             try {
                 for (const entry of tracksToRestore) {
