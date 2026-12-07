@@ -61,7 +61,7 @@ most. Servers early in their experience must not hear the swap at all.
 | Hold at boundary    | `packages/bot/src/services/musicManagement/restartDrain.ts`                 | Fallback path only: SIGUSR2 hold, `HOLD_GRACE_MS` (4 min), `RELEASE_MS` (10 min).                                                          |
 | Notice              | `packages/bot/src/services/musicManagement/restartNotice.ts`                | Fallback path only: one "new version coming" note per listening session.                                                                   |
 | Compose service     | `docker-compose.yml` (`bot`)                                                | No `container_name`, so a second replica can run; the deploy renames the survivor to `lucky-bot`.                                          |
-| Log shipping        | `observability/alloy/config.alloy`                                          | Keeps `lucky-bot` and `lucky-bot-N`; a replica logs as service `bot`, its own name in the `replica` label.                                 |
+| Log shipping        | homelab promtail and Sentry                                                 | A replica logs under its own container name (`lucky-bot-N`) in Loki; Sentry tags it by release and server name.                            |
 
 ## Flow 1: deploy decides how and when the bot changes
 

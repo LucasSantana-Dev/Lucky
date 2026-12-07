@@ -12,7 +12,7 @@ drift; search by service name.
   on the server; `scripts/deploy.sh` does the rest and posts a commit status.
 - Data lives in Postgres 18 (Prisma) and Redis 8 (cache, pub/sub, BullMQ).
 - Observability: Sentry (errors and logs), Prometheus plus Alertmanager,
-  Loki via Alloy, Grafana, healthchecks.io heartbeats.
+  Grafana, the homelab Loki (via the homelab promtail), healthchecks.io heartbeats.
 
 ## Runtime topology
 
@@ -39,19 +39,19 @@ flowchart LR
     BOT <-- "music:* pub/sub" --> RD
 ```
 
-| Service                                                                                      | Limits                    | Notes                                                                                                |
-| -------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `postgres`                                                                                   | 1 GB, 1 CPU               | `pg_isready`; also on `lucky-db-ro` for read-only Grafana.                                           |
-| `redis`                                                                                      | 512 MB                    | AOF on, `maxmemory 256mb`, `allkeys-lru`.                                                            |
-| `bot` (`lucky-bot`)                                                                          | 1 GB, **2 CPU**, 256 pids | yt-dlp per track start needs the CPU. Healthcheck `/healthz` (start 45 s). `stop_grace_period: 30s`. |
-| `backend`                                                                                    | 512 MB                    | `/api/health`.                                                                                       |
-| `frontend`                                                                                   | 128 MB                    | Static build behind nginx.                                                                           |
-| `nginx`                                                                                      | 128 MB                    | **Only host port.** Upstreams in `nginx/upstream-active.conf`.                                       |
-| `render`                                                                                     | 128 MB, read-only fs      | Rust sidecar (`packages/render`) for recap, portrait and playlist images.                            |
-| `webhook`                                                                                    | 384 MB                    | Runs `deploy/hooks.json`; mounts the repo and `docker.sock`. 128 MB caused an OOM on 2.88.0.         |
-| `bgutil-pot`                                                                                 | 256 MB                    | YouTube PO token provider for yt-dlp.                                                                |
-| `cloudflared`                                                                                | profile `tunnel`          | Config `config-lucky.yml` lives on the host, not in the repo.                                        |
-| Prometheus, Grafana, Loki, Alloy, Alertmanager, node-exporter, cAdvisor, docker-socket-proxy | profile `observability`   | No host ports.                                                                                       |
+| Service                                                    | Limits                    | Notes                                                                                                |
+| ---------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `postgres`                                                 | 1 GB, 1 CPU               | `pg_isready`; also on `lucky-db-ro` for read-only Grafana.                                           |
+| `redis`                                                    | 512 MB                    | AOF on, `maxmemory 256mb`, `allkeys-lru`.                                                            |
+| `bot` (`lucky-bot`)                                        | 1 GB, **2 CPU**, 256 pids | yt-dlp per track start needs the CPU. Healthcheck `/healthz` (start 45 s). `stop_grace_period: 30s`. |
+| `backend`                                                  | 512 MB                    | `/api/health`.                                                                                       |
+| `frontend`                                                 | 128 MB                    | Static build behind nginx.                                                                           |
+| `nginx`                                                    | 128 MB                    | **Only host port.** Upstreams in `nginx/upstream-active.conf`.                                       |
+| `render`                                                   | 128 MB, read-only fs      | Rust sidecar (`packages/render`) for recap, portrait and playlist images.                            |
+| `webhook`                                                  | 384 MB                    | Runs `deploy/hooks.json`; mounts the repo and `docker.sock`. 128 MB caused an OOM on 2.88.0.         |
+| `bgutil-pot`                                               | 256 MB                    | YouTube PO token provider for yt-dlp.                                                                |
+| `cloudflared`                                              | profile `tunnel`          | Config `config-lucky.yml` lives on the host, not in the repo.                                        |
+| Prometheus, Grafana, Alertmanager, node-exporter, cAdvisor | profile `observability`   | No host ports.                                                                                       |
 
 Other compose file: `docker-compose.dev.yml` (local).
 
@@ -158,7 +158,7 @@ Key definitions: `packages/shared/src/services/music/types.ts`,
 | Errors and logs | Sentry SDK, shared init in `packages/shared/src/utils/monitoring/sentry.ts`     | Sentry issues and logs (`message:"*...*"` queries).                                                                         |
 | Metrics         | bot `:9091/metrics`, backend `:3000/metrics`, render                            | Prometheus (`observability/prometheus/prometheus.yml`, 30 s). A homelab Prometheus also scrapes through `lucky-monitoring`. |
 | Alerts          | `observability/prometheus/rules/` (validated by the `promtool` job in `ci.yml`) | Alertmanager: email; Watchdog to an off-box dead man's switch.                                                              |
-| Container logs  | Alloy (allowlist: bot, backend, render)                                         | Loki, 30 days.                                                                                                              |
+| Container logs  | homelab promtail (every container)                                              | homelab Loki, 30 days; also Sentry logs.                                                                                    |
 | Dashboards      | `observability/grafana/dashboards/`                                             | inicio, erros, logs, negocio, produto, sistema.                                                                             |
 | Uptime          | `packages/shared/src/utils/monitoring/heartbeat.ts`                             | healthchecks.io; the bot pings only while ready.                                                                            |
 
