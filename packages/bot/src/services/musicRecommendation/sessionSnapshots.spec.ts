@@ -873,6 +873,54 @@ describe('MusicSessionSnapshotService', () => {
             expect(queue.addTrack).toHaveBeenCalledTimes(1)
         })
 
+        it('stops searching and undoes its tracks when the first play() fails', async () => {
+            mockFindUnique.mockResolvedValueOnce(
+                snapshotRow({
+                    upcomingTracks: [
+                        {
+                            title: 'T1',
+                            author: 'A1',
+                            url: 'u1',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                        {
+                            title: 'T2',
+                            author: 'A2',
+                            url: 'u2',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                        {
+                            title: 'T3',
+                            author: 'A3',
+                            url: 'u3',
+                            duration: '1',
+                            source: 'youtube',
+                        },
+                    ],
+                }),
+            )
+            const service = new MusicSessionSnapshotService()
+            const queue = restoringQueue('guild-play-fails')
+            ;(queue.node.play as jest.Mock).mockRejectedValueOnce(
+                new Error('no stream'),
+            )
+            // A search takes real time: the failed play() is seen before
+            // the next one starts.
+            ;(queue.player.search as jest.Mock).mockImplementation(async () => {
+                await new Promise((resolve) => setImmediate(resolve))
+                return { tracks: [{ title: 'x', setMetadata: jest.fn() }] }
+            })
+
+            const result = await service.restoreSnapshot(queue)
+
+            expect(result.restoredCount).toBe(0)
+            expect(queue.player.search).toHaveBeenCalledTimes(2)
+            expect(queue.node.remove).toHaveBeenCalledTimes(2)
+            expect(mockDeleteMany).not.toHaveBeenCalled()
+        })
+
         it('keeps what plays when a later search fails', async () => {
             mockFindUnique.mockResolvedValueOnce(
                 snapshotRow({

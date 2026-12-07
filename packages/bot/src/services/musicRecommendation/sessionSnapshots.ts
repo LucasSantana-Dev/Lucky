@@ -800,6 +800,9 @@ export class MusicSessionSnapshotService {
             }
             try {
                 for (const entry of tracksToRestore) {
+                    // A play() that already failed: stop searching, the
+                    // rollback below undoes what was added.
+                    if (playbackError) break
                     if (playback) {
                         if (queue.deleted) break
                     } else if (options.signal?.aborted) {
@@ -934,10 +937,14 @@ export class MusicSessionSnapshotService {
 
                 if (playback) {
                     await playback
-                    if (playbackError) throw playbackError
                 } else if (!queue.node.isPlaying()) {
                     await startPlayback()
-                    if (playbackError) throw playbackError
+                }
+                if (playbackError) {
+                    // Nothing plays: leave no half-restored queue behind a
+                    // result that says nothing came back.
+                    undoRestoredTracks()
+                    throw playbackError
                 } else {
                     carrySessionTally(queue.guild.id, carriedTally)
                 }
