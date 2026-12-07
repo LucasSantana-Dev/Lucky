@@ -29,6 +29,10 @@ export const UNUSED_MODELS = {
     StarboardEntry: 'starboard removed; DROP pending',
     StarboardDmSent: 'starboard removed; DROP pending',
     StripeWebhookEvent: 'Stripe webhook removed; DROP pending',
+    LiveBoard:
+        'its only writer left with the Criativaria removal (#3643); DROP pending',
+    GuildForumThread:
+        'its only writer left with the Criativaria removal (#3643); DROP pending',
 }
 
 const GUILD_ID_FIELDS = ['guildId', 'guildDiscordId']
