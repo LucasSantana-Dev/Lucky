@@ -90,6 +90,24 @@ export async function createClient(): Promise<CustomClient> {
     }
 }
 
+// How long the non-music ready work waits for the session restore.
+export const BOOT_WORK_RESTORE_WAIT_MS = 10_000
+
+async function settleWithin(work: Promise<unknown>, ms: number): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+        work.then(
+            () => undefined,
+            () => undefined,
+        ),
+        new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, ms)
+            timer.unref?.()
+        }),
+    ])
+    clearTimeout(timer)
+}
+
 export async function startClient({
     client,
 }: {
@@ -106,14 +124,23 @@ export async function startClient({
             // Restore music sessions first, in the background. On a deploy
             // the listeners hear nothing until this runs, and the command
             // registration, Twitch and RSS below took about 3.7 s in front
-            // of it (2.101.0). The restore has its own error handling, waits
-            // for the extractors itself and does per-guild work sequentially.
-            restoreSessionsOnStartup(client).catch((error) => {
-                errorLog({
-                    message: 'Failed to restore music sessions on startup',
-                    error,
-                })
-            })
+            // of it (2.101.0). The restore has its own error handling and
+            // waits for the extractors itself.
+            const restoring = restoreSessionsOnStartup(client).catch(
+                (error) => {
+                    errorLog({
+                        message: 'Failed to restore music sessions on startup',
+                        error,
+                    })
+                },
+            )
+            // Everything below is not music: it waits for the restore,
+            // bounded. Run beside it, the schedulers' first ticks (recap
+            // cards, stats posts, the retention sweep) shared the bot's 2
+            // CPUs with the restored sessions' yt-dlp, which took 4.4 to
+            // 5.2 s instead of 2.5 s (v2.107.0; the budget is 7 s of
+            // silence per swap). With no session to restore it is at once.
+            await settleWithin(restoring, BOOT_WORK_RESTORE_WAIT_MS)
 
             // Server management tools (being retired): read once per boot,
             // before their schedulers and Twitch below decide to start.

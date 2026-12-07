@@ -3,6 +3,7 @@ import { getInternalGuildIds } from './internalGuilds'
 import type { CustomClient } from '../../types'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
+import { mapWithConcurrency } from '@lucky/shared/utils/async'
 import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
 import {
     isStayConnected,
@@ -28,6 +29,9 @@ const STARTUP_MAX_AGE_MS = 30 * 60 * 1_000
 // Long enough for a normal registration (about 4 s at boot), short enough
 // that a stuck one cannot hold every listener in silence.
 const STARTUP_EXTRACTOR_WAIT_MS = 8_000
+// Guilds rejoined at once by the startup sweep. Matches the 3 streams the
+// boot prewarms (startupStreamPrewarm.ts).
+export const STARTUP_RESTORE_CONCURRENCY = 3
 
 /**
  * Restores guild session snapshots (now stored in Postgres) on startup by
@@ -66,28 +70,37 @@ export async function restoreSessionsOnStartup(
         }
     }
 
-    for (const guildId of guildIds) {
-        // Per-guild deploy handover: the guild came over while this bot was
-        // a standby. A restore of it still running is waited for, and one
-        // that brought it back is not repeated: that would rejoin and queue
-        // every song twice. A guild whose restore failed has no live queue
-        // and is tried again here.
-        const receiving = guildReceiving(guildId)
-        if (receiving) await receiving.catch(() => false)
-        if (isGuildReceived(guildId) && hasLiveQueue(client, guildId)) {
-            infoLog({
-                message:
-                    'Startup session sweep: guild already handed over and playing, skipping',
-                data: { guildId },
+    // A few guilds at a time: one after another, the last of 4 sessions
+    // waited for the 3 before it and heard nothing for 28 s (v2.107.0; the
+    // budget is 7 s per swap). Bounded, because every rejoin starts a
+    // yt-dlp on the bot's 2 CPUs. restoreGuildSession never throws.
+    await mapWithConcurrency(
+        guildIds,
+        STARTUP_RESTORE_CONCURRENCY,
+        async (guildId) => {
+            // Per-guild deploy handover: the guild came over while this bot
+            // was a standby. A restore of it still running is waited for,
+            // and one that brought it back is not repeated: that would
+            // rejoin and queue every song twice. A guild whose restore
+            // failed has no live queue and is tried again here.
+            const receiving = guildReceiving(guildId)
+            if (receiving) await receiving.catch(() => false)
+            if (isGuildReceived(guildId) && hasLiveQueue(client, guildId)) {
+                infoLog({
+                    message:
+                        'Startup session sweep: guild already handed over and playing, skipping',
+                    data: { guildId },
+                })
+                return
+            }
+            // A received guild whose restore did not bring it back already
+            // had its loss recorded by that restore: a retry here must not
+            // add one.
+            await restoreGuildSession(client, guildId, {
+                recordLoss: !isGuildReceived(guildId),
             })
-            continue
-        }
-        // A received guild whose restore did not bring it back already had
-        // its loss recorded by that restore: a retry here must not add one.
-        await restoreGuildSession(client, guildId, {
-            recordLoss: !isGuildReceived(guildId),
-        })
-    }
+        },
+    )
 }
 
 function hasLiveQueue(client: CustomClient, guildId: string): boolean {
@@ -242,7 +255,7 @@ export async function restoreGuildSession(
             liveQueue = queue
             // Same as /play: without it the queue runs with repeat mode
             // OFF and stops after the restored track (#3061).
-            await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, guilds restore one at a time and the mode must be set before the restore
+            await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, the mode must be set before the restore
 
             // Checked on both sides of the connect: a /stop during the
             // preference read must not reconnect the queue it deleted.

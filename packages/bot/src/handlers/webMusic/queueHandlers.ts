@@ -25,16 +25,18 @@ function ok(
 
 export async function handleQueueMove(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'queue_move'>,
 ): Promise<Result> {
     const queue = resolveGuildQueue(client, cmd.guildId).queue
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
 
-    const from = cmd.data?.from as number
-    const to = cmd.data?.to as number
+    const from = cmd.data?.from
+    const to = cmd.data?.to
     const tracksArray = queue.tracks.toArray()
 
     if (
+        typeof from !== 'number' ||
+        typeof to !== 'number' ||
         from < 0 ||
         from >= tracksArray.length ||
         to < 0 ||
@@ -55,13 +57,17 @@ export async function handleQueueMove(
 
 export async function handleQueueRemove(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'queue_remove'>,
 ): Promise<Result> {
     const queue = resolveGuildQueue(client, cmd.guildId).queue
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
 
-    const index = cmd.data?.index as number
-    if (index < 0 || index >= queue.tracks.toArray().length) {
+    const index = cmd.data?.index
+    if (
+        typeof index !== 'number' ||
+        index < 0 ||
+        index >= queue.tracks.toArray().length
+    ) {
         return fail(cmd.id, cmd.guildId, 'Invalid track index')
     }
 
@@ -86,9 +92,9 @@ export async function handleQueueClear(
 
 export async function handleImportPlaylist(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'import_playlist'>,
 ): Promise<Result> {
-    const url = cmd.data?.url as string
+    const url = cmd.data?.url
     if (!url) return fail(cmd.id, cmd.guildId, 'No URL provided')
 
     const guild = client.guilds.cache.get(cmd.guildId)
@@ -113,7 +119,7 @@ export async function handleImportPlaylist(
         // play does. This used to fail with "Start playing from Discord first".
         const channel = dashboardVoiceChannel(
             guild,
-            cmd.data?.voiceChannelId as string | undefined,
+            cmd.data?.voiceChannelId,
             cmd.userId,
         )
         if (!channel)

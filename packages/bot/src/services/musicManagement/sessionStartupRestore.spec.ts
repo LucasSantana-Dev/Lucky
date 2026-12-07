@@ -188,6 +188,35 @@ describe('restoreSessionsOnStartup', () => {
         expect(restoreSnapshotMock).toHaveBeenCalledTimes(1)
     })
 
+    it('rejoins several guilds at once instead of one after another', async () => {
+        listGuildIdsMock.mockResolvedValue(['g1', 'g2'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 60_000,
+            voiceChannelId: 'vc-1',
+        })
+        const one = clientWith('g1')
+        const guild = one.guilds.cache.get('g1')
+        const client = {
+            ...one,
+            guilds: { cache: { get: () => guild } },
+        } as unknown as CustomClient
+        // Each restore waits until both started: a serial sweep never
+        // reaches the second one and stays stuck.
+        let release: () => void = () => undefined
+        const bothStarted = new Promise<void>((resolve) => {
+            release = resolve
+        })
+        restoreSnapshotMock.mockImplementation(async () => {
+            if (restoreSnapshotMock.mock.calls.length === 2) release()
+            await bothStarted
+            return { restoredCount: 1, sessionSnapshotId: 's' }
+        })
+
+        await restoreSessionsOnStartup(client)
+
+        expect(restoreSnapshotMock).toHaveBeenCalledTimes(2)
+    })
+
     it('skips a guild a user stopped while the sweep waited for the extractors', async () => {
         listGuildIdsMock.mockResolvedValue(['g1'])
         getSnapshotMock.mockResolvedValue({

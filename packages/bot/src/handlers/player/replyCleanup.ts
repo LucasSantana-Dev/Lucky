@@ -1,4 +1,9 @@
-import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js'
+import {
+    MessageFlags,
+    type ChatInputCommandInteraction,
+    type Message,
+    type MessageComponentInteraction,
+} from 'discord.js'
 import { debugLog } from '@lucky/shared/utils'
 
 // A plain answer ("added to the queue", "skipped") is read in seconds.
@@ -12,7 +17,10 @@ export const REPLY_TOKEN_LIMIT_MS = 14 * 60_000
 const KEEP_REPLY_COMMANDS = new Set(['lyrics', 'recap'])
 
 type PendingReply = {
-    interaction: ChatInputCommandInteraction
+    remove: () => Promise<unknown>
+    // Command replies only leave when they push the music panel up;
+    // ephemeral follow-ups always leave.
+    onlyUnderPanel: boolean
     channelId: string
     guildId: string
     idleMs: number
@@ -39,23 +47,41 @@ async function removeReply(messageId: string): Promise<void> {
     const entry = pending.get(messageId)
     if (!entry) return
     pending.delete(messageId)
+    if (
+        entry.onlyUnderPanel &&
+        !(await sharesChannelWithPanel(entry, messageId))
+    )
+        return
+    try {
+        await entry.remove()
+    } catch (error) {
+        debugLog({
+            message: 'Failed to remove a music reply',
+            error,
+            data: { guildId: entry.guildId, messageId },
+        })
+    }
+}
+
+async function sharesChannelWithPanel(
+    entry: PendingReply,
+    messageId: string,
+): Promise<boolean> {
     // Loaded late: the panel module pulls in the whole player, which the
     // command dispatcher should not load at startup.
     const { getSongInfoMessage } = await import('./nowPlayingDisplay')
     const panel = getSongInfoMessage(entry.guildId)
     // Only while the music panel lives in this channel: that is what the
     // reply pushes up. The reply that became the panel itself stays.
-    if (!panel || panel.channelId !== entry.channelId) return
-    if (panel.messageId === messageId) return
-    try {
-        await entry.interaction.deleteReply()
-    } catch (error) {
-        debugLog({
-            message: 'Failed to remove a music command reply',
-            error,
-            data: { guildId: entry.guildId, messageId },
-        })
-    }
+    if (!panel || panel.channelId !== entry.channelId) return false
+    return panel.messageId !== messageId
+}
+
+function track(messageId: string, entry: PendingReply): void {
+    const previous = pending.get(messageId)
+    if (previous?.timer) clearTimeout(previous.timer)
+    pending.set(messageId, entry)
+    arm(messageId, entry)
 }
 
 /**
@@ -78,16 +104,48 @@ export async function scheduleMusicReplyCleanup(
     if (message.flags?.has(MessageFlags.Ephemeral)) return
     const interactive = (message.components?.length ?? 0) > 0
     const entry: PendingReply = {
-        interaction,
+        remove: () => interaction.deleteReply(),
+        onlyUnderPanel: true,
         channelId: interaction.channelId,
         guildId: interaction.guildId,
         idleMs: interactive ? INTERACTIVE_REPLY_IDLE_MS : PLAIN_REPLY_TTL_MS,
         expiresAt: interaction.createdTimestamp + REPLY_TOKEN_LIMIT_MS,
     }
-    const previous = pending.get(message.id)
-    if (previous?.timer) clearTimeout(previous.timer)
-    pending.set(message.id, entry)
-    arm(message.id, entry)
+    track(message.id, entry)
+}
+
+/**
+ * Ephemeral follow-ups from button clicks (👍/👎 answers, "Mais de / Menos
+ * de", the autoplay skip question) are seen only by the clicker, but they
+ * stack under the panel in that person's view until dismissed by hand. They
+ * leave on their own, deleted through the interaction token (never a
+ * channel message delete).
+ */
+export function scheduleFollowUpCleanup(
+    interaction: MessageComponentInteraction | ChatInputCommandInteraction,
+    message: Pick<Message, 'id' | 'components'>,
+): void {
+    if (!interaction.guildId || !interaction.channelId) return
+    const interactive = (message.components?.length ?? 0) > 0
+    track(message.id, {
+        remove: () => interaction.deleteReply(message.id),
+        onlyUnderPanel: false,
+        channelId: interaction.channelId,
+        guildId: interaction.guildId,
+        idleMs: interactive ? INTERACTIVE_REPLY_IDLE_MS : PLAIN_REPLY_TTL_MS,
+        expiresAt: interaction.createdTimestamp + REPLY_TOKEN_LIMIT_MS,
+    })
+}
+
+/**
+ * A reply's buttons were answered and taken away: what is left is plain
+ * text, read in seconds.
+ */
+export function noteReplySettled(messageId: string): void {
+    const entry = pending.get(messageId)
+    if (!entry) return
+    entry.idleMs = PLAIN_REPLY_TTL_MS
+    arm(messageId, entry)
 }
 
 /** A button or menu on a reply was used: it is still in use, so it waits. */
