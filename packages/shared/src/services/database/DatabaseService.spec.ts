@@ -12,6 +12,8 @@ const mockCommandEventDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockActivationEventDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockInviteClickDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockTopggVoteEventDeleteMany = jest.fn<(args?: any) => Promise<any>>()
+const mockRecommendationDeleteMany = jest.fn<(args?: any) => Promise<any>>()
+const mockSupportReportUpdateMany = jest.fn<(args?: any) => Promise<any>>()
 const mockGetPrismaClient = jest.fn<() => any>()
 
 jest.mock('../../utils/database/prismaClient', () => ({
@@ -59,7 +61,15 @@ describe('DatabaseService', () => {
             topggVoteEvent: {
                 deleteMany: mockTopggVoteEventDeleteMany,
             },
+            recommendation: {
+                deleteMany: mockRecommendationDeleteMany,
+            },
+            supportReport: {
+                updateMany: mockSupportReportUpdateMany,
+            },
         })
+        mockRecommendationDeleteMany.mockResolvedValue({ count: 0 })
+        mockSupportReportUpdateMany.mockResolvedValue({ count: 0 })
         mockServerLogDeleteMany.mockResolvedValue({ count: 0 })
         mockUserFeedbackDeleteMany.mockResolvedValue({ count: 0 })
         mockCommandEventDeleteMany.mockResolvedValue({ count: 0 })
@@ -168,6 +178,31 @@ describe('DatabaseService', () => {
             expect(mockRateLimitDeleteMany).toHaveBeenCalled()
             expect(mockServerLogDeleteMany).toHaveBeenCalled()
             expect(mockUserFeedbackDeleteMany).toHaveBeenCalled()
+        })
+
+        it('deletes autoplay picks and clears report screenshots after 180 days', async () => {
+            mockTrackHistoryDeleteMany.mockResolvedValue({ count: 0 })
+            mockRateLimitDeleteMany.mockResolvedValue({ count: 0 })
+            mockRecommendationDeleteMany.mockResolvedValue({ count: 40 })
+            mockSupportReportUpdateMany.mockResolvedValue({ count: 2 })
+
+            const before = Date.now()
+            const result = await service.cleanupOldData()
+
+            expect(result.getData()).toBe(42)
+            const cutoff = mockRecommendationDeleteMany.mock.calls[0]?.[0].where
+                .createdAt.lt as Date
+            const oneHundredEightyDaysMs = 180 * 24 * 60 * 60 * 1000
+            expect(cutoff.getTime()).toBeGreaterThanOrEqual(
+                before - oneHundredEightyDaysMs - 1000,
+            )
+            expect(cutoff.getTime()).toBeLessThanOrEqual(
+                before - oneHundredEightyDaysMs + 1000,
+            )
+            expect(mockSupportReportUpdateMany).toHaveBeenCalledWith({
+                where: { createdAt: { lt: cutoff }, image: { not: null } },
+                data: { image: null, imageMimeType: null },
+            })
         })
 
         it('deletes user feedback older than 180 days (#2477 retention)', async () => {

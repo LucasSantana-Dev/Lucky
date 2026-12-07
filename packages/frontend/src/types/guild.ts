@@ -20,14 +20,7 @@ export interface Guild {
 }
 
 export interface ServerSettings {
-    prefix: string
-    embedColor: string
     language: string
-    allowPlaylists: boolean
-    allowSpotify: boolean
-    commandCooldown: number
-    maxQueueSize: number
-    defaultVolume: number
     voteSkipThreshold: number
 }
 

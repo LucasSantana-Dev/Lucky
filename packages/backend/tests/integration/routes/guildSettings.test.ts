@@ -68,15 +68,8 @@ describe('Guild Settings Routes', () => {
             mockSession.getSession.mockResolvedValue(MOCK_SESSION_DATA)
 
             const settings = {
-                prefix: '!',
-                embedColor: '0x5865F2',
-                language: 'en',
-                allowPlaylists: true,
-                allowSpotify: true,
-                commandCooldown: 3,
-                maxQueueSize: 100,
-                defaultVolume: 50,
-                voteSkipThreshold: 50,
+                language: 'pt-BR',
+                voteSkipThreshold: 60,
             }
             mockGetSettings.mockResolvedValue(settings)
 
@@ -100,7 +93,7 @@ describe('Guild Settings Routes', () => {
                 .set('Cookie', ['sessionId=valid_session_id'])
 
             expect(res.status).toBe(200)
-            expect(res.body.settings.prefix).toBe('/')
+            expect(res.body.settings.language).toBe('en')
         })
 
         test('should return 401 when not authenticated', async () => {
@@ -147,13 +140,13 @@ describe('Guild Settings Routes', () => {
             const res = await request(app)
                 .post(`/api/guilds/${GUILD_ID}/settings`)
                 .set('Cookie', ['sessionId=valid_session_id'])
-                .send({ prefix: '!', defaultVolume: 75 })
+                .send({ language: 'pt-BR', voteSkipThreshold: 60 })
 
             expect(res.status).toBe(200)
             expect(res.body.success).toBe(true)
             expect(mockSetSettings).toHaveBeenCalledWith(GUILD_ID, {
-                prefix: '!',
-                defaultVolume: 75,
+                language: 'pt-BR',
+                voteSkipThreshold: 60,
             })
         })
 
@@ -167,7 +160,7 @@ describe('Guild Settings Routes', () => {
             const res = await request(app)
                 .post(`/api/guilds/${GUILD_ID}/settings`)
                 .set('Cookie', ['sessionId=valid_session_id'])
-                .send({ prefix: '!' })
+                .send({ language: 'en' })
 
             expect(res.status).toBe(500)
             expect(res.body.success).toBeUndefined()
@@ -193,6 +186,32 @@ describe('Guild Settings Routes', () => {
 
             expect(res.status).toBe(400)
         })
+
+        test.each([
+            ['prefix', '!'],
+            ['embedColor', '0x5865F2'],
+            ['allowPlaylists', true],
+            ['allowSpotify', true],
+            ['commandCooldown', 3],
+            ['maxQueueSize', 100],
+            ['defaultVolume', 50],
+        ])(
+            'rejects the dropped no-op setting %s with 400',
+            async (key, value) => {
+                const mockSession = sessionService as jest.Mocked<
+                    typeof sessionService
+                >
+                mockSession.getSession.mockResolvedValue(MOCK_SESSION_DATA)
+
+                const res = await request(app)
+                    .post(`/api/guilds/${GUILD_ID}/settings`)
+                    .set('Cookie', ['sessionId=valid_session_id'])
+                    .send({ [key]: value })
+
+                expect(res.status).toBe(400)
+                expect(mockSetSettings).not.toHaveBeenCalled()
+            },
+        )
 
         test('should reject invalid fields', async () => {
             const mockSession = sessionService as jest.Mocked<
@@ -222,7 +241,7 @@ describe('Guild Settings Routes', () => {
             const res = await request(app)
                 .post(`/api/guilds/${GUILD_ID}/settings`)
                 .set('Cookie', ['sessionId=valid_session_id'])
-                .send({ prefix: '!' })
+                .send({ language: 'en' })
 
             expect(res.status).toBe(403)
             expect(mockSetSettings).not.toHaveBeenCalled()
@@ -255,7 +274,7 @@ describe('Guild Settings Routes', () => {
             >
             mockSession.getSession.mockResolvedValue(MOCK_SESSION_DATA)
 
-            const settings = { defaultVolume: 50, autoPlayEnabled: true }
+            const settings = { autoPlayEnabled: true, language: 'en' }
             mockGetSettings.mockResolvedValue(settings)
 
             const res = await request(app)
@@ -313,7 +332,7 @@ describe('Guild Settings Routes', () => {
             const res = await request(app)
                 .post(`/api/guilds/${GUILD_ID}/modules/music/settings`)
                 .set('Cookie', ['sessionId=valid_session_id'])
-                .send({ defaultVolume: 75 })
+                .send({ autoPlayEnabled: false })
 
             expect(res.status).toBe(200)
             expect(res.body.success).toBe(true)
@@ -329,7 +348,7 @@ describe('Guild Settings Routes', () => {
             const res = await request(app)
                 .post(`/api/guilds/${GUILD_ID}/modules/music/settings`)
                 .set('Cookie', ['sessionId=valid_session_id'])
-                .send({ defaultVolume: 75 })
+                .send({ autoPlayEnabled: false })
 
             expect(res.status).toBe(500)
             expect(res.body.success).toBeUndefined()
@@ -351,12 +370,7 @@ describe('Guild Settings Routes', () => {
                     .send(body)
 
             test('writes only the music fields it was given', async () => {
-                const body = {
-                    defaultVolume: 80,
-                    autoPlayEnabled: false,
-                    repeatMode: 2,
-                    shuffleEnabled: true,
-                }
+                const body = { autoPlayEnabled: false }
 
                 const res = await post('music', body)
 
@@ -365,10 +379,12 @@ describe('Guild Settings Routes', () => {
             })
 
             test.each([
-                ['a non-music guild setting', { prefix: '!' }],
+                ['a non-music guild setting', { language: 'en' }],
                 ['an unknown key', { volume: 80 }],
-                ['a string repeat mode', { repeatMode: 'off' }],
-                ['an out-of-range volume', { defaultVolume: 9999 }],
+                ['a string autoplay flag', { autoPlayEnabled: 'yes' }],
+                ['the dropped default volume', { defaultVolume: 80 }],
+                ['the dropped repeat mode', { repeatMode: 2 }],
+                ['the dropped shuffle flag', { shuffleEnabled: true }],
             ])('rejects %s with 400 and no write', async (_label, body) => {
                 const res = await post('music', body)
 
@@ -377,7 +393,7 @@ describe('Guild Settings Routes', () => {
             })
 
             test('returns 404 for a module without a settings form', async () => {
-                const res = await post('moderation', { defaultVolume: 80 })
+                const res = await post('moderation', { autoPlayEnabled: false })
 
                 expect(res.status).toBe(404)
                 expect(mockSetSettings).not.toHaveBeenCalled()
@@ -398,7 +414,7 @@ describe('Guild Settings Routes', () => {
             const res = await request(app)
                 .post(`/api/guilds/${GUILD_ID}/modules/music/settings`)
                 .set('Cookie', ['sessionId=valid_session_id'])
-                .send({ defaultVolume: 75 })
+                .send({ autoPlayEnabled: false })
 
             expect(res.status).toBe(403)
             expect(mockSetSettings).not.toHaveBeenCalled()

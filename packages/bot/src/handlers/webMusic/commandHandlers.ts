@@ -14,7 +14,7 @@ import { searchTextWithFallbacks } from '../../utils/music/textSearchWithFallbac
 import { AsmrBlockedError, isAsmrTrack } from '../../utils/music/asmrFilter'
 import type { GuildQueue, Track } from 'discord-player'
 import { dashboardVoiceChannel, startInVoiceChannel } from './voiceJoin'
-import { disarmEndLeaveNotice } from '../../services/musicManagement/leaveNotice'
+import { prepareIntentionalStop } from '../../services/musicManagement/intentionalStop'
 
 type Result = MusicCommandResult
 
@@ -170,8 +170,9 @@ export async function handleStop(
 ): Promise<Result> {
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
-    // A stop on purpose: never read this teardown as the queue-end leave.
-    disarmEndLeaveNotice(cmd.guildId)
+    // Same teardown as /stop: without it the watchdog finds the session's
+    // snapshot and plays again 30 to 90 s later.
+    await prepareIntentionalStop(cmd.guildId)
     markSessionEnd(cmd.guildId, 'stop_web')
     queue.node.stop()
     queue.clear()

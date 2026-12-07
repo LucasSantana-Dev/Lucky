@@ -208,20 +208,11 @@ describe('GuildSettingsService — settings CRUD + counter methods', () => {
     function settingsRow(overrides: Record<string, unknown> = {}) {
         return {
             guildId: GUILD,
-            defaultVolume: 70,
-            maxQueueSize: 200,
             autoPlayEnabled: false,
             autoplayMode: 'discover',
             autoplayGenres: ['rock'],
             blockSertanejo: false,
-            repeatMode: 2,
-            shuffleEnabled: true,
-            prefix: '!',
-            embedColor: '0x111',
             language: 'pt',
-            allowPlaylists: false,
-            allowSpotify: false,
-            commandCooldown: 9,
             djRoleId: 'dj-1',
             idleTimeoutMinutes: 15,
             voteSkipThreshold: 60,
@@ -242,22 +233,17 @@ describe('GuildSettingsService — settings CRUD + counter methods', () => {
             })
             expect(s).toMatchObject({
                 guildId: GUILD,
-                defaultVolume: 70,
-                maxQueueSize: 200,
                 autoplayMode: 'discover',
                 autoplayGenres: ['rock'],
-                repeatMode: 2,
                 language: 'pt',
                 djRoleId: 'dj-1',
                 voteSkipThreshold: 60,
             })
         })
 
-        it('applies defaults for null prefix/embedColor/djRoleId/idle/vote', async () => {
+        it('applies defaults for null djRoleId/idle/vote', async () => {
             sFindUnique.mockResolvedValue(
                 settingsRow({
-                    prefix: null,
-                    embedColor: null,
                     djRoleId: null,
                     idleTimeoutMinutes: null,
                     voteSkipThreshold: null,
@@ -266,8 +252,6 @@ describe('GuildSettingsService — settings CRUD + counter methods', () => {
 
             const s = await service.getGuildSettings(GUILD)
 
-            expect(s?.prefix).toBe('/')
-            expect(s?.embedColor).toBe('0x5865F2')
             expect(s?.djRoleId).toBeUndefined()
             expect(s?.idleTimeoutMinutes).toBe(0)
             expect(s?.voteSkipThreshold).toBe(50)
@@ -303,45 +287,36 @@ describe('GuildSettingsService — settings CRUD + counter methods', () => {
             sUpsert.mockResolvedValue({})
 
             const ok = await service.setGuildSettings(GUILD, {
-                defaultVolume: 80,
+                autoPlayEnabled: false,
                 language: 'pt',
-                shuffleEnabled: true,
+                blockSertanejo: false,
             })
 
             expect(ok).toBe(true)
             const data = {
-                defaultVolume: 80,
+                autoPlayEnabled: false,
                 language: 'pt',
-                shuffleEnabled: true,
+                blockSertanejo: false,
             }
             expect(sUpsert).toHaveBeenCalledWith({
                 where: { guildId: GUILD },
                 create: { guildId: GUILD, ...data },
                 update: data,
             })
-            // maxQueueSize was not provided → must NOT appear in the data
+            // autoplayMode was not provided → must NOT appear in the data
             const passed = (sUpsert.mock.calls[0][0] as { update: object })
                 .update
-            expect('maxQueueSize' in passed).toBe(false)
+            expect('autoplayMode' in passed).toBe(false)
         })
 
         it('copies every provided field into the upsert data', async () => {
             sUpsert.mockResolvedValue({})
             const full: Parameters<typeof service.setGuildSettings>[1] = {
-                defaultVolume: 70,
-                maxQueueSize: 200,
                 autoPlayEnabled: false,
                 autoplayMode: 'discover',
                 autoplayGenres: ['rock'],
                 blockSertanejo: false,
-                repeatMode: 2,
-                shuffleEnabled: true,
-                prefix: '!',
-                embedColor: '0x111',
                 language: 'pt',
-                allowPlaylists: false,
-                allowSpotify: false,
-                commandCooldown: 9,
                 djRoleId: 'dj-1',
                 idleTimeoutMinutes: 15,
                 voteSkipThreshold: 60,

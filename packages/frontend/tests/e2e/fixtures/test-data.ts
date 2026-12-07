@@ -171,7 +171,6 @@ export const MOCK_SERVER_TOGGLES = {
 }
 
 export const MOCK_SERVER_SETTINGS = {
-    prefix: '!',
     language: 'en',
     timezone: 'UTC',
     moderation: {

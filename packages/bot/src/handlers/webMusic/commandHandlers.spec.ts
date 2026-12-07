@@ -90,6 +90,25 @@ jest.mock('../../services/musicManagement/leaveNotice', () => ({
         disarmEndLeaveNoticeMock(...args),
 }))
 
+const markIntentionalStopMock = jest.fn()
+jest.mock('../../services/musicManagement/watchdog', () => ({
+    musicWatchdogService: {
+        markIntentionalStop: (...args: unknown[]) =>
+            markIntentionalStopMock(...args),
+    },
+}))
+
+const deleteSnapshotMock = jest.fn(async (_guildId: string) => undefined)
+jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
+    musicSessionSnapshotService: {
+        deleteSnapshot: (guildId: string) => deleteSnapshotMock(guildId),
+    },
+}))
+
+jest.mock('../../services/musicRecommendation/autoplay/replenisher', () => ({
+    clearSessionMoodCache: jest.fn(),
+}))
+
 describe('handleStop', () => {
     beforeEach(() => {
         jest.clearAllMocks()
@@ -132,6 +151,29 @@ describe('handleStop', () => {
 
         expect(disarmEndLeaveNoticeMock).toHaveBeenCalledWith('guild-1')
         expect(callOrder).toEqual(['disarm', 'delete'])
+    })
+
+    it('marks the stop intentional and drops the snapshot before deleting the queue, so the watchdog does not play again', async () => {
+        const callOrder: string[] = []
+        markIntentionalStopMock.mockImplementation(() =>
+            callOrder.push('intentional'),
+        )
+        deleteSnapshotMock.mockImplementation(async () => {
+            callOrder.push('deleteSnapshot')
+        })
+        const del = jest.fn(() => callOrder.push('delete'))
+        resolveGuildQueueMock.mockReturnValue({
+            queue: { node: { stop: jest.fn() }, clear: jest.fn(), delete: del },
+        })
+
+        await handleStop(
+            {} as any,
+            { id: 'cmd-1', guildId: 'guild-1', data: {} } as any,
+        )
+
+        expect(markIntentionalStopMock).toHaveBeenCalledWith('guild-1')
+        expect(deleteSnapshotMock).toHaveBeenCalledWith('guild-1')
+        expect(callOrder).toEqual(['intentional', 'deleteSnapshot', 'delete'])
     })
 
     it('suppresses autoplay replenish for 30 seconds', async () => {

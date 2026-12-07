@@ -4,62 +4,35 @@ import { useState, useEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod/v3'
-import { Music2, Volume2, Repeat, Shuffle, Save } from 'lucide-react'
+import { Music2, Save } from 'lucide-react'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import { Switch } from '@/components/ui/switch'
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { api } from '@/services/api'
 import { useGuildSelection } from '@/hooks/useGuildSelection'
 
-// Same range as the backend (`defaultVolume` 1-200): a narrower form made a
-// guild saved at 150 from Server Settings unsaveable here.
-const MAX_VOLUME = 200
-
-// Index = discord-player's QueueRepeatMode (0 off, 1 track, 2 queue); the
-// form enum is built from it so the two cannot drift.
-const REPEAT_MODES = ['off', 'track', 'queue'] as const
-
 const musicConfigSchema = z.object({
-    volume: z.number().min(1).max(MAX_VOLUME),
     autoplay: z.boolean(),
-    repeatMode: z.enum(REPEAT_MODES),
-    shuffle: z.boolean(),
 })
 
 type MusicConfigValues = z.infer<typeof musicConfigSchema>
 
-// The API speaks GuildSettings column names; repeatMode is the
-// REPEAT_MODES index. Sending form names made every save a 400/500 and
-// autoplay never persisted (#2637).
+// The API speaks GuildSettings column names. Sending form names made every
+// save a 400/500 and autoplay never persisted (#2637). Default volume, repeat
+// and shuffle used to live here too, but the bot never read them, so they were
+// dropped with their columns.
 
 function toApiSettings(values: MusicConfigValues) {
     return {
-        defaultVolume: values.volume,
         autoPlayEnabled: values.autoplay,
-        repeatMode: REPEAT_MODES.indexOf(values.repeatMode),
-        shuffleEnabled: values.shuffle,
     }
 }
 
 function fromApiSettings(settings: Record<string, unknown>): MusicConfigValues {
     return {
-        volume: Math.min(
-            MAX_VOLUME,
-            Math.max(1, (settings.defaultVolume as number) ?? 50),
-        ),
         autoplay: (settings.autoPlayEnabled as boolean) ?? true,
-        repeatMode: REPEAT_MODES[settings.repeatMode as number] ?? 'off',
-        shuffle: (settings.shuffleEnabled as boolean) ?? false,
     }
 }
 
@@ -80,10 +53,7 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
     const form = useForm<MusicConfigValues>({
         resolver: zodResolver(musicConfigSchema),
         defaultValues: {
-            volume: 50,
             autoplay: true,
-            repeatMode: 'off',
-            shuffle: false,
         },
     })
 
@@ -158,37 +128,6 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
             </p>
 
             <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-6'>
-                <div className='space-y-2'>
-                    <div className='flex items-center justify-between'>
-                        <Label
-                            htmlFor='volume'
-                            className='flex items-center gap-2'
-                        >
-                            <Volume2 className='h-4 w-4' aria-hidden='true' />
-                            {t('music.volume')}
-                        </Label>
-                        <span
-                            className='text-sm font-medium text-lucky-text-secondary'
-                            aria-live='polite'
-                        >
-                            {form.watch('volume')}%
-                        </span>
-                    </div>
-                    <Input
-                        id='volume'
-                        type='range'
-                        min={1}
-                        max={MAX_VOLUME}
-                        step={1}
-                        {...form.register('volume', { valueAsNumber: true })}
-                        className='w-full'
-                        aria-label={t('ui.musicConfig.volumeLevel')}
-                    />
-                    <p className='text-xs text-lucky-text-secondary'>
-                        {t('ui.musicConfig.volumeHint')}
-                    </p>
-                </div>
-
                 <div className='flex items-center justify-between rounded-lg border border-lucky-border bg-lucky-bg-tertiary p-4'>
                     <div className='space-y-0.5'>
                         <Label htmlFor='autoplay' className='text-base'>
@@ -205,71 +144,6 @@ export default function MusicConfig({ guildId }: MusicConfigProps) {
                             form.setValue('autoplay', checked)
                         }
                         aria-label={t('ui.musicConfig.autoplayToggle')}
-                    />
-                </div>
-
-                <div className='space-y-2'>
-                    <Label
-                        htmlFor='repeatMode'
-                        className='flex items-center gap-2'
-                    >
-                        <Repeat className='h-4 w-4' aria-hidden='true' />
-                        {t('ui.musicConfig.repeatMode')}
-                    </Label>
-                    <Select
-                        value={form.watch('repeatMode')}
-                        onValueChange={(value: string) =>
-                            form.setValue(
-                                'repeatMode',
-                                value as 'off' | 'track' | 'queue',
-                            )
-                        }
-                    >
-                        <SelectTrigger
-                            id='repeatMode'
-                            aria-label={t('ui.musicConfig.repeatSelect')}
-                        >
-                            <SelectValue
-                                placeholder={t('ui.musicConfig.repeatSelect')}
-                            />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value='off'>
-                                {t('ui.musicConfig.repeatOff')}
-                            </SelectItem>
-                            <SelectItem value='track'>
-                                {t('ui.musicConfig.repeatTrack')}
-                            </SelectItem>
-                            <SelectItem value='queue'>
-                                {t('ui.musicConfig.repeatQueue')}
-                            </SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <p className='text-xs text-lucky-text-secondary'>
-                        {t('ui.musicConfig.repeatHint')}
-                    </p>
-                </div>
-
-                <div className='flex items-center justify-between rounded-lg border border-lucky-border bg-lucky-bg-tertiary p-4'>
-                    <div className='space-y-0.5'>
-                        <Label
-                            htmlFor='shuffle'
-                            className='text-base flex items-center gap-2'
-                        >
-                            <Shuffle className='h-4 w-4' aria-hidden='true' />
-                            {t('music.shuffle')}
-                        </Label>
-                        <p className='text-xs text-lucky-text-secondary'>
-                            {t('ui.musicConfig.shuffleHint')}
-                        </p>
-                    </div>
-                    <Switch
-                        id='shuffle'
-                        checked={form.watch('shuffle')}
-                        onCheckedChange={(checked: boolean) =>
-                            form.setValue('shuffle', checked)
-                        }
-                        aria-label={t('ui.musicConfig.shuffleToggle')}
                     />
                 </div>
 
