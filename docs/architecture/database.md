@@ -138,7 +138,7 @@ gone past the grace period: _purge_ (in `GUILD_PURGE_TARGETS`) or _keep_ (in
 | Table                     | What it holds                                      | Written by                   | Rows  | Size   | On guild leave | Retention              |
 | ------------------------- | -------------------------------------------------- | ---------------------------- | ----- | ------ | -------------- | ---------------------- |
 | `track_history`           | Every track played                                 | `TrackHistoryService.ts`     | 5 075 | 3.3 MB | purge          | 30 days                |
-| `recommendations`         | Every autoplay pick and what happened to it        | `recommendationTelemetry.ts` | 8 965 | 7.3 MB | purge          | **none**               |
+| `recommendations`         | Every autoplay pick and what happened to it        | `recommendationTelemetry.ts` | 8 965 | 7.3 MB | purge          | 180 days               |
 | `music_session_snapshots` | Live queue of each guild, restored after a restart | `sessionSnapshots.ts`        | 14    | 256 kB | purge          | replaced in place      |
 | `named_queues`            | Queues saved by name                               | `namedSessions.ts`           | 0     | 32 kB  | purge          | none                   |
 | `guild_counters`          | Autoplay and repeat counters                       | `GuildSettingsService.ts`    | 52    | 80 kB  | purge          | none                   |
@@ -175,11 +175,11 @@ gone past the grace period: _purge_ (in `GUILD_PURGE_TARGETS`) or _keep_ (in
 
 ### Support
 
-| Table              | What it holds                                       | Written by                 | Rows | Size   | On guild leave | Retention |
-| ------------------ | --------------------------------------------------- | -------------------------- | ---- | ------ | -------------- | --------- |
-| `support_reports`  | Error reports from the panel, screenshot up to 5 MB | `SupportReportService.ts`  | 6    | 128 kB | keep           | **none**  |
-| `user_feedback`    | `/feedback` and the fix notice                      | `feedbackService.ts`       | 5    | 80 kB  | keep           | 180 days  |
-| `support_sessions` | Support tickets (management suite)                  | `SupportSessionService.ts` | 0    | 96 kB  | purge          | none      |
+| Table              | What it holds                                       | Written by                 | Rows | Size   | On guild leave | Retention                         |
+| ------------------ | --------------------------------------------------- | -------------------------- | ---- | ------ | -------------- | --------------------------------- |
+| `support_reports`  | Error reports from the panel, screenshot up to 5 MB | `SupportReportService.ts`  | 6    | 128 kB | keep           | screenshot cleared after 180 days |
+| `user_feedback`    | `/feedback` and the fix notice                      | `feedbackService.ts`       | 5    | 80 kB  | keep           | 180 days                          |
+| `support_sessions` | Support tickets (management suite)                  | `SupportSessionService.ts` | 0    | 96 kB  | purge          | none                              |
 
 ### Management suite (off behind `MANAGEMENT_SUITE`, drop after 2027-01-17)
 
@@ -233,13 +233,6 @@ every track end.
 
 Measured, not fixed yet; each needs a product call:
 
-- `recommendations` has no retention and is the largest table. Its reads look
-  back a few days, but the owner reads it by hand for autoplay analysis.
-- `support_reports` keeps screenshots forever.
-- Nine `guild_settings` columns are saved by the panel and change nothing in
-  the bot: `defaultVolume`, `maxQueueSize`, `repeatMode`, `shuffleEnabled`,
-  `prefix`, `embedColor`, `allowPlaylists`, `allowSpotify`,
-  `commandCooldown`.
 - Write-only columns: all of `users`; `recommendations` title, author,
   thumbnail, signals, reason, confidence, skipReason; `command_events` kind,
   subcommand, shardId; `invite_clicks` UTM medium, campaign, content and
