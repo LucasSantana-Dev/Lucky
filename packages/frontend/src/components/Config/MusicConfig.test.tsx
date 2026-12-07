@@ -50,86 +50,22 @@ describe('MusicConfig', () => {
         render(<MusicConfig guildId={mockGuildId} />)
 
         expect(screen.getByText('Music Configuration')).toBeInTheDocument()
-        expect(screen.getByLabelText(/volume/i)).toBeInTheDocument()
         expect(screen.getByLabelText(/autoplay/i)).toBeInTheDocument()
-        expect(screen.getByLabelText(/shuffle/i)).toBeInTheDocument()
+        expect(screen.queryByLabelText(/volume/i)).not.toBeInTheDocument()
+        expect(screen.queryByLabelText(/shuffle/i)).not.toBeInTheDocument()
+        expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     })
 
     test('loads existing settings on mount', async () => {
         // API returns GuildSettings column names (#2637)
-        const mockSettings = {
-            defaultVolume: 75,
-            autoPlayEnabled: true,
-            repeatMode: 2,
-            shuffleEnabled: true,
-        }
-
         vi.mocked(api.modules.getSettings).mockResolvedValue({
-            data: { settings: mockSettings },
+            data: { settings: { autoPlayEnabled: false } },
         } as never)
 
         render(<MusicConfig guildId={mockGuildId} />)
 
         await waitFor(() => {
-            expect(screen.getByText('75%')).toBeInTheDocument()
-        })
-        expect(screen.getByLabelText(/toggle autoplay/i)).toBeChecked()
-        expect(screen.getByLabelText(/toggle shuffle/i)).toBeChecked()
-        expect(
-            screen.getByRole('combobox', { name: /select repeat mode/i }),
-        ).toHaveTextContent('Repeat Queue')
-    })
-
-    test('volume slider displays current value', async () => {
-        vi.mocked(api.modules.getSettings).mockResolvedValue({
-            data: { settings: { defaultVolume: 75 } },
-        } as never)
-
-        render(<MusicConfig guildId={mockGuildId} />)
-
-        await waitFor(() => {
-            expect(screen.getByText('75%')).toBeInTheDocument()
-        })
-
-        const volumeSlider = screen.getByLabelText(/volume level/i)
-        expect(volumeSlider).toHaveAttribute('type', 'range')
-    })
-
-    test('keeps a stored volume above 100 saveable (backend range 1-200)', async () => {
-        const user = userEvent.setup()
-        vi.mocked(api.modules.getSettings).mockResolvedValue({
-            data: { settings: { defaultVolume: 150 } },
-        } as never)
-        vi.mocked(api.modules.updateSettings).mockResolvedValue({
-            data: {},
-        } as never)
-
-        render(<MusicConfig guildId={mockGuildId} />)
-        await waitFor(() => {
-            expect(screen.getByText('150%')).toBeInTheDocument()
-        })
-        await user.click(
-            screen.getByRole('button', { name: /save configuration/i }),
-        )
-
-        await waitFor(() => {
-            expect(api.modules.updateSettings).toHaveBeenCalledWith(
-                mockGuildId,
-                'music',
-                expect.objectContaining({ defaultVolume: 150 }),
-            )
-        })
-    })
-
-    test('clamps an out-of-range stored volume into 1-200', async () => {
-        vi.mocked(api.modules.getSettings).mockResolvedValue({
-            data: { settings: { defaultVolume: 0 } },
-        } as never)
-
-        render(<MusicConfig guildId={mockGuildId} />)
-
-        await waitFor(() => {
-            expect(screen.getByText('1%')).toBeInTheDocument()
+            expect(screen.getByLabelText(/toggle autoplay/i)).not.toBeChecked()
         })
     })
 
@@ -143,28 +79,27 @@ describe('MusicConfig', () => {
                     }) as never,
             )
             .mockResolvedValueOnce({
-                data: { settings: { defaultVolume: 30 } },
+                data: { settings: { autoPlayEnabled: false } },
             } as never)
 
         const { rerender } = render(<MusicConfig guildId='999999999' />)
         rerender(<MusicConfig guildId={mockGuildId} />)
         await waitFor(() => {
-            expect(screen.getByText('30%')).toBeInTheDocument()
+            expect(screen.getByLabelText(/toggle autoplay/i)).not.toBeChecked()
         })
 
         await act(async () => {
-            resolveOld({ data: { settings: { defaultVolume: 90 } } })
+            resolveOld({ data: { settings: { autoPlayEnabled: true } } })
         })
 
-        expect(screen.getByText('30%')).toBeInTheDocument()
-        expect(screen.queryByText('90%')).not.toBeInTheDocument()
+        expect(screen.getByLabelText(/toggle autoplay/i)).not.toBeChecked()
     })
 
     test('toggle switches work correctly', async () => {
         const user = userEvent.setup()
         vi.mocked(api.modules.getSettings).mockResolvedValue({
             data: {
-                settings: { autoPlayEnabled: false, shuffleEnabled: false },
+                settings: { autoPlayEnabled: false },
             },
         } as never)
 
@@ -196,12 +131,7 @@ describe('MusicConfig', () => {
             expect(api.modules.updateSettings).toHaveBeenCalledWith(
                 mockGuildId,
                 'music',
-                {
-                    defaultVolume: 50,
-                    autoPlayEnabled: true,
-                    repeatMode: 0,
-                    shuffleEnabled: false,
-                },
+                { autoPlayEnabled: true },
             )
             expect(toast.success).toHaveBeenCalledWith(
                 'Music configuration saved successfully!',
@@ -230,19 +160,6 @@ describe('MusicConfig', () => {
                 'Failed to save music configuration',
             )
         })
-    })
-
-    test('repeat mode select renders', () => {
-        vi.mocked(api.modules.getSettings).mockResolvedValue({
-            data: { settings: null },
-        } as never)
-
-        render(<MusicConfig guildId={mockGuildId} />)
-
-        const selectTrigger = screen.getByRole('combobox', {
-            name: /select repeat mode/i,
-        })
-        expect(selectTrigger).toBeInTheDocument()
     })
 
     test('disables submit button while loading', async () => {
