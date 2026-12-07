@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
-import { setupMockApiResponses } from './helpers/api-helpers'
+import {
+    MANAGEMENT_SUITE_ON,
+    setupMockApiResponses,
+} from './helpers/api-helpers'
 import { MOCK_API_RESPONSES } from './fixtures/test-data'
 
 // Pages that no other spec opens. Their own data endpoints are answered with
@@ -53,7 +56,7 @@ const GUILD_PAGES = [
         route: '/music/artists',
         request: '/api/users/me/preferred-artists',
         heading: 'Musical Taste',
-        copy: 'Choose artists to guide autoplay recommendations.',
+        copy: 'Autoplay plays more of the artists you like',
     },
     {
         route: '/lastfm',
@@ -161,6 +164,8 @@ async function mockSpotifyFlag(page: Page, enabled: boolean): Promise<void> {
             body: JSON.stringify({
                 features: [
                     ...MOCK_API_RESPONSES.featuresList.features,
+                    // the management pages below are behind this flag
+                    MANAGEMENT_SUITE_ON,
                     {
                         name: 'SPOTIFY_INTEGRATION',
                         description: 'Spotify account linking',
@@ -188,7 +193,7 @@ test.describe('Pages without other e2e coverage', () => {
         test(`${route} renders for a signed-in member`, async ({ page }) => {
             const errors = collectPageErrors(page)
             const unmocked = await mockSession(page, false)
-            if (route === '/spotify') await mockSpotifyFlag(page, true)
+            await mockSpotifyFlag(page, route === '/spotify')
 
             await page.goto(route)
 

@@ -43,6 +43,7 @@ interface WithClients {
 }
 
 function buildCommand(overrides?: Partial<MusicCommand>): MusicCommand {
+    // A partial of a union can mix types, so the result is taken as given.
     return {
         id: 'cmd_' + Date.now(),
         guildId: 'guild-1',
@@ -50,7 +51,7 @@ function buildCommand(overrides?: Partial<MusicCommand>): MusicCommand {
         type: 'play',
         timestamp: Date.now(),
         ...overrides,
-    }
+    } as MusicCommand
 }
 
 function buildState(overrides?: Partial<QueueState>): QueueState {

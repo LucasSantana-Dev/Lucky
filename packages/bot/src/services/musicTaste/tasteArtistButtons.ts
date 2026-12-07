@@ -13,6 +13,7 @@ import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { cleanAuthor } from '../../utils/music/searchQueryCleaner'
 import { primaryArtistName } from '../../utils/music/trackNormalization'
 import { invalidateTasteSuggestions } from './tasteProfile'
+import { noteReplySettled } from '../../handlers/player/replyCleanup'
 
 /**
  * Follow-up buttons on the 👍/👎 reply: turn a vote on one song into a
@@ -97,6 +98,14 @@ function parse(customId: string): { action: Action; artist: string } | null {
  * since the vote already happened.
  */
 export async function handleTasteArtistButton(
+    interaction: ButtonInteraction,
+): Promise<void> {
+    await answerTasteArtistButton(interaction)
+    // The buttons are gone; the confirmation left behind is read in seconds.
+    if (interaction.message) noteReplySettled(interaction.message.id)
+}
+
+async function answerTasteArtistButton(
     interaction: ButtonInteraction,
 ): Promise<void> {
     const parsed = parse(interaction.customId)

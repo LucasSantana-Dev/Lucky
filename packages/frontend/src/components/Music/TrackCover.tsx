@@ -8,6 +8,8 @@ const SIZES = {
     sm: 'h-10 w-10 rounded',
     md: 'h-12 w-12 rounded-md',
     lg: 'h-16 w-16 rounded-lg sm:h-20 sm:w-20',
+    /** Fills its parent, which sets the size and the corners. */
+    fill: 'h-full w-full',
 } as const
 
 const ICON_SIZES = {
@@ -15,6 +17,7 @@ const ICON_SIZES = {
     sm: 'h-4 w-4',
     md: 'h-5 w-5',
     lg: 'h-7 w-7',
+    fill: 'h-12 w-12',
 } as const
 
 interface TrackCoverProps {

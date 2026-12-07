@@ -7,6 +7,11 @@ const refreshMusicComponentsMock = jest.fn((..._args: unknown[]) => [
 const setFeedbackMock = jest.fn<Promise<boolean>, unknown[]>()
 
 const markIntentionalStopMock = jest.fn()
+const scheduleFollowUpCleanupMock = jest.fn()
+jest.mock('./player/replyCleanup', () => ({
+    scheduleFollowUpCleanup: (...args: unknown[]) =>
+        scheduleFollowUpCleanupMock(...args),
+}))
 jest.mock('../services/musicManagement/watchdog', () => ({
     musicWatchdogService: {
         markIntentionalStop: (...args: unknown[]) =>
@@ -256,6 +261,26 @@ describe('handleMusicButtonInteraction - thumbs buttons (#2658)', () => {
             user: { id: 'user-1', username: 'listener' },
         }
     }
+
+    it('lets the thumbs answer leave on its own', async () => {
+        const queue = createQueue({
+            guild: { id: 'guild-1' },
+            currentTrack: { title: 'Song', author: 'Artist' },
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        const interaction = thumbsInteraction(MUSIC_BUTTON_IDS.LIKE)
+        const answer = { id: 'answer-1', components: [] }
+        ;(interaction.followUp as jest.Mock).mockResolvedValueOnce(
+            answer as never,
+        )
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(scheduleFollowUpCleanupMock).toHaveBeenCalledWith(
+            interaction,
+            answer,
+        )
+    })
 
     it.each([
         [MUSIC_BUTTON_IDS.LIKE, 'like', 'music.thumbs.liked'],

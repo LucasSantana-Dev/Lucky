@@ -29,6 +29,10 @@ jest.mock('@lucky/shared/utils', () => ({
     searchSpotifyArtists: jest.fn(),
     // Deezer has no picture here, so these cases exercise the Spotify fill.
     findDeezerArtistPicture: jest.fn(async () => null),
+    // Deezer has no answer either, so search and related fall back to Spotify.
+    searchDeezerArtists: jest.fn(async () => []),
+    findDeezerArtist: jest.fn(async () => null),
+    getDeezerRelatedArtists: jest.fn(async () => []),
     isSpotifyBlocked: jest.fn(() => false),
     getSpotifyRelatedArtists: jest.fn(),
     getSimilarArtistsByName: jest.fn(),
@@ -339,7 +343,7 @@ describe('Artists Routes', () => {
             expect(jest.mocked(searchSpotifyArtists)).toHaveBeenCalledWith(
                 'client-token',
                 'Drake',
-                12,
+                20,
             )
             expect(res.json).toHaveBeenCalledWith({
                 artists: [mockArtist],
@@ -432,7 +436,7 @@ describe('Artists Routes', () => {
             expect(jest.mocked(getSpotifyRelatedArtists)).toHaveBeenCalledWith(
                 'client-token',
                 'spotify-1',
-                30,
+                25,
             )
             expect(res.json).toHaveBeenCalledWith({
                 artists: [mockArtist],

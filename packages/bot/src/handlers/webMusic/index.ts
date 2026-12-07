@@ -3,6 +3,7 @@ import {
     musicControlService,
     type MusicCommand,
     type MusicCommandResult,
+    type MusicCommandType,
 } from '@lucky/shared/services'
 import { infoLog, errorLog, warnLog, debugLog } from '@lucky/shared/utils'
 import { buildQueueState } from './mappers'
@@ -40,10 +41,13 @@ export function webCommandOwnership(
 // once per minute per guild instead of every tick.
 const publishWarnThrottle = createGuildWarnThrottle(60_000)
 
-const commandMap: Record<
-    string,
-    (client: CustomClient, cmd: MusicCommand) => Promise<MusicCommandResult>
-> = {
+type CommandHandler<T extends MusicCommandType> = (
+    client: CustomClient,
+    cmd: MusicCommand<T>,
+) => Promise<MusicCommandResult>
+
+/** Every command type has its handler, typed with that type's payload. */
+const commandMap: { [K in MusicCommandType]: CommandHandler<K> } = {
     get_state: playback.handleGetState,
     play: playback.handlePlay,
     pause: playback.handlePause,
@@ -70,7 +74,13 @@ async function handleCommand(
     cmd: MusicCommand,
 ): Promise<MusicCommandResult> {
     try {
-        const handler = commandMap[cmd.type]
+        // The type comes off Redis, so an unknown one finds no handler. TS
+        // cannot tie the handler to `cmd`'s own type, hence the widening.
+        const handler = (
+            commandMap as Partial<
+                Record<string, CommandHandler<MusicCommandType>>
+            >
+        )[cmd.type]
         if (!handler) {
             return {
                 id: cmd.id,

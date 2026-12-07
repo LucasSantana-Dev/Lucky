@@ -39,7 +39,7 @@ function ok(cmd: MusicCommand, data?: Record<string, unknown>): Result {
 /** 24/7 on or off, applied to the queue that is playing right now. */
 export async function handleStayConnected(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'stay_connected'>,
 ): Promise<Result> {
     const enabled = cmd.data?.enabled
     if (typeof enabled !== 'boolean') return fail(cmd, 'invalid_request')
@@ -67,7 +67,7 @@ export async function handleStayConnected(
  */
 export async function handleRecapChannel(
     client: CustomClient,
-    cmd: MusicCommand,
+    cmd: MusicCommand<'recap_channel'>,
 ): Promise<Result> {
     const channelId = cmd.data?.channelId
     if (typeof channelId !== 'string' || channelId.length === 0) {

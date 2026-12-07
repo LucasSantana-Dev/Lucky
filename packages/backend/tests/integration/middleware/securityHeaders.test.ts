@@ -66,6 +66,8 @@ describe('security headers via helmet (#1283)', () => {
         )
         expect(directives['img-src']).toContain('https://i.ytimg.com')
         expect(directives['img-src']).toContain('https://i.scdn.co')
+        // Deezer is the main catalog: its covers must load in the player.
+        expect(directives['img-src']).toContain('https://cdn-images.dzcdn.net')
         expect(csp).toContain('report-uri /api/security/csp-report')
     })
 })

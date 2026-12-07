@@ -98,6 +98,17 @@ let waitOverLogged = false
  */
 let generation = 0
 const activationHooks: Array<() => void> = []
+const activationRequestHooks: Array<() => void> = []
+
+/**
+ * Runs `hook` once, when the deploy asks this standby to take over: the old
+ * bot is stopping and has saved its sessions, but still holds the lease for
+ * a second or two. Work that only reads (the stream prewarm) can start here
+ * instead of at the takeover.
+ */
+export function onActivationRequested(hook: () => void): void {
+    activationRequestHooks.push(hook)
+}
 
 /**
  * Runs `hook` synchronously when this standby takes over, before anything
@@ -286,6 +297,16 @@ export function requestActivation(now = Date.now()): boolean {
         message: 'Handover: activation requested',
         data: { holderId },
     })
+    for (const hook of activationRequestHooks.splice(0)) {
+        try {
+            hook()
+        } catch (error) {
+            warnLog({
+                message: 'Handover: activation request hook failed',
+                error,
+            })
+        }
+    }
     pollForLease(now + ACTIVATION_MAX_WAIT_MS)
     return true
 }
@@ -437,6 +458,7 @@ export function resetActiveLeaseForTests(redis?: LeaseRedis | null): void {
     setLeaseHeld(false)
     activeSince = null
     activationHooks.length = 0
+    activationRequestHooks.length = 0
     activePromise = new Promise<void>((resolve) => {
         resolveActive = resolve
     })
