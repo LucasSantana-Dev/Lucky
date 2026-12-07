@@ -1,4 +1,5 @@
 import { detectSessionLanguageMarkers } from '../../../utils/music/languageHeuristics'
+import { hasAutoplayMark } from './autoplayMark'
 
 export interface SessionMood {
     deepDiveArtist: string | null
@@ -48,10 +49,7 @@ function findDeepDiveArtist(
 ): string | null {
     const artistCounts = new Map<string, number>()
     for (const track of tracks) {
-        const isAutoplay =
-            (track.metadata as { isAutoplay?: boolean } | undefined)
-                ?.isAutoplay === true
-        if (!track.author || isAutoplay) continue
+        if (!track.author || hasAutoplayMark(track)) continue
         const artist = track.author.toLowerCase()
         const count = (artistCounts.get(artist) ?? 0) + 1
         if (count >= 3) return artist

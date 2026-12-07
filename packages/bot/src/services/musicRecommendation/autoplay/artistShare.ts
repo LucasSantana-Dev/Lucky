@@ -1,4 +1,5 @@
 import { primaryArtistKey } from '../../../utils/music/trackNormalization'
+import { hasAutoplayMark } from './autoplayMark'
 
 /**
  * How much of the recent listening one artist may fill: about 70% the same
@@ -17,10 +18,6 @@ export const MAX_ARTIST_SHARE = 0.7
 export const MAX_AUTOPLAY_ONLY_ARTIST_SHARE = 0.3
 
 type RecentTrack = { author?: string | null; metadata?: unknown }
-
-const isAutoplayPick = (track: RecentTrack): boolean =>
-    (track.metadata as { isAutoplay?: boolean } | undefined)?.isAutoplay ===
-    true
 
 /**
  * Picks each recent artist may still get in this pass, keyed by primary
@@ -47,7 +44,7 @@ export function artistRoomInWindow(
         const artist = primaryArtistKey(track.author ?? '')
         if (!artist) continue
         counts.set(artist, (counts.get(artist) ?? 0) + 1)
-        if (!isAutoplayPick(track)) requested.add(artist)
+        if (!hasAutoplayMark(track)) requested.add(artist)
     }
     const room = new Map<string, number>()
     for (const [artist, count] of counts) {
