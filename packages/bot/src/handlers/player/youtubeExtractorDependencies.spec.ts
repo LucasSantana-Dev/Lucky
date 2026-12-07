@@ -19,8 +19,10 @@ const RUNTIME_FILES: Array<[string, string, string]> = [
     ['simple-ytdl-core', 'BotGuard/worker.cjs', 'bgutils-js'],
 ]
 // simple-ytdl-core loads mediabunny only to mux a video and an audio stream
-// (downloadMultiStep). The bot streams audio through
-// createAdaptiveStreamMultiStep, which never reaches that import.
+// (downloadMultiStep). The bot never streams through simple-ytdl-core (the
+// bridge overrides the extractor's createStream), so that import never runs.
+// simple-ytdl-core and googlevideo still have to resolve: the extractor
+// imports them when it loads.
 const OPTIONAL_IMPORTS = new Set(['mediabunny', '@mediabunny/server'])
 
 function findPackageDir(name: string, fromDir: string): string | null {
