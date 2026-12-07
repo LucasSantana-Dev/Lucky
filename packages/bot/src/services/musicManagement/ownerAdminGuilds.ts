@@ -16,6 +16,10 @@ import { getInternalGuildIds } from './internalGuilds'
 /** discord.js PermissionFlagsBits.Administrator (1 << 3). */
 const ADMINISTRATOR = BigInt(8)
 export const ADMIN_TTL_MS = 10 * 60_000
+/** A fetch that failed for another reason (timeout, rate limit) retries soon. */
+export const FAILED_FETCH_TTL_MS = 30_000
+/** Discord error codes that mean the owner is not in this server. */
+const NOT_A_MEMBER_CODES = new Set([10007, 10013])
 
 type AdminMember = {
     permissions?: { has(permission: bigint): boolean } | null
@@ -30,7 +34,7 @@ export type OwnerAdminGuild = {
     } | null
 }
 
-const fetched = new Map<string, { at: number; admin: boolean }>()
+const fetched = new Map<string, { at: number; ttl: number; admin: boolean }>()
 const inFlight = new Map<string, Promise<void>>()
 
 /** Discord ids of the owner (DEVELOPER_USER_IDS, comma separated). */
@@ -62,7 +66,7 @@ function freshFetched(
     now: number,
 ): boolean | undefined {
     const entry = fetched.get(key(guildId, userId))
-    if (!entry || now - entry.at >= ADMIN_TTL_MS) return undefined
+    if (!entry || now - entry.at >= entry.ttl) return undefined
     return entry.admin
 }
 
@@ -91,14 +95,20 @@ async function fetchAdmin(
     guild: OwnerAdminGuild,
     userId: string,
 ): Promise<void> {
-    let admin: boolean
+    let admin = false
+    let ttl = ADMIN_TTL_MS
     try {
         admin = memberIsAdmin(await guild.members?.fetch?.(userId))
-    } catch {
-        // Not a member of this server (or Discord failed): not the owner's.
-        admin = false
+    } catch (error) {
+        // Unknown Member or Unknown User: not the owner's for the full TTL.
+        // Anything else (gateway timeout, rate limit) is not an answer, so
+        // it is retried after FAILED_FETCH_TTL_MS instead.
+        const code = (error as { code?: unknown } | null)?.code
+        if (typeof code !== 'number' || !NOT_A_MEMBER_CODES.has(code)) {
+            ttl = FAILED_FETCH_TTL_MS
+        }
     }
-    fetched.set(key(guild.id, userId), { at: Date.now(), admin })
+    fetched.set(key(guild.id, userId), { at: Date.now(), ttl, admin })
 }
 
 /** The fetch for one owner id, or null when the answer is already known. */

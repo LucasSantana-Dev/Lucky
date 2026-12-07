@@ -4,6 +4,7 @@ jest.mock('./internalGuilds', () => ({
 
 import {
     ADMIN_TTL_MS,
+    FAILED_FETCH_TTL_MS,
     getDeveloperUserIds,
     isOwnerAdminGuild,
     refreshOwnerAdminGuilds,
@@ -110,11 +111,36 @@ describe('ownerAdminGuilds', () => {
         expect(isOwnerAdminGuild(g, Date.now() + ADMIN_TTL_MS)).toBe(false)
     })
 
-    it('treats a failed fetch (not a member) as not admin', async () => {
-        const fetch = jest.fn().mockRejectedValue(new Error('Unknown Member'))
+    it('keeps "not a member" (Unknown Member) for the full TTL', async () => {
+        const fetch = jest
+            .fn()
+            .mockRejectedValue(
+                Object.assign(new Error('Unknown Member'), { code: 10007 }),
+            )
         const g = guild('g1', { fetch })
-        await expect(refreshOwnerAdminGuilds([g])).resolves.toBeUndefined()
-        expect(isOwnerAdminGuild(g)).toBe(false)
+        const now = Date.now()
+        await expect(refreshOwnerAdminGuilds([g], now)).resolves.toBeUndefined()
+        expect(isOwnerAdminGuild(g, now)).toBe(false)
+        await refreshOwnerAdminGuilds([g], now + FAILED_FETCH_TTL_MS + 1)
+        expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('retries soon after a fetch that failed for another reason', async () => {
+        const fetch = jest
+            .fn()
+            .mockRejectedValueOnce(new Error('Members did not arrive in time'))
+            .mockResolvedValueOnce(member(true))
+        const g = guild('g1', { fetch })
+        const now = Date.now()
+        await refreshOwnerAdminGuilds([g], now)
+        expect(isOwnerAdminGuild(g, now)).toBe(false)
+        await refreshOwnerAdminGuilds([g], now + 1_000)
+        expect(fetch).toHaveBeenCalledTimes(1)
+
+        const later = Date.now() + FAILED_FETCH_TTL_MS
+        await refreshOwnerAdminGuilds([g], later)
+        expect(fetch).toHaveBeenCalledTimes(2)
+        expect(isOwnerAdminGuild(g, later)).toBe(true)
     })
 
     it('does not fetch when the answer is already known', async () => {
