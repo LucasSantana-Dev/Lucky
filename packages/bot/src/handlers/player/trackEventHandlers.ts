@@ -333,7 +333,11 @@ const handlePlayerStart = async (
             source: streamSource,
         })
         if (!resume.sessionCounted) {
-            noteSessionTrackSource(queue.guild.id, streamSource === 'youtube')
+            noteSessionTrackSource(
+                queue.guild.id,
+                streamSource === 'youtube' ||
+                    streamSource === 'youtubei-native',
+            )
         }
         // The fade leaves the transformer at its last faded level, so every
         // track starts from the level the listeners chose (default 50).
