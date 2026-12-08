@@ -64,7 +64,10 @@ function createMockQueue(
     return {
         node: { isPaused: jest.fn(() => isPaused) },
         history: { tracks: { data: new Array(historyLength).fill({}) } },
-        tracks: { size: tracksSize },
+        tracks: {
+            size: tracksSize,
+            toArray: () => new Array(tracksSize).fill({}),
+        },
         repeatMode,
     }
 }
@@ -329,6 +332,41 @@ describe('createNowPlayingButtons', () => {
     })
 })
 
+describe('Back on a repeating queue', () => {
+    // discord-player moves every finished track of a repeating queue out of
+    // the history onto the end of the queue: the history stays empty, and
+    // Back used to stay greyed out for the whole session.
+    it('enables Back in the control row with an empty history', () => {
+        freshRowPerCall()
+        const row = createMusicControlButtons(
+            createMockQueue(false, 0, 3, 2) as never,
+            t,
+        )
+        expect(disabledOf(row)[0]).toBe(false)
+    })
+
+    it('enables Back in the now-playing panel with an empty history', () => {
+        freshRowPerCall()
+        const [playback] = createNowPlayingButtons(
+            createMockQueue(false, 0, 3, 2) as never,
+            LABELS,
+        )
+        expect(
+            (buttonsOf(playback)[0] as unknown as { setDisabled: jest.Mock })
+                .setDisabled,
+        ).toHaveBeenCalledWith(false)
+    })
+
+    it('keeps Back disabled when the repeating queue is empty', () => {
+        freshRowPerCall()
+        const row = createMusicControlButtons(
+            createMockQueue(false, 0, 0, 2) as never,
+            t,
+        )
+        expect(disabledOf(row)[0]).toBe(true)
+    })
+})
+
 describe('refreshMusicComponents', () => {
     beforeEach(freshRowPerCall)
 
@@ -465,7 +503,9 @@ describe('button labels follow the server language', () => {
             createMockQueue(true, 0, 0) as never,
             tPt,
         )
-        expect(buttonsOf(controls)[1].setLabel).toHaveBeenCalledWith('Continuar')
+        expect(buttonsOf(controls)[1].setLabel).toHaveBeenCalledWith(
+            'Continuar',
+        )
 
         const actions = createMusicActionButtons(
             createMockQueue(false, 0, 0) as never,

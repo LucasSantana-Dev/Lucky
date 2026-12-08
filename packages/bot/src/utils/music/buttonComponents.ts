@@ -7,13 +7,16 @@ import {
     QUEUE_BUTTON_PREFIX,
     LEADERBOARD_BUTTON_PREFIX,
 } from '../../types/musicButtons'
+import { repeatQueuePrevious } from './repeatQueuePrevious'
 
 export function createMusicControlButtons(
     queue: GuildQueue,
     t: TFunction,
 ): ActionRowBuilder<ButtonBuilder> {
     const isPaused = queue.node.isPaused()
-    const hasHistory = queue.history.tracks.data.length > 0
+    const hasHistory =
+        queue.history.tracks.data.length > 0 ||
+        repeatQueuePrevious(queue) !== null
     const canShuffle = queue.tracks.size >= 2
 
     const previousButton = new ButtonBuilder()
@@ -127,7 +130,9 @@ export function createNowPlayingButtons(
     labels: NowPlayingButtonLabels,
 ): ActionRowBuilder<ButtonBuilder>[] {
     const isPaused = queue.node.isPaused()
-    const hasHistory = queue.history.tracks.data.length > 0
+    const hasHistory =
+        queue.history.tracks.data.length > 0 ||
+        repeatQueuePrevious(queue) !== null
     const canShuffle = queue.tracks.size >= 2
     const loopKey = LOOP_LABEL_KEY[queue.repeatMode] ?? 'off'
 

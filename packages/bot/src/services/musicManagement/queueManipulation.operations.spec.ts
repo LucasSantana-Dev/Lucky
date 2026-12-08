@@ -100,6 +100,7 @@ describe('queueManipulation.queueOperations', () => {
         const queue = {
             tracks: {
                 toArray: jest.fn().mockReturnValue([trackA, trackB, trackC]),
+                clear: jest.fn(),
             },
             clear: jest.fn(),
             addTrack: jest.fn(),
@@ -108,7 +109,7 @@ describe('queueManipulation.queueOperations', () => {
         const result = await shuffleQueue(queue)
 
         expect(result).toBe(true)
-        expect((queue as any).clear).toHaveBeenCalled()
+        expect((queue as any).tracks.clear).toHaveBeenCalled()
         expect((queue as any).addTrack).toHaveBeenCalledTimes(3)
         expect((queue as any).addTrack).toHaveBeenCalledWith(
             expect.objectContaining({ id: expect.any(String) }),
@@ -138,7 +139,11 @@ describe('queueManipulation.queueOperations', () => {
         ] as unknown as Track[]
         const queue = {
             guild: { id: 'guild-1' },
-            tracks: { toArray: jest.fn().mockReturnValue(tracks), size: 3 },
+            tracks: {
+                toArray: jest.fn().mockReturnValue(tracks),
+                size: 3,
+                clear: jest.fn(),
+            },
             clear: jest.fn(),
             addTrack: jest.fn(),
         } as unknown as GuildQueue
@@ -146,7 +151,7 @@ describe('queueManipulation.queueOperations', () => {
         const result = await smartShuffleQueue(queue)
 
         expect(result).toBe(true)
-        expect((queue as any).clear).toHaveBeenCalled()
+        expect((queue as any).tracks.clear).toHaveBeenCalled()
         expect((queue as any).addTrack).toHaveBeenCalledTimes(3)
     })
 
@@ -218,6 +223,7 @@ describe('queueManipulation.queueOperations', () => {
                     .fn()
                     .mockReturnValue([playableTrack, brokenTrack]),
                 size: 2,
+                clear: jest.fn(),
             },
             clear: jest.fn(),
             addTrack: jest.fn(),
@@ -232,7 +238,7 @@ describe('queueManipulation.queueOperations', () => {
             keptTracks: 1,
             addedTracks: 0,
         })
-        expect((queue as any).clear).toHaveBeenCalled()
+        expect((queue as any).tracks.clear).toHaveBeenCalled()
         expect((queue as any).addTrack).toHaveBeenCalledWith(playableTrack)
     })
 
@@ -260,6 +266,7 @@ describe('queueManipulation.queueOperations', () => {
                     .fn()
                     .mockReturnValue([resolvableTrack, deadTrack]),
                 size: 2,
+                clear: jest.fn(),
             },
             clear: jest.fn(),
             addTrack: jest.fn(),
@@ -288,7 +295,11 @@ describe('queueManipulation.queueOperations', () => {
             .mockImplementation(() => new Promise(() => {}))
         const queue = {
             player: { search: searchMock },
-            tracks: { toArray: jest.fn().mockReturnValue([track]), size: 1 },
+            tracks: {
+                toArray: jest.fn().mockReturnValue([track]),
+                size: 1,
+                clear: jest.fn(),
+            },
             clear: jest.fn(),
             addTrack: jest.fn(),
             currentTrack: null,

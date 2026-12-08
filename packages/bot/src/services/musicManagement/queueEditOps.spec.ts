@@ -58,8 +58,11 @@ function createQueue(tracks: Track[]): GuildQueue {
             get size() {
                 return queueTracks.length
             },
+            clear: clearMock,
         },
-        clear: clearMock,
+        clear: jest.fn(() => {
+            queueTracks = []
+        }),
         addTrack: addTrackMock,
         insertTrack: jest.fn((track: Track, pos: number) => {
             queueTracks.splice(pos, 0, track)
@@ -124,14 +127,15 @@ describe('shuffleQueue', () => {
         const queue = createQueue(tracks)
         const result = await shuffleQueue(queue)
         expect(result).toBe(true)
-        expect(queue.clear).toHaveBeenCalled()
+        expect(queue.tracks.clear).toHaveBeenCalled()
+        expect(queue.clear).not.toHaveBeenCalled()
         expect(queue.addTrack).toHaveBeenCalledTimes(3)
     })
 
     it('returns false when queue operation throws', async () => {
         const tracks = [createTrack('T1', 'A1'), createTrack('T2', 'A2')]
         const queue = createQueue(tracks)
-        ;(queue.clear as jest.Mock).mockImplementation(() => {
+        ;(queue.tracks.clear as jest.Mock).mockImplementation(() => {
             throw new Error('fail')
         })
         errorLogMock.mockReturnValue(undefined)
@@ -155,13 +159,15 @@ describe('smartShuffleQueue', () => {
         const queue = createQueue(tracks)
         const result = await smartShuffleQueue(queue)
         expect(result).toBe(true)
-        expect(queue.clear).toHaveBeenCalled()
+        // tracks.clear(): queue.clear() also wipes the history behind Back.
+        expect(queue.tracks.clear).toHaveBeenCalled()
+        expect(queue.clear).not.toHaveBeenCalled()
     })
 
     it('returns false on error', async () => {
         const tracks = [createTrack('T1', 'A1'), createTrack('T2', 'A2')]
         const queue = createQueue(tracks)
-        ;(queue.clear as jest.Mock).mockImplementation(() => {
+        ;(queue.tracks.clear as jest.Mock).mockImplementation(() => {
             throw new Error('fail')
         })
         errorLogMock.mockReturnValue(undefined)

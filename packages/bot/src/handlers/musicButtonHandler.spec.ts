@@ -210,6 +210,31 @@ describe('handleMusicButtonInteraction — previous button (#1191)', () => {
         expect(interaction.followUp).not.toHaveBeenCalled()
     })
 
+    it('goes back in a repeating queue, whose history is always empty', async () => {
+        const current = { id: 'now' }
+        const previous = { id: 'before' }
+        const node = {
+            remove: jest.fn(),
+            play: jest.fn<Promise<void>, []>().mockResolvedValue(),
+            insert: jest.fn(),
+        }
+        const queue = createQueue({
+            repeatMode: 2,
+            currentTrack: current,
+            tracks: { toArray: () => [{ id: 'next' }, previous] },
+            node,
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        const interaction = createInteraction(MUSIC_BUTTON_IDS.PREVIOUS)
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(node.play).toHaveBeenCalledWith(previous, { queue: false })
+        expect(node.insert).toHaveBeenCalledWith(current, 0)
+        expect(queue.history.back).not.toHaveBeenCalled()
+        expect(interaction.followUp).not.toHaveBeenCalled()
+    })
+
     it('surfaces an error embed when the queue op throws (no silent desync)', async () => {
         const queue = createQueue()
         queue.history.previousTrack = { id: 't1' } as never
