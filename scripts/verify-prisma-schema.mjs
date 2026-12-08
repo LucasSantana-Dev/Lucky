@@ -20,20 +20,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(scriptDir, '..')
 
 /** Models with no production code that still have a table, and why. */
-export const UNUSED_MODELS = {
-    UserPreferences:
-        'no code since the panel moved settings to guild_settings; DROP pending',
-    GuildSession: 'replaced by music_session_snapshots; DROP pending',
-    CustomCommand: 'feature removed; DROP pending',
-    StarboardConfig: 'starboard removed; DROP pending',
-    StarboardEntry: 'starboard removed; DROP pending',
-    StarboardDmSent: 'starboard removed; DROP pending',
-    StripeWebhookEvent: 'Stripe webhook removed; DROP pending',
-    LiveBoard:
-        'its only writer left with the Criativaria removal (#3643); DROP pending',
-    GuildForumThread:
-        'its only writer left with the Criativaria removal (#3643); DROP pending',
-}
+export const UNUSED_MODELS = {}
 
 const GUILD_ID_FIELDS = ['guildId', 'guildDiscordId']
 
