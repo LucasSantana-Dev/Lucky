@@ -1184,6 +1184,44 @@ describe('MusicWatchdogService — checkAndRecover edge cases', () => {
         expect(del).toHaveBeenCalledTimes(1)
     })
 
+    it('forgets earlier replays once the track is playing again', async () => {
+        const play = jest.fn().mockResolvedValue(undefined)
+        const service = new MusicWatchdogService({ timeoutMs: 100 })
+        let playing = false
+        const queue = {
+            guild: { id: 'guild-transient' },
+            currentTrack: { title: 'Ok', url: 'https://example.com/ok' },
+            connection: { state: { status: 'ready' } },
+            node: { isPlaying: () => playing, isPaused: () => false, play },
+            tracks: { size: 1 },
+        } as unknown as GuildQueue
+
+        await service.checkAndRecover(queue)
+        await service.checkAndRecover(queue)
+        playing = true
+        await service.checkAndRecover(queue)
+        playing = false
+        expect(await service.checkAndRecover(queue)).toBe('requeue_current')
+    })
+
+    it('treats replays far apart as separate stalls', async () => {
+        jest.setSystemTime(new Date('2026-12-08T00:00:00Z'))
+        const play = jest.fn().mockResolvedValue(undefined)
+        const service = new MusicWatchdogService({ timeoutMs: 100 })
+        const queue = {
+            guild: { id: 'guild-far-apart' },
+            currentTrack: { title: 'Long', url: 'https://example.com/long' },
+            connection: { state: { status: 'ready' } },
+            node: { isPlaying: () => false, isPaused: () => false, play },
+            tracks: { size: 1 },
+        } as unknown as GuildQueue
+
+        await service.checkAndRecover(queue)
+        await service.checkAndRecover(queue)
+        jest.setSystemTime(new Date('2026-12-08T00:10:00Z'))
+        expect(await service.checkAndRecover(queue)).toBe('requeue_current')
+    })
+
     it('counts replays per track, so a new stalled track gets its own', async () => {
         const play = jest.fn().mockResolvedValue(undefined)
         const service = new MusicWatchdogService({ timeoutMs: 100 })
