@@ -1,7 +1,7 @@
 const mockSearchYoutubei = jest.fn()
 const mockSearchYtDlp = jest.fn()
 
-jest.mock('./youtubeiNativeStream', () => ({
+jest.mock('./youtubeiSearch', () => ({
     searchYoutubeiCandidates: (...args: unknown[]) =>
         mockSearchYoutubei(...args),
 }))
