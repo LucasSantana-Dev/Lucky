@@ -32,6 +32,9 @@ const SNAPSHOT_MAX_AGE_MS = 30 * 60 * 1_000
  * audio stutter (8/12, NININI).
  */
 const MAX_REPLAYS_PER_TRACK = 2
+// Replays further apart than this are separate stalls of a healthy track,
+// not one dead track: a dead one comes back every scan (60 s).
+const REPLAY_WINDOW_MS = 5 * 60 * 1_000
 
 function trackKey(track: NonNullable<GuildQueue['currentTrack']>): string {
     const t = track as { id?: string; url?: string; title?: string }
@@ -71,7 +74,10 @@ export class MusicWatchdogService {
     private readonly states = new Map<string, WatchdogGuildState>()
     private readonly intentionalStops = new Set<string>()
     // The last track each guild's recovery replayed and how many times.
-    private readonly replays = new Map<string, { key: string; count: number }>()
+    private readonly replays = new Map<
+        string,
+        { key: string; count: number; at: number }
+    >()
     private readonly intentionalStopAutoClearTimers = new Map<
         string,
         ReturnType<typeof setTimeout>
@@ -199,6 +205,7 @@ export class MusicWatchdogService {
     markIntentionalStop(guildId: string): void {
         this.intentionalStops.add(guildId)
         this.clear(guildId)
+        this.replays.delete(guildId)
         // Abort every restoreSnapshot() call in flight for this guild, across
         // every registered caller, so a stop landing mid-restore is observed
         // inside each one's own async work.
@@ -296,6 +303,8 @@ export class MusicWatchdogService {
         }
 
         if (queue.node.isPlaying() || queue.node.isPaused()) {
+            // Playing again: earlier replays were transient stalls.
+            this.replays.delete(guildId)
             state.lastRecoveryAction = 'none'
             state.lastRecoveryDetail = 'queue_playing'
             return 'none'
@@ -427,13 +436,21 @@ export class MusicWatchdogService {
         track: NonNullable<GuildQueue['currentTrack']>,
     ): boolean {
         const key = trackKey(track)
+        // No way to tell two tracks apart: never give up on an unknown one.
+        if (!key) return false
+        const now = Date.now()
         const previous = this.replays.get(guildId)
-        if (previous && previous.key === key) {
+        if (
+            previous &&
+            previous.key === key &&
+            now - previous.at <= REPLAY_WINDOW_MS
+        ) {
             if (previous.count >= MAX_REPLAYS_PER_TRACK) return true
             previous.count += 1
+            previous.at = now
             return false
         }
-        this.replays.set(guildId, { key, count: 1 })
+        this.replays.set(guildId, { key, count: 1, at: now })
         return false
     }
 
