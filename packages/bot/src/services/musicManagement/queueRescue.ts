@@ -97,7 +97,9 @@ export async function rescueQueue(
             keptTracks.push(track)
         }
 
-        queue.clear()
+        // tracks.clear(), not queue.clear(): that also wipes the history
+        // and leaves the Back button with nothing to go back to.
+        queue.tracks.clear()
         for (const track of keptTracks) {
             queue.addTrack(track)
         }

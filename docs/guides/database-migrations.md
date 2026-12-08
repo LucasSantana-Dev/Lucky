@@ -1,81 +1,67 @@
-# Prisma Migration Guide — Lucky
+# Database migrations
 
-This document covers running Prisma migrations on the Lucky homelab database.
+How to change the Lucky schema. What each table is for:
+[architecture/database.md](../architecture/database.md).
 
 ## Setup
 
-Lucky uses **Prisma 7** with a PostgreSQL database. Schema lives at `prisma/schema.prisma`. Migrations are in `prisma/migrations/`.
-
-Environment variable required:
-
-```
-DATABASE_URL=postgresql://user:password@host:5432/lucky
-```
-
-On the homelab this is set in the bot/backend Docker Compose env files or `.env`.
-
-## Running migrations
+Prisma 7 with PostgreSQL. Schema: `prisma/schema.prisma`; migrations:
+`prisma/migrations/<timestamp>_<name>/migration.sql`; config:
+`prisma/prisma.config.ts` (reads `DIRECT_URL`, else `DATABASE_URL`).
 
 ```bash
-# Apply all pending migrations
-npx prisma migrate deploy
-
-# Check migration status
-npx prisma migrate status
-
-# Generate Prisma client after schema changes
-npx prisma generate
+npm run db:generate   # regenerate the client after a schema change
+npm run db:status     # which migrations a database has
+npm run db:deploy     # apply pending migrations (never creates new ones)
 ```
 
-`migrate deploy` is the correct command for production/homelab — it applies pending migrations without prompting and never creates new ones.
+## Making a change
 
-## v2.8.0 — GlobalFeatureToggle table
+1. Edit `prisma/schema.prisma`.
+2. Write the SQL. Against a local database that has the full chain applied,
+   `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script --config prisma/prisma.config.ts`
+   prints what Prisma expects. Copy it into a new
+   `prisma/migrations/<UTC timestamp>_<snake_name>/migration.sql`.
+3. Make it idempotent ([ADR](../../decisions/2026-07-16-idempotent-migrations.md)):
+   `CREATE ... IF NOT EXISTS`, `DROP ... IF EXISTS`, `ADD COLUMN IF NOT EXISTS`,
+   constraints dropped before they are re-added. `migrate deploy` is not
+   transactional, so a half-applied migration must be safe to run again.
+4. Check locally: apply it twice, then run the `migrate diff` above again; it
+   must print `-- This is an empty migration.`
+5. Update [database.md](../architecture/database.md): a new table gets a
+   dictionary row, a dropped one loses it.
+6. A new table that holds a guild id goes in `GUILD_PURGE_TARGETS` or
+   `GUILD_PURGE_KEPT_TABLES` (with the reason) in
+   `packages/shared/src/services/database/DatabaseService.ts`.
 
-Migration: `20260504000000_add_global_feature_toggles`
+`npm run verify:prisma-schema` checks steps 5 and 6 and that every model has
+production code.
 
-```sql
-CREATE TABLE "global_feature_toggles" (
-    "id" TEXT NOT NULL,
-    "name" TEXT NOT NULL,
-    "enabled" BOOLEAN NOT NULL,
-    CONSTRAINT "global_feature_toggles_pkey" PRIMARY KEY ("id")
-);
+## What CI runs
 
-CREATE UNIQUE INDEX "global_feature_toggles_name_key" ON "global_feature_toggles"("name");
-```
+- **Migration Gate** (`.github/workflows/migration-gate.yml`): applies the
+  whole chain on Postgres 18, then re-applies the PR's new migrations.
+  Migrations are append-only: editing or deleting a merged one fails.
+- **Verify Prisma schema** (`ci.yml`): the guard above.
 
-**Purpose:** Stores per-flag DB overrides for the feature toggle system. The `FeatureToggleService` resolution order is: DB override → Vercel Flags → env fallback. When a row exists for a flag name, it takes precedence over Vercel/env values.
+## Deploy
 
-**Populated by:** The admin panel (`POST /api/toggles/global/:name`) or directly via Prisma upsert. Table starts empty — all flags fall through to Vercel/env until explicitly overridden.
+`scripts/deploy.sh` runs `prisma migrate deploy` before the rollout. A lot
+that carries a migration always recreates the bot, so the per-guild handover
+does not run in it (see
+[deploy-handover.md](../architecture/deploy-handover.md)). Group migrations
+in their own lot when a deploy needs the handover.
 
-**Flags:** 16 flags defined in `packages/shared/src/config/featureToggles.ts`, each with a category (music, integrations, moderation, community) the admin panel groups by (LYRICS, ARTIST_COMMAND, ALBUM_COMMAND, etc.).
+A migration that drops a table or column loses data for good: back up the
+affected tables with `pg_dump -t <table>` on the host before the deploy, and
+name the command in the PR.
 
-## Applying the v2.8.0 migration on homelab
+## Baseline
 
-```bash
-# On the homelab server (or via SSH)
-cd /path/to/Lucky
-DATABASE_URL="postgresql://..." npx prisma migrate deploy
-```
-
-Expected output:
-
-```
-Applying migration `20260504000000_add_global_feature_toggles`
-The following migration(s) have been applied:
-  migrations/
-    └─ 20260504000000_add_global_feature_toggles/
-      └─ migration.sql
-```
-
-After applying, restart the backend service so the new table is available.
-
-## Baseline migration note
-
-The project uses a baseline migration (`20250101000000_baseline`) that captures the pre-Prisma schema state. If setting up a new database from scratch, Prisma will apply all migrations in order, including the baseline. For an existing database that predates Prisma migration tracking, mark the baseline as applied first:
+The chain starts with `20250101000000_baseline`, the schema as it was before
+migrations were tracked. A database created before that only needs the
+baseline marked as applied:
 
 ```bash
 npx prisma migrate resolve --applied 20250101000000_baseline
 ```
-
-Then run `migrate deploy` to apply only the subsequent migrations.

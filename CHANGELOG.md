@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.107.4](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.3...v2.107.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* **bot:** bump yt-dlp to 2026.12.6 so YouTube formats resolve again ([#3680](https://github.com/LucasSantana-Dev/Lucky/issues/3680)) ([637690a](https://github.com/LucasSantana-Dev/Lucky/commit/637690ab82e869b08e9fd05f4e383f98cbbfefc6))
+* **bot:** let Back work on a repeating queue and after a shuffle ([#3679](https://github.com/LucasSantana-Dev/Lucky/issues/3679)) ([3491af7](https://github.com/LucasSantana-Dev/Lucky/commit/3491af7d753bd86217166ab2610c1102dd6ca8f8))
+* **bot:** retry the voice connect three times with backoff before leaving ([#3678](https://github.com/LucasSantana-Dev/Lucky/issues/3678)) ([2624179](https://github.com/LucasSantana-Dev/Lucky/commit/2624179664a6ddceae0d503b5661018788d652ce))
+* **db:** drop redundant indexes and index the hot lookups ([#3644](https://github.com/LucasSantana-Dev/Lucky/issues/3644)) ([a0d797d](https://github.com/LucasSantana-Dev/Lucky/commit/a0d797d767abbe17e9c6de549b6a6adc4b92e92a))
+
+## [2.107.3](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.2...v2.107.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **bot:** reapply the audio lot after the watchdog hotfix ([#3675](https://github.com/LucasSantana-Dev/Lucky/issues/3675)) ([24df326](https://github.com/LucasSantana-Dev/Lucky/commit/24df326a11e787b056ddcbba8f8078c540544275))
+
+## [2.107.2](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.1...v2.107.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **bot:** reapply the audio changes held back from 2.107.0 ([#3670](https://github.com/LucasSantana-Dev/Lucky/issues/3670)) ([c4a9eab](https://github.com/LucasSantana-Dev/Lucky/commit/c4a9eab9a03e7e5ab56fead41f915e47ff5fd8e5))
+* **bot:** stop the watchdog replaying a dead track forever ([#3673](https://github.com/LucasSantana-Dev/Lucky/issues/3673)) ([3cf34c4](https://github.com/LucasSantana-Dev/Lucky/commit/3cf34c4ff87420a8e488ff288142ecde22d0183a))
+* **deploy:** never let the owner's admin servers hold a deploy ([#3671](https://github.com/LucasSantana-Dev/Lucky/issues/3671)) ([19dbad3](https://github.com/LucasSantana-Dev/Lucky/commit/19dbad339389ab4a7cdfe79401982e606c9836e8))
+
+
+### Reverts
+
+* hold the audio lot back from the watchdog hotfix ([#3674](https://github.com/LucasSantana-Dev/Lucky/issues/3674)) ([eee72e2](https://github.com/LucasSantana-Dev/Lucky/commit/eee72e24d55b7b9c0444c0662ff03726679e4063))
+
+## [2.107.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.0...v2.107.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **bot:** bring a deploy swap's silence under 7 s ([#3663](https://github.com/LucasSantana-Dev/Lucky/issues/3663)) ([d22aa5d](https://github.com/LucasSantana-Dev/Lucky/commit/d22aa5df5a06f620250b871190227acf4d0b1b01))
+* **bot:** let the graceful shutdown own SIGTERM so the lease is released ([#3662](https://github.com/LucasSantana-Dev/Lucky/issues/3662)) ([6d3fe08](https://github.com/LucasSantana-Dev/Lucky/commit/6d3fe08f0ae2dd79beaa4aedd5f05260f8101e60))
+* **bot:** make the web player's volume slider change the volume ([#3656](https://github.com/LucasSantana-Dev/Lucky/issues/3656)) ([c675031](https://github.com/LucasSantana-Dev/Lucky/commit/c6750313dbcef671a569517035ab0ad33e467911))
+* **deploy:** count only new migrations as a schema change ([#3661](https://github.com/LucasSantana-Dev/Lucky/issues/3661)) ([5ef5cc6](https://github.com/LucasSantana-Dev/Lucky/commit/5ef5cc66dcee39ec325513d7fb9cb58763f3bd35))
+* **play:** never play a hit that is not the Deezer song ([#3669](https://github.com/LucasSantana-Dev/Lucky/issues/3669)) ([02ac4ae](https://github.com/LucasSantana-Dev/Lucky/commit/02ac4ae5f4a4b9e6ea2ef16c5a3478fc52ff0a8d))
+* **render:** bump serde_json for RUSTSEC-2026-0649 ([#3667](https://github.com/LucasSantana-Dev/Lucky/issues/3667)) ([0b1342b](https://github.com/LucasSantana-Dev/Lucky/commit/0b1342be7ac23626f6f0b573d745619eafdde344))
+
 ## [2.107.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.106.0...v2.107.0) (2026-12-07)
 
 
@@ -2490,6 +2533,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat(bot): `/play` expands Spotify share links (`spotify.link`, `spotify.app.link`) to the open.spotify.com link, and a Spotify artist link queues that artist's top tracks like `/artist` instead of replying that the link is not supported
 
 ### Fixed
+- fix(bot): Back works again in `/queue`, `/control` and the now-playing panel: on a repeating queue (whose history stays empty) it goes to the last song of the queue, and shuffling no longer wipes the history (#3679)
+- fix(play): `/play` never plays a video that is not the song the Deezer catalog named; a soap trailer played for a Kanye request and steered the autoplay into metal. With no matching hit it tries SoundCloud, then the old search (#3669)
 - fix(bot): the web player's volume slider changes the volume: the transition fade wrote the old level back on its next tick (every 200 ms, all track long), so only `/volume` worked; a volume chosen from either now also lasts across tracks instead of going back to 50 on each new one, and the panel shows the chosen level instead of the fade's current step
 - fix(web): the web player shows the right time (the bot sends milliseconds, the player read seconds: Purple Rain showed 8750:00), loads Deezer covers and artist photos (the site CSP blocked the Deezer CDN) with the YouTube frame or a note tile when an image fails, and the volume slider sends one change when released instead of one per pixel, with mute and a percentage (#3654)
 - fix(bot): the Stop button on the music panel and the web player's Stop no longer bring the music back 30 to 90 s later when someone is still in the call: like `/stop`, they mark the stop as intentional and drop the saved session before ending it (#3645)

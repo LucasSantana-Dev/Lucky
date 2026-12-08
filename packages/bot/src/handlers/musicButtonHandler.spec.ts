@@ -147,6 +147,7 @@ jest.mock('../i18n/translatorForInteraction', () => ({
 
 import { handleMusicButtonInteraction } from './musicButtonHandler'
 import { asButtonInteraction } from '../../tests/utils/handlers/handlerFixtures'
+import { rememberFinishedTrack } from '../utils/music/repeatQueuePrevious'
 
 function createInteraction(customId: string) {
     return {
@@ -207,6 +208,32 @@ describe('handleMusicButtonInteraction — previous button (#1191)', () => {
         await handleMusicButtonInteraction(asButtonInteraction(interaction))
 
         expect(queue.history.back).toHaveBeenCalledTimes(1)
+        expect(interaction.followUp).not.toHaveBeenCalled()
+    })
+
+    it('goes back in a repeating queue, whose history is always empty', async () => {
+        const current = { id: 'now' }
+        const previous = { id: 'before' }
+        const node = {
+            remove: jest.fn(),
+            play: jest.fn<Promise<void>, []>().mockResolvedValue(),
+            insert: jest.fn(),
+        }
+        const queue = createQueue({
+            repeatMode: 2,
+            currentTrack: current,
+            tracks: { toArray: () => [{ id: 'next' }, previous] },
+            node,
+        })
+        rememberFinishedTrack(queue as never, previous as never)
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        const interaction = createInteraction(MUSIC_BUTTON_IDS.PREVIOUS)
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(node.play).toHaveBeenCalledWith(previous, { queue: false })
+        expect(node.insert).toHaveBeenCalledWith(current, 0)
+        expect(queue.history.back).not.toHaveBeenCalled()
         expect(interaction.followUp).not.toHaveBeenCalled()
     })
 

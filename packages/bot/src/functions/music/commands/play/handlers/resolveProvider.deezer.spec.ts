@@ -134,6 +134,124 @@ describe('resolveQueryWithFallbacks with the Deezer catalog', () => {
         )
     })
 
+    function searchResult(tracks: any[]) {
+        const result: any = {
+            tracks,
+            hasPlaylist: () => false,
+            setTracks: (next: any[]) => searchResult(next),
+        }
+        return result
+    }
+
+    const song530 = {
+        title: '530',
+        artist: '¥$',
+        album: 'Vultures 1',
+        durationMs: 200_000,
+        imageUrl: null,
+        coverUrl: null,
+    }
+
+    it("plays Deezer's song when it is not the first hit", async () => {
+        findDeezerMatchMock.mockResolvedValue(vampira)
+        const trailer = upload('Gelin 530.Bölüm Fragmanı', 'Kanal 7')
+        const found = upload('Matuê - Vampira (Clipe Oficial)', 'Matuê')
+        let played: any
+        const player: any = {
+            play: jest.fn(async (_c: unknown, _q: unknown, opts: any) => {
+                const ranked = await opts.afterSearch(
+                    searchResult([trailer, found]),
+                )
+                played = ranked.tracks[0]
+                return { track: played }
+            }),
+        }
+
+        await resolveQueryWithFallbacks({
+            player,
+            voiceChannel: channel,
+            query: 'vampira matue',
+            requestedProvider: 'default',
+            searchEngine: QueryType.SPOTIFY_SEARCH,
+            playOptions: {},
+        })
+
+        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(played).toBe(found)
+        expect(found.title).toBe('Vampira')
+        expect(trailer.title).toBe('Gelin 530.Bölüm Fragmanı')
+    })
+
+    it("skips a later hit that is ASMR even when it names Deezer's song", async () => {
+        findDeezerMatchMock.mockResolvedValue(vampira)
+        const trailer = upload('Gelin 530.Bölüm Fragmanı', 'Kanal 7')
+        const asmr = upload('Matuê - Vampira ASMR', 'Matuê')
+        const found = upload('Matuê - Vampira (Clipe Oficial)', 'Matuê')
+        let played: any
+        const player: any = {
+            play: jest.fn(async (_c: unknown, _q: unknown, opts: any) => {
+                const ranked = await opts.afterSearch(
+                    searchResult([trailer, asmr, found]),
+                )
+                played = ranked.tracks[0]
+                return { track: played }
+            }),
+        }
+
+        await resolveQueryWithFallbacks({
+            player,
+            voiceChannel: channel,
+            query: 'vampira matue',
+            requestedProvider: 'default',
+            searchEngine: QueryType.SPOTIFY_SEARCH,
+            playOptions: {},
+        })
+
+        expect(played).toBe(found)
+        expect(asmr.title).toBe('Matuê - Vampira ASMR')
+    })
+
+    it("never plays a hit that is not Deezer's song: SoundCloud, then the old search", async () => {
+        findDeezerMatchMock.mockResolvedValue(song530)
+        const trailer = upload(
+            'Gelin 530.Bölüm Fragmanı | Behind the Veil Episode 530 Promo',
+            'Kanal 7',
+        )
+        const requested = upload('530', 'Kanye West')
+        const player: any = {
+            play: jest.fn(async (_c: unknown, query: string, opts: any) => {
+                const pool = query === '530' ? [requested] : [trailer]
+                const ranked = await opts.afterSearch(searchResult(pool))
+                return { track: ranked.tracks[0] }
+            }),
+        }
+
+        const { result, telemetry } = await resolveQueryWithFallbacks({
+            player,
+            voiceChannel: channel,
+            query: '530',
+            requestedProvider: 'default',
+            searchEngine: QueryType.SPOTIFY_SEARCH,
+            playOptions: {},
+        })
+
+        const calls = player.play.mock.calls.map((c: any[]) => [
+            c[1],
+            c[2].searchEngine,
+        ])
+        expect(calls[0]).toEqual(['¥$ 530', QueryType.YOUTUBE_SEARCH])
+        expect(calls[1]).toEqual(['¥$ 530', QueryType.SOUNDCLOUD_SEARCH])
+        expect(calls.slice(2).every(([q]: string[]) => q === '530')).toBe(true)
+        expect((result as any).track).toBe(requested)
+        expect(telemetry.catalog).toBeUndefined()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Play: resolved through the Deezer catalog',
+                data: expect.objectContaining({ dressed: false }),
+            }),
+        )
+    })
+
     it('runs the old search when Deezer has no match', async () => {
         findDeezerMatchMock.mockResolvedValue(null)
         const player: any = {

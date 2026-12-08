@@ -61,6 +61,7 @@ flowchart LR
 | [web-panel.md](web-panel.md) | Backend middleware and routes, Discord login, guild access, invite attribution, panel to bot control over Redis and SSE, render sidecar. |
 | [infra-and-delivery.md](infra-and-delivery.md) | Compose services, ingress, CI, release and deploy pipeline, Prisma domains, Redis keys, observability. |
 | [deploy-handover.md](deploy-handover.md) | Deploy without a pause: standby handover over a Redis lease, swap priority rule, SIGUSR2 fallback, snapshot freeze and restore, per-guild handover at each server's track end, runbook. |
+| [database.md](database.md) | Every table by domain with writer, size, purge rule and retention; indexes, conventions, known gaps, how to query production. |
 
 ## Questions this folder answers
 
@@ -77,7 +78,8 @@ flowchart LR
 | How is a panel request authorized for a Guild? | [web-panel.md#login](web-panel.md#login) |
 | Which invite link brought a new Guild? | [web-panel.md#bot-invite-and-join-attribution](web-panel.md#bot-invite-and-join-attribution) |
 | What happens between merging a PR and the code running? | [infra-and-delivery.md#delivery-pipeline](infra-and-delivery.md#delivery-pipeline) |
-| Which table or Redis key holds X? | [infra-and-delivery.md#data-layer](infra-and-delivery.md#data-layer) |
+| Which table holds X, who writes it, how long it lives? | [database.md#table-dictionary](database.md#table-dictionary) |
+| Which Redis key holds X? | [infra-and-delivery.md#redis](infra-and-delivery.md#redis) |
 | Where do I look when something breaks in production? | [infra-and-delivery.md#observability](infra-and-delivery.md#observability) |
 | Why does a deploy not restart the bot right away? | [deploy-handover.md#flow-1-deploy-decides-how-and-when-the-bot-changes](deploy-handover.md#flow-1-deploy-decides-how-and-when-the-bot-changes) |
 | How does the new bot take over from the old one? | [deploy-handover.md#flow-2-standby-handover](deploy-handover.md#flow-2-standby-handover) |

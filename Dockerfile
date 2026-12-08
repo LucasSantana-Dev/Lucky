@@ -52,7 +52,7 @@ FROM node:${NODE_VERSION} AS base-runtime
 # only loads it when the bot passes --plugin-dirs (YTDLP_POT_PROVIDER_URL set).
 # It has no dependencies, hence --no-deps.
 ARG BGUTIL_POT_PROVIDER_VERSION=2.0.2
-ARG YTDLP_VERSION=2026.10.26
+ARG YTDLP_VERSION=2026.12.6
 RUN apk add --no-cache \
     python3 \
     py3-pip \

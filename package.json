@@ -1,6 +1,6 @@
 {
     "name": "lucky-bot",
-    "version": "2.107.0",
+    "version": "2.107.4",
     "description": "All-in-one Discord bot platform — music, moderation, auto-mod, custom commands, and web dashboard",
     "type": "module",
     "workspaces": [
@@ -143,7 +143,6 @@
         "qs": "6.17.1",
         "find-my-way": "9.8.0",
         "deepmerge-ts": "8.0.2",
-        "mysql2": "3.24.3",
         "googlevideo": "5.0.1"
     }
 }

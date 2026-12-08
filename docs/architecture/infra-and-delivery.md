@@ -108,24 +108,8 @@ Details:
 ## Data layer
 
 Prisma schema: `prisma/schema.prisma`, client generated into
-`packages/shared/src/generated/prisma`. Guild-scoped models point to
-`Guild.discordId` with cascade delete. Event tables (`ActivationEvent`,
-`InviteClick`, `CommandEvent`, `TopggVote`) are keyed by IDs without foreign
-keys.
-
-| Domain                    | Models                                                                                                                 |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Identity and auth         | `User`, `UserPreferences`, `Session`, `LastFmLink`, `SpotifyLink`                                                      |
-| Guild and settings        | `Guild`, `GuildSettings`, `GuildFeatureToggle`, `GlobalFeatureToggle`, `GuildSubscription`                             |
-| Music sessions            | `GuildSession`, `NamedQueue`, `MusicSessionSnapshot` (one per guild), `GuildCounter`                                   |
-| History and taste         | `TrackHistory` (30 day retention), `LikedTrack`, `UserArtistPreference`, `UserTrackFeedback`, `Recommendation`         |
-| Recap                     | `RecapWeek`, `WeeklyDigestSnapshot`, `DjWeekAward`, `UserAchievement`                                                  |
-| Growth                    | `GuildJoinSource`, `InviteClick`, `ActivationEvent`, `GuildMembershipEvent`, `CommandEvent`                            |
-| Votes                     | `IdeaVote`, `TopggVote`, `TopggVoteEvent`                                                                              |
-| Moderation and automation | `ModerationCase`, `AutoModSettings`, `GuildAutomationManifest/Run/Drift`, `GuildRoleGrant`, `BatchJob`, `BatchJobItem` |
-| Community                 | reaction roles, levels, starboard, auto messages, custom commands, logs, birthdays, reminders, giveaways               |
-| Integrations              | Twitch notifications and roles, RSS subscriptions, scheduled events                                                    |
-| Support                   | `SupportSession`, `SupportReport`, `UserFeedback`                                                                      |
+`packages/shared/src/generated/prisma`. Every table, its domain, writer,
+size, purge rule and retention: [database.md](database.md).
 
 Migrations run in `deploy.sh` before the rollout; a schema change always
 recreates the bot. Guide: [database-migrations.md](../guides/database-migrations.md).

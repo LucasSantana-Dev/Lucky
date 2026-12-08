@@ -49,6 +49,9 @@ function createQueue(
             get size() {
                 return queueTracks.length
             },
+            clear: jest.fn(() => {
+                queueTracks = []
+            }),
         },
         clear: jest.fn(() => {
             queueTracks = []

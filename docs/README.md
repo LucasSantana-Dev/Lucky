@@ -42,6 +42,7 @@ beside its code: [observability stack](../observability/README.md),
 - [Web panel](architecture/web-panel.md)
 - [Infra and delivery](architecture/infra-and-delivery.md)
 - [Deploy handover](architecture/deploy-handover.md)
+- [Database](architecture/database.md): every table, indexes, retention, conventions
 
 ## Guides
 

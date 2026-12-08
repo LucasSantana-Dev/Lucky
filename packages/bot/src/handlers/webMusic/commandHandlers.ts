@@ -16,6 +16,7 @@ import type { GuildQueue, Track } from 'discord-player'
 import { dashboardVoiceChannel, startInVoiceChannel } from './voiceJoin'
 import { prepareIntentionalStop } from '../../services/musicManagement/intentionalStop'
 import { setChosenVolume } from '../player/transitionFade'
+import { playRepeatQueuePrevious } from '../../utils/music/repeatQueuePrevious'
 
 type Result = MusicCommandResult
 
@@ -238,8 +239,13 @@ export async function handlePrevious(
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
 
-    // Per #1239: when no previous track, restart current track from beginning
+    // Per #1239: when no previous track, restart current track from beginning.
+    // A repeating queue never keeps a history: the song before is the last
+    // one in the queue.
     if (queue.history.isEmpty()) {
+        if (await playRepeatQueuePrevious(queue)) {
+            return publishAndOk(client, cmd)
+        }
         const currentTrack = queue.currentTrack
         if (currentTrack) {
             await queue.node.seek(0)
