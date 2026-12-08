@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.107.4](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.3...v2.107.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* **bot:** bump yt-dlp to 2026.12.6 so YouTube formats resolve again ([#3680](https://github.com/LucasSantana-Dev/Lucky/issues/3680)) ([637690a](https://github.com/LucasSantana-Dev/Lucky/commit/637690ab82e869b08e9fd05f4e383f98cbbfefc6))
+* **bot:** let Back work on a repeating queue and after a shuffle ([#3679](https://github.com/LucasSantana-Dev/Lucky/issues/3679)) ([3491af7](https://github.com/LucasSantana-Dev/Lucky/commit/3491af7d753bd86217166ab2610c1102dd6ca8f8))
+* **bot:** retry the voice connect three times with backoff before leaving ([#3678](https://github.com/LucasSantana-Dev/Lucky/issues/3678)) ([2624179](https://github.com/LucasSantana-Dev/Lucky/commit/2624179664a6ddceae0d503b5661018788d652ce))
+* **db:** drop redundant indexes and index the hot lookups ([#3644](https://github.com/LucasSantana-Dev/Lucky/issues/3644)) ([a0d797d](https://github.com/LucasSantana-Dev/Lucky/commit/a0d797d767abbe17e9c6de549b6a6adc4b92e92a))
+
 ## [2.107.3](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.2...v2.107.3) (2026-12-08)
 
 
