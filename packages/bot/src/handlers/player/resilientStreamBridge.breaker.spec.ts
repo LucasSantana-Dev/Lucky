@@ -56,13 +56,8 @@ jest.mock('../../services/musicManagement/search/providerHealth', () => ({
 jest.mock('../../config/featureFlags', () => ({
     isHostedYoutubeEnabled: () => false,
 }))
-jest.mock('./youtubeiNativeStream', () => ({
-    streamViaYoutubei: jest.fn(),
-    searchYoutubeiCandidates: jest.fn(),
-}))
 jest.mock('./streamFallbackState', () => ({
     stampFallbackStage: jest.fn(),
-    stampBridgeSource: jest.fn(),
     clearBridgeStamps: jest.fn(),
 }))
 jest.mock('@lucky/shared/utils', () => ({

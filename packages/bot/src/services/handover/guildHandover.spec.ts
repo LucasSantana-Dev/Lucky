@@ -48,6 +48,7 @@ jest.mock('./standbyPresence', () => ({
 }))
 
 import { setStandby } from './handoverState'
+import { resetOwnerAdminGuildsForTests } from '../musicManagement/ownerAdminGuilds'
 import {
     GUILD_HANDOVER_CHANNEL,
     isGuildHandedOut,
@@ -77,11 +78,13 @@ function fakeQueue(
         track = true,
         upcoming = 0,
         humans = true,
+        ownerId = '999999999999999999',
     } = {},
 ) {
     const queue = {
         guild: {
             id: guildId,
+            ownerId,
             members: { me: { voice: { channelId: null as string | null } } },
         },
         deleted: false,
@@ -188,6 +191,57 @@ describe('guildHandover', () => {
             await startGuildMigration()
             await settle()
             expect(held.delete).toHaveBeenCalled()
+        })
+
+        describe("the owner's admin servers", () => {
+            const OWNER = '222222222222222222'
+            const saved = process.env.DEVELOPER_USER_IDS
+            beforeEach(() => {
+                process.env.DEVELOPER_USER_IDS = OWNER
+                resetOwnerAdminGuildsForTests()
+            })
+            afterEach(() => {
+                if (saved === undefined) delete process.env.DEVELOPER_USER_IDS
+                else process.env.DEVELOPER_USER_IDS = saved
+            })
+
+            it('hands over a playing server the owner owns at once', async () => {
+                const owned = fakeQueue('g-owned', { ownerId: OWNER })
+                const other = fakeQueue('g-other')
+                useQueues(owned, other)
+                await startGuildMigration()
+                await settle()
+                expect(owned.delete).toHaveBeenCalled()
+                expect(other.delete).not.toHaveBeenCalled()
+            })
+
+            it('fetches the owner member before the first sweep and hands over where admin', async () => {
+                const admin = fakeQueue('g-admin')
+                const notAdmin = fakeQueue('g-member')
+                const has = (yes: boolean) => ({
+                    permissions: { has: () => yes },
+                })
+                Object.assign(admin.guild.members, {
+                    fetch: jest.fn().mockResolvedValue(has(true)),
+                })
+                Object.assign(notAdmin.guild.members, {
+                    fetch: jest.fn().mockResolvedValue(has(false)),
+                })
+                useQueues(admin, notAdmin)
+                await startGuildMigration()
+                await settle()
+                expect(admin.delete).toHaveBeenCalled()
+                expect(notAdmin.delete).not.toHaveBeenCalled()
+            })
+
+            it('waits for the track when DEVELOPER_USER_IDS is unset', async () => {
+                delete process.env.DEVELOPER_USER_IDS
+                const owned = fakeQueue('g-owned', { ownerId: OWNER })
+                useQueues(owned)
+                await startGuildMigration()
+                await settle()
+                expect(owned.delete).not.toHaveBeenCalled()
+            })
         })
 
         it('waits one more sweep before handing over a queue with nothing in it', async () => {

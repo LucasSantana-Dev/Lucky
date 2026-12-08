@@ -7,6 +7,7 @@ jest.mock('../../bot/clientStore', () => ({ getStoredClient: jest.fn() }))
 jest.mock('./internalGuilds', () => ({ getInternalGuildIds: () => new Set() }))
 
 import { getPrismaClient } from '@lucky/shared/utils'
+import { resetOwnerAdminGuildsForTests } from './ownerAdminGuilds'
 import { getStoredClient } from '../../bot/clientStore'
 import {
     currentSwapPlan,
@@ -81,6 +82,68 @@ describe('factsForQueue', () => {
         const facts = await factsForQueue(queue(), new Set(['g1']), NOW)
         expect(findFirst).not.toHaveBeenCalled()
         expect(facts?.internal).toBe(true)
+    })
+
+    describe("the owner's admin servers", () => {
+        const OWNER = '222222222222222222'
+        const saved = process.env.DEVELOPER_USER_IDS
+        const admin = (isAdmin: boolean) => ({
+            members: {
+                cache: {
+                    get: (id: string) =>
+                        id === OWNER
+                            ? { permissions: { has: () => isAdmin } }
+                            : undefined,
+                },
+            },
+        })
+        beforeEach(() => {
+            process.env.DEVELOPER_USER_IDS = OWNER
+            resetOwnerAdminGuildsForTests()
+        })
+        afterEach(() => {
+            if (saved === undefined) delete process.env.DEVELOPER_USER_IDS
+            else process.env.DEVELOPER_USER_IDS = saved
+        })
+
+        it('counts a server the owner owns as internal', async () => {
+            const facts = await factsForQueue(
+                queue({ guild: { id: 'g1', ownerId: OWNER } }),
+                new Set(),
+                NOW,
+            )
+            expect(findFirst).not.toHaveBeenCalled()
+            expect(facts?.internal).toBe(true)
+        })
+
+        it('counts a server where the owner is admin as internal', async () => {
+            const facts = await factsForQueue(
+                queue({ guild: { id: 'g1', ...admin(true) } }),
+                new Set(),
+                NOW,
+            )
+            expect(facts?.internal).toBe(true)
+        })
+
+        it('leaves a server where the owner is not admin external', async () => {
+            const facts = await factsForQueue(
+                queue({ guild: { id: 'g1', ...admin(false) } }),
+                new Set(),
+                NOW,
+            )
+            expect(facts?.internal).toBe(false)
+            expect(findFirst).toHaveBeenCalled()
+        })
+
+        it('leaves every server external without DEVELOPER_USER_IDS', async () => {
+            delete process.env.DEVELOPER_USER_IDS
+            const facts = await factsForQueue(
+                queue({ guild: { id: 'g1', ownerId: OWNER, ...admin(true) } }),
+                new Set(),
+                NOW,
+            )
+            expect(facts?.internal).toBe(false)
+        })
     })
 
     it('caches the stage per guild within a UTC day', async () => {
