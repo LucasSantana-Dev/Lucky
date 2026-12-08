@@ -29,6 +29,7 @@ import {
     interactionMayControlMusic,
 } from '../utils/command/commandValidations'
 import { shuffleQueue } from '../services/musicManagement/queueManipulation'
+import { playRepeatQueuePrevious } from '../utils/music/repeatQueuePrevious'
 import type { GuildQueue } from 'discord-player'
 import { resolveGuildQueue } from '../services/musicManagement/queueResolver'
 import type { CustomClient } from '../types'
@@ -353,6 +354,12 @@ async function handlePrevious(
     // history.back() throws on an empty history — tell the user what
     // happened instead of falling through to the generic error (#1191)
     if (!queue.history.previousTrack) {
+        // A repeating queue never keeps a history: the song before is the
+        // last one in the queue.
+        if (await playRepeatQueuePrevious(queue)) {
+            debugLog({ message: 'Previous track via button (repeating queue)' })
+            return
+        }
         const t = await translatorForInteraction(interaction)
         await interaction.followUp({
             content: t('music.buttons.noPrevious'),

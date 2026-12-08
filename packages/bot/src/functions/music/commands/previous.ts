@@ -21,6 +21,7 @@ import { clearSessionMoodCache } from '../../../services/musicRecommendation/aut
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import type { ChatInputCommandInteraction } from 'discord.js'
 import type { GuildQueue } from 'discord-player'
+import { playRepeatQueuePrevious } from '../../../utils/music/repeatQueuePrevious'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
 
 async function playPreviousTrack(
@@ -29,8 +30,15 @@ async function playPreviousTrack(
 ): Promise<boolean> {
     // discord-player's history.previous() throws NoResultError when history is empty
     // Per #1239: when no previous track, restart current track from beginning
-    const historyWasEmpty = queue.history.isEmpty()
-    if (historyWasEmpty) {
+    let historyWasEmpty = queue.history.isEmpty()
+    // A repeating queue never keeps a history: the song before is the last
+    // one in the queue.
+    if (historyWasEmpty && (await playRepeatQueuePrevious(queue))) {
+        historyWasEmpty = false
+        debugLog({
+            message: `Played previous track of a repeating queue in guild ${guildId}`,
+        })
+    } else if (historyWasEmpty) {
         const currentTrack = queue.currentTrack
         if (currentTrack) {
             await queue.node.seek(0)

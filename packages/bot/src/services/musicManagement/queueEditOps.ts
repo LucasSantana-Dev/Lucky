@@ -37,7 +37,9 @@ export async function shuffleQueue(queue: GuildQueue): Promise<boolean> {
             ;[tracks[i], tracks[j]] = [tracks[j], tracks[i]]
         }
 
-        queue.clear()
+        // tracks.clear(), not queue.clear(): that also wipes the history
+        // and leaves the Back button with nothing to go back to.
+        queue.tracks.clear()
         for (const track of tracks) {
             queue.addTrack(track)
         }
@@ -89,7 +91,9 @@ export async function smartShuffleQueue(queue: GuildQueue): Promise<boolean> {
             pool.splice(chosen.index, 1)
         }
 
-        queue.clear()
+        // tracks.clear(), not queue.clear(): that also wipes the history
+        // and leaves the Back button with nothing to go back to.
+        queue.tracks.clear()
         for (const track of shuffled) {
             queue.addTrack(track)
         }
