@@ -25,6 +25,23 @@ export type WatchdogGuildState = {
 const SNAPSHOT_MAX_AGE_MS = 30 * 60 * 1_000
 
 /**
+ * Replays of the same stalled track before the watchdog gives up on it. A
+ * track whose every source fails (removed video, all stages exhausted) used
+ * to be replayed on every scan, forever: yt-dlp, youtubei and SoundCloud
+ * once a minute, enough CPU to throttle the bot and make every other guild's
+ * audio stutter (8/12, NININI).
+ */
+const MAX_REPLAYS_PER_TRACK = 2
+// Replays further apart than this are separate stalls of a healthy track,
+// not one dead track: a dead one comes back every scan (60 s).
+const REPLAY_WINDOW_MS = 5 * 60 * 1_000
+
+function trackKey(track: NonNullable<GuildQueue['currentTrack']>): string {
+    const t = track as { id?: string; url?: string; title?: string }
+    return t.url || t.id || t.title || ''
+}
+
+/**
  * Between two tracks isPlaying() is false while the next stream resolves.
  * A connected queue with a track to play is live, not an orphan: restoring
  * into it and then clearing its snapshot (#3071) would lose the session on
@@ -56,6 +73,11 @@ export class MusicWatchdogService {
     private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
     private readonly states = new Map<string, WatchdogGuildState>()
     private readonly intentionalStops = new Set<string>()
+    // The last track each guild's recovery replayed and how many times.
+    private readonly replays = new Map<
+        string,
+        { key: string; count: number; at: number }
+    >()
     private readonly intentionalStopAutoClearTimers = new Map<
         string,
         ReturnType<typeof setTimeout>
@@ -183,6 +205,7 @@ export class MusicWatchdogService {
     markIntentionalStop(guildId: string): void {
         this.intentionalStops.add(guildId)
         this.clear(guildId)
+        this.replays.delete(guildId)
         // Abort every restoreSnapshot() call in flight for this guild, across
         // every registered caller, so a stop landing mid-restore is observed
         // inside each one's own async work.
@@ -280,6 +303,8 @@ export class MusicWatchdogService {
         }
 
         if (queue.node.isPlaying() || queue.node.isPaused()) {
+            // Playing again: earlier replays were transient stalls.
+            this.replays.delete(guildId)
             state.lastRecoveryAction = 'none'
             state.lastRecoveryDetail = 'queue_playing'
             return 'none'
@@ -341,6 +366,22 @@ export class MusicWatchdogService {
                 // (#3064). Check again later instead.
                 detail = 'stream_resolving'
                 rearm = true
+            } else if (
+                queue.currentTrack &&
+                this.replayLimitReached(guildId, queue.currentTrack)
+            ) {
+                // The same track stalled again after its replays: its stream
+                // cannot be resolved. Move on instead of retrying it forever.
+                this.replays.delete(guildId)
+                if (queue.tracks.size > 0) {
+                    await queue.node.play()
+                    action = 'play_next'
+                    detail = 'gave_up_on_current_track'
+                } else {
+                    endSession(queue, guildId, 'recovery_failed')
+                    action = 'failed'
+                    detail = 'current_track_keeps_failing'
+                }
             } else if (queue.currentTrack) {
                 // play() with no argument dispatches the NEXT queued track, so
                 // replay the stalled track explicitly without re-enqueueing it.
@@ -384,6 +425,33 @@ export class MusicWatchdogService {
         if (rearm) this.arm(queue)
 
         return action
+    }
+
+    /**
+     * Counts this replay of the guild's current track and says whether it
+     * has already been replayed MAX_REPLAYS_PER_TRACK times.
+     */
+    private replayLimitReached(
+        guildId: string,
+        track: NonNullable<GuildQueue['currentTrack']>,
+    ): boolean {
+        const key = trackKey(track)
+        // No way to tell two tracks apart: never give up on an unknown one.
+        if (!key) return false
+        const now = Date.now()
+        const previous = this.replays.get(guildId)
+        if (
+            previous &&
+            previous.key === key &&
+            now - previous.at <= REPLAY_WINDOW_MS
+        ) {
+            if (previous.count >= MAX_REPLAYS_PER_TRACK) return true
+            previous.count += 1
+            previous.at = now
+            return false
+        }
+        this.replays.set(guildId, { key, count: 1, at: now })
+        return false
     }
 
     startOrphanSessionMonitor(player: Player, intervalMs = 60_000): void {

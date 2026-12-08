@@ -2,6 +2,11 @@ import { getPrismaClient, infoLog, warnLog } from '@lucky/shared/utils'
 import { getStoredClient } from '../../bot/clientStore'
 import { getInternalGuildIds } from './internalGuilds'
 import {
+    isOwnerAdminGuild,
+    refreshOwnerAdminGuilds,
+    type OwnerAdminGuild,
+} from './ownerAdminGuilds'
+import {
     PROTECTED_MAX_PRIOR_DAYS,
     planSwap,
     type SessionFacts,
@@ -24,7 +29,7 @@ type Stage = Pick<SessionFacts, 'priorPlayDays' | 'lastPriorPlayAt'>
 const stageCache = new Map<string, { at: number; day: number; stage: Stage }>()
 
 type FactsQueue = {
-    guild: { id: string }
+    guild: OwnerAdminGuild
     currentTrack?: {
         durationMS?: number
         metadata?: unknown
@@ -110,9 +115,9 @@ export async function factsForQueue(
         duration > 0 && typeof position === 'number'
             ? Math.max(0, duration - position)
             : null
-    const isInternal = internal.has(guildId)
-    // The owner's servers and empty calls are cuttable whatever their
-    // history: skip the query.
+    // The owner's servers (internal, or where the owner is admin) and empty
+    // calls are cuttable whatever their history: skip the query.
+    const isInternal = internal.has(guildId) || isOwnerAdminGuild(queue.guild)
     const stage: Stage =
         isInternal || humans < 1
             ? { priorPlayDays: Number.MAX_SAFE_INTEGER, lastPriorPlayAt: null }
@@ -138,6 +143,7 @@ export async function currentSwapPlan(
         if (!cache) return null
         const queues = Array.from(cache.values()) as unknown as FactsQueue[]
         const internal = getInternalGuildIds()
+        await refreshOwnerAdminGuilds(queues.map((queue) => queue.guild))
         const facts: SessionFacts[] = []
         for (let i = 0; i < queues.length; i += FACTS_CONCURRENCY) {
             const batch = await Promise.all(

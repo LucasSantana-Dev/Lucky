@@ -35,6 +35,7 @@ import {
     AsmrBlockedError,
     assertNotAsmr,
     assertQueryNotAsmr,
+    isAsmrTrack,
 } from '../../../../../utils/music/asmrFilter'
 
 import { trackTypoCost, wordsOf } from './queryMatch'
@@ -42,6 +43,7 @@ import {
     deezerSearchText,
     dressWithDeezer,
     findDeezerMatch,
+    isDeezerSong,
     type DeezerMatch,
 } from './deezerCatalogMatch'
 
@@ -285,20 +287,13 @@ function rerankThenNotify(
         // After the metadata: a bare link has no title until it is hydrated.
         assertNotAsmr(query, ranked)
         // Before the notify too: the early reply shows Deezer's name and cover.
-        if (deezer && !ranked.hasPlaylist()) {
-            const dressed = dressWithDeezer(ranked.tracks[0], deezer)
-            infoLog({
-                message: 'Play: resolved through the Deezer catalog',
-                data: {
-                    match: `${deezer.artist} - ${deezer.title}`,
-                    found: ranked.tracks[0]?.url,
-                    dressed,
-                },
-            })
-        }
-        if (onSearchResolved && ranked.tracks.length > 0) {
+        const final =
+            deezer && !ranked.hasPlaylist()
+                ? keepDeezerSong(ranked, deezer)
+                : ranked
+        if (onSearchResolved && final.tracks.length > 0) {
             try {
-                onSearchResolved(ranked)
+                onSearchResolved(final)
             } catch (error) {
                 warnLog({
                     message: 'onSearchResolved callback failed',
@@ -306,7 +301,52 @@ function rerankThenNotify(
                 })
             }
         }
-        return ranked
+        return final
+    }
+}
+
+/**
+ * The search behind a Deezer match ran on "Artist Title", but its top hit
+ * can still be another video: Deezer named "530" by ¥$ and YouTube's first
+ * hit for it was a Turkish soap trailer ("Gelin 530.Bölüm Fragmanı"), which
+ * then played and seeded the autoplay with metal (7/12). The first hit that
+ * is Deezer's song is moved to the front and shown under Deezer's name; with
+ * none, DeezerMismatchError sends the play to the next source and then to
+ * the old search, as if Deezer had found nothing.
+ */
+function keepDeezerSong(
+    result: SearchResult,
+    deezer: DeezerMatch,
+): SearchResult {
+    // assertNotAsmr only saw the first hit: a later one is checked here,
+    // before Deezer's clean name hides what the upload was called.
+    const index = result.tracks.findIndex(
+        (track) => !isAsmrTrack(track) && isDeezerSong(track, deezer),
+    )
+    if (index >= 0) dressWithDeezer(result.tracks[index], deezer)
+    infoLog({
+        message: 'Play: resolved through the Deezer catalog',
+        data: {
+            match: `${deezer.artist} - ${deezer.title}`,
+            found: index >= 0 ? result.tracks[index]?.url : null,
+            top: result.tracks[0]?.url,
+            dressed: index >= 0,
+            position: index,
+        },
+    })
+    if (index < 0) throw new DeezerMismatchError(deezer)
+    if (index === 0) return result
+    const reordered = [...result.tracks]
+    const [song] = reordered.splice(index, 1)
+    reordered.unshift(song)
+    return result.setTracks(reordered)
+}
+
+/** No hit of the search behind a Deezer match was Deezer's song. */
+export class DeezerMismatchError extends Error {
+    constructor(match: DeezerMatch) {
+        super(`No result was ${match.artist} - ${match.title}`)
+        this.name = 'DeezerMismatchError'
     }
 }
 
@@ -448,17 +488,24 @@ async function resolveViaDeezer(
     const match = await findDeezerMatch(query)
     if (!match) return null
     try {
+        // The fallback skips YouTube: the primary arm already searched it
+        // with this same text, so a miss goes straight to SoundCloud.
         const resolution = await chain(
             deezerSearchText(match),
             QueryType.YOUTUBE_SEARCH,
-            true,
+            false,
             match,
         )
         resolution.telemetry.catalog = 'deezer'
         return resolution
     } catch (error) {
         if (error instanceof AsmrBlockedError) throw error
-        if (!isLinkUnresolvedError(error)) throw error
+        if (
+            !isLinkUnresolvedError(error) &&
+            !(error instanceof DeezerMismatchError)
+        ) {
+            throw error
+        }
         warnLog({
             message:
                 'Play: Deezer match found nothing to stream, using the old search',
@@ -680,10 +727,14 @@ async function resolveFallbackArms(
         const youtube = await tryYoutubeArm(ctx, lastError)
         if (youtube) return youtube
     } else if (!ctx.spotifyBlocked) {
+        // The Deezer chain searched YouTube as its primary arm, so it skips
+        // the YouTube arm without YouTube being disabled.
         warnPrimaryFailed(
             ctx,
             lastError,
-            'Primary search failed, YouTube disabled, falling back to SoundCloud',
+            ctx.searchEngine === QueryType.YOUTUBE_SEARCH
+                ? 'Primary YouTube search failed, falling back to SoundCloud'
+                : 'Primary search failed, YouTube disabled, falling back to SoundCloud',
         )
     }
 

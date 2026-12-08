@@ -228,6 +228,28 @@ describe('prometheus registry', () => {
             expect(value(await renderMetrics())).toBe('0')
         })
 
+        it("does not count the owner's admin servers", async () => {
+            const saved = process.env.DEVELOPER_USER_IDS
+            process.env.DEVELOPER_USER_IDS = '222222222222222222'
+            try {
+                withQueues([
+                    {
+                        ...queue({ members: [false] }),
+                        guild: { id: '436677047159619594' },
+                    },
+                    {
+                        ...queue({ members: [false] }),
+                        guild: { id: 'owned', ownerId: '222222222222222222' },
+                    } as FakeQueue,
+                    { ...queue({ members: [false] }), guild: { id: 'ext' } },
+                ])
+                expect(value(await renderMetrics())).toBe('1')
+            } finally {
+                if (saved === undefined) delete process.env.DEVELOPER_USER_IDS
+                else process.env.DEVELOPER_USER_IDS = saved
+            }
+        })
+
         describe('restart between songs', () => {
             const pausable = () => ({
                 node: { pause: () => true, resume: () => true },
