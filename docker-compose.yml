@@ -168,6 +168,9 @@ services:
             # No depends_on: when the sidecar is down, yt-dlp extracts without
             # a PO token instead of the bot failing to start.
             YTDLP_POT_PROVIDER_URL: ${YTDLP_POT_PROVIDER_URL-http://bgutil-pot:4416}
+            # The owner's Discord ids: servers where they are admin never hold
+            # a deploy (bot ownerAdminGuilds.ts).
+            DEVELOPER_USER_IDS: ${DEVELOPER_USER_IDS:-}
         volumes:
             - ./downloads:/app/downloads
             # Named volume, not a bind mount: it lives under /var/lib/docker, which

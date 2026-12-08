@@ -7,6 +7,10 @@ import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnaps
 import { musicWatchdogService } from '../musicManagement/watchdog'
 import { disarmEndLeaveNotice } from '../musicManagement/leaveNotice'
 import { isHeldForRestart } from '../musicManagement/restartDrain'
+import {
+    isOwnerAdminGuild,
+    refreshOwnerAdminGuilds,
+} from '../musicManagement/ownerAdminGuilds'
 import { restoreGuildSession } from '../musicManagement/sessionStartupRestore'
 import { isStandby } from './handoverState'
 import { isStandbyPresent } from './standbyPresence'
@@ -76,12 +80,27 @@ function busy(guildId: string): boolean {
  * Enters the per-guild migration when a standby announced itself. Returns
  * false when it did not (no standby, no client, this process is a standby).
  */
+/** Refreshes the owner-admin answers for the playing servers. Never throws. */
+async function refreshQueueGuilds(): Promise<void> {
+    try {
+        await refreshOwnerAdminGuilds(
+            storedQueues().map((queue) => queue.guild),
+        )
+    } catch {
+        // A server we cannot read now is treated as external until next time.
+    }
+}
+
 export async function startGuildMigration(): Promise<boolean> {
     if (isGuildMigrationActive()) return true
     if (isStandby()) return false
     if (!getStoredClient()?.player) return false
     if (!(await isStandbyPresent())) return false
     // A second signal can land during the await above.
+    if (isGuildMigrationActive()) return true
+    // The owner's admin servers move at once, so know them before the
+    // first sweep.
+    await refreshQueueGuilds()
     if (isGuildMigrationActive()) return true
     setGuildMigrationActive(true)
     infoLog({
@@ -90,7 +109,12 @@ export async function startGuildMigration(): Promise<boolean> {
         data: { queues: storedQueues().length },
     })
     sweepIdleQueues()
-    sweepTimer = setInterval(sweepIdleQueues, IDLE_SWEEP_MS)
+    sweepTimer = setInterval(() => {
+        // Picks up servers that started playing during the migration; the
+        // next sweep sees the answer.
+        void refreshQueueGuilds()
+        sweepIdleQueues()
+    }, IDLE_SWEEP_MS)
     sweepTimer.unref?.()
     return true
 }
@@ -128,6 +152,9 @@ export function sweepIdleQueues(): void {
             // to cut.
             const idle =
                 isHeldForRestart(guildId) ||
+                // The owner's admin servers never hold a deploy: the
+                // snapshot resumes the track at its position.
+                isOwnerAdminGuild(queue.guild) ||
                 queue.node.isPaused() ||
                 !hasHuman(queue)
             if (!idle) continue
