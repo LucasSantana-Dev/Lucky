@@ -15,11 +15,19 @@ import { warnLog } from '@lucky/shared/utils'
  * /play commands in four minutes that never started a track (LUCKY-50).
  */
 
-// One rejoin per guild in this window. A second timeout inside it gives up
-// and deletes the queue, so the next /play starts with a fresh connection.
-export const VOICE_CONNECT_RETRY_WINDOW_MS = 60_000
+// Up to VOICE_CONNECT_RETRY_DELAYS_MS.length rejoins per guild inside this
+// window, each one later than the last. Only when all of them time out the
+// queue is deleted, so the next /play starts with a fresh connection.
+//
+// Seen 2026-12-08 in the Lucky support server: the Discord voice server
+// answered 521 for about a minute, the single immediate rejoin hit the same
+// outage and the bot left the call 45 s after the first error.
+export const VOICE_CONNECT_RETRY_WINDOW_MS = 180_000
+export const VOICE_CONNECT_RETRY_DELAYS_MS = [0, 15_000, 45_000] as const
 
-const lastRetryAt = new Map<string, number>()
+type RetryState = { firstAt: number; attempts: number }
+
+const retries = new Map<string, RetryState>()
 
 export function isVoiceConnectTimeout(error: unknown): boolean {
     return error instanceof Error && error.name === 'AbortError'
@@ -52,12 +60,15 @@ export function recoverFromVoiceConnectTimeout(
     // Unstick isPlaying() first, whatever happens next.
     dispatcher.audioResource = null
 
-    const previous = lastRetryAt.get(guildId)
-    const retriedRecently =
-        previous !== undefined && now - previous < VOICE_CONNECT_RETRY_WINDOW_MS
+    const previous = retries.get(guildId)
+    const state: RetryState =
+        previous && now - previous.firstAt < VOICE_CONNECT_RETRY_WINDOW_MS
+            ? previous
+            : { firstAt: now, attempts: 0 }
+    const outOfRetries = state.attempts >= VOICE_CONNECT_RETRY_DELAYS_MS.length
 
-    if (!track || retriedRecently || !dispatcher.voiceConnection) {
-        lastRetryAt.delete(guildId)
+    if (!track || outOfRetries || !dispatcher.voiceConnection) {
+        retries.delete(guildId)
         warnLog({
             message:
                 'Voice connection never became ready, deleting the queue so the next /play starts fresh',
@@ -65,7 +76,7 @@ export function recoverFromVoiceConnectTimeout(
                 guildId,
                 connectionStatus,
                 hadTrack: Boolean(track),
-                retriedRecently,
+                attempts: state.attempts,
             },
         })
         try {
@@ -76,27 +87,46 @@ export function recoverFromVoiceConnectTimeout(
         return true
     }
 
-    lastRetryAt.set(guildId, now)
+    const delayMs = VOICE_CONNECT_RETRY_DELAYS_MS[state.attempts]
+    state.attempts += 1
+    retries.set(guildId, state)
     warnLog({
         message: 'Voice connection never became ready, rejoining and retrying',
-        data: { guildId, connectionStatus, title: track.title },
+        data: {
+            guildId,
+            connectionStatus,
+            title: track.title,
+            attempt: state.attempts,
+            delayMs,
+        },
     })
-    try {
-        dispatcher.voiceConnection.rejoin()
-    } catch {
-        // play() below waits for the connection again and reports here if
-        // it still is not ready.
-    }
-    void queue.node.play(track, { queue: false }).catch(() => {
+
+    const retry = (): void => {
+        if ((queue as { deleted?: boolean }).deleted) return
+        if (dispatcher.isPlaying()) return
         try {
-            endSession(queue, guildId, 'voice_connect_failed')
+            dispatcher.voiceConnection?.rejoin()
         } catch {
-            // Already deleted.
+            // play() below waits for the connection again and reports here
+            // if it still is not ready.
         }
-    })
+        void queue.node.play(track, { queue: false }).catch(() => {
+            try {
+                endSession(queue, guildId, 'voice_connect_failed')
+            } catch {
+                // Already deleted.
+            }
+        })
+    }
+
+    if (delayMs === 0) {
+        retry()
+    } else {
+        setTimeout(retry, delayMs).unref?.()
+    }
     return true
 }
 
 export function resetVoiceConnectRetries(): void {
-    lastRetryAt.clear()
+    retries.clear()
 }

@@ -2,6 +2,7 @@ import {
     isVoiceConnectTimeout,
     recoverFromVoiceConnectTimeout,
     resetVoiceConnectRetries,
+    VOICE_CONNECT_RETRY_DELAYS_MS,
     VOICE_CONNECT_RETRY_WINDOW_MS,
 } from './voiceConnectTimeout'
 
@@ -61,20 +62,73 @@ describe('voiceConnectTimeout', () => {
         expect(queue.delete).not.toHaveBeenCalled()
     })
 
-    it('deletes the queue when the retry times out again', () => {
-        const { queue, rejoin } = stuckQueue()
-        recoverFromVoiceConnectTimeout(queue as any, 1_000)
+    it('waits longer before each later rejoin', () => {
+        jest.useFakeTimers()
+        try {
+            const { queue, dispatcher, rejoin, play } = stuckQueue()
+            recoverFromVoiceConnectTimeout(queue as any, 1_000)
+            expect(rejoin).toHaveBeenCalledTimes(1)
 
-        const { dispatcher } = queue
-        dispatcher.audioResource = { ended: false }
-        recoverFromVoiceConnectTimeout(queue as any, 20_000)
+            dispatcher.audioResource = { ended: false }
+            recoverFromVoiceConnectTimeout(queue as any, 21_000)
+            expect(dispatcher.audioResource).toBeNull()
+            expect(rejoin).toHaveBeenCalledTimes(1)
 
-        expect(rejoin).toHaveBeenCalledTimes(1)
-        expect(dispatcher.audioResource).toBeNull()
-        expect(queue.delete).toHaveBeenCalledTimes(1)
+            jest.advanceTimersByTime(VOICE_CONNECT_RETRY_DELAYS_MS[1] - 1)
+            expect(rejoin).toHaveBeenCalledTimes(1)
+            jest.advanceTimersByTime(1)
+            expect(rejoin).toHaveBeenCalledTimes(2)
+            expect(play).toHaveBeenCalledTimes(2)
+            expect(queue.delete).not.toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
     })
 
-    it('retries again once the window has passed', () => {
+    it('deletes the queue once every retry has timed out', () => {
+        jest.useFakeTimers()
+        try {
+            const { queue, dispatcher, rejoin } = stuckQueue()
+            let now = 1_000
+            for (const delay of VOICE_CONNECT_RETRY_DELAYS_MS) {
+                dispatcher.audioResource = { ended: false }
+                recoverFromVoiceConnectTimeout(queue as any, now)
+                jest.advanceTimersByTime(delay)
+                now += delay + 20_000
+            }
+            expect(rejoin).toHaveBeenCalledTimes(
+                VOICE_CONNECT_RETRY_DELAYS_MS.length,
+            )
+            expect(queue.delete).not.toHaveBeenCalled()
+
+            dispatcher.audioResource = { ended: false }
+            recoverFromVoiceConnectTimeout(queue as any, now)
+
+            expect(dispatcher.audioResource).toBeNull()
+            expect(queue.delete).toHaveBeenCalledTimes(1)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('skips a delayed rejoin when the queue was deleted meanwhile', () => {
+        jest.useFakeTimers()
+        try {
+            const { queue, dispatcher, rejoin } = stuckQueue()
+            recoverFromVoiceConnectTimeout(queue as any, 1_000)
+            dispatcher.audioResource = { ended: false }
+            recoverFromVoiceConnectTimeout(queue as any, 21_000)
+            ;(queue as { deleted?: boolean }).deleted = true
+
+            jest.advanceTimersByTime(VOICE_CONNECT_RETRY_DELAYS_MS[1])
+
+            expect(rejoin).toHaveBeenCalledTimes(1)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('starts counting again once the window has passed', () => {
         const { queue, rejoin } = stuckQueue()
         recoverFromVoiceConnectTimeout(queue as any, 1_000)
         recoverFromVoiceConnectTimeout(
