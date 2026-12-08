@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.107.2](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.1...v2.107.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **bot:** reapply the audio changes held back from 2.107.0 ([#3670](https://github.com/LucasSantana-Dev/Lucky/issues/3670)) ([c4a9eab](https://github.com/LucasSantana-Dev/Lucky/commit/c4a9eab9a03e7e5ab56fead41f915e47ff5fd8e5))
+* **bot:** stop the watchdog replaying a dead track forever ([#3673](https://github.com/LucasSantana-Dev/Lucky/issues/3673)) ([3cf34c4](https://github.com/LucasSantana-Dev/Lucky/commit/3cf34c4ff87420a8e488ff288142ecde22d0183a))
+* **deploy:** never let the owner's admin servers hold a deploy ([#3671](https://github.com/LucasSantana-Dev/Lucky/issues/3671)) ([19dbad3](https://github.com/LucasSantana-Dev/Lucky/commit/19dbad339389ab4a7cdfe79401982e606c9836e8))
+
+
+### Reverts
+
+* hold the audio lot back from the watchdog hotfix ([#3674](https://github.com/LucasSantana-Dev/Lucky/issues/3674)) ([eee72e2](https://github.com/LucasSantana-Dev/Lucky/commit/eee72e24d55b7b9c0444c0662ff03726679e4063))
+
 ## [2.107.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.0...v2.107.1) (2026-12-07)
 
 
