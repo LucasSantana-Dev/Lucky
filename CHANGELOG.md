@@ -2523,6 +2523,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat(bot): `/play` expands Spotify share links (`spotify.link`, `spotify.app.link`) to the open.spotify.com link, and a Spotify artist link queues that artist's top tracks like `/artist` instead of replying that the link is not supported
 
 ### Fixed
+- fix(bot): Back works again in `/queue`, `/control` and the now-playing panel: on a repeating queue (whose history stays empty) it goes to the last song of the queue, and shuffling no longer wipes the history (#3679)
 - fix(play): `/play` never plays a video that is not the song the Deezer catalog named; a soap trailer played for a Kanye request and steered the autoplay into metal. With no matching hit it tries SoundCloud, then the old search (#3669)
 - fix(bot): the web player's volume slider changes the volume: the transition fade wrote the old level back on its next tick (every 200 ms, all track long), so only `/volume` worked; a volume chosen from either now also lasts across tracks instead of going back to 50 on each new one, and the panel shows the chosen level instead of the fade's current step
 - fix(web): the web player shows the right time (the bot sends milliseconds, the player read seconds: Purple Rain showed 8750:00), loads Deezer covers and artist photos (the site CSP blocked the Deezer CDN) with the YouTube frame or a note tile when an image fails, and the volume slider sends one change when released instead of one per pixel, with mute and a percentage (#3654)
