@@ -113,10 +113,25 @@ jest.mock('./ytdlpProcess', () => ({
     searchYtDlpCandidates: (...args: unknown[]) =>
         mockSearchYtDlpCandidates(...args),
 }))
+const mockStampBridgeSource = jest.fn()
 const mockClearBridgeStamps = jest.fn()
 jest.mock('./streamFallbackState', () => ({
     stampFallbackStage: (...args: unknown[]) => mockStampFallbackStage(...args),
+    stampBridgeSource: (...args: unknown[]) => mockStampBridgeSource(...args),
     clearBridgeStamps: (...args: unknown[]) => mockClearBridgeStamps(...args),
+}))
+// Off by default so the yt-dlp and SoundCloud suites below see the chain
+// they were written for; the youtubei suite turns it on.
+const mockIsHostedYoutubeEnabled = jest.fn(() => false)
+jest.mock('../../config/featureFlags', () => ({
+    isHostedYoutubeEnabled: () => mockIsHostedYoutubeEnabled(),
+}))
+const mockStreamViaYoutubei = jest.fn()
+const mockSearchYoutubeiCandidates = jest.fn()
+jest.mock('./youtubeiNativeStream', () => ({
+    streamViaYoutubei: (...args: unknown[]) => mockStreamViaYoutubei(...args),
+    searchYoutubeiCandidates: (...args: unknown[]) =>
+        mockSearchYoutubeiCandidates(...args),
 }))
 const mockIsYtDlpBlocked = jest.fn(() => false)
 const mockRecordYtDlpFailure = jest.fn()
@@ -2156,9 +2171,13 @@ describe('YouTube search hit validation', () => {
     })
 })
 
-describe('YouTube failure goes straight to SoundCloud', () => {
+describe('youtubei native stage', () => {
+    const spotifyUrl = 'https://open.spotify.com/track/123'
+    const spotifyTrack = () => makeTrack({ url: spotifyUrl })
     const youtubeTrack = () =>
         makeTrack({ url: 'https://www.youtube.com/watch?v=abcdefghijk' })
+    const nativeStream = new EventEmitter() as any
+    const stageCalls = () => mockObserve.mock.calls.map((c) => c[0])
     const exhaustedStages = () =>
         (
             mockWarnLog.mock.calls.find(
@@ -2170,6 +2189,7 @@ describe('YouTube failure goes straight to SoundCloud', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
+        mockIsHostedYoutubeEnabled.mockReturnValue(true)
         mockCleanTitle.mockReturnValue('Test Track')
         mockCleanAuthor.mockReturnValue('Test Artist')
         mockCleanSearchQuery.mockReturnValue('test track test artist')
@@ -2182,35 +2202,163 @@ describe('YouTube failure goes straight to SoundCloud', () => {
         mockSearchYtDlpCandidates.mockRejectedValue(
             new Error("Sign in to confirm you're not a bot"),
         )
+        // SoundCloud races yt-dlp first; youtubei only runs once both fail.
+        mockStreamViaSoundCloud.mockResolvedValue(null)
     })
 
-    it('plays the SoundCloud core search after yt-dlp and the race searches fail', async () => {
+    afterAll(() => {
+        mockIsHostedYoutubeEnabled.mockReturnValue(false)
+    })
+
+    it('streams the YouTube URL video via youtubei when yt-dlp fails', async () => {
+        mockStreamViaYoutubei.mockResolvedValue(nativeStream)
+        const track = youtubeTrack()
+
+        await expect(createResilientStream(track)).resolves.toBe(nativeStream)
+
+        expect(mockStreamViaYoutubei).toHaveBeenCalledWith('abcdefghijk')
+        expect(mockSearchYoutubeiCandidates).not.toHaveBeenCalled()
+        expect(mockStampBridgeSource).toHaveBeenCalledWith(
+            track,
+            'youtubei-native',
+        )
+        const observed = stageCalls()
+        expect(observed.slice(-2)).toEqual([
+            { stage: 'youtubei_native', outcome: 'ok' },
+            { stage: 'bridge_total', outcome: 'ok' },
+        ])
+        expect(observed).toEqual(
+            expect.arrayContaining([
+                { stage: 'ytdlp_url', outcome: 'fail' },
+                { stage: 'soundcloud_full', outcome: 'fail' },
+            ]),
+        )
+        expect(mockInfoLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Bridge: streamed via youtubei',
+                data: expect.objectContaining({
+                    stage: 'youtubei-native',
+                    videoId: 'abcdefghijk',
+                }),
+            }),
+        )
+    })
+
+    it('streams a validated youtubei search hit for a Spotify track and caches it', async () => {
+        mockSearchYoutubeiCandidates.mockResolvedValue([hit({ id: 'yti1' })])
+        mockStreamViaYoutubei.mockResolvedValue(nativeStream)
+
+        await expect(createResilientStream(spotifyTrack())).resolves.toBe(
+            nativeStream,
+        )
+
+        expect(mockSearchYoutubeiCandidates).toHaveBeenCalledWith(
+            'test track test artist official audio',
+        )
+        expect(mockStreamViaYoutubei).toHaveBeenCalledWith('yti1')
+        expect(mockSetSpotifySource).toHaveBeenCalledWith(
+            spotifyUrl,
+            expect.objectContaining({
+                source: 'youtube',
+                id: 'yti1',
+                method: 'youtubei-native',
+            }),
+            null,
+        )
+    })
+
+    it('runs while the yt-dlp breaker is open', async () => {
+        mockIsYtDlpBlocked.mockReturnValue(true)
+        mockSearchYoutubeiCandidates.mockResolvedValue([hit()])
+        mockStreamViaYoutubei.mockResolvedValue(nativeStream)
+
+        await expect(createResilientStream(spotifyTrack())).resolves.toBe(
+            nativeStream,
+        )
+        expect(mockSearchYtDlpCandidates).not.toHaveBeenCalled()
+    })
+
+    it('falls to the SoundCloud core search when youtubei fails, and lists the stage when all exhaust', async () => {
+        mockStreamViaYoutubei.mockRejectedValue(
+            new Error('youtubei stream timed out after 8000ms'),
+        )
+        mockExtractSongCore.mockReturnValue('Core')
+        mockStreamViaSoundCloud
+            .mockRejectedValueOnce(new Error('sc full'))
+            .mockRejectedValueOnce(new Error('sc title'))
+            .mockResolvedValueOnce(fakeStream)
+        await expect(createResilientStream(youtubeTrack())).resolves.toBe(
+            fakeStream,
+        )
+        expect(mockStampBridgeSource).not.toHaveBeenCalled()
+        expect(mockStampFallbackStage).toHaveBeenCalledWith(
+            expect.anything(),
+            'soundcloud-core',
+        )
+        expect(mockWarnLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Bridge: youtubei failed, falling back to SoundCloud',
+            }),
+        )
+
+        jest.clearAllMocks()
+        mockExtractSongCore.mockReturnValue(null)
+        mockStreamViaSoundCloud.mockReset()
+        mockStreamViaSoundCloud.mockRejectedValue(new Error('sc fail'))
+        await expect(createResilientStream(youtubeTrack())).rejects.toThrow(
+            'Bridge exhausted',
+        )
+        expect(exhaustedStages()).toEqual([
+            'yt-dlp-url',
+            'youtubei-native',
+            'soundcloud-full',
+            'soundcloud-title',
+        ])
+    })
+
+    it('falls to the SoundCloud core search when no youtubei search hit validates', async () => {
+        mockSearchYoutubeiCandidates.mockResolvedValue([
+            hit({ id: 'radio1', channel: 'Musicolor Radio' }),
+        ])
         mockExtractSongCore.mockReturnValue('Core')
         mockStreamViaSoundCloud
             .mockRejectedValueOnce(new Error('sc full'))
             .mockRejectedValueOnce(new Error('sc title'))
             .mockResolvedValueOnce(fakeStream)
 
-        await expect(createResilientStream(youtubeTrack())).resolves.toBe(
+        await expect(createResilientStream(spotifyTrack())).resolves.toBe(
             fakeStream,
         )
-        expect(mockStampFallbackStage).toHaveBeenCalledWith(
-            expect.anything(),
-            'soundcloud-core',
+        expect(mockStreamViaYoutubei).not.toHaveBeenCalled()
+        expect(mockObserve).toHaveBeenCalledWith(
+            { stage: 'youtubei_native', outcome: 'fail' },
+            expect.any(Number),
         )
     })
 
-    it('lists only yt-dlp and SoundCloud stages when all exhaust', async () => {
+    it('skips the youtubei search when the yt-dlp search found no valid hit', async () => {
+        soundCloudAnswersLate()
+        mockSearchYtDlpCandidates.mockResolvedValue([
+            hit({ id: 'long1', durationSec: 400 }),
+        ])
+
+        await createResilientStream(spotifyTrack())
+
+        expect(mockSearchYoutubeiCandidates).not.toHaveBeenCalled()
+        expect(mockStreamViaSoundCloud).toHaveBeenCalled()
+    })
+
+    it('is skipped entirely with HOSTED_YOUTUBE_ENABLED off', async () => {
+        mockIsHostedYoutubeEnabled.mockReturnValue(false)
         mockStreamViaSoundCloud.mockRejectedValue(new Error('sc fail'))
 
         await expect(createResilientStream(youtubeTrack())).rejects.toThrow(
             'Bridge exhausted',
         )
-        expect(exhaustedStages()).toEqual([
-            'yt-dlp-url',
-            'soundcloud-full',
-            'soundcloud-title',
-        ])
+
+        expect(mockStreamViaYoutubei).not.toHaveBeenCalled()
+        expect(mockSearchYoutubeiCandidates).not.toHaveBeenCalled()
+        expect(exhaustedStages()).not.toContain('youtubei-native')
     })
 
     it('clears the previous play stamps before resolving', async () => {

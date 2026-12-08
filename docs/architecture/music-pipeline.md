@@ -1,9 +1,7 @@
 # Music pipeline: request, resolve, stream, autoplay
 
-**Status:** describes `main` at `d4ab463` (2026-12-06), plus the removal of
-the youtubei native stream stage (`chore/simplify-extraction`). Paths are
-relative to `packages/bot/src` unless they start with `shared/`
-(`packages/shared/src`).
+**Status:** describes `main` at `e0a415a` (2026-12-06). Paths are relative to
+`packages/bot/src` unless they start with `shared/` (`packages/shared/src`).
 Line numbers drift; search by function name.
 
 ## TL;DR
@@ -76,7 +74,8 @@ flowchart TD
     RACE --> SC[SoundCloud: full, title only, re-upload, core title]
     YD -- first stream --> PLAY
     SC -- first stream --> PLAY
-    YD -- all failed and SoundCloud missed --> EXH[BridgeExhaustedError]
+    YD -- all failed --> NAT[youtubei native stream]
+    NAT -- failed --> EXH[BridgeExhaustedError]
 ```
 
 | Piece            | File                                      | Notes                                                                                                                 |
@@ -90,7 +89,7 @@ flowchart TD
 | yt-dlp process   | `ytdlpProcess.ts`                         | Start timeout 8 s (12 s with cookies), POT provider (`bgutil-pot`).                                                   |
 | Circuit breaker  | `ytdlpBlockBreaker.ts`                    | Skips YouTube stages for 10 min after repeated 403.                                                                   |
 | Exhausted        | `bridgeExhaustedError.ts`                 | Reported to Sentry; a second call in the same pass fails fast.                                                        |
-| Stage stamp      | `streamFallbackState.ts`                  | SoundCloud stage for the panel footnote and `playStageSeconds`.                                                       |
+| Stage stamp      | `streamFallbackState.ts`                  | Stage and source for the panel footnote and `playStageSeconds`.                                                       |
 
 ## Track lifecycle
 
@@ -175,7 +174,7 @@ flowchart TD
 | Service    | Guard                                                                  | Notes                                                                                                                                                                                                             |
 | ---------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Spotify    | `shared/utils/spotify/spotifyGate.ts` wraps `fetch` in bot and backend | 30 s window, cap 40 (15 low priority); a real 429 stores `spotify:blockedUntil` in Redis for both processes; responses cached in Redis (search 12 h, catalog 24 h); identical calls share one request in process. |
-| YouTube    | circuit breaker, POT provider, cookies retry                           | Audio via yt-dlp only; youtubei.js only searches.                                                                                                                                                                 |
+| YouTube    | circuit breaker, POT provider, cookies retry                           | Audio via yt-dlp or youtubei.                                                                                                                                                                                     |
 | SoundCloud | race arm and fallback                                                  | Re-uploads only in the later fallback passes.                                                                                                                                                                     |
 | Last.fm    | read pause on 429 (2 min) and 403 (15 min)                             | Scrobbles for the requester and every linked listener in the call; requires Pro since 2026-12-01.                                                                                                                 |
 | Deezer     | in-memory cache, kill switch                                           | Artist radio tops up autoplay. Terms forbid monetizing without an agreement.                                                                                                                                      |
