@@ -1138,6 +1138,110 @@ describe('MusicWatchdogService — checkAndRecover edge cases', () => {
         expect(play).toHaveBeenCalledWith(current, { queue: false })
     })
 
+    it('gives up on a track that keeps stalling instead of replaying it forever', async () => {
+        const play = jest.fn().mockResolvedValue(undefined)
+        const service = new MusicWatchdogService({ timeoutMs: 100 })
+        const current = { title: 'Dead', url: 'https://example.com/dead' }
+        const queue = {
+            guild: { id: 'guild-dead-track' },
+            currentTrack: current,
+            connection: { state: { status: 'ready' } },
+            node: { isPlaying: () => false, isPaused: () => false, play },
+            tracks: { size: 2 },
+        } as unknown as GuildQueue
+
+        expect(await service.checkAndRecover(queue)).toBe('requeue_current')
+        expect(await service.checkAndRecover(queue)).toBe('requeue_current')
+        expect(await service.checkAndRecover(queue)).toBe('play_next')
+
+        expect(play).toHaveBeenCalledTimes(3)
+        expect(play).toHaveBeenLastCalledWith()
+        expect(service.getGuildState('guild-dead-track')).toMatchObject({
+            lastRecoveryDetail: 'gave_up_on_current_track',
+        })
+    })
+
+    it('ends the session when the dead track is all that is left', async () => {
+        const play = jest.fn().mockResolvedValue(undefined)
+        const del = jest.fn()
+        const service = new MusicWatchdogService({ timeoutMs: 100 })
+        const queue = {
+            guild: { id: 'guild-dead-alone' },
+            currentTrack: { title: 'Dead', url: 'https://example.com/dead' },
+            connection: { state: { status: 'ready' } },
+            node: { isPlaying: () => false, isPaused: () => false, play },
+            tracks: { size: 0 },
+            deleted: false,
+            delete: del,
+        } as unknown as GuildQueue
+
+        await service.checkAndRecover(queue)
+        await service.checkAndRecover(queue)
+        const third = await service.checkAndRecover(queue)
+
+        expect(third).toBe('failed')
+        expect(play).toHaveBeenCalledTimes(2)
+        expect(del).toHaveBeenCalledTimes(1)
+    })
+
+    it('forgets earlier replays once the track is playing again', async () => {
+        const play = jest.fn().mockResolvedValue(undefined)
+        const service = new MusicWatchdogService({ timeoutMs: 100 })
+        let playing = false
+        const queue = {
+            guild: { id: 'guild-transient' },
+            currentTrack: { title: 'Ok', url: 'https://example.com/ok' },
+            connection: { state: { status: 'ready' } },
+            node: { isPlaying: () => playing, isPaused: () => false, play },
+            tracks: { size: 1 },
+        } as unknown as GuildQueue
+
+        await service.checkAndRecover(queue)
+        await service.checkAndRecover(queue)
+        playing = true
+        await service.checkAndRecover(queue)
+        playing = false
+        expect(await service.checkAndRecover(queue)).toBe('requeue_current')
+    })
+
+    it('treats replays far apart as separate stalls', async () => {
+        jest.setSystemTime(new Date('2026-12-08T00:00:00Z'))
+        const play = jest.fn().mockResolvedValue(undefined)
+        const service = new MusicWatchdogService({ timeoutMs: 100 })
+        const queue = {
+            guild: { id: 'guild-far-apart' },
+            currentTrack: { title: 'Long', url: 'https://example.com/long' },
+            connection: { state: { status: 'ready' } },
+            node: { isPlaying: () => false, isPaused: () => false, play },
+            tracks: { size: 1 },
+        } as unknown as GuildQueue
+
+        await service.checkAndRecover(queue)
+        await service.checkAndRecover(queue)
+        jest.setSystemTime(new Date('2026-12-08T00:10:00Z'))
+        expect(await service.checkAndRecover(queue)).toBe('requeue_current')
+    })
+
+    it('counts replays per track, so a new stalled track gets its own', async () => {
+        const play = jest.fn().mockResolvedValue(undefined)
+        const service = new MusicWatchdogService({ timeoutMs: 100 })
+        const queue = {
+            guild: { id: 'guild-two-tracks' },
+            currentTrack: { title: 'A', url: 'https://example.com/a' },
+            connection: { state: { status: 'ready' } },
+            node: { isPlaying: () => false, isPaused: () => false, play },
+            tracks: { size: 1 },
+        } as unknown as { currentTrack: unknown } & GuildQueue
+
+        await service.checkAndRecover(queue)
+        await service.checkAndRecover(queue)
+        ;(queue as { currentTrack: unknown }).currentTrack = {
+            title: 'B',
+            url: 'https://example.com/b',
+        }
+        expect(await service.checkAndRecover(queue)).toBe('requeue_current')
+    })
+
     it('returns failed when play() throws during recovery', async () => {
         const service = new MusicWatchdogService({ timeoutMs: 100 })
         const queue = {
