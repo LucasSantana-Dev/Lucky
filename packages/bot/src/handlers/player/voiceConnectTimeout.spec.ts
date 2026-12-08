@@ -128,6 +128,39 @@ describe('voiceConnectTimeout', () => {
         }
     })
 
+    it('skips a delayed rejoin when another track took over meanwhile', () => {
+        jest.useFakeTimers()
+        try {
+            const { queue, dispatcher, rejoin, play } = stuckQueue()
+            recoverFromVoiceConnectTimeout(queue as any, 1_000)
+            dispatcher.audioResource = { ended: false }
+            recoverFromVoiceConnectTimeout(queue as any, 21_000)
+            ;(queue as { currentTrack: unknown }).currentTrack = {
+                title: 'Something else',
+            }
+
+            jest.advanceTimersByTime(VOICE_CONNECT_RETRY_DELAYS_MS[1])
+
+            expect(rejoin).toHaveBeenCalledTimes(1)
+            expect(play).toHaveBeenCalledTimes(1)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('gives a new queue in the same guild every attempt again', () => {
+        const first = stuckQueue()
+        recoverFromVoiceConnectTimeout(first.queue as any, 1_000)
+        recoverFromVoiceConnectTimeout(first.queue as any, 21_000)
+        recoverFromVoiceConnectTimeout(first.queue as any, 41_000)
+
+        const second = stuckQueue()
+        recoverFromVoiceConnectTimeout(second.queue as any, 61_000)
+
+        expect(second.rejoin).toHaveBeenCalledTimes(1)
+        expect(second.queue.delete).not.toHaveBeenCalled()
+    })
+
     it('starts counting again once the window has passed', () => {
         const { queue, rejoin } = stuckQueue()
         recoverFromVoiceConnectTimeout(queue as any, 1_000)

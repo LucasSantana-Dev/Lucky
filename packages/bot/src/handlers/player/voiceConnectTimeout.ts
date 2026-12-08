@@ -25,9 +25,24 @@ import { warnLog } from '@lucky/shared/utils'
 export const VOICE_CONNECT_RETRY_WINDOW_MS = 180_000
 export const VOICE_CONNECT_RETRY_DELAYS_MS = [0, 15_000, 45_000] as const
 
-type RetryState = { firstAt: number; attempts: number }
+// The queue is kept so a new queue in the same guild (after /stop or a
+// give up) starts with every attempt again.
+type RetryState = { queue: GuildQueue; firstAt: number; attempts: number }
 
 const retries = new Map<string, RetryState>()
+
+function retryStateFor(
+    queue: GuildQueue,
+    guildId: string,
+    now: number,
+): RetryState {
+    const previous = retries.get(guildId)
+    const sameRun =
+        previous !== undefined &&
+        previous.queue === queue &&
+        now - previous.firstAt < VOICE_CONNECT_RETRY_WINDOW_MS
+    return sameRun ? previous : { queue, firstAt: now, attempts: 0 }
+}
 
 export function isVoiceConnectTimeout(error: unknown): boolean {
     return error instanceof Error && error.name === 'AbortError'
@@ -60,11 +75,7 @@ export function recoverFromVoiceConnectTimeout(
     // Unstick isPlaying() first, whatever happens next.
     dispatcher.audioResource = null
 
-    const previous = retries.get(guildId)
-    const state: RetryState =
-        previous && now - previous.firstAt < VOICE_CONNECT_RETRY_WINDOW_MS
-            ? previous
-            : { firstAt: now, attempts: 0 }
+    const state = retryStateFor(queue, guildId, now)
     const outOfRetries = state.attempts >= VOICE_CONNECT_RETRY_DELAYS_MS.length
 
     if (!track || outOfRetries || !dispatcher.voiceConnection) {
@@ -104,6 +115,8 @@ export function recoverFromVoiceConnectTimeout(
     const retry = (): void => {
         if ((queue as { deleted?: boolean }).deleted) return
         if (dispatcher.isPlaying()) return
+        // The user moved on (/skip, /play, a new queue) during the wait.
+        if (queue.currentTrack !== track) return
         try {
             dispatcher.voiceConnection?.rejoin()
         } catch {
