@@ -1,4 +1,5 @@
 import type { Track, GuildQueue } from 'discord-player'
+import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
 import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
 import {
     noteSessionSkip,
@@ -163,6 +164,9 @@ export const setupTrackHandlers = ({
     player.events.on(
         'playerFinish',
         async (queue: GuildQueue, track: Track) => {
+            // Before any await: a repeating queue moves the track to its
+            // tail right after this event (Back reads it there).
+            rememberFinishedTrack(queue, track)
             await handlePlayerFinish(queue, track)
         },
     )

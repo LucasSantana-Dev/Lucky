@@ -147,6 +147,7 @@ jest.mock('../i18n/translatorForInteraction', () => ({
 
 import { handleMusicButtonInteraction } from './musicButtonHandler'
 import { asButtonInteraction } from '../../tests/utils/handlers/handlerFixtures'
+import { rememberFinishedTrack } from '../utils/music/repeatQueuePrevious'
 
 function createInteraction(customId: string) {
     return {
@@ -224,6 +225,7 @@ describe('handleMusicButtonInteraction — previous button (#1191)', () => {
             tracks: { toArray: () => [{ id: 'next' }, previous] },
             node,
         })
+        rememberFinishedTrack(queue as never, previous as never)
         resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
         const interaction = createInteraction(MUSIC_BUTTON_IDS.PREVIOUS)
 

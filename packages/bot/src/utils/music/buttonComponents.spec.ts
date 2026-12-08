@@ -12,6 +12,7 @@ import {
     LEADERBOARD_BUTTON_PREFIX,
 } from '../../types/musicButtons'
 import { translatorFor } from '../../i18n'
+import { rememberFinishedTrack } from './repeatQueuePrevious'
 
 const t = translatorFor('en')
 const tPt = translatorFor('pt-BR')
@@ -333,22 +334,37 @@ describe('createNowPlayingButtons', () => {
 })
 
 describe('Back on a repeating queue', () => {
-    // discord-player moves every finished track of a repeating queue out of
-    // the history onto the end of the queue: the history stays empty, and
-    // Back used to stay greyed out for the whole session.
-    it('enables Back in the control row with an empty history', () => {
+    // A queue on repeat whose last finished track sits at its tail.
+    function repeatingQueue() {
+        const queue = createMockQueue(false, 0, 3, 2)
+        const upcoming = [{}, {}, {}]
+        queue.tracks.toArray = () => upcoming
+        rememberFinishedTrack(queue as never, upcoming[2] as never)
+        return queue
+    }
+
+    it('keeps Back disabled on the first pass, before any song finished', () => {
         freshRowPerCall()
         const row = createMusicControlButtons(
             createMockQueue(false, 0, 3, 2) as never,
             t,
         )
+        expect(disabledOf(row)[0]).toBe(true)
+    })
+
+    // discord-player moves every finished track of a repeating queue out of
+    // the history onto the end of the queue: the history stays empty, and
+    // Back used to stay greyed out for the whole session.
+    it('enables Back in the control row with an empty history', () => {
+        freshRowPerCall()
+        const row = createMusicControlButtons(repeatingQueue() as never, t)
         expect(disabledOf(row)[0]).toBe(false)
     })
 
     it('enables Back in the now-playing panel with an empty history', () => {
         freshRowPerCall()
         const [playback] = createNowPlayingButtons(
-            createMockQueue(false, 0, 3, 2) as never,
+            repeatingQueue() as never,
             LABELS,
         )
         expect(
