@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.107.3](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.2...v2.107.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **bot:** reapply the audio lot after the watchdog hotfix ([#3675](https://github.com/LucasSantana-Dev/Lucky/issues/3675)) ([24df326](https://github.com/LucasSantana-Dev/Lucky/commit/24df326a11e787b056ddcbba8f8078c540544275))
+
 ## [2.107.2](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.1...v2.107.2) (2026-12-08)
 
 
