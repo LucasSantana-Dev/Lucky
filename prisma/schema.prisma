@@ -175,7 +175,6 @@ model IdeaVote {
   createdAt     DateTime @default(now())
 
   @@unique([ideaId, discordUserId])
-  @@index([ideaId])
   @@map("idea_votes")
 }
 
@@ -245,7 +244,6 @@ model GuildFeatureToggle {
   enabled Boolean
 
   @@unique([guildId, name])
-  @@index([guildId])
   @@map("guild_feature_toggles")
 }
 
@@ -508,7 +506,6 @@ model NamedQueue {
   createdAt DateTime @default(now())
 
   @@unique([guildId, name])
-  @@index([guildId])
   @@map("named_queues")
 }
 
@@ -576,7 +573,7 @@ model TrackHistory {
 
   @@index([guildId, playedAt])
   @@index([playedBy, playedAt])
-  @@index([trackId])
+  @@index([playedAt])
   @@map("track_history")
 }
 
@@ -607,7 +604,6 @@ model UserArtistPreference {
   updatedAt     DateTime @updatedAt
 
   @@unique([discordUserId, guildId, artistKey])
-  @@index([discordUserId, guildId])
   @@map("user_artist_preferences")
 }
 
@@ -629,7 +625,6 @@ model UserTrackFeedback {
   guild Guild @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
 
   @@unique([discordUserId, guildId, trackKey])
-  @@index([discordUserId, guildId])
   @@index([expiresAt]) // for lazy-prune query
   @@map("user_track_feedbacks")
 }
@@ -686,7 +681,6 @@ model UserAchievement {
   earnedAt      DateTime @default(now())
 
   @@unique([discordUserId, key])
-  @@index([discordUserId])
   @@map("user_achievements")
 }
 
@@ -780,7 +774,7 @@ model Recommendation {
   @@index([guildId, createdAt])
   @@index([guildId, source, createdAt])
   @@index([guildId, mode, createdAt])
-  @@index([guildId, discordUserId, trackId])
+  @@index([guildId, trackId, createdAt])
   @@map("recommendations")
 }
 
@@ -1277,7 +1271,6 @@ model GuildSubscription {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  @@index([guildId])
   @@index([status])
   @@map("guild_subscriptions")
 }
@@ -1316,7 +1309,6 @@ model SupportReport {
   @@index([correlationId])
   @@index([guildId])
   @@index([createdAt])
-  @@index([status])
   // Status-filtered listing sorts by createdAt; composite keeps that ordered.
   @@index([status, createdAt])
   // DB CHECK constraints (image <=5MB, image/mimeType pairwise, surface/status
