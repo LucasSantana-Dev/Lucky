@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.108.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.4...v2.108.0) (2026-12-09)
+
+
+### Features
+
+* **recap:** drop the comeback card and store every mix click ([#3682](https://github.com/LucasSantana-Dev/Lucky/issues/3682)) ([34c452a](https://github.com/LucasSantana-Dev/Lucky/commit/34c452a2235047446a9ea36cafc56a45e31cba40))
+
+
+### Bug Fixes
+
+* **bot:** offer the server playlist once a month, not once a day ([#3684](https://github.com/LucasSantana-Dev/Lucky/issues/3684)) ([6ba96a6](https://github.com/LucasSantana-Dev/Lucky/commit/6ba96a65c744e71245611230a7e6d9b38ce9236a))
+
 ## [2.107.4](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.3...v2.107.4) (2026-12-08)
 
 
