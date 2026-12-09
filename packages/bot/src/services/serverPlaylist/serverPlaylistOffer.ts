@@ -36,6 +36,11 @@ export const SERVER_PLAYLIST_SHUFFLE_BUTTON_ID = 'server_playlist:shuffle'
 const MINUTE_MS = 60 * 1000
 const DAY_MS = 24 * 60 * MINUTE_MS
 /**
+ * The playlist is the guild's last 30 days, so it is offered once in that
+ * span: a daily offer repeated the same "monthly" list every few days.
+ */
+export const OFFER_COOLDOWN_MS = 30 * DAY_MS
+/**
  * Wait after the join before offering: whoever joins to play something types
  * /play in this time, and the offer would only be in the way.
  */
@@ -66,7 +71,7 @@ export type OfferOutcome =
     | 'no_channel'
     | 'failed'
 
-// Memory side of the daily cap: the only one when Redis is down, and a cheap
+// Memory side of the offer cap: the only one when Redis is down, and a cheap
 // first check when it is up. A restart forgets it; Redis does not.
 const offeredAt = new Map<string, number>()
 const notEnoughAt = new Map<string, number>()
@@ -79,21 +84,21 @@ export function resetServerPlaylistOfferState(): void {
     scheduled.clear()
 }
 
-/** Claims today's single offer for the guild; false when it was used. */
-export async function claimDailyOffer(
+/** Claims the guild's single offer of the month; false when it was used. */
+export async function claimOffer(
     guildId: string,
     now = Date.now(),
 ): Promise<boolean> {
     const last = offeredAt.get(guildId)
-    if (last !== undefined && now - last < DAY_MS) return false
+    if (last !== undefined && now - last < OFFER_COOLDOWN_MS) return false
     if (redisClient.isHealthy()) {
         const claimed = await redisClient.setNxPx(
             `${REDIS_PREFIX}${guildId}`,
             String(now),
-            DAY_MS,
+            OFFER_COOLDOWN_MS,
         )
         // setNxPx is false both for "already claimed" and for a failed
-        // command. Only a key that is really there means the day is used.
+        // command. Only a key that is really there means the offer is used.
         if (!claimed && (await redisClient.get(`${REDIS_PREFIX}${guildId}`))) {
             offeredAt.set(guildId, now)
             return false
@@ -103,8 +108,8 @@ export async function claimDailyOffer(
     return true
 }
 
-/** Gives the day back when the offer could not be posted. */
-async function releaseDailyOffer(guildId: string): Promise<void> {
+/** Gives the offer back when it could not be posted. */
+async function releaseOffer(guildId: string): Promise<void> {
     offeredAt.delete(guildId)
     if (redisClient.isHealthy()) {
         await redisClient.del(`${REDIS_PREFIX}${guildId}`)
@@ -263,7 +268,7 @@ type ReadyOffer = {
     tracks: ServerPlaylistTrack[]
 }
 
-/** Every check before the daily claim; an outcome string means "not now". */
+/** Every check before the claim; an outcome string means "not now". */
 async function readyToOffer(
     client: Client,
     guild: Guild,
@@ -276,7 +281,8 @@ async function readyToOffer(
     }
     if (!botIsIdle(client, guild)) return 'bot_busy'
     if (hasPendingPlayInGuild(guildId)) return 'pending_play'
-    if (recentlyIn(offeredAt, guildId, now, DAY_MS)) return 'already_offered'
+    if (recentlyIn(offeredAt, guildId, now, OFFER_COOLDOWN_MS))
+        return 'already_offered'
     if (recentlyIn(notEnoughAt, guildId, now, NOT_ENOUGH_RECHECK_MS)) {
         return 'not_enough_tracks'
     }
@@ -301,8 +307,8 @@ async function readyToOffer(
 /**
  * Offers the server playlist to a guild whose member is in voice with the bot
  * idle. Posts in the recap channel: it is where the guild uses the bot, and a
- * guild that turned the recap off gets no offer either. At most once a day per
- * guild, never while a pending /play or a "continue where you left off" button
+ * guild that turned the recap off gets no offer either. At most once every 30 days
+ * per guild, never while a pending /play or a "continue where you left off" button
  * is waiting. The button expires after 15 minutes.
  */
 export async function offerServerPlaylist(
@@ -317,7 +323,7 @@ export async function offerServerPlaylist(
         if (typeof ready === 'string') return ready
         const { channel, tracks } = ready
         const t = await translatorForInteraction({ guildId, guild })
-        if (!(await claimDailyOffer(guildId, now))) return 'already_offered'
+        if (!(await claimOffer(guildId, now))) return 'already_offered'
 
         let message: Message
         try {
@@ -332,7 +338,7 @@ export async function offerServerPlaylist(
                 }),
             )
         } catch (error) {
-            await releaseDailyOffer(guildId)
+            await releaseOffer(guildId)
             throw error
         }
         const cleanup = setTimeout(() => {
@@ -369,7 +375,7 @@ export function handleServerPlaylistVoiceJoin(
     if (newState.member?.user?.bot) return 'not_a_join'
     const guild = newState.guild
     if (scheduled.has(guild.id)) return 'already_offered'
-    if (recentlyIn(offeredAt, guild.id, Date.now(), DAY_MS)) {
+    if (recentlyIn(offeredAt, guild.id, Date.now(), OFFER_COOLDOWN_MS)) {
         return 'already_offered'
     }
     if (!botIsIdle(client, guild)) return 'bot_busy'
