@@ -57,7 +57,7 @@ jest.mock('../../services/recap/recapWindow', () => ({
         from: new Date(b.getTime() - 7 * 24 * 60 * 60 * 1000),
         to: b,
     }),
-    comebackWindow: (b: Date) => ({
+    monthWindow: (b: Date) => ({
         from: new Date(b.getTime() - 28 * 24 * 60 * 60 * 1000),
         to: b,
     }),
@@ -207,6 +207,47 @@ describe('handleRecapMixButton (#2739)', () => {
         )
         expect(stepLabelsMock).toHaveBeenCalledWith('armed')
         expect(playMock).not.toHaveBeenCalled()
+    })
+
+    it('stores every click for the guild, apart from what happens next', async () => {
+        const interaction = makeInteraction()
+        recordActivationEventMock.mockClear()
+        await handleRecapMixButton(interaction as unknown as ButtonInteraction)
+        expect(recordActivationEventMock.mock.calls[0]).toEqual([
+            'g-1',
+            'recap_mix',
+            'clicked',
+        ])
+        expect(stepLabelsMock).toHaveBeenCalledWith('clicked')
+    })
+
+    it('stores the click even when the mix finds nothing to play', async () => {
+        getWeeklyRecapMock.mockResolvedValue({ topTracks: [] })
+        const interaction = makeInteraction()
+        await handleRecapMixButton(interaction as unknown as ButtonInteraction)
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'clicked',
+        )
+        expect(recordActivationEventMock).not.toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'played',
+        )
+    })
+
+    it('stores a year mix click with its own reason', async () => {
+        const interaction = makeInteraction(false)
+        await handleRecapMixButton(
+            interaction as unknown as ButtonInteraction,
+            'year',
+        )
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            'g-1',
+            'recap_mix',
+            'clicked_year',
+        )
     })
 
     it('arms the year mix with its own scope', async () => {

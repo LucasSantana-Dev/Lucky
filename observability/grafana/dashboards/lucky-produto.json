@@ -571,17 +571,53 @@
             "id": 11
         },
         {
+            "type": "table",
+            "title": "Recap: cliques no mix por servidor",
+            "description": "Cada clique no botão do mix (recap da semana ou retrospectiva), por servidor, sem os servidores do operador e o de suporte. 'Cliques' conta todo clique, mesmo os que não tocaram nada; 'Mix tocou' é quando a música começou (na hora ou ao entrar na call). Muitos cliques e pouco 'tocou' = o botão chama atenção mas falha; zero cliques = o botão não é visto. O clique é gravado desde o lote que levou esta mudança (dez/2026); antes só havia 'tocou'.",
+            "gridPos": {
+                "x": 0,
+                "y": 44,
+                "w": 24,
+                "h": 8
+            },
+            "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "${ds_postgres}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "grafana-postgresql-datasource",
+                        "uid": "${ds_postgres}"
+                    },
+                    "rawSql": "SELECT coalesce(gu.name, a.\"guildDiscordId\") AS \"Servidor\", count(*) FILTER (WHERE a.reason IN ('clicked', 'clicked_year')) AS \"Cliques\", count(*) FILTER (WHERE a.reason = 'armed') AS \"Fora da call (armado)\", count(*) FILTER (WHERE a.reason IN ('played', 'armed_played')) AS \"Mix tocou\", min(a.\"occurredAt\") FILTER (WHERE a.reason IN ('clicked', 'clicked_year')) AS \"Primeiro clique\", a.\"guildDiscordId\" AS \"Id\" FROM activation_events a LEFT JOIN guilds gu ON gu.\"discordId\" = a.\"guildDiscordId\" WHERE a.kind = 'recap_mix' AND $__timeFilter(a.\"occurredAt\") AND a.\"guildDiscordId\" NOT IN (SELECT unnest(string_to_array('$excluidas', ',')) UNION SELECT \"discordId\" FROM guilds WHERE name ILIKE '%test%' UNION SELECT \"guildDiscordId\" FROM guild_membership_events WHERE \"guildName\" ILIKE '%test%') GROUP BY a.\"guildDiscordId\", gu.name ORDER BY \"Cliques\" DESC, \"Mix tocou\" DESC",
+                    "format": "table",
+                    "rawQuery": true,
+                    "editorMode": "code",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "ninguém clicou no mix no período"
+                },
+                "overrides": []
+            },
+            "options": {},
+            "id": 12
+        },
+        {
             "type": "row",
             "title": "Sessões de música (desde a 2.102.0)",
             "collapsed": false,
             "panels": [],
             "gridPos": {
                 "x": 0,
-                "y": 44,
+                "y": 52,
                 "w": 24,
                 "h": 1
             },
-            "id": 12
+            "id": 13
         },
         {
             "type": "stat",
@@ -589,7 +625,7 @@
             "description": "Calls com uma música tocando ou pausada e pelo menos uma pessoa (não bot) na call, neste momento, em todos os servidores (inclui os do Luk). É o número que o deploy espera zerar antes de reiniciar o bot.",
             "gridPos": {
                 "x": 0,
-                "y": 45,
+                "y": 53,
                 "w": 6,
                 "h": 4
             },
@@ -626,7 +662,7 @@
                 "graphMode": "none",
                 "textMode": "auto"
             },
-            "id": 13
+            "id": 14
         },
         {
             "type": "table",
@@ -634,7 +670,7 @@
             "description": "Só servidores externos. Cada vez que o Lucky saiu de uma call, por quê. Parar de propósito (/stop, /leave, todo mundo saiu) é uso normal. Fique de olho em 'travou e não voltou', 'caiu num restart', 'não conseguiu conectar' e 'o autoplay não achou mais músicas': são falhas nossas que fazem o servidor desistir.",
             "gridPos": {
                 "x": 6,
-                "y": 45,
+                "y": 53,
                 "w": 9,
                 "h": 9
             },
@@ -747,7 +783,7 @@
                     }
                 }
             ],
-            "id": 14
+            "id": 15
         },
         {
             "type": "timeseries",
@@ -755,7 +791,7 @@
             "description": "Toda vez que o Lucky conecta numa call (um /play novo ou a volta depois de um restart), ele procura uma fila salva daquele servidor para retomar. Verde = retomou a fila salva (é o que segura a música depois de um deploy); vermelho = tentou e falhou; cinza = nada foi retomado, o que inclui o /play normal sem fila salva e erros que o bot tratou sozinho. Vermelho é o que o ouvinte sente como 'o bot parou'.",
             "gridPos": {
                 "x": 15,
-                "y": 45,
+                "y": 53,
                 "w": 9,
                 "h": 9
             },
@@ -918,7 +954,7 @@
                     "sort": "desc"
                 }
             },
-            "id": 15
+            "id": 16
         },
         {
             "type": "row",
@@ -927,11 +963,11 @@
             "panels": [],
             "gridPos": {
                 "x": 0,
-                "y": 54,
+                "y": 62,
                 "w": 24,
                 "h": 1
             },
-            "id": 16
+            "id": 17
         },
         {
             "type": "timeseries",
@@ -939,7 +975,7 @@
             "description": "Barras laranja = uso errado, sem permissão ou falha (detalhe em Lucky: erros). Normal: laranja pequeno perto do verde.",
             "gridPos": {
                 "x": 0,
-                "y": 55,
+                "y": 63,
                 "w": 12,
                 "h": 8
             },
@@ -1002,7 +1038,7 @@
                     "sort": "desc"
                 }
             },
-            "id": 17
+            "id": 18
         },
         {
             "type": "table",
@@ -1010,7 +1046,7 @@
             "description": "Mais de 10% que não deram certo num comando costuma ser texto de ajuda confuso ou um bug.",
             "gridPos": {
                 "x": 12,
-                "y": 55,
+                "y": 63,
                 "w": 12,
                 "h": 8
             },
@@ -1038,7 +1074,7 @@
                 "overrides": []
             },
             "options": {},
-            "id": 18
+            "id": 19
         },
         {
             "type": "table",
@@ -1046,7 +1082,7 @@
             "description": "Uma guilda com muito mais comandos que as outras pode ser um teste ou uso automatizado.",
             "gridPos": {
                 "x": 0,
-                "y": 63,
+                "y": 71,
                 "w": 24,
                 "h": 9
             },
@@ -1074,7 +1110,7 @@
                 "overrides": []
             },
             "options": {},
-            "id": 19
+            "id": 20
         },
         {
             "type": "row",
@@ -1082,7 +1118,7 @@
             "collapsed": true,
             "gridPos": {
                 "x": 0,
-                "y": 72,
+                "y": 80,
                 "w": 24,
                 "h": 1
             },
@@ -1092,7 +1128,7 @@
                     "title": "Glossário",
                     "gridPos": {
                         "x": 0,
-                        "y": 73,
+                        "y": 81,
                         "w": 24,
                         "h": 16
                     },
@@ -1100,10 +1136,10 @@
                         "mode": "markdown",
                         "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: o Lucky numa call com uma música tocando ou pausada e pelo menos uma pessoa ouvindo. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
                     },
-                    "id": 21
+                    "id": 22
                 }
             ],
-            "id": 20
+            "id": 21
         }
     ]
 }

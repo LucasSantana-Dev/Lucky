@@ -30,8 +30,6 @@ import { buildRecapMessage, type RecapMessageInput } from './recapMessage'
 import { loadRecapIdeas } from '../ideaVote/ideaVote'
 import type { RenderFailureReason } from '@lucky/shared/services/render/recapRenderClient'
 import {
-    COMEBACK_WEEKS,
-    comebackWindow,
     latestRecapBoundary,
     previousWindow,
     recapWindow,
@@ -39,11 +37,9 @@ import {
 } from './recapWindow'
 import { buildYearRecapMessage, YEAR_RECAP_MIN_PLAYS } from './recapYear'
 import { renderYearCards } from './recapYearCards'
-import { buildComebackEmbed, buildComebackRow } from './recapComeback'
 import { MONTH_CARD_FILE, monthCardDue, renderMonthCard } from './recapMonth'
 import { scheduledRecapSend } from './recapSendTime'
 import {
-    claimRecapComeback,
     claimRecapWeek,
     claimRecapYear,
     disableRecap,
@@ -58,24 +54,12 @@ import {
 } from './recapRefresh'
 
 const HOUR_MS = 60 * 60 * 1000
-const WEEK_MS = 7 * 24 * HOUR_MS
 /** Below this many plays in the week the recap is skipped, not posted empty. */
 export const RECAP_MIN_PLAYS = 5
 /**
- * A silent week is enough for the comeback card when the four weeks before
- * had at least this many plays. A guild that tried Lucky once (three songs on
- * its first night) never reached RECAP_MIN_PLAYS in any week, so it got no
- * recap and no comeback, and never heard from Lucky again: 3 of the 8 guilds
- * that joined and played from 2026-11-25 to 2026-11-30 played 1 to 3 songs. A week with
- * a few plays still needs RECAP_MIN_PLAYS over the month, since that guild
- * did come back and the card's "quiet week" title would not fit it.
- */
-export const COMEBACK_MIN_PLAYS_AFTER_SILENT_WEEK = 1
-/**
  * A guild the bot joined in the week before the boundary gets its first
  * recap from one play. With RECAP_MIN_PLAYS, a guild that tried 1 to 4
- * songs heard nothing on its first Sunday, and the comeback card only came
- * a week later if it stayed fully silent (7 of 22 new guilds, 5/12).
+ * songs heard nothing on its first Sunday (7 of 22 new guilds, 5/12).
  */
 export const FIRST_WEEK_MIN_PLAYS = 1
 const FIRST_WEEK_MS = 8 * 24 * HOUR_MS
@@ -98,7 +82,6 @@ type RecapOutcome =
     | 'posted'
     | 'waiting'
     | 'quiet'
-    | 'comeback'
     | 'year'
     | 'not_in_cache'
     | 'channel_unusable'
@@ -119,7 +102,6 @@ const OUTCOME_EVENTS: Partial<
 > = {
     posted: { kind: 'recap_posted', reason: 'week' },
     year: { kind: 'recap_posted', reason: 'year' },
-    comeback: { kind: 'recap_comeback_posted' },
     channel_unusable: { kind: 'recap_disabled', reason: 'channel_unusable' },
     send_refused: { kind: 'recap_disabled', reason: 'send_refused' },
 }
@@ -596,65 +578,6 @@ export class RecapScheduler extends IntervalScheduler {
     }
 
     /**
-     * A quiet week after an active month: one short card naming what the
-     * guild played, with the mix button. A guild that stopped gets no recap,
-     * so without this it never hears from Lucky again. A week with no play
-     * at all only needs one play in the month, so a guild that tried a few
-     * songs and stopped is reminded too. At most one per
-     * `COMEBACK_WEEKS`, and track history keeps 30 days, so a guild that stays
-     * silent is reminded once. Never throws: the week is already claimed.
-     */
-    private async postComeback(
-        guild: Guild,
-        channel: TextChannel | VoiceChannel,
-        channelId: string,
-        boundary: Date,
-        weekPlays: number,
-    ): Promise<RecapOutcome> {
-        const guildId = guild.id
-        try {
-            const { from, to } = comebackWindow(boundary)
-            const month = await getWeeklyRecap(guildId, from, to, recapIdentity)
-            const minMonthPlays =
-                weekPlays === 0
-                    ? COMEBACK_MIN_PLAYS_AFTER_SILENT_WEEK
-                    : RECAP_MIN_PLAYS
-            if (month.plays < minMonthPlays) return 'quiet'
-            const now = this.clock()
-            const since = new Date(now.getTime() - COMEBACK_WEEKS * WEEK_MS)
-            if (!(await claimRecapComeback(guildId, channelId, since, now))) {
-                return 'quiet'
-            }
-            const t = await translatorForInteraction({ guildId, guild })
-            await channel.send({
-                embeds: [buildComebackEmbed(month, t)],
-                components: [buildComebackRow(t)],
-                allowedMentions: { parse: [] },
-            })
-            infoLog({
-                message: 'recap: comeback posted',
-                data: { guildId, monthPlays: month.plays },
-            })
-            return 'comeback'
-        } catch (error) {
-            if (isChannelGone(error)) {
-                await disableRecap(guildId, channelId).catch(() => undefined)
-                warnLog({
-                    message: 'recap: comeback refused, opt-in cleared',
-                    data: { guildId, channelId },
-                })
-                return 'send_refused'
-            }
-            errorLog({
-                message: 'recap: comeback failed',
-                error,
-                data: { guildId },
-            })
-            return 'quiet'
-        }
-    }
-
-    /**
      * The yearly retrospective, in place of the weekly recap on a December
      * Sunday, so the guild still gets one message. Returns null when it is
      * not due, too quiet or already posted, and the weekly flow goes on.
@@ -790,13 +713,7 @@ export class RecapScheduler extends IntervalScheduler {
                     message: 'recap: too few plays, skipped',
                     data: { guildId, plays: recap.plays },
                 })
-                return this.postComeback(
-                    guild,
-                    target.channel,
-                    channelId,
-                    boundary,
-                    recap.plays,
-                )
+                return 'quiet'
             }
 
             const previous = await getPreviousRecap(

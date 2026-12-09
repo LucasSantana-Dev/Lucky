@@ -22,7 +22,7 @@ import {
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 import {
-    comebackWindow,
+    monthWindow,
     latestRecapBoundary,
     recapWindow,
 } from '../../services/recap/recapWindow'
@@ -122,7 +122,7 @@ function cancelRow(t: TFunction): ActionRowBuilder<ButtonBuilder> {
     )
 }
 
-/** Measures the mix in steps: armed, played on the spot or on the join. */
+/** Measures the mix in steps: clicked, armed, played on the spot or on the join. */
 function countMix(guildId: string, stage: string): void {
     recapMixArmedTotal.labels(stage).inc()
     void recordActivationEvent(guildId, 'recap_mix', stage).catch(() => {})
@@ -134,6 +134,9 @@ export async function handleRecapMixButton(
 ): Promise<void> {
     const guildId = interaction.guildId
     if (!guildId) return
+    // Every click, before anything can fail: "played" alone cannot tell a
+    // button nobody notices from one that is clicked and then fails.
+    countMix(guildId, scope === 'year' ? 'clicked_year' : 'clicked')
 
     await interaction.deferUpdate()
 
@@ -293,8 +296,7 @@ export function setupArmedMixOnVoiceJoin(client: Client): void {
 }
 
 /**
- * This week's top tracks; a quiet week (the comeback card, or an old recap
- * clicked later) falls back to what the guild played over the last four weeks.
+ * This week's top tracks; a quiet week (an old recap clicked later) falls back to what the guild played over the last four weeks.
  */
 async function weekTopTracks(
     guildId: string,
@@ -303,7 +305,7 @@ async function weekTopTracks(
     const { from, to } = recapWindow(boundary)
     const recap = await getWeeklyRecap(guildId, from, to, recapIdentity)
     if (recap.topTracks.length > 0) return recap.topTracks
-    const month = comebackWindow(boundary)
+    const month = monthWindow(boundary)
     return (await getWeeklyRecap(guildId, month.from, month.to, recapIdentity))
         .topTracks
 }

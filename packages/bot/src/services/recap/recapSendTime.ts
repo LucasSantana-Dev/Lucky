@@ -2,7 +2,7 @@ import { getPrismaClient, warnLog } from '@lucky/shared/utils'
 import { RECAP_HOUR_UTC } from './recapWindow'
 
 const HOUR_MS = 60 * 60 * 1000
-/** How far back the listening hour looks: the same four weeks as the comeback. */
+/** How far back the listening hour looks: the same four weeks as the mix fallback. */
 export const LISTENING_HOUR_LOOKBACK_MS = 28 * 24 * HOUR_MS
 
 /**

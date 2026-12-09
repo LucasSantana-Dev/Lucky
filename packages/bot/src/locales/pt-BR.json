@@ -165,9 +165,6 @@
             "noDupes": "A fila não tem músicas repetidas."
         },
         "recap": {
-            "comebackTitle": "Semana sem música por aqui",
-            "comebackBody": "Nas últimas semanas este servidor ouviu {{artists}}. O mix com as mais tocadas está a um clique, ou use `/play` com o que der vontade hoje.",
-            "comebackBodyNoArtists": "O mix com as mais tocadas do servidor está a um clique, ou use `/play` com o que der vontade hoje.",
             "listenedName": "Tempo ouvindo",
             "topTracksName": "Mais tocadas",
             "cardAlt": "Resumo semanal: colagem das músicas mais tocadas",

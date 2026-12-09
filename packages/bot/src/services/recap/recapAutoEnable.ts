@@ -32,7 +32,7 @@ export async function maybeAutoEnableRecap(
         target = await resolveRecapChannel(guild, channelId)
         // A play from a channel the bot cannot post in (voice chat without
         // Send Messages, a channel it cannot see) left the guild with no
-        // recap, comeback or playlist offer at all (Wiggler, 5/12). The
+        // recap or playlist offer at all (Wiggler, 5/12). The
         // channel the welcome uses is the fallback.
         const playReason = 'reason' in target ? target.reason : null
         const fallback = playReason ? findOnboardingChannel(guild) : null
