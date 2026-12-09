@@ -41,7 +41,7 @@ describe('inferApiBase', () => {
         expect(inferApiBase()).toBe('/api')
     })
 
-    test('logs console.warn on managed host with no configured base', () => {
+    test('same-origin /api on the site host, without a warning', () => {
         const consoleSpy = vi
             .spyOn(console, 'warn')
             .mockImplementation(() => undefined)
@@ -52,10 +52,7 @@ describe('inferApiBase', () => {
         })
 
         expect(result).toBe('/api')
-        expect(consoleSpy).toHaveBeenCalledWith(
-            expect.stringContaining('VITE_API_BASE_URL is not set'),
-            'lucky.lucassantana.tech',
-        )
+        expect(consoleSpy).not.toHaveBeenCalled()
     })
 
     test('no console.warn when configured base is provided on managed host', () => {

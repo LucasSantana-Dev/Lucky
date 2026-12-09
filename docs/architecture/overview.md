@@ -56,15 +56,17 @@ Config: `nginx/nginx.conf`.
 
 ## Deployment & hosting
 
-Production serves through **three independent layers**, each with its own config file. Editing the wrong one is a common mistake (fixing the `/invite` redirect took three PRs - #1889, #1893, #1895 - before landing in the file that actually served that host).
+Production serves site and API from **one origin** (`decisions/2026-12-09-one-origin-site-and-api.md`). Before that there were three layers and editing the wrong one was a common mistake (fixing the `/invite` redirect took three PRs - #1889, #1893, #1895).
 
-| host                          | served by                                                                                                           | config                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `lucky.lucassantana.tech`     | **Cloudflare Pages**, project `lucky-webapp` (`.github/workflows/deploy-frontend-cf.yml`, after the release deploy) | `packages/frontend/public/_redirects`, `_headers` |
-| `lucky-api.lucassantana.tech` | Cloudflare Tunnel → homelab nginx                                                                                   | `nginx/nginx.conf`                                |
-| self-hosted `docker compose`  | the same nginx image, serving frontend + API together                                                               | `nginx/nginx.conf`                                |
+| host                          | served by                                                                                         | config             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- | ------------------ |
+| `lucky.lucassantana.tech`     | Cloudflare Tunnel → homelab nginx: SPA from `lucky-frontend`, `/api` and friends from the backend | `nginx/nginx.conf` |
+| `lucky-api.lucassantana.tech` | same nginx, during the move only: API paths answer, site paths 301 to `lucky.lucassantana.tech`   | `nginx/nginx.conf` |
+| self-hosted `docker compose`  | the same nginx image, serving frontend + API together                                             | `nginx/nginx.conf` |
 
-**How to tell which layer answered a request.** All three allow the Cloudflare beacon (`https://static.cloudflareinsights.com`) in `script-src`, so compare `report-uri` instead: `_headers` uses the absolute `https://lucky-api.lucassantana.tech/api/security/csp-report`, nginx and helmet the relative `/api/security/csp-report`. On `lucky-api`, nginx sets the CSP only in `location /` (the SPA); `/api/*` responses carry helmet's.
+Until the DNS switch, `lucky.lucassantana.tech` is still the Cloudflare Pages copy (`deploy-frontend-cf.yml`, `packages/frontend/public/_redirects`, `_headers`); both go away in the follow-up that removes `lucky-api`.
+
+**How to tell which layer answered a request.** All of them allow the Cloudflare beacon (`https://static.cloudflareinsights.com`) in `script-src`, so compare `report-uri` instead: the old Pages `_headers` uses the absolute `https://lucky-api.lucassantana.tech/api/security/csp-report`, nginx and helmet the relative `/api/security/csp-report`. nginx sets the CSP only in `location /` (the SPA); `/api/*` responses carry helmet's.
 
 ```bash
 curl -sD - -o /dev/null https://lucky.lucassantana.tech/ | grep -i content-security-policy

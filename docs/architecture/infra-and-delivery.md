@@ -20,7 +20,6 @@ drift; search by service name.
 flowchart LR
     U[Discord users] <--> DG[Discord gateway and voice]
     W[Browser] --> CF[Cloudflare tunnel]
-    W -.-> CFP[Cloudflare Pages: frontend copy]
     CF --> NG[nginx :8080]
     subgraph host [Compose project lucky, network lucky-network]
         NG -- "/api, /invite, /webhooks, /community" --> BE[backend :3000]
@@ -99,7 +98,10 @@ Details:
 - `deploy.yml` also runs on manual dispatch with `rollback_sha`,
   `force_bot_restart` and `allow_deploy_unverified_oauth`.
 - `deploy-frontend-cf.yml` publishes the frontend to Cloudflare Pages after a
-  deploy.
+  deploy. Only until the DNS switch: the site and API share
+  `lucky.lucassantana.tech` through the tunnel
+  (`decisions/2026-12-09-one-origin-site-and-api.md`), and the follow-up
+  removes this workflow with `lucky-api`.
 - How the bot is swapped (standby handover over a Redis lease, each server
   moved at its own track end, the swap priority rule, the SIGUSR2 fallback):
   [deploy-handover.md](deploy-handover.md). Full deploy reference:

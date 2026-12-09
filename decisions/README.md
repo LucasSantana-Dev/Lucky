@@ -1,10 +1,11 @@
 # Architecture Decision Records
 
-152 ADRs, indexed by status, newest first within each group. Generated from each file's own Status field (or, for the 3 files with none, from its content) - see #1964.
+153 ADRs, indexed by status, newest first within each group. Generated from each file's own Status field (or, for the 3 files with none, from its content) - see #1964.
 
 
-## Accepted (143)
+## Accepted (144)
 
+- [2026-12-09 - Site and API on one origin, lucky.lucassantana.tech, served by the homelab](2026-12-09-one-origin-site-and-api.md) - _Accepted (amends the subdomain split assumed by `2026-06-05-csrf-posture.md` and the Pages layer of `2026-06-11-security-headers-placement.md`)_
 - [2026-12-07 - Structural refactors wait until after the 17/01 freeze; only two small items go before it](2026-12-07-structural-refactors-wait-for-freeze.md)
 - [2026-12-07 - Container logs stay on the homelab Loki; Lucky's own Loki and Alloy are removed](2026-12-07-logs-stay-on-homelab-loki.md) - _Accepted (amends section 1 of `2026-09-26-lucky-owned-observability-stack.md`, logs only)_
 - [2026-11-24 - Autoplay: seed-grounded picks rank first, the listener's Last.fm library only fills](2026-11-24-autoplay-seed-first.md)

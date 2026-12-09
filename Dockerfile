@@ -215,7 +215,26 @@ COPY packages/frontend ./packages/frontend
 # `import md from '../../../../CHANGELOG.md?raw'` (vite raw loader). The
 # build context's project root is /app, so the file must be present there.
 COPY CHANGELOG.md ./CHANGELOG.md
-RUN npm run build --workspace=packages/frontend
+# The homelab nginx serves this build on lucky.lucassantana.tech since the
+# site left Cloudflare Pages (decisions/2026-12-09-one-origin-site-and-api.md),
+# so the build gets what the Pages workflow used to pass: the public Sentry
+# DSN (docker-publish.yml build arg, empty elsewhere), the environment and the
+# commit as release. No VITE_API_BASE_URL: the site calls /api on its own host.
+# Source maps get debug ids here, ship only in sourcemaps-frontend and are
+# stripped from the served files in frontend-dist below.
+ARG COMMIT_SHA
+ARG VITE_SENTRY_DSN=""
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN \
+    VITE_SENTRY_ENVIRONMENT=production \
+    VITE_COMMIT_SHA=$COMMIT_SHA
+RUN npm run build --workspace=packages/frontend \
+    && npx --no-install sentry-cli sourcemaps inject packages/frontend/dist
+
+FROM scratch AS sourcemaps-frontend
+COPY --from=build-frontend /app/packages/frontend/dist /packages/frontend/dist
+
+FROM build-frontend AS frontend-dist
+RUN find packages/frontend/dist -name '*.map' -delete
 
 # Production deps — slim install (no dev deps). Split per production target
 # (deps-production-bot / deps-production-backend) rather than one shared stage
@@ -427,7 +446,7 @@ USER root
 RUN apk upgrade --no-cache && rm -rf /var/cache/apk/*
 USER nginx
 
-COPY --from=build-frontend /app/packages/frontend/dist /usr/share/nginx/html
+COPY --from=frontend-dist /app/packages/frontend/dist /usr/share/nginx/html
 COPY nginx/frontend.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 8080
