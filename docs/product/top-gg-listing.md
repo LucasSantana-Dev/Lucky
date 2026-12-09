@@ -201,7 +201,7 @@ deliveries, takes precedence) or the legacy `TOPGG_AUTH_TOKEN` (v0).
 
 ```console
 $ curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" \
-    -d '{"type":"test"}' https://lucky-api.lucassantana.tech/webhooks/topgg-votes
+    -d '{"type":"test"}' https://lucky.lucassantana.tech/webhooks/topgg-votes
 401
 ```
 
@@ -219,11 +219,14 @@ missing makes top.gg receive a 503 and mark the endpoint as failing.
    `TOPGG_AUTH_TOKEN` in production, and `TOPGG_TOKEN` for stats posting.
    Both are declared but commented out in `.env.example`.
 3. Confirm the endpoint answers `401` rather than `503` for an unauthenticated POST.
-4. Only then save `https://lucky-api.lucassantana.tech/webhooks/topgg-votes`
+4. Only then save `https://lucky.lucassantana.tech/webhooks/topgg-votes`
    in top.gg's webhook field.
 
-Note the hostname: `lucky-api.lucassantana.tech`. `api.lucky.lucassantana.tech`
-has no DNS record and an earlier version of this doc named it (#2088).
+Note the hostname: `lucky.lucassantana.tech`, the one origin for site and API
+since `decisions/2026-12-09-one-origin-site-and-api.md`. The old
+`lucky-api.lucassantana.tech` still answers during the move and then goes away.
+`api.lucky.lucassantana.tech` has no DNS record and an earlier version of this
+doc named it (#2088).
 
 **Security**: the `authorization` header is the only guard, sent by top.gg as a
 plain header, and compared with `timingSafeKeyCompare`. Never log the raw header

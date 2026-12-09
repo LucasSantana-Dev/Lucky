@@ -115,8 +115,11 @@ jobs:
                   labels: ${{ steps.meta.outputs.labels }}
                   provenance: false
                   sbom: false
+                  # VITE_SENTRY_DSN is public (it ships in the bundle) and
+                  # only the frontend stage reads it.
                   build-args: |
                       COMMIT_SHA=${{ github.sha }}
+                      VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
                   # Ref-scoped, matching .github/actions/docker-build-service.
                   # A bare service scope is shared with every other workflow
                   # building the same service, so a mode=max export written by
@@ -181,13 +184,14 @@ jobs:
             # Never gates the image: deploy.yml aborts when this run fails, and
             # a missing map only costs readability of a trace.
             - name: Upload source maps to Sentry
-              if: matrix.service == 'bot' || matrix.service == 'backend'
+              if: matrix.service == 'bot' || matrix.service == 'backend' || matrix.service == 'frontend'
               continue-on-error: true
               env:
                   SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
                   SENTRY_ORG: ${{ vars.SENTRY_ORG || 'lucas-santana-gm' }}
                   SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT || 'lucky' }}
                   SERVICE: ${{ matrix.service }}
+                  VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
               run: |
                 set -euo pipefail
                 if [ -z "$SENTRY_AUTH_TOKEN" ]; then
@@ -195,8 +199,12 @@ jobs:
                   exit 0
                 fi
                 out="$RUNNER_TEMP/sourcemaps"
+                # Same build args as the image: the frontend bundle embeds
+                # them, and a different bundle gets different debug ids.
                 docker buildx build --file Dockerfile \
                   --target "sourcemaps-$SERVICE" \
+                  --build-arg "COMMIT_SHA=$GITHUB_SHA" \
+                  --build-arg "VITE_SENTRY_DSN=$VITE_SENTRY_DSN" \
                   --output "type=local,dest=$out" .
                 npx --yes @sentry/cli@3.5.0 sourcemaps upload --release "$GITHUB_SHA" "$out"
 

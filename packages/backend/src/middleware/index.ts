@@ -26,6 +26,8 @@ function isPublicHttpsOrigin(origin: string): boolean {
     }
 }
 
+// lucky-api stays only while the old host redirects to the one origin
+// (decisions/2026-12-09-one-origin-site-and-api.md); drop it with the host.
 const FIRST_PARTY_DASHBOARD_HOSTS = new Set([
     'lucky.lucassantana.tech',
     'lucky-api.lucassantana.tech',
@@ -83,7 +85,6 @@ export function setupMiddleware(app: Express): void {
                     ],
                     'connect-src': [
                         "'self'",
-                        'https://lucky-api.lucassantana.tech',
                         'https://api.luk-homeserver.com.br',
                         'https://*.sentry.io',
                         // Cloudflare Insights beacon sends data here; script
