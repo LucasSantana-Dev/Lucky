@@ -196,8 +196,9 @@ export const ACTIVATION_EVENT_KINDS = [
     // undeliverable or failed) and the reason they picked.
     'removal_survey_sent',
     'removal_survey_answer',
-    // The recap mix by step (reason: armed, armed_played, played,
-    // cancelled, armed_no_tracks, armed_failed).
+    // The recap mix by step (reason: clicked or clicked_year on every
+    // click, then armed, armed_played, played, cancelled, armed_no_tracks,
+    // armed_failed).
     'recap_mix',
 ] as const
 

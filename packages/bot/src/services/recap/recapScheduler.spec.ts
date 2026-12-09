@@ -13,7 +13,6 @@ const listDueRecapsMock = jest.fn()
 const claimRecapWeekMock = jest.fn()
 const releaseRecapWeekMock = jest.fn()
 const disableRecapMock = jest.fn()
-const claimRecapComebackMock = jest.fn()
 const getWeeklyRecapMock = jest.fn()
 const renderRecapCardMock = jest.fn()
 const fallbackIncMock = jest.fn()
@@ -41,7 +40,6 @@ jest.mock('./recapStore', () => ({
     claimRecapWeek: (...a: unknown[]) => claimRecapWeekMock(...a),
     releaseRecapWeek: (...a: unknown[]) => releaseRecapWeekMock(...a),
     disableRecap: (...a: unknown[]) => disableRecapMock(...a),
-    claimRecapComeback: (...a: unknown[]) => claimRecapComebackMock(...a),
     claimRecapYear: (...a: unknown[]) => claimRecapYearMock(...a),
     releaseRecapYear: (...a: unknown[]) => releaseRecapYearMock(...a),
 }))
@@ -236,7 +234,6 @@ describe('RecapScheduler (#2678)', () => {
             { guildId: 'g-1', channelId: 'c-1' },
         ])
         claimRecapWeekMock.mockResolvedValue(true)
-        claimRecapComebackMock.mockResolvedValue(true)
         disableRecapMock.mockResolvedValue(true)
         archiveRecapWeeksMock.mockResolvedValue({ written: 0, failed: 0 })
         sweepAchievementsMock.mockResolvedValue({
@@ -792,7 +789,6 @@ describe('RecapScheduler (#2678)', () => {
             expect(textOf(send.mock.calls[0][0])).toContain(
                 '## music.recap.headline',
             )
-            expect(claimRecapComebackMock).not.toHaveBeenCalled()
             // No week before the join to compare with: no "music is back".
             expect(textOf(send.mock.calls[0][0])).not.toContain(
                 'music.recap.trendBack',
@@ -851,140 +847,17 @@ describe('RecapScheduler (#2678)', () => {
         })
     })
 
-    describe('comeback card', () => {
-        const month = {
-            ...recap(40),
-            topArtists: [{ name: 'Daft Punk', plays: 9 }],
-        }
-        // First call is the week, second the four weeks before the boundary.
-        const quietWeekAfter = (monthRecap: unknown) =>
-            getWeeklyRecapMock
-                .mockResolvedValueOnce(recap(0))
-                .mockResolvedValueOnce(monthRecap)
-
-        it('posts one card for a quiet week after an active month', async () => {
-            quietWeekAfter(month)
+    describe('quiet week', () => {
+        it('posts nothing, even after an active month (comeback card cut, 9/12)', async () => {
+            // 0 of 6 cards brought a guild back on 29/11 and on 6/12.
+            getWeeklyRecapMock.mockResolvedValueOnce(recap(0))
             const { client, send } = makeClient('text')
 
             await runTick(client)
 
-            expect(getWeeklyRecapMock).toHaveBeenLastCalledWith(
-                'g-1',
-                new Date('2026-09-13T18:00:00.000Z'),
-                BOUNDARY,
-                recapIdentity,
-            )
-            expect(claimRecapComebackMock).toHaveBeenCalledWith(
-                'g-1',
-                'c-1',
-                new Date('2026-09-13T18:20:00.000Z'),
-                NOW,
-            )
-            expect(send).toHaveBeenCalledTimes(1)
-            const message = send.mock.calls[0][0]
-            expect(message.allowedMentions).toEqual({ parse: [] })
-            expect(message.embeds[0].toJSON().title).toBe(
-                'music.recap.comebackTitle',
-            )
-            expect(
-                message.components[0]
-                    .toJSON()
-                    .components.map((c: { custom_id: string }) => c.custom_id),
-            ).toEqual(['recap_mix', 'recap_off'])
-            expect(infoLogMock).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    data: expect.objectContaining({
-                        outcomes: { comeback: 1 },
-                    }),
-                }),
-            )
-        })
-
-        it('stays silent when the month had no play either', async () => {
-            quietWeekAfter(recap(0))
-            const { client, send } = makeClient('text')
-
-            await runTick(client)
-
-            expect(claimRecapComebackMock).not.toHaveBeenCalled()
+            expect(getWeeklyRecapMock).toHaveBeenCalledTimes(1)
             expect(send).not.toHaveBeenCalled()
-        })
-
-        it('reminds a guild that tried a few songs and went silent', async () => {
-            quietWeekAfter({
-                ...recap(3),
-                topArtists: [{ name: 'Daft Punk', plays: 3 }],
-            })
-            const { client, send } = makeClient('text')
-
-            await runTick(client)
-
-            expect(claimRecapComebackMock).toHaveBeenCalledTimes(1)
-            expect(send).toHaveBeenCalledTimes(1)
-            expect(send.mock.calls[0][0].embeds[0].toJSON().title).toBe(
-                'music.recap.comebackTitle',
-            )
-        })
-
-        it('keeps the active-month bar when the week had a few plays', async () => {
-            // The guild played this week: a "quiet week" card would not fit.
-            getWeeklyRecapMock
-                .mockResolvedValueOnce(recap(2))
-                .mockResolvedValueOnce(recap(4))
-            const { client, send } = makeClient('text')
-
-            await runTick(client)
-
-            expect(claimRecapComebackMock).not.toHaveBeenCalled()
-            expect(send).not.toHaveBeenCalled()
-        })
-
-        it('still reminds an active month after a week with a few plays', async () => {
-            getWeeklyRecapMock
-                .mockResolvedValueOnce(recap(2))
-                .mockResolvedValueOnce(month)
-            const { client, send } = makeClient('text')
-
-            await runTick(client)
-
-            expect(send).toHaveBeenCalledTimes(1)
-        })
-
-        it('stays silent when a card already went out in the window', async () => {
-            quietWeekAfter(month)
-            claimRecapComebackMock.mockResolvedValue(false)
-            const { client, send } = makeClient('text')
-
-            await runTick(client)
-
-            expect(send).not.toHaveBeenCalled()
-        })
-
-        it('clears the opt-in when the channel refuses the card', async () => {
-            quietWeekAfter(month)
-            const { client, send } = makeClient('text')
-            send.mockRejectedValue(
-                Object.assign(new Error('no'), { code: 50013 }),
-            )
-
-            await runTick(client)
-
-            expect(disableRecapMock).toHaveBeenCalledWith('g-1', 'c-1')
-            expect(recordActivationEventMock).toHaveBeenCalledWith(
-                'g-1',
-                'recap_disabled',
-                'send_refused',
-            )
-        })
-
-        it('counts the week as quiet when the card fails for another reason', async () => {
-            quietWeekAfter(month)
-            const { client, send } = makeClient('text')
-            send.mockRejectedValue(new Error('network'))
-
-            await runTick(client)
-
-            expect(disableRecapMock).not.toHaveBeenCalled()
+            expect(recordActivationEventMock).not.toHaveBeenCalled()
             expect(infoLogMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     data: expect.objectContaining({ outcomes: { quiet: 1 } }),
@@ -1156,8 +1029,6 @@ describe('RecapScheduler (#2678)', () => {
                 // Last week, for the posted guild's comparison.
                 .mockResolvedValueOnce(recap(10))
                 .mockResolvedValueOnce(recap(4))
-                // The quiet guild's four weeks: quiet too, so no comeback.
-                .mockResolvedValueOnce(recap(4))
 
             await runTick(makeClient('text').client)
 
@@ -1188,24 +1059,8 @@ describe('RecapScheduler (#2678)', () => {
             )
         })
 
-        it('stores a comeback card', async () => {
-            getWeeklyRecapMock
-                .mockResolvedValueOnce(recap(0))
-                .mockResolvedValueOnce(recap(40))
-
-            await runTick(makeClient('text').client)
-
-            expect(recordActivationEventMock).toHaveBeenCalledWith(
-                'g-1',
-                'recap_comeback_posted',
-                undefined,
-            )
-        })
-
         it('stores nothing when nothing reached the guild', async () => {
-            getWeeklyRecapMock
-                .mockResolvedValueOnce(recap(0))
-                .mockResolvedValueOnce(recap(0))
+            getWeeklyRecapMock.mockResolvedValueOnce(recap(0))
 
             await runTick(makeClient('text').client)
 
@@ -1586,7 +1441,6 @@ describe('RecapScheduler yearly retrospective', () => {
         expect(send.mock.calls[0][0].embeds[0].toJSON().title).toContain(
             'music.recap.yearTitle',
         )
-        expect(claimRecapComebackMock).not.toHaveBeenCalled()
     })
 
     it('hands the year and the week back after a transient failure', async () => {

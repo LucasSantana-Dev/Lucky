@@ -166,9 +166,6 @@
             "noDupes": "No repeated songs in the queue."
         },
         "recap": {
-            "comebackTitle": "Quiet week around here",
-            "comebackBody": "Lately this server has been playing {{artists}}. The mix with your most played songs is one click away, or use `/play` with whatever you feel like today.",
-            "comebackBodyNoArtists": "The mix with your most played songs is one click away, or use `/play` with whatever you feel like today.",
             "listenedName": "Time listened",
             "topTracksName": "Top tracks",
             "cardAlt": "Weekly recap: top tracks collage",

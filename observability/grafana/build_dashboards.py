@@ -742,6 +742,23 @@ def produto():
         desc="Um envio por linha, do mais recente ao mais antigo. Voltou a tocar em: a primeira faixa depois do envio, em até 7 dias "
              "(track_history grava quando a faixa termina). Vazio em 'Voltou' com 'Desligou' preenchido é o sinal de que o recap incomodou.")
 
+    b.add("table", "Recap: cliques no mix por servidor", [sql(
+        "SELECT coalesce(gu.name, a.\"guildDiscordId\") AS \"Servidor\", "
+        "count(*) FILTER (WHERE a.reason IN ('clicked', 'clicked_year')) AS \"Cliques\", "
+        "count(*) FILTER (WHERE a.reason = 'armed') AS \"Fora da call (armado)\", "
+        "count(*) FILTER (WHERE a.reason IN ('played', 'armed_played')) AS \"Mix tocou\", "
+        "min(a.\"occurredAt\") FILTER (WHERE a.reason IN ('clicked', 'clicked_year')) AS \"Primeiro clique\", "
+        "a.\"guildDiscordId\" AS \"Id\" FROM activation_events a "
+        "LEFT JOIN guilds gu ON gu.\"discordId\" = a.\"guildDiscordId\" "
+        "WHERE a.kind = 'recap_mix' AND $__timeFilter(a.\"occurredAt\") "
+        f"AND a.\"guildDiscordId\" NOT IN {EXCL} "
+        "GROUP BY a.\"guildDiscordId\", gu.name ORDER BY \"Cliques\" DESC, \"Mix tocou\" DESC")], w=24, h=8,
+        no_value="ninguém clicou no mix no período",
+        desc="Cada clique no botão do mix (recap da semana ou retrospectiva), por servidor, sem os servidores do operador e o de suporte. "
+             "'Cliques' conta todo clique, mesmo os que não tocaram nada; 'Mix tocou' é quando a música começou (na hora ou ao entrar na call). "
+             "Muitos cliques e pouco 'tocou' = o botão chama atenção mas falha; zero cliques = o botão não é visto. "
+             "O clique é gravado desde o lote que levou esta mudança (dez/2026); antes só havia 'tocou'.")
+
     b.row("Sessões de música (desde a 2.102.0)")
     b.stat("Sessões tocando agora", prom("max(lucky_bot_active_listener_sessions) or vector(0)", instant=True), w=6, decimals=0,
            desc="Calls com uma música tocando ou pausada e pelo menos uma pessoa (não bot) na call, neste momento, em todos os servidores (inclui os do Luk). "

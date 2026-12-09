@@ -327,14 +327,15 @@ export const recapMixPlayedTotal = new Counter({
 })
 
 /**
- * Counter: the recap mix by step. `armed` is a click outside voice,
+ * Counter: the recap mix by step. `clicked`/`clicked_year` is every click,
+ * `armed` a click outside voice,
  * `armed_played` the join that started it, `played` a click inside voice,
  * `cancelled` the Cancel on the note, `armed_no_tracks`/`armed_failed` a join
  * that could not start it.
  */
 export const recapMixArmedTotal = new Counter({
     name: 'lucky_bot_recap_mix_steps_total',
-    help: 'Recap mix steps: armed outside voice, started on join, played on click, cancelled.',
+    help: 'Recap mix steps: clicked, armed outside voice, started on join, played on click, cancelled.',
     labelNames: ['stage'],
     registers: [registry],
 })
