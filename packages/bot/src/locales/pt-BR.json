@@ -712,7 +712,7 @@
             "title": "🎶 Playlist do servidor",
             "body": "As mais pedidas e mais curtidas (👍) aqui nos últimos 30 dias, na ordem da lista. Comece a call com ela:",
             "button": "Tocar a playlist",
-            "footer": "Aparece no máximo 1 vez por dia, quando alguém entra na call. Toque quando quiser: digite playlist no /play. Administradores desligam com /recap off",
+            "footer": "Aparece no máximo 1 vez por mês, quando alguém entra na call. Toque quando quiser: digite playlist no /play. Administradores desligam com /recap off",
             "noVoice": "Entre em um canal de voz primeiro.",
             "noTracks": "Não encontrei as músicas da playlist agora. Tente `/play` com o que der vontade.",
             "failed": "❌ Não consegui iniciar a playlist. Tente de novo daqui a pouco.",

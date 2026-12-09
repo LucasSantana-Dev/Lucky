@@ -60,7 +60,8 @@ import {
     buildServerPlaylistEmbed,
     buildServerPlaylistMessage,
     sendWithCardFallback,
-    claimDailyOffer,
+    claimOffer,
+    OFFER_COOLDOWN_MS,
     handleServerPlaylistVoiceJoin,
     offerServerPlaylist,
     resetServerPlaylistOfferState,
@@ -192,14 +193,27 @@ describe('server playlist offer', () => {
             expect(message.edit).toHaveBeenCalledWith({ components: [] })
         })
 
-        it('offers once a day per guild', async () => {
+        it('offers the 30-day playlist once a month per guild', async () => {
             const { guild, send } = setup()
 
             await offerServerPlaylist({} as never, guild, 'u1', NOW)
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW + DAY_MS - 1),
+                offerServerPlaylist({} as never, guild, 'u1', NOW + 3 * DAY_MS),
+            ).resolves.toBe('already_offered')
+            await expect(
+                offerServerPlaylist(
+                    {} as never,
+                    guild,
+                    'u1',
+                    NOW + OFFER_COOLDOWN_MS - 1,
+                ),
             ).resolves.toBe('already_offered')
             expect(send).toHaveBeenCalledTimes(1)
+            expect(redis.setNxPx).toHaveBeenCalledWith(
+                'server_playlist_offer:g1',
+                String(NOW),
+                OFFER_COOLDOWN_MS,
+            )
         })
 
         it.each([
@@ -283,7 +297,7 @@ describe('server playlist offer', () => {
                 offerServerPlaylist({} as never, guild, 'u1', NOW),
             ).resolves.toBe('failed')
             expect(redis.del).toHaveBeenCalledWith('server_playlist_offer:g1')
-            await expect(claimDailyOffer('g1', NOW + 1)).resolves.toBe(true)
+            await expect(claimOffer('g1', NOW + 1)).resolves.toBe(true)
             expect(errorLogMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     message: 'server playlist: offer failed',
@@ -292,29 +306,30 @@ describe('server playlist offer', () => {
         })
     })
 
-    describe('claimDailyOffer', () => {
+    describe('claimOffer', () => {
         it('honors a claim another instance or a previous boot made in Redis', async () => {
             redis.setNxPx.mockResolvedValue(false)
             redis.get.mockResolvedValue(String(NOW - 1000))
 
-            await expect(claimDailyOffer('g1', NOW)).resolves.toBe(false)
+            await expect(claimOffer('g1', NOW)).resolves.toBe(false)
         })
 
-        it('does not lose the day to a failed Redis command', async () => {
+        it('does not lose the offer to a failed Redis command', async () => {
             redis.setNxPx.mockResolvedValue(false)
             redis.get.mockResolvedValue(null)
 
-            await expect(claimDailyOffer('g1', NOW)).resolves.toBe(true)
+            await expect(claimOffer('g1', NOW)).resolves.toBe(true)
         })
 
         it('falls back to memory when Redis is down', async () => {
             redis.isHealthy.mockReturnValue(false)
 
-            await expect(claimDailyOffer('g1', NOW)).resolves.toBe(true)
-            await expect(claimDailyOffer('g1', NOW + 1)).resolves.toBe(false)
-            await expect(claimDailyOffer('g1', NOW + DAY_MS)).resolves.toBe(
-                true,
-            )
+            await expect(claimOffer('g1', NOW)).resolves.toBe(true)
+            await expect(claimOffer('g1', NOW + 1)).resolves.toBe(false)
+            await expect(claimOffer('g1', NOW + DAY_MS)).resolves.toBe(false)
+            await expect(
+                claimOffer('g1', NOW + OFFER_COOLDOWN_MS),
+            ).resolves.toBe(true)
             expect(redis.setNxPx).not.toHaveBeenCalled()
         })
     })

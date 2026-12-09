@@ -713,7 +713,7 @@
             "title": "🎶 Server playlist",
             "body": "The most requested and most liked (👍) songs here in the last 30 days, in the listed order. Start the call with it:",
             "button": "Play the playlist",
-            "footer": "Shows up at most once a day, when someone joins voice. Play it anytime: type playlist in /play. Admins turn it off with /recap off",
+            "footer": "Shows up at most once a month, when someone joins voice. Play it anytime: type playlist in /play. Admins turn it off with /recap off",
             "noVoice": "Join a voice channel first.",
             "noTracks": "I couldn't find the playlist songs right now. Try `/play` with whatever you feel like.",
             "failed": "❌ I couldn't start the playlist. Try again in a moment.",
