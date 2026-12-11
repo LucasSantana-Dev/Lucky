@@ -441,8 +441,19 @@ function thumbnailOf(track: Track): string | null {
     return typeof url === 'string' && /^https?:\/\//.test(url) ? url : null
 }
 
-/** Discord caps embed titles at 256 characters. */
+/** Discord caps embed titles at 256 UTF-16 units (discord.js checks .length). */
 const TITLE_LIMIT = 256
+
+/** Cuts a long title with "…", whole code points only, so an emoji is never split. */
+function fitTitle(raw: string): string {
+    if (raw.length <= TITLE_LIMIT) return raw
+    let out = ''
+    for (const char of raw) {
+        if (out.length + char.length > TITLE_LIMIT - 1) break
+        out += char
+    }
+    return `${out}…`
+}
 
 /**
  * "Artist · 3:30" under the title. The title itself is the embed title, so
@@ -455,6 +466,15 @@ function artistLine(track: Track, t: TFunction): string {
     return hasKnownDuration(track.duration)
         ? `${author} · ${track.duration}`
         : author
+}
+
+/** The bot's own avatar (the cat), so the card carries the brand. */
+function botAvatarOf(queue: GuildQueue): string | undefined {
+    try {
+        return queue.guild.client?.user?.displayAvatarURL() ?? undefined
+    } catch {
+        return undefined
+    }
 }
 
 /**
@@ -474,14 +494,10 @@ async function buildNowPlayingEmbed(
     const heading = isPaused
         ? `⏸️ ${t('music.panel.paused')}`
         : `${style.emoji} ${t('music.messages.nowPlaying')}`
-    const rawTitle = track.title || t('music.messages.unknownTrack')
-    const title =
-        rawTitle.length > TITLE_LIMIT
-            ? `${rawTitle.slice(0, TITLE_LIMIT - 1)}…`
-            : rawTitle
+    const title = fitTitle(track.title || t('music.messages.unknownTrack'))
     const embed = new EmbedBuilder()
         .setColor(style.color)
-        .setAuthor({ name: heading })
+        .setAuthor({ name: heading, iconURL: botAvatarOf(queue) })
         .setTitle(title)
         .setDescription(
             `${artistLine(track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}\n\n⏭️ ${nextUpLine(queue, t)}`,

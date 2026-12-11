@@ -339,6 +339,20 @@ describe('nowPlayingDisplay', () => {
             expect(data.url).toBeUndefined()
         })
 
+        it('never splits an emoji when it cuts a long title', async () => {
+            mockTrack.title = `${'x'.repeat(254)}🎵🎵🎵`
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            expect(sentPayload().embeds[0].data.title).toBe(
+                `${'x'.repeat(254)}…`,
+            )
+        })
+
         it('shows no why line on a song someone asked for', async () => {
             ;(mockTrack as { metadata: unknown }).metadata = {
                 recommendationWhy: { kind: 'taste' },

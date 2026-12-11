@@ -1,5 +1,7 @@
 export const COLOR = {
     LUCKY_PURPLE: 0x9c27b0,
+    /** Edo purple as the dark site draws it (--primary, hsl 262 40% 54%). */
+    EDO_PURPLE_DARK: 0x7d5bb9,
     SPOTIFY_GREEN: 0x1db954,
     YOUTUBE_RED: 0xff0000,
     SOUNDCLOUD_ORANGE: 0xff5500,
