@@ -415,6 +415,8 @@
             "nextUp": "A seguir: {{track}}",
             "nextUpMore": "A seguir: {{track}} (+{{count}} na fila)",
             "nothingNext": "Nada na fila. Use /play pra adicionar.",
+            "openPlayer": "Abrir player",
+            "endsAt": "termina {{time}}",
             "autoplayNext": "A seguir: o autoplay escolhe uma parecida"
         },
         "commands": {

@@ -24,6 +24,7 @@ jest.mock('discord.js', () => {
         setLabel = jest.fn().mockReturnThis()
         setStyle = jest.fn().mockReturnThis()
         setDisabled = jest.fn().mockReturnThis()
+        setURL = jest.fn().mockReturnThis()
     }
     const rowInner = { addComponents: jest.fn() }
     rowInner.addComponents.mockReturnValue(rowInner)
@@ -39,6 +40,7 @@ jest.mock('discord.js', () => {
             Secondary: 'SECONDARY',
             Danger: 'DANGER',
             Success: 'SUCCESS',
+            Link: 'LINK',
         },
     }
 })
@@ -267,19 +269,53 @@ describe('createNowPlayingButtons', () => {
             MUSIC_BUTTON_IDS.PREVIOUS,
             MUSIC_BUTTON_IDS.PAUSE_RESUME,
             MUSIC_BUTTON_IDS.SKIP,
-            MUSIC_BUTTON_IDS.STOP,
+            MUSIC_BUTTON_IDS.LIKE,
+            MUSIC_BUTTON_IDS.DISLIKE,
         ])
+        // Stop ends the session: last, away from Skip.
         expect(idsOf(queueRow)).toEqual([
             MUSIC_BUTTON_IDS.LOOP,
             MUSIC_BUTTON_IDS.SHUFFLE,
             MUSIC_BUTTON_IDS.QUEUE,
-            MUSIC_BUTTON_IDS.LIKE,
-            MUSIC_BUTTON_IDS.DISLIKE,
+            MUSIC_BUTTON_IDS.STOP,
         ])
         const labels = buttonsOf(playback).map(
             (button) => button.setLabel.mock.calls[0]?.[0],
         )
-        expect(labels).toEqual(['Voltar', 'Pausar', 'Pular', 'Parar'])
+        expect(labels).toEqual([
+            'Voltar',
+            'Pausar',
+            'Pular',
+            undefined,
+            undefined,
+        ])
+    })
+
+    it('links to the web player before Stop when the site is configured', () => {
+        const previous = process.env.WEBAPP_FRONTEND_URL
+        process.env.WEBAPP_FRONTEND_URL = 'https://lucky.example'
+        try {
+            const [, queueRow] = createNowPlayingButtons(
+                createMockQueue(false, 1, 3) as never,
+                { ...LABELS, openPlayer: 'Abrir player' },
+            )
+            const buttons = buttonsOf(queueRow) as unknown as Array<{
+                setURL: jest.Mock
+                setLabel: jest.Mock
+                setCustomId: jest.Mock
+            }>
+            expect(buttons).toHaveLength(5)
+            expect(buttons[3].setURL).toHaveBeenCalledWith(
+                'https://lucky.example/music',
+            )
+            expect(buttons[3].setLabel).toHaveBeenCalledWith('Abrir player')
+            expect(buttons[4].setCustomId).toHaveBeenCalledWith(
+                MUSIC_BUTTON_IDS.STOP,
+            )
+        } finally {
+            if (previous === undefined) delete process.env.WEBAPP_FRONTEND_URL
+            else process.env.WEBAPP_FRONTEND_URL = previous
+        }
     })
 
     it('turns Pause into Resume while paused', () => {
@@ -496,8 +532,8 @@ describe('refreshMusicComponents', () => {
         expect(rows).toHaveLength(2)
         const ids = [...idsOf(rows[0]), ...idsOf(rows[1])]
         expect(new Set(ids).size).toBe(ids.length)
-        expect(idsOf(rows[0])).toContain(MUSIC_BUTTON_IDS.STOP)
-        expect(idsOf(rows[1])).toContain(MUSIC_BUTTON_IDS.QUEUE)
+        expect(idsOf(rows[0])).toContain(MUSIC_BUTTON_IDS.SKIP)
+        expect(idsOf(rows[1])).toContain(MUSIC_BUTTON_IDS.STOP)
     })
 
     it('keeps the now-playing panel as it is when no labels are given', () => {

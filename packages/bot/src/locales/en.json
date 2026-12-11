@@ -416,6 +416,8 @@
             "nextUp": "Up next: {{track}}",
             "nextUpMore": "Up next: {{track}} (+{{count}} in queue)",
             "nothingNext": "Nothing queued. Use /play to add songs.",
+            "openPlayer": "Open player",
+            "endsAt": "ends {{time}}",
             "autoplayNext": "Up next: autoplay picks something similar"
         },
         "commands": {
