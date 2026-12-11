@@ -1,10 +1,8 @@
 const mockResolveFeedbackTranslator = jest.fn()
-const mockOpenFeedbackModalAndAwaitSubmit = jest.fn()
-const mockSubmitFeedback = jest.fn()
+const mockOpenFeedbackModal = jest.fn()
 jest.mock('../../../services/feedbackService', () => ({
-    openFeedbackModalAndAwaitSubmit: mockOpenFeedbackModalAndAwaitSubmit,
+    openFeedbackModal: mockOpenFeedbackModal,
     resolveFeedbackTranslator: mockResolveFeedbackTranslator,
-    submitFeedback: mockSubmitFeedback,
 }))
 
 import feedback from './feedback'
@@ -25,6 +23,7 @@ describe('/feedback command', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         mockResolveFeedbackTranslator.mockResolvedValue(t)
+        mockOpenFeedbackModal.mockResolvedValue(undefined)
     })
 
     it('rejects DM usage without opening the modal (no DMs, per in-bot-growth ADR)', async () => {
@@ -35,29 +34,14 @@ describe('/feedback command', () => {
         expect(interaction.reply).toHaveBeenCalledWith(
             expect.objectContaining({ ephemeral: true }),
         )
-        expect(mockOpenFeedbackModalAndAwaitSubmit).not.toHaveBeenCalled()
+        expect(mockOpenFeedbackModal).not.toHaveBeenCalled()
     })
 
-    it('modal submit happy path: opens the modal and hands the submission to submitFeedback with no context', async () => {
+    it('opens the modal with no context; the submit is routed on its own', async () => {
         const interaction = makeInteraction()
-        const modalSubmit = { fields: {} }
-        mockOpenFeedbackModalAndAwaitSubmit.mockResolvedValue(modalSubmit)
 
         await feedback.execute({ interaction, client: {} as any })
 
-        expect(mockOpenFeedbackModalAndAwaitSubmit).toHaveBeenCalledWith(
-            interaction,
-            t,
-        )
-        expect(mockSubmitFeedback).toHaveBeenCalledWith(modalSubmit, {}, t)
-    })
-
-    it('does nothing further when the modal times out or is dismissed', async () => {
-        const interaction = makeInteraction()
-        mockOpenFeedbackModalAndAwaitSubmit.mockResolvedValue(null)
-
-        await feedback.execute({ interaction, client: {} as any })
-
-        expect(mockSubmitFeedback).not.toHaveBeenCalled()
+        expect(mockOpenFeedbackModal).toHaveBeenCalledWith(interaction, t)
     })
 })

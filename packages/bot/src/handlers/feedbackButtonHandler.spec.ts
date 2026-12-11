@@ -1,19 +1,28 @@
 const mockResolveFeedbackTranslator = jest.fn()
-const mockOpenFeedbackModalAndAwaitSubmit = jest.fn()
+const mockOpenFeedbackModal = jest.fn()
 const mockSubmitFeedback = jest.fn()
 const mockParseFeedbackReportCustomId = jest.fn()
-// The encode/decode round trip itself is covered by feedbackService.spec.ts;
-// here parseFeedbackReportCustomId is a plain mock so this file stays isolated
-// from feedbackService's real dependency chain (@lucky/shared/utils, which
-// this package's jest config only tolerates when explicitly mocked).
+const mockParseFeedbackModalCustomId = jest.fn()
+// The encode/decode round trips are covered by feedbackService.spec.ts; here
+// the parsers are plain mocks so this file stays isolated from
+// feedbackService's real dependency chain.
 jest.mock('../services/feedbackService', () => ({
-    openFeedbackModalAndAwaitSubmit: mockOpenFeedbackModalAndAwaitSubmit,
+    openFeedbackModal: mockOpenFeedbackModal,
     parseFeedbackReportCustomId: mockParseFeedbackReportCustomId,
+    parseFeedbackModalCustomId: mockParseFeedbackModalCustomId,
     resolveFeedbackTranslator: mockResolveFeedbackTranslator,
     submitFeedback: mockSubmitFeedback,
 }))
 
-import { handleFeedbackReportButton } from './feedbackButtonHandler'
+const mockWarnLog = jest.fn()
+jest.mock('@lucky/shared/utils', () => ({
+    warnLog: mockWarnLog,
+}))
+
+import {
+    handleFeedbackModalSubmit,
+    handleFeedbackReportButton,
+} from './feedbackButtonHandler'
 
 const t = (key: string) => key
 
@@ -30,13 +39,22 @@ function makeButtonInteraction(
     } as any
 }
 
+function makeModalSubmit(customId: string) {
+    return {
+        customId,
+        guildId: 'guild-1',
+        user: { id: 'user-1' },
+        deferReply: jest.fn().mockResolvedValue(undefined),
+    } as any
+}
+
 describe('handleFeedbackReportButton', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         mockResolveFeedbackTranslator.mockResolvedValue(t)
     })
 
-    it('carries the failed command name and Sentry event id into the feedback context', async () => {
+    it('opens the modal with the failed command name and Sentry event id as context', async () => {
         mockParseFeedbackReportCustomId.mockReturnValue({
             commandName: 'play',
             sentryEventId: 'sentry-evt-1',
@@ -44,38 +62,14 @@ describe('handleFeedbackReportButton', () => {
         const interaction = makeButtonInteraction(
             'feedback_report:play:sentry-evt-1',
         )
-        const modalSubmit = { fields: {} }
-        mockOpenFeedbackModalAndAwaitSubmit.mockResolvedValue(modalSubmit)
 
         await handleFeedbackReportButton(interaction)
 
-        expect(mockOpenFeedbackModalAndAwaitSubmit).toHaveBeenCalledWith(
-            interaction,
-            t,
-        )
-        expect(mockSubmitFeedback).toHaveBeenCalledWith(
-            modalSubmit,
-            { commandName: 'play', sentryEventId: 'sentry-evt-1' },
-            t,
-        )
-    })
-
-    it('carries the command name with an undefined Sentry id when Sentry was disabled', async () => {
-        mockParseFeedbackReportCustomId.mockReturnValue({
-            commandName: 'queue',
-            sentryEventId: undefined,
+        expect(mockOpenFeedbackModal).toHaveBeenCalledWith(interaction, t, {
+            commandName: 'play',
+            sentryEventId: 'sentry-evt-1',
         })
-        const interaction = makeButtonInteraction('feedback_report:queue:')
-        const modalSubmit = { fields: {} }
-        mockOpenFeedbackModalAndAwaitSubmit.mockResolvedValue(modalSubmit)
-
-        await handleFeedbackReportButton(interaction)
-
-        expect(mockSubmitFeedback).toHaveBeenCalledWith(
-            modalSubmit,
-            { commandName: 'queue', sentryEventId: undefined },
-            t,
-        )
+        expect(mockSubmitFeedback).not.toHaveBeenCalled()
     })
 
     it('does nothing when the button fires outside a guild (no DMs)', async () => {
@@ -86,22 +80,55 @@ describe('handleFeedbackReportButton', () => {
 
         await handleFeedbackReportButton(interaction)
 
-        expect(mockOpenFeedbackModalAndAwaitSubmit).not.toHaveBeenCalled()
-        expect(mockSubmitFeedback).not.toHaveBeenCalled()
+        expect(mockOpenFeedbackModal).not.toHaveBeenCalled()
+    })
+})
+
+describe('handleFeedbackModalSubmit', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockResolveFeedbackTranslator.mockResolvedValue(t)
     })
 
-    it('does not submit when the modal times out or is dismissed', async () => {
-        mockParseFeedbackReportCustomId.mockReturnValue({
-            commandName: 'play',
-            sentryEventId: 'sentry-evt-1',
+    it('defers, then submits with the context read from the modal id', async () => {
+        mockParseFeedbackModalCustomId.mockReturnValue({
+            commandName: 'admin_prompt',
         })
-        const interaction = makeButtonInteraction(
-            'feedback_report:play:sentry-evt-1',
+        const submit = makeModalSubmit('feedback_modal:admin_prompt:')
+
+        await handleFeedbackModalSubmit(submit)
+
+        expect(submit.deferReply).toHaveBeenCalledWith(
+            expect.objectContaining({ flags: expect.anything() }),
         )
-        mockOpenFeedbackModalAndAwaitSubmit.mockResolvedValue(null)
+        expect(mockSubmitFeedback).toHaveBeenCalledWith(
+            submit,
+            { commandName: 'admin_prompt' },
+            t,
+        )
+        expect(submit.deferReply.mock.invocationCallOrder[0]).toBeLessThan(
+            mockSubmitFeedback.mock.invocationCallOrder[0],
+        )
+    })
 
-        await handleFeedbackReportButton(interaction)
+    it('still stores the report when the defer fails', async () => {
+        mockParseFeedbackModalCustomId.mockReturnValue({})
+        const submit = makeModalSubmit('feedback_modal::')
+        submit.deferReply.mockRejectedValue(new Error('Unknown interaction'))
 
+        await handleFeedbackModalSubmit(submit)
+
+        expect(mockWarnLog).toHaveBeenCalled()
+        expect(mockSubmitFeedback).toHaveBeenCalledWith(submit, {}, t)
+    })
+
+    it('ignores a modal that is not the feedback form', async () => {
+        mockParseFeedbackModalCustomId.mockReturnValue(null)
+        const submit = makeModalSubmit('idea_form_modal')
+
+        await handleFeedbackModalSubmit(submit)
+
+        expect(submit.deferReply).not.toHaveBeenCalled()
         expect(mockSubmitFeedback).not.toHaveBeenCalled()
     })
 })

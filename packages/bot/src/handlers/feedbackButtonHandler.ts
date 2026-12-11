@@ -1,6 +1,12 @@
-import type { ButtonInteraction } from 'discord.js'
 import {
-    openFeedbackModalAndAwaitSubmit,
+    MessageFlags,
+    type ButtonInteraction,
+    type ModalSubmitInteraction,
+} from 'discord.js'
+import { warnLog } from '@lucky/shared/utils'
+import {
+    openFeedbackModal,
+    parseFeedbackModalCustomId,
     parseFeedbackReportCustomId,
     resolveFeedbackTranslator,
     submitFeedback,
@@ -8,9 +14,10 @@ import {
 
 /**
  * "Report this" button on a command-error reply (see commandsHandler.ts's
- * replyExecutionError). Opens the same feedback modal as `/feedback`, carrying
- * the failed command's name and its Sentry event id (when available) as
- * context (#2477).
+ * replyExecutionError) and on the admin prompt. Opens the same feedback modal
+ * as `/feedback`, carrying the failed command's name and its Sentry event id
+ * (when available) as context (#2477). The submit is handled by
+ * handleFeedbackModalSubmit below.
  */
 export async function handleFeedbackReportButton(
     interaction: ButtonInteraction,
@@ -22,15 +29,33 @@ export async function handleFeedbackReportButton(
     const parsed = parseFeedbackReportCustomId(interaction.customId)
 
     const t = await resolveFeedbackTranslator(interaction)
-    const modalSubmit = await openFeedbackModalAndAwaitSubmit(interaction, t)
-    if (!modalSubmit) return
+    await openFeedbackModal(interaction, t, {
+        commandName: parsed?.commandName,
+        sentryEventId: parsed?.sentryEventId,
+    })
+}
 
-    await submitFeedback(
-        modalSubmit,
-        {
-            commandName: parsed?.commandName,
-            sentryEventId: parsed?.sentryEventId,
-        },
-        t,
-    )
+/**
+ * Submit of the feedback modal, from `/feedback` or a "Report this" button.
+ * Routed on the modal's custom id, so it is handled no matter how long the
+ * person took to write or which bot process receives it. The reply is
+ * deferred first: storing and posting the report can take longer than the 3
+ * seconds Discord gives, and a late answer shows the person an error even
+ * though the report was saved, which makes them send it again.
+ */
+export async function handleFeedbackModalSubmit(
+    interaction: ModalSubmitInteraction,
+): Promise<void> {
+    const context = parseFeedbackModalCustomId(interaction.customId)
+    if (!context) return
+
+    try {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+    } catch (error) {
+        // Too late to answer: still store the report, the reply just fails.
+        warnLog({ message: 'feedback: could not defer the reply', error })
+    }
+
+    const t = await resolveFeedbackTranslator(interaction)
+    await submitFeedback(interaction, context, t)
 }

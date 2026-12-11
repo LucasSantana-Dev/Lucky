@@ -2,12 +2,14 @@ const mockGetPrismaClient = jest.fn()
 const mockCreateEmbed = jest.fn().mockReturnValue({ mocked: 'embed' })
 const mockWarnLog = jest.fn()
 const mockErrorLog = jest.fn()
+const mockInfoLog = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     getPrismaClient: mockGetPrismaClient,
     createEmbed: mockCreateEmbed,
     warnLog: mockWarnLog,
     errorLog: mockErrorLog,
+    infoLog: mockInfoLog,
     EMBED_COLORS: { INFO: '#2196F3' },
 }))
 
@@ -51,6 +53,9 @@ import {
     parseFeedbackReportCustomId,
     resolveFeedbackTranslator,
     FEEDBACK_REPORT_BUTTON_PREFIX,
+    buildFeedbackModalCustomId,
+    parseFeedbackModalCustomId,
+    openFeedbackModal,
 } from './feedbackService'
 
 const t = ((key: string, options?: { url?: string }) => {
@@ -128,6 +133,68 @@ describe('feedbackService', () => {
         })
     })
 
+    describe('buildFeedbackModalCustomId / parseFeedbackModalCustomId', () => {
+        it('carries the command name and Sentry event id inside the modal id', () => {
+            const id = buildFeedbackModalCustomId({
+                commandName: 'admin_prompt',
+                sentryEventId: 'a'.repeat(32),
+            })
+
+            expect(id.length).toBeLessThanOrEqual(100)
+            expect(parseFeedbackModalCustomId(id)).toEqual({
+                commandName: 'admin_prompt',
+                sentryEventId: 'a'.repeat(32),
+            })
+        })
+
+        it('round-trips an empty context (/feedback)', () => {
+            expect(
+                parseFeedbackModalCustomId(buildFeedbackModalCustomId()),
+            ).toEqual({})
+        })
+
+        it('drops the Sentry id rather than exceed the 100 character limit', () => {
+            const id = buildFeedbackModalCustomId({
+                commandName: 'c'.repeat(40),
+                sentryEventId: 's'.repeat(60),
+            })
+
+            expect(id.length).toBeLessThanOrEqual(100)
+            expect(parseFeedbackModalCustomId(id)).toEqual({
+                commandName: 'c'.repeat(40),
+            })
+        })
+
+        it('accepts a modal opened before the deploy (old id form, no context)', () => {
+            expect(parseFeedbackModalCustomId('feedback_modal_123456')).toEqual(
+                {},
+            )
+        })
+
+        it('returns null for another modal', () => {
+            expect(parseFeedbackModalCustomId('idea_form_modal')).toBeNull()
+            expect(parseFeedbackModalCustomId('feedback_modalx')).toBeNull()
+        })
+    })
+
+    describe('openFeedbackModal', () => {
+        it('shows the modal with the context in its id and does not wait for the submit', async () => {
+            const source = {
+                guildId: 'guild-1',
+                showModal: jest.fn().mockResolvedValue(undefined),
+            } as any
+
+            await openFeedbackModal(source, t, { commandName: 'play' })
+
+            const modal = source.showModal.mock.calls[0][0]
+            expect(modal.data.custom_id).toBe('feedback_modal:play:')
+            expect(source.awaitModalSubmit).toBeUndefined()
+            expect(mockInfoLog).toHaveBeenCalledWith(
+                expect.objectContaining({ message: 'feedback: modal opened' }),
+            )
+        })
+    })
+
     describe('resolveFeedbackTranslator', () => {
         beforeEach(() => {
             jest.useFakeTimers()
@@ -167,6 +234,26 @@ describe('feedbackService', () => {
     })
 
     describe('submitFeedback', () => {
+        it('logs each delivered report so a lost one can be told from an abandoned form', async () => {
+            process.env.FEEDBACK_CHANNEL_ID = 'feedback-channel'
+
+            await submitFeedback(
+                createMockModalSubmit(),
+                { commandName: 'admin_prompt' },
+                t,
+            )
+
+            expect(mockInfoLog).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: 'feedback: submitted',
+                    data: expect.objectContaining({
+                        source: 'admin_prompt',
+                        category: 'bug',
+                    }),
+                }),
+            )
+        })
+
         it('happy path: persists, posts to the feedback channel, and thanks the user', async () => {
             process.env.FEEDBACK_CHANNEL_ID = 'channel-123'
             const modalSubmit = createMockModalSubmit()
