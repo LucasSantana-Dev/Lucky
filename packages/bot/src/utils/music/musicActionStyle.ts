@@ -20,7 +20,7 @@ export const MUSIC_ACTION_STYLE: Record<
     MusicAction,
     { color: number; emoji: string }
 > = {
-    nowPlaying: { color: COLOR.LUCKY_PURPLE, emoji: '▶️' },
+    nowPlaying: { color: COLOR.EDO_PURPLE_DARK, emoji: '▶️' },
     queued: { color: COLOR.DISCORD_BLURPLE, emoji: '➕' },
     playlistQueued: { color: COLOR.DISCORD_BLURPLE, emoji: '📃' },
     skipped: { color: COLOR.WARNING_GOLD, emoji: '⏭️' },

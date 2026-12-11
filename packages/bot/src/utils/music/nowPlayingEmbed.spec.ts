@@ -191,7 +191,7 @@ describe('buildPlayResponseEmbed', () => {
             },
             en,
         )
-        expect(playing.data.color).toBe(0x9c27b0)
+        expect(playing.data.color).toBe(0x7d5bb9)
         expect(queued.data.color).toBe(0x5865f2)
     })
 })

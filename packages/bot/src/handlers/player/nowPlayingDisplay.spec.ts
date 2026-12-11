@@ -3,7 +3,6 @@ const mockDebugLog = jest.fn()
 const mockTranslatorForInteraction = jest.fn()
 const mockCreateNowPlayingButtons = jest.fn()
 const mockGetAutoplayCount = jest.fn()
-const mockGetAcceptanceRates = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: mockDebugLog,
@@ -32,14 +31,6 @@ jest.mock('../../utils/music/buttonComponents', () => ({
     createNowPlayingButtons: (...args: unknown[]) =>
         mockCreateNowPlayingButtons(...args),
 }))
-
-jest.mock(
-    '../../services/musicRecommendation/autoplay/autoplayAcceptanceCache',
-    () => ({
-        getPerSourceAcceptanceRateCached: (...args: unknown[]) =>
-            mockGetAcceptanceRates(...args),
-    }),
-)
 
 jest.mock('../../lastfm', () => ({
     isLastFmConfigured: jest.fn(),
@@ -91,7 +82,6 @@ describe('nowPlayingDisplay', () => {
         mockTranslatorForInteraction.mockResolvedValue(translatorFor('en'))
         mockCreateNowPlayingButtons.mockReturnValue(['panel-row'])
         mockGetAutoplayCount.mockResolvedValue(3)
-        mockGetAcceptanceRates.mockResolvedValue([])
 
         mockGuild = {
             id: 'guild-123',
@@ -142,11 +132,14 @@ describe('nowPlayingDisplay', () => {
 
             const embed = sentPayload().embeds[0].data
             expect(embed.author?.name).toBe('▶️ Now playing')
+            expect(embed.title).toBe('Test Track')
+            expect(embed.url).toBe('https://example.com/track')
             expect(embed.description).toBe(
-                '[**Test Track**](https://example.com/track) · Test Artist (3:30)\n\n⏭️ Nothing queued. Use /play to add songs.',
+                'Test Artist · 3:30\n\n⏭️ Nothing queued. Use /play to add songs.',
             )
             expect(embed.color).toBe(MUSIC_ACTION_STYLE.nowPlaying.color)
-            expect(embed.thumbnail?.url).toBe('https://example.com/thumb.png')
+            expect(embed.image?.url).toBe('https://example.com/thumb.png')
+            expect(embed.thumbnail).toBeUndefined()
             expect(embed.fields).toBeUndefined()
         })
 
@@ -244,7 +237,7 @@ describe('nowPlayingDisplay', () => {
             )
         })
 
-        it('adds the album and track number to the footer of an album track', async () => {
+        it('keeps the footer to the requester on an album track', async () => {
             mockTrack.requestedBy = {
                 username: 'alice',
             } as Track['requestedBy']
@@ -261,7 +254,7 @@ describe('nowPlayingDisplay', () => {
             )
 
             expect(sentPayload().embeds[0].data.footer?.text).toBe(
-                'Requested by alice · 💿 Abbey Road · track 2/2',
+                'Requested by alice',
             )
         })
 
@@ -314,13 +307,10 @@ describe('nowPlayingDisplay', () => {
             )
         })
 
-        it('adds the acceptance rate to the footer when known', async () => {
+        it('keeps the autoplay footer to the label and the count', async () => {
             ;(mockTrack as { metadata: unknown }).metadata = {
                 recommendationSource: 'lastfm',
             }
-            mockGetAcceptanceRates.mockResolvedValue([
-                { source: 'lastfm', acceptanceRate: 0.62 },
-            ])
 
             await sendNowPlayingEmbed(
                 mockQueue as GuildQueue,
@@ -328,8 +318,38 @@ describe('nowPlayingDisplay', () => {
                 true,
             )
 
-            expect(sentPayload().embeds[0].data.footer?.text).toContain(
-                '62% accepted',
+            expect(sentPayload().embeds[0].data.footer?.text).toBe(
+                '✨ Autoplay from your session listening history · 3/50 songs',
+            )
+        })
+
+        it('cuts a title past the Discord limit and drops a non-web link', async () => {
+            mockTrack.title = 'x'.repeat(300)
+            mockTrack.url = 'file:///tmp/a.mp3'
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            const data = sentPayload().embeds[0].data
+            expect(data.title).toHaveLength(256)
+            expect(data.title?.endsWith('…')).toBe(true)
+            expect(data.url).toBeUndefined()
+        })
+
+        it('never splits an emoji when it cuts a long title', async () => {
+            mockTrack.title = `${'x'.repeat(254)}🎵🎵🎵`
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            expect(sentPayload().embeds[0].data.title).toBe(
+                `${'x'.repeat(254)}…`,
             )
         })
 
@@ -358,9 +378,10 @@ describe('nowPlayingDisplay', () => {
                 false,
             )
 
-            expect(sentPayload().embeds[0].data.description).toContain(
-                '[**Unknown track**](https://example.com/track) · Unknown artist',
-            )
+            const data = sentPayload().embeds[0].data
+            expect(data.title).toBe('Unknown track')
+            expect(data.description).toMatch(/^Unknown artist\n/)
+            expect(data.description).not.toContain('0:00')
         })
     })
 
