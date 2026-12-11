@@ -12,19 +12,17 @@ import {
 import {
     capitalizeFirst,
     escapeTitleBrackets,
-    formatTrackLine,
+    escapeTrackText,
+    hasKnownDuration,
 } from '../../utils/music/nowPlayingEmbed'
 import { MUSIC_ACTION_STYLE } from '../../utils/music/musicActionStyle'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import type { QueueMetadata } from '../../types/QueueMetadata'
-import { getPerSourceAcceptanceRateCached } from '../../services/musicRecommendation/autoplay/autoplayAcceptanceCache'
 import {
     describeWhyPlayed,
     readWhyPlayed,
 } from '../../services/musicRecommendation/autoplay/whyPlayed'
 import { getSkipReasonEmojis } from '../../utils/music/skipReasonMap'
-import { trackAlbumPosition } from '../../utils/music/trackFields'
-import { getStreamBridgeFallbackLabel } from './streamFallbackState'
 import { clearLastFmTrackTiming } from './lastfmScrobbler'
 
 /**
@@ -174,28 +172,6 @@ export function cleanupGuildState(guildId: string): void {
         if (key.startsWith(`${guildId}:`)) unwritableChannels.delete(key)
     }
     trackNowPlayingState.cleanupGuild(guildId)
-}
-
-/**
- * Per-source acceptance rate of autoplay picks, as "62% accepted". Null when
- * the source or the rate is unknown, or reading fails.
- */
-async function acceptanceRateLabel(
-    recommendationSource: string | undefined,
-    guildId: string,
-    t: TFunction,
-): Promise<string | null> {
-    if (!recommendationSource) return null
-    try {
-        const rows = await getPerSourceAcceptanceRateCached(guildId)
-        const sourceRow = rows.find((r) => r.source === recommendationSource)
-        if (!sourceRow || sourceRow.acceptanceRate === null) return null
-        const ratePercent = Math.round(sourceRow.acceptanceRate * 100)
-        return t('music.messages.accepted', { rate: ratePercent })
-    } catch {
-        // On any error (cache issue, service issue), omit the rate gracefully
-        return null
-    }
 }
 
 /**
@@ -404,51 +380,36 @@ async function retireOldPanel(
     }
 }
 
+/**
+ * One line under the card, no more: who asked for the track, or that it is an
+ * autoplay pick and how many are left. Acceptance rate, album position and
+ * the stream fallback used to sit here too; the panel read as a status dump
+ * (feedback 11/12: "it looks old"), so they left.
+ */
 async function buildNowPlayingFooter(
     queue: GuildQueue,
     track: Track,
     isAutoplay: boolean,
     t: TFunction,
 ): Promise<string> {
-    const parts: string[] = []
     if (isAutoplay) {
-        parts.push(t('music.messages.autoplay'))
-        const metadata = (track.metadata ?? {}) as {
-            recommendationSource?: string
-        }
-        const rate = await acceptanceRateLabel(
-            metadata.recommendationSource,
-            queue.guild.id,
-            t,
-        )
-        if (rate) parts.push(rate)
         const autoplayCount = await getAutoplayCount(queue.guild.id)
-        parts.push(
+        return [
+            t('music.messages.autoplay'),
             t('music.messages.autoplayCount', {
                 count: autoplayCount ?? 0,
                 max: constants.MAX_AUTOPLAY_TRACKS ?? 50,
             }),
+        ].join(' · ')
+    }
+    if (track.requestedBy) {
+        return capitalizeFirst(
+            t('music.messages.requestedBy', {
+                user: track.requestedBy.username,
+            }),
         )
-    } else if (track.requestedBy) {
-        parts.push(
-            capitalizeFirst(
-                t('music.messages.requestedBy', {
-                    user: track.requestedBy.username,
-                }),
-            ),
-        )
     }
-    const albumPosition = trackAlbumPosition(track)
-    if (albumPosition) {
-        parts.push(t('music.messages.albumTrack', albumPosition))
-    }
-    // Subtle footnote when the streamBridge resolved via a fallback stage
-    // instead of the primary yt-dlp source (#1769).
-    const fallbackLabel = getStreamBridgeFallbackLabel(track)
-    if (fallbackLabel) {
-        parts.push(t('music.messages.viaFallback', { label: fallbackLabel }))
-    }
-    return parts.join(' · ')
+    return ''
 }
 
 /** Longest next-up title kept on the panel. */
@@ -480,10 +441,27 @@ function thumbnailOf(track: Track): string | null {
     return typeof url === 'string' && /^https?:\/\//.test(url) ? url : null
 }
 
+/** Discord caps embed titles at 256 characters. */
+const TITLE_LIMIT = 256
+
 /**
- * The panel: what is playing (with its cover), whether it is paused, and
- * what comes next, so the card answers "what is this and what's after it"
- * without a /queue. Colored like every other now-playing reply (#2998).
+ * "Artist · 3:30" under the title. The title itself is the embed title, so
+ * it reads big and links to the source.
+ */
+function artistLine(track: Track, t: TFunction): string {
+    const author = escapeTrackText(
+        track.author || t('music.messages.unknownArtist'),
+    )
+    return hasKnownDuration(track.duration)
+        ? `${author} · ${track.duration}`
+        : author
+}
+
+/**
+ * The panel: what is playing as a big title over a full-width cover, whether
+ * it is paused, and what comes next, so the card answers "what is this and
+ * what's after it" without a /queue. Colored like every other now-playing
+ * reply (#2998).
  */
 async function buildNowPlayingEmbed(
     queue: GuildQueue,
@@ -496,14 +474,23 @@ async function buildNowPlayingEmbed(
     const heading = isPaused
         ? `⏸️ ${t('music.panel.paused')}`
         : `${style.emoji} ${t('music.messages.nowPlaying')}`
+    const rawTitle = track.title || t('music.messages.unknownTrack')
+    const title =
+        rawTitle.length > TITLE_LIMIT
+            ? `${rawTitle.slice(0, TITLE_LIMIT - 1)}…`
+            : rawTitle
     const embed = new EmbedBuilder()
         .setColor(style.color)
         .setAuthor({ name: heading })
+        .setTitle(title)
         .setDescription(
-            `${formatTrackLine(track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}\n\n⏭️ ${nextUpLine(queue, t)}`,
+            `${artistLine(track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}\n\n⏭️ ${nextUpLine(queue, t)}`,
         )
-    const thumbnail = thumbnailOf(track)
-    if (thumbnail) embed.setThumbnail(thumbnail)
+    if (typeof track.url === 'string' && /^https?:\/\//.test(track.url)) {
+        embed.setURL(track.url)
+    }
+    const cover = thumbnailOf(track)
+    if (cover) embed.setImage(cover)
     const footer = await buildNowPlayingFooter(queue, track, isAutoplay, t)
     if (footer) embed.setFooter({ text: footer })
     return embed
