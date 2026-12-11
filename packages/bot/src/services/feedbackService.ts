@@ -220,16 +220,15 @@ export function buildFeedbackModalCustomId(
           )
 }
 
-/** Reads the context back from a feedback modal's custom id. Also accepts
- * the older `feedback_modal_<interactionId>` form (no context), so a modal
- * opened before a deploy still lands after it. Returns `null` for any other
- * custom id. */
+/** Reads the context back from a feedback modal's custom id. Returns `null`
+ * for any other custom id, including the older `feedback_modal_<id>` form:
+ * that one is still owned by the old process's collector during a deploy,
+ * and handling it here too could store the report twice. */
 export function parseFeedbackModalCustomId(
     customId: string,
 ): FeedbackSubmissionContext | null {
     if (!customId.startsWith(FEEDBACK_MODAL_PREFIX)) return null
     const rest = customId.slice(FEEDBACK_MODAL_PREFIX.length)
-    if (rest.startsWith('_')) return {}
     if (!rest.startsWith(':')) return null
     const [commandName, sentryEventId] = rest.slice(1).split(':')
     return {

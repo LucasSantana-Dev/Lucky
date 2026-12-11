@@ -165,10 +165,10 @@ describe('feedbackService', () => {
             })
         })
 
-        it('accepts a modal opened before the deploy (old id form, no context)', () => {
-            expect(parseFeedbackModalCustomId('feedback_modal_123456')).toEqual(
-                {},
-            )
+        it('leaves the old id form to the old process collector (no double report)', () => {
+            expect(
+                parseFeedbackModalCustomId('feedback_modal_123456'),
+            ).toBeNull()
         })
 
         it('returns null for another modal', () => {

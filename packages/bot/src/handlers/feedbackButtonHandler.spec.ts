@@ -122,6 +122,18 @@ describe('handleFeedbackModalSubmit', () => {
         expect(mockSubmitFeedback).toHaveBeenCalledWith(submit, {}, t)
     })
 
+    it('stops when another process already acknowledged the submit', async () => {
+        mockParseFeedbackModalCustomId.mockReturnValue({})
+        const submit = makeModalSubmit('feedback_modal::')
+        submit.deferReply.mockRejectedValue(
+            Object.assign(new Error('already acknowledged'), { code: 40060 }),
+        )
+
+        await handleFeedbackModalSubmit(submit)
+
+        expect(mockSubmitFeedback).not.toHaveBeenCalled()
+    })
+
     it('ignores a modal that is not the feedback form', async () => {
         mockParseFeedbackModalCustomId.mockReturnValue(null)
         const submit = makeModalSubmit('idea_form_modal')
