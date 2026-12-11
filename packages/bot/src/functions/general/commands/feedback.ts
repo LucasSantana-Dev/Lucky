@@ -4,9 +4,8 @@ import {
 } from 'discord.js'
 import Command from '../../../models/Command'
 import {
-    openFeedbackModalAndAwaitSubmit,
+    openFeedbackModal,
     resolveFeedbackTranslator,
-    submitFeedback,
 } from '../../../services/feedbackService'
 
 // #2477: one of two entry points into the feedback pipeline (the other is the
@@ -31,9 +30,7 @@ export default new Command({
         }
 
         const t = await resolveFeedbackTranslator(chat)
-        const modalSubmit = await openFeedbackModalAndAwaitSubmit(chat, t)
-        if (!modalSubmit) return
-
-        await submitFeedback(modalSubmit, {}, t)
+        // The submit is handled by handleFeedbackModalSubmit.
+        await openFeedbackModal(chat, t)
     },
 })

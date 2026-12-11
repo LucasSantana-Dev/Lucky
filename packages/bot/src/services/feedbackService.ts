@@ -14,6 +14,7 @@ import {
     createEmbed,
     warnLog,
     errorLog,
+    infoLog,
     EMBED_COLORS,
 } from '@lucky/shared/utils'
 import type { Prisma } from '@lucky/shared/utils'
@@ -197,28 +198,66 @@ export function buildFeedbackModal(
         )
 }
 
-/** Shows the feedback modal on `source` (a slash command or a button
- * interaction — both support showModal/awaitModalSubmit) and waits for the
- * user to submit it. Returns `null` on timeout/dismissal, matching the
- * existing `vaga.ts` collectDescricao pattern. */
-export async function openFeedbackModalAndAwaitSubmit(
+/** Prefix of the feedback modal's custom id. The modal's submit is routed by
+ * eventHandler.ts on this prefix, so a submit is handled however long the
+ * person took to write it, and by whichever bot process receives it. */
+export const FEEDBACK_MODAL_PREFIX = 'feedback_modal'
+
+// Discord caps a custom id at 100 characters.
+const CUSTOM_ID_MAX_LENGTH = 100
+
+/** Builds `feedback_modal:<commandName>:<sentryEventId>`, carrying the
+ * report's context inside the modal itself instead of in a collector. */
+export function buildFeedbackModalCustomId(
+    context: FeedbackSubmissionContext = {},
+): string {
+    const id = `${FEEDBACK_MODAL_PREFIX}:${context.commandName ?? ''}:${context.sentryEventId ?? ''}`
+    return id.length <= CUSTOM_ID_MAX_LENGTH
+        ? id
+        : `${FEEDBACK_MODAL_PREFIX}:${context.commandName ?? ''}:`.slice(
+              0,
+              CUSTOM_ID_MAX_LENGTH,
+          )
+}
+
+/** Reads the context back from a feedback modal's custom id. Returns `null`
+ * for any other custom id, including the older `feedback_modal_<id>` form:
+ * that one is still owned by the old process's collector during a deploy,
+ * and handling it here too could store the report twice. */
+export function parseFeedbackModalCustomId(
+    customId: string,
+): FeedbackSubmissionContext | null {
+    if (!customId.startsWith(FEEDBACK_MODAL_PREFIX)) return null
+    const rest = customId.slice(FEEDBACK_MODAL_PREFIX.length)
+    if (!rest.startsWith(':')) return null
+    const [commandName, sentryEventId] = rest.slice(1).split(':')
+    return {
+        ...(commandName ? { commandName } : {}),
+        ...(sentryEventId ? { sentryEventId } : {}),
+    }
+}
+
+/** Shows the feedback modal on `source` (a slash command or a button). The
+ * submit is not awaited here: it arrives as its own interaction and is
+ * handled by handleFeedbackModalSubmit (feedbackButtonHandler.ts). Waiting
+ * on a collector lost every submit sent after its 5 minute window, or after
+ * a restart or a guild handover between bot processes, with nothing logged
+ * (11/12: 1 of 4 reports from one person reached the channel). */
+export async function openFeedbackModal(
     source: ModalSourceInteraction,
     t: TFunction,
-): Promise<ModalSubmitInteraction | null> {
-    // Scoped to this invocation's own interaction id, same reasoning as
-    // vaga.ts: without it, two concurrent /feedback (or report-button) uses by
-    // the same user could resolve the wrong awaitModalSubmit.
-    const customId = `feedback_modal_${source.id}`
-    await source.showModal(buildFeedbackModal(customId, t))
-    try {
-        return await source.awaitModalSubmit({
-            filter: (i) =>
-                i.user.id === source.user.id && i.customId === customId,
-            time: 5 * 60 * 1000,
-        })
-    } catch {
-        return null
-    }
+    context: FeedbackSubmissionContext = {},
+): Promise<void> {
+    await source.showModal(
+        buildFeedbackModal(buildFeedbackModalCustomId(context), t),
+    )
+    infoLog({
+        message: 'feedback: modal opened',
+        data: {
+            guildId: source.guildId,
+            source: context.commandName ?? 'feedback_command',
+        },
+    })
 }
 
 type FeedbackChannelPayload = {
@@ -551,6 +590,16 @@ export async function submitFeedback(
         fields,
         feedbackContext,
     )
+
+    infoLog({
+        message: 'feedback: submitted',
+        data: {
+            guildId,
+            category: fields.category,
+            source: context.commandName ?? 'feedback_command',
+            postedToChannel: posted,
+        },
+    })
 
     const thankYou = t('feedback.thankYou', { url: SUPPORT_SERVER_INVITE_URL })
     await replyEphemeral(

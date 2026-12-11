@@ -23,6 +23,7 @@ const handleReactionEventsMock = jest.fn()
 const handleMusicButtonInteractionMock = jest.fn()
 const handleButtonInteractionMock = jest.fn()
 const handleFeedbackReportButtonMock = jest.fn()
+const handleFeedbackModalSubmitMock = jest.fn()
 const handleReminderStopButtonMock = jest.fn()
 const createOnboardingStationRowMock = jest.fn(async () => ({}))
 const handleOnboardingStationButtonMock = jest.fn()
@@ -121,6 +122,8 @@ jest.mock('../utils/monitoring/recordCommandEvent', () => ({
 jest.mock('./feedbackButtonHandler', () => ({
     handleFeedbackReportButton: (...args: unknown[]) =>
         handleFeedbackReportButtonMock(...args),
+    handleFeedbackModalSubmit: (...args: unknown[]) =>
+        handleFeedbackModalSubmitMock(...args),
 }))
 
 jest.mock('../functions/general/reminderStopButton', () => ({
@@ -356,6 +359,7 @@ describe('eventHandler', () => {
             isAutocomplete: () => false,
             isButton: () => false,
             isMessageContextMenuCommand: () => false,
+            isModalSubmit: () => false,
             isChannelSelectMenu: () => false,
             isStringSelectMenu: () => false,
             isChatInputCommand: () => true,
@@ -399,6 +403,7 @@ describe('eventHandler', () => {
                 isAutocomplete: () => false,
                 isButton: () => false,
                 isMessageContextMenuCommand: () => false,
+                isModalSubmit: () => false,
                 isChannelSelectMenu: () => false,
                 isStringSelectMenu: () => false,
                 isChatInputCommand: () => true,
@@ -428,6 +433,7 @@ describe('eventHandler', () => {
             isAutocomplete: () => false,
             isButton: () => false,
             isMessageContextMenuCommand: () => false,
+            isModalSubmit: () => false,
             isChannelSelectMenu: () => false,
             isStringSelectMenu: () => false,
             isChatInputCommand: () => true,
@@ -455,6 +461,7 @@ describe('eventHandler', () => {
             isAutocomplete: () => false,
             isButton: () => false,
             isMessageContextMenuCommand: () => false,
+            isModalSubmit: () => false,
             isChannelSelectMenu: () => false,
             isStringSelectMenu: () => false,
             isChatInputCommand: () => true,
@@ -477,6 +484,7 @@ describe('eventHandler', () => {
             isAutocomplete: () => false,
             isButton: () => false,
             isMessageContextMenuCommand: () => true,
+            isModalSubmit: () => false,
             isChannelSelectMenu: () => false,
             isStringSelectMenu: () => false,
             isChatInputCommand: () => false,
@@ -507,6 +515,7 @@ describe('eventHandler', () => {
             isAutocomplete: () => false,
             isButton: () => false,
             isMessageContextMenuCommand: () => false,
+            isModalSubmit: () => false,
             isChannelSelectMenu: () => false,
             isStringSelectMenu: () => false,
             isChatInputCommand: () => true,
@@ -546,6 +555,7 @@ describe('eventHandler', () => {
             isAutocomplete: () => false,
             isButton: () => false,
             isMessageContextMenuCommand: () => false,
+            isModalSubmit: () => false,
             isChannelSelectMenu: () => false,
             isStringSelectMenu: () => false,
             isChatInputCommand: () => true,
@@ -598,6 +608,7 @@ describe('eventHandler', () => {
             isAutocomplete: () => false,
             isButton: () => false,
             isMessageContextMenuCommand: () => false,
+            isModalSubmit: () => false,
             isChannelSelectMenu: () => false,
             isStringSelectMenu: () => false,
             isChatInputCommand: () => true,
@@ -1088,6 +1099,24 @@ describe('eventHandler', () => {
             expect(handleMusicButtonInteractionMock).not.toHaveBeenCalled()
         })
 
+        it('routes the feedback modal submit on its id, with no collector (lost reports, 11/12)', async () => {
+            handleFeedbackModalSubmitMock.mockResolvedValue(undefined)
+            const { client, onMock } = createMockClient()
+            handleEvents(asClient(client))
+            const handler = getInteractionCreateHandler(onMock)
+            const submit = {
+                isAutocomplete: () => false,
+                isButton: () => false,
+                isStringSelectMenu: () => false,
+                isModalSubmit: () => true,
+                isChatInputCommand: () => false,
+                customId: 'feedback_modal:admin_prompt:',
+            } as unknown as Interaction
+            handler?.(submit)
+            await flushAsyncHandlers()
+            expect(handleFeedbackModalSubmitMock).toHaveBeenCalledWith(submit)
+        })
+
         it('routes remind_stop: buttons to handleReminderStopButton (#2619)', async () => {
             handleReminderStopButtonMock.mockResolvedValue(undefined)
             await dispatchButton('remind_stop:abc123')
@@ -1118,6 +1147,7 @@ describe('eventHandler', () => {
                 isAutocomplete: () => false,
                 isChatInputCommand: () => false,
                 isMessageContextMenuCommand: () => false,
+                isModalSubmit: () => false,
                 isButton: () => false,
                 isChannelSelectMenu: () => false,
                 isStringSelectMenu: () => false,
@@ -1925,6 +1955,7 @@ describe('interaction handler during a per-guild deploy handover', () => {
             isAutocomplete: () => false,
             isButton: () => false,
             isMessageContextMenuCommand: () => false,
+            isModalSubmit: () => false,
             isChannelSelectMenu: () => false,
             isStringSelectMenu: () => false,
             isChatInputCommand: () => true,

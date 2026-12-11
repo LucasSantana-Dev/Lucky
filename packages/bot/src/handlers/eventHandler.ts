@@ -115,7 +115,10 @@ import {
     guildLeavesTotal,
 } from '../utils/monitoring/prometheus'
 import { startBatchJobWorker } from '../workers/batchJobWorker'
-import { handleFeedbackReportButton } from './feedbackButtonHandler'
+import {
+    handleFeedbackModalSubmit,
+    handleFeedbackReportButton,
+} from './feedbackButtonHandler'
 import {
     DORMANT_DM_BUTTON_PREFIX,
     handleDormantDmButton,
@@ -130,7 +133,10 @@ import {
     handleHelpRequestButton,
     HELP_REQUEST_BUTTON_ID,
 } from '../services/supportInbox'
-import { FEEDBACK_REPORT_BUTTON_PREFIX } from '../services/feedbackService'
+import {
+    FEEDBACK_MODAL_PREFIX,
+    FEEDBACK_REPORT_BUTTON_PREFIX,
+} from '../services/feedbackService'
 import {
     FEEDBACK_FIXED_BUTTON_PREFIX,
     handleFeedbackFixedButton,
@@ -843,6 +849,17 @@ async function runInteraction(
 
         if (interaction.isButton()) {
             await dispatchButtonInteraction(interaction)
+            return
+        }
+
+        // Submit of the /feedback and "Report this" modal. Routed here and
+        // not through a collector, so a slow writer or a restart in between
+        // does not lose the report.
+        if (
+            interaction.isModalSubmit() &&
+            interaction.customId.startsWith(FEEDBACK_MODAL_PREFIX)
+        ) {
+            await handleFeedbackModalSubmit(interaction)
             return
         }
 
