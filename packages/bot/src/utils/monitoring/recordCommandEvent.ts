@@ -38,6 +38,20 @@ const readSubcommand = (
     return options?.getSubcommand?.(false) ?? null
 }
 
+// The music panel's button ids are a fixed set (music_skip, music_stop...),
+// so they can go in the log without growing its cardinality; any other
+// customId stays out, since some carry ids or pages.
+const PANEL_BUTTON_ID = /^music_[a-z_]{2,30}$/
+
+function panelButtonOf(
+    interaction: RecordCommandEventParams['interaction'],
+): string | undefined {
+    const customId = (interaction as { customId?: unknown }).customId
+    return typeof customId === 'string' && PANEL_BUTTON_ID.test(customId)
+        ? customId
+        : undefined
+}
+
 // One log line per command, so Sentry can split a slow command into Discord's
 // hand-over, the first answer and the rest (see commandTiming.ts). Kept apart
 // from the row and metrics: a logging failure must not touch either.
@@ -57,6 +71,7 @@ function logCommandTiming(
                 kind,
                 outcome,
                 totalMs: Math.round(latencyMs),
+                button: panelButtonOf(interaction),
                 ...takeCommandTiming(interaction, startedAt),
             },
         })

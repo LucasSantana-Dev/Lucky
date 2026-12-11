@@ -456,16 +456,42 @@ function fitTitle(raw: string): string {
 }
 
 /**
- * "Artist · 3:30" under the title. The title itself is the embed title, so
- * it reads big and links to the source.
+ * When the playing track ends, as a Discord relative timestamp ("in 2
+ * minutes"): each client counts it down on its own, so the card looks alive
+ * without one extra edit. Null while paused or when the length is unknown.
  */
-function artistLine(track: Track, t: TFunction): string {
-    const author = escapeTrackText(
-        track.author || t('music.messages.unknownArtist'),
-    )
-    return hasKnownDuration(track.duration)
-        ? `${author} · ${track.duration}`
-        : author
+function endsAtLine(
+    queue: GuildQueue,
+    track: Track,
+    t: TFunction,
+): string | null {
+    if (queue.node.isPaused()) return null
+    const duration = track.durationMS
+    if (typeof duration !== 'number' || duration <= 0) return null
+    const played = queue.node.playbackTime
+    const elapsed =
+        typeof played === 'number' && Number.isFinite(played) ? played : 0
+    const remaining = duration - elapsed
+    if (remaining <= 0) return null
+    const endsAt = Math.round((Date.now() + remaining) / 1000)
+    return t('music.panel.endsAt', {
+        time: `<t:${endsAt}:R>`,
+        interpolation: { escapeValue: false },
+    })
+}
+
+/**
+ * "Artist · 3:30 · ends in 3 minutes" under the title. The title itself is
+ * the embed title, so it reads big and links to the source.
+ */
+function artistLine(queue: GuildQueue, track: Track, t: TFunction): string {
+    const parts = [
+        escapeTrackText(track.author || t('music.messages.unknownArtist')),
+    ]
+    if (hasKnownDuration(track.duration)) parts.push(track.duration)
+    const ends = endsAtLine(queue, track, t)
+    if (ends) parts.push(ends)
+    return parts.join(' · ')
 }
 
 /** The bot's own avatar (the cat), so the card carries the brand. */
@@ -500,7 +526,7 @@ async function buildNowPlayingEmbed(
         .setAuthor({ name: heading, iconURL: botAvatarOf(queue) })
         .setTitle(title)
         .setDescription(
-            `${artistLine(track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}\n\n⏭️ ${nextUpLine(queue, t)}`,
+            `${artistLine(queue, track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}\n\n⏭️ ${nextUpLine(queue, t)}`,
         )
     if (typeof track.url === 'string' && /^https?:\/\//.test(track.url)) {
         embed.setURL(track.url)
@@ -532,6 +558,7 @@ function panelButtonLabels(t: TFunction): NowPlayingButtonLabels {
         stop: t('music.panel.stop'),
         shuffle: t('music.panel.shuffle'),
         queue: t('music.panel.queue'),
+        openPlayer: t('music.panel.openPlayer'),
         loop: {
             off: t('music.panel.loopOff'),
             track: t('music.panel.loopTrack'),

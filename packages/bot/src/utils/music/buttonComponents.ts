@@ -1,4 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js'
+import { getFrontendOrigin } from '../general/frontendOrigin'
 import type { GuildQueue } from 'discord-player'
 import { QueueRepeatMode } from 'discord-player'
 import type { TFunction } from 'i18next'
@@ -111,6 +112,8 @@ export type NowPlayingButtonLabels = {
     shuffle: string
     queue: string
     loop: Record<'off' | 'track' | 'queue' | 'autoplay', string>
+    /** Label of the link button to the web player; no button without it. */
+    openPlayer?: string
 }
 
 const LOOP_LABEL_KEY: Record<number, keyof NowPlayingButtonLabels['loop']> = {
@@ -118,6 +121,12 @@ const LOOP_LABEL_KEY: Record<number, keyof NowPlayingButtonLabels['loop']> = {
     [QueueRepeatMode.TRACK]: 'track',
     [QueueRepeatMode.QUEUE]: 'queue',
     [QueueRepeatMode.AUTOPLAY]: 'autoplay',
+}
+
+/** The web player, when the dashboard origin is configured. */
+function webPlayerUrl(): string | null {
+    const origin = getFrontendOrigin()
+    return origin ? `${origin}/music` : null
 }
 
 /**
@@ -154,13 +163,16 @@ export function createNowPlayingButtons(
             .setLabel(labels.skip)
             .setStyle(ButtonStyle.Secondary),
         new ButtonBuilder()
-            .setCustomId(MUSIC_BUTTON_IDS.STOP)
-            .setEmoji('⏹️')
-            .setLabel(labels.stop)
-            .setStyle(ButtonStyle.Danger),
+            .setCustomId(MUSIC_BUTTON_IDS.LIKE)
+            .setEmoji('👍')
+            .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+            .setCustomId(MUSIC_BUTTON_IDS.DISLIKE)
+            .setEmoji('👎')
+            .setStyle(ButtonStyle.Secondary),
     )
 
-    const queueRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    const queueButtons = [
         new ButtonBuilder()
             .setCustomId(MUSIC_BUTTON_IDS.LOOP)
             .setEmoji('🔁')
@@ -179,14 +191,27 @@ export function createNowPlayingButtons(
             .setEmoji('📜')
             .setLabel(labels.queue)
             .setStyle(ButtonStyle.Secondary),
+    ]
+    const playerUrl = labels.openPlayer ? webPlayerUrl() : null
+    if (playerUrl && labels.openPlayer) {
+        queueButtons.push(
+            new ButtonBuilder()
+                .setURL(playerUrl)
+                .setEmoji('🎛️')
+                .setLabel(labels.openPlayer)
+                .setStyle(ButtonStyle.Link),
+        )
+    }
+    // Stop ends the whole session, so it sits last, away from Skip.
+    queueButtons.push(
         new ButtonBuilder()
-            .setCustomId(MUSIC_BUTTON_IDS.LIKE)
-            .setEmoji('👍')
-            .setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder()
-            .setCustomId(MUSIC_BUTTON_IDS.DISLIKE)
-            .setEmoji('👎')
-            .setStyle(ButtonStyle.Secondary),
+            .setCustomId(MUSIC_BUTTON_IDS.STOP)
+            .setEmoji('⏹️')
+            .setLabel(labels.stop)
+            .setStyle(ButtonStyle.Danger),
+    )
+    const queueRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        ...queueButtons,
     )
 
     return [playback, queueRow]

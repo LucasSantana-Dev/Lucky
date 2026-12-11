@@ -134,8 +134,8 @@ describe('nowPlayingDisplay', () => {
             expect(embed.author?.name).toBe('▶️ Now playing')
             expect(embed.title).toBe('Test Track')
             expect(embed.url).toBe('https://example.com/track')
-            expect(embed.description).toBe(
-                'Test Artist · 3:30\n\n⏭️ Nothing queued. Use /play to add songs.',
+            expect(embed.description).toMatch(
+                /^Test Artist · 3:30 · ends <t:\d+:R>\n\n⏭️ Nothing queued\. Use \/play to add songs\.$/,
             )
             expect(embed.color).toBe(MUSIC_ACTION_STYLE.nowPlaying.color)
             expect(embed.image?.url).toBe('https://example.com/thumb.png')
@@ -339,6 +339,40 @@ describe('nowPlayingDisplay', () => {
             expect(data.url).toBeUndefined()
         })
 
+        it('counts down to the end of the track from where it is', async () => {
+            jest.spyOn(Date, 'now').mockReturnValue(1_000_000_000_000)
+            ;(mockQueue as { node: unknown }).node = {
+                isPaused: () => false,
+                playbackTime: 60_000,
+            }
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            // 210 s long, 60 s in: ends 150 s from now.
+            expect(sentPayload().embeds[0].data.description).toContain(
+                `ends <t:${1_000_000_000 + 150}:R>`,
+            )
+            jest.restoreAllMocks()
+        })
+
+        it('shows no countdown while paused', async () => {
+            ;(mockQueue as { node: unknown }).node = { isPaused: () => true }
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            expect(sentPayload().embeds[0].data.description).not.toContain(
+                '<t:',
+            )
+        })
+
         it('never splits an emoji when it cuts a long title', async () => {
             mockTrack.title = `${'x'.repeat(254)}🎵🎵🎵`
 
@@ -380,7 +414,9 @@ describe('nowPlayingDisplay', () => {
 
             const data = sentPayload().embeds[0].data
             expect(data.title).toBe('Unknown track')
-            expect(data.description).toMatch(/^Unknown artist\n/)
+            expect(data.description).toMatch(
+                /^Unknown artist · ends <t:\d+:R>\n/,
+            )
             expect(data.description).not.toContain('0:00')
         })
     })

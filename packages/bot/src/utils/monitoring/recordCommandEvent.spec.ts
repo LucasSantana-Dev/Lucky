@@ -61,6 +61,27 @@ describe('recordCommandEvent', () => {
         })
     })
 
+    it('names the panel button pressed, and never a free-form customId', () => {
+        recordCommandEvent({
+            interaction: interaction({ customId: 'music_stop' }),
+            kind: 'component',
+            outcome: 'ok',
+            startedAt: Date.now(),
+            known: true,
+            commandName: 'music_button',
+        })
+        recordCommandEvent({
+            interaction: interaction({ customId: 'queue_page:123456:2' }),
+            kind: 'component',
+            outcome: 'ok',
+            startedAt: Date.now(),
+            known: true,
+            commandName: 'queue_button',
+        })
+        expect(infoLogMock.mock.calls[0][0].data.button).toBe('music_stop')
+        expect(infoLogMock.mock.calls[1][0].data.button).toBeUndefined()
+    })
+
     it('keeps the row and metrics when the timing log throws', () => {
         infoLogMock.mockImplementation(() => {
             throw new Error('log down')
