@@ -1,0 +1,101 @@
+name: Uptime
+
+# Runs on GitHub, deliberately not on the homelab. A monitor that shares fate
+# with what it monitors is not a monitor: if the homelab or its Cloudflare
+# Tunnel goes down, a probe running there goes down with it.
+#
+# Sentry already watches the dashboard (lucky.lucassantana.tech). This adds the
+# API, which runs on a different host and fails independently, and keeps one
+# GitHub issue per outage so a failed run is hard to miss.
+on:
+    schedule:
+        - cron: '*/15 * * * *'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: uptime
+    cancel-in-progress: true
+
+jobs:
+    probe:
+        name: Probe production
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            # Two hosts, because they fail independently: the dashboard is
+            # served by Cloudflare Pages, the API by the backend on the homelab.
+            # /api/health answers 200 whenever the backend process is up.
+            - name: Probe
+              run: |
+                  set -uo pipefail
+                  fail=0
+
+                  probe() {
+                    url="$1"
+                    # Three attempts: a single blip should not page anyone.
+                    for attempt in 1 2 3; do
+                      code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
+                      if [ "$code" = "200" ]; then
+                        echo "OK    ${url} -> ${code} (attempt ${attempt})"
+                        return 0
+                      fi
+                      echo "retry ${url} -> ${code} (attempt ${attempt})"
+                      sleep 10
+                    done
+                    echo "FAIL  ${url} -> ${code} after 3 attempts"
+                    return 1
+                  }
+
+                  probe "https://lucky.lucassantana.tech/" || fail=1
+                  probe "https://lucky-api.lucassantana.tech/api/health" || fail=1
+
+                  if [ "$fail" -ne 0 ]; then
+                    echo "::error::Lucky production is not serving."
+                    exit 1
+                  fi
+                  echo "Production is serving."
+
+    # A failed scheduled run only sends GitHub's failure email, which is easy to
+    # miss. This job keeps one open issue per outage instead: opened on the
+    # first failed probe, updated on each further failure, closed on recovery.
+    alert:
+        name: Track outage issue
+        needs: probe
+        if: always() && (needs.probe.result == 'success' || needs.probe.result == 'failure')
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            issues: write
+        env:
+            GH_TOKEN: ${{ github.token }}
+            GH_REPO: ${{ github.repository }}
+            RESULT: ${{ needs.probe.result }}
+            RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            OWNER: ${{ github.repository_owner }}
+        steps:
+            - name: Open, update or close the outage issue
+              run: |
+                  set -euo pipefail
+                  now=$(date -u +%Y-%m-%dT%H:%MZ)
+                  open=$(gh issue list --label outage --state open --json number --jq '.[0].number // empty')
+
+                  if [ "$RESULT" = "failure" ]; then
+                    if [ -z "$open" ]; then
+                      gh label create outage --color B60205 \
+                        --description "Production is not serving (opened by the Uptime workflow)" --force >/dev/null
+                      gh issue create --label outage --assignee "$OWNER" \
+                        --title "Production down since $now" \
+                        --body "The Uptime probe failed at $now: the dashboard or \`/api/health\` did not return 200 after 3 attempts.
+
+                  Run: $RUN_URL
+
+                  This issue closes itself when a later probe succeeds."
+                    else
+                      gh issue comment "$open" --body "Still failing at $now. Run: $RUN_URL"
+                    fi
+                  elif [ -n "$open" ]; then
+                    gh issue close "$open" --comment "Recovered: probe passed at $now. Run: $RUN_URL"
+                  fi
