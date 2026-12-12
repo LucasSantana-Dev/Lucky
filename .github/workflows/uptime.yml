@@ -15,9 +15,12 @@ on:
 permissions:
     contents: read
 
+# Queue instead of cancelling: a cancelled probe skips the alert job, so an
+# outage or recovery seen by the cancelled run would go unrecorded. Runs take
+# seconds and the cron is every 15 minutes, so queueing costs nothing.
 concurrency:
     group: uptime
-    cancel-in-progress: true
+    cancel-in-progress: false
 
 jobs:
     probe:
@@ -37,7 +40,9 @@ jobs:
                     url="$1"
                     # Three attempts: a single blip should not page anyone.
                     for attempt in 1 2 3; do
-                      code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
+                      # curl already prints 000 when it cannot connect.
+                      code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url") || true
+                      code=${code:-000}
                       if [ "$code" = "200" ]; then
                         echo "OK    ${url} -> ${code} (attempt ${attempt})"
                         return 0
@@ -86,13 +91,15 @@ jobs:
                     if [ -z "$open" ]; then
                       gh label create outage --color B60205 \
                         --description "Production is not serving (opened by the Uptime workflow)" --force >/dev/null
-                      gh issue create --label outage --assignee "$OWNER" \
+                      url=$(gh issue create --label outage \
                         --title "Production down since $now" \
                         --body "The Uptime probe failed at $now: the dashboard or \`/api/health\` did not return 200 after 3 attempts.
 
                   Run: $RUN_URL
 
-                  This issue closes itself when a later probe succeeds."
+                  This issue closes itself when a later probe succeeds.")
+                      # Best-effort: a failed assignment must not stop the alert.
+                      gh issue edit "$url" --add-assignee "$OWNER" || true
                     else
                       gh issue comment "$open" --body "Still failing at $now. Run: $RUN_URL"
                     fi
