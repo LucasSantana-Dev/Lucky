@@ -28,7 +28,7 @@ jobs:
         if: needs.changes.outputs.code == 'true' || github.event_name != 'pull_request'
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
                   cache: 'npm'
@@ -55,7 +55,7 @@ jobs:
         if: needs.changes.outputs.code == 'true' || github.event_name != 'pull_request'
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
                   cache: 'npm'
@@ -188,7 +188,7 @@ jobs:
                     --health-retries 20
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
                   cache: 'npm'
@@ -222,7 +222,7 @@ jobs:
         if: needs.changes.outputs.code == 'true' || github.event_name != 'pull_request'
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
                   cache: 'npm'
@@ -249,7 +249,7 @@ jobs:
         if: needs.changes.outputs.code == 'true' || github.event_name != 'pull_request'
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
                   cache: 'npm'
@@ -307,7 +307,7 @@ jobs:
           )
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
                   cache: 'npm'
@@ -332,7 +332,7 @@ jobs:
         if: needs.changes.outputs.code == 'true' || github.event_name != 'pull_request'
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
                   cache: 'npm'
@@ -375,7 +375,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
               with:
                   persist-credentials: false
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
                   cache: 'npm'
@@ -622,7 +622,7 @@ jobs:
             - name: cargo test
               run: cargo test
             - name: cargo deny (bans licenses sources)
-              uses: EmbarkStudios/cargo-deny-action@70f81531115945ba6eb6b941ec9d39d063438eb9 # v2.1.2
+              uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
               with:
                   manifest-path: packages/render/Cargo.toml
                   command-arguments: bans licenses sources
@@ -633,7 +633,7 @@ jobs:
             - name: cargo deny advisories (attempt 1)
               id: deny-adv-1
               continue-on-error: true
-              uses: EmbarkStudios/cargo-deny-action@70f81531115945ba6eb6b941ec9d39d063438eb9 # v2.1.2
+              uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
               with:
                   manifest-path: packages/render/Cargo.toml
                   command-arguments: advisories
@@ -641,13 +641,13 @@ jobs:
               id: deny-adv-2
               if: steps.deny-adv-1.outcome == 'failure'
               continue-on-error: true
-              uses: EmbarkStudios/cargo-deny-action@70f81531115945ba6eb6b941ec9d39d063438eb9 # v2.1.2
+              uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
               with:
                   manifest-path: packages/render/Cargo.toml
                   command-arguments: advisories
             - name: cargo deny advisories (attempt 3)
               if: steps.deny-adv-1.outcome == 'failure' && steps.deny-adv-2.outcome == 'failure'
-              uses: EmbarkStudios/cargo-deny-action@70f81531115945ba6eb6b941ec9d39d063438eb9 # v2.1.2
+              uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
               with:
                   manifest-path: packages/render/Cargo.toml
                   command-arguments: advisories
@@ -978,7 +978,7 @@ jobs:
               id: sonar_pr
               if: env.SONAR_TOKEN_PRESENT == 'true' && github.event_name == 'pull_request'
               continue-on-error: true
-              uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8
+              uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
               with:
                   args: -Dsonar.qualitygate.wait=true
               env:
@@ -988,7 +988,7 @@ jobs:
             # download 403 clears on the retry.
             - name: SonarCloud Scan (PR) — retry once on transient failure
               if: env.SONAR_TOKEN_PRESENT == 'true' && github.event_name == 'pull_request' && steps.sonar_pr.outcome == 'failure'
-              uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8
+              uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
               with:
                   args: -Dsonar.qualitygate.wait=true
               env:
@@ -999,7 +999,7 @@ jobs:
             - name: SonarCloud Scan (main — informational, non-blocking)
               if: env.SONAR_TOKEN_PRESENT == 'true' && github.event_name == 'push'
               continue-on-error: true
-              uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8
+              uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
               with:
                   args: -Dsonar.qualitygate.wait=false
               env:
@@ -1016,7 +1016,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
               with:
                   fetch-depth: 0
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
                   cache: 'npm'
@@ -1036,7 +1036,7 @@ jobs:
         if: github.event_name != 'push'
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
               with:
                   node-version: '24'
             - name: Check Markdown links and the docs index
