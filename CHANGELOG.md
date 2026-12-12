@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.109.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.108.0...v2.109.0) (2026-12-11)
+
+
+### Features
+
+* **bot:** live end time, safer Stop and web player link on the now playing card ([#3688](https://github.com/LucasSantana-Dev/Lucky/issues/3688)) ([60940bd](https://github.com/LucasSantana-Dev/Lucky/commit/60940bd3bd4cebb596f32f85f38479a0d6656ecc))
+* **bot:** modern now playing card with big cover and one-line footer ([#3685](https://github.com/LucasSantana-Dev/Lucky/issues/3685)) ([dba9653](https://github.com/LucasSantana-Dev/Lucky/commit/dba965375ed5b82b5692a3aa46c5d88dcb2c85de))
+
+
+### Bug Fixes
+
+* **bot:** route the feedback modal submit on its id so reports are not lost ([#3686](https://github.com/LucasSantana-Dev/Lucky/issues/3686)) ([2307cb1](https://github.com/LucasSantana-Dev/Lucky/commit/2307cb140f2a5d8dd2da478f4a9ebe3cc4acedeb))
+
 ## [2.108.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.107.4...v2.108.0) (2026-12-09)
 
 
