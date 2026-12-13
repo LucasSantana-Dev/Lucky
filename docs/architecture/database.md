@@ -175,11 +175,11 @@ gone past the grace period: _purge_ (in `GUILD_PURGE_TARGETS`) or _keep_ (in
 
 ### Support
 
-| Table              | What it holds                                       | Written by                 | Rows | Size   | On guild leave | Retention                         |
-| ------------------ | --------------------------------------------------- | -------------------------- | ---- | ------ | -------------- | --------------------------------- |
-| `support_reports`  | Error reports from the panel, screenshot up to 5 MB | `SupportReportService.ts`  | 6    | 128 kB | keep           | screenshot cleared after 180 days |
-| `user_feedback`    | `/feedback` and the fix notice                      | `feedbackService.ts`       | 5    | 80 kB  | keep           | 180 days                          |
-| `support_sessions` | Support tickets (management suite)                  | `SupportSessionService.ts` | 0    | 96 kB  | purge          | none                              |
+| Table              | What it holds                                       | Written by                 | Rows | Size   | On guild leave | Retention                   |
+| ------------------ | --------------------------------------------------- | -------------------------- | ---- | ------ | -------------- | --------------------------- |
+| `support_reports`  | Error reports from the panel, screenshot up to 5 MB | `SupportReportService.ts`  | 6    | 128 kB | keep           | rows deleted after 180 days |
+| `user_feedback`    | `/feedback` and the fix notice                      | `feedbackService.ts`       | 5    | 80 kB  | keep           | 180 days                    |
+| `support_sessions` | Support tickets (management suite)                  | `SupportSessionService.ts` | 0    | 96 kB  | purge          | none                        |
 
 ### Management suite (off behind `MANAGEMENT_SUITE`, drop after 2027-01-17)
 

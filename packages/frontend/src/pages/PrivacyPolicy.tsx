@@ -281,7 +281,10 @@ export default function PrivacyPolicyPage() {
             <p>Data is deleted automatically on these schedules:</p>
             <ul>
                 <li>Track history and server logs: 30 days</li>
-                <li>Feedback, command usage and activation events: 180 days</li>
+                <li>
+                    Feedback, support reports, command usage and activation
+                    events: 180 days
+                </li>
                 <li>Rate-limit records: when the limit window ends</li>
                 <li>
                     Dashboard sessions: expire 7 days after your last visit, or
