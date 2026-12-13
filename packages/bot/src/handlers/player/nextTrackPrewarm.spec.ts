@@ -3,9 +3,10 @@ import { PassThrough } from 'node:stream'
 const streamViaYtDlpMock = jest.fn()
 const getSpotifySourceMock = jest.fn()
 
+const infoLogMock = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
-    infoLog: jest.fn(),
+    infoLog: (...a: unknown[]) => infoLogMock(...a),
 }))
 jest.mock('./ytdlpProcess', () => ({
     streamViaYtDlp: (...a: unknown[]) => streamViaYtDlpMock(...a),
@@ -193,5 +194,79 @@ describe('nextTrackPrewarm', () => {
         await flush()
         expect(streamViaYtDlpMock).toHaveBeenCalledTimes(1)
         expect(streamViaYtDlpMock.mock.calls[0][0]).toContain('vid1')
+    })
+
+    describe('why a prewarm did not help', () => {
+        const reasons = () =>
+            infoLogMock.mock.calls
+                .map(([entry]) => entry)
+                .filter((e) => e.message === 'Prewarm: skipped the next track')
+                .map((e) => e.data.reason)
+
+        it('logs no-next-track when the queue is empty at the lead time', async () => {
+            scheduleNextTrackPrewarm(queue(undefined), { durationMS: 60_000 })
+            jest.advanceTimersByTime(60_000)
+            await flush()
+            expect(reasons()).toEqual(['no-next-track'])
+        })
+
+        it('logs no-youtube-url with the next track source and host', async () => {
+            scheduleNextTrackPrewarm(
+                queue({
+                    url: 'https://soundcloud.com/a/b',
+                    source: 'soundcloud',
+                }),
+                { durationMS: 60_000 },
+            )
+            jest.advanceTimersByTime(60_000)
+            await flush()
+            const skipped = infoLogMock.mock.calls
+                .map(([entry]) => entry)
+                .find((e) => e.data?.reason === 'no-youtube-url')
+            expect(skipped.data).toMatchObject({
+                source: 'soundcloud',
+                host: 'soundcloud.com',
+            })
+        })
+
+        it('logs a track with no usable duration', () => {
+            scheduleNextTrackPrewarm(queue({ url: YT }), { durationMS: 0 })
+            expect(reasons()).toEqual(['unknown-or-short-duration'])
+        })
+
+        it('reports a prewarmed stream that the next start did not take', async () => {
+            streamViaYtDlpMock.mockResolvedValueOnce(new PassThrough())
+            scheduleNextTrackPrewarm(queue({ url: YT }), { durationMS: 60_000 })
+            jest.advanceTimersByTime(60_000)
+            await flush()
+            scheduleNextTrackPrewarm(queue(undefined), {
+                url: 'https://www.youtube.com/watch?v=other',
+                durationMS: 60_000,
+            })
+            const untaken = infoLogMock.mock.calls
+                .map(([entry]) => entry)
+                .find((e) => e.message === 'Prewarm: stream was not used')
+            expect(untaken.data).toMatchObject({
+                sameUrl: false,
+                startedHost: 'www.youtube.com',
+            })
+        })
+
+        it('says nothing about a prewarm the bridge took', async () => {
+            streamViaYtDlpMock.mockResolvedValueOnce(new PassThrough())
+            scheduleNextTrackPrewarm(queue({ url: YT }), { durationMS: 60_000 })
+            jest.advanceTimersByTime(60_000)
+            await flush()
+            await streamViaYtDlpPrewarmed(YT)
+            scheduleNextTrackPrewarm(queue(undefined), {
+                url: YT,
+                durationMS: 60_000,
+            })
+            expect(
+                infoLogMock.mock.calls.some(
+                    ([e]) => e.message === 'Prewarm: stream was not used',
+                ),
+            ).toBe(false)
+        })
     })
 })
