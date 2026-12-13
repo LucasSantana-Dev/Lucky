@@ -50,6 +50,11 @@ jest.mock('./standbyPresence', () => ({
 }))
 
 import { setStandby } from './handoverState'
+import {
+    markRefillSettled,
+    markRefillStarted,
+    resetRefillInFlight,
+} from '../musicRecommendation/autoplay/refillInFlight'
 import { resetOwnerAdminGuildsForTests } from '../musicManagement/ownerAdminGuilds'
 import {
     GUILD_HANDOVER_CHANNEL,
@@ -142,6 +147,7 @@ describe('guildHandover', () => {
     afterEach(() => {
         resetGuildHandoverForTests()
         resetGuildHandoverStateForTests()
+        resetRefillInFlight()
         setStandby(false)
         jest.useRealTimers()
     })
@@ -259,6 +265,27 @@ describe('guildHandover', () => {
             expect(empty.delete).toHaveBeenCalled()
             // Nothing to save: still handed over, nobody needs it here.
             expect(isGuildHandedOut('g-empty')).toBe(true)
+        })
+
+        it('leaves an empty queue alone while its autoplay refill runs, then hands it over', async () => {
+            jest.useFakeTimers()
+            const between = fakeQueue('g-refill', { track: false })
+            useQueues(between)
+            markRefillStarted('g-refill')
+            await startGuildMigration()
+
+            jest.advanceTimersByTime(IDLE_SWEEP_MS * 3)
+            await Promise.resolve()
+            expect(between.delete).not.toHaveBeenCalled()
+            expect(isGuildHandedOut('g-refill')).toBe(false)
+
+            // The refill gave up and its retry grace ran out: the queue is
+            // really empty now, so it moves after the usual extra sweep.
+            markRefillSettled('g-refill', true)
+            jest.advanceTimersByTime(IDLE_SWEEP_MS * 2)
+            jest.useRealTimers()
+            await settle()
+            expect(between.delete).toHaveBeenCalled()
         })
     })
 

@@ -81,6 +81,7 @@ import {
 import { spotifyTasteOfMembers } from '../../../spotify/spotifyListeningTaste'
 import { artistRoomInWindow } from './artistShare'
 import { resolveStationFallback } from './stationFallback'
+import { markRefillSettled, markRefillStarted } from './refillInFlight'
 
 // Autoplay backfill target. Reduced from 8→2 to prevent over-queueing: when
 // too many songs are queued ahead, most get evicted before playerStart without
@@ -227,6 +228,10 @@ export function replenishQueue(
     })
     const lock = next.catch(() => false)
     replenishLocks.set(guildId, lock)
+    // Counted from the call, so a refill queued behind another one also
+    // keeps the queue from reading as abandoned (refillInFlight.ts).
+    markRefillStarted(guildId)
+    void lock.then((ok) => markRefillSettled(guildId, ok))
     return next
 }
 

@@ -6,6 +6,7 @@ import { debugLog, errorLog, infoLog } from '@lucky/shared/utils'
 import { parseIntEnv } from '@lucky/shared/utils/env'
 import { musicSessionSnapshotService } from '../../services/musicRecommendation/sessionSnapshots'
 import { isReplenishSuppressed } from './replenishSuppressionStore'
+import { isRefillPending } from '../musicRecommendation/autoplay/refillInFlight'
 import { queueLeaveOptionsFor } from './queueLeaveOptions'
 import { isBridgeStreamInFlight } from '../../handlers/player/bridgeStreamsInFlight'
 import { ownsGuild } from '../handover/guildHandoverState'
@@ -504,6 +505,10 @@ export class MusicWatchdogService {
         if (!ownsGuild(guildId)) return
         const existingQueue = player.nodes.get(guildId)
         if (existingQueue && isLiveQueue(existingQueue)) return
+        // Between autoplay tracks the queue is empty while the refill
+        // searches: a live session, not an orphan. Restoring into it found
+        // nothing and cleared the snapshot (NININI, 8/12).
+        if (existingQueue && isRefillPending(guildId)) return
         if (this.intentionalStops.has(guildId)) return
         if (isReplenishSuppressed(guildId)) return
         if (this.isRecoveryInProgress(guildId)) return

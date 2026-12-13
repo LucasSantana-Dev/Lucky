@@ -6,7 +6,7 @@ import {
     escapeMarkdown,
 } from 'discord.js'
 import { QueueRepeatMode } from 'discord-player'
-import { debugLog, errorLog } from '@lucky/shared/utils'
+import { debugLog, errorLog, infoLog } from '@lucky/shared/utils'
 import { createErrorEmbed } from '../utils/general/embeds'
 import {
     MUSIC_BUTTON_IDS,
@@ -385,6 +385,14 @@ async function handlePauseResume(
     } else {
         queue.node.pause()
     }
+    // info, not debug: a session that sits paused for hours (Wiggler, 11/12)
+    // could not be told apart from a stalled one.
+    infoLog({
+        message: wasPaused
+            ? 'Playback resumed via button'
+            : 'Playback paused via button',
+        data: { guildId: queue.guild.id },
+    })
 
     await redrawAfterChange(interaction, queue)
     await maybePromptAutoplayFeedback(interaction, pausedAutoplay)

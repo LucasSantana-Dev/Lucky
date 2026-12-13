@@ -44,6 +44,7 @@ jest.mock('../services/musicManagement/leaveNotice', () => ({
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
+    infoLog: jest.fn(),
     errorLog: (...args: unknown[]) => errorLogMock(...args),
 }))
 
