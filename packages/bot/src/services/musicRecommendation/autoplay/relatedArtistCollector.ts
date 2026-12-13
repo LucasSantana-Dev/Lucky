@@ -11,8 +11,10 @@ import type { AutoplayContext } from './autoplayContext'
 import { normalizeTrackKey } from './scoringUtils'
 import type { ScoredTrack } from './diversitySelector'
 import type { AutoplayAuditCollector } from './autoplayAudit'
+import { mapWithConcurrency } from '@lucky/shared/utils/async'
 import { searchLastFmQuery, spotifySearchBudgetFor } from './lastFmSeeder'
 import { addSeedDerivedHits } from './seedDerivedHits'
+import { AUTOPLAY_SEARCH_CONCURRENCY } from './searchConcurrency'
 
 // Same boost as the seed-similar spine: these picks are seed-grounded too.
 const RELATED_ARTIST_BOOST = 0.25
@@ -141,14 +143,21 @@ async function collectRelatedArtistCandidatesUnsafe(
         ctx.genreContext.getArtistTags ?? createArtistTagFetcher()
     const before = candidates.size
 
-    for (const pick of picks) {
-        const query = cleanSearchQuery(pick.title, pick.artist)
-        const tracks = await searchLastFmQuery(
-            ctx.queue,
-            query,
-            requestedBy,
-            spotifySearchBudgetFor(ctx),
-        )
+    // A few searches at a time (see AUTOPLAY_SEARCH_CONCURRENCY); hits are
+    // still added in pick order below.
+    const searched = await mapWithConcurrency(
+        picks,
+        AUTOPLAY_SEARCH_CONCURRENCY,
+        (pick) =>
+            searchLastFmQuery(
+                ctx.queue,
+                cleanSearchQuery(pick.title, pick.artist),
+                requestedBy,
+                spotifySearchBudgetFor(ctx),
+            ).catch(() => []),
+    )
+    for (const [index, pick] of picks.entries()) {
+        const tracks = searched[index] ?? []
         // One track per pick, by the pick's artist: a cover or a title-only
         // match must not take the seed-similar anchor slot.
         const pickArtist = primaryArtistKey(pick.artist)

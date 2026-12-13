@@ -10,8 +10,10 @@ import {
 import type { AutoplayContext } from './autoplayContext'
 import type { ScoredTrack } from './diversitySelector'
 import type { AutoplayAuditCollector } from './autoplayAudit'
+import { mapWithConcurrency } from '@lucky/shared/utils/async'
 import { searchLastFmQuery, spotifySearchBudgetFor } from './lastFmSeeder'
 import { addSeedDerivedHits } from './seedDerivedHits'
+import { AUTOPLAY_SEARCH_CONCURRENCY } from './searchConcurrency'
 import {
     normalizeText,
     primaryArtistKey,
@@ -244,14 +246,23 @@ export async function collectSeedSimilarCandidates(
     // Candidates already filled the pool from (possibly drifted) history seeds.
     // `similar` is already capped at MAX_SEED_SIMILAR by the fetch; the larger
     // pool only widens the diverse-selection choice downstream.
-    for (const s of similar) {
-        const query = cleanSearchQuery(s.title, s.artist)
-        const tracks = await searchLastFmQuery(
-            ctx.queue,
-            query,
-            requestedBy,
-            s.fromDeezer ? NO_SPOTIFY_SEARCHES : spotifySearchBudgetFor(ctx),
-        )
+    // The searches run a few at a time (see AUTOPLAY_SEARCH_CONCURRENCY);
+    // the hits are still added in Last.fm's order below.
+    const searched = await mapWithConcurrency(
+        similar,
+        AUTOPLAY_SEARCH_CONCURRENCY,
+        (s) =>
+            searchLastFmQuery(
+                ctx.queue,
+                cleanSearchQuery(s.title, s.artist),
+                requestedBy,
+                s.fromDeezer
+                    ? NO_SPOTIFY_SEARCHES
+                    : spotifySearchBudgetFor(ctx),
+            ).catch(() => []),
+    )
+    for (const [index, s] of similar.entries()) {
+        const tracks = searched[index] ?? []
         // Last.fm returns `match` on a 0..1 scale. Weight by it but keep
         // seed-similar competitive — the weight is clamped to [0.5, 1.0]
         // (never weighted below 0.5 even on a weak match), so the spine

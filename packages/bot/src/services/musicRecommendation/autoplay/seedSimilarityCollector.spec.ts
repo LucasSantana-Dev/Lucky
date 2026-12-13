@@ -184,6 +184,66 @@ describe('collectSeedSimilarCandidates', () => {
         }
     })
 
+    it('runs the searches four at a time and adds hits in Last.fm order', async () => {
+        const similar = ['A', 'B', 'C', 'D', 'E', 'F'].map((name) => ({
+            title: `Song ${name}`,
+            artist: `Artist ${name}`,
+            match: 1,
+        }))
+        getSimilarTracksMock.mockResolvedValue(similar)
+        let inFlight = 0
+        let peak = 0
+        searchLastFmQueryMock.mockImplementation(async (_q, query: string) => {
+            inFlight++
+            peak = Math.max(peak, inFlight)
+            // The first query answers last: order must not follow timing.
+            const delay = query.startsWith('Song A') ? 20 : 5
+            await new Promise((resolve) => setTimeout(resolve, delay))
+            inFlight--
+            const [, name] = query.split(' ')
+            return [createTrack(`Song ${name}`, `Artist ${name}`)]
+        })
+
+        await collectSeedSimilarCandidates(
+            createAutoplayContext({
+                currentTrack: createTrack('Parallel Seed', 'Parallel Artist'),
+            }),
+            createUser(),
+            new Map(),
+        )
+
+        expect(searchLastFmQueryMock).toHaveBeenCalledTimes(6)
+        expect(peak).toBe(4)
+        const added = upsertScoredCandidateMock.mock.calls.map(
+            (call) => (call[1] as Track).title,
+        )
+        expect(added).toEqual(similar.map((s) => s.title))
+    })
+
+    it('keeps the other hits when one search throws', async () => {
+        getSimilarTracksMock.mockResolvedValue([
+            { title: 'Bad', artist: 'BadA', match: 1 },
+            { title: 'Good', artist: 'GoodA', match: 1 },
+        ])
+        searchLastFmQueryMock.mockImplementation(async (_q, query: string) => {
+            if (query.startsWith('Bad')) throw new Error('deezer down')
+            return [createTrack('Good', 'GoodA')]
+        })
+
+        await collectSeedSimilarCandidates(
+            createAutoplayContext({
+                currentTrack: createTrack('Throwing Seed', 'Throwing Artist'),
+            }),
+            createUser(),
+            new Map(),
+        )
+
+        expect(upsertScoredCandidateMock).toHaveBeenCalledTimes(1)
+        expect(
+            (upsertScoredCandidateMock.mock.calls[0][1] as Track).title,
+        ).toBe('Good')
+    })
+
     it('grounds on the anchor track when the current pick is unvetted (#2934)', async () => {
         getSimilarTracksMock.mockResolvedValue([])
         const ctx = createAutoplayContext({
