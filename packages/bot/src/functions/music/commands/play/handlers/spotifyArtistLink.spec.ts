@@ -1,3 +1,4 @@
+import { partial } from '../../../../../../tests/utils/partial.js'
 const getSpotifyClientTokenMock = jest.fn()
 const getSpotifyArtistMock = jest.fn()
 const queueArtistTopTracksMock = jest.fn()
@@ -52,9 +53,9 @@ describe('spotifyArtistId (#3274)', () => {
 
 describe('playSpotifyArtistLink (#3274)', () => {
     const params = {
-        client: {} as never,
-        interaction: { guildId: 'guild-1' } as never,
-        voiceChannel: {} as never,
+        client: partial({}),
+        interaction: partial({ guildId: 'guild-1' }),
+        voiceChannel: partial({}),
         artistId: 'abc',
     }
 
@@ -106,7 +107,7 @@ describe('playSpotifyArtistLink (#3274)', () => {
 
     it('says so when the artist is not found, as a user error', async () => {
         getSpotifyArtistMock.mockResolvedValue(null)
-        const interaction = { guildId: 'guild-1' } as never
+        const interaction = partial({ guildId: 'guild-1' })
 
         await playSpotifyArtistLink({ ...params, interaction })
 

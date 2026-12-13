@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 jest.mock('@lucky/shared/utils', () => ({
     infoLog: jest.fn(),
     warnLog: jest.fn(),
@@ -52,7 +53,7 @@ describe('DirectoryStatsScheduler', () => {
 
     test('only the configured directory is posted to', async () => {
         process.env.DISCORD_BOTS_GG_TOKEN = 'secret-b'
-        const fetchMock = jest.fn().mockResolvedValue(ok as never)
+        const fetchMock = jest.fn().mockResolvedValue(partial(ok))
         const scheduler = make(fetchMock)
 
         scheduler.start(client)
@@ -66,7 +67,7 @@ describe('DirectoryStatsScheduler', () => {
     test('payload carries guild count, bot id in the URL, token in Authorization', async () => {
         process.env.DISCORDBOTLIST_TOKEN = 'secret-a'
         process.env.DISCORD_BOTS_GG_TOKEN = 'secret-b'
-        const fetchMock = jest.fn().mockResolvedValue(ok as never)
+        const fetchMock = jest.fn().mockResolvedValue(partial(ok))
         const scheduler = make(fetchMock)
 
         scheduler.start(client)
@@ -112,11 +113,13 @@ describe('DirectoryStatsScheduler', () => {
 
     test('retryable failures warn each time but reach Sentry only on the 3rd in a row', async () => {
         process.env.DISCORD_BOTS_GG_TOKEN = 'secret-b'
-        const fetchMock = jest.fn().mockResolvedValue({
-            ok: false,
-            status: 500,
-            statusText: 'Server Error',
-        } as never)
+        const fetchMock = jest.fn().mockResolvedValue(
+            partial({
+                ok: false,
+                status: 500,
+                statusText: 'Server Error',
+            }),
+        )
         const scheduler = make(fetchMock)
 
         scheduler.start(client)
@@ -136,7 +139,7 @@ describe('DirectoryStatsScheduler', () => {
         jest.useFakeTimers()
         try {
             process.env.DISCORDBOTLIST_TOKEN = 'secret-a'
-            const fetchMock = jest.fn().mockResolvedValue(ok as never)
+            const fetchMock = jest.fn().mockResolvedValue(partial(ok))
             const scheduler = new DirectoryStatsScheduler({
                 tickIntervalMs: 1000,
                 fetch: fetchMock as any,
@@ -160,12 +163,12 @@ describe('DirectoryStatsScheduler', () => {
         process.env.DISCORD_BOTS_GG_TOKEN = 'secret-b'
         const fetchMock = jest
             .fn()
-            .mockRejectedValueOnce(new Error('boom') as never)
-            .mockRejectedValueOnce(new Error('boom') as never)
-            .mockResolvedValueOnce(ok as never)
-            .mockRejectedValueOnce(new Error('boom') as never)
-            .mockRejectedValueOnce(new Error('boom') as never)
-            .mockRejectedValueOnce(new Error('boom') as never)
+            .mockRejectedValueOnce(partial(new Error('boom')))
+            .mockRejectedValueOnce(partial(new Error('boom')))
+            .mockResolvedValueOnce(partial(ok))
+            .mockRejectedValueOnce(partial(new Error('boom')))
+            .mockRejectedValueOnce(partial(new Error('boom')))
+            .mockRejectedValueOnce(partial(new Error('boom')))
         const scheduler = make(fetchMock)
 
         scheduler.start(client)
@@ -185,7 +188,7 @@ describe('DirectoryStatsScheduler', () => {
 
         test('posts the public commands once, with the token', async () => {
             process.env.DISCORDBOTLIST_TOKEN = 'secret-a'
-            const fetchMock = jest.fn().mockResolvedValue(ok as never)
+            const fetchMock = jest.fn().mockResolvedValue(partial(ok))
             const scheduler = make(fetchMock)
             scheduler.setPublicCommands(commands)
 
@@ -262,7 +265,7 @@ describe('DirectoryStatsScheduler', () => {
 
         test('sends nothing without the discordbotlist token', async () => {
             process.env.DISCORD_BOTS_GG_TOKEN = 'secret-b'
-            const fetchMock = jest.fn().mockResolvedValue(ok as never)
+            const fetchMock = jest.fn().mockResolvedValue(partial(ok))
             const scheduler = make(fetchMock)
             scheduler.setPublicCommands(commands)
 

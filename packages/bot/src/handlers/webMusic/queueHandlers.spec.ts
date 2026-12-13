@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import type {
     MusicCommand,
     MusicCommandData,
@@ -188,10 +189,12 @@ describe('web music queueHandlers queue resolution', () => {
             },
         })
         const client = createClient()
-        ;(client.player.search as jest.Mock).mockResolvedValue({
-            tracks: [song, { title: 'Rain ASMR' }],
-            playlist: { title: 'Mix' },
-        } as never)
+        ;(client.player.search as jest.Mock).mockResolvedValue(
+            partial({
+                tracks: [song, { title: 'Rain ASMR' }],
+                playlist: { title: 'Mix' },
+            }),
+        )
 
         const result = await handleImportPlaylist(
             client,
@@ -213,10 +216,12 @@ describe('web music queueHandlers queue resolution', () => {
         dashboardVoiceChannelMock.mockReturnValue(channel)
         startInVoiceChannelMock.mockResolvedValue(undefined)
         const client = createClient()
-        ;(client.player.search as jest.Mock).mockResolvedValue({
-            tracks: [song],
-            playlist: { title: 'Mix' },
-        } as never)
+        ;(client.player.search as jest.Mock).mockResolvedValue(
+            partial({
+                tracks: [song],
+                playlist: { title: 'Mix' },
+            }),
+        )
         const cmd = createCommand('import_playlist', {
             url: 'https://open.spotify.com/playlist/1',
         })
@@ -242,9 +247,11 @@ describe('web music queueHandlers queue resolution', () => {
     it('asks to join a voice channel when importing with nothing playing', async () => {
         dashboardVoiceChannelMock.mockReturnValue(null)
         const client = createClient()
-        ;(client.player.search as jest.Mock).mockResolvedValue({
-            tracks: [{ title: 'Song' }],
-        } as never)
+        ;(client.player.search as jest.Mock).mockResolvedValue(
+            partial({
+                tracks: [{ title: 'Song' }],
+            }),
+        )
 
         const result = await handleImportPlaylist(
             client,

@@ -1,3 +1,4 @@
+import { partial } from '../../../../../tests/utils/partial.js'
 import type { ChatInputCommandInteraction } from 'discord.js'
 import type { GuildQueue } from 'discord-player'
 
@@ -92,12 +93,12 @@ function makeInteraction(overrides: object = {}): ChatInputCommandInteraction {
 describe('isAutoplayTrack', () => {
     it('returns true when metadata.isAutoplay is true', () => {
         expect(
-            isAutoplayTrack({ metadata: { isAutoplay: true } } as never),
+            isAutoplayTrack(partial({ metadata: { isAutoplay: true } })),
         ).toBe(true)
     })
 
     it('returns false when metadata.isAutoplay is absent', () => {
-        expect(isAutoplayTrack({ metadata: {} } as never)).toBe(false)
+        expect(isAutoplayTrack(partial({ metadata: {} }))).toBe(false)
     })
 
     it('returns false for null track', () => {

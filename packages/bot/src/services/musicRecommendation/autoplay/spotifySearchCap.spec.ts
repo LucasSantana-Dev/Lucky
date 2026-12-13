@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import type { GuildQueue, Track } from 'discord-player'
 import type { AutoplayContext } from './autoplayContext'
 
@@ -87,7 +88,7 @@ describe('one replenish spends at most the Spotify search cap (#2971)', () => {
             genreContext: {},
             seedArtistStreak: 1,
         } as unknown as AutoplayContext
-        const user = { id: 'u1' } as never
+        const user = partial({ id: 'u1' })
         const candidates = new Map()
 
         await collectSeedSimilarCandidates(ctx, user, candidates)

@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { GuildQueue } from 'discord-player'
 import {
     createMusicControlButtons,
     createMusicActionButtons,
@@ -86,7 +88,7 @@ beforeEach(() => {
 describe('createMusicControlButtons', () => {
     it('calls addComponents with 5 buttons', () => {
         const queue = createMockQueue(false, 0, 0)
-        createMusicControlButtons(queue as never, t)
+        createMusicControlButtons(partial<GuildQueue>(queue), t)
         const row = getRow()
         const [call] = row.addComponents.mock.calls
         expect((call as unknown[]).length).toBe(5)
@@ -95,12 +97,12 @@ describe('createMusicControlButtons', () => {
     it('labels the pause button Resume while paused and Pause while playing', () => {
         freshRowPerCall()
         const paused = createMusicControlButtons(
-            createMockQueue(true, 0, 0) as never,
+            partial(createMockQueue(true, 0, 0)),
             t,
         )
         expect(buttonsOf(paused)[1].setLabel).toHaveBeenCalledWith('Resume')
         const playing = createMusicControlButtons(
-            createMockQueue(false, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0)),
             t,
         )
         expect(buttonsOf(playing)[1].setLabel).toHaveBeenCalledWith('Pause')
@@ -109,7 +111,7 @@ describe('createMusicControlButtons', () => {
     it('disables Back without history and Shuffle with under two tracks', () => {
         freshRowPerCall()
         const row = createMusicControlButtons(
-            createMockQueue(false, 0, 1) as never,
+            partial(createMockQueue(false, 0, 1)),
             t,
         )
         expect(disabledOf(row)).toEqual([
@@ -124,7 +126,7 @@ describe('createMusicControlButtons', () => {
     it('enables Back with history and Shuffle with two tracks', () => {
         freshRowPerCall()
         const row = createMusicControlButtons(
-            createMockQueue(false, 1, 2) as never,
+            partial(createMockQueue(false, 1, 2)),
             t,
         )
         expect(disabledOf(row)).toEqual([
@@ -142,7 +144,7 @@ describe('createMusicActionButtons', () => {
 
     it('calls addComponents with 5 buttons', () => {
         const row = createMusicActionButtons(
-            createMockQueue(false, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0)),
             t,
         )
         expect(buttonsOf(row)).toHaveLength(5)
@@ -150,12 +152,12 @@ describe('createMusicActionButtons', () => {
 
     it('enables Clear Autoplay only while autoplay is on', () => {
         const autoplay = createMusicActionButtons(
-            createMockQueue(false, 0, 0, 3) as never,
+            partial(createMockQueue(false, 0, 0, 3)),
             t,
         )
         expect(disabledOf(autoplay)[2]).toBe(false)
         const off = createMusicActionButtons(
-            createMockQueue(false, 0, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0, 0)),
             t,
         )
         expect(disabledOf(off)[2]).toBe(true)
@@ -261,7 +263,7 @@ describe('createNowPlayingButtons', () => {
 
     it('shows every control in two labelled rows, no hidden menu', () => {
         const [playback, queueRow] = createNowPlayingButtons(
-            createMockQueue(false, 1, 3) as never,
+            partial(createMockQueue(false, 1, 3)),
             LABELS,
         )
 
@@ -296,7 +298,7 @@ describe('createNowPlayingButtons', () => {
         process.env.WEBAPP_FRONTEND_URL = 'https://lucky.example'
         try {
             const [, queueRow] = createNowPlayingButtons(
-                createMockQueue(false, 1, 3) as never,
+                partial(createMockQueue(false, 1, 3)),
                 { ...LABELS, openPlayer: 'Abrir player' },
             )
             const buttons = buttonsOf(queueRow) as unknown as Array<{
@@ -320,11 +322,11 @@ describe('createNowPlayingButtons', () => {
 
     it('turns Pause into Resume while paused', () => {
         const [playing] = createNowPlayingButtons(
-            createMockQueue(false, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0)),
             LABELS,
         )
         const [paused] = createNowPlayingButtons(
-            createMockQueue(true, 0, 0) as never,
+            partial(createMockQueue(true, 0, 0)),
             LABELS,
         )
 
@@ -336,11 +338,11 @@ describe('createNowPlayingButtons', () => {
 
     it('names the repeat mode on the repeat button', () => {
         const [, off] = createNowPlayingButtons(
-            createMockQueue(false, 0, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0, 0)),
             LABELS,
         )
         const [, track] = createNowPlayingButtons(
-            createMockQueue(false, 0, 0, 1) as never,
+            partial(createMockQueue(false, 0, 0, 1)),
             LABELS,
         )
 
@@ -354,7 +356,7 @@ describe('createNowPlayingButtons', () => {
 
     it('disables Back without history and Shuffle with under two tracks', () => {
         const [playback, queueRow] = createNowPlayingButtons(
-            createMockQueue(false, 0, 1) as never,
+            partial(createMockQueue(false, 0, 1)),
             LABELS,
         )
 
@@ -375,14 +377,14 @@ describe('Back on a repeating queue', () => {
         const queue = createMockQueue(false, 0, 3, 2)
         const upcoming = [{}, {}, {}]
         queue.tracks.toArray = () => upcoming
-        rememberFinishedTrack(queue as never, upcoming[2] as never)
+        rememberFinishedTrack(partial<GuildQueue>(queue), partial(upcoming[2]))
         return queue
     }
 
     it('keeps Back disabled on the first pass, before any song finished', () => {
         freshRowPerCall()
         const row = createMusicControlButtons(
-            createMockQueue(false, 0, 3, 2) as never,
+            partial(createMockQueue(false, 0, 3, 2)),
             t,
         )
         expect(disabledOf(row)[0]).toBe(true)
@@ -393,14 +395,14 @@ describe('Back on a repeating queue', () => {
     // Back used to stay greyed out for the whole session.
     it('enables Back in the control row with an empty history', () => {
         freshRowPerCall()
-        const row = createMusicControlButtons(repeatingQueue() as never, t)
+        const row = createMusicControlButtons(partial(repeatingQueue()), t)
         expect(disabledOf(row)[0]).toBe(false)
     })
 
     it('enables Back in the now-playing panel with an empty history', () => {
         freshRowPerCall()
         const [playback] = createNowPlayingButtons(
-            repeatingQueue() as never,
+            partial(repeatingQueue()),
             LABELS,
         )
         expect(
@@ -412,7 +414,7 @@ describe('Back on a repeating queue', () => {
     it('keeps Back disabled when the repeating queue is empty', () => {
         freshRowPerCall()
         const row = createMusicControlButtons(
-            createMockQueue(false, 0, 0, 2) as never,
+            partial(createMockQueue(false, 0, 0, 2)),
             t,
         )
         expect(disabledOf(row)[0]).toBe(true)
@@ -440,7 +442,7 @@ describe('refreshMusicComponents', () => {
                     MUSIC_BUTTON_IDS.MORE_CONTROLS,
                 ),
             ],
-            createMockQueue(true, 0, 0) as never,
+            partial(createMockQueue(true, 0, 0)),
             t,
         )
 
@@ -454,7 +456,7 @@ describe('refreshMusicComponents', () => {
                 row(MUSIC_BUTTON_IDS.PREVIOUS, MUSIC_BUTTON_IDS.PAUSE_RESUME),
                 row(MUSIC_BUTTON_IDS.STOP, MUSIC_BUTTON_IDS.CLEAR_QUEUE),
             ],
-            createMockQueue(false, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0)),
             t,
         )
 
@@ -470,7 +472,7 @@ describe('refreshMusicComponents', () => {
                 row(MUSIC_BUTTON_IDS.PREVIOUS, MUSIC_BUTTON_IDS.PAUSE_RESUME),
                 pages,
             ],
-            createMockQueue(false, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0)),
             t,
         )
 
@@ -481,7 +483,7 @@ describe('refreshMusicComponents', () => {
     it('falls back to the full panel when the message has no rows', () => {
         const rows = refreshMusicComponents(
             undefined,
-            createMockQueue(false, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0)),
             t,
         )
 
@@ -524,7 +526,7 @@ describe('refreshMusicComponents', () => {
     it('rebuilds the now-playing panel whole, without repeated buttons (LUCKY-8S)', () => {
         const rows = refreshMusicComponents(
             panelRows(),
-            createMockQueue(false, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0)),
             t,
             labels,
         )
@@ -540,7 +542,7 @@ describe('refreshMusicComponents', () => {
         const rows = panelRows()
         const refreshed = refreshMusicComponents(
             rows,
-            createMockQueue(false, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0)),
             t,
         )
 
@@ -552,7 +554,7 @@ describe('button labels follow the server language', () => {
     it('labels the controls and the page buttons in Portuguese', () => {
         freshRowPerCall()
         const controls = createMusicControlButtons(
-            createMockQueue(true, 0, 0) as never,
+            partial(createMockQueue(true, 0, 0)),
             tPt,
         )
         expect(buttonsOf(controls)[1].setLabel).toHaveBeenCalledWith(
@@ -560,7 +562,7 @@ describe('button labels follow the server language', () => {
         )
 
         const actions = createMusicActionButtons(
-            createMockQueue(false, 0, 0) as never,
+            partial(createMockQueue(false, 0, 0)),
             tPt,
         )
         const [stop, clear, clearAutoplay] = buttonsOf(actions)

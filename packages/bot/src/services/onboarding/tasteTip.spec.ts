@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { ChatInputCommandInteraction } from 'discord.js'
 import { MessageFlags } from 'discord.js'
 
 const prisma = {
@@ -55,7 +57,10 @@ function interactionFor({
         client: {},
         followUp,
     }
-    return { interaction: interaction as never, followUp }
+    return {
+        interaction: partial<ChatInputCommandInteraction>(interaction),
+        followUp,
+    }
 }
 
 describe('taste tip', () => {

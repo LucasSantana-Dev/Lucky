@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { GuildQueue } from 'discord-player'
 import {
     AsmrBlockedError,
     assertNotAsmr,
@@ -26,10 +28,13 @@ describe('isAsmrTrack', () => {
             true,
         )
         expect(() =>
-            assertNotAsmr('a\u2060smr good boy', {
-                tracks: [],
-                hasPlaylist: () => false,
-            } as never),
+            assertNotAsmr(
+                'a\u2060smr good boy',
+                partial({
+                    tracks: [],
+                    hasPlaylist: () => false,
+                }),
+            ),
         ).toThrow(AsmrBlockedError)
     })
 
@@ -41,7 +46,7 @@ describe('isAsmrTrack', () => {
 
 describe('assertNotAsmr', () => {
     const resultOf = (title: string, author = 'Artist') =>
-        ({ tracks: [{ title, author }], hasPlaylist: () => false }) as never
+        partial({ tracks: [{ title, author }], hasPlaylist: () => false })
 
     it('rejects a text search that asks for ASMR', () => {
         expect(() => assertNotAsmr('asmr good boy', resultOf('Song'))).toThrow(
@@ -65,10 +70,10 @@ describe('assertNotAsmr', () => {
     })
 
     it('lets a playlist through: its ASMR tracks are dropped when queued', () => {
-        const playlist = {
+        const playlist = partial({
             tracks: [{ title: 'ASMR intro', author: 'x' }],
             hasPlaylist: () => true,
-        } as never
+        })
         expect(() => assertNotAsmr('my mix', playlist)).not.toThrow()
     })
 })
@@ -79,7 +84,7 @@ describe('dropAsmrTracks', () => {
         const song = { title: 'Royals', author: 'Lorde' }
         const queue = { guild: { id: 'g1' }, removeTrack: jest.fn() }
 
-        dropAsmrTracks(queue as never, [asmr, song] as never)
+        dropAsmrTracks(partial<GuildQueue>(queue), partial([asmr, song]))
 
         expect(queue.removeTrack).toHaveBeenCalledTimes(1)
         expect(queue.removeTrack).toHaveBeenCalledWith(asmr)

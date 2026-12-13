@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 jest.mock('@lucky/shared/utils', () => ({
     infoLog: jest.fn(),
     errorLog: jest.fn(),
@@ -408,10 +409,12 @@ describe('remind in DMs (#2619)', () => {
     })
 
     test('list shows the server name per line, with a fallback for guilds the bot left', async () => {
-        reminderServiceMock.listPending.mockResolvedValue([
-            row({ id: 'aaaaaaaa1', guildId: 'guild-1' }),
-            row({ id: 'bbbbbbbb2', guildId: 'gone' }),
-        ] as never)
+        reminderServiceMock.listPending.mockResolvedValue(
+            partial([
+                row({ id: 'aaaaaaaa1', guildId: 'guild-1' }),
+                row({ id: 'bbbbbbbb2', guildId: 'gone' }),
+            ]),
+        )
         await remindCommand.execute({
             client: createMockClient({}),
             interaction: asInteraction(
@@ -450,9 +453,9 @@ describe('remind in DMs (#2619)', () => {
     })
 
     test('delete works in DM with a null guildId', async () => {
-        reminderServiceMock.findPendingByIdPrefix.mockResolvedValueOnce([
-            row({}),
-        ] as never)
+        reminderServiceMock.findPendingByIdPrefix.mockResolvedValueOnce(
+            partial([row({})]),
+        )
         await remindCommand.execute({
             client: createMockClient({}),
             interaction: asInteraction(dmInteraction('delete', 'abc12345')),

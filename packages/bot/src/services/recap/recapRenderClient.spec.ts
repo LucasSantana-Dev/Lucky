@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import {
     RENDER_MAX_RESPONSE_BYTES,
     requestRecapCard,
@@ -11,7 +12,7 @@ function jpegResponse(
     body: Uint8Array = JPEG,
     headers: Record<string, string> = {},
 ) {
-    return new Response(body as never, {
+    return new Response(partial(body), {
         status: 200,
         headers: { 'content-type': 'image/jpeg', ...headers },
     })
@@ -123,7 +124,7 @@ describe('requestRecapCard', () => {
         const fetchFn = jest
             .fn()
             .mockResolvedValue(
-                new Response(JPEG as never, { status: 200, headers }),
+                new Response(partial(JPEG), { status: 200, headers }),
             )
         expect(await requestRecapCard({}, { fetch: asFetch(fetchFn) })).toEqual(
             {

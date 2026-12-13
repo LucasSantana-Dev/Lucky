@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 const setExtractorDegradedMock = jest.fn()
 const errorLogMock = jest.fn()
 const infoLogMock = jest.fn()
@@ -41,8 +42,7 @@ jest.mock('./soundcloudMatcher', () => ({
 
 import { registerSpotifyExtractor } from './playerFactory'
 
-const playerWith = (register: unknown) =>
-    ({ extractors: { register } }) as never
+const playerWith = (register: unknown) => partial({ extractors: { register } })
 
 describe('registerSpotifyExtractor health signal', () => {
     beforeEach(() => jest.clearAllMocks())

@@ -1,3 +1,4 @@
+import { partial } from '../../../../../../tests/utils/partial.js'
 import type { ChatInputCommandInteraction } from 'discord.js'
 
 const mockInteractionReply = jest.fn()
@@ -68,7 +69,7 @@ describe('handleFeedback', () => {
 
     it('saves feedback for the playing track', async () => {
         mockSetFeedback.mockResolvedValue(true)
-        await handleFeedback(interactionWith(null), {} as never)
+        await handleFeedback(interactionWith(null), partial({}))
         expect(mockSetFeedback).toHaveBeenCalledWith(
             'guild-1',
             'user-1',
@@ -81,7 +82,7 @@ describe('handleFeedback', () => {
 
     it('replies with an error when the write fails (#2686)', async () => {
         mockSetFeedback.mockResolvedValue(false)
-        await handleFeedback(interactionWith(null), {} as never)
+        await handleFeedback(interactionWith(null), partial({}))
         expect(mockInteractionReply).toHaveBeenCalledTimes(1)
         expect(embedKind()).toBe('error')
     })
@@ -89,7 +90,7 @@ describe('handleFeedback', () => {
     it('does not store a vote under a key autoplay never reads (#2686)', async () => {
         await handleFeedback(
             interactionWith('https://x/other-track'),
-            {} as never,
+            partial({}),
         )
         expect(mockSetFeedback).not.toHaveBeenCalled()
         expect(embedKind()).toBe('warning')
@@ -108,7 +109,7 @@ describe('handleFeedback', () => {
         mockSetFeedback.mockResolvedValue(true)
         await handleFeedback(
             interactionWith('https://youtu.be/dQw4w9WgXcQ?si=abc'),
-            {} as never,
+            partial({}),
         )
         expect(mockSetFeedback).toHaveBeenCalledTimes(1)
         expect(embedKind()).toBe('success')

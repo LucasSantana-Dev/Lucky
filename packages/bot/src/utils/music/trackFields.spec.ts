@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import type { Track } from 'discord-player'
 import { trackSource, trackAlbumName, trackAlbumPosition } from './trackFields'
 
@@ -14,7 +15,7 @@ describe('trackSource', () => {
 
     it('returns undefined when source is null or not a string', () => {
         expect(trackSource(asTrack({ source: null as never }))).toBeUndefined()
-        expect(trackSource(asTrack({ source: 7 as never }))).toBeUndefined()
+        expect(trackSource(asTrack({ source: partial(7) }))).toBeUndefined()
     })
 })
 
@@ -31,7 +32,7 @@ describe('trackAlbumName', () => {
     })
 
     it('returns undefined when name is not a string', () => {
-        const track = asTrack({ raw: { album: { name: 42 as never } } })
+        const track = asTrack({ raw: { album: { name: partial(42) } } })
         expect(trackAlbumName(track)).toBeUndefined()
     })
 })
@@ -46,7 +47,7 @@ describe('trackAlbumPosition', () => {
     it('reads the album title and track number from the playlist', () => {
         const track = asTrack({
             url: 'u2',
-            playlist: album('album') as never,
+            playlist: partial(album('album')),
         })
         expect(trackAlbumPosition(track)).toEqual({
             album: 'Abbey Road',
@@ -59,13 +60,13 @@ describe('trackAlbumPosition', () => {
         expect(trackAlbumPosition(asTrack({ url: 'u2' }))).toBeUndefined()
         expect(
             trackAlbumPosition(
-                asTrack({ url: 'u2', playlist: album('playlist') as never }),
+                asTrack({ url: 'u2', playlist: partial(album('playlist')) }),
             ),
         ).toBeUndefined()
     })
 
     it('returns undefined when the track is not in the album listing', () => {
-        const track = asTrack({ url: 'u9', playlist: album('album') as never })
+        const track = asTrack({ url: 'u9', playlist: partial(album('album')) })
         expect(trackAlbumPosition(track)).toBeUndefined()
     })
 })

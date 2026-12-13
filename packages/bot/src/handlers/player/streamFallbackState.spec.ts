@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { Track } from 'discord-player'
 import {
     clearBridgeStamps,
     getStreamBridgeFallbackLabel,
@@ -139,14 +141,14 @@ describe('clearBridgeStamps', () => {
             isAutoplay: true,
             [STREAM_BRIDGE_FALLBACK_METADATA_KEY]: 'soundcloud-full',
         })
-        clearBridgeStamps(track as never)
+        clearBridgeStamps(partial<Track>(track))
         expect(track.metadata).toEqual({ isAutoplay: true })
     })
 
     it('does not touch metadata without stamps', () => {
         const track = trackWith({ isAutoplay: true })
-        clearBridgeStamps(track as never)
-        clearBridgeStamps(trackWith(null) as never)
+        clearBridgeStamps(partial<Track>(track))
+        clearBridgeStamps(partial(trackWith(null)))
         expect(track.setMetadata).not.toHaveBeenCalled()
     })
 })

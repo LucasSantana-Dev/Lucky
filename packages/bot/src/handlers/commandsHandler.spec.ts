@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 import {
     Collection,
     PermissionFlagsBits,
@@ -170,9 +171,11 @@ describe('commandsHandler', () => {
             async (name) => {
                 __setManagementSuiteForTests(false)
                 const command = createMockCommand({ category: 'moderation' })
-                const interaction = createMockInteraction({
-                    commandName: name,
-                } as never)
+                const interaction = createMockInteraction(
+                    partial({
+                        commandName: name,
+                    }),
+                )
                 const client = createMockClient()
                 client.commands.set(name, command)
 
@@ -191,9 +194,11 @@ describe('commandsHandler', () => {
 
         it('does not gate management commands behind AUTO_MESSAGES', async () => {
             const command = createMockCommand({ category: 'management' })
-            const interaction = createMockInteraction({
-                commandName: 'settings',
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    commandName: 'settings',
+                }),
+            )
             const client = createMockClient()
             client.commands.set('settings', command)
 
@@ -212,9 +217,11 @@ describe('commandsHandler', () => {
                 false,
             )
             const command = createMockCommand({ category: 'management' })
-            const interaction = createMockInteraction({
-                commandName: name,
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    commandName: name,
+                }),
+            )
             const client = createMockClient()
             client.commands.set(name, command)
 
@@ -237,11 +244,13 @@ describe('commandsHandler', () => {
                 false,
             )
             const command = createMockCommand({ category: 'management' })
-            const interaction = createMockInteraction({
-                commandName: name,
-                isChatInputCommand: () => true,
-                options: { getSubcommand: () => sub },
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    commandName: name,
+                    isChatInputCommand: () => true,
+                    options: { getSubcommand: () => sub },
+                }),
+            )
             const client = createMockClient()
             client.commands.set(name, command)
 
@@ -256,11 +265,13 @@ describe('commandsHandler', () => {
                 false,
             )
             const command = createMockCommand({ category: 'management' })
-            const interaction = createMockInteraction({
-                commandName: 'embed',
-                isChatInputCommand: () => true,
-                options: { getSubcommand: () => 'create' },
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    commandName: 'embed',
+                    isChatInputCommand: () => true,
+                    options: { getSubcommand: () => 'create' },
+                }),
+            )
             const client = createMockClient()
             client.commands.set('embed', command)
 
@@ -324,7 +335,7 @@ describe('commandsHandler', () => {
             ;(command.execute as jest.Mock).mockRejectedValue(
                 new Error('Command failed'),
             )
-            const interaction = createMockInteraction({ guild: null } as never)
+            const interaction = createMockInteraction(partial({ guild: null }))
             const client = createMockClient()
             client.commands.set('test', command)
 
@@ -381,9 +392,11 @@ describe('commandsHandler', () => {
             const command = createMockCommand({
                 botPermissions: [PermissionFlagsBits.BanMembers],
             })
-            const interaction = createMockInteraction({
-                appPermissions: new PermissionsBitField(),
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    appPermissions: new PermissionsBitField(),
+                }),
+            )
             const client = createMockClient()
             client.commands.set('test', command)
 
@@ -403,11 +416,13 @@ describe('commandsHandler', () => {
             const command = createMockCommand({
                 botPermissions: [PermissionFlagsBits.BanMembers],
             })
-            const interaction = createMockInteraction({
-                appPermissions: new PermissionsBitField(
-                    PermissionFlagsBits.BanMembers,
-                ),
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    appPermissions: new PermissionsBitField(
+                        PermissionFlagsBits.BanMembers,
+                    ),
+                }),
+            )
             const client = createMockClient()
             client.commands.set('test', command)
 
@@ -422,9 +437,11 @@ describe('commandsHandler', () => {
 
         it('should allow command without botPermissions check', async () => {
             const command = createMockCommand({ botPermissions: undefined })
-            const interaction = createMockInteraction({
-                appPermissions: new PermissionsBitField(),
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    appPermissions: new PermissionsBitField(),
+                }),
+            )
             const client = createMockClient()
             client.commands.set('test', command)
 
@@ -440,9 +457,11 @@ describe('commandsHandler', () => {
             const command = createMockCommand({
                 botPermissions: [PermissionFlagsBits.BanMembers],
             })
-            const interaction = createMockInteraction({
-                appPermissions: null as never,
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    appPermissions: null as never,
+                }),
+            )
             const client = createMockClient()
             client.commands.set('test', command)
 
@@ -465,11 +484,13 @@ describe('commandsHandler', () => {
                     PermissionFlagsBits.KickMembers,
                 ],
             })
-            const interaction = createMockInteraction({
-                appPermissions: new PermissionsBitField(
-                    PermissionFlagsBits.BanMembers,
-                ),
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    appPermissions: new PermissionsBitField(
+                        PermissionFlagsBits.BanMembers,
+                    ),
+                }),
+            )
             const client = createMockClient()
             client.commands.set('test', command)
 
@@ -489,9 +510,11 @@ describe('commandsHandler', () => {
             const command = createMockCommand({
                 botPermissions: [PermissionFlagsBits.BanMembers],
             })
-            const interaction = createMockInteraction({
-                appPermissions: new PermissionsBitField(),
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    appPermissions: new PermissionsBitField(),
+                }),
+            )
             const client = createMockClient()
             client.commands.set('test', command)
 
@@ -586,9 +609,11 @@ describe('commandsHandler', () => {
 
         it('records an unknown command as user_error with known=false', async () => {
             await executeCommand({
-                interaction: createMockInteraction({
-                    commandName: 'zzz',
-                } as never),
+                interaction: createMockInteraction(
+                    partial({
+                        commandName: 'zzz',
+                    }),
+                ),
                 client: createMockClient(),
             })
             expect(maybeAskAdminForFeedbackMock).not.toHaveBeenCalled()
@@ -703,10 +728,13 @@ describe('commandsHandler', () => {
                 contextMenus: new Collection(),
             } as any)
             const execute = jest.fn().mockResolvedValue(undefined)
-            client.contextMenus.set('Move message', {
-                category: 'general',
-                execute,
-            } as never)
+            client.contextMenus.set(
+                'Move message',
+                partial({
+                    category: 'general',
+                    execute,
+                }),
+            )
             await executeContextMenu({
                 interaction: {
                     commandName: 'Move message',
@@ -963,7 +991,7 @@ describe('commandsHandler', () => {
             const client = createMockClient({
                 contextMenus: new Collection(),
             } as any)
-            if (menu) client.contextMenus.set('Move message', menu as never)
+            if (menu) client.contextMenus.set('Move message', partial(menu))
             return client
         }
 

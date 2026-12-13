@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 import { asFixture } from '../../tests/utils/services/serviceFixtures.js'
 const parseURLMock = jest.fn()
 const debugLogMock = jest.fn()
@@ -58,7 +59,7 @@ const makeChannel = (overrides: Record<string, unknown> = {}) => ({
 
 const makeClient = (channel: unknown = makeChannel()) => ({
     channels: {
-        fetch: jest.fn().mockResolvedValue(channel as never),
+        fetch: jest.fn().mockResolvedValue(partial(channel)),
     },
 })
 
@@ -133,7 +134,7 @@ describe('startRssBridgeService', () => {
     })
 
     it('errorLogs feed errors internally without failing startup', async () => {
-        parseURLMock.mockRejectedValue(new Error('network error') as never)
+        parseURLMock.mockRejectedValue(partial(new Error('network error')))
         await startRssBridgeService(asFixture(makeClient()))
 
         // pollRssFeed has its own try-catch — error is swallowed there, not at startup
@@ -149,7 +150,7 @@ describe('startRssBridgeService', () => {
     })
 
     it('logs startup message and begins polling on happy path', async () => {
-        parseURLMock.mockResolvedValue({ items: [] } as never)
+        parseURLMock.mockResolvedValue(partial({ items: [] }))
         await startRssBridgeService(asFixture(makeClient()))
 
         expect(infoLogMock).toHaveBeenCalledWith(
@@ -168,7 +169,7 @@ describe('stopRssBridgeService', () => {
     })
 
     it('clears the interval and logs when service is running', async () => {
-        parseURLMock.mockResolvedValue({ items: [] } as never)
+        parseURLMock.mockResolvedValue(partial({ items: [] }))
         await startRssBridgeService(asFixture(makeClient()))
         infoLogMock.mockClear()
 
@@ -182,7 +183,7 @@ describe('stopRssBridgeService', () => {
     })
 
     it('is a no-op when called twice', async () => {
-        parseURLMock.mockResolvedValue({ items: [] } as never)
+        parseURLMock.mockResolvedValue(partial({ items: [] }))
         await startRssBridgeService(asFixture(makeClient()))
         stopRssBridgeService()
         infoLogMock.mockClear()
@@ -195,7 +196,7 @@ describe('stopRssBridgeService', () => {
 
 describe('RSS feed polling', () => {
     it('debugLogs and returns when feed has no items', async () => {
-        parseURLMock.mockResolvedValue({ items: [] } as never)
+        parseURLMock.mockResolvedValue(partial({ items: [] }))
         await startRssBridgeService(asFixture(makeClient()))
 
         expect(debugLogMock).toHaveBeenCalledWith(
@@ -208,7 +209,7 @@ describe('RSS feed polling', () => {
 
     it('errorLogs when channel is not text-based', async () => {
         const nonTextChannel = { isTextBased: () => false }
-        parseURLMock.mockResolvedValue({ items: [makeFeedItem()] } as never)
+        parseURLMock.mockResolvedValue(partial({ items: [makeFeedItem()] }))
         await startRssBridgeService(asFixture(makeClient(nonTextChannel)))
 
         expect(errorLogMock).toHaveBeenCalledWith(
@@ -221,7 +222,7 @@ describe('RSS feed polling', () => {
 
     it('errorLogs when channel lacks send method', async () => {
         const channelNoSend = { isTextBased: () => true }
-        parseURLMock.mockResolvedValue({ items: [makeFeedItem()] } as never)
+        parseURLMock.mockResolvedValue(partial({ items: [makeFeedItem()] }))
         await startRssBridgeService(asFixture(makeClient(channelNoSend)))
 
         expect(errorLogMock).toHaveBeenCalledWith(
@@ -232,9 +233,11 @@ describe('RSS feed polling', () => {
     })
 
     it('debugLogs and skips items with no link or guid', async () => {
-        parseURLMock.mockResolvedValue({
-            items: [makeFeedItem({ link: undefined, guid: undefined })],
-        } as never)
+        parseURLMock.mockResolvedValue(
+            partial({
+                items: [makeFeedItem({ link: undefined, guid: undefined })],
+            }),
+        )
         await startRssBridgeService(asFixture(makeClient()))
 
         expect(debugLogMock).toHaveBeenCalledWith(
@@ -247,9 +250,11 @@ describe('RSS feed polling', () => {
 
     it('falls back to the raw link as dedup key for unparseable links', async () => {
         const channel = makeChannel()
-        parseURLMock.mockResolvedValue({
-            items: [makeFeedItem({ link: 'not-a-url' })],
-        } as never)
+        parseURLMock.mockResolvedValue(
+            partial({
+                items: [makeFeedItem({ link: 'not-a-url' })],
+            }),
+        )
         await startRssBridgeService(asFixture(makeClient(channel)))
 
         // Unparseable URL → extractSlug null → the raw link becomes the key
@@ -261,7 +266,7 @@ describe('RSS feed polling', () => {
 
     it('debugLogs and skips items already in DB', async () => {
         findUniqueMock.mockResolvedValue({ slug: 'my-guide' })
-        parseURLMock.mockResolvedValue({ items: [makeFeedItem()] } as never)
+        parseURLMock.mockResolvedValue(partial({ items: [makeFeedItem()] }))
         await startRssBridgeService(asFixture(makeClient()))
 
         expect(debugLogMock).toHaveBeenCalledWith(
@@ -274,7 +279,7 @@ describe('RSS feed polling', () => {
 
     it('creates DB record and sends Discord embed for new item', async () => {
         const channel = makeChannel()
-        parseURLMock.mockResolvedValue({ items: [makeFeedItem()] } as never)
+        parseURLMock.mockResolvedValue(partial({ items: [makeFeedItem()] }))
         await startRssBridgeService(asFixture(makeClient(channel)))
 
         expect(createMock).toHaveBeenCalledWith({
@@ -299,14 +304,16 @@ describe('RSS feed polling', () => {
 
     it('uses content when description is absent', async () => {
         const channel = makeChannel()
-        parseURLMock.mockResolvedValue({
-            items: [
-                makeFeedItem({
-                    description: undefined,
-                    content: 'Content text',
-                }),
-            ],
-        } as never)
+        parseURLMock.mockResolvedValue(
+            partial({
+                items: [
+                    makeFeedItem({
+                        description: undefined,
+                        content: 'Content text',
+                    }),
+                ],
+            }),
+        )
         await startRssBridgeService(asFixture(makeClient(channel)))
 
         expect(channel.send).toHaveBeenCalledWith(
@@ -320,9 +327,11 @@ describe('RSS feed polling', () => {
 
     it('falls back to "Untitled" when item has no title', async () => {
         const channel = makeChannel()
-        parseURLMock.mockResolvedValue({
-            items: [makeFeedItem({ title: undefined })],
-        } as never)
+        parseURLMock.mockResolvedValue(
+            partial({
+                items: [makeFeedItem({ title: undefined })],
+            }),
+        )
         await startRssBridgeService(asFixture(makeClient(channel)))
 
         expect(channel.send).toHaveBeenCalledWith(
@@ -337,9 +346,11 @@ describe('RSS feed polling', () => {
     it('truncates description longer than 150 characters', async () => {
         const channel = makeChannel()
         const longDesc = 'A'.repeat(200)
-        parseURLMock.mockResolvedValue({
-            items: [makeFeedItem({ description: longDesc })],
-        } as never)
+        parseURLMock.mockResolvedValue(
+            partial({
+                items: [makeFeedItem({ description: longDesc })],
+            }),
+        )
         await startRssBridgeService(asFixture(makeClient(channel)))
 
         const embed = (channel.send as jest.Mock).mock.calls[0] as [
@@ -353,9 +364,11 @@ describe('RSS feed polling', () => {
     it('does not truncate description 150 characters or shorter', async () => {
         const channel = makeChannel()
         const desc = 'B'.repeat(150)
-        parseURLMock.mockResolvedValue({
-            items: [makeFeedItem({ description: desc })],
-        } as never)
+        parseURLMock.mockResolvedValue(
+            partial({
+                items: [makeFeedItem({ description: desc })],
+            }),
+        )
         await startRssBridgeService(asFixture(makeClient(channel)))
 
         const embed = (channel.send as jest.Mock).mock.calls[0] as [
@@ -374,9 +387,9 @@ describe('RSS feed polling', () => {
             title: 'Guide 2',
         })
         createMock
-            .mockRejectedValueOnce(new Error('DB error') as never)
-            .mockResolvedValueOnce({ slug: 'guide-2' } as never)
-        parseURLMock.mockResolvedValue({ items: [item1, item2] } as never)
+            .mockRejectedValueOnce(partial(new Error('DB error')))
+            .mockResolvedValueOnce(partial({ slug: 'guide-2' }))
+        parseURLMock.mockResolvedValue(partial({ items: [item1, item2] }))
 
         await startRssBridgeService(asFixture(makeClient(channel)))
 
@@ -401,7 +414,7 @@ describe('RSS feed polling', () => {
                 title: 'Guide B',
             }),
         ]
-        parseURLMock.mockResolvedValue({ items } as never)
+        parseURLMock.mockResolvedValue(partial({ items }))
 
         await startRssBridgeService(asFixture(makeClient(channel)))
 
@@ -424,9 +437,11 @@ describe('RSS feed polling', () => {
 
         it('sends RSS item with role mention when mentionRoleId is set', async () => {
             subFindManyMock.mockResolvedValue([sub('role1')])
-            parseURLMock.mockResolvedValue({
-                items: [makeFeedItem({ guid: 'guid-1' })],
-            } as never)
+            parseURLMock.mockResolvedValue(
+                partial({
+                    items: [makeFeedItem({ guid: 'guid-1' })],
+                }),
+            )
             const channel = makeChannel()
             await startRssBridgeService(asFixture(makeClient(channel)))
 
@@ -440,9 +455,11 @@ describe('RSS feed polling', () => {
 
         it('sends no mention when mentionRoleId is not set', async () => {
             subFindManyMock.mockResolvedValue([sub(null)])
-            parseURLMock.mockResolvedValue({
-                items: [makeFeedItem({ guid: 'guid-1' })],
-            } as never)
+            parseURLMock.mockResolvedValue(
+                partial({
+                    items: [makeFeedItem({ guid: 'guid-1' })],
+                }),
+            )
             const channel = makeChannel()
             await startRssBridgeService(asFixture(makeClient(channel)))
 
@@ -467,7 +484,7 @@ describe('dead feed handling (#3088)', () => {
     })
 
     it('logs a 404 at warning level, not as a Sentry error', async () => {
-        parseURLMock.mockRejectedValue(deadFeed() as never)
+        parseURLMock.mockRejectedValue(partial(deadFeed()))
         await startRssBridgeService(asFixture(makeClient()))
 
         expect(errorLogMock).not.toHaveBeenCalled()
@@ -477,7 +494,7 @@ describe('dead feed handling (#3088)', () => {
     })
 
     it('still reports other failures as errors', async () => {
-        parseURLMock.mockRejectedValue(new Error('boom') as never)
+        parseURLMock.mockRejectedValue(partial(new Error('boom')))
         await startRssBridgeService(asFixture(makeClient()))
 
         expect(errorLogMock).toHaveBeenCalledWith(
@@ -486,7 +503,7 @@ describe('dead feed handling (#3088)', () => {
     })
 
     it('backs off after 3 failures and tells the guild once', async () => {
-        parseURLMock.mockRejectedValue(deadFeed() as never)
+        parseURLMock.mockRejectedValue(partial(deadFeed()))
         const channel = makeChannel()
         await startRssBridgeService(asFixture(makeClient(channel)))
         await jest.advanceTimersByTimeAsync(HOUR)
@@ -509,10 +526,10 @@ describe('dead feed handling (#3088)', () => {
     })
 
     it('retries the notice when the first send fails', async () => {
-        parseURLMock.mockRejectedValue(deadFeed() as never)
+        parseURLMock.mockRejectedValue(partial(deadFeed()))
         const send = jest
             .fn()
-            .mockRejectedValueOnce(new Error('discord down') as never)
+            .mockRejectedValueOnce(partial(new Error('discord down')))
             .mockResolvedValue(undefined as never)
         await startRssBridgeService(
             asFixture(makeClient(makeChannel({ send }))),
@@ -530,7 +547,7 @@ describe('dead feed handling (#3088)', () => {
     })
 
     it('downgrades non-dead failures to warnings after the threshold', async () => {
-        parseURLMock.mockRejectedValue(new Error('boom') as never)
+        parseURLMock.mockRejectedValue(partial(new Error('boom')))
         await startRssBridgeService(asFixture(makeClient()))
         await jest.advanceTimersByTimeAsync(HOUR * 2)
         expect(errorLogMock).toHaveBeenCalledTimes(3)
@@ -549,11 +566,11 @@ describe('dead feed handling (#3088)', () => {
 
     it('treats the first failure after recovery as a fresh failure', async () => {
         parseURLMock
-            .mockRejectedValueOnce(new Error('boom') as never)
-            .mockRejectedValueOnce(new Error('boom') as never)
-            .mockRejectedValueOnce(new Error('boom') as never)
-            .mockResolvedValueOnce({ items: [] } as never)
-            .mockRejectedValue(new Error('boom') as never)
+            .mockRejectedValueOnce(partial(new Error('boom')))
+            .mockRejectedValueOnce(partial(new Error('boom')))
+            .mockRejectedValueOnce(partial(new Error('boom')))
+            .mockResolvedValueOnce(partial({ items: [] }))
+            .mockRejectedValue(partial(new Error('boom')))
         await startRssBridgeService(asFixture(makeClient()))
         await jest.advanceTimersByTimeAsync(HOUR * 2)
         expect(parseURLMock).toHaveBeenCalledTimes(3)

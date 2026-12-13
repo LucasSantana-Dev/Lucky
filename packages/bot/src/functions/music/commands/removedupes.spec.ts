@@ -1,3 +1,5 @@
+import { partial } from '../../../../tests/utils/partial.js'
+import type { GuildQueue } from 'discord-player'
 jest.mock('../../../i18n/acknowledgeAndTranslate', () => ({
     acknowledgeAndTranslate: jest.fn(async () =>
         jest
@@ -52,7 +54,7 @@ function queueOf(
 
 const interaction = { guildId: 'guild-1', user: { id: 'user-1' } }
 const run = () =>
-    removedupesCommand.execute({ client: {}, interaction } as never)
+    removedupesCommand.execute(partial({ client: {}, interaction }))
 const replied = () => (interactionReply as jest.Mock).mock.calls[0][0].content
 
 describe('/removedupes', () => {
@@ -70,7 +72,7 @@ describe('/removedupes', () => {
         const other = track('Karma Police', 'Radiohead', 'https://a/2')
         const { queue, remove } = queueOf([first, sameLink, other, sameSong])
 
-        expect(removeDuplicateTracks(queue as never)).toBe(2)
+        expect(removeDuplicateTracks(partial<GuildQueue>(queue))).toBe(2)
         expect(remove.mock.calls.map(([removed]) => removed)).toEqual([
             sameLink,
             sameSong,
@@ -82,7 +84,7 @@ describe('/removedupes', () => {
         const copy = track('Creep', 'Radiohead', 'https://a/1')
         const { queue, remove } = queueOf([copy], playing)
 
-        expect(removeDuplicateTracks(queue as never)).toBe(1)
+        expect(removeDuplicateTracks(partial<GuildQueue>(queue))).toBe(1)
         expect(remove).toHaveBeenCalledWith(copy)
     })
 
@@ -91,7 +93,7 @@ describe('/removedupes', () => {
         const otherUpload = track('creep', 'RADIOHEAD', 'https://b/7')
         const { queue, remove } = queueOf([otherUpload], playing)
 
-        expect(removeDuplicateTracks(queue as never)).toBe(1)
+        expect(removeDuplicateTracks(partial<GuildQueue>(queue))).toBe(1)
         expect(remove).toHaveBeenCalledWith(otherUpload)
     })
 
@@ -104,7 +106,7 @@ describe('/removedupes', () => {
         )
         const { queue, remove } = queueOf([first, remaster])
 
-        expect(removeDuplicateTracks(queue as never)).toBe(1)
+        expect(removeDuplicateTracks(partial<GuildQueue>(queue))).toBe(1)
         expect(remove).toHaveBeenCalledWith(remaster)
     })
 
@@ -114,7 +116,7 @@ describe('/removedupes', () => {
             track('\u0915', 'Artist', 'https://a/2'),
         ])
 
-        expect(removeDuplicateTracks(queue as never)).toBe(0)
+        expect(removeDuplicateTracks(partial<GuildQueue>(queue))).toBe(0)
         expect(remove).not.toHaveBeenCalled()
     })
 
@@ -124,7 +126,7 @@ describe('/removedupes', () => {
             track('Stay', 'Zedd, Hayley Williams', 'https://a/2'),
         ])
 
-        expect(removeDuplicateTracks(queue as never)).toBe(0)
+        expect(removeDuplicateTracks(partial<GuildQueue>(queue))).toBe(0)
         expect(remove).not.toHaveBeenCalled()
     })
 
@@ -136,7 +138,7 @@ describe('/removedupes', () => {
             track('Intro', '', 'https://a/4'),
         ])
 
-        expect(removeDuplicateTracks(queue as never)).toBe(0)
+        expect(removeDuplicateTracks(partial<GuildQueue>(queue))).toBe(0)
         expect(remove).not.toHaveBeenCalled()
     })
 
@@ -146,7 +148,7 @@ describe('/removedupes', () => {
             track('Creep', 'TLC', 'https://a/2'),
         ])
 
-        expect(removeDuplicateTracks(queue as never)).toBe(0)
+        expect(removeDuplicateTracks(partial<GuildQueue>(queue))).toBe(0)
         expect(remove).not.toHaveBeenCalled()
     })
 

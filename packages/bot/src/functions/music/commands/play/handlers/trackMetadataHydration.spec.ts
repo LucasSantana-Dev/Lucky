@@ -1,3 +1,4 @@
+import { partial } from '../../../../../../tests/utils/partial.js'
 import type { SearchResult, Track } from 'discord-player'
 
 const warnLogMock = jest.fn()
@@ -69,12 +70,14 @@ describe('ensureTrackMetadata', () => {
 
     it('fills an empty YouTube track from oEmbed before play', async () => {
         fetchMock.mockResolvedValue(
-            oEmbedResponse({
-                title: 'Lil Peep | 1 Hour Chill Mix',
-                author_name: 'shimgu',
-                thumbnail_url:
-                    'https://i.ytimg.com/vi/XxnUy3MKHoM/hqdefault.jpg',
-            }) as never,
+            partial(
+                oEmbedResponse({
+                    title: 'Lil Peep | 1 Hour Chill Mix',
+                    author_name: 'shimgu',
+                    thumbnail_url:
+                        'https://i.ytimg.com/vi/XxnUy3MKHoM/hqdefault.jpg',
+                }),
+            ),
         )
         const track = trackOf()
 
@@ -93,7 +96,7 @@ describe('ensureTrackMetadata', () => {
     })
 
     it('rejects when oEmbed fails, so nothing plays with a blank title', async () => {
-        fetchMock.mockResolvedValue(oEmbedResponse({}, false) as never)
+        fetchMock.mockResolvedValue(partial(oEmbedResponse({}, false)))
 
         await expect(
             ensureTrackMetadata(resultOf([trackOf()])),
@@ -102,7 +105,7 @@ describe('ensureTrackMetadata', () => {
 
     it('rejects when oEmbed throws (timeout, network)', async () => {
         fetchMock.mockRejectedValue(
-            new Error('The operation was aborted') as never,
+            partial(new Error('The operation was aborted')),
         )
 
         await expect(
@@ -111,7 +114,7 @@ describe('ensureTrackMetadata', () => {
     })
 
     it('rejects when oEmbed answers without a title', async () => {
-        fetchMock.mockResolvedValue(oEmbedResponse({ title: '  ' }) as never)
+        fetchMock.mockResolvedValue(partial(oEmbedResponse({ title: '  ' })))
 
         await expect(
             ensureTrackMetadata(resultOf([trackOf()])),

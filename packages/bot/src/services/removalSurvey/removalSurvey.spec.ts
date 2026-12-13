@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import {
     describe,
     it,
@@ -82,8 +83,9 @@ import {
     sendRemovalSurvey,
 } from './removalSurvey'
 
-const t = ((key: string, vars?: object) =>
-    vars ? `${key} ${JSON.stringify(vars)}` : key) as never
+const t = partial((key: string, vars?: object) =>
+    vars ? `${key} ${JSON.stringify(vars)}` : key,
+)
 const GUILD = '1577335998763769898'
 const OWNER = '300000000000000001'
 const BOT = '900000000000000009'
@@ -101,13 +103,13 @@ function makeClient(send?: () => Promise<unknown>) {
 }
 
 const guild = (over: Record<string, unknown> = {}) =>
-    ({
+    partial({
         id: GUILD,
         name: 'gravity',
         ownerId: OWNER,
         preferredLocale: 'pt-BR',
         ...over,
-    }) as never
+    })
 
 function cannotDm(): DiscordAPIError {
     return new DiscordAPIError(

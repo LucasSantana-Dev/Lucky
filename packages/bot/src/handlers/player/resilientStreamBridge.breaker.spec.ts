@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { Track } from 'discord-player'
 // Runs the real bridge against the real block breaker: one play that reaches
 // yt-dlp several times must add one failure to the streak, not one per
 // attempt, or a single bad upload switches YouTube off for every guild.
@@ -140,7 +142,7 @@ describe('block breaker: one streak failure per play', () => {
         mockStreamViaYtDlp.mockRejectedValue(botcheck())
 
         await expect(
-            createResilientStream(spotifyTrack('one') as never),
+            createResilientStream(partial(spotifyTrack('one'))),
         ).resolves.toBe('soundcloud-stream')
 
         expect(mockStreamViaYtDlp).toHaveBeenCalledTimes(2)
@@ -162,7 +164,7 @@ describe('block breaker: one streak failure per play', () => {
         )
 
         await expect(
-            createResilientStream(spotifyTrack('two') as never),
+            createResilientStream(partial(spotifyTrack('two'))),
         ).resolves.toBe('soundcloud-stream')
 
         expect(mockSearchYtDlpCandidates).toHaveBeenCalledTimes(2)
@@ -179,16 +181,18 @@ describe('block breaker: one streak failure per play', () => {
 
         await expect(
             createResilientStream(
-                makeTrack('https://www.youtube.com/watch?v=first') as never,
+                partial(makeTrack('https://www.youtube.com/watch?v=first')),
                 ext,
             ),
         ).rejects.toThrow('Bridge exhausted')
         await expect(
             createResilientStream(
-                makeTrack(
-                    'https://www.youtube.com/watch?v=second',
-                    'Searched Hit',
-                ) as never,
+                partial(
+                    makeTrack(
+                        'https://www.youtube.com/watch?v=second',
+                        'Searched Hit',
+                    ),
+                ),
                 ext,
             ),
         ).rejects.toThrow('Bridge exhausted')
@@ -203,10 +207,10 @@ describe('block breaker: one streak failure per play', () => {
     it('two different plays with a bot-check still open the breaker', async () => {
         mockStreamViaYtDlp.mockRejectedValue(botcheck())
 
-        await createResilientStream(spotifyTrack('a') as never)
+        await createResilientStream(partial(spotifyTrack('a')))
         expect(isYtDlpBlocked()).toBe(false)
 
-        await createResilientStream(spotifyTrack('b') as never)
+        await createResilientStream(partial(spotifyTrack('b')))
         expect(isYtDlpBlocked()).toBe(true)
     })
 
@@ -214,8 +218,8 @@ describe('block breaker: one streak failure per play', () => {
         mockStreamViaYtDlp.mockRejectedValue(botcheck())
         const track = spotifyTrack('replay')
 
-        await createResilientStream(track as never)
-        await createResilientStream(track as never)
+        await createResilientStream(partial<Track>(track))
+        await createResilientStream(partial<Track>(track))
 
         expect(failureCount('botcheck')).toBe(2)
         expect(isYtDlpBlocked()).toBe(false)
@@ -241,10 +245,10 @@ describe('breaker open: one Sentry event per episode (#3082)', () => {
     })
 
     async function openBreaker() {
-        await createResilientStream(spotifyTrack('open-a') as never).catch(
+        await createResilientStream(partial(spotifyTrack('open-a'))).catch(
             () => undefined,
         )
-        await createResilientStream(spotifyTrack('open-b') as never).catch(
+        await createResilientStream(partial(spotifyTrack('open-b'))).catch(
             () => undefined,
         )
         expect(isYtDlpBlocked()).toBe(true)
@@ -256,7 +260,7 @@ describe('breaker open: one Sentry event per episode (#3082)', () => {
 
         for (const id of ['p1', 'p2', 'p3']) {
             await expect(
-                createResilientStream(spotifyTrack(id) as never),
+                createResilientStream(partial(spotifyTrack(id))),
             ).rejects.toThrow('Bridge exhausted')
         }
 
@@ -267,12 +271,12 @@ describe('breaker open: one Sentry event per episode (#3082)', () => {
     it('reports again in a new episode after the breaker closed', async () => {
         await openBreaker()
         jest.clearAllMocks()
-        await createResilientStream(spotifyTrack('q1') as never).catch(
+        await createResilientStream(partial(spotifyTrack('q1'))).catch(
             () => undefined,
         )
         recordYtDlpSuccess()
         await openBreaker()
-        await createResilientStream(spotifyTrack('q2') as never).catch(
+        await createResilientStream(partial(spotifyTrack('q2'))).catch(
             () => undefined,
         )
 
@@ -287,7 +291,7 @@ describe('breaker open: one Sentry event per episode (#3082)', () => {
             const errors: unknown[] = []
             for (const id of ['s1', 's2', 's3']) {
                 errors.push(
-                    await createResilientStream(spotifyTrack(id) as never).then(
+                    await createResilientStream(partial(spotifyTrack(id))).then(
                         () => null,
                         (e: unknown) => e,
                     ),
@@ -311,7 +315,7 @@ describe('breaker open: one Sentry event per episode (#3082)', () => {
         for (const id of ['e1', 'e2']) {
             const track = makeTrack(`https://open.spotify.com/track/${id}`, '')
             errors.push(
-                await createResilientStream(track as never).then(
+                await createResilientStream(partial<Track>(track)).then(
                     () => null,
                     (e: unknown) => e,
                 ),
@@ -327,7 +331,7 @@ describe('breaker open: one Sentry event per episode (#3082)', () => {
         mockSoundCloudAvailable = false
         try {
             const attempt = (id: string) =>
-                createResilientStream(spotifyTrack(id) as never).then(
+                createResilientStream(partial(spotifyTrack(id))).then(
                     () => null,
                     (e: unknown) => e,
                 )
@@ -362,7 +366,7 @@ describe('breaker open: one Sentry event per episode (#3082)', () => {
         try {
             await openBreaker()
             jest.clearAllMocks()
-            await createResilientStream(spotifyTrack('c1') as never).catch(
+            await createResilientStream(partial(spotifyTrack('c1'))).catch(
                 () => undefined,
             )
             expect(exhaustedEvents()).toHaveLength(1)
@@ -371,7 +375,7 @@ describe('breaker open: one Sentry event per episode (#3082)', () => {
             expect(isYtDlpBlocked()).toBe(false)
 
             await openBreaker()
-            await createResilientStream(spotifyTrack('c2') as never).catch(
+            await createResilientStream(partial(spotifyTrack('c2'))).catch(
                 () => undefined,
             )
             expect(exhaustedEvents()).toHaveLength(2)
@@ -384,7 +388,7 @@ describe('breaker open: one Sentry event per episode (#3082)', () => {
         mockStreamViaYtDlp.mockRejectedValue(new Error('weird failure'))
 
         for (const id of ['r1', 'r2']) {
-            await createResilientStream(spotifyTrack(id) as never).catch(
+            await createResilientStream(partial(spotifyTrack(id))).catch(
                 () => undefined,
             )
         }

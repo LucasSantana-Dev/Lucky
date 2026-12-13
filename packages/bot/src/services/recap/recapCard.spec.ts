@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 type AnyFn = (...args: any[]) => any
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -53,7 +54,7 @@ function coverFetch() {
     return jest.fn(async (url: string, _init?: unknown) => {
         if (String(url).startsWith('https://i.scdn.co/')) {
             return new Response(
-                Uint8Array.from([0xff, 0xd8, 0xff, 9]) as never,
+                partial(Uint8Array.from([0xff, 0xd8, 0xff, 9])),
                 {
                     headers: { 'content-type': 'image/jpeg' },
                 },
@@ -154,7 +155,7 @@ describe('buildRecapCardPayload', () => {
         )
         const fetchFn = jest.fn(
             async () =>
-                new Response(big as never, {
+                new Response(partial(big), {
                     headers: { 'content-type': 'image/jpeg' },
                 }),
         )
@@ -203,7 +204,7 @@ describe('renderRecapCard', () => {
         const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 1])
         const fetchFn = jest.fn(async (url: string) =>
             String(url).endsWith('/render/recap')
-                ? new Response(jpeg as never, {
+                ? new Response(partial(jpeg), {
                       status: 200,
                       headers: { 'content-type': 'image/jpeg' },
                   })

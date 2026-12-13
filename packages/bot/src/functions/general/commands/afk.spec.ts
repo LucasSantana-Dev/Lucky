@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 const afkServiceMock = {
     set: jest.fn(),
     clear: jest.fn(),
@@ -48,7 +49,7 @@ describe('/afk', () => {
     test('rejects when used in DMs (no guild)', async () => {
         await afkCommand.execute({
             client: createMockClient({}),
-            interaction: makeInteraction(undefined, false) as never,
+            interaction: partial(makeInteraction(undefined, false)),
         })
 
         const args = interactionReply.mock.calls[0][0] as {

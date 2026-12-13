@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { type GuildQueue, type Track } from 'discord-player'
 import { setupTrackHandlers } from './trackEventHandlers'
 import {
@@ -359,7 +360,10 @@ describe('trackHandlers autoplay replenishment', () => {
             queue.node.resume = jest.fn(() => true)
             requestRestartAtBoundary()
 
-            await handlers.playerStart(queue as never, createTrack())
+            await handlers.playerStart(
+                partial<GuildQueue>(queue),
+                createTrack(),
+            )
 
             expect(pause).toHaveBeenCalledTimes(1)
             expect(postRestartNoticeMock).toHaveBeenCalledWith(queue)
@@ -376,7 +380,10 @@ describe('trackHandlers autoplay replenishment', () => {
             requestRestartAtBoundary()
             handOverAtTrackStartMock.mockReturnValueOnce(true)
 
-            await handlers.playerStart(queue as never, createTrack())
+            await handlers.playerStart(
+                partial<GuildQueue>(queue),
+                createTrack(),
+            )
 
             expect(handOverAtTrackStartMock).toHaveBeenCalledWith(queue)
             expect(pause).not.toHaveBeenCalled()
@@ -388,7 +395,10 @@ describe('trackHandlers autoplay replenishment', () => {
             const queue = createQueue(QueueRepeatMode.OFF)
             handOverAtTrackStartMock.mockReturnValueOnce(true)
 
-            await handlers.playerStart(queue as never, createTrack())
+            await handlers.playerStart(
+                partial<GuildQueue>(queue),
+                createTrack(),
+            )
 
             expect(sendNowPlayingEmbedMock).not.toHaveBeenCalled()
         })
@@ -401,7 +411,10 @@ describe('trackHandlers autoplay replenishment', () => {
             const pause = jest.fn(() => true)
             queue.node.pause = pause
 
-            await handlers.playerStart(queue as never, createTrack())
+            await handlers.playerStart(
+                partial<GuildQueue>(queue),
+                createTrack(),
+            )
 
             expect(pause).not.toHaveBeenCalled()
             expect(postRestartNoticeMock).not.toHaveBeenCalled()
@@ -2272,7 +2285,7 @@ describe('trackHandlers ASMR block', () => {
             removeTrack: jest.fn(),
         }
 
-        handlers.audioTracksAdd(asGuildQueue(queue), [song, asmr] as never)
+        handlers.audioTracksAdd(asGuildQueue(queue), partial([song, asmr]))
 
         expect(queue.removeTrack).toHaveBeenCalledTimes(1)
         expect(queue.removeTrack).toHaveBeenCalledWith(asmr)
@@ -2303,7 +2316,7 @@ describe('trackHandlers requests ahead of autoplay', () => {
             tracks: { store, toArray: () => [...store] },
         }
 
-        handlers.audioTracksAdd(asGuildQueue(queue), albumRest as never)
+        handlers.audioTracksAdd(asGuildQueue(queue), partial(albumRest))
 
         expect(store.map((t) => t.title)).toEqual(['R2', 'R3', 'A1', 'A2'])
     })

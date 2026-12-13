@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { GuildQueue } from 'discord-player'
 const debugLogMock = jest.fn()
 const errorLogMock = jest.fn()
 const warnLogMock = jest.fn()
@@ -32,8 +34,9 @@ const makeChannel = (
     if (opts.hasPermission ?? true) granted.add(SET_VOICE_CHANNEL_STATUS)
     if (opts.manageChannels) granted.add(MANAGE_CHANNELS)
     const has = jest.fn((perm: unknown) => granted.has(perm as bigint))
-    const put: PutMock = (opts.put ??
-        jest.fn<Promise<unknown>, unknown[]>()) as never
+    const put: PutMock = partial(
+        opts.put ?? jest.fn<Promise<unknown>, unknown[]>(),
+    )
     if (!opts.put) put.mockResolvedValue(undefined as never)
     const me = {
         id: 'bot',
@@ -72,7 +75,7 @@ describe('VoiceChannelStatusService', () => {
     describe('setTrackStatus', () => {
         it('PUTs the track to the voice-status REST route', async () => {
             const queue = makeQueue()
-            await setTrackStatus(queue as never)
+            await setTrackStatus(partial<GuildQueue>(queue))
 
             expect(putOf(queue)).toHaveBeenCalledWith(
                 '/channels/channel-1/voice-status',
@@ -85,7 +88,7 @@ describe('VoiceChannelStatusService', () => {
             const queue = makeQueue({
                 currentTrack: { title: 'My Song', author: '' },
             })
-            await setTrackStatus(queue as never)
+            await setTrackStatus(partial<GuildQueue>(queue))
 
             expect(putOf(queue)).toHaveBeenCalledWith(
                 '/channels/channel-1/voice-status',
@@ -96,13 +99,13 @@ describe('VoiceChannelStatusService', () => {
         it('does nothing without a voice channel', async () => {
             const queue = makeQueue({ channel: null })
             await expect(
-                setTrackStatus(queue as never),
+                setTrackStatus(partial<GuildQueue>(queue)),
             ).resolves.toBeUndefined()
         })
 
         it('does nothing without a current track', async () => {
             const queue = makeQueue({ currentTrack: null })
-            await setTrackStatus(queue as never)
+            await setTrackStatus(partial<GuildQueue>(queue))
 
             expect(putOf(queue)).not.toHaveBeenCalled()
         })
@@ -114,7 +117,7 @@ describe('VoiceChannelStatusService', () => {
                     author: 'A'.repeat(300),
                 },
             })
-            await setTrackStatus(queue as never)
+            await setTrackStatus(partial<GuildQueue>(queue))
 
             const [, options] = putOf(queue).mock.calls[0] as [
                 string,
@@ -128,9 +131,9 @@ describe('VoiceChannelStatusService', () => {
             const queue = makeQueue({
                 channel: makeChannel({ hasPermission: false }),
             })
-            await setTrackStatus(queue as never)
-            await setTrackStatus(queue as never)
-            await clearStatus(queue as never)
+            await setTrackStatus(partial<GuildQueue>(queue))
+            await setTrackStatus(partial<GuildQueue>(queue))
+            await clearStatus(partial<GuildQueue>(queue))
 
             expect(putOf(queue)).not.toHaveBeenCalled()
             expect(warnLogMock).toHaveBeenCalledTimes(1)
@@ -153,8 +156,8 @@ describe('VoiceChannelStatusService', () => {
                 guild: { id: 'guild-2' },
                 channel: makeChannel({ hasPermission: false }),
             })
-            await setTrackStatus(a as never)
-            await setTrackStatus(b as never)
+            await setTrackStatus(partial(a))
+            await setTrackStatus(partial(b))
 
             expect(warnLogMock).toHaveBeenCalledTimes(2)
         })
@@ -167,8 +170,8 @@ describe('VoiceChannelStatusService', () => {
                 }),
             )
             const queue = makeQueue({ channel: makeChannel({ put }) })
-            await setTrackStatus(queue as never)
-            await setTrackStatus(queue as never)
+            await setTrackStatus(partial<GuildQueue>(queue))
+            await setTrackStatus(partial<GuildQueue>(queue))
 
             expect(put).toHaveBeenCalledTimes(2)
             expect(warnLogMock).toHaveBeenCalledTimes(1)
@@ -177,7 +180,7 @@ describe('VoiceChannelStatusService', () => {
 
         it('lets the API decide when the bot member is not cached', async () => {
             const queue = makeQueue({ channel: makeChannel({ me: null }) })
-            await setTrackStatus(queue as never)
+            await setTrackStatus(partial<GuildQueue>(queue))
 
             expect(putOf(queue)).toHaveBeenCalled()
         })
@@ -188,7 +191,7 @@ describe('VoiceChannelStatusService', () => {
             const queue = makeQueue({ channel: makeChannel({ put }) })
 
             await expect(
-                setTrackStatus(queue as never),
+                setTrackStatus(partial<GuildQueue>(queue)),
             ).resolves.toBeUndefined()
             expect(errorLogMock).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -202,7 +205,7 @@ describe('VoiceChannelStatusService', () => {
     describe('clearStatus', () => {
         it('PUTs an empty status', async () => {
             const queue = makeQueue()
-            await clearStatus(queue as never)
+            await clearStatus(partial<GuildQueue>(queue))
 
             expect(putOf(queue)).toHaveBeenCalledWith(
                 '/channels/channel-1/voice-status',
@@ -212,21 +215,23 @@ describe('VoiceChannelStatusService', () => {
 
         it('clears even when no track is playing', async () => {
             const queue = makeQueue({ currentTrack: null })
-            await clearStatus(queue as never)
+            await clearStatus(partial<GuildQueue>(queue))
 
             expect(putOf(queue)).toHaveBeenCalledTimes(1)
         })
 
         it('does nothing without a voice channel', async () => {
             const queue = makeQueue({ channel: null })
-            await expect(clearStatus(queue as never)).resolves.toBeUndefined()
+            await expect(
+                clearStatus(partial<GuildQueue>(queue)),
+            ).resolves.toBeUndefined()
         })
 
         it('skips quietly after a disconnect without Manage Channels', async () => {
             const queue = makeQueue({
                 channel: makeChannel({ connected: false }),
             })
-            await clearStatus(queue as never)
+            await clearStatus(partial<GuildQueue>(queue))
 
             expect(putOf(queue)).not.toHaveBeenCalled()
             expect(warnLogMock).not.toHaveBeenCalled()
@@ -240,7 +245,7 @@ describe('VoiceChannelStatusService', () => {
                     manageChannels: true,
                 }),
             })
-            await clearStatus(queue as never)
+            await clearStatus(partial<GuildQueue>(queue))
 
             expect(putOf(queue)).toHaveBeenCalledWith(
                 '/channels/channel-1/voice-status',
@@ -253,7 +258,9 @@ describe('VoiceChannelStatusService', () => {
             put.mockRejectedValue(new Error('fail'))
             const queue = makeQueue({ channel: makeChannel({ put }) })
 
-            await expect(clearStatus(queue as never)).resolves.toBeUndefined()
+            await expect(
+                clearStatus(partial<GuildQueue>(queue)),
+            ).resolves.toBeUndefined()
             expect(errorLogMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     message: 'Failed to clear voice channel status',

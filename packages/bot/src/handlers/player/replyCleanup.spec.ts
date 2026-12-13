@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { ChatInputCommandInteraction } from 'discord.js'
 import {
     describe,
     it,
@@ -58,7 +60,10 @@ function makeInteraction(options: ReplyOptions = {}) {
             components: Array.from({ length: options.components ?? 0 }),
         })),
     }
-    return { interaction: interaction as never, deleteReply }
+    return {
+        interaction: partial<ChatInputCommandInteraction>(interaction),
+        deleteReply,
+    }
 }
 
 describe('scheduleMusicReplyCleanup', () => {
@@ -170,7 +175,10 @@ describe('scheduleFollowUpCleanup', () => {
             createdTimestamp: Date.now(),
             deleteReply,
         }
-        return { interaction: interaction as never, deleteReply }
+        return {
+            interaction: partial<ChatInputCommandInteraction>(interaction),
+            deleteReply,
+        }
     }
 
     beforeEach(() => {
@@ -201,7 +209,7 @@ describe('scheduleFollowUpCleanup', () => {
         const { interaction, deleteReply } = makeButtonInteraction()
         scheduleFollowUpCleanup(interaction, {
             id: 'followup-2',
-            components: [{}] as never,
+            components: partial([{}]),
         })
 
         await jest.advanceTimersByTimeAsync(INTERACTIVE_REPLY_IDLE_MS - 1)
@@ -214,7 +222,7 @@ describe('scheduleFollowUpCleanup', () => {
         const { interaction, deleteReply } = makeButtonInteraction()
         scheduleFollowUpCleanup(interaction, {
             id: 'followup-3',
-            components: [{}] as never,
+            components: partial([{}]),
         })
         await jest.advanceTimersByTimeAsync(10_000)
         noteReplyActivity('followup-3')

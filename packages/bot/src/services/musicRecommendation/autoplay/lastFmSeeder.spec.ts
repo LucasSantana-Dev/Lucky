@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import { QueryType } from 'discord-player'
 import type { Track, GuildQueue } from 'discord-player'
 import type { AutoplayContext } from './autoplayContext'
@@ -141,7 +142,7 @@ function createQueue(
 }
 
 function createUser(id = 'user-1') {
-    return { id } as never
+    return partial({ id })
 }
 
 function createAutoplayContext(

@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import type { GuildQueue } from 'discord-player'
 
 const debugLogMock = jest.fn()
@@ -719,11 +720,13 @@ describe('setupLifecycleHandlers', () => {
             const handlers: Record<string, PlayerEventHandler> = {}
             setupLifecycleHandlers({
                 events: {
-                    on: jest.fn(
-                        (event: string, handler: PlayerEventHandler) => {
-                            handlers[event] = handler
-                        },
-                    ) as never,
+                    on: partial(
+                        jest.fn(
+                            (event: string, handler: PlayerEventHandler) => {
+                                handlers[event] = handler
+                            },
+                        ),
+                    ),
                 },
             })
             return handlers.emptyQueue
@@ -731,9 +734,11 @@ describe('setupLifecycleHandlers', () => {
 
         it('waits for the in-flight refill and does not stop when it added tracks', async () => {
             const tracks = { size: 0 }
-            waitForReplenishMock.mockImplementationOnce((async () => {
-                tracks.size = 2
-            }) as never)
+            waitForReplenishMock.mockImplementationOnce(
+                partial(async () => {
+                    tracks.size = 2
+                }),
+            )
             const play = jest.fn()
             const queue = {
                 guild: { id: 'guild-7', name: 'Guild 7' },
@@ -752,9 +757,11 @@ describe('setupLifecycleHandlers', () => {
 
         it('logs instead of rejecting when restarting playback throws', async () => {
             const tracks = { size: 0 }
-            waitForReplenishMock.mockImplementationOnce((async () => {
-                tracks.size = 1
-            }) as never)
+            waitForReplenishMock.mockImplementationOnce(
+                partial(async () => {
+                    tracks.size = 1
+                }),
+            )
             const queue = {
                 guild: { id: 'guild-9', name: 'Guild 9' },
                 repeatMode: 3,

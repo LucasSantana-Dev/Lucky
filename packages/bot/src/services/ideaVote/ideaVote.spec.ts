@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { ChatInputCommandInteraction } from 'discord.js'
 import { describe, it, expect, jest, beforeEach } from '@jest/globals'
 import { ChannelType } from 'discord.js'
 
@@ -109,13 +111,13 @@ beforeEach(() => {
 describe('rankIdeas', () => {
     it('leaves out shipped and locked ideas, most voted first, then newest', () => {
         const ideas = rankIdeas(
-            [
+            partial([
                 thread('a', 'Old', 1),
                 thread('b', 'New', 3),
                 thread('c', 'Done', 4, { appliedTags: [SHIPPED] }),
                 thread('d', 'Locked', 5, { locked: true }),
                 thread('e', 'Voted', 0),
-            ] as never,
+            ]),
             SHIPPED,
             new Map([['e', 4]]),
         )
@@ -128,7 +130,7 @@ describe('rankIdeas', () => {
 
     it('keeps at most three', () => {
         const many = [1, 2, 3, 4, 5].map((n) => thread(`t${n}`, `I${n}`, n))
-        expect(rankIdeas(many as never, null, new Map())).toHaveLength(3)
+        expect(rankIdeas(partial(many), null, new Map())).toHaveLength(3)
     })
 })
 
@@ -191,7 +193,7 @@ describe('communityUrl', () => {
 
 describe('loadRecapIdeas', () => {
     it('is empty when the bot cannot see the forum', async () => {
-        expect(await loadRecapIdeas(makeClient(null) as never)).toEqual([])
+        expect(await loadRecapIdeas(partial(makeClient(null)))).toEqual([])
     })
 
     it('merges active and archived posts and reads the forum once per window', async () => {
@@ -201,8 +203,8 @@ describe('loadRecapIdeas', () => {
         )
         const client = makeClient(forum)
 
-        const first = await loadRecapIdeas(client as never, 1_000)
-        const second = await loadRecapIdeas(client as never, 2_000)
+        const first = await loadRecapIdeas(partial(client), 1_000)
+        const second = await loadRecapIdeas(partial(client), 2_000)
 
         expect(first.map((i) => i.id)).toEqual(['a', 'b'])
         expect(second).toBe(first)
@@ -213,20 +215,30 @@ describe('loadRecapIdeas', () => {
         const forum = makeForum([])
         const at = (n: number) => new Date(Date.UTC(2026, 11, n))
         forum.threads.fetchArchived
-            .mockResolvedValueOnce({
-                threads: new Map([
-                    ['p1', { ...thread('p1', 'Page 1', 2), archivedAt: at(2) }],
-                ]),
-                hasMore: true,
-            } as never)
-            .mockResolvedValueOnce({
-                threads: new Map([
-                    ['p2', { ...thread('p2', 'Page 2', 1), archivedAt: at(1) }],
-                ]),
-                hasMore: false,
-            } as never)
+            .mockResolvedValueOnce(
+                partial({
+                    threads: new Map([
+                        [
+                            'p1',
+                            { ...thread('p1', 'Page 1', 2), archivedAt: at(2) },
+                        ],
+                    ]),
+                    hasMore: true,
+                }),
+            )
+            .mockResolvedValueOnce(
+                partial({
+                    threads: new Map([
+                        [
+                            'p2',
+                            { ...thread('p2', 'Page 2', 1), archivedAt: at(1) },
+                        ],
+                    ]),
+                    hasMore: false,
+                }),
+            )
 
-        const ideas = await loadRecapIdeas(makeClient(forum) as never)
+        const ideas = await loadRecapIdeas(partial(makeClient(forum)))
 
         expect(ideas.map((i) => i.id)).toEqual(['p1', 'p2'])
         expect(forum.threads.fetchArchived).toHaveBeenCalledTimes(2)
@@ -238,7 +250,7 @@ describe('loadRecapIdeas', () => {
     it('is empty, not thrown, when the forum read fails', async () => {
         const forum = makeForum([])
         forum.threads.fetchActive.mockRejectedValueOnce(new Error('down'))
-        expect(await loadRecapIdeas(makeClient(forum) as never)).toEqual([])
+        expect(await loadRecapIdeas(partial(makeClient(forum)))).toEqual([])
     })
 })
 
@@ -308,14 +320,14 @@ describe('updateIdeaCounter', () => {
         const th = makeThread([], {
             pinned: [{ author: { id: 'bot' }, content: '🗳️ old', edit }],
         })
-        await updateIdeaCounter(th as never, 7)
+        await updateIdeaCounter(partial(th), 7)
         expect(edit).toHaveBeenCalledTimes(1)
         expect(th.send).not.toHaveBeenCalled()
     })
 
     it('pins the counter it creates', async () => {
         const th = makeThread([])
-        await updateIdeaCounter(th as never, 1)
+        await updateIdeaCounter(partial(th), 1)
         expect(th.pin).toHaveBeenCalledTimes(1)
     })
 
@@ -332,8 +344,8 @@ describe('updateIdeaCounter', () => {
             return { pin: th.pin }
         })
         await Promise.all([
-            updateIdeaCounter(th as never, 1),
-            updateIdeaCounter(th as never, 2),
+            updateIdeaCounter(partial(th), 1),
+            updateIdeaCounter(partial(th), 2),
         ])
         expect(th.send).toHaveBeenCalledTimes(1)
         expect(posted[0].edit).toHaveBeenCalledWith(
@@ -349,7 +361,7 @@ describe('updateIdeaCounter', () => {
             { author: { id: 'someone' }, content: '🗳️ fake' },
             { author: { id: 'bot' }, content: '🗳️ ideas.counter', edit },
         ])
-        await updateIdeaCounter(th as never, 3)
+        await updateIdeaCounter(partial(th), 3)
         expect(edit).toHaveBeenCalledWith(
             expect.objectContaining({
                 content: '🗳️ ideas.counter {"count":3}',
@@ -360,7 +372,7 @@ describe('updateIdeaCounter', () => {
 
     it('posts the counter the first time', async () => {
         const th = makeThread([])
-        await updateIdeaCounter(th as never, 1)
+        await updateIdeaCounter(partial(th), 1)
         expect(th.send).toHaveBeenCalledWith(
             expect.objectContaining({
                 content: '🗳️ ideas.counter {"count":1}',
@@ -387,7 +399,7 @@ describe('handleIdeaVoteButton', () => {
         const interaction = makeInteraction(
             makeClient(makeForum([]), { 'idea-1': other }),
         )
-        await handleIdeaVoteButton(interaction as never)
+        await handleIdeaVoteButton(partial(interaction))
         expect(createMany).not.toHaveBeenCalled()
         expect(interaction.reply).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -404,7 +416,7 @@ describe('handleIdeaVoteButton', () => {
         const interaction = makeInteraction(
             makeClient(makeForum([]), { 'idea-1': th }),
         )
-        await handleIdeaVoteButton(interaction as never)
+        await handleIdeaVoteButton(partial(interaction))
         expect(createMany).not.toHaveBeenCalled()
         expect(interaction.reply).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -421,7 +433,7 @@ describe('handleIdeaVoteButton', () => {
         createMany.mockResolvedValueOnce({ count: 1 })
         count.mockResolvedValueOnce(1)
 
-        await handleIdeaVoteButton(interaction as never)
+        await handleIdeaVoteButton(partial(interaction))
 
         const reply = (interaction.reply.mock.calls[0] as unknown[])[0] as {
             content: string
@@ -443,7 +455,7 @@ describe('handleIdeaVoteButton', () => {
         createMany.mockResolvedValueOnce({ count: 1 })
         count.mockResolvedValueOnce(2)
 
-        await handleIdeaVoteButton(interaction as never)
+        await handleIdeaVoteButton(partial(interaction))
 
         expect(interaction.reply).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -461,7 +473,7 @@ describe('handleIdeaVoteButton', () => {
         createMany.mockResolvedValueOnce({ count: 0 })
         count.mockResolvedValueOnce(2)
 
-        await handleIdeaVoteButton(interaction as never)
+        await handleIdeaVoteButton(partial(interaction))
 
         expect(interaction.reply).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -478,7 +490,7 @@ describe('handleIdeaVoteButton', () => {
         )
         createMany.mockRejectedValueOnce(new Error('db down'))
 
-        await handleIdeaVoteButton(interaction as never)
+        await handleIdeaVoteButton(partial(interaction))
 
         expect(interaction.reply).toHaveBeenCalledWith(
             expect.objectContaining({ content: 'ideas.failed' }),

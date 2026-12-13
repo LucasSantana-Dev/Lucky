@@ -1,3 +1,5 @@
+import { partial } from '../../../../../tests/utils/partial.js'
+import type { ChatInputCommandInteraction } from 'discord.js'
 const errorLogMock = jest.fn()
 const getServerPlaylistMock = jest.fn()
 const startServerPlaylistMock = jest.fn()
@@ -33,12 +35,13 @@ import {
     serverPlaylistChoice,
 } from './serverPlaylistPlay'
 
-const t = ((key: string, opts?: { count?: number }) =>
+const t = partial((key: string, opts?: { count?: number }) =>
     key === 'music.serverPlaylist.choiceMatch'
         ? 'playlist do servidor'
         : opts
           ? `${key} ${JSON.stringify(opts)}`
-          : key) as never
+          : key,
+)
 
 function songs(n: number) {
     return Array.from({ length: n }, (_, i) => ({ title: `S${i}` }))
@@ -195,7 +198,10 @@ describe('playServerPlaylistFromCommand', () => {
         })
         const interaction = interactionFor()
 
-        await playServerPlaylistFromCommand({} as never, interaction as never)
+        await playServerPlaylistFromCommand(
+            partial({}),
+            partial<ChatInputCommandInteraction>(interaction),
+        )
 
         expect(interaction.deferReply).toHaveBeenCalled()
         expect(startServerPlaylistMock).toHaveBeenCalledWith(
@@ -228,7 +234,10 @@ describe('playServerPlaylistFromCommand', () => {
         })
         const interaction = interactionFor()
 
-        await playServerPlaylistFromCommand({} as never, interaction as never)
+        await playServerPlaylistFromCommand(
+            partial({}),
+            partial<ChatInputCommandInteraction>(interaction),
+        )
 
         expect(interaction.editReply).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -244,7 +253,10 @@ describe('playServerPlaylistFromCommand', () => {
         })
         const interaction = interactionFor()
 
-        await playServerPlaylistFromCommand({} as never, interaction as never)
+        await playServerPlaylistFromCommand(
+            partial({}),
+            partial<ChatInputCommandInteraction>(interaction),
+        )
 
         expect(interaction.editReply).toHaveBeenCalledWith({
             content: 'music.serverPlaylist.failed',
@@ -259,7 +271,10 @@ describe('playServerPlaylistFromCommand', () => {
         })
         const interaction = interactionFor()
 
-        await playServerPlaylistFromCommand({} as never, interaction as never)
+        await playServerPlaylistFromCommand(
+            partial({}),
+            partial<ChatInputCommandInteraction>(interaction),
+        )
 
         expect(interaction.editReply).toHaveBeenCalledWith({
             content: 'music.serverPlaylist.noTracks',
@@ -270,7 +285,10 @@ describe('playServerPlaylistFromCommand', () => {
     it('does not pull the bot out of another voice channel', async () => {
         const interaction = interactionFor({ botChannel: 'vc2' })
 
-        await playServerPlaylistFromCommand({} as never, interaction as never)
+        await playServerPlaylistFromCommand(
+            partial({}),
+            partial<ChatInputCommandInteraction>(interaction),
+        )
 
         expect(interaction.reply).toHaveBeenCalledWith({
             content: 'music.serverPlaylist.busy',
@@ -282,7 +300,10 @@ describe('playServerPlaylistFromCommand', () => {
     it('asks to join voice first', async () => {
         const interaction = interactionFor({ inVoice: false })
 
-        await playServerPlaylistFromCommand({} as never, interaction as never)
+        await playServerPlaylistFromCommand(
+            partial({}),
+            partial<ChatInputCommandInteraction>(interaction),
+        )
 
         expect(interaction.reply).toHaveBeenCalledWith({
             content: 'music.serverPlaylist.noVoice',

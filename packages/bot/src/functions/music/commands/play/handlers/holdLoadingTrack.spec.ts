@@ -1,3 +1,4 @@
+import { partial } from '../../../../../../tests/utils/partial.js'
 import type { GuildQueue } from 'discord-player'
 import { holdLoadingTrack } from './holdLoadingTrack'
 
@@ -23,7 +24,7 @@ function createQueue(
         playing,
         isPlaying: () => queue.playing,
         tracks: { size: queued },
-        node: { play: jest.fn(async () => undefined) as never },
+        node: { play: partial(jest.fn(async () => undefined)) },
     }
     return queue
 }

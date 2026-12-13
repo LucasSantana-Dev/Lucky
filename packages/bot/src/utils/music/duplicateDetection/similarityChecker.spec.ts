@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import type { Track } from 'discord-player'
 import type { TrackHistoryEntry } from '@lucky/shared/services'
 import {
@@ -58,7 +59,7 @@ describe('areTracksSimilar', () => {
     it('returns true for identical tracks', () => {
         const t1 = makeTrack('Halo', 'Beyoncé')
         const t2 = makeHistory('Halo', 'Beyoncé')
-        expect(areTracksSimilar(t1, t2, cfg as never)).toBe(true)
+        expect(areTracksSimilar(t1, t2, partial(cfg))).toBe(true)
     })
 
     it('returns false when title or artist below threshold', () => {
@@ -67,25 +68,29 @@ describe('areTracksSimilar', () => {
         const t2Artist = makeHistory('Halo', 'Adele')
         const t2Unrelated = makeHistory('Bohemian Rhapsody', 'Queen')
 
-        expect(areTracksSimilar(t1, t2Title, cfg as never)).toBe(false)
-        expect(areTracksSimilar(t1, t2Artist, cfg as never)).toBe(false)
-        expect(areTracksSimilar(t1, t2Unrelated, cfg as never)).toBe(false)
+        expect(areTracksSimilar(t1, t2Title, partial(cfg))).toBe(false)
+        expect(areTracksSimilar(t1, t2Artist, partial(cfg))).toBe(false)
+        expect(areTracksSimilar(t1, t2Unrelated, partial(cfg))).toBe(false)
     })
 
     it('is case-insensitive', () => {
         const t1 = makeTrack('HALO', 'BEYONCÉ')
         const t2 = makeHistory('halo', 'beyoncé')
-        expect(areTracksSimilar(t1, t2, cfg as never)).toBe(true)
+        expect(areTracksSimilar(t1, t2, partial(cfg))).toBe(true)
     })
 
     it('uses config thresholds to determine matching', () => {
         const t1 = makeTrack('Halo (Live)', 'Beyoncé')
         const t2 = makeHistory('Halo (Live)', 'Beyoncé')
         expect(
-            areTracksSimilar(t1, t2, {
-                titleThreshold: 0.9,
-                artistThreshold: 0.9,
-            } as never),
+            areTracksSimilar(
+                t1,
+                t2,
+                partial({
+                    titleThreshold: 0.9,
+                    artistThreshold: 0.9,
+                }),
+            ),
         ).toBe(true)
     })
 })
@@ -94,7 +99,7 @@ describe('findSimilarTracks', () => {
     it('filters history entries based on similarity thresholds', () => {
         const track = makeTrack('Halo', 'Beyoncé')
 
-        expect(findSimilarTracks(track, [], cfg as never)).toEqual([])
+        expect(findSimilarTracks(track, [], partial(cfg))).toEqual([])
 
         const mixedHistory: TrackHistoryEntry[] = [
             makeHistory('Halo', 'Beyoncé'),
@@ -102,7 +107,7 @@ describe('findSimilarTracks', () => {
             makeHistory('Halo', 'Beyoncé'),
         ]
         expect(
-            findSimilarTracks(track, mixedHistory, cfg as never),
+            findSimilarTracks(track, mixedHistory, partial(cfg)),
         ).toHaveLength(2)
 
         const nomatchHistory: TrackHistoryEntry[] = [
@@ -110,7 +115,7 @@ describe('findSimilarTracks', () => {
             makeHistory('Blinding Lights', 'The Weeknd'),
         ]
         expect(
-            findSimilarTracks(track, nomatchHistory, cfg as never),
+            findSimilarTracks(track, nomatchHistory, partial(cfg)),
         ).toHaveLength(0)
     })
 })
@@ -120,20 +125,20 @@ describe('calculateSimilarityScore', () => {
         const t1Identical = makeTrack('Halo', 'Beyoncé')
         const t2Identical = makeHistory('Halo', 'Beyoncé')
         expect(
-            calculateSimilarityScore(t1Identical, t2Identical, cfg as never),
+            calculateSimilarityScore(t1Identical, t2Identical, partial(cfg)),
         ).toBe(1.0)
 
         const t1Diff = makeTrack('aaaa', 'same')
         const t2Diff = makeHistory('bbbb', 'same')
         expect(
-            calculateSimilarityScore(t1Diff, t2Diff, cfg as never),
+            calculateSimilarityScore(t1Diff, t2Diff, partial(cfg)),
         ).toBeCloseTo(0.3, 1)
     })
 
     it('returns value between 0 and 1 for any track pair', () => {
         const t1 = makeTrack('abc', 'xyz')
         const t2 = makeHistory('def', 'uvw')
-        const score = calculateSimilarityScore(t1, t2, cfg as never)
+        const score = calculateSimilarityScore(t1, t2, partial(cfg))
         expect(score).toBeGreaterThanOrEqual(0)
         expect(score).toBeLessThanOrEqual(1)
     })
@@ -141,14 +146,22 @@ describe('calculateSimilarityScore', () => {
     it('ignores config thresholds in score calculation', () => {
         const t1 = makeTrack('Song', 'Artist')
         const t2 = makeHistory('Song', 'Artist')
-        const score1 = calculateSimilarityScore(t1, t2, {
-            titleThreshold: 0.5,
-            artistThreshold: 0.5,
-        } as never)
-        const score2 = calculateSimilarityScore(t1, t2, {
-            titleThreshold: 0.99,
-            artistThreshold: 0.99,
-        } as never)
+        const score1 = calculateSimilarityScore(
+            t1,
+            t2,
+            partial({
+                titleThreshold: 0.5,
+                artistThreshold: 0.5,
+            }),
+        )
+        const score2 = calculateSimilarityScore(
+            t1,
+            t2,
+            partial({
+                titleThreshold: 0.99,
+                artistThreshold: 0.99,
+            }),
+        )
         expect(score1).toBe(score2)
     })
 })

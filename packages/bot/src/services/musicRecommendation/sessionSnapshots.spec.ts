@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import type { GuildQueue, Track } from 'discord-player'
 import { getPrismaClient } from '@lucky/shared/utils'
 import {
@@ -1473,7 +1474,7 @@ describe('MusicSessionSnapshotService', () => {
                 },
             } as unknown as GuildQueue
             requestRestartAtBoundary()
-            holdAtTrackStart('guild-held', queue as never)
+            holdAtTrackStart('guild-held', partial<GuildQueue>(queue))
 
             try {
                 const result = await service.saveSnapshot(queue)

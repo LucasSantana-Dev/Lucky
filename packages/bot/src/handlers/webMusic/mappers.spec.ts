@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 jest.mock('discord-player', () => ({
     QueueRepeatMode: {
         OFF: 0,
@@ -167,8 +168,8 @@ describe('repeatModeToEnum', () => {
 
 describe('buildQueueState', () => {
     it('returns empty queue state when queue is null', async () => {
-        resolveGuildQueueMock.mockReturnValue({ queue: null } as never)
-        const state = await buildQueueState({} as never, 'guild-1')
+        resolveGuildQueueMock.mockReturnValue(partial({ queue: null }))
+        const state = await buildQueueState(partial({}), 'guild-1')
         expect(state).toEqual({
             guildId: 'guild-1',
             currentTrack: null,
@@ -203,9 +204,9 @@ describe('buildQueueState', () => {
             repeatMode: QueueRepeatMode.QUEUE,
             channel: { id: 'vc-1', name: 'Music' },
         }
-        resolveGuildQueueMock.mockReturnValue({ queue: mockQueue } as never)
+        resolveGuildQueueMock.mockReturnValue(partial({ queue: mockQueue }))
         rememberChosenVolume('guild-1', 80)
-        const state = await buildQueueState({} as never, 'guild-1')
+        const state = await buildQueueState(partial({}), 'guild-1')
         clearChosenVolumes()
         expect(state.guildId).toBe('guild-1')
         expect(state.currentTrack?.title).toBe('Song')
@@ -230,8 +231,8 @@ describe('buildQueueState', () => {
             repeatMode: QueueRepeatMode.OFF,
             channel: null,
         }
-        resolveGuildQueueMock.mockReturnValue({ queue: mockQueue } as never)
-        const state = await buildQueueState({} as never, 'guild-1')
+        resolveGuildQueueMock.mockReturnValue(partial({ queue: mockQueue }))
+        const state = await buildQueueState(partial({}), 'guild-1')
         expect(state.currentTrack).toBeNull()
         expect(state.voiceChannelId).toBeNull()
     })

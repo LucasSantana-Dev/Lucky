@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 const connect = jest.fn(async () => undefined)
 const subscribeToCommands = jest.fn(async () => undefined)
 const publishState = jest.fn(async () => undefined)
@@ -118,9 +119,12 @@ describe('setupWebMusicHandler — periodic publish (#2160)', () => {
 
     it('warns (visible in prod) when the 30s periodic publish tick fails', async () => {
         const { client } = makeClient()
-        client.player.nodes.cache.set('g1', {
-            guild: { id: 'g1' } as never,
-        } as never)
+        client.player.nodes.cache.set(
+            'g1',
+            partial({
+                guild: { id: 'g1' } as never,
+            }),
+        )
         buildQueueStateMock.mockRejectedValueOnce(new Error('boom'))
         await setupWebMusicHandler(client)
 
@@ -138,7 +142,7 @@ describe('setupWebMusicHandler — periodic publish (#2160)', () => {
 describe('web commands during a per-guild deploy handover', () => {
     // An unknown type: handleCommand answers it without touching a handler.
     const cmd = (guildId: string) =>
-        ({ id: 'c1', type: 'nope', guildId }) as never
+        partial({ id: 'c1', type: 'nope', guildId })
 
     beforeEach(() => jest.clearAllMocks())
     afterEach(() => {
