@@ -8,8 +8,8 @@ import {
 /**
  * How many different people heard music from the bot this week and month.
  *
- * Every minute the user ids of the people (not bots) in a voice channel
- * where a track is playing go into Redis HyperLogLogs, one per week and one
+ * Every minute the user ids of the people (not bots, not deafened) in a
+ * voice channel where a track is playing go into Redis HyperLogLogs, one per week and one
  * per month, external guilds apart from the owner's. A HyperLogLog keeps a
  * count sketch only: the ids cannot be read back, so no list of users is
  * stored. The count is an estimate with about 0.8% error.
@@ -20,7 +20,7 @@ import {
 const KEY_PREFIX = 'bot:reach:listeners'
 const KEY_TTL_SECONDS = 100 * 24 * 60 * 60
 
-type MemberLike = { user: { bot: boolean } }
+type MemberLike = { user: { bot: boolean }; voice?: { deaf?: boolean | null } }
 type QueueLike = {
     guild: { id: string }
     channel?: { members?: Map<string, MemberLike> } | null
@@ -75,7 +75,8 @@ export function collectListenerIds(
         if (!members) continue
         const isExternal = !internalIds.has(queue.guild.id)
         for (const [id, member] of members) {
-            if (member.user.bot) continue
+            // Deafened (self or by the server) means not hearing the music.
+            if (member.user.bot || member.voice?.deaf) continue
             all.add(id)
             if (isExternal) external.add(id)
         }
@@ -91,10 +92,11 @@ function reachRedis(): ReachRedis | null {
 export async function recordListenerReach(
     sources: Pick<ActiveSessionsSources, 'queues'>,
     now = Date.now(),
-    redis: ReachRedis | null = reachRedis(),
+    injected?: ReachRedis | null,
 ): Promise<void> {
-    if (!redis) return
     try {
+        const redis = injected === undefined ? reachRedis() : injected
+        if (!redis) return
         const ids = collectListenerIds(
             sources.queues() as Iterable<QueueLike>,
             getInternalGuildIds(),
@@ -125,10 +127,11 @@ export async function recordListenerReach(
 
 export async function logListenerReach(
     now = Date.now(),
-    redis: ReachRedis | null = reachRedis(),
+    injected?: ReachRedis | null,
 ): Promise<void> {
-    if (!redis) return
     try {
+        const redis = injected === undefined ? reachRedis() : injected
+        if (!redis) return
         const keys = reachKeys(now)
         const [weekExternal, weekAll, monthExternal, monthAll] =
             await Promise.all([

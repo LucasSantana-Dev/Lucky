@@ -194,7 +194,8 @@ function humanListeners(queue: QueueLike): number {
     if (!members) return 0
     let count = 0
     for (const member of members.values()) {
-        if (!member.user.bot) count += 1
+        // Deafened (self or by the server) means not hearing the music.
+        if (!member.user.bot && !member.voice?.deaf) count += 1
     }
     return count
 }

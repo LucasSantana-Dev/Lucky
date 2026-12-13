@@ -23,11 +23,28 @@ const EXTERNAL = '1288739680602427445'
 function queue(
     guildId: string,
     people: string[],
-    options: { playing?: boolean; paused?: boolean; bots?: string[] } = {},
+    options: {
+        playing?: boolean
+        paused?: boolean
+        bots?: string[]
+        deaf?: string[]
+    } = {},
 ) {
-    const { playing = true, paused = false, bots = ['bot'] } = options
-    const members = new Map<string, { user: { bot: boolean } }>()
-    for (const id of people) members.set(id, { user: { bot: false } })
+    const {
+        playing = true,
+        paused = false,
+        bots = ['bot'],
+        deaf = [],
+    } = options
+    const members = new Map<
+        string,
+        { user: { bot: boolean }; voice?: { deaf: boolean } }
+    >()
+    for (const id of people)
+        members.set(id, {
+            user: { bot: false },
+            voice: { deaf: deaf.includes(id) },
+        })
     for (const id of bots) members.set(id, { user: { bot: true } })
     return {
         guild: { id: guildId },
@@ -83,6 +100,14 @@ describe('listenerReach', () => {
         )
         expect(ids.external.sort()).toEqual(['a', 'b'])
         expect(ids.all.sort()).toEqual(['a', 'b', 'c'])
+    })
+
+    it('leaves out people who deafened themselves or were deafened', () => {
+        const ids = collectListenerIds(
+            [queue(EXTERNAL, ['a', 'b'], { deaf: ['b'] })],
+            new Set([INTERNAL]),
+        )
+        expect(ids.external).toEqual(['a'])
     })
 
     it('adds the same person once per week and logs the counts', async () => {
