@@ -97,11 +97,10 @@ Details:
   path-filtered e2e and bundle size.
 - `deploy.yml` also runs on manual dispatch with `rollback_sha`,
   `force_bot_restart` and `allow_deploy_unverified_oauth`.
-- `deploy-frontend-cf.yml` publishes the frontend to Cloudflare Pages after a
-  deploy. Only until the DNS switch: the site and API share
-  `lucky.lucassantana.tech` through the tunnel
-  (`decisions/2026-12-09-one-origin-site-and-api.md`), and the follow-up
-  removes this workflow with `lucky-api`.
+- The site ships with the deploy: the frontend image is served by the homelab
+  nginx on `lucky.lucassantana.tech`
+  (`decisions/2026-12-09-one-origin-site-and-api.md`). There is no separate
+  Cloudflare Pages workflow anymore.
 - How the bot is swapped (standby handover over a Redis lease, each server
   moved at its own track end, the swap priority rule, the SIGUSR2 fallback):
   [deploy-handover.md](deploy-handover.md). Full deploy reference:

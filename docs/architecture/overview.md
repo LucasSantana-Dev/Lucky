@@ -64,17 +64,15 @@ Production serves site and API from **one origin** (`decisions/2026-12-09-one-or
 | `lucky-api.lucassantana.tech` | same nginx, during the move only: API paths answer, site paths 301 to `lucky.lucassantana.tech`   | `nginx/nginx.conf` |
 | self-hosted `docker compose`  | the same nginx image, serving frontend + API together                                             | `nginx/nginx.conf` |
 
-Until the DNS switch, `lucky.lucassantana.tech` is still the Cloudflare Pages copy (`deploy-frontend-cf.yml`, `packages/frontend/public/_redirects`, `_headers`); both go away in the follow-up that removes `lucky-api`.
+The Cloudflare Pages copy (`deploy-frontend-cf.yml`, `_headers`, `_redirects`) is gone since the DNS switch, so the SPA's CSP lives only in `nginx/nginx.conf` (#1914).
 
-**How to tell which layer answered a request.** All of them allow the Cloudflare beacon (`https://static.cloudflareinsights.com`) in `script-src`, so compare `report-uri` instead: the old Pages `_headers` uses the absolute `https://lucky-api.lucassantana.tech/api/security/csp-report`, nginx and helmet the relative `/api/security/csp-report`. nginx sets the CSP only in `location /` (the SPA); `/api/*` responses carry helmet's.
+**Which layer set the CSP.** nginx sets it only in `location /` (the SPA); `/api/*` responses carry helmet's. Both use the relative `/api/security/csp-report`.
 
 ```bash
 curl -sD - -o /dev/null https://lucky.lucassantana.tech/ | grep -i content-security-policy
 ```
 
 **`nginx.conf` only proxies `/api` as a rule** (plus the explicit `/invite`, `/webhook/`, `/webhooks/` location blocks). Anything else falls through to the SPA - a new public path served by the backend needs its own `location` block.
-
-**`_redirects` is evaluated top to bottom**, and the `/* /index.html 200` catch-all swallows any rule placed below it.
 
 ## Docker Services
 
