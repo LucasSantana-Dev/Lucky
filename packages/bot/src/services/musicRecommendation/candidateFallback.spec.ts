@@ -1,4 +1,3 @@
-import { partial } from '../../../tests/utils/partial.js'
 import { asFixture } from '../../../tests/utils/services/serviceFixtures.js'
 import type { GuildQueue, Track } from 'discord-player'
 import type { ScoredTrack } from './autoplay/candidateCollector'
