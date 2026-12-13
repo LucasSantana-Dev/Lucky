@@ -96,7 +96,7 @@ function AddToDiscordButton({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
         return (
             <button
                 disabled
-                className={`inline-flex items-center justify-center rounded-md bg-lucky-border-soft font-semibold text-lucky-text-muted cursor-not-allowed opacity-50 ${base}`}
+                className={`inline-flex items-center justify-center rounded-full bg-lucky-border-soft font-bold text-lucky-text-muted cursor-not-allowed opacity-50 ${base}`}
                 aria-label={t('ui.landing.addNotConfigured')}
             >
                 {t('landing.hero.ctaPrimary')}
@@ -109,7 +109,7 @@ function AddToDiscordButton({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
             href={botInviteUrl}
             target='_blank'
             rel='noopener noreferrer'
-            className={`group inline-flex items-center justify-center rounded-md bg-lucky-brand-strong font-semibold text-white hover:bg-lucky-brand-deep transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas active:scale-[0.98] ${base}`}
+            className={`group inline-flex items-center justify-center rounded-full bg-lucky-brand-strong font-bold text-white hover:bg-lucky-brand-deep transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas active:scale-[0.98] ${base}`}
         >
             <BrandIcon
                 brand='discord'
@@ -137,7 +137,7 @@ function OpenDashboardButton({ onClick }: { onClick: () => void }) {
         <button
             type='button'
             onClick={onClick}
-            className='inline-flex h-11 items-center justify-center gap-2 rounded-md border border-lucky-border-strong bg-lucky-surface-panel px-5 text-base font-semibold text-lucky-text-strong hover:border-lucky-brand hover:bg-lucky-surface-elevated transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas active:scale-[0.98]'
+            className='inline-flex h-11 items-center justify-center gap-2 rounded-full bg-lucky-surface-elevated px-5 text-base font-bold text-lucky-text-strong hover:bg-lucky-surface-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas active:scale-[0.98]'
         >
             <LayoutDashboard
                 size={18}
@@ -182,11 +182,11 @@ function Hero({ stats, prefersReducedMotion, onOpenDashboard }: HeroProps) {
                             decoding='async'
                             fetchPriority='high'
                         />
-                        <p className='font-mono text-[11px] uppercase tracking-[0.18em] text-lucky-brand-text'>
+                        <p className='rounded-full bg-lucky-brand-deep px-3 py-1 text-sm font-bold text-lucky-text-strong'>
                             {t('landing.hero.eyebrow')}
                         </p>
                     </div>
-                    <h1 className='mb-6 max-w-[16ch] text-[clamp(2rem,8vw,4.4rem)] font-black leading-[1.05] tracking-[-0.035em] text-lucky-text-strong break-words'>
+                    <h1 className='mb-6 max-w-[16ch] text-[clamp(2rem,8vw,4.4rem)] font-extrabold leading-[1.05] tracking-[-0.02em] [word-spacing:0.05em] text-balance text-lucky-text-strong break-words'>
                         <span className='block'>
                             {t('landing.hero.headlineLine1')}
                         </span>
@@ -260,18 +260,16 @@ function HeroStats({ stats, locale }: { stats: PublicStats; locale: string }) {
 function NowPlayingCard() {
     const { t } = useTranslation()
     return (
-        <figure className='mx-auto w-full max-w-sm overflow-hidden rounded-lg border border-lucky-border-strong bg-lucky-surface-sidebar'>
-            <header className='flex items-center justify-between gap-3 border-b border-lucky-border-soft px-4 py-3'>
-                <span className='inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-lucky-text-muted'>
+        <figure className='mx-auto w-full max-w-sm overflow-hidden rounded-xl bg-lucky-surface-sidebar shadow-[0_16px_40px_rgb(0_0_0/0.45)]'>
+            <header className='flex items-center justify-between gap-3 px-4 py-3'>
+                <span className='inline-flex items-center gap-2 text-sm font-bold text-lucky-text-strong'>
                     <span
-                        className='h-1.5 w-1.5 rounded-full bg-lucky-success'
+                        className='h-2 w-2 rounded-full bg-lucky-success'
                         aria-hidden
                     />
                     {t('landing.nowPlaying.label')}
                 </span>
-                <span className='font-mono text-[11px] text-lucky-text-subtle'>
-                    #música
-                </span>
+                <span className='text-sm text-lucky-text-muted'>#música</span>
             </header>
             <img
                 src='/lucky-play-demo.webp'
@@ -282,7 +280,7 @@ function NowPlayingCard() {
                 fetchPriority='high'
                 className='block h-auto w-full'
             />
-            <figcaption className='border-t border-lucky-border-soft px-4 py-3 text-xs text-lucky-text-body'>
+            <figcaption className='px-4 py-3 text-sm text-lucky-text-body'>
                 {t('landing.nowPlaying.caption')}
             </figcaption>
         </figure>
@@ -302,24 +300,25 @@ function FeatureGrid() {
         <section className='border-t border-lucky-border-soft px-4 py-20 md:px-8'>
             <div className='mx-auto max-w-6xl'>
                 <div className='mb-10 max-w-2xl'>
-                    <h2 className='mb-3 text-3xl font-semibold tracking-tight text-lucky-text-strong md:text-4xl'>
+                    <h2 className='mb-3 text-3xl font-extrabold tracking-[-0.015em] [word-spacing:0.05em] text-balance text-lucky-text-strong md:text-4xl'>
                         {t('landing.features.heading')}
                     </h2>
                     <p className='text-base text-lucky-text-body leading-relaxed'>
                         {t('landing.features.subheading')}
                     </p>
                 </div>
-                <ul className='grid gap-px overflow-hidden rounded-lg border border-lucky-border-soft bg-lucky-border-soft md:grid-cols-2'>
+                <ul className='grid gap-3 md:grid-cols-2'>
                     {features.map(({ key, icon: Icon }) => (
-                        <li key={key} className='bg-lucky-surface-canvas'>
+                        <li
+                            key={key}
+                            className='rounded-xl bg-lucky-surface-sidebar transition-colors hover:bg-lucky-surface-panel'
+                        >
                             <article className='flex h-full gap-4 p-6 md:p-7'>
-                                <Icon
-                                    size={20}
-                                    className='mt-0.5 shrink-0 text-lucky-brand-text'
-                                    aria-hidden
-                                />
+                                <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lucky-brand-deep text-lucky-text-strong'>
+                                    <Icon size={20} aria-hidden />
+                                </span>
                                 <div className='min-w-0'>
-                                    <h3 className='mb-2 text-lg font-semibold text-lucky-text-strong tracking-tight'>
+                                    <h3 className='mb-2 text-lg font-bold text-lucky-text-strong'>
                                         {t(
                                             `landing.features.items.${key}.title`,
                                         )}
@@ -345,7 +344,7 @@ function ClosingCta() {
         <section className='border-t border-lucky-border-soft bg-lucky-brand-strong px-4 py-16 md:px-8'>
             <div className='mx-auto flex max-w-6xl flex-col items-start gap-6 md:flex-row md:items-center md:justify-between'>
                 <div className='max-w-xl'>
-                    <h2 className='mb-2 text-2xl font-semibold tracking-tight text-white md:text-3xl'>
+                    <h2 className='mb-2 text-2xl font-extrabold tracking-[-0.01em] [word-spacing:0.04em] text-balance text-white md:text-3xl'>
                         {t('landing.closing.heading')}
                     </h2>
                     <p className='text-sm text-white/80 md:text-base'>
@@ -379,7 +378,7 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
     const { t } = useTranslation()
     const botInviteUrl = getLandingAddUrl()
     return (
-        <header className='sticky top-0 z-30 border-b border-lucky-border-soft bg-lucky-surface-canvas/85 backdrop-blur supports-[backdrop-filter]:bg-lucky-surface-canvas/65'>
+        <header className='sticky top-0 z-30 bg-lucky-surface-canvas/85 backdrop-blur supports-[backdrop-filter]:bg-lucky-surface-canvas/65'>
             <div className='mx-auto flex h-14 max-w-6xl items-center justify-between px-4 md:px-8'>
                 <a
                     href='/'
@@ -397,17 +396,17 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                         lucky<span className='text-lucky-brand-text'>.</span>
                     </span>
                 </a>
-                <nav className='flex items-center gap-0.5 sm:gap-1 font-mono text-xs text-lucky-text-muted min-w-0'>
+                <nav className='flex items-center gap-1 sm:gap-1.5 text-sm font-bold text-lucky-text-muted min-w-0'>
                     <a
                         href='/docs'
-                        className='hidden sm:inline-flex items-center rounded-md px-2.5 py-1.5 hover:bg-lucky-surface-panel hover:text-lucky-text-strong transition-colors'
+                        className='hidden sm:inline-flex items-center rounded-full px-3 py-1.5 hover:text-lucky-text-strong transition-colors'
                     >
                         {t('ui.landing.navDocs')}
                     </a>
                     <button
                         type='button'
                         onClick={onOpenDashboard}
-                        className='inline-flex items-center gap-1.5 rounded-md border border-lucky-border-strong px-2.5 py-1.5 font-semibold text-lucky-text-strong hover:border-lucky-brand hover:bg-lucky-surface-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas whitespace-nowrap'
+                        className='inline-flex items-center gap-1.5 rounded-full bg-lucky-surface-elevated px-3 py-1.5 font-bold text-lucky-text-strong hover:bg-lucky-surface-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas whitespace-nowrap'
                     >
                         <LayoutDashboard
                             size={13}
@@ -427,7 +426,7 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                             target='_blank'
                             rel='noopener noreferrer'
                             aria-label={t('ui.landing.add')}
-                            className='ml-1 inline-flex items-center gap-1 rounded-md bg-lucky-brand-strong px-2.5 py-1.5 sm:px-3 font-semibold text-white hover:bg-lucky-brand-deep transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas whitespace-nowrap'
+                            className='ml-1 inline-flex items-center gap-1 rounded-full bg-lucky-brand-strong px-3 py-1.5 sm:px-4 font-bold text-white hover:bg-lucky-brand-deep transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-canvas whitespace-nowrap'
                         >
                             <span className='xs:hidden' aria-hidden>
                                 {t('ui.landing.navAdd')}
@@ -440,7 +439,7 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                     ) : (
                         <button
                             disabled
-                            className='ml-1 inline-flex items-center gap-1 rounded-md bg-lucky-border-soft px-2.5 py-1.5 sm:px-3 font-semibold text-lucky-text-muted cursor-not-allowed opacity-50 whitespace-nowrap'
+                            className='ml-1 inline-flex items-center gap-1 rounded-full bg-lucky-border-soft px-3 py-1.5 sm:px-4 font-bold text-lucky-text-muted cursor-not-allowed opacity-50 whitespace-nowrap'
                             aria-label={t('ui.landing.addNotConfigured')}
                         >
                             <span className='xs:hidden' aria-hidden>
@@ -478,10 +477,10 @@ function CommandList() {
     return (
         <section className='border-t border-lucky-border-soft bg-lucky-surface-sidebar px-4 py-20 md:px-8'>
             <div className='mx-auto max-w-4xl'>
-                <h2 className='mb-8 max-w-2xl text-2xl font-semibold tracking-tight text-lucky-text-strong md:text-3xl'>
+                <h2 className='mb-8 max-w-2xl text-balance text-2xl font-extrabold tracking-[-0.01em] [word-spacing:0.04em] text-lucky-text-strong md:text-3xl'>
                     {t('landing.commands.heading')}
                 </h2>
-                <ul className='overflow-hidden rounded-xl border border-lucky-border-soft bg-lucky-surface-canvas'>
+                <ul className='overflow-hidden rounded-xl bg-lucky-surface-canvas'>
                     {rows.map((key, idx) => {
                         const name = t(`landing.commands.rows.${key}.name`)
                         const desc = t(
@@ -502,7 +501,7 @@ function CommandList() {
                                         {name}
                                     </code>
                                     <span
-                                        className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider sm:order-last ${
+                                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold sm:order-last ${
                                             kindColor[kbd] ??
                                             'text-lucky-text-muted bg-lucky-surface-elevated border-lucky-border-soft'
                                         }`}
@@ -517,7 +516,7 @@ function CommandList() {
                         )
                     })}
                 </ul>
-                <p className='mt-4 font-mono text-xs text-lucky-text-muted'>
+                <p className='mt-4 text-sm text-lucky-text-muted'>
                     {t('landing.commands.more')}
                 </p>
             </div>
@@ -579,7 +578,7 @@ function FooterSection() {
                     />
                 </div>
                 <div className='mt-10 flex flex-col items-start justify-between gap-3 border-t border-lucky-border-soft pt-6 md:flex-row md:items-center'>
-                    <p className='font-mono text-xs text-lucky-text-muted'>
+                    <p className='text-xs text-lucky-text-muted'>
                         {t('landing.footer.copyright')}
                     </p>
                     <p className='text-xs text-lucky-text-muted'>
@@ -600,7 +599,7 @@ function FooterColumn({
 }) {
     return (
         <div>
-            <h2 className='mb-4 font-mono text-[11px] uppercase tracking-[0.2em] text-lucky-text-muted'>
+            <h2 className='mb-4 text-sm font-bold text-lucky-text-strong'>
                 {heading}
             </h2>
             <ul className='space-y-2.5'>
