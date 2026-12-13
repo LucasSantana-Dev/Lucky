@@ -129,6 +129,13 @@ describe('findDeezerMatch', () => {
         searchMock.mockResolvedValueOnce([hit('Vampira', 'Matuê')])
         expect((await findDeezerMatch('vampira matue'))?.artist).toBe('Matuê')
     })
+
+    it('asks again after an empty answer (how Deezer errors and quota pauses look)', async () => {
+        searchMock.mockResolvedValueOnce([])
+        expect(await findDeezerMatch('vampira matue')).toBeNull()
+        searchMock.mockResolvedValueOnce([hit('Vampira', 'Matuê')])
+        expect((await findDeezerMatch('vampira matue'))?.artist).toBe('Matuê')
+    })
 })
 
 describe('deezerSearchText', () => {

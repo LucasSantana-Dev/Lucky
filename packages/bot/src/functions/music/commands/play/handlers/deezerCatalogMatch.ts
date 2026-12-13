@@ -65,18 +65,15 @@ export async function findDeezerMatch(
     const key = text.toLowerCase()
     const cached = recallMatch(key)
     if (cached !== undefined) return cached
-    let answered = true
     const hits = await searchDeezerCatalogTracks(
         text,
         DEEZER_CANDIDATES,
         AbortSignal.timeout(timeoutMs),
-    ).catch(() => {
-        answered = false
-        return []
-    })
+    ).catch((): DeezerMatch[] => [])
     const match = hits.find((hit) => matchesQuery(hit, text)) ?? null
-    // A failed or timed-out call is not an answer: the next try asks again.
-    if (answered) rememberMatch(key, match)
+    // The catalog client turns errors, timeouts and its quota pause into an
+    // empty list, so an empty list is not an answer: the next try asks again.
+    if (hits.length > 0) rememberMatch(key, match)
     debugLog({
         message: 'Play: Deezer catalog match',
         data: {
@@ -90,8 +87,8 @@ export async function findDeezerMatch(
 
 // Autoplay asks Deezer for the same songs over and over (a similar artist's
 // top tracks come back every few refills), ~300 ms each (Sentry spans,
-// 13/12). A catalog entry does not change within the hour, so answers,
-// "no match" included, are kept that long.
+// 13/12). A catalog entry does not change within the hour, so answers
+// with hits, "no match" among them included, are kept that long.
 const MATCH_CACHE_TTL_MS = 60 * 60 * 1000
 const MATCH_CACHE_MAX = 1_000
 const matchCache = new Map<
