@@ -5,6 +5,20 @@
 - **docker-compose.yml** – Production-like stack: postgres, redis, bot, backend, frontend, nginx. Use for full local prod-like runs.
 - **docker-compose.dev.yml** – Development: postgres, redis, bot (with volume mount and dev target). Use with `NODE_ENV=development` and `./scripts/discord-bot.sh start`.
 
+## Changing POSTGRES_PASSWORD
+
+The `postgres` image reads `POSTGRES_PASSWORD` only when it initialises an empty volume. After the first boot the password lives inside the data directory, so editing `.env` and running `docker compose up -d` leaves Postgres on the old password while the bot and backend connect with the new one. The symptom is a Prisma authentication error that looks like a network problem.
+
+Rotate in this order:
+
+```bash
+NEW=$(openssl rand -hex 24)
+docker compose exec postgres psql -U discordbot -d discordbot \
+  -c "ALTER USER discordbot WITH PASSWORD '$NEW';"
+# then set POSTGRES_PASSWORD=$NEW in .env and recreate the app containers
+IMAGE_TAG=$(cut -c1-7 .deploy-last-good-sha) docker compose up -d --force-recreate bot backend
+```
+
 ## Build targets
 
 | Image                 | Command                                                                |
