@@ -79,7 +79,10 @@ export const GUILD_PURGE_KEPT_TABLES = [
     { table: 'command_events', reason: 'analytics, own 180-day sweep' },
     { table: 'user_feedback', reason: 'product feedback, own 180-day sweep' },
     { table: 'guild_subscriptions', reason: 'billing record (Stripe)' },
-    { table: 'support_reports', reason: 'support triage, guildId optional' },
+    {
+        table: 'support_reports',
+        reason: 'own 180-day sweep, guildId optional',
+    },
     {
         table: 'invite_clicks',
         reason: 'acquisition analytics, own 180-day sweep',
@@ -213,7 +216,7 @@ export class DatabaseService {
                 inviteClicks,
                 topggVoteEvents,
                 recommendations,
-                reportImages,
+                supportReports,
             ] = await Promise.all([
                 this.prisma.trackHistory.deleteMany({
                     where: { playedAt: { lt: thirtyDaysAgo } },
@@ -252,12 +255,10 @@ export class DatabaseService {
                 this.prisma.recommendation.deleteMany({
                     where: { createdAt: { lt: oneHundredEightyDaysAgo } },
                 }),
-                this.prisma.supportReport.updateMany({
-                    where: {
-                        createdAt: { lt: oneHundredEightyDaysAgo },
-                        image: { not: null },
-                    },
-                    data: { image: null, imageMimeType: null },
+                // Free text and screenshots users sent: same 180-day window as
+                // feedback, whatever the triage status (#3211).
+                this.prisma.supportReport.deleteMany({
+                    where: { createdAt: { lt: oneHundredEightyDaysAgo } },
                 }),
             ])
 
@@ -271,7 +272,7 @@ export class DatabaseService {
                 inviteClicks.count +
                 topggVoteEvents.count +
                 recommendations.count +
-                reportImages.count
+                supportReports.count
             )
         }, 'cleanup_old_data')
     }
