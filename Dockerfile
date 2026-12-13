@@ -11,13 +11,10 @@
 # scheduler) is how to reproduce it locally; max-parallelism=1 is what
 # suppresses it, not what causes it.
 
-# Node 24 = Active LTS (since Oct 2025). @discordjs/opus ships no prebuilt for
-# this ABI, so it source-compiles via the toolchain the build/deps stages carry
-# (build-base python3-dev opus-dev). Verified on linux/amd64 — the arch CI builds
-# and the homelab runs. NOTE: opus 0.10.0's bundled NEON code fails to compile on
-# linux/arm64 (musl) regardless of Node version (already broken on Node 22) — see
-# issue #1406; Apple-Silicon local dev should run the bot natively rather than
-# via the Docker dev stage.
+# Node 24 = Active LTS (since Oct 2025). No production dependency compiles
+# native code from source anymore: Opus comes from mediaplex's prebuilt musl
+# binary (#2655), and the other install-script deps ship prebuilds or are
+# dev-only. So no stage carries a C toolchain (#2673).
 # Digest-pinned (tag kept for readability) — a floating `node:24-alpine` tag
 # can be repointed to a new image mid-CI, which produced intermittent
 # `failed to calculate checksum of ref ...: not found` errors on the
@@ -77,7 +74,7 @@ WORKDIR /app
 # image only needs the runtime + global tooling. node_modules is preserved
 # inside the container via an anonymous volume.
 FROM base-runtime AS development
-RUN apk add --no-cache git build-base python3-dev opus-dev && rm -rf /var/cache/apk/*
+RUN apk add --no-cache git && rm -rf /var/cache/apk/*
 WORKDIR /app
 ENV NODE_ENV=development \
     NPM_CONFIG_LOGLEVEL=warn
@@ -118,7 +115,7 @@ rw('package-lock.json', (j) => { j.version = '0.0.0'; j.packages[''].version = '
 # COPY --from steps to each other's build RUNs — see the comments there.
 FROM node:${NODE_VERSION} AS build
 
-RUN apk add --no-cache git build-base python3 python3-dev opus-dev && rm -rf /var/cache/apk/* && npm install -g npm@latest && npm cache clean --force
+RUN apk add --no-cache git python3 && rm -rf /var/cache/apk/* && npm install -g npm@latest && npm cache clean --force
 
 WORKDIR /app
 
@@ -201,11 +198,8 @@ FROM scratch AS sourcemaps-backend
 COPY --from=build-backend /app/packages/shared/dist /packages/shared/dist
 COPY --from=build-backend /app/packages/backend/dist /packages/backend/dist
 
-# Frontend build — inherits build-shared's deps + toolchain, so we get
-# build-base + python3-dev + opus-dev "for free." Previously the standalone
-# Dockerfile.frontend re-ran `npm ci` for ~all workspace deps (including
-# @discordjs/opus) but lacked the C toolchain, which broke node:26-alpine
-# in PR #846. Sharing the build stage eliminates that class of failure.
+# Frontend build — inherits build-shared's installed deps instead of running
+# its own `npm ci` (a standalone frontend install broke in PR #846).
 # Must branch from build-shared, not installed-deps: frontend imports
 # @lucky/shared/constants, which only resolves once shared's dist output
 # exists.
@@ -250,12 +244,7 @@ RUN find packages/frontend/dist -name '*.map' -delete
 # fine every time — never root-caused beyond "eliminate the unneeded COPY").
 FROM node:${NODE_VERSION} AS deps-production-base
 
-# build-base + python3-dev + opus-dev: @discordjs/opus falls back to a source
-# build whenever its musl prebuilt is missing for the current base image
-# (alpine/musl bumps rename the prebuilt — 404'd 2026-06-12, #1309). Same
-# toolchain the build stage carries (L50) and the same failure class the
-# frontend stage comment below documents from PR #846.
-RUN apk add --no-cache build-base python3 python3-dev opus-dev && rm -rf /var/cache/apk/* && npm install -g npm@latest && npm cache clean --force
+RUN apk add --no-cache python3 && rm -rf /var/cache/apk/* && npm install -g npm@latest && npm cache clean --force
 
 WORKDIR /app
 
@@ -272,7 +261,7 @@ COPY --from=manifests /m/ ./
 # calculate checksum of ref ...: not found"), non-deterministically but at
 # a very high rate on GH Actions runners, and never resolved by cache
 # tuning or retries alone (#2002, #2013, #2016). Running npm ci here
-# duplicates the @discordjs/opus native compile once — this stage is
+# duplicates the install once — this stage is
 # shared by both deps-production-bot and deps-production-backend below, so
 # it's a one-time cost per build, not per target — but fully decouples this
 # lineage from installed-deps: no more cross-stage read of a stage still
