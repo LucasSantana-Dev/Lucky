@@ -85,13 +85,9 @@ export function setupGuildSettingsRoutes(app: Express): void {
         }),
     )
 
-    app.post(
-        '/api/guilds/:guildId/settings',
-        requireAuth,
-        ...guildModuleWrite('settings'),
-        validateParams(s.guildIdParam),
-        validateBody(settingsBody),
-        asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    // Both settings routes save the same guild settings record.
+    const saveGuildSettings = asyncHandler(
+        async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)
             const saved = await guildSettingsService.setGuildSettings(
                 guildId,
@@ -101,7 +97,16 @@ export function setupGuildSettingsRoutes(app: Express): void {
                 throw new AppError(500, 'Failed to save guild settings')
             }
             res.json({ success: true })
-        }),
+        },
+    )
+
+    app.post(
+        '/api/guilds/:guildId/settings',
+        requireAuth,
+        ...guildModuleWrite('settings'),
+        validateParams(s.guildIdParam),
+        validateBody(settingsBody),
+        saveGuildSettings,
     )
 
     app.get(
@@ -123,16 +128,6 @@ export function setupGuildSettingsRoutes(app: Express): void {
         ...guildModuleWrite('settings'),
         validateParams(moduleSlugParam),
         validateModuleSettingsBody,
-        asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-            const guildId = p(req.params.guildId)
-            const saved = await guildSettingsService.setGuildSettings(
-                guildId,
-                req.body,
-            )
-            if (!saved) {
-                throw new AppError(500, 'Failed to save guild settings')
-            }
-            res.json({ success: true })
-        }),
+        saveGuildSettings,
     )
 }
