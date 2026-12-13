@@ -2,7 +2,7 @@ import type { Track, GuildQueue } from 'discord-player'
 import type { User } from 'discord.js'
 import { debugLog, errorLog, warnLog } from '@lucky/shared/utils'
 import { withTimeout } from '../../../handlers/player/withTimeout'
-import type { AutoplayContext } from './autoplayContext'
+import type { AutoplayContext, SpotifySearchBudget } from './autoplayContext'
 import { AutoplayAuditCollector } from './autoplayAudit'
 import type { SourceCount } from './autoplayAudit'
 import { recommendationFeedbackService } from '../feedbackService'
@@ -1160,6 +1160,34 @@ function seedCoversBuffer(
 }
 
 /**
+ * Splits the refill's Spotify budget for searches that run next to the
+ * recommendation collector: `early` holds what is left once one search per
+ * seed is kept back, and `settle` charges what it spent to the shared
+ * budget, so the later steps see the same total as before.
+ */
+export function splitSpotifyBudget(
+    ctx: AutoplayContext,
+    seedCount: number,
+): { early: SpotifySearchBudget; settle: () => void } {
+    const shared = spotifySearchBudgetFor(ctx)
+    const kept = Math.min(Math.max(seedCount, 0), shared.remaining)
+    const granted = shared.remaining - kept
+    const early: SpotifySearchBudget = { remaining: granted }
+    let settled = false
+    return {
+        early,
+        settle: () => {
+            if (settled) return
+            settled = true
+            shared.remaining = Math.max(
+                0,
+                shared.remaining - (granted - early.remaining),
+            )
+        },
+    }
+}
+
+/**
  * Collect all autoplay candidates from five sources: recommendation, seed-similar,
  * lastfm, genre, and fallback. Returns candidates set and sourcesCounts breakdown.
  */
@@ -1191,12 +1219,20 @@ export async function collectAllCandidates(
     // the pool, so they start now, next to the recommendation collector;
     // their hits are still added after it, in the same order as before.
     // Run one after another they took most of the 18 s refill (#3692).
+    // They share the per-refill Spotify budget with the recommendation
+    // collector, which used to run first: it keeps one search per seed and
+    // the early searches draw only on what is left (settled below).
+    const earlyBudget = splitSpotifyBudget(autoplayContext, seedTracks.length)
+    const earlyContext = {
+        ...autoplayContext,
+        spotifySearchBudget: earlyBudget.early,
+    }
     const seedSimilarReady = prepareSeedSimilarCandidates(
-        autoplayContext,
+        earlyContext,
         requestedBy,
     )
     const relatedArtistReady = prepareRelatedArtistCandidates(
-        autoplayContext,
+        earlyContext,
         requestedBy,
     )
     // Settled so a rejection while the recommendation collector runs is
@@ -1234,7 +1270,7 @@ export async function collectAllCandidates(
     const [applySeedSimilar, applyRelatedArtist] = await Promise.all([
         seedSimilarReady,
         relatedArtistReady,
-    ])
+    ]).finally(earlyBudget.settle)
     // Only the wait left after the recommendation collector finished.
     timeStep('seedSearches')
     await applySeedSimilar(candidates, autoplayContext.auditCollector)

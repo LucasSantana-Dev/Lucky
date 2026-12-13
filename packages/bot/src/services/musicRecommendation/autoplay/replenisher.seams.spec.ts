@@ -1220,13 +1220,13 @@ describe('replenisher seam functions', () => {
             )
 
             expect(collectSeedSimilarCandidates).toHaveBeenCalledWith(
-                autoplayContext,
+                expect.objectContaining({ queue: autoplayContext.queue }),
                 null,
                 expect.any(Map),
                 undefined,
             )
             expect(collectRelatedArtistCandidates).toHaveBeenCalledWith(
-                autoplayContext,
+                expect.objectContaining({ queue: autoplayContext.queue }),
                 null,
                 expect.any(Map),
                 undefined,
@@ -1801,6 +1801,32 @@ describe('replenisher seam functions', () => {
                     message: expect.stringContaining('Autoplay pass complete'),
                 }),
             )
+        })
+    })
+
+    describe('splitSpotifyBudget', () => {
+        const { splitSpotifyBudget } = require('./replenisher')
+
+        it('keeps one search per seed for the recommendation collector', () => {
+            const ctx = { spotifySearchBudget: { remaining: 3 } }
+            const { early } = splitSpotifyBudget(ctx, 2)
+            expect(early.remaining).toBe(1)
+            expect(ctx.spotifySearchBudget.remaining).toBe(3)
+        })
+
+        it('charges what the early searches spent to the shared budget once', () => {
+            const ctx = { spotifySearchBudget: { remaining: 3 } }
+            const { early, settle } = splitSpotifyBudget(ctx, 1)
+            early.remaining -= 1
+            ctx.spotifySearchBudget.remaining -= 1 // the recommendation search
+            settle()
+            settle()
+            expect(ctx.spotifySearchBudget.remaining).toBe(1)
+        })
+
+        it('grants nothing when the seeds take the whole budget', () => {
+            const ctx = { spotifySearchBudget: { remaining: 2 } }
+            expect(splitSpotifyBudget(ctx, 5).early.remaining).toBe(0)
         })
     })
 })
