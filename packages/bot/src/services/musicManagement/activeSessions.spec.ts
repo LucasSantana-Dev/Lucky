@@ -40,6 +40,7 @@ type QueueOptions = {
     humans?: number
     bots?: number
     queued?: number
+    deaf?: number
 }
 
 function makeQueue(id: string, name: string, options: QueueOptions = {}) {
@@ -51,10 +52,16 @@ function makeQueue(id: string, name: string, options: QueueOptions = {}) {
         humans = 2,
         bots = 1,
         queued = 3,
+        deaf = 0,
     } = options
-    const members = new Map<string, { user: { bot: boolean } }>()
+    const members = new Map<
+        string,
+        { user: { bot: boolean }; voice?: { deaf: boolean } }
+    >()
     for (let i = 0; i < humans; i++)
         members.set(`h${i}`, { user: { bot: false } })
+    for (let i = 0; i < deaf; i++)
+        members.set(`d${i}`, { user: { bot: false }, voice: { deaf: true } })
     for (let i = 0; i < bots; i++) members.set(`b${i}`, { user: { bot: true } })
     return {
         guild: { id, name },
@@ -212,6 +219,16 @@ describe('activeSessions', () => {
             peakListeners: 6,
         })
         expect(takeSession(EXTERNAL, T0)?.peakListeners).toBe(6)
+    })
+
+    it('does not count deafened people as listening', () => {
+        const report = buildActiveSessionsReport(
+            sources(
+                [makeQueue(EXTERNAL, 'Game Room', { humans: 1, deaf: 2 })],
+                [EXTERNAL],
+            ),
+        )
+        expect(report.lines[0].listeners).toBe(1)
     })
 
     it('summarises an empty bot with just the server count', () => {
