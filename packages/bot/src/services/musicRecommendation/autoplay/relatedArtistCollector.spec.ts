@@ -135,6 +135,40 @@ describe('collectRelatedArtistCandidates (#2961)', () => {
     const run = (ctx = createContext()) =>
         collectRelatedArtistCandidates(ctx, user, new Map())
 
+    it('runs the searches at most four at a time, keeping pick order', async () => {
+        getSimilarArtistsMock.mockResolvedValue(
+            ['One', 'Two', 'Three', 'Four'].map((name) => ({ name, match: 1 })),
+        )
+        let inFlight = 0
+        let peak = 0
+        searchLastFmQueryMock.mockImplementation(
+            async (_queue: unknown, query: unknown) => {
+                inFlight++
+                peak = Math.max(peak, inFlight)
+                const [title, author] = String(query).split(' | ')
+                // The first pick answers last: order must not follow timing.
+                await new Promise((resolve) =>
+                    setTimeout(resolve, title === 'Hit A' ? 20 : 5),
+                )
+                inFlight--
+                return [createTrack(title, author)]
+            },
+        )
+
+        await run()
+
+        expect(searchLastFmQueryMock).toHaveBeenCalledTimes(6)
+        expect(peak).toBe(4)
+        expect(upserts().map((u) => u.title)).toEqual([
+            'Hit A',
+            'Hit B',
+            'One Hit',
+            'Two Hit',
+            'Three Hit',
+            'Four Hit',
+        ])
+    })
+
     it('adds seed artist top tracks and related artist tracks as seed-similar', async () => {
         await run()
 
@@ -216,9 +250,25 @@ describe('collectRelatedArtistCandidates (#2961)', () => {
         expect(upsertScoredCandidateMock).not.toHaveBeenCalled()
         expect(warnLogMock).toHaveBeenCalledWith(
             expect.objectContaining({
-                message: 'Autoplay: related-artist collector failed',
+                message: 'Autoplay: every related-artist search failed',
             }),
         )
+    })
+
+    it('a failed search only skips its own pick', async () => {
+        searchLastFmQueryMock.mockImplementation(
+            async (_queue: unknown, query: unknown) => {
+                const [title, author] = String(query).split(' | ')
+                if (title === 'Hit A') throw new Error('search down')
+                return [createTrack(title, author)]
+            },
+        )
+
+        await run()
+
+        expect(upserts().map((u) => u.title)).not.toContain('Hit A')
+        expect(upserts().map((u) => u.title)).toContain('Hit B')
+        expect(warnLogMock).not.toHaveBeenCalled()
     })
 
     it('reuses the Last.fm lookups for the same seed artist', async () => {

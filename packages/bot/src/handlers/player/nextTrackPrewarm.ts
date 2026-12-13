@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream'
-import { debugLog, infoLog } from '@lucky/shared/utils'
+import { infoLog } from '@lucky/shared/utils'
 import { isHost } from '../../utils/general/urlHost'
 import { streamViaYtDlp } from './ytdlpProcess'
 import { getSpotifySource, isNegativeEntry } from './spotifySourceCache'
@@ -56,16 +56,63 @@ function startPrewarm(guildId: string, url: string): void {
     prewarmed.set(guildId, { url, at: Date.now(), stream })
 }
 
+function hostOf(url: string | undefined): string | null {
+    if (!url) return null
+    try {
+        return new URL(url).hostname
+    } catch {
+        return null
+    }
+}
+
+// Only 816 of 3,629 track starts took a prewarmed stream in the week to
+// 13/12; the rest waited ~2.6 s for yt-dlp. These info lines say why, so the
+// fix follows the data (Sentry logs `message:"*Prewarm:*"`, by `reason`).
+function logPrewarmSkipped(
+    guildId: string,
+    reason: string,
+    extra: Record<string, unknown> = {},
+): void {
+    infoLog({
+        message: 'Prewarm: skipped the next track',
+        data: { guildId, reason, ...extra },
+    })
+}
+
 async function prewarmNext(queue: PrewarmQueue): Promise<void> {
-    if (queue.deleted) return
+    const guildId = queue.guild.id
+    if (queue.deleted) return logPrewarmSkipped(guildId, 'queue-deleted')
     const next = queue.tracks.at(0)
-    if (!next) return
+    if (!next) return logPrewarmSkipped(guildId, 'no-next-track')
     const url = await streamUrlFor(next)
-    if (!url) return
-    startPrewarm(queue.guild.id, url)
-    debugLog({
+    if (!url) {
+        return logPrewarmSkipped(guildId, 'no-youtube-url', {
+            source: next.source ?? null,
+            host: hostOf(next.url),
+        })
+    }
+    startPrewarm(guildId, url)
+    infoLog({
         message: 'Prewarm: started the next track',
-        data: { guildId: queue.guild.id },
+        data: { guildId, source: next.source ?? null },
+    })
+}
+
+// A prewarm still held when the next track starts was not taken: the bridge
+// asked for another URL, the stream was too old, or the track did not go
+// through yt-dlp at all.
+function reportUntaken(guildId: string, startedUrl: string | undefined): void {
+    const entry = prewarmed.get(guildId)
+    if (!entry) return
+    prewarmed.delete(guildId)
+    infoLog({
+        message: 'Prewarm: stream was not used',
+        data: {
+            guildId,
+            ageMs: Date.now() - entry.at,
+            sameUrl: entry.url === startedUrl,
+            startedHost: hostOf(startedUrl),
+        },
     })
 }
 
@@ -95,8 +142,14 @@ export function scheduleNextTrackPrewarm(
 ): void {
     const guildId = queue.guild.id
     cancelNextTrackPrewarm(guildId)
+    reportUntaken(guildId, current.url)
     const duration = current.durationMS ?? 0
-    if (!(duration > PREWARM_LEAD_MS)) return
+    if (!(duration > PREWARM_LEAD_MS)) {
+        logPrewarmSkipped(guildId, 'unknown-or-short-duration', {
+            durationMs: duration,
+        })
+        return
+    }
     const timer = setTimeout(() => {
         timers.delete(guildId)
         void prewarmNext(queue).catch(() => undefined)
@@ -146,7 +199,13 @@ export function takePrewarmedStream(
 export function streamViaYtDlpPrewarmed(url: string): Promise<Readable> {
     const taken = takePrewarmedStream(url)
     if (!taken) return streamViaYtDlp(url)
-    return taken.catch(() => streamViaYtDlp(url))
+    return taken.catch((error: unknown) => {
+        infoLog({
+            message: 'Prewarm: stream failed, starting a fresh yt-dlp',
+            data: { error: error instanceof Error ? error.message : null },
+        })
+        return streamViaYtDlp(url)
+    })
 }
 
 /** Test seam. */

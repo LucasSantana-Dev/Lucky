@@ -10,6 +10,7 @@ import {
     getInternalGuildIds,
     type ActiveSessionsSources,
 } from './activeSessions'
+import { logListenerReach, recordListenerReach } from './listenerReach'
 
 // Kept apart from activeSessions.ts so the player handlers that feed the
 // tally do not pull the Redis client in.
@@ -17,6 +18,8 @@ import {
 // Redis every minute with a short TTL: a view of now, never a history.
 
 const PUBLISH_INTERVAL_MS = 60 * 1000
+// The listener reach counts go to the logs every 10th tick (listenerReach.ts).
+const REACH_LOG_EVERY_TICKS = 10
 let publishTimer: ReturnType<typeof setInterval> | null = null
 
 export function buildLiveSessionsSnapshot(
@@ -62,7 +65,14 @@ export function startLiveSessionsPublisher(
     intervalMs = PUBLISH_INTERVAL_MS,
 ): void {
     if (publishTimer) return
-    const tick = () => void publishLiveSessionsSnapshot(sources)
+    let ticks = 0
+    const tick = () => {
+        void publishLiveSessionsSnapshot(sources)
+        ticks += 1
+        void recordListenerReach(sources).then(() => {
+            if (ticks % REACH_LOG_EVERY_TICKS === 0) void logListenerReach()
+        })
+    }
     tick()
     publishTimer = setInterval(tick, intervalMs)
     publishTimer.unref?.()

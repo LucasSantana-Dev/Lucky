@@ -109,9 +109,18 @@ jest.mock('./lastFmSeeder', () => ({
         (ctx.spotifySearchBudget ??= { remaining: 5 }),
 }))
 
-jest.mock('./seedSimilarityCollector', () => ({
-    collectSeedSimilarCandidates: jest.fn(),
-}))
+jest.mock('./seedSimilarityCollector', () => {
+    const collectSeedSimilarCandidates = jest.fn()
+    return {
+        collectSeedSimilarCandidates,
+        // The refill runs the network half early and adds the hits later;
+        // routed through the collect mock so assertions keep its arguments.
+        prepareSeedSimilarCandidates:
+            async (ctx: unknown, by: unknown) =>
+            (candidates: unknown, audit: unknown) =>
+                collectSeedSimilarCandidates(ctx, by, candidates, audit),
+    }
+})
 
 function createTrack(overrides: Partial<Track> = {}): Track {
     return {

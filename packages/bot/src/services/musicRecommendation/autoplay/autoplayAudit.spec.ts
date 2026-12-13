@@ -319,6 +319,20 @@ describe('AutoplayAuditCollector', () => {
             expect(data.timestamp).toBeLessThanOrEqual(afterEmit)
         })
 
+        it('logs each recorded step as text and as a number field', () => {
+            collector.recordPhase('gate', 12)
+            collector.recordPhase('seedSearches', 2100)
+            collector.recordPhase('gate', 3)
+            collector.emit('guild-1', 'seed', null, {}, 2115)
+
+            const { data } = infoLogMock.mock.calls[0]![0] as {
+                data: Record<string, unknown>
+            }
+            expect(data.phases).toBe('gate=15 seedSearches=2100')
+            expect(data.phaseGateMs).toBe(15)
+            expect(data.phaseSeedSearchesMs).toBe(2100)
+        })
+
         it('sets cycleId as guildId-timestamp pattern', () => {
             collector.emit('g-456', 'seed', null, {}, 100)
 

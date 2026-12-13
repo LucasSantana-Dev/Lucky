@@ -84,11 +84,26 @@ export interface AutoplayAuditRecord {
     droppedCount: number
     /** All hard-rejects this pass, including ones the cap omitted. */
     rejectedCount: number
+    /**
+     * Where the pass spent its time, as "name=ms" pairs in order, so a slow
+     * refill shows which step to cut. Each step is also a number field
+     * (phaseSeedSimilarMs and so on) for Sentry percentiles.
+     */
+    phases: string
+    [phaseField: `phase${string}Ms`]: number
 }
 
 export class AutoplayAuditCollector {
     private evaluated: RecordedCandidate[] = []
     private selected: SelectedTrack[] = []
+    private phases: Array<[string, number]> = []
+
+    /** Time a refill step took; repeated names add up. */
+    recordPhase(name: string, ms: number): void {
+        const existing = this.phases.find(([n]) => n === name)
+        if (existing) existing[1] += ms
+        else this.phases.push([name, ms])
+    }
 
     recordEvaluated(
         track: Track,
@@ -150,6 +165,11 @@ export class AutoplayAuditCollector {
             durationMs,
             droppedCount,
             rejectedCount,
+            phases: this.phases.map(([n, ms]) => `${n}=${ms}`).join(' '),
+        }
+        for (const [name, ms] of this.phases) {
+            record[`phase${name.charAt(0).toUpperCase()}${name.slice(1)}Ms`] =
+                ms
         }
         infoLog({ message: 'Autoplay audit', data: record })
     }

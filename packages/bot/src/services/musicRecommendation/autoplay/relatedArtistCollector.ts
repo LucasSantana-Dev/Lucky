@@ -11,8 +11,11 @@ import type { AutoplayContext } from './autoplayContext'
 import { normalizeTrackKey } from './scoringUtils'
 import type { ScoredTrack } from './diversitySelector'
 import type { AutoplayAuditCollector } from './autoplayAudit'
+import { mapWithConcurrency } from '@lucky/shared/utils/async'
 import { searchLastFmQuery, spotifySearchBudgetFor } from './lastFmSeeder'
 import { addSeedDerivedHits } from './seedDerivedHits'
+import type { ApplyCandidates } from './seedSimilarityCollector'
+import { AUTOPLAY_SEARCH_CONCURRENCY } from './searchConcurrency'
 
 // Same boost as the seed-similar spine: these picks are seed-grounded too.
 const RELATED_ARTIST_BOOST = 0.25
@@ -109,70 +112,119 @@ export async function collectRelatedArtistCandidates(
     candidates: Map<string, ScoredTrack>,
     auditCollector?: AutoplayAuditCollector,
 ): Promise<void> {
+    const apply = await prepareRelatedArtistCandidates(ctx, requestedBy)
+    await apply(candidates, auditCollector)
+}
+
+const NOTHING_TO_APPLY: ApplyCandidates = async () => {}
+
+function warnCollectorFailed(error: unknown): void {
+    warnLog({
+        message: 'Autoplay: related-artist collector failed',
+        error,
+    })
+}
+
+/**
+ * The network half (Last.fm lookups and searches), which never reads the
+ * pool, so the refill can run it next to the seed-similar one. Never
+ * rejects; the returned step adds the hits and never rejects either.
+ */
+export async function prepareRelatedArtistCandidates(
+    ctx: AutoplayContext,
+    requestedBy: User | null,
+): Promise<ApplyCandidates> {
     try {
-        await collectRelatedArtistCandidatesUnsafe(
+        const apply = await prepareRelatedArtistCandidatesUnsafe(
             ctx,
             requestedBy,
-            candidates,
-            auditCollector,
         )
+        return async (candidates, auditCollector) => {
+            try {
+                await apply(candidates, auditCollector)
+            } catch (error) {
+                warnCollectorFailed(error)
+            }
+        }
     } catch (error) {
-        warnLog({
-            message: 'Autoplay: related-artist collector failed',
-            error,
-        })
+        warnCollectorFailed(error)
+        return NOTHING_TO_APPLY
     }
 }
 
-async function collectRelatedArtistCandidatesUnsafe(
+async function prepareRelatedArtistCandidatesUnsafe(
     ctx: AutoplayContext,
     requestedBy: User | null,
-    candidates: Map<string, ScoredTrack>,
-    auditCollector?: AutoplayAuditCollector,
-): Promise<void> {
+): Promise<ApplyCandidates> {
     const seed = ctx.anchorTrack ?? ctx.currentTrack
     const seedArtist = primaryArtistName(seed.author ?? '')
-    if (!seedArtist) return
+    if (!seedArtist) return NOTHING_TO_APPLY
 
     const picks = await buildPicks(ctx, seedArtist)
-    if (picks.length === 0) return
+    if (picks.length === 0) return NOTHING_TO_APPLY
 
     const getArtistTags =
         ctx.genreContext.getArtistTags ?? createArtistTagFetcher()
-    const before = candidates.size
 
-    for (const pick of picks) {
-        const query = cleanSearchQuery(pick.title, pick.artist)
-        const tracks = await searchLastFmQuery(
-            ctx.queue,
-            query,
-            requestedBy,
-            spotifySearchBudgetFor(ctx),
-        )
-        // One track per pick, by the pick's artist: a cover or a title-only
-        // match must not take the seed-similar anchor slot.
-        const pickArtist = primaryArtistKey(pick.artist)
-        await addSeedDerivedHits(
-            ctx,
-            tracks,
-            candidates,
-            {
-                boost: RELATED_ARTIST_BOOST,
-                weight: pick.weight,
-                getArtistTags,
-                accept: (t) => primaryArtistKey(t.author) === pickArtist,
-                limit: 1,
-            },
-            auditCollector,
-        )
+    // A few searches at a time (see AUTOPLAY_SEARCH_CONCURRENCY); hits are
+    // still added in pick order below.
+    let failedSearches = 0
+    const searched = await mapWithConcurrency(
+        picks,
+        AUTOPLAY_SEARCH_CONCURRENCY,
+        (pick) =>
+            searchLastFmQuery(
+                ctx.queue,
+                cleanSearchQuery(pick.title, pick.artist),
+                requestedBy,
+                spotifySearchBudgetFor(ctx),
+            ).catch((error: unknown) => {
+                failedSearches++
+                debugLog({
+                    message: 'Autoplay: related-artist search failed',
+                    data: { artist: pick.artist, title: pick.title },
+                    error,
+                })
+                return []
+            }),
+    )
+    // One failure only drops its pick; all of them failing is a provider
+    // outage, which must stay visible.
+    if (failedSearches === picks.length) {
+        warnLog({
+            message: 'Autoplay: every related-artist search failed',
+            data: { seedArtist, searches: picks.length },
+        })
     }
+    return async (candidates, auditCollector) => {
+        const before = candidates.size
+        for (const [index, pick] of picks.entries()) {
+            const tracks = searched[index] ?? []
+            // One track per pick, by the pick's artist: a cover or a title-only
+            // match must not take the seed-similar anchor slot.
+            const pickArtist = primaryArtistKey(pick.artist)
+            await addSeedDerivedHits(
+                ctx,
+                tracks,
+                candidates,
+                {
+                    boost: RELATED_ARTIST_BOOST,
+                    weight: pick.weight,
+                    getArtistTags,
+                    accept: (t) => primaryArtistKey(t.author) === pickArtist,
+                    limit: 1,
+                },
+                auditCollector,
+            )
+        }
 
-    debugLog({
-        message: 'Autoplay: related-artist candidates collected',
-        data: {
-            seedArtist,
-            picks: picks.length,
-            added: candidates.size - before,
-        },
-    })
+        debugLog({
+            message: 'Autoplay: related-artist candidates collected',
+            data: {
+                seedArtist,
+                picks: picks.length,
+                added: candidates.size - before,
+            },
+        })
+    }
 }
