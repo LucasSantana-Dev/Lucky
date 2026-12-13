@@ -31,7 +31,7 @@ export default function AdminLayout() {
                     <div className='space-y-2'>
                         <h1
                             className='text-xl font-semibold text-lucky-text-primary'
-                            style={{ fontFamily: 'Sora' }}
+                           
                         >
                             {t('admin.adminPanel')}
                         </h1>
@@ -63,7 +63,7 @@ export default function AdminLayout() {
                     <div className='space-y-2'>
                         <h1
                             className='text-xl font-semibold text-lucky-text-primary'
-                            style={{ fontFamily: 'Sora' }}
+                           
                         >
                             {t('admin.accessDenied')}
                         </h1>

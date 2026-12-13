@@ -1893,7 +1893,13 @@
         "open": "Open the player",
         "play": "Play",
         "pause": "Pause",
-        "skip": "Skip"
+        "skip": "Skip",
+        "previous": "Previous",
+        "shuffle": "Shuffle",
+        "repeat": "Repeat: {{mode}}",
+        "progress": "Song progress",
+        "queue": "Open the queue",
+        "volume": "Volume"
     },
     "headerSearch": {
         "label": "Search for a song",

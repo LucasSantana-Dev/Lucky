@@ -29,8 +29,10 @@ Surfaces use only these. Contrast is against Cream unless noted.
 | Gold        | `#C9922E` | koban and decoration only; never text (2.2)            |
 | Cream paper | `#F3E6CB` | light background; text on Edo purple (7.7 there)       |
 
-Type: the LUCKY wordmark is `packages/frontend/branding/source/wordmark.svg` (never a font). Dela Gothic One for
-eyebrows, numbers, URLs and ラッキー; Manrope 600 for body.
+Type: the LUCKY wordmark is `packages/frontend/branding/source/wordmark.svg` (never a font).
+In images (banners, social preview, recap card, year recap): Dela Gothic One for eyebrows, numbers,
+URLs and ラッキー; Manrope 600 for body. On the site and dashboard: Manrope only (400 to 800, titles
+at 800); no second display face (owner decision, 2026-12-13).
 
 Shapes: square ink frames and full circles (the sun disc); flat fills; one ink stroke weight per
 piece. No rounded-rectangle cards with soft shadows.
@@ -41,4 +43,20 @@ piece. No rounded-rectangle cards with soft shadows.
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Banners, social preview, og-image, avatar, app icon | built by `cat_cutout.py` and `banners.py`                                                                                                        |
 | Weekly recap card (`packages/render`)               | to redraw in this language before 2026-10-11 18:00 UTC                                                                                           |
-| Site and dashboard UI                               | owner chose "player escuro" on 2026-11-29: dark violet-grey surfaces, Edo purple brand, no gradients or glow (`packages/frontend/src/index.css`) |
+| Site and dashboard UI                               | owner chose "player escuro" on 2026-11-29 and the streaming-app layout on 2026-12-13 (see below) |
+
+## Site and dashboard: streaming-app layout
+
+Approved by the owner on 2026-12-13 after rejecting an editorial pass (square ink frames, Dela
+Gothic numbers, cream text) as "too editorial, not dynamic". Reference for form: Spotify and YouTube
+Music web players. Identity stays Lucky's: Edo purple brand, the cat in the menu, no gradients or glow.
+
+- Shell: near-black canvas (`#0d0b12`) with rounded panels (`rounded-xl`, `#18151f`) for the menu
+  and the content; 8 px gap between panels from `lg` up.
+- Player bar fixed at the bottom of every logged-in page: track and vote on the left, shuffle,
+  previous, play/pause, skip and repeat with progress in the middle, queue and volume on the right.
+- Icons: lucide only, the same set across menu, player and titles.
+- Filters, periods and toggles in the page are pill chips, not tabs or selects.
+- The now-playing header takes its color from the cover, read in the browser; a fixed palette
+  color when the cover cannot be read. No backend image processing.
+- Rollout: 4 PRs in one deploy batch (base shell, music pages, admin, public site).
