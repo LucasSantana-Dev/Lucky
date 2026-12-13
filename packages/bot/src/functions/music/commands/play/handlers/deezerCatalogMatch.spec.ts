@@ -11,6 +11,7 @@ jest.mock('@lucky/shared/utils/general/log', () => ({
 import {
     deezerSearchText,
     dressWithDeezer,
+    clearDeezerMatchCacheForTests,
     findDeezerMatch,
     matchesQuery,
     type DeezerMatch,
@@ -79,7 +80,10 @@ describe('matchesQuery', () => {
 })
 
 describe('findDeezerMatch', () => {
-    beforeEach(() => searchMock.mockReset())
+    beforeEach(() => {
+        searchMock.mockReset()
+        clearDeezerMatchCacheForTests()
+    })
 
     it('returns the first hit that is what was typed', async () => {
         searchMock.mockResolvedValue([
@@ -106,6 +110,24 @@ describe('findDeezerMatch', () => {
         expect(await findDeezerMatch('vampira')).toBeNull()
         searchMock.mockResolvedValueOnce([hit('Other', 'Someone')])
         expect(await findDeezerMatch('vampira')).toBeNull()
+    })
+
+    it('answers a repeated query from the cache, "no match" included', async () => {
+        searchMock.mockResolvedValue([hit('Vampira', 'Matuê')])
+        await findDeezerMatch('Vampira Matue')
+        const again = await findDeezerMatch('vampira matue ')
+        expect(again?.artist).toBe('Matuê')
+        searchMock.mockResolvedValue([hit('Other', 'Someone')])
+        expect(await findDeezerMatch('nothing here')).toBeNull()
+        expect(await findDeezerMatch('nothing here')).toBeNull()
+        expect(searchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('asks again after a failed call instead of caching it', async () => {
+        searchMock.mockRejectedValueOnce(new Error('down'))
+        expect(await findDeezerMatch('vampira matue')).toBeNull()
+        searchMock.mockResolvedValueOnce([hit('Vampira', 'Matuê')])
+        expect((await findDeezerMatch('vampira matue'))?.artist).toBe('Matuê')
     })
 })
 

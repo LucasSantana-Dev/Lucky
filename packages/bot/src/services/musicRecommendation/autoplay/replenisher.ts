@@ -45,8 +45,8 @@ import {
     type ScoredTrack,
 } from './diversitySelector'
 import { collectLastFmCandidates, spotifySearchBudgetFor } from './lastFmSeeder'
-import { collectSeedSimilarCandidates } from './seedSimilarityCollector'
-import { collectRelatedArtistCandidates } from './relatedArtistCollector'
+import { prepareSeedSimilarCandidates } from './seedSimilarityCollector'
+import { prepareRelatedArtistCandidates } from './relatedArtistCollector'
 import {
     collectTasteArtistCandidates,
     TASTE_ARTISTS_PER_PASS,
@@ -262,6 +262,16 @@ async function _replenishQueue(
 ): Promise<boolean> {
     const startTime = Date.now()
     const guildId = queue.guild.id
+    // Steps before the audit collector exists; replayed into it below.
+    const earlyPhases: Array<[string, number]> = []
+    let lapStartedAt = startTime
+    const lap = (name: string): number => {
+        const now = Date.now()
+        const ms = now - lapStartedAt
+        lapStartedAt = now
+        earlyPhases.push([name, ms])
+        return ms
+    }
     const sourcesCounts: Record<string, SourceCount> = {
         recommendation: 0,
         seedSimilar: 0,
@@ -279,6 +289,7 @@ async function _replenishQueue(
 
         const gatingResult = await evaluateGatingChecks(queue, finishedTrack)
         if (!gatingResult) return true
+        lap('gate')
         const { currentTrack, missingTracks } = gatingResult
 
         const {
@@ -293,6 +304,7 @@ async function _replenishQueue(
             currentTrack,
             skipStateProvider,
         )
+        lap('session')
         const {
             likedWeights,
             dislikedWeights,
@@ -315,6 +327,7 @@ async function _replenishQueue(
             allMemberIds,
             allHistoryTracks,
         )
+        lap('feedback')
         const {
             excludedUrls,
             excludedKeys,
@@ -359,6 +372,7 @@ async function _replenishQueue(
                 guildSettings,
                 getArtistTags,
             )
+        lap('tags')
         const autoplayContext: AutoplayContext = {
             queue,
             excludedUrls,
@@ -389,7 +403,7 @@ async function _replenishQueue(
             autoplayOnlyArtistPicks,
             tasteMemberIds: allMemberIds,
             persistentHistory,
-            auditCollector: new AutoplayAuditCollector(),
+            auditCollector: auditCollectorWith(earlyPhases),
             artistRoom: artistRoomInWindow(
                 [
                     ...queue.tracks.toArray().reverse(),
@@ -424,6 +438,7 @@ async function _replenishQueue(
 
         Object.assign(sourcesCounts, finalSourcesCounts)
 
+        lapStartedAt = Date.now()
         const enriched = await selectAndRerankCandidates(
             candidates,
             missingTracks,
@@ -435,6 +450,10 @@ async function _replenishQueue(
                 reserveAnchor: !hasQueuedSeedSimilarPick(queue),
                 artistRoom: autoplayContext.artistRoom,
             },
+        )
+        autoplayContext.auditCollector?.recordPhase(
+            'select',
+            Date.now() - lapStartedAt,
         )
 
         if (run.cancelled) {
@@ -470,6 +489,14 @@ async function _replenishQueue(
         errorLog({ message: 'Error replenishing queue:', error })
         return false
     }
+}
+
+function auditCollectorWith(
+    phases: Array<[string, number]>,
+): AutoplayAuditCollector {
+    const collector = new AutoplayAuditCollector()
+    for (const [name, ms] of phases) collector.recordPhase(name, ms)
+    return collector
 }
 
 /**
@@ -1160,6 +1187,28 @@ export async function collectAllCandidates(
 
     const guildId = autoplayContext.queue.guild.id
     const replenishCount = replenishCounters.get(guildId) ?? 0
+    // The seed-similar and related-artist lookups and searches never read
+    // the pool, so they start now, next to the recommendation collector;
+    // their hits are still added after it, in the same order as before.
+    // Run one after another they took most of the 18 s refill (#3692).
+    const seedSimilarReady = prepareSeedSimilarCandidates(
+        autoplayContext,
+        requestedBy,
+    )
+    const relatedArtistReady = prepareRelatedArtistCandidates(
+        autoplayContext,
+        requestedBy,
+    )
+    // Settled so a rejection while the recommendation collector runs is
+    // not reported as unhandled; it is rethrown when awaited below.
+    seedSimilarReady.catch(() => undefined)
+    const audit = autoplayContext.auditCollector
+    let stepStartedAt = Date.now()
+    const timeStep = (name: string): void => {
+        const now = Date.now()
+        audit?.recordPhase(name, now - stepStartedAt)
+        stepStartedAt = now
+    }
     const candidates = await collectRecommendationCandidates(
         autoplayContext,
         seedTracks,
@@ -1167,6 +1216,7 @@ export async function collectAllCandidates(
         replenishCount,
         blockSertanejo,
     )
+    timeStep('recommendation')
     sourcesCounts.recommendation = candidates.size
     debugLog({
         message: 'Autoplay: recommendation candidates',
@@ -1181,18 +1231,15 @@ export async function collectAllCandidates(
     // restored after a restart has no requester, and skipping them left
     // the pool empty, so autoplay looped on history replay (#3072).
     const beforeSeedSimilar = candidates.size
-    await collectSeedSimilarCandidates(
-        autoplayContext,
-        requestedBy,
-        candidates,
-        autoplayContext.auditCollector,
-    )
-    await collectRelatedArtistCandidates(
-        autoplayContext,
-        requestedBy,
-        candidates,
-        autoplayContext.auditCollector,
-    )
+    const [applySeedSimilar, applyRelatedArtist] = await Promise.all([
+        seedSimilarReady,
+        relatedArtistReady,
+    ])
+    // Only the wait left after the recommendation collector finished.
+    timeStep('seedSearches')
+    await applySeedSimilar(candidates, autoplayContext.auditCollector)
+    await applyRelatedArtist(candidates, autoplayContext.auditCollector)
+    timeStep('seedApply')
     sourcesCounts.seedSimilar = candidates.size - beforeSeedSimilar
     debugLog({
         message: 'Autoplay: seed-similar candidates',
@@ -1210,6 +1257,7 @@ export async function collectAllCandidates(
         replenishCount,
         missingTracks,
     )
+    timeStep('taste')
 
     if (
         requestedBy?.id &&
@@ -1233,6 +1281,7 @@ export async function collectAllCandidates(
             autoplayContext.auditCollector,
         )
         sourcesCounts.lastfm = candidates.size - beforeLastFm
+        timeStep('lastfm')
         debugLog({
             message: 'Autoplay: last.fm candidates',
             data: {
@@ -1284,6 +1333,7 @@ export async function collectAllCandidates(
             },
         )
         sourcesCounts.genre = candidates.size - beforeGenre
+        timeStep('genre')
         debugLog({
             message: 'Autoplay: genre candidates',
             data: {
@@ -1309,6 +1359,7 @@ export async function collectAllCandidates(
         const scratch = await collectBroadFallbackWithTimeout(autoplayContext)
         for (const [k, v] of scratch) candidates.set(k, v)
         sourcesCounts.fallback = candidates.size - beforeFallback
+        timeStep('fallback')
         debugLog({
             message: 'Autoplay: broad fallback candidates',
             data: { guildId, count: candidates.size, source: 'fallback' },

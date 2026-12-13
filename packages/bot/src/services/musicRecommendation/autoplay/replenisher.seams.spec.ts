@@ -91,13 +91,29 @@ jest.mock('./lastFmSeeder', () => ({
         (ctx.spotifySearchBudget ??= { remaining: 5 }),
 }))
 
-jest.mock('./seedSimilarityCollector', () => ({
-    collectSeedSimilarCandidates: jest.fn(),
-}))
+jest.mock('./seedSimilarityCollector', () => {
+    const collectSeedSimilarCandidates = jest.fn()
+    return {
+        collectSeedSimilarCandidates,
+        // The refill runs the network half early and adds the hits later;
+        // routed through the collect mock so assertions keep its arguments.
+        prepareSeedSimilarCandidates:
+            async (ctx: unknown, by: unknown) =>
+            (candidates: unknown, audit: unknown) =>
+                collectSeedSimilarCandidates(ctx, by, candidates, audit),
+    }
+})
 
-jest.mock('./relatedArtistCollector', () => ({
-    collectRelatedArtistCandidates: jest.fn(),
-}))
+jest.mock('./relatedArtistCollector', () => {
+    const collectRelatedArtistCandidates = jest.fn()
+    return {
+        collectRelatedArtistCandidates,
+        prepareRelatedArtistCandidates:
+            async (ctx: unknown, by: unknown) =>
+            (candidates: unknown, audit: unknown) =>
+                collectRelatedArtistCandidates(ctx, by, candidates, audit),
+    }
+})
 
 jest.mock('./tasteArtistCollector', () => ({
     collectTasteArtistCandidates: jest.fn().mockResolvedValue(0),
@@ -1087,6 +1103,67 @@ describe('replenisher seam functions', () => {
         // A session restored after a restart has no requester. The seed
         // collectors only need the seed track, so they must still run, or
         // the pool empties and autoplay loops on history replay (#3072).
+        it('starts the seed searches before the recommendation collector ends and adds their hits after it', async () => {
+            const seedModule = require('./seedSimilarityCollector')
+            const original = seedModule.prepareSeedSimilarCandidates
+            const order: string[] = []
+            seedModule.prepareSeedSimilarCandidates = async () => {
+                order.push('seed searches started')
+                return async () => {
+                    order.push('seed hits added')
+                }
+            }
+            const {
+                collectRecommendationCandidates,
+            } = require('./candidateCollector')
+            collectRecommendationCandidates.mockImplementation(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 5))
+                order.push('recommendation done')
+                return new Map()
+            })
+            try {
+                await collectAllCandidates(
+                    {
+                        queue: createGuildQueue(),
+                        currentTrack: createTrack(),
+                        recentArtists: new Set(),
+                        autoplayMode: 'similar' as const,
+                        artistFrequency: new Map(),
+                        excludedUrls: new Set(),
+                        excludedKeys: new Set(),
+                        preferredArtistKeys: new Set(),
+                        blockedArtistKeys: new Set(),
+                        implicitDislikeKeys: new Set(),
+                        implicitLikeKeys: new Set(),
+                        dislikedWeights: new Map(),
+                        likedWeights: new Map(),
+                        sessionMood: null,
+                        genreContext: {
+                            getArtistTags: jest.fn().mockResolvedValue([]),
+                            currentTrackTags: [],
+                            sessionGenreFamilies: new Set(),
+                        },
+                        replayFrequentTrackIds: new Set(),
+                        replayFrequentArtists: new Set(),
+                        recentArtistIndices: new Map(),
+                    } as never,
+                    [createTrack()],
+                    null,
+                    false,
+                    null,
+                    new Map(),
+                )
+            } finally {
+                seedModule.prepareSeedSimilarCandidates = original
+            }
+
+            expect(order).toEqual([
+                'seed searches started',
+                'recommendation done',
+                'seed hits added',
+            ])
+        })
+
         it('runs seedSimilar without a requester', async () => {
             const {
                 collectSeedSimilarCandidates,

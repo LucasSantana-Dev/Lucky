@@ -62,12 +62,21 @@ export async function findDeezerMatch(
 ): Promise<DeezerMatch | null> {
     const text = query.trim()
     if (!text || /^https?:\/\//i.test(text)) return null
+    const key = text.toLowerCase()
+    const cached = recallMatch(key)
+    if (cached !== undefined) return cached
+    let answered = true
     const hits = await searchDeezerCatalogTracks(
         text,
         DEEZER_CANDIDATES,
         AbortSignal.timeout(timeoutMs),
-    ).catch(() => [])
+    ).catch(() => {
+        answered = false
+        return []
+    })
     const match = hits.find((hit) => matchesQuery(hit, text)) ?? null
+    // A failed or timed-out call is not an answer: the next try asks again.
+    if (answered) rememberMatch(key, match)
     debugLog({
         message: 'Play: Deezer catalog match',
         data: {
@@ -77,6 +86,41 @@ export async function findDeezerMatch(
         },
     })
     return match
+}
+
+// Autoplay asks Deezer for the same songs over and over (a similar artist's
+// top tracks come back every few refills), ~300 ms each (Sentry spans,
+// 13/12). A catalog entry does not change within the hour, so answers,
+// "no match" included, are kept that long.
+const MATCH_CACHE_TTL_MS = 60 * 60 * 1000
+const MATCH_CACHE_MAX = 1_000
+const matchCache = new Map<
+    string,
+    { match: DeezerMatch | null; expiresAt: number }
+>()
+
+function recallMatch(key: string): DeezerMatch | null | undefined {
+    const entry = matchCache.get(key)
+    if (!entry) return undefined
+    if (entry.expiresAt <= Date.now()) {
+        matchCache.delete(key)
+        return undefined
+    }
+    return entry.match
+}
+
+function rememberMatch(key: string, match: DeezerMatch | null): void {
+    matchCache.delete(key)
+    if (matchCache.size >= MATCH_CACHE_MAX) {
+        const oldest = matchCache.keys().next().value
+        if (oldest !== undefined) matchCache.delete(oldest)
+    }
+    matchCache.set(key, { match, expiresAt: Date.now() + MATCH_CACHE_TTL_MS })
+}
+
+/** Test hook: forgets every cached Deezer answer. */
+export function clearDeezerMatchCacheForTests(): void {
+    matchCache.clear()
 }
 
 /** The text the stream sources are searched with: "Artist Title". */
