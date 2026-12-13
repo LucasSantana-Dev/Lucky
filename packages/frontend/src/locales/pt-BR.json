@@ -1893,7 +1893,13 @@
         "open": "Abrir o player",
         "play": "Tocar",
         "pause": "Pausar",
-        "skip": "Pular"
+        "skip": "Pular",
+        "previous": "Voltar",
+        "shuffle": "Aleatório",
+        "repeat": "Repetir: {{mode}}",
+        "progress": "Andamento da música",
+        "queue": "Abrir a fila",
+        "volume": "Volume"
     },
     "headerSearch": {
         "label": "Buscar uma música",

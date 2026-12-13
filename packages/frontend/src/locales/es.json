@@ -1893,7 +1893,13 @@
         "open": "Abrir el reproductor",
         "play": "Reproducir",
         "pause": "Pausar",
-        "skip": "Saltar"
+        "skip": "Saltar",
+        "previous": "Anterior",
+        "shuffle": "Aleatorio",
+        "repeat": "Repetir: {{mode}}",
+        "progress": "Progreso de la canción",
+        "queue": "Abrir la cola",
+        "volume": "Volumen"
     },
     "headerSearch": {
         "label": "Buscar una canción",

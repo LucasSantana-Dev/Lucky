@@ -4,6 +4,7 @@ import { AppError } from '../errors/AppError'
 import { sessionService } from '../services/SessionService'
 import { guildAccessService } from '../services/GuildAccessService'
 import type { AuthenticatedRequest } from './auth'
+import { writeLimiter } from './rateLimit'
 
 type RequiredMode = AccessMode | 'auto'
 
@@ -86,4 +87,13 @@ export function requireGuildModuleAccess(
             next(error)
         }
     }
+}
+
+/**
+ * Middleware chain for a guild write route: the IP write limiter first, so a
+ * burst is throttled before paying for the Discord guild fetch and the RBAC
+ * queries (#2247), then the module access check in manage mode.
+ */
+export function guildModuleWrite(module: ModuleKey) {
+    return [writeLimiter, requireGuildModuleAccess(module, 'manage')] as const
 }

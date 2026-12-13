@@ -196,7 +196,7 @@ test.describe('Responsive Design', () => {
                     link.evaluate((el) => getComputedStyle(el).boxShadow),
                 )
                 .toContain(
-                    'rgb(18, 16, 26) 0px 0px 0px 2px, rgb(201, 182, 240) 0px 0px 0px 4px',
+                    'rgb(13, 11, 18) 0px 0px 0px 2px, rgb(201, 182, 240) 0px 0px 0px 4px',
                 )
         }
     })

@@ -8,6 +8,8 @@ import { TOP_GG_BOT_ID } from './topgg'
  *   music   View Channels, Send Messages, Embed Links, Connect, Speak
  *   recap   Attach Files: the weekly recap image card (without it the recap
  *           falls back to a text embed)
+ *   status  Set Voice Channel Status: the playing track in the voice channel
+ *           status (#3005, owner decision 2026-12-13)
  *
  * Manage Messages (auto-mod deletion) and View Audit Log (moderation case
  * attribution) were dropped: no music command needs them, and an invite that
@@ -30,7 +32,7 @@ import { TOP_GG_BOT_ID } from './topgg'
  * Connect, Speak, Use Voice Activity) with no View Channels and no Send
  * Messages, so a bot invited with it could not read or post.
  */
-export const BOT_INVITE_PERMISSIONS = '3197952'
+export const BOT_INVITE_PERMISSIONS = '281474979908608'
 
 /** The Discord application id. Public: it appears in every OAuth invite URL. */
 export const BOT_CLIENT_ID = TOP_GG_BOT_ID

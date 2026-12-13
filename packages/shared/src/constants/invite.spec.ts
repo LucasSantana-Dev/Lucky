@@ -28,6 +28,7 @@ const MANAGE_CHANNELS = 1n << 4n
 const MANAGE_GUILD = 1n << 5n
 const MANAGE_ROLES = 1n << 28n
 const MODERATE_MEMBERS = 1n << 40n
+const SET_VOICE_CHANNEL_STATUS = 1n << 48n
 
 describe('bot invite permissions', () => {
     const bits = BigInt(BOT_INVITE_PERMISSIONS)
@@ -38,14 +39,15 @@ describe('bot invite permissions', () => {
         expect(bits & ADMINISTRATOR).toBe(0n)
     })
 
-    it('requests exactly the music set plus Attach Files for the recap card', () => {
+    it('requests exactly the music set, Attach Files for the recap card and the voice channel status', () => {
         const expected =
             VIEW_CHANNEL |
             SEND_MESSAGES |
             EMBED_LINKS |
             ATTACH_FILES |
             CONNECT |
-            SPEAK
+            SPEAK |
+            SET_VOICE_CHANNEL_STATUS
         expect(bits).toBe(expected)
     })
 

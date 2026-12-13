@@ -48,9 +48,9 @@ export default function SectionHeader({
     return (
         <div className={cn('space-y-4', className)}>
             <header className='flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4'>
-                <div className='min-w-0 space-y-1'>
+                <div className='min-w-0'>
                     {eyebrow && (
-                        <p className='type-meta inline-flex items-center gap-2 text-lucky-text-subtle'>
+                        <p className='mb-1.5 type-meta inline-flex items-center gap-2 text-lucky-text-subtle'>
                             {eyebrowIcon && (
                                 <span
                                     className='inline-flex h-4 w-4 shrink-0 items-center justify-center text-lucky-text-tertiary'
@@ -66,7 +66,7 @@ export default function SectionHeader({
                         {title}
                     </Heading>
                     {description && (
-                        <p className='type-body max-w-3xl text-lucky-text-secondary'>
+                        <p className='mt-2 type-body max-w-[65ch] text-lucky-text-secondary text-pretty'>
                             {description}
                         </p>
                     )}

@@ -87,7 +87,7 @@ function GuildChip() {
             <button
                 type='button'
                 onClick={() => navigate('/servers')}
-                className='lucky-focus-visible flex items-center gap-2 rounded-md border border-lucky-border bg-lucky-bg-secondary px-3 py-1.5 text-lucky-text-secondary transition-colors hover:border-lucky-border-strong hover:bg-lucky-bg-tertiary hover:text-lucky-text-primary'
+                className='lucky-focus-visible flex items-center gap-2 rounded-full bg-lucky-bg-active px-3 py-1.5 text-lucky-text-secondary transition-colors hover:bg-lucky-surface-highlight hover:text-lucky-text-primary'
                 aria-label={t('common.selectServer')}
             >
                 <span className='type-body-sm'>{t('common.selectServer')}</span>
@@ -100,7 +100,7 @@ function GuildChip() {
         <button
             type='button'
             onClick={() => navigate('/servers')}
-            className='lucky-focus-visible flex min-w-0 items-center gap-2 rounded-md border border-lucky-border bg-lucky-bg-secondary px-2.5 py-1.5 text-left sm:px-3 transition-colors hover:border-lucky-border-strong hover:bg-lucky-bg-tertiary'
+            className='lucky-focus-visible flex min-w-0 items-center gap-2 rounded-full bg-lucky-bg-active px-2.5 py-1.5 text-left sm:px-3 transition-colors hover:bg-lucky-surface-highlight'
             aria-label={t('common.activeServerAriaLabel', {
                 name: selectedGuild.name,
             })}
@@ -139,7 +139,7 @@ function UserMenu() {
             : undefined
 
     return (
-        <div className='flex items-center gap-2 rounded-md border border-lucky-border bg-lucky-bg-secondary px-2 py-1'>
+        <div className='flex items-center gap-2 rounded-full bg-lucky-bg-active px-2 py-1'>
             <Avatar className='h-6 w-6 shrink-0'>
                 <AvatarImage src={avatarSrc} alt={profileName} />
                 <AvatarFallback className='bg-lucky-bg-active text-[10px] font-semibold text-lucky-text-primary'>
@@ -152,7 +152,7 @@ function UserMenu() {
             <button
                 type='button'
                 onClick={logout}
-                className='lucky-focus-visible flex min-h-[28px] min-w-[28px] items-center justify-center rounded-md text-lucky-text-subtle transition-colors hover:bg-lucky-error/10 hover:text-lucky-error-text'
+                className='lucky-focus-visible flex min-h-[28px] min-w-[28px] items-center justify-center rounded-full text-lucky-text-subtle transition-colors hover:bg-lucky-error/10 hover:text-lucky-error-text'
                 aria-label={t('common.logout')}
                 title={t('common.logout')}
             >
@@ -191,7 +191,7 @@ function Layout({ children }: LayoutProps) {
     }
 
     return (
-        <div className='lucky-shell lucky-shell-authenticated flex min-h-screen'>
+        <div className='lucky-shell lucky-shell-authenticated flex min-h-screen flex-col lg:h-screen lg:gap-2 lg:p-2'>
             <a
                 className='lucky-skip-link'
                 href='#lucky-main-content'
@@ -199,67 +199,59 @@ function Layout({ children }: LayoutProps) {
             >
                 {t('ui.nav.skipToContent')}
             </a>
-            <Sidebar />
-            <div
-                className={cn(
-                    'flex min-w-0 flex-1 flex-col',
-                    adminArea && 'lg:h-screen',
-                )}
-            >
-                <header className='lucky-shell-header sticky top-0 z-30 border-b border-lucky-border bg-lucky-bg-primary relative'>
-                    {/* Compact context bar, not a page heading: it is a <p>,
-                        and every routed page owns its own single H1. */}
-                    {/* pl-16 (64px) clears the fixed mobile menu button in
-                        Sidebar.tsx (left-3 + 44px = 56px right edge) below lg. */}
-                    <div
-                        className={cn(
-                            'mx-auto flex w-full items-center justify-between gap-2 pl-16 sm:gap-4 pr-4 md:pr-6 lg:pl-6',
-                            adminArea
-                                ? 'py-2.5 md:py-3'
-                                : 'max-w-[1400px] py-3.5 md:py-4',
-                        )}
-                    >
-                        <div className='min-w-0 md:w-56 md:shrink-0'>
-                            <p className='type-body font-semibold text-lucky-text-primary leading-tight truncate'>
-                                {routeCopy.title}
-                            </p>
+            <div className='flex min-h-0 flex-1 lg:gap-2'>
+                <Sidebar />
+                <div className='flex min-w-0 flex-1 flex-col bg-lucky-bg-secondary lg:overflow-hidden lg:rounded-xl'>
+                    <header className='lucky-shell-header sticky top-0 z-30 relative'>
+                        {/* Compact context bar, not a page heading: it is a <p>,
+                            and every routed page owns its own single H1. From
+                            lg up the sidebar marks the page and the H1 sits
+                            right below, so the bar does not restate it. */}
+                        {/* pl-16 (64px) clears the fixed mobile menu button in
+                            Sidebar.tsx (left-3 + 44px = 56px right edge) below lg. */}
+                        <div
+                            className={cn(
+                                'mx-auto flex w-full items-center justify-between gap-2 pl-16 sm:gap-4 pr-4 md:pr-6 lg:pl-6',
+                                adminArea
+                                    ? 'py-2.5 md:py-3'
+                                    : 'max-w-[1400px] py-3 md:py-3.5',
+                            )}
+                        >
+                            <div className='min-w-0 md:w-56 md:shrink-0 lg:hidden'>
+                                <p className='type-body font-bold text-lucky-text-primary leading-tight truncate'>
+                                    {routeCopy.title}
+                                </p>
+                            </div>
+                            <HeaderSearch />
+                            <div className='flex min-w-0 items-center gap-2'>
+                                <VoteBadge />
+                                <LanguageSwitcher />
+                                <GuildChip />
+                                <UserMenu />
+                            </div>
                         </div>
-                        <HeaderSearch />
-                        <div className='flex min-w-0 items-center gap-2'>
-                            <VoteBadge />
-                            <LanguageSwitcher />
-                            <GuildChip />
-                            <UserMenu />
-                        </div>
-                    </div>
-                    <div
-                        className='lucky-header-accent-line'
-                        aria-hidden='true'
-                    />
-                </header>
+                    </header>
 
-                <main
-                    ref={mainRef}
-                    id='lucky-main-content'
-                    className={cn(
-                        'scrollbar-thin flex-1 min-w-0 overflow-y-auto',
-                        adminArea && 'lg:min-h-0',
-                    )}
-                    tabIndex={-1}
-                >
-                    <div
-                        className={cn(
-                            'mx-auto w-full',
-                            adminArea
-                                ? 'px-4 pb-6 pt-4 md:px-6'
-                                : 'max-w-[1400px] px-4 py-6 md:px-6 lg:px-8 lg:py-7',
-                        )}
+                    <main
+                        ref={mainRef}
+                        id='lucky-main-content'
+                        className='scrollbar-thin flex-1 min-w-0 overflow-y-auto lg:min-h-0'
+                        tabIndex={-1}
                     >
-                        {children}
-                    </div>
-                </main>
-                {location.pathname !== '/music' && <MiniPlayer />}
+                        <div
+                            className={cn(
+                                'mx-auto w-full',
+                                adminArea
+                                    ? 'px-4 pb-6 pt-4 md:px-6'
+                                    : 'max-w-[1400px] px-4 py-6 md:px-6 lg:px-8 lg:py-7',
+                            )}
+                        >
+                            {children}
+                        </div>
+                    </main>
+                </div>
             </div>
+            {location.pathname !== '/music' && <MiniPlayer />}
         </div>
     )
 }
