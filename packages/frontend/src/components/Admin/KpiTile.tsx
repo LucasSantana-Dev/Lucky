@@ -33,7 +33,7 @@ export function DeltaBadge({ delta }: Readonly<{ delta: Delta }>) {
     return (
         <span
             className={cn(
-                'inline-flex items-center gap-1 text-xs font-semibold tabular-nums',
+                'inline-flex items-center gap-1 rounded-full bg-lucky-bg-primary/60 px-2 py-0.5 text-xs font-bold tabular-nums',
                 TONE_CLASS[delta.tone],
             )}
             data-tone={delta.tone}
@@ -76,17 +76,17 @@ export default function KpiTile({
         comparison !== undefined && comparison.previous === null
     return (
         <article
-            className='surface-panel flex min-w-0 flex-col gap-1.5 p-4'
+            className='flex min-w-0 flex-col gap-2 rounded-xl bg-lucky-bg-tertiary p-4 transition-colors hover:bg-lucky-bg-active'
             data-metric={metric}
         >
             <div className='flex items-start justify-between gap-2'>
-                <h3 className='type-meta text-lucky-text-secondary'>
+                <h3 className='type-body-sm font-bold text-lucky-text-secondary'>
                     {t(`admin.glossary.metrics.${metric}.label`)}
                 </h3>
                 <InfoHint metric={metric} />
             </div>
             <div className='flex flex-wrap items-baseline gap-x-2 gap-y-0.5'>
-                <p className='font-mono text-xl font-semibold tabular-nums text-lucky-text-primary'>
+                <p className='text-[1.75rem] font-extrabold leading-none tracking-[-0.01em] tabular-nums text-lucky-text-primary'>
                     {display}
                 </p>
                 {delta && <DeltaBadge delta={delta} />}
@@ -103,7 +103,7 @@ export default function KpiTile({
                     </span>
                 )}
             </div>
-            <p className='text-xs leading-snug text-lucky-text-tertiary'>
+            <p className='type-body-sm leading-snug text-lucky-text-tertiary'>
                 {t(`admin.glossary.metrics.${metric}.short`)}
             </p>
         </article>
