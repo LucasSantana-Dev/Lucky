@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.110.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.109.0...v2.110.0) (2026-12-13)
+
+
+### Features
+
+* **bot:** count distinct weekly and monthly listeners ([#3693](https://github.com/LucasSantana-Dev/Lucky/issues/3693)) ([9891282](https://github.com/LucasSantana-Dev/Lucky/commit/9891282816d4d2e805e90c493f98816072125d54))
+
+
+### Bug Fixes
+
+* **bot:** run autoplay seed searches four at a time so refills meet their deadline ([#3692](https://github.com/LucasSantana-Dev/Lucky/issues/3692)) ([a544c27](https://github.com/LucasSantana-Dev/Lucky/commit/a544c270b74ba003a770620bd7e8e572a43d55bb))
+
+
+### Performance Improvements
+
+* **bot:** overlap autoplay seed searches with the recommendation collector ([#3695](https://github.com/LucasSantana-Dev/Lucky/issues/3695)) ([6a4f0c6](https://github.com/LucasSantana-Dev/Lucky/commit/6a4f0c695946a7397ba2bd1f763a8a56aa927bee))
+
 ## [2.109.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.108.0...v2.109.0) (2026-12-11)
 
 
