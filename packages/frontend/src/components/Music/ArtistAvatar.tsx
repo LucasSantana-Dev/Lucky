@@ -5,6 +5,8 @@ import { avatarFallback } from '@/lib/artistAvatar'
 const SIZES = {
     xs: 'h-8 w-8 text-[11px]',
     sm: 'h-10 w-10 text-xs',
+    /** Fills its parent's width as a square (artist circles). */
+    fill: 'aspect-square w-full text-2xl',
 } as const
 
 interface ArtistAvatarProps {

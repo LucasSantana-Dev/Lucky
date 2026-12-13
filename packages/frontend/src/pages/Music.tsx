@@ -34,6 +34,7 @@ import TrackCover from '@/components/Music/TrackCover'
 import VolumeControl from '@/components/Music/VolumeControl'
 import TasteTipCard from '@/components/Music/TasteTipCard'
 import type { MusicActionKey } from '@/hooks/useMusicPlayer'
+import { useCoverColor } from '@/hooks/useCoverColor'
 
 export default function MusicPage() {
     const { t } = useTranslation()
@@ -94,157 +95,135 @@ export default function MusicPage() {
         )
     }
 
+    const queueList = (
+        <QueueList
+            tracks={player.state.tracks}
+            isLoading={player.lastStateUpdate === null}
+            disabled={!controlsEnabled}
+            onRemove={(i) => {
+                if (!controlsEnabled) return
+                player.removeTrack(i)
+            }}
+            onMove={(from, to) => {
+                if (!controlsEnabled) return
+                player.moveTrack(from, to)
+            }}
+            onClear={() => {
+                if (!controlsEnabled) return
+                player.clearQueue()
+            }}
+        />
+    )
+
     return (
-        <div className='space-y-8 px-1 sm:px-0 pb-8'>
-            <header className='flex items-center justify-between gap-3'>
-                <div className='flex items-center gap-3 min-w-0'>
-                    <Music2
-                        className='h-6 w-6 sm:h-7 sm:w-7 text-lucky-brand-text shrink-0'
-                        aria-hidden='true'
-                    />
-                    <div className='min-w-0'>
-                        <h1 className='type-h1 text-lucky-text-primary truncate'>
-                            {t('music.musicPlayer')}
-                        </h1>
-                        <p className='type-body-sm text-lucky-text-secondary truncate'>
-                            {player.state.voiceChannelName
-                                ? t('music.connectedToVoiceChannel', {
-                                      channel: player.state.voiceChannelName,
-                                  })
-                                : t('music.notConnectedToVoiceChannel')}
-                        </p>
-                    </div>
-                </div>
-                <div className='flex items-center gap-3 shrink-0'>
-                    <ConnectionBadge connected={player.isConnected} />
-                </div>
-            </header>
+        <div className='grid grid-cols-1 items-start gap-6 pb-8 xl:grid-cols-[minmax(0,1fr)_23rem]'>
+            <div className='min-w-0 space-y-6'>
+                <h1 className='sr-only'>{t('music.musicPlayer')}</h1>
+                <NowPlayingHero
+                    guildId={guildId}
+                    state={player.state}
+                    lastStateUpdate={player.lastStateUpdate}
+                    controlsEnabled={controlsEnabled}
+                    pendingAction={player.pendingAction}
+                    connected={player.isConnected}
+                    onPlayPause={handlePlayPause}
+                    onPrevious={() => {
+                        if (controlsEnabled) player.previous()
+                    }}
+                    onSkip={() => {
+                        if (controlsEnabled) player.skip()
+                    }}
+                    onShuffle={() => {
+                        if (controlsEnabled) player.shuffle()
+                    }}
+                    onRepeatCycle={handleRepeatCycle}
+                    onVolumeChange={(v) => {
+                        if (controlsEnabled) player.setVolume(v)
+                    }}
+                />
 
-            {guildId && <TasteTipCard guildId={guildId} />}
-
-            <div className='grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6 items-start'>
-                <div className='lg:col-span-3'>
-                    <NowPlayingHero
-                        guildId={guildId}
-                        state={player.state}
-                        lastStateUpdate={player.lastStateUpdate}
-                        controlsEnabled={controlsEnabled}
-                        pendingAction={player.pendingAction}
-                        onPlayPause={handlePlayPause}
-                        onPrevious={() => {
-                            if (controlsEnabled) player.previous()
-                        }}
-                        onSkip={() => {
-                            if (controlsEnabled) player.skip()
-                        }}
-                        onShuffle={() => {
-                            if (controlsEnabled) player.shuffle()
-                        }}
-                        onRepeatCycle={handleRepeatCycle}
-                        onVolumeChange={(v) => {
-                            if (controlsEnabled) player.setVolume(v)
-                        }}
-                    />
-                </div>
-                <div className='lg:col-span-2'>
-                    <QueueList
-                        tracks={player.state.tracks}
-                        isLoading={player.lastStateUpdate === null}
-                        disabled={!controlsEnabled}
-                        onRemove={(i) => {
-                            if (!controlsEnabled) return
-                            player.removeTrack(i)
-                        }}
-                        onMove={(from, to) => {
-                            if (!controlsEnabled) return
-                            player.moveTrack(from, to)
-                        }}
-                        onClear={() => {
-                            if (!controlsEnabled) return
-                            player.clearQueue()
-                        }}
-                    />
-                </div>
-            </div>
-
-            {player.error && (
-                <div
-                    className='type-body-sm text-lucky-error-text bg-lucky-error/10 border border-lucky-error/20 rounded-lg p-3 flex items-start gap-3'
-                    role='alert'
-                >
-                    <AlertCircle
-                        className='h-4 w-4 shrink-0 mt-0.5'
-                        aria-hidden='true'
-                    />
-                    <span className='flex-1'>{player.error}</span>
-                    <button
-                        type='button'
-                        onClick={() => player.clearError()}
-                        className='shrink-0 type-meta text-lucky-error-text/80 hover:text-lucky-error-text underline'
+                {player.error && (
+                    <div
+                        className='type-body-sm text-lucky-error-text bg-lucky-error/10 border border-lucky-error/20 rounded-lg p-3 flex items-start gap-3'
+                        role='alert'
                     >
-                        {t('music.dismissError')}
-                    </button>
-                </div>
-            )}
-
-            <div className='grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6'>
-                <SearchBar
-                    key={initialQuery}
-                    initialQuery={initialQuery}
-                    autoPlay={autoPlay}
-                    autoPlayNow={autoPlayNow}
-                    onAutoPlayed={clearAutoPlay}
-                    disabled={!controlsEnabled}
-                    onPlay={async (q, now) => {
-                        if (!controlsEnabled) {
-                            throw new Error(t('music.playerNotConnected'))
-                        }
-                        // The reason shows in the error banner; this only picks the toast.
-                        if (!(await player.play(q, undefined, now)))
-                            throw new Error('command failed')
-                    }}
-                />
-                <ImportPlaylist
-                    disabled={!controlsEnabled}
-                    onImport={async (url) => {
-                        if (!controlsEnabled) {
-                            throw new Error(t('music.playerNotConnected'))
-                        }
-                        // The reason shows in the error banner; this only picks the toast.
-                        if (!(await player.importPlaylist(url)))
-                            throw new Error('command failed')
-                    }}
-                />
-            </div>
-
-            {guildId && (
-                <details className='group surface-panel border border-lucky-border'>
-                    <summary className='flex min-h-[56px] cursor-pointer list-none items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus sm:px-5 [&::-webkit-details-marker]:hidden'>
-                        <span
-                            className='flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-lucky-brand/15 text-lucky-brand-text'
-                            aria-hidden='true'
-                        >
-                            <SlidersHorizontal className='h-4 w-4' />
-                        </span>
-                        <span className='min-w-0 flex-1'>
-                            <span className='type-title block text-lucky-text-primary'>
-                                {t('music.autoplaySettings')}
-                            </span>
-                            <span className='type-body-sm block truncate text-lucky-text-tertiary'>
-                                {t('music.autoplaySettingsHint')}
-                            </span>
-                        </span>
-                        <ChevronDown
-                            className='h-4 w-4 shrink-0 text-lucky-text-tertiary transition-transform group-open:rotate-180'
+                        <AlertCircle
+                            className='h-4 w-4 shrink-0 mt-0.5'
                             aria-hidden='true'
                         />
-                    </summary>
-                    <div className='space-y-4 border-t border-lucky-border p-3 sm:space-y-6 sm:p-4'>
-                        <AutoplayGenres guildId={guildId} />
-                        <AutoplayTelemetry guildId={guildId} />
+                        <span className='flex-1'>{player.error}</span>
+                        <button
+                            type='button'
+                            onClick={() => player.clearError()}
+                            className='shrink-0 type-meta text-lucky-error-text/80 hover:text-lucky-error-text underline'
+                        >
+                            {t('music.dismissError')}
+                        </button>
                     </div>
-                </details>
-            )}
+                )}
+
+                {guildId && <TasteTipCard guildId={guildId} />}
+
+                <div className='grid grid-cols-1 gap-4 sm:gap-6 2xl:grid-cols-2'>
+                    <SearchBar
+                        key={initialQuery}
+                        initialQuery={initialQuery}
+                        autoPlay={autoPlay}
+                        autoPlayNow={autoPlayNow}
+                        onAutoPlayed={clearAutoPlay}
+                        disabled={!controlsEnabled}
+                        onPlay={async (q, now) => {
+                            if (!controlsEnabled) {
+                                throw new Error(t('music.playerNotConnected'))
+                            }
+                            // The reason shows in the error banner; this only picks the toast.
+                            if (!(await player.play(q, undefined, now)))
+                                throw new Error('command failed')
+                        }}
+                    />
+                    <ImportPlaylist
+                        disabled={!controlsEnabled}
+                        onImport={async (url) => {
+                            if (!controlsEnabled) {
+                                throw new Error(t('music.playerNotConnected'))
+                            }
+                            // The reason shows in the error banner; this only picks the toast.
+                            if (!(await player.importPlaylist(url)))
+                                throw new Error('command failed')
+                        }}
+                    />
+                </div>
+
+                {guildId && (
+                    <details className='group surface-panel border border-lucky-border'>
+                        <summary className='flex min-h-[56px] cursor-pointer list-none items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus sm:px-5 [&::-webkit-details-marker]:hidden'>
+                            <span
+                                className='flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-lucky-brand/15 text-lucky-brand-text'
+                                aria-hidden='true'
+                            >
+                                <SlidersHorizontal className='h-4 w-4' />
+                            </span>
+                            <span className='min-w-0 flex-1'>
+                                <span className='type-title block text-lucky-text-primary'>
+                                    {t('music.autoplaySettings')}
+                                </span>
+                                <span className='type-body-sm block truncate text-lucky-text-tertiary'>
+                                    {t('music.autoplaySettingsHint')}
+                                </span>
+                            </span>
+                            <ChevronDown
+                                className='h-4 w-4 shrink-0 text-lucky-text-tertiary transition-transform group-open:rotate-180'
+                                aria-hidden='true'
+                            />
+                        </summary>
+                        <div className='space-y-4 border-t border-lucky-border p-3 sm:space-y-6 sm:p-4'>
+                            <AutoplayGenres guildId={guildId} />
+                            <AutoplayTelemetry guildId={guildId} />
+                        </div>
+                    </details>
+                )}
+            </div>
+            <aside className='min-w-0 xl:sticky xl:top-0'>{queueList}</aside>
         </div>
     )
 }
@@ -261,6 +240,7 @@ function NowPlayingHero({
     lastStateUpdate,
     controlsEnabled,
     pendingAction,
+    connected,
     onPlayPause,
     onPrevious,
     onSkip,
@@ -273,6 +253,7 @@ function NowPlayingHero({
     lastStateUpdate: number | null
     controlsEnabled: boolean
     pendingAction: MusicActionKey | null
+    connected: boolean
     onPlayPause: () => void
     onPrevious: () => void
     onSkip: () => void
@@ -285,6 +266,11 @@ function NowPlayingHero({
     const currentWhy = currentTrack ? whyPlayedText(t, currentTrack) : null
     const busy = Boolean(pendingAction)
     const [now, setNow] = useState(() => Date.now())
+    const band = useCoverColor(
+        currentTrack?.thumbnail,
+        currentTrack?.url,
+        currentTrack?.title ?? state.voiceChannelName ?? 'lucky',
+    )
 
     useEffect(() => {
         if (!state.isPlaying) return
@@ -297,38 +283,51 @@ function NowPlayingHero({
         lastStateUpdate !== null &&
         now - lastStateUpdate > STALE_AFTER_MS
 
+    const channelLine = (
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+            <p className='type-body-sm font-semibold text-lucky-text-primary'>
+                {state.voiceChannelName
+                    ? t('music.connectedToVoiceChannel', {
+                          channel: state.voiceChannelName,
+                      })
+                    : t('music.notConnectedToVoiceChannel')}
+            </p>
+            <ConnectionBadge connected={connected} />
+        </div>
+    )
+
     // No SSE/REST payload has arrived yet for this guild: render a skeleton
     // instead of "nothing playing" so a real track loading in doesn't flash
     // as an empty player first.
     if (lastStateUpdate === null) {
         return (
-            <div
+            <section
                 data-testid='now-playing-skeleton'
-                className='surface-panel rounded-xl p-4 sm:p-6 border border-lucky-border'
+                className='rounded-xl bg-lucky-bg-tertiary p-5 sm:p-6'
             >
-                <div className='grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 items-start'>
-                    <Skeleton className='sm:col-span-1 aspect-square w-full rounded-lg' />
-                    <div className='sm:col-span-2 space-y-3'>
+                <div className='flex flex-col gap-5 sm:flex-row sm:items-end'>
+                    <Skeleton className='aspect-square w-40 rounded-lg sm:w-52' />
+                    <div className='flex-1 space-y-3'>
                         <Skeleton className='h-3 w-24' />
-                        <Skeleton className='h-6 w-3/4' />
+                        <Skeleton className='h-10 w-3/4' />
                         <Skeleton className='h-4 w-1/2' />
-                        <Skeleton className='h-1 w-full mt-4' />
                     </div>
                 </div>
-            </div>
+            </section>
         )
     }
 
     if (!currentTrack) {
         return (
-            <div className='surface-panel rounded-xl border border-lucky-border overflow-hidden'>
+            <section className='overflow-hidden rounded-xl bg-lucky-bg-tertiary'>
+                <div className='px-5 pt-5 sm:px-6'>{channelLine}</div>
                 <EmptyState
                     bare
                     icon={<Music2 className='h-10 w-10' aria-hidden='true' />}
                     title={t('music.nothingPlaying')}
                     description={t('music.searchOrImportToGetStarted')}
                 />
-            </div>
+            </section>
         )
     }
 
@@ -339,92 +338,71 @@ function NowPlayingHero({
         duration || Infinity,
     )
     const progress = duration > 0 ? (position / duration) * 100 : 0
+    const playBusy = pendingAction === 'pause' || pendingAction === 'resume'
 
     return (
-        <div className='surface-panel rounded-xl overflow-hidden border border-lucky-border'>
-            <div className='p-4 sm:p-6'>
-                <div className='grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 items-start'>
-                    <div className='sm:col-span-1'>
-                        <div className='w-full aspect-square rounded-lg bg-lucky-bg-active border border-lucky-border overflow-hidden flex items-center justify-center'>
-                            <TrackCover
-                                thumbnail={currentTrack.thumbnail}
-                                url={currentTrack.url}
-                                size='fill'
-                            />
-                        </div>
+        <section
+            aria-labelledby='now-playing-title'
+            className='overflow-hidden rounded-xl bg-lucky-bg-tertiary'
+        >
+            <div
+                data-testid='now-playing-band'
+                className='space-y-5 px-5 pb-6 pt-5 transition-colors duration-500 sm:px-6'
+                style={{ backgroundColor: band }}
+            >
+                {channelLine}
+                <div className='flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-6'>
+                    <div className='aspect-square w-40 shrink-0 overflow-hidden rounded-lg bg-lucky-bg-active shadow-[0_8px_24px_rgb(0_0_0/0.4)] sm:w-48 lg:w-52'>
+                        <TrackCover
+                            thumbnail={currentTrack.thumbnail}
+                            url={currentTrack.url}
+                            size='fill'
+                        />
                     </div>
-
-                    <div className='sm:col-span-2 flex flex-col justify-between'>
-                        <div>
-                            <div className='flex items-center justify-between gap-2 mb-2'>
-                                <p className='type-meta text-lucky-text-tertiary uppercase tracking-wide font-semibold'>
-                                    {t('music.nowPlaying')}
-                                </p>
-                                {guildId && state.currentTrack?.id ? (
-                                    <TrackVote
-                                        guildId={guildId}
-                                        trackId={state.currentTrack.id}
-                                    />
-                                ) : null}
-                            </div>
-                            <h2 className='type-h2 text-lucky-text-primary mb-1 line-clamp-2'>
-                                {currentTrack.title || t('music.unknown')}
-                            </h2>
-                            <p className='type-body text-lucky-text-secondary mb-1'>
-                                {currentTrack.author || t('music.unknown')}
+                    <div className='min-w-0 flex-1'>
+                        <p className='mb-1.5 type-body-sm font-semibold text-lucky-text-primary'>
+                            {t('music.nowPlaying')}
+                        </p>
+                        <h2
+                            id='now-playing-title'
+                            className='type-display line-clamp-2 text-lucky-text-primary'
+                        >
+                            {currentTrack.title || t('music.unknown')}
+                        </h2>
+                        <p className='mt-2 type-body-lg font-bold text-lucky-text-primary'>
+                            {currentTrack.author || t('music.unknown')}
+                        </p>
+                        {currentWhy ? (
+                            <p className='mt-1 type-body-sm line-clamp-2 text-lucky-text-secondary'>
+                                {currentWhy}
                             </p>
-                            {currentWhy ? (
-                                <p className='type-body-sm text-lucky-text-tertiary mb-4 line-clamp-2'>
-                                    {currentWhy}
-                                </p>
-                            ) : (
-                                <div className='mb-4' />
-                            )}
-                        </div>
-
-                        <div>
-                            <div className='flex items-center gap-2 mb-3'>
-                                <div
-                                    className={`flex-1 h-1 bg-lucky-bg-active rounded-full overflow-hidden ${
-                                        isStale ? 'opacity-50' : ''
-                                    }`}
-                                >
-                                    <div
-                                        className={`h-full rounded-full ${
-                                            isStale
-                                                ? 'bg-lucky-warning'
-                                                : 'bg-lucky-brand'
-                                        }`}
-                                        style={{ width: `${progress}%` }}
-                                    />
-                                </div>
-                            </div>
-                            {}
-                            <div className='relative flex justify-between type-body-sm text-lucky-text-tertiary'>
-                                <span>{formatPlaybackTime(position)}</span>
-                                {isStale ? (
-                                    <span
-                                        role='status'
-                                        className='pointer-events-none absolute left-1/2 -translate-x-1/2 text-lucky-warning'
-                                    >
-                                        {t('music.progressMayBeOutdated')}
-                                    </span>
-                                ) : null}
-                                <span>{formatPlaybackTime(duration)}</span>
-                            </div>
-                        </div>
+                        ) : null}
                     </div>
                 </div>
+            </div>
 
-                <div className='mt-6 space-y-4'>
-                    <VolumeControl
-                        volume={state.volume ?? 50}
+            <div className='space-y-4 px-5 py-5 sm:px-6'>
+                <div className='flex flex-wrap items-center gap-x-5 gap-y-4'>
+                    <button
+                        type='button'
+                        onClick={onPlayPause}
                         disabled={!controlsEnabled}
-                        onChange={onVolumeChange}
-                    />
-
+                        className='flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-lucky-brand text-lucky-bg-primary transition-transform hover:scale-105 hover:bg-lucky-brand-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-bg-tertiary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100'
+                        aria-label={
+                            state.isPlaying ? t('music.pause') : t('music.play')
+                        }
+                        aria-busy={playBusy}
+                    >
+                        {playBusy ? (
+                            <Loader2 className='h-6 w-6 animate-spin' />
+                        ) : state.isPlaying ? (
+                            <Pause className='h-6 w-6' fill='currentColor' />
+                        ) : (
+                            <Play className='h-6 w-6' fill='currentColor' />
+                        )}
+                    </button>
                     <div
-                        className='flex justify-center gap-2'
+                        className='flex items-center gap-1'
                         role='toolbar'
                         aria-label={t('music.musicPlayer')}
                         aria-disabled={!controlsEnabled}
@@ -432,9 +410,9 @@ function NowPlayingHero({
                         <ControlButton
                             icon={
                                 busy && pendingAction === 'shuffle' ? (
-                                    <Loader2 className='h-4 w-4 animate-spin' />
+                                    <Loader2 className='h-5 w-5 animate-spin' />
                                 ) : (
-                                    <Shuffle className='h-4 w-4' />
+                                    <Shuffle className='h-5 w-5' />
                                 )
                             }
                             onClick={onShuffle}
@@ -454,29 +432,6 @@ function NowPlayingHero({
                             disabled={!controlsEnabled}
                             aria-label={t('music.previousTrack')}
                         />
-                        <button
-                            onClick={onPlayPause}
-                            disabled={!controlsEnabled}
-                            className='h-12 w-12 rounded-full bg-lucky-brand text-lucky-bg-primary flex items-center justify-center hover:bg-lucky-brand-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus focus-visible:ring-offset-2 focus-visible:ring-offset-lucky-surface-panel disabled:opacity-40 disabled:cursor-not-allowed'
-                            aria-label={
-                                state.isPlaying
-                                    ? t('music.pause')
-                                    : t('music.play')
-                            }
-                            aria-busy={
-                                pendingAction === 'pause' ||
-                                pendingAction === 'resume'
-                            }
-                        >
-                            {pendingAction === 'pause' ||
-                            pendingAction === 'resume' ? (
-                                <Loader2 className='h-5 w-5 animate-spin' />
-                            ) : state.isPlaying ? (
-                                <Pause className='h-5 w-5' />
-                            ) : (
-                                <Play className='h-5 w-5' />
-                            )}
-                        </button>
                         <ControlButton
                             icon={
                                 busy && pendingAction === 'skip' ? (
@@ -492,7 +447,7 @@ function NowPlayingHero({
                         <ControlButton
                             icon={
                                 busy && pendingAction === 'repeat' ? (
-                                    <Loader2 className='h-4 w-4 animate-spin' />
+                                    <Loader2 className='h-5 w-5 animate-spin' />
                                 ) : (
                                     getRepeatIcon(state.repeatMode)
                                 )
@@ -505,16 +460,59 @@ function NowPlayingHero({
                             })}
                         />
                     </div>
-                    {!controlsEnabled && (
-                        <p className='type-meta text-center text-lucky-text-tertiary'>
-                            {busy
-                                ? t('music.commandInProgress')
-                                : t('music.notConnectedToVoiceChannel')}
-                        </p>
-                    )}
+                    {guildId && state.currentTrack?.id ? (
+                        <TrackVote
+                            guildId={guildId}
+                            trackId={state.currentTrack.id}
+                        />
+                    ) : null}
+                    <div className='w-full sm:ml-auto sm:w-56'>
+                        <VolumeControl
+                            volume={state.volume ?? 50}
+                            disabled={!controlsEnabled}
+                            onChange={onVolumeChange}
+                        />
+                    </div>
                 </div>
+
+                <div>
+                    <div
+                        className={`h-1 overflow-hidden rounded-full bg-lucky-bg-active ${
+                            isStale ? 'opacity-50' : ''
+                        }`}
+                    >
+                        <div
+                            className={`h-full rounded-full ${
+                                isStale
+                                    ? 'bg-lucky-warning'
+                                    : 'bg-lucky-text-primary'
+                            }`}
+                            style={{ width: `${progress}%` }}
+                        />
+                    </div>
+                    <div className='relative mt-2 flex justify-between type-body-sm tabular-nums text-lucky-text-tertiary'>
+                        <span>{formatPlaybackTime(position)}</span>
+                        {isStale ? (
+                            <span
+                                role='status'
+                                className='pointer-events-none absolute left-1/2 -translate-x-1/2 text-lucky-warning'
+                            >
+                                {t('music.progressMayBeOutdated')}
+                            </span>
+                        ) : null}
+                        <span>{formatPlaybackTime(duration)}</span>
+                    </div>
+                </div>
+
+                {!controlsEnabled && (
+                    <p className='type-meta text-lucky-text-tertiary'>
+                        {busy
+                            ? t('music.commandInProgress')
+                            : t('music.notConnectedToVoiceChannel')}
+                    </p>
+                )}
             </div>
-        </div>
+        </section>
     )
 }
 
@@ -534,10 +532,12 @@ function ControlButton({
         <button
             onClick={onClick}
             disabled={disabled}
-            className={`h-10 w-10 rounded-lg flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+            type='button'
+            aria-pressed={active || undefined}
+            className={`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                 active
-                    ? 'bg-lucky-brand text-lucky-bg-primary'
-                    : 'bg-lucky-bg-active text-lucky-text-secondary hover:bg-lucky-bg-active hover:text-lucky-text-primary'
+                    ? 'text-lucky-brand-text after:absolute after:bottom-1 after:h-1 after:w-1 after:rounded-full after:bg-lucky-brand-text'
+                    : 'text-lucky-text-secondary hover:bg-lucky-bg-active hover:text-lucky-text-primary'
             } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus`}
             {...props}
         >
@@ -549,13 +549,13 @@ function ControlButton({
 function getRepeatIcon(mode: 'off' | 'track' | 'queue' | 'autoplay') {
     switch (mode) {
         case 'track':
-            return <Repeat1 className='h-4 w-4' />
+            return <Repeat1 className='h-5 w-5' />
         case 'queue':
-            return <Repeat className='h-4 w-4' />
+            return <Repeat className='h-5 w-5' />
         case 'autoplay':
-            return <Music2 className='h-4 w-4' />
+            return <Music2 className='h-5 w-5' />
         default:
-            return <Repeat className='h-4 w-4 opacity-50' />
+            return <Repeat className='h-5 w-5' />
     }
 }
 
