@@ -1,8 +1,10 @@
 import type { Express, NextFunction, Request, Response } from 'express'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
-import { requireGuildModuleAccess } from '../middleware/guildAccess'
+import {
+    guildModuleWrite,
+    requireGuildModuleAccess,
+} from '../middleware/guildAccess'
 import { validateBody, validateParams } from '../middleware/validate'
-import { writeLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { managementSchemas as s } from '../schemas/management'
 import { guildSettingsService, RBAC_MODULES } from '@lucky/shared/services'
@@ -86,8 +88,7 @@ export function setupGuildSettingsRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/settings',
         requireAuth,
-        writeLimiter,
-        requireGuildModuleAccess('settings', 'manage'),
+        ...guildModuleWrite('settings'),
         validateParams(s.guildIdParam),
         validateBody(settingsBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -119,8 +120,7 @@ export function setupGuildSettingsRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/modules/:slug/settings',
         requireAuth,
-        writeLimiter,
-        requireGuildModuleAccess('settings', 'manage'),
+        ...guildModuleWrite('settings'),
         validateParams(moduleSlugParam),
         validateModuleSettingsBody,
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

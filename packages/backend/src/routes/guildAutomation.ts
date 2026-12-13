@@ -1,8 +1,10 @@
 import type { Express, Response } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth'
-import { requireGuildModuleAccess } from '../middleware/guildAccess'
+import {
+    guildModuleWrite,
+    requireGuildModuleAccess,
+} from '../middleware/guildAccess'
 import { validateBody, validateParams } from '../middleware/validate'
-import { writeLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { AppError } from '../errors/AppError'
 import { managementSchemas as s } from '../schemas/management'
@@ -60,8 +62,7 @@ export function setupGuildAutomationRoutes(app: Express): void {
 
     app.put(
         '/api/guilds/:guildId/automation/manifest',
-        writeLimiter,
-        requireGuildModuleAccess('settings', 'manage'),
+        ...guildModuleWrite('settings'),
         validateParams(s.guildIdParam),
         validateBody(s.guildAutomationManifestBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -96,8 +97,7 @@ export function setupGuildAutomationRoutes(app: Express): void {
 
     app.post(
         '/api/guilds/:guildId/automation/capture',
-        writeLimiter,
-        requireGuildModuleAccess('settings', 'manage'),
+        ...guildModuleWrite('settings'),
         validateParams(s.guildIdParam),
         validateBody(s.guildAutomationManifestBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -116,8 +116,7 @@ export function setupGuildAutomationRoutes(app: Express): void {
 
     app.post(
         '/api/guilds/:guildId/automation/plan',
-        writeLimiter,
-        requireGuildModuleAccess('settings', 'manage'),
+        ...guildModuleWrite('settings'),
         validateParams(s.guildIdParam),
         validateBody(s.guildAutomationRunBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -140,8 +139,7 @@ export function setupGuildAutomationRoutes(app: Express): void {
 
     app.post(
         '/api/guilds/:guildId/automation/apply',
-        writeLimiter,
-        requireGuildModuleAccess('settings', 'manage'),
+        ...guildModuleWrite('settings'),
         validateParams(s.guildIdParam),
         validateBody(s.guildAutomationRunBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -168,8 +166,7 @@ export function setupGuildAutomationRoutes(app: Express): void {
 
     app.post(
         '/api/guilds/:guildId/automation/reconcile',
-        writeLimiter,
-        requireGuildModuleAccess('settings', 'manage'),
+        ...guildModuleWrite('settings'),
         validateParams(s.guildIdParam),
         validateBody(s.guildAutomationRunBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -211,8 +208,7 @@ export function setupGuildAutomationRoutes(app: Express): void {
 
     app.post(
         '/api/guilds/:guildId/automation/cutover',
-        writeLimiter,
-        requireGuildModuleAccess('settings', 'manage'),
+        ...guildModuleWrite('settings'),
         validateParams(s.guildIdParam),
         validateBody(s.guildAutomationRunBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

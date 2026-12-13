@@ -1,8 +1,10 @@
 import type { Express, Response } from 'express'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
-import { requireGuildModuleAccess } from '../middleware/guildAccess'
+import {
+    guildModuleWrite,
+    requireGuildModuleAccess,
+} from '../middleware/guildAccess'
 import { validateParams, validateQuery } from '../middleware/validate'
-import { writeLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { managementSchemas as s } from '../schemas/management'
 import { trackHistoryService } from '@lucky/shared/services'
@@ -123,8 +125,7 @@ export function setupTrackHistoryRoutes(app: Express): void {
     app.delete(
         '/api/guilds/:guildId/music/history',
         requireAuth,
-        writeLimiter,
-        requireGuildModuleAccess('music', 'manage'),
+        ...guildModuleWrite('music'),
         validateParams(s.guildIdParam),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)

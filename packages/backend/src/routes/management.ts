@@ -1,6 +1,9 @@
 import type { Express, Response } from 'express'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
-import { requireGuildModuleAccess } from '../middleware/guildAccess'
+import {
+    guildModuleWrite,
+    requireGuildModuleAccess,
+} from '../middleware/guildAccess'
 import {
     validateBody,
     validateParams,
@@ -174,8 +177,7 @@ export function setupManagementRoutes(app: Express): void {
     app.put(
         '/api/guilds/:guildId/logs/settings',
         requireAuth,
-        writeLimiter,
-        requireGuildModuleAccess('moderation', 'manage'),
+        ...guildModuleWrite('moderation'),
         validateParams(s.guildIdParam),
         validateBody(s.logsSettingsBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

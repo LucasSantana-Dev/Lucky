@@ -1,12 +1,14 @@
 import type { Express, Response } from 'express'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
-import { requireGuildModuleAccess } from '../middleware/guildAccess'
+import {
+    guildModuleWrite,
+    requireGuildModuleAccess,
+} from '../middleware/guildAccess'
 import {
     validateBody,
     validateParams,
     validateQuery,
 } from '../middleware/validate'
-import { writeLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { AppError } from '../errors/AppError'
 import { autoMessageSchemas as s } from '../schemas/autoMessages'
@@ -63,8 +65,7 @@ export function setupAutoMessageRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/automessages',
         requireAuth,
-        writeLimiter,
-        requireGuildModuleAccess('automation', 'manage'),
+        ...guildModuleWrite('automation'),
         validateParams(s.guildIdParam),
         validateBody(s.createMessageBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -101,8 +102,7 @@ export function setupAutoMessageRoutes(app: Express): void {
     app.patch(
         '/api/guilds/:guildId/automessages/:id',
         requireAuth,
-        writeLimiter,
-        requireGuildModuleAccess('automation', 'manage'),
+        ...guildModuleWrite('automation'),
         validateParams(s.messageIdParam),
         validateBody(s.updateMessageBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -134,8 +134,7 @@ export function setupAutoMessageRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/automessages/:id/toggle',
         requireAuth,
-        writeLimiter,
-        requireGuildModuleAccess('automation', 'manage'),
+        ...guildModuleWrite('automation'),
         validateParams(s.messageIdParam),
         validateBody(s.toggleBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -164,8 +163,7 @@ export function setupAutoMessageRoutes(app: Express): void {
     app.delete(
         '/api/guilds/:guildId/automessages/:id',
         requireAuth,
-        writeLimiter,
-        requireGuildModuleAccess('automation', 'manage'),
+        ...guildModuleWrite('automation'),
         validateParams(s.messageIdParam),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)
