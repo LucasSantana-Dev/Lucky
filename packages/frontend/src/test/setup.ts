@@ -1,5 +1,10 @@
-import '@testing-library/jest-dom'
+import { expect } from 'vitest'
+import * as matchers from '@testing-library/jest-dom/matchers'
 import '@/lib/i18n'
+
+// Registered here rather than through '@testing-library/jest-dom/vitest':
+// npm nests vitest under packages/frontend, so that entry cannot resolve it.
+expect.extend(matchers)
 
 globalThis.ResizeObserver = class ResizeObserver {
     constructor(readonly callback: ResizeObserverCallback) {}
