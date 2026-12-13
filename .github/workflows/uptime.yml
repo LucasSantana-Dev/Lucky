@@ -4,9 +4,8 @@ name: Uptime
 # with what it monitors is not a monitor: if the homelab or its Cloudflare
 # Tunnel goes down, a probe running there goes down with it.
 #
-# Sentry already watches the dashboard (lucky.lucassantana.tech). This adds the
-# API, which runs on a different host and fails independently, and keeps one
-# GitHub issue per outage so a failed run is hard to miss.
+# Sentry's one uptime seat is taken, so this probes the site and the API and
+# keeps one GitHub issue per outage so a failed run is hard to miss.
 on:
     schedule:
         - cron: '*/15 * * * *'
@@ -28,8 +27,9 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
-            # Two hosts, because they fail independently: the dashboard is
-            # served by Cloudflare Pages, the API by the backend on the homelab.
+            # One origin since #3681: nginx on the homelab serves the site at /
+            # and proxies /api to the backend, so the two paths fail apart
+            # (nginx up with the backend down still serves /).
             # /api/health answers 200 whenever the backend process is up.
             - name: Probe
               run: |
@@ -55,7 +55,7 @@ jobs:
                   }
 
                   probe "https://lucky.lucassantana.tech/" || fail=1
-                  probe "https://lucky-api.lucassantana.tech/api/health" || fail=1
+                  probe "https://lucky.lucassantana.tech/api/health" || fail=1
 
                   if [ "$fail" -ne 0 ]; then
                     echo "::error::Lucky production is not serving."
