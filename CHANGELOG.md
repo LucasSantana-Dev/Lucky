@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.111.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.110.0...v2.111.0) (2026-12-13)
+
+
+### Features
+
+* **frontend:** streaming-app shell and full player bar ([#3708](https://github.com/LucasSantana-Dev/Lucky/issues/3708)) ([1ff2d10](https://github.com/LucasSantana-Dev/Lucky/commit/1ff2d106a1cdd46b49ee2c4337c65d8bbbd8d149))
+* **frontend:** streaming-style admin panel ([#3712](https://github.com/LucasSantana-Dev/Lucky/issues/3712)) ([f00c081](https://github.com/LucasSantana-Dev/Lucky/commit/f00c081cce436cae9243071665f31ca4638ca446))
+* **frontend:** streaming-style now playing and this week pages ([#3711](https://github.com/LucasSantana-Dev/Lucky/issues/3711)) ([4068888](https://github.com/LucasSantana-Dev/Lucky/commit/4068888d3a0b60d12b7e04fbaf001c888de86a7d))
+* **frontend:** streaming-style public site ([#3713](https://github.com/LucasSantana-Dev/Lucky/issues/3713)) ([f88906a](https://github.com/LucasSantana-Dev/Lucky/commit/f88906abce4334930de2ac6062caab44583f76eb))
+* **shared:** ask for Set Voice Channel Status in the invite ([#3710](https://github.com/LucasSantana-Dev/Lucky/issues/3710)) ([d206daa](https://github.com/LucasSantana-Dev/Lucky/commit/d206daa6268d9830a5824876fc94b744ebd6cf7e))
+
+
+### Bug Fixes
+
+* **backend:** rate limit writes before the RBAC check ([#3704](https://github.com/LucasSantana-Dev/Lucky/issues/3704)) ([fd01206](https://github.com/LucasSantana-Dev/Lucky/commit/fd01206e8ca8831f7a0e5c1abcbb1a408fde269d)), closes [#2247](https://github.com/LucasSantana-Dev/Lucky/issues/2247)
+* **deps:** bump discord-player-youtubei from 3.1.0 to 3.1.4 ([#3565](https://github.com/LucasSantana-Dev/Lucky/issues/3565)) ([15f85bd](https://github.com/LucasSantana-Dev/Lucky/commit/15f85bd5dfc5b288fb6398cb4db7aeddfa5ccede))
+* **deps:** bump react-i18next to 18 ([#3706](https://github.com/LucasSantana-Dev/Lucky/issues/3706)) ([53e0f21](https://github.com/LucasSantana-Dev/Lucky/commit/53e0f2191cacc05bdd22cb86ed871a06b177fb08))
+* **deps:** bump the minor-patch group across 1 directory with 46 updates ([#3703](https://github.com/LucasSantana-Dev/Lucky/issues/3703)) ([8e0f32f](https://github.com/LucasSantana-Dev/Lucky/commit/8e0f32f96f8b751a414ab1e6ed01c7a5e719e1d5))
+* **deps:** bump youtube-dl-exec from 3.1.19 to 3.1.20 ([#3564](https://github.com/LucasSantana-Dev/Lucky/issues/3564)) ([e1d4b10](https://github.com/LucasSantana-Dev/Lucky/commit/e1d4b108c2cbc63831fca375c4cb16e14f5cb1e8))
+* **shared:** delete support reports after 180 days ([#3700](https://github.com/LucasSantana-Dev/Lucky/issues/3700)) ([ac2fcb9](https://github.com/LucasSantana-Dev/Lucky/commit/ac2fcb9a9fdb5728d77c4dc261ba93f4847bcc84))
+
 ## [2.110.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.109.0...v2.110.0) (2026-12-13)
 
 
