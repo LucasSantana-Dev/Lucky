@@ -43,8 +43,16 @@ test.describe('Musical taste page', () => {
         ).toHaveAttribute('aria-pressed', 'true')
         const liked = page.getByRole('region', { name: 'Artists you like' })
         await expect(liked.getByText('Mitski')).toHaveCount(1)
-        // The page stays where the like was made.
-        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+        // The page stays where the like was made. From lg up the shell is
+        // one screen tall and <main> scrolls, not the window.
+        expect(
+            await page.evaluate(
+                () =>
+                    window.scrollY +
+                    (document.getElementById('lucky-main-content')
+                        ?.scrollTop ?? 0),
+            ),
+        ).toBeGreaterThan(0)
     })
 
     test('"Edit" removes a liked artist in one tap', async ({ page }) => {
