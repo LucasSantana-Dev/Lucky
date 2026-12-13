@@ -822,23 +822,27 @@ describe('MusicPage', () => {
                 childProps.search?.onPlay('song', true),
             ).resolves.toBeUndefined()
             expect(play).toHaveBeenCalledWith('song', undefined, true)
-            await expect(childProps.search?.onPlay('song')).rejects.toThrow()
+            await expect(childProps.search?.onPlay('song')).rejects.toThrow(
+                'command failed',
+            )
             await expect(
                 childProps.importer?.onImport('https://x'),
             ).resolves.toBeUndefined()
             await expect(
                 childProps.importer?.onImport('https://x'),
-            ).rejects.toThrow()
+            ).rejects.toThrow('command failed')
         })
 
         test('search and import refuse while the player is not connected', async () => {
             const play = vi.fn()
             const importPlaylist = vi.fn()
             renderWith({ play, importPlaylist, isConnected: false })
-            await expect(childProps.search?.onPlay('song')).rejects.toThrow()
+            await expect(childProps.search?.onPlay('song')).rejects.toThrow(
+                'Player is not connected',
+            )
             await expect(
                 childProps.importer?.onImport('https://x'),
-            ).rejects.toThrow()
+            ).rejects.toThrow('Player is not connected')
             expect(play).not.toHaveBeenCalled()
             expect(importPlaylist).not.toHaveBeenCalled()
         })
