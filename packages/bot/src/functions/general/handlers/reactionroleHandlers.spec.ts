@@ -1,3 +1,5 @@
+import { partial } from '../../../../tests/utils/partial.js'
+import type { Guild } from 'discord.js'
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: jest.fn(),
     infoLog: jest.fn(),
@@ -98,7 +100,7 @@ describe('reactionroleHandlers', () => {
                 id: 'msg-456',
             })
 
-            await handleCreate(interaction, guild as never)
+            await handleCreate(interaction, partial<Guild>(guild))
 
             expect(interactionReplyMock).toHaveBeenCalledWith({
                 interaction,
@@ -120,7 +122,7 @@ describe('reactionroleHandlers', () => {
             const guild = createGuild()
             const interaction = createInteraction({ channel })
 
-            await handleCreate(interaction, guild as never)
+            await handleCreate(interaction, partial<Guild>(guild))
 
             expect(interactionReplyMock).toHaveBeenCalledWith({
                 interaction,
@@ -147,7 +149,7 @@ describe('reactionroleHandlers', () => {
             })
 
             await expect(async () => {
-                await handleCreate(interaction, guild as never)
+                await handleCreate(interaction, partial<Guild>(guild))
             }).rejects.toThrow('Invalid role format: invalid-format-no-colon')
         })
 
@@ -160,7 +162,7 @@ describe('reactionroleHandlers', () => {
                 id: 'msg-789',
             })
 
-            await handleCreate(interaction, guild as never)
+            await handleCreate(interaction, partial<Guild>(guild))
 
             expect(interactionReplyMock).toHaveBeenCalledWith({
                 interaction,
@@ -187,7 +189,7 @@ describe('reactionroleHandlers', () => {
 
             createReactionRoleMessageMock.mockResolvedValueOnce({})
 
-            await handleCreate(interaction, guild as never)
+            await handleCreate(interaction, partial<Guild>(guild))
 
             const call = createReactionRoleMessageMock.mock.calls[0][0]
             expect(call.roles.length).toBe(2)
@@ -201,7 +203,7 @@ describe('reactionroleHandlers', () => {
 
             deleteReactionRoleMessageMock.mockResolvedValueOnce(true)
 
-            await handleDelete(interaction, guild as never)
+            await handleDelete(interaction, partial<Guild>(guild))
 
             expect(deleteReactionRoleMessageMock).toHaveBeenCalledWith(
                 'msg-123',
@@ -228,7 +230,7 @@ describe('reactionroleHandlers', () => {
 
             deleteReactionRoleMessageMock.mockResolvedValueOnce(false)
 
-            await handleDelete(interaction, guild as never)
+            await handleDelete(interaction, partial<Guild>(guild))
 
             expect(interactionReplyMock).toHaveBeenCalledWith({
                 interaction,
@@ -251,7 +253,7 @@ describe('reactionroleHandlers', () => {
 
             deleteReactionRoleMessageMock.mockResolvedValueOnce(true)
 
-            await handleDelete(interaction, guild as never)
+            await handleDelete(interaction, partial<Guild>(guild))
 
             expect(interactionReplyMock).toHaveBeenCalledWith({
                 interaction,
@@ -275,7 +277,7 @@ describe('reactionroleHandlers', () => {
             const dbError = new Error('Database connection lost')
             deleteReactionRoleMessageMock.mockRejectedValueOnce(dbError)
 
-            await handleDelete(interaction, guild as never)
+            await handleDelete(interaction, partial<Guild>(guild))
 
             expect(interactionReplyMock).toHaveBeenCalledWith({
                 interaction,
@@ -313,7 +315,7 @@ describe('reactionroleHandlers', () => {
                 },
             ])
 
-            await handleList(interaction, guild as never)
+            await handleList(interaction, partial<Guild>(guild))
 
             expect(listReactionRoleMessagesMock).toHaveBeenCalledWith(
                 'guild-123',
@@ -338,7 +340,7 @@ describe('reactionroleHandlers', () => {
                 },
             ])
 
-            await handleList(interaction, guild as never)
+            await handleList(interaction, partial<Guild>(guild))
 
             const call = interactionReplyMock.mock.calls[0][0]
             const embed = call.content.embeds![0] as unknown as {
@@ -356,7 +358,7 @@ describe('reactionroleHandlers', () => {
 
             listReactionRoleMessagesMock.mockResolvedValueOnce([])
 
-            await handleList(interaction, guild as never)
+            await handleList(interaction, partial<Guild>(guild))
 
             expect(interactionReplyMock).toHaveBeenCalledWith({
                 interaction,
@@ -380,7 +382,7 @@ describe('reactionroleHandlers', () => {
 
             listReactionRoleMessagesMock.mockResolvedValueOnce([])
 
-            await handleList(interaction, guild as never)
+            await handleList(interaction, partial<Guild>(guild))
 
             expect(interactionReplyMock).toHaveBeenCalledWith({
                 interaction,

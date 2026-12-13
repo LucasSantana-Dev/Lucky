@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 jest.mock('@lucky/shared/utils', () => ({
     infoLog: jest.fn(),
     errorLog: jest.fn(),
@@ -179,7 +180,7 @@ describe('asReplayInteraction', () => {
         })
         expect(original.deferReply).not.toHaveBeenCalled()
 
-        await replay.editReply({ content: 'now playing', flags: 64 } as never)
+        await replay.editReply(partial({ content: 'now playing', flags: 64 }))
         expect(original.editReply).toHaveBeenCalledWith({
             content: 'now playing',
             message: { id: 'follow-1' },

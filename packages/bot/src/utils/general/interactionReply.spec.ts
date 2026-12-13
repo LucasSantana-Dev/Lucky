@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import type {
     ChatInputCommandInteraction,
     ButtonInteraction,
@@ -527,7 +528,7 @@ describe('interactionReply', () => {
 
             await interactionReply({
                 interaction: mockInteraction,
-                content: { embeds: [mockEmbed1, mockEmbed2] as never },
+                content: { embeds: partial([mockEmbed1, mockEmbed2]) },
             })
 
             const callArgs = (

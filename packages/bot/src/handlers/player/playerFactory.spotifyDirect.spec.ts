@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 // #2740: Spotify tracks must reach the bridge through discord-player's
 // onBeforeCreateStream hook, registered when the player is created and before
 // any queue exists (the hook is read at queue creation).
@@ -78,14 +79,14 @@ describe('createPlayer Spotify bridge hook', () => {
     })
 
     it('registers the Spotify bridge hook before constructing the player', () => {
-        createPlayer({ client: {} as never })
+        createPlayer({ client: partial({}) })
 
         expect(onBeforeCreateStreamMock).toHaveBeenCalledTimes(1)
         expect(order).toEqual(['hook', 'Player'])
     })
 
     it("streams through the bridge in the log context of the queue's guild", async () => {
-        createPlayer({ client: {} as never })
+        createPlayer({ client: partial({}) })
         const hook = onBeforeCreateStreamMock.mock.calls[0][0] as (
             track: unknown,
             queryType: string,
@@ -119,7 +120,7 @@ describe('createPlayer setup', () => {
     })
 
     it('raises max listeners to 20 to avoid leak warnings', () => {
-        createPlayer({ client: {} as never })
+        createPlayer({ client: partial({}) })
 
         expect(mockMaxListeners).toEqual([20])
     })
@@ -127,7 +128,7 @@ describe('createPlayer setup', () => {
     it('logs and rethrows when the player cannot be constructed', () => {
         mockPlayerThrows = new Error('no gateway')
 
-        expect(() => createPlayer({ client: {} as never })).toThrow(
+        expect(() => createPlayer({ client: partial({}) })).toThrow(
             'no gateway',
         )
         expect(errorLog).toHaveBeenCalledWith(

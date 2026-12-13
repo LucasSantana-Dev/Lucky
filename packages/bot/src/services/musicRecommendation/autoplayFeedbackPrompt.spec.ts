@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { ChatInputCommandInteraction } from 'discord.js'
 const setFeedbackMock = jest.fn<Promise<boolean>, unknown[]>()
 const getLikedMock = jest.fn<Promise<Set<string>>, unknown[]>()
 const getDislikedMock = jest.fn<Promise<Set<string>>, unknown[]>()
@@ -56,7 +58,10 @@ async function sendPrompt(userId = 'user-1', trackTitle = 'Pick') {
         ...autoplayTrack,
         title: trackTitle,
     })
-    await maybePromptAutoplayFeedback(interaction as never, snapshot)
+    await maybePromptAutoplayFeedback(
+        partial<ChatInputCommandInteraction>(interaction),
+        snapshot,
+    )
     return interaction
 }
 
@@ -140,7 +145,10 @@ describe('autoplay feedback prompt', () => {
         it('does nothing without a snapshot (not an autoplay track)', async () => {
             const interaction = promptInteraction()
 
-            await maybePromptAutoplayFeedback(interaction as never, null)
+            await maybePromptAutoplayFeedback(
+                partial<ChatInputCommandInteraction>(interaction),
+                null,
+            )
 
             expect(interaction.followUp).not.toHaveBeenCalled()
         })
@@ -153,7 +161,7 @@ describe('autoplay feedback prompt', () => {
             }
 
             await maybePromptAutoplayFeedback(
-                interaction as never,
+                partial<ChatInputCommandInteraction>(interaction),
                 captureAutoplayTrack(autoplayTrack),
             )
 
@@ -168,7 +176,7 @@ describe('autoplay feedback prompt', () => {
             }
 
             await maybePromptAutoplayFeedback(
-                interaction as never,
+                partial<ChatInputCommandInteraction>(interaction),
                 captureAutoplayTrack(autoplayTrack),
             )
 
@@ -179,7 +187,7 @@ describe('autoplay feedback prompt', () => {
             const interaction = promptInteraction('user-1', null)
 
             await maybePromptAutoplayFeedback(
-                interaction as never,
+                partial<ChatInputCommandInteraction>(interaction),
                 captureAutoplayTrack(autoplayTrack),
             )
 
@@ -208,8 +216,8 @@ describe('autoplay feedback prompt', () => {
             const snapshot = captureAutoplayTrack(autoplayTrack)
 
             await Promise.all([
-                maybePromptAutoplayFeedback(a as never, snapshot),
-                maybePromptAutoplayFeedback(b as never, snapshot),
+                maybePromptAutoplayFeedback(partial(a), snapshot),
+                maybePromptAutoplayFeedback(partial(b), snapshot),
             ])
 
             expect(
@@ -234,7 +242,7 @@ describe('autoplay feedback prompt', () => {
 
             await expect(
                 maybePromptAutoplayFeedback(
-                    interaction as never,
+                    partial<ChatInputCommandInteraction>(interaction),
                     captureAutoplayTrack(autoplayTrack),
                 ),
             ).resolves.toBeUndefined()
@@ -251,7 +259,7 @@ describe('autoplay feedback prompt', () => {
             )
 
             await maybePromptAutoplayFeedback(
-                interaction as never,
+                partial<ChatInputCommandInteraction>(interaction),
                 captureAutoplayTrack(autoplayTrack),
             )
 
@@ -276,7 +284,7 @@ describe('autoplay feedback prompt', () => {
                 const prompt = await sendPrompt('user-1', 'Skipped Song')
                 const click = buttonInteraction(feedback, keyFrom(prompt))
 
-                await handleAutoplayFeedbackButton(click as never)
+                await handleAutoplayFeedbackButton(partial(click))
 
                 expect(setFeedbackMock).toHaveBeenCalledWith(
                     'g-1',
@@ -298,7 +306,7 @@ describe('autoplay feedback prompt', () => {
             const prompt = await sendPrompt('user-1')
             const click = buttonInteraction('like', keyFrom(prompt), 'user-2')
 
-            await handleAutoplayFeedbackButton(click as never)
+            await handleAutoplayFeedbackButton(partial(click))
 
             expect(setFeedbackMock).not.toHaveBeenCalled()
             expect(click.reply).toHaveBeenCalledWith(
@@ -312,7 +320,7 @@ describe('autoplay feedback prompt', () => {
         it('answers "expired" for an unknown key', async () => {
             const click = buttonInteraction('like', 'deadbeef')
 
-            await handleAutoplayFeedbackButton(click as never)
+            await handleAutoplayFeedbackButton(partial(click))
 
             expect(setFeedbackMock).not.toHaveBeenCalled()
             expect(click.reply).toHaveBeenCalledWith(
@@ -332,7 +340,7 @@ describe('autoplay feedback prompt', () => {
                 }),
             )
 
-            await handleAutoplayFeedbackButton(click as never)
+            await handleAutoplayFeedbackButton(partial(click))
 
             expect(errorLogMock).not.toHaveBeenCalled()
             expect(warnLogMock).toHaveBeenCalledTimes(1)
@@ -345,7 +353,7 @@ describe('autoplay feedback prompt', () => {
 
             jest.setSystemTime(5_000_000 + 30 * 60 * 1000 + 1)
             const click = buttonInteraction('like', key)
-            await handleAutoplayFeedbackButton(click as never)
+            await handleAutoplayFeedbackButton(partial(click))
 
             expect(setFeedbackMock).not.toHaveBeenCalled()
             expect(click.reply).toHaveBeenCalledWith(
@@ -360,10 +368,10 @@ describe('autoplay feedback prompt', () => {
             const key = keyFrom(prompt)
 
             await handleAutoplayFeedbackButton(
-                buttonInteraction('like', key) as never,
+                partial(buttonInteraction('like', key)),
             )
             const second = buttonInteraction('dislike', key)
-            await handleAutoplayFeedbackButton(second as never)
+            await handleAutoplayFeedbackButton(partial(second))
 
             expect(setFeedbackMock).toHaveBeenCalledTimes(1)
             expect(second.reply).toHaveBeenCalledWith(
@@ -379,7 +387,7 @@ describe('autoplay feedback prompt', () => {
             setFeedbackMock.mockResolvedValueOnce(false)
 
             const failed = buttonInteraction('like', key)
-            await handleAutoplayFeedbackButton(failed as never)
+            await handleAutoplayFeedbackButton(partial(failed))
             expect(failed.reply).toHaveBeenCalledWith(
                 expect.objectContaining({
                     content: 'music.autoplayFeedback.failed',
@@ -387,14 +395,14 @@ describe('autoplay feedback prompt', () => {
             )
 
             const retry = buttonInteraction('like', key)
-            await handleAutoplayFeedbackButton(retry as never)
+            await handleAutoplayFeedbackButton(partial(retry))
             expect(retry.update).toHaveBeenCalled()
         })
 
         it('rejects a malformed custom id', async () => {
             const click = buttonInteraction('meh', 'abc')
 
-            await handleAutoplayFeedbackButton(click as never)
+            await handleAutoplayFeedbackButton(partial(click))
 
             expect(setFeedbackMock).not.toHaveBeenCalled()
             expect(click.reply).toHaveBeenCalled()

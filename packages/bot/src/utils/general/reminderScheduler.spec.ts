@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 const reminderServiceMock = {
     getDueReminders: jest.fn() as jest.MockedFunction<any>,
     markDelivered: jest.fn() as jest.MockedFunction<any>,
@@ -53,12 +54,12 @@ function memberGuilds(fetch: jest.Mock = jest.fn().mockResolvedValue({})) {
 
 /** Minimal Discord client whose DM + channel sends both fail. */
 function failingClient() {
-    return {
+    return partial({
         isReady: () => true,
         guilds: memberGuilds(),
         users: { fetch: jest.fn().mockRejectedValue(new Error('dm closed')) },
         channels: { fetch: jest.fn().mockRejectedValue(new Error('no chan')) },
-    } as never
+    })
 }
 
 /** Client whose DM send succeeds. */
@@ -66,12 +67,12 @@ function deliveringClient(
     send: jest.Mock = jest.fn().mockResolvedValue(undefined),
     guilds: unknown = memberGuilds(),
 ) {
-    return {
+    return partial({
         isReady: () => true,
         guilds,
         users: { fetch: jest.fn().mockResolvedValue({ send }) },
         channels: { fetch: jest.fn() },
-    } as never
+    })
 }
 
 describe('ReminderScheduler.tick', () => {
@@ -196,14 +197,14 @@ describe('ReminderScheduler.tick', () => {
 
     /** Client whose channel send succeeds; captures the send payload. */
     function broadcastClient(send: jest.Mock) {
-        return {
+        return partial({
             isReady: () => true,
             guilds: memberGuilds(),
             users: { fetch: jest.fn() },
             channels: {
                 fetch: jest.fn().mockResolvedValue({ send }),
             },
-        } as never
+        })
     }
 
     it('posts a channel reminder once (no ping, no retry) and marks it delivered', async () => {
@@ -320,12 +321,12 @@ describe('ReminderScheduler.tick', () => {
 
     it('skips everything untouched while the client is not ready', async () => {
         const send = jest.fn() as jest.Mock
-        const client = {
+        const client = partial({
             isReady: () => false,
             guilds: { cache: { get: jest.fn() } },
             users: { fetch: jest.fn().mockResolvedValue({ send }) },
             channels: { fetch: jest.fn() },
-        } as never
+        })
         await runTick(client, [makeReminder({ recurrenceRule: RULE })])
 
         expect(send).not.toHaveBeenCalled()
@@ -357,12 +358,12 @@ describe('ReminderScheduler.tick', () => {
     it('attaches the Stop button to the channel fallback of a recurring reminder', async () => {
         computeNextOccurrenceMock.mockReturnValue(new Date())
         const send = jest.fn().mockResolvedValue(undefined) as jest.Mock
-        const client = {
+        const client = partial({
             isReady: () => true,
             guilds: memberGuilds(),
             users: { fetch: jest.fn().mockRejectedValue(new Error('dm off')) },
             channels: { fetch: jest.fn().mockResolvedValue({ send }) },
-        } as never
+        })
         await runTick(client, [makeReminder({ recurrenceRule: RULE })])
 
         const payload = send.mock.calls[0][0] as {
@@ -384,12 +385,12 @@ describe('ReminderScheduler.tick', () => {
     it('does not run the membership check for broadcast reminders', async () => {
         const send = jest.fn().mockResolvedValue(undefined) as jest.Mock
         const fetch = jest.fn()
-        const client = {
+        const client = partial({
             isReady: () => true,
             guilds: memberGuilds(fetch),
             users: { fetch: jest.fn() },
             channels: { fetch: jest.fn().mockResolvedValue({ send }) },
-        } as never
+        })
         await runTick(client, [makeReminder({ targetType: 'channel' })])
 
         expect(fetch).not.toHaveBeenCalled()

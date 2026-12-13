@@ -1,12 +1,13 @@
+import { partial } from '../../../../../../tests/utils/partial.js'
 import { EventEmitter } from 'node:events'
 import { watchStreamStartFailures } from './streamStartWatcher'
 
 const queueOf = (guildId: string) => ({ guild: { id: guildId } })
-const trackOf = (id: string) => ({ id, title: id }) as never
+const trackOf = (id: string) => partial({ id, title: id })
 
 function makePlayer() {
     const events = new EventEmitter()
-    return { player: { events } as never, events }
+    return { player: partial({ events }), events }
 }
 
 describe('watchStreamStartFailures', () => {

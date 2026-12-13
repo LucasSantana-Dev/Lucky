@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 const upsertMock = jest.fn(async (..._a: unknown[]) => ({}))
 const updateManyMock = jest.fn(async (..._a: unknown[]) => ({ count: 1 }))
 const createMock = jest.fn(async (..._a: unknown[]) => ({}))
@@ -134,10 +135,12 @@ describe('guildMembershipService', () => {
         })
 
         it('falls back to the stored guild name when the name is undefined', async () => {
-            findUniqueMock.mockResolvedValueOnce({
-                joinedAt: null,
-                name: 'Stored Name',
-            } as never)
+            findUniqueMock.mockResolvedValueOnce(
+                partial({
+                    joinedAt: null,
+                    name: 'Stored Name',
+                }),
+            )
 
             await recordGuildLeave('222', undefined)
 

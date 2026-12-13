@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { setupErrorHandlers } from './errorEventHandlers'
 import { closePlayStartWatch, openPlayStartWatch } from './playStartWatch'
 
@@ -169,7 +170,7 @@ describe('stream failure on a user track', () => {
         const queue = createQueue(new Set([failed]))
         queue.player.search.mockResolvedValue({ tracks: [alternative] })
         queue.tracks.push(failed)
-        const watch = openPlayStartWatch('guild-1', failed as never)
+        const watch = openPlayStartWatch('guild-1', partial(failed))
         const outcome = jest.fn()
         void watch.settled.then(outcome)
 

@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { asFixture } from '../../../tests/utils/services/serviceFixtures.js'
 import type { GuildQueue, Track } from 'discord-player'
 import type { ScoredTrack } from './autoplay/candidateCollector'
@@ -453,7 +454,7 @@ describe('collectBroadFallbackCandidates', () => {
         cleanAuthorMock.mockImplementation(
             jest.requireActual<
                 typeof import('../../utils/music/searchQueryCleaner')
-            >('../../utils/music/searchQueryCleaner').cleanAuthor as never,
+            >('../../utils/music/searchQueryCleaner').cleanAuthor,
         )
     })
 

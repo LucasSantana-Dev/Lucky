@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import {
     describe,
     it,
@@ -75,8 +76,9 @@ import {
     sendDormantDm,
 } from './dormantDm'
 
-const t = ((key: string, vars?: object) =>
-    vars ? `${key} ${JSON.stringify(vars)}` : key) as never
+const t = partial((key: string, vars?: object) =>
+    vars ? `${key} ${JSON.stringify(vars)}` : key,
+)
 const GUILD = '1577335998763769898'
 const USER = '300000000000000001'
 

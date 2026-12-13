@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 const interactionReplyMock = jest.fn()
 const requireGuildMock = jest.fn()
 const resolveGuildQueueMock = jest.fn()
@@ -53,10 +54,12 @@ function run() {
     }
     return {
         interaction,
-        done: likeCommand.execute({
-            client: {},
-            interaction,
-        } as never),
+        done: likeCommand.execute(
+            partial({
+                client: {},
+                interaction,
+            }),
+        ),
     }
 }
 

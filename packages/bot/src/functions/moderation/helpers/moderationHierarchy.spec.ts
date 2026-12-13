@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import { describe, expect, it, jest } from '@jest/globals'
 
 const interactionReplyMock = jest.fn()
@@ -27,7 +28,7 @@ function guild(ownerId = 'owner', fetched: unknown = null) {
 }
 
 function interaction(invoker: unknown, g: unknown, userId = 'mod') {
-    return { member: invoker, guild: g, user: { id: userId } } as never
+    return partial({ member: invoker, guild: g, user: { id: userId } })
 }
 
 describe('checkModerationHierarchy', () => {
@@ -35,7 +36,7 @@ describe('checkModerationHierarchy', () => {
         const g = guild()
         const result = await checkModerationHierarchy(
             interaction(member('mod', 5), g),
-            member('admin', 10) as never,
+            partial(member('admin', 10)),
         )
         expect(result).toMatch(/equal or higher role/i)
     })
@@ -44,7 +45,7 @@ describe('checkModerationHierarchy', () => {
         const g = guild()
         const result = await checkModerationHierarchy(
             interaction(member('mod', 5), g),
-            member('peer', 5) as never,
+            partial(member('peer', 5)),
         )
         expect(result).toMatch(/equal or higher role/i)
     })
@@ -53,7 +54,7 @@ describe('checkModerationHierarchy', () => {
         const g = guild()
         const result = await checkModerationHierarchy(
             interaction(member('mod', 5), g),
-            member('user', 1) as never,
+            partial(member('user', 1)),
         )
         expect(result).toBeNull()
     })
@@ -62,7 +63,7 @@ describe('checkModerationHierarchy', () => {
         const g = guild('owner')
         const result = await checkModerationHierarchy(
             interaction(member('mod', 99), g),
-            member('owner', 1) as never,
+            partial(member('owner', 1)),
         )
         expect(result).toMatch(/server owner/i)
     })
@@ -71,7 +72,7 @@ describe('checkModerationHierarchy', () => {
         const g = guild('mod')
         const result = await checkModerationHierarchy(
             interaction(member('mod', 1), g),
-            member('admin', 10) as never,
+            partial(member('admin', 10)),
         )
         expect(result).toBeNull()
     })
@@ -80,7 +81,7 @@ describe('checkModerationHierarchy', () => {
         const g = guild()
         const result = await checkModerationHierarchy(
             interaction(member('mod', 5), g),
-            member('mod', 5) as never,
+            partial(member('mod', 5)),
         )
         expect(result).toMatch(/yourself/i)
     })
@@ -98,7 +99,7 @@ describe('checkModerationHierarchy', () => {
         const g = guild('owner', member('mod', 5))
         const result = await checkModerationHierarchy(
             interaction({ roles: ['123'] }, g),
-            member('admin', 10) as never,
+            partial(member('admin', 10)),
         )
         expect(g.members.fetch).toHaveBeenCalledWith('mod')
         expect(result).toMatch(/equal or higher role/i)
@@ -108,7 +109,7 @@ describe('checkModerationHierarchy', () => {
         const g = guild('owner', null)
         const result = await checkModerationHierarchy(
             interaction(undefined, g),
-            member('user', 1) as never,
+            partial(member('user', 1)),
         )
         expect(result).not.toBeNull()
     })
@@ -117,7 +118,7 @@ describe('checkModerationHierarchy', () => {
         const g = guild()
         const result = await checkModerationHierarchy(
             interaction(member('mod', 5), g),
-            { id: 'user' } as never,
+            partial({ id: 'user' }),
         )
         expect(result).not.toBeNull()
     })
@@ -133,7 +134,7 @@ describe('checkModerationHierarchy', () => {
         }
         const result = await checkModerationHierarchy(
             interaction(undefined, g),
-            member('user', 1) as never,
+            partial(member('user', 1)),
         )
         expect(result).not.toBeNull()
     })
@@ -141,7 +142,7 @@ describe('checkModerationHierarchy', () => {
 
 describe('fetchMemberOrNull', () => {
     function guildFetching(impl: () => Promise<unknown>) {
-        return { members: { fetch: jest.fn(impl) } } as never
+        return partial({ members: { fetch: jest.fn(impl) } })
     }
 
     it('returns null when Discord says the member is unknown', async () => {
@@ -166,7 +167,7 @@ describe('refuseIfOutranked', () => {
         interactionReplyMock.mockClear()
         const refused = await refuseIfOutranked(
             interaction(member('mod', 5), guild()),
-            member('admin', 10) as never,
+            partial(member('admin', 10)),
         )
         expect(refused).toBe(true)
         expect(interactionReplyMock).toHaveBeenCalledWith(
@@ -180,7 +181,7 @@ describe('refuseIfOutranked', () => {
         interactionReplyMock.mockClear()
         const refused = await refuseIfOutranked(
             interaction(member('mod', 5), guild()),
-            member('user', 1) as never,
+            partial(member('user', 1)),
         )
         expect(refused).toBe(false)
         expect(interactionReplyMock).not.toHaveBeenCalled()
@@ -191,7 +192,7 @@ describe('checkRoleHierarchy', () => {
     it('blocks a role above the moderator', async () => {
         const result = await checkRoleHierarchy(
             interaction(member('mod', 5), guild()),
-            { position: 10 } as never,
+            partial({ position: 10 }),
         )
         expect(result).toMatch(/equal to or higher than/i)
     })
@@ -199,7 +200,7 @@ describe('checkRoleHierarchy', () => {
     it('blocks a role equal to the moderator top role', async () => {
         const result = await checkRoleHierarchy(
             interaction(member('mod', 5), guild()),
-            { position: 5 } as never,
+            partial({ position: 5 }),
         )
         expect(result).toMatch(/equal to or higher than/i)
     })
@@ -207,7 +208,7 @@ describe('checkRoleHierarchy', () => {
     it('allows a role below the moderator', async () => {
         const result = await checkRoleHierarchy(
             interaction(member('mod', 5), guild()),
-            { position: 4 } as never,
+            partial({ position: 4 }),
         )
         expect(result).toBeNull()
     })
@@ -215,7 +216,7 @@ describe('checkRoleHierarchy', () => {
     it('lets the guild owner target any role', async () => {
         const result = await checkRoleHierarchy(
             interaction(member('mod', 1), guild('mod')),
-            { position: 50 } as never,
+            partial({ position: 50 }),
         )
         expect(result).toBeNull()
     })
@@ -223,7 +224,7 @@ describe('checkRoleHierarchy', () => {
     it('blocks when the moderator cannot be resolved', async () => {
         const result = await checkRoleHierarchy(
             interaction(undefined, guild('owner', null)),
-            { position: 1 } as never,
+            partial({ position: 1 }),
         )
         expect(result).toMatch(/couldn't verify your roles/i)
     })
@@ -232,19 +233,19 @@ describe('checkRoleHierarchy', () => {
 describe('resolveModeratorCeiling', () => {
     it('returns Infinity for the guild owner', async () => {
         const g = guild('mod')
-        expect(await resolveModeratorCeiling(g as never, 'mod')).toBe(Infinity)
+        expect(await resolveModeratorCeiling(partial(g), 'mod')).toBe(Infinity)
         expect(g.members.fetch).not.toHaveBeenCalled()
     })
 
     it('returns the moderator top role position', async () => {
         const g = guild('owner', member('mod', 7))
-        expect(await resolveModeratorCeiling(g as never, 'mod')).toBe(7)
+        expect(await resolveModeratorCeiling(partial(g), 'mod')).toBe(7)
         expect(g.members.fetch).toHaveBeenCalledWith('mod')
     })
 
     it('returns null when the moderator left the guild', async () => {
         const g = guild('owner', null)
-        expect(await resolveModeratorCeiling(g as never, 'mod')).toBeNull()
+        expect(await resolveModeratorCeiling(partial(g), 'mod')).toBeNull()
     })
 
     it('returns null when Discord says the moderator is unknown', async () => {
@@ -258,7 +259,7 @@ describe('resolveModeratorCeiling', () => {
                 }),
             },
         }
-        expect(await resolveModeratorCeiling(g as never, 'mod')).toBeNull()
+        expect(await resolveModeratorCeiling(partial(g), 'mod')).toBeNull()
     })
 
     it('rethrows other lookup failures', async () => {
@@ -271,7 +272,7 @@ describe('resolveModeratorCeiling', () => {
             },
         }
         await expect(
-            resolveModeratorCeiling(g as never, 'mod'),
+            resolveModeratorCeiling(partial(g), 'mod'),
         ).rejects.toThrow('rate limited')
     })
 })

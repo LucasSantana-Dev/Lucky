@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 const requireGuildMock = jest.fn<Promise<boolean>, []>()
 const clearFeedbackMock = jest.fn<Promise<void>, []>()
 const getFeedbackCountsMock = jest.fn<Promise<unknown>, []>()
@@ -113,7 +114,7 @@ describe('music command', () => {
         expect(musicCommand.data.name).toBe('music')
         expect(musicCommand.category).toBe('music')
         const names = musicCommand.data.options.map(
-            ((o: { name: string }) => o.name) as never,
+            partial((o: { name: string }) => o.name),
         )
         expect(names).toEqual(
             expect.arrayContaining(['health', 'clearfeedback']),

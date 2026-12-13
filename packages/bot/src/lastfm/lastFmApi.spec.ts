@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 import {
     getSessionKeyForUser,
     isLastFmInvalidSessionError,
@@ -106,11 +107,11 @@ describe('lastFmApi', () => {
                     'Track Name',
                     187,
                     'session-123',
-                    {
+                    partial({
                         album: 'Test Album',
                         albumArtist: 'Album Artist',
                         mbid: 'test-mbid-123',
-                    } as never,
+                    }),
                 )
 
                 let lastCall =
@@ -1113,11 +1114,11 @@ describe('lastFmApi', () => {
                 timestamp,
                 187,
                 'session-123',
-                {
+                partial({
                     album: 'Test Album',
                     albumArtist: 'Album Artist',
                     mbid: 'test-mbid-456',
-                } as never,
+                }),
             )
 
             const lastCall =

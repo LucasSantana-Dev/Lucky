@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import type { Track, GuildQueue } from 'discord-player'
 import type { TrackManagementOptions } from './types'
 
@@ -31,7 +32,7 @@ describe('validateTrack', () => {
         const track = asTrack({
             title: 'Bad Track',
             url: 'https://example.com/bad',
-            duration: 120000 as never,
+            duration: partial(120000),
         })
         calculateTrackQualityMock.mockImplementation(() => {
             throw new Error('scoring exploded')

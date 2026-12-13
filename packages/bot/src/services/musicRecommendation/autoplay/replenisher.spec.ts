@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import type { Track, GuildQueue } from 'discord-player'
 
 // Mock lru-cache early to prevent LRUCache constructor errors in spotifyApi
@@ -746,7 +747,7 @@ describe('replenishQueue', () => {
             })
             entries.push([`track${i}`, track])
         }
-        queue.tracks = createTracksMap(entries) as never
+        queue.tracks = partial(createTracksMap(entries))
         const initialSize = queue.tracks.size
 
         await replenishQueue(queue)
@@ -766,7 +767,7 @@ describe('replenishQueue', () => {
             metadata: { isAutoplay: true } as Record<string, unknown>,
         })
         entries.push(['auto0', autoTrack])
-        queue.tracks = createTracksMap(entries) as never
+        queue.tracks = partial(createTracksMap(entries))
 
         const {
             collectRecommendationCandidates,
@@ -789,7 +790,7 @@ describe('replenishQueue', () => {
             metadata: { isAutoplay: true } as Record<string, unknown>,
         })
         entries.push(['auto0', autoTrack])
-        queue.tracks = createTracksMap(entries) as never
+        queue.tracks = partial(createTracksMap(entries))
 
         const { trackHistoryService } = require('@lucky/shared/services')
 

@@ -1,3 +1,4 @@
+import { partial } from '../../../../../../tests/utils/partial.js'
 import { QueueRepeatMode } from 'discord-player'
 import type { GuildQueue, Track } from 'discord-player'
 
@@ -173,7 +174,7 @@ describe('runPostPlayBackgroundOps', () => {
             track,
             hadQueueBeforePlay: false,
             isPlaylist: false,
-            recapTarget: { guild: recapGuild as never, channelId: 'c-1' },
+            recapTarget: { guild: partial(recapGuild), channelId: 'c-1' },
         })
 
         expect(maybeAutoEnableRecap).toHaveBeenCalledWith(recapGuild, 'c-1')
@@ -200,7 +201,7 @@ describe('runPostPlayBackgroundOps', () => {
             track,
             hadQueueBeforePlay: false,
             isPlaylist: false,
-            recapTarget: { guild: { id: guildId } as never, channelId: 'c-1' },
+            recapTarget: { guild: partial({ id: guildId }), channelId: 'c-1' },
         })
 
         expect(failedOps()).toEqual(['autoEnableRecap'])

@@ -1,3 +1,5 @@
+import { partial } from '../../tests/utils/partial.js'
+import type { GuildQueue } from 'discord-player'
 const prisma = {
     likedTrack: {
         findUnique: jest.fn(),
@@ -49,11 +51,11 @@ import {
     unlikeTrack,
 } from './likedTracks'
 
-const playing = {
+const playing = partial({
     title: 'Creep',
     author: 'Radiohead',
     url: 'https://open.spotify.com/track/t1',
-} as never
+})
 
 const liked = (id: string, url = `https://open.spotify.com/track/${id}`) => ({
     id,
@@ -77,7 +79,7 @@ function queueWith(found: (query: string) => unknown) {
     return { queue, search }
 }
 
-const user = { id: 'user-1' } as never
+const user = partial({ id: 'user-1' })
 
 /** The client Prisma hands to a transaction callback. */
 const tx = {
@@ -151,11 +153,14 @@ describe('liked tracks', () => {
         })
 
         it('stores the title without the Markdown escapes it arrives with', async () => {
-            await likeTrack('user-1', {
-                title: 'Song \\*2\\* \\\\',
-                author: 'Band',
-                url: 'https://open.spotify.com/track/t2',
-            } as never)
+            await likeTrack(
+                'user-1',
+                partial({
+                    title: 'Song \\*2\\* \\\\',
+                    author: 'Band',
+                    url: 'https://open.spotify.com/track/t2',
+                }),
+            )
 
             expect(tx.likedTrack.create.mock.calls[0][0].data.title).toBe(
                 'Song *2* \\',
@@ -262,7 +267,7 @@ describe('liked tracks', () => {
             )
 
             await expect(
-                queueLikedTracks(queue as never, user, [
+                queueLikedTracks(partial<GuildQueue>(queue), user, [
                     liked('a'),
                     liked('b'),
                 ]),
@@ -280,7 +285,9 @@ describe('liked tracks', () => {
             const { queue } = queueWith(() => ({ title: 'found' }))
             queue.currentTrack = { title: 'on now' }
 
-            await queueLikedTracks(queue as never, user, [liked('a')])
+            await queueLikedTracks(partial<GuildQueue>(queue), user, [
+                liked('a'),
+            ])
 
             expect(queue.addTrack).toHaveBeenCalledTimes(1)
             expect(queue.node.play).not.toHaveBeenCalled()
@@ -289,7 +296,7 @@ describe('liked tracks', () => {
         it('looks a YouTube link up by title and artist while YouTube is off', async () => {
             const { queue, search } = queueWith(() => ({ title: 'found' }))
 
-            await queueLikedTracks(queue as never, user, [
+            await queueLikedTracks(partial<GuildQueue>(queue), user, [
                 liked('a', 'https://www.youtube.com/watch?v=abc'),
             ])
 
@@ -307,7 +314,7 @@ describe('liked tracks', () => {
             const { queue } = queueWith(() => ({ title: 'found' }))
 
             await expect(
-                queueLikedTracks(queue as never, user, many),
+                queueLikedTracks(partial<GuildQueue>(queue), user, many),
             ).resolves.toEqual({ added: LIKED_PLAY_BATCH, missed: 0 })
         })
 
@@ -316,7 +323,7 @@ describe('liked tracks', () => {
             search.mockRejectedValueOnce(new Error('extractor down'))
 
             await expect(
-                queueLikedTracks(queue as never, user, [
+                queueLikedTracks(partial<GuildQueue>(queue), user, [
                     liked('a'),
                     liked('b'),
                 ]),
@@ -327,7 +334,9 @@ describe('liked tracks', () => {
             const { queue } = queueWith(() => null)
 
             await expect(
-                queueLikedTracks(queue as never, user, [liked('a')]),
+                queueLikedTracks(partial<GuildQueue>(queue), user, [
+                    liked('a'),
+                ]),
             ).resolves.toEqual({ added: 0, missed: 1 })
             expect(queue.node.play).not.toHaveBeenCalled()
         })

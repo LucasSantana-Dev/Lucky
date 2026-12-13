@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import {
     getCategoryFromCommandName,
     getCategoryFromFilePath,
@@ -42,14 +43,16 @@ describe('getCategoryFromCommandName', () => {
 describe('getCommandCategory', () => {
     it('resolves from the command data name', () => {
         expect(
-            getCommandCategory({
-                data: { name: 'play' },
-            } as never),
+            getCommandCategory(
+                partial({
+                    data: { name: 'play' },
+                }),
+            ),
         ).toBe('music')
     })
 
     it('defaults to general when command data is missing', () => {
-        expect(getCommandCategory({} as never)).toBe('general')
+        expect(getCommandCategory(partial({}))).toBe('general')
     })
 
     // #2475: several real music commands (artist, album, seek, nowplaying,
@@ -59,18 +62,22 @@ describe('getCommandCategory', () => {
     // `category` must win.
     it('trusts the command-declared category over name-prefix guessing', () => {
         expect(
-            getCommandCategory({
-                data: { name: 'artist' },
-                category: 'music',
-            } as never),
+            getCommandCategory(
+                partial({
+                    data: { name: 'artist' },
+                    category: 'music',
+                }),
+            ),
         ).toBe('music')
     })
 
     it('still falls back to name matching when no category is declared', () => {
         expect(
-            getCommandCategory({
-                data: { name: 'ping' },
-            } as never),
+            getCommandCategory(
+                partial({
+                    data: { name: 'ping' },
+                }),
+            ),
         ).toBe('general')
     })
 })

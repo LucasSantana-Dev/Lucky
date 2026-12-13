@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 const interactionReplyMock = jest.fn()
 const requireGuildMock = jest.fn()
 const requireVoiceChannelMock = jest.fn()
@@ -77,7 +78,7 @@ function run(subcommand: string, song = 'liked-1') {
     }
     return {
         interaction,
-        done: likedCommand.execute({ client: {}, interaction } as never),
+        done: likedCommand.execute(partial({ client: {}, interaction })),
     }
 }
 

@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import type { YearRecapPayload } from '@lucky/shared/services'
 
 const getRecapCardTracksMock = jest.fn()
@@ -42,8 +43,9 @@ import {
     yearPersona,
 } from './recapYearCards'
 
-const t = ((key: string, vars?: Record<string, unknown>) =>
-    vars ? `${key} ${JSON.stringify(vars)}` : key) as never
+const t = partial((key: string, vars?: Record<string, unknown>) =>
+    vars ? `${key} ${JSON.stringify(vars)}` : key,
+)
 const NOW = new Date('2026-12-13T18:00:00Z')
 
 function year(overrides: Partial<YearRecapPayload> = {}): YearRecapPayload {

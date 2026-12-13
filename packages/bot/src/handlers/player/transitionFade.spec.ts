@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { GuildQueue } from 'discord-player'
 const errorLog = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
@@ -179,7 +181,7 @@ describe('transitionFade', () => {
     it('starts silent and follows the track toward the chosen volume', () => {
         const { queue, setVolume, state } = fakeQueue()
 
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
         expect(setVolume).toHaveBeenLastCalledWith(0)
 
         state.current = FADE_IN_MS / 2
@@ -193,10 +195,10 @@ describe('transitionFade', () => {
 
     it('fades back to what /volume set mid-track', () => {
         const { queue, setVolume, state } = fakeQueue()
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
 
         queue.node.setVolume(50)
-        reapplyTransitionFade(queue as never)
+        reapplyTransitionFade(partial<GuildQueue>(queue))
         state.current = 60_000
         jest.advanceTimersByTime(FADE_TICK_MS)
 
@@ -206,13 +208,13 @@ describe('transitionFade', () => {
     it('keeps a volume set from the web player mid-track', () => {
         clearChosenVolumes()
         const { queue, setVolume, state } = fakeQueue()
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
         state.current = 60_000
         jest.advanceTimersByTime(FADE_TICK_MS)
         expect(setVolume).toHaveBeenLastCalledWith(80)
 
         // Before: only node.setVolume, and the next tick wrote 80 back.
-        setChosenVolume(queue as never, 30)
+        setChosenVolume(partial<GuildQueue>(queue), 30)
         jest.advanceTimersByTime(FADE_TICK_MS * 3)
 
         expect(setVolume).toHaveBeenLastCalledWith(30)
@@ -222,7 +224,7 @@ describe('transitionFade', () => {
 
     it('keeps the chosen volume although the ramp writes the cache', () => {
         const { queue, setVolume, state } = fakeQueue()
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
         expect(queue.filters._lastFiltersCache.volume).toBe(0)
 
         state.current = 60_000
@@ -233,7 +235,7 @@ describe('transitionFade', () => {
 
     it('waits for the timestamp instead of staying silent', () => {
         const { queue, setVolume, state } = fakeQueue({ current: null })
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
 
         jest.advanceTimersByTime(FADE_TICK_MS * 2)
         expect(setVolume).toHaveBeenLastCalledWith(0)
@@ -246,7 +248,7 @@ describe('transitionFade', () => {
 
     it('puts the chosen volume back when a step throws', () => {
         const { queue, setVolume } = fakeQueue()
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
         queue.node.getTimestamp = () => {
             throw new Error('boom')
         }
@@ -264,7 +266,7 @@ describe('transitionFade', () => {
 
     it('stops and restores the volume when the track is gone', () => {
         const { queue, setVolume } = fakeQueue()
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
         queue.currentTrack = null
 
         jest.advanceTimersByTime(FADE_TICK_MS * 3)
@@ -276,7 +278,7 @@ describe('transitionFade', () => {
 
     it('stops once the queue is deleted', () => {
         const { queue, setVolume } = fakeQueue()
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
         queue.deleted = true
 
         jest.advanceTimersByTime(FADE_TICK_MS * 3)
@@ -288,8 +290,8 @@ describe('transitionFade', () => {
     it('replaces the previous ramp when the next track starts', () => {
         const first = fakeQueue()
         const second = fakeQueue()
-        startTransitionFade(first.queue as never)
-        startTransitionFade(second.queue as never)
+        startTransitionFade(partial(first.queue))
+        startTransitionFade(partial(second.queue))
 
         jest.advanceTimersByTime(FADE_TICK_MS)
 
@@ -300,11 +302,11 @@ describe('transitionFade', () => {
 
     it('applies a /volume change mid-fade at once', () => {
         const { queue, setVolume, state } = fakeQueue()
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
         state.current = FADE_IN_MS / 2
         queue.node.setVolume(100)
 
-        reapplyTransitionFade(queue as never)
+        reapplyTransitionFade(partial<GuildQueue>(queue))
 
         expect(setVolume).toHaveBeenLastCalledWith(50)
     })
@@ -312,7 +314,7 @@ describe('transitionFade', () => {
     it('leaves the volume alone without a running fade', () => {
         const { queue, setVolume } = fakeQueue()
 
-        reapplyTransitionFade(queue as never)
+        reapplyTransitionFade(partial<GuildQueue>(queue))
 
         expect(setVolume).not.toHaveBeenCalled()
     })
@@ -321,7 +323,7 @@ describe('transitionFade', () => {
         setTransitionFadePreference(GUILD, false)
         const { queue, setVolume } = fakeQueue()
 
-        startTransitionFade(queue as never)
+        startTransitionFade(partial<GuildQueue>(queue))
         jest.advanceTimersByTime(FADE_TICK_MS * 3)
 
         expect(setVolume).not.toHaveBeenCalled()

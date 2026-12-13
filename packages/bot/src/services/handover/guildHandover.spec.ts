@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { GuildQueue } from 'discord-player'
 const publishMock = jest.fn()
 jest.mock('@lucky/shared/services', () => ({
     redisClient: {
@@ -263,7 +265,7 @@ describe('guildHandover', () => {
     describe('handOverAtTrackStart', () => {
         it('does nothing outside the migration', () => {
             const queue = fakeQueue('g1')
-            expect(handOverAtTrackStart(queue as never)).toBe(false)
+            expect(handOverAtTrackStart(partial<GuildQueue>(queue))).toBe(false)
             expect(queue.node.pause).not.toHaveBeenCalled()
         })
 
@@ -283,7 +285,7 @@ describe('guildHandover', () => {
                 queue.deleted = true
             })
 
-            expect(handOverAtTrackStart(queue as never)).toBe(true)
+            expect(handOverAtTrackStart(partial<GuildQueue>(queue))).toBe(true)
             expect(queue.node.pause).toHaveBeenCalled()
             await settle()
 
@@ -303,7 +305,7 @@ describe('guildHandover', () => {
             expect(publishedAt).toBeGreaterThan(deletedAt)
             expect(isGuildPausedForHandover('g1')).toBe(false)
             // A second track start of the same guild is not handed again.
-            expect(handOverAtTrackStart(queue as never)).toBe(false)
+            expect(handOverAtTrackStart(partial<GuildQueue>(queue))).toBe(false)
         })
 
         it('keeps the guild and resumes it when the save fails', async () => {
@@ -311,7 +313,7 @@ describe('guildHandover', () => {
             const queue = fakeQueue('g1')
             saveSnapshotMock.mockResolvedValue(null)
 
-            handOverAtTrackStart(queue as never)
+            handOverAtTrackStart(partial<GuildQueue>(queue))
             await settle()
 
             expect(queue.delete).not.toHaveBeenCalled()
@@ -328,9 +330,9 @@ describe('guildHandover', () => {
             storedClient = { player: { nodes: { cache: new Map() } } }
             const queue = fakeQueue('g1')
 
-            await expect(handOverGuild(queue as never, true)).resolves.toBe(
-                false,
-            )
+            await expect(
+                handOverGuild(partial<GuildQueue>(queue), true),
+            ).resolves.toBe(false)
 
             expect(isGuildHandedOut('g1')).toBe(false)
             expect(isGuildMigrationActive()).toBe(false)
@@ -346,9 +348,9 @@ describe('guildHandover', () => {
             publishMock.mockResolvedValueOnce(0).mockResolvedValueOnce(1)
             const queue = fakeQueue('g1')
 
-            await expect(handOverGuild(queue as never, true)).resolves.toBe(
-                true,
-            )
+            await expect(
+                handOverGuild(partial<GuildQueue>(queue), true),
+            ).resolves.toBe(true)
 
             expect(publishMock).toHaveBeenCalledTimes(2)
             expect(isGuildHandedOut('g1')).toBe(true)
@@ -365,7 +367,7 @@ describe('guildHandover', () => {
                 return 1
             })
 
-            await handOverGuild(queue as never, true)
+            await handOverGuild(partial<GuildQueue>(queue), true)
 
             expect(inFlightAtPublish).toBe(true)
             expect(isGuildHandoverInFlight('g1')).toBe(false)
@@ -378,7 +380,7 @@ describe('guildHandover', () => {
             const queue = fakeQueue('g1')
             queue.guild.members.me.voice.channelId = 'vc-1'
 
-            const done = handOverGuild(queue as never, true)
+            const done = handOverGuild(partial<GuildQueue>(queue), true)
             await jest.advanceTimersByTimeAsync(VOICE_LEAVE_WAIT_MS + 500)
             await expect(done).resolves.toBe(false)
 
@@ -392,9 +394,9 @@ describe('guildHandover', () => {
             // The restore starts its track here: that start is not moved,
             // the one after it is.
             const restored = fakeQueue('g1')
-            expect(handOverAtTrackStart(restored as never)).toBe(false)
+            expect(handOverAtTrackStart(partial(restored))).toBe(false)
             expect(restored.node.pause).not.toHaveBeenCalled()
-            expect(handOverAtTrackStart(restored as never)).toBe(true)
+            expect(handOverAtTrackStart(partial(restored))).toBe(true)
         })
 
         it('drops the snapshot it saved when the queue was stopped meanwhile', async () => {
@@ -404,9 +406,9 @@ describe('guildHandover', () => {
                 queue.deleted = true
                 return { sessionSnapshotId: 's' }
             })
-            await expect(handOverGuild(queue as never, true)).resolves.toBe(
-                false,
-            )
+            await expect(
+                handOverGuild(partial<GuildQueue>(queue), true),
+            ).resolves.toBe(false)
             expect(deleteSnapshotMock).toHaveBeenCalledWith('g1')
             expect(publishMock).not.toHaveBeenCalled()
             expect(isGuildHandedOut('g1')).toBe(false)

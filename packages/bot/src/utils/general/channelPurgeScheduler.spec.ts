@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { Collection } from 'discord.js'
 
 const channelCleanupServiceMock = {
@@ -41,7 +42,7 @@ describe('ChannelPurgeScheduler — lifecycle & config', () => {
 
     // Ticks seen after `ms` of fake time: one at start(), one per interval.
     async function ticksAfter(scheduler: ChannelPurgeScheduler, ms: number) {
-        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        scheduler.start(partial({ channels: { fetch: jest.fn() } }))
         await jest.advanceTimersByTimeAsync(ms)
         scheduler.stop()
         return channelCleanupServiceMock.getPurgeConfigsDue.mock.calls.length
@@ -71,7 +72,7 @@ describe('ChannelPurgeScheduler — lifecycle & config', () => {
         const scheduler = new ChannelPurgeScheduler()
 
         expect(errorLog).not.toHaveBeenCalled()
-        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        scheduler.start(partial({ channels: { fetch: jest.fn() } }))
         await jest.advanceTimersByTimeAsync(300000)
         scheduler.stop()
         expect(
@@ -93,7 +94,7 @@ describe('ChannelPurgeScheduler — lifecycle & config', () => {
 
     it('start() schedules a timer and stop() clears it (idempotent)', () => {
         const scheduler = new ChannelPurgeScheduler({ tickIntervalMs: 60000 })
-        const client = { channels: { fetch: jest.fn() } } as never
+        const client = partial({ channels: { fetch: jest.fn() } })
         scheduler.start(client)
         // Second start is a no-op (timer already set).
         scheduler.start(client)
@@ -126,9 +127,9 @@ function makeChannel(
 }
 
 function makeClient(channel: unknown) {
-    return {
+    return partial({
         channels: { fetch: jest.fn().mockResolvedValue(channel) },
-    } as never
+    })
 }
 
 /** Invoke one full tick deterministically (await to completion). */
@@ -642,7 +643,7 @@ describe('ChannelPurgeScheduler — tick scheduling', () => {
         channelCleanupServiceMock.getPurgeConfigsDue.mockResolvedValue([])
         const scheduler = new ChannelPurgeScheduler({ tickIntervalMs: 60000 })
 
-        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        scheduler.start(partial({ channels: { fetch: jest.fn() } }))
         await jest.advanceTimersByTimeAsync(0)
         scheduler.stop()
 
@@ -658,7 +659,7 @@ describe('ChannelPurgeScheduler — tick scheduling', () => {
         )
         const scheduler = new ChannelPurgeScheduler({ tickIntervalMs: 1000 })
 
-        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        scheduler.start(partial({ channels: { fetch: jest.fn() } }))
         await jest.advanceTimersByTimeAsync(3000)
         expect(
             channelCleanupServiceMock.getPurgeConfigsDue,
@@ -678,7 +679,7 @@ describe('ChannelPurgeScheduler — tick scheduling', () => {
             .mockResolvedValue([])
         const scheduler = new ChannelPurgeScheduler({ tickIntervalMs: 1000 })
 
-        scheduler.start({ channels: { fetch: jest.fn() } } as never)
+        scheduler.start(partial({ channels: { fetch: jest.fn() } }))
         await jest.advanceTimersByTimeAsync(1000)
         scheduler.stop()
 

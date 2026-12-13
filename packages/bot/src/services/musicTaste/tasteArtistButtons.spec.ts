@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { ChatInputCommandInteraction } from 'discord.js'
 const setArtistFeedbackMock = jest.fn()
 const invalidateMock = jest.fn()
 
@@ -40,7 +42,7 @@ function click(customId: string, guildId: string | null = 'g1') {
     }
     return {
         interaction,
-        done: handleTasteArtistButton(interaction as never),
+        done: handleTasteArtistButton(partial(interaction)),
     }
 }
 

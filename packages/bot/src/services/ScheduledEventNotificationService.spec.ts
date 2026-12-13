@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 import type { Client, GuildScheduledEvent, TextChannel } from 'discord.js'
 import { scheduledEventNotificationService } from './ScheduledEventNotificationService'
 
@@ -23,15 +24,15 @@ describe('ScheduledEventNotificationService', () => {
     beforeEach(() => {
         jest.clearAllMocks()
 
-        mockChannel = {
+        mockChannel = partial({
             isTextBased: jest.fn().mockReturnValue(true) as never,
             send: jest.fn().mockResolvedValue({}),
-        } as never
+        })
 
         mockClient = {
-            channels: {
+            channels: partial({
                 fetch: jest.fn().mockResolvedValue(mockChannel),
-            } as never,
+            }),
         }
 
         mockDb = {
@@ -42,13 +43,13 @@ describe('ScheduledEventNotificationService', () => {
 
         getPrismaClientMock.mockReturnValue(mockDb)
 
-        mockEvent = {
+        mockEvent = partial({
             id: 'event1',
             guildId: 'guild1',
             name: 'Test Event',
             description: 'This is a test event',
             scheduledStartAt: new Date('2026-07-10T15:00:00Z'),
-        } as never
+        })
     })
 
     afterEach(() => {

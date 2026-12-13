@@ -1,3 +1,5 @@
+import { partial } from '../../../../tests/utils/partial.js'
+import type { Track } from 'discord-player'
 import {
     buildTrackEmbed,
     buildCommandTrackEmbed,
@@ -67,13 +69,13 @@ describe('buildTrackEmbed', () => {
             source: 'spotify',
         }
         const skipped = buildCommandTrackEmbed(
-            track as never,
+            partial<Track>(track),
             '⏭️ Song skipped - Now playing',
             fakeUser,
             'skipped',
         )
         const paused = buildCommandTrackEmbed(
-            track as never,
+            partial<Track>(track),
             '⏸️ Paused',
             fakeUser,
             'paused',

@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { EventEmitter } from 'events'
 
 // --- mocks (declared before imports) ---
@@ -729,10 +730,12 @@ describe('fallback stage stamping', () => {
             .mockRejectedValueOnce(reuploadMiss)
             .mockRejectedValueOnce(reuploadMiss)
             .mockResolvedValueOnce(fakeStream)
-        mockSoundCloudMatch.mockReturnValueOnce({
-            id: 'https://soundcloud.com/fan/bohemian',
-            reupload: true,
-        } as never)
+        mockSoundCloudMatch.mockReturnValueOnce(
+            partial({
+                id: 'https://soundcloud.com/fan/bohemian',
+                reupload: true,
+            }),
+        )
         mockCleanTitle.mockReturnValue('Bohemian Rhapsody')
         mockCleanAuthor.mockReturnValue('Queen')
         mockCleanSearchQuery.mockReturnValue('Bohemian Rhapsody Queen')
@@ -1980,10 +1983,12 @@ describe('streamSpotifyTrackViaBridge', () => {
         'leaves %s tracks to the normal extractor chain',
         async (source) => {
             await expect(
-                streamSpotifyTrackViaBridge({
-                    ...makeTrack(),
-                    source,
-                } as never),
+                streamSpotifyTrackViaBridge(
+                    partial({
+                        ...makeTrack(),
+                        source,
+                    }),
+                ),
             ).resolves.toBeNull()
 
             expect(mockStreamViaYtDlp).not.toHaveBeenCalled()

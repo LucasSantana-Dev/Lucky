@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { MessageFlags } from 'discord.js'
 
 const telemetryLogMock = jest.fn()
@@ -60,7 +61,7 @@ function interaction(sendable = true, overrides: Record<string, unknown> = {}) {
         ...overrides,
     }
     return {
-        interaction: value as never,
+        interaction: partial(value),
         send,
         followUp,
         editReply,

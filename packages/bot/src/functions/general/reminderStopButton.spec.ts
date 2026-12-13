@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 const errorLogMock = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: (...args: unknown[]) => errorLogMock(...args),
@@ -52,7 +53,7 @@ describe('handleReminderStopButton', () => {
         i.deferUpdate.mockImplementation(async () => {
             order.push('defer')
         })
-        await handleReminderStopButton(i as never)
+        await handleReminderStopButton(partial(i))
 
         expect(order).toEqual(['defer', 'delete'])
         expect(reminderServiceMock.deleteOwned).toHaveBeenCalledWith(
@@ -70,7 +71,7 @@ describe('handleReminderStopButton', () => {
     test('non-owner or gone: one generic followUp, components untouched', async () => {
         reminderServiceMock.deleteOwned.mockResolvedValue(false)
         const i = makeInteraction('remind_stop:r1')
-        await handleReminderStopButton(i as never)
+        await handleReminderStopButton(partial(i))
 
         expect(i.editReply).not.toHaveBeenCalled()
         expect(i.followUp).toHaveBeenCalledTimes(1)
@@ -82,7 +83,7 @@ describe('handleReminderStopButton', () => {
 
     test('malformed id: ephemeral reply, no ack, no service calls', async () => {
         const i = makeInteraction('remind_stop:')
-        await handleReminderStopButton(i as never)
+        await handleReminderStopButton(partial(i))
 
         expect(i.deferUpdate).not.toHaveBeenCalled()
         expect(reminderServiceMock.deleteOwned).not.toHaveBeenCalled()
@@ -94,7 +95,7 @@ describe('handleReminderStopButton', () => {
     test('error before delete: logs and sends an error followUp', async () => {
         reminderServiceMock.deleteOwned.mockRejectedValue(new Error('db down'))
         const i = makeInteraction('remind_stop:r1')
-        await handleReminderStopButton(i as never)
+        await handleReminderStopButton(partial(i))
 
         expect(errorLogMock).toHaveBeenCalled()
         expect(i.editReply).not.toHaveBeenCalled()
@@ -106,7 +107,7 @@ describe('handleReminderStopButton', () => {
     test('defer itself failed: error goes out via reply', async () => {
         const i = makeInteraction('remind_stop:r1')
         i.deferUpdate.mockRejectedValue(new Error('expired'))
-        await handleReminderStopButton(i as never)
+        await handleReminderStopButton(partial(i))
 
         expect(i.reply).toHaveBeenCalledWith(
             expect.objectContaining({ ephemeral: true }),
@@ -118,7 +119,7 @@ describe('handleReminderStopButton', () => {
         reminderServiceMock.deleteOwned.mockResolvedValue(true)
         const i = makeInteraction('remind_stop:r1')
         i.editReply.mockRejectedValue(new Error('discord blip'))
-        await handleReminderStopButton(i as never)
+        await handleReminderStopButton(partial(i))
 
         expect(errorLogMock).toHaveBeenCalledTimes(1)
         expect(i.followUp).not.toHaveBeenCalled()
@@ -130,7 +131,7 @@ describe('handleReminderStopButton', () => {
         const i = makeInteraction('remind_stop:r1')
         i.followUp.mockRejectedValue(new Error('expired'))
         await expect(
-            handleReminderStopButton(i as never),
+            handleReminderStopButton(partial(i)),
         ).resolves.toBeUndefined()
         expect(errorLogMock).toHaveBeenCalledTimes(2)
     })
