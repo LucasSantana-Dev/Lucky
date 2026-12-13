@@ -145,6 +145,7 @@ async function collectRelatedArtistCandidatesUnsafe(
 
     // A few searches at a time (see AUTOPLAY_SEARCH_CONCURRENCY); hits are
     // still added in pick order below.
+    let failedSearches = 0
     const searched = await mapWithConcurrency(
         picks,
         AUTOPLAY_SEARCH_CONCURRENCY,
@@ -154,8 +155,24 @@ async function collectRelatedArtistCandidatesUnsafe(
                 cleanSearchQuery(pick.title, pick.artist),
                 requestedBy,
                 spotifySearchBudgetFor(ctx),
-            ).catch(() => []),
+            ).catch((error: unknown) => {
+                failedSearches++
+                debugLog({
+                    message: 'Autoplay: related-artist search failed',
+                    data: { artist: pick.artist, title: pick.title },
+                    error,
+                })
+                return []
+            }),
     )
+    // One failure only drops its pick; all of them failing is a provider
+    // outage, which must stay visible.
+    if (failedSearches === picks.length) {
+        warnLog({
+            message: 'Autoplay: every related-artist search failed',
+            data: { seedArtist, searches: picks.length },
+        })
+    }
     for (const [index, pick] of picks.entries()) {
         const tracks = searched[index] ?? []
         // One track per pick, by the pick's artist: a cover or a title-only

@@ -248,6 +248,11 @@ describe('collectRelatedArtistCandidates (#2961)', () => {
 
         await expect(run()).resolves.toBeUndefined()
         expect(upsertScoredCandidateMock).not.toHaveBeenCalled()
+        expect(warnLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Autoplay: every related-artist search failed',
+            }),
+        )
     })
 
     it('a failed search only skips its own pick', async () => {
@@ -263,6 +268,7 @@ describe('collectRelatedArtistCandidates (#2961)', () => {
 
         expect(upserts().map((u) => u.title)).not.toContain('Hit A')
         expect(upserts().map((u) => u.title)).toContain('Hit B')
+        expect(warnLogMock).not.toHaveBeenCalled()
     })
 
     it('reuses the Last.fm lookups for the same seed artist', async () => {

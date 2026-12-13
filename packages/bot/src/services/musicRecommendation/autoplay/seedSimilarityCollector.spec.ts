@@ -13,8 +13,11 @@ const upsertScoredCandidateMock = jest.fn()
 const searchLastFmQueryMock = jest.fn()
 const getDeezerArtistRadioMock = jest.fn()
 
+const warnLogMock = jest.fn()
+
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
+    warnLog: (...args: unknown[]) => warnLogMock(...args),
 }))
 
 jest.mock('../../../lastfm', () => ({
@@ -242,6 +245,29 @@ describe('collectSeedSimilarCandidates', () => {
         expect(
             (upsertScoredCandidateMock.mock.calls[0][1] as Track).title,
         ).toBe('Good')
+    })
+
+    it('warns once when every search fails', async () => {
+        getSimilarTracksMock.mockResolvedValue([
+            { title: 'One', artist: 'OneA', match: 1 },
+            { title: 'Two', artist: 'TwoA', match: 1 },
+        ])
+        searchLastFmQueryMock.mockRejectedValue(new Error('deezer down'))
+
+        await collectSeedSimilarCandidates(
+            createAutoplayContext({
+                currentTrack: createTrack('Outage Seed', 'Outage Artist'),
+            }),
+            createUser(),
+            new Map(),
+        )
+
+        expect(warnLogMock).toHaveBeenCalledTimes(1)
+        expect(warnLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Autoplay: every seed-similar search failed',
+            }),
+        )
     })
 
     it('grounds on the anchor track when the current pick is unvetted (#2934)', async () => {

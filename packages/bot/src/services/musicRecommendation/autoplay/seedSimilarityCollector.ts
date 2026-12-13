@@ -1,5 +1,5 @@
 import type { User } from 'discord.js'
-import { debugLog } from '@lucky/shared/utils'
+import { debugLog, warnLog } from '@lucky/shared/utils'
 import { getSimilarTracks } from '../../../lastfm'
 import { createArtistTagFetcher } from './artistTagCache'
 import {
@@ -248,6 +248,7 @@ export async function collectSeedSimilarCandidates(
     // pool only widens the diverse-selection choice downstream.
     // The searches run a few at a time (see AUTOPLAY_SEARCH_CONCURRENCY);
     // the hits are still added in Last.fm's order below.
+    let failedSearches = 0
     const searched = await mapWithConcurrency(
         similar,
         AUTOPLAY_SEARCH_CONCURRENCY,
@@ -259,8 +260,24 @@ export async function collectSeedSimilarCandidates(
                 s.fromDeezer
                     ? NO_SPOTIFY_SEARCHES
                     : spotifySearchBudgetFor(ctx),
-            ).catch(() => []),
+            ).catch((error: unknown) => {
+                failedSearches++
+                debugLog({
+                    message: 'Autoplay: seed-similar search failed',
+                    data: { artist: s.artist, title: s.title },
+                    error,
+                })
+                return []
+            }),
     )
+    // One failure only drops its pick; all of them failing is a provider
+    // outage, which must stay visible.
+    if (failedSearches === similar.length) {
+        warnLog({
+            message: 'Autoplay: every seed-similar search failed',
+            data: { seedArtist, seedTitle, searches: similar.length },
+        })
+    }
     for (const [index, s] of similar.entries()) {
         const tracks = searched[index] ?? []
         // Last.fm returns `match` on a 0..1 scale. Weight by it but keep
