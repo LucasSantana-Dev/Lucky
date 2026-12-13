@@ -164,8 +164,8 @@ export function setupModerationRoutes(app: Express): void {
     app.patch(
         '/api/guilds/:guildId/moderation/cases/:caseNumber/reason',
         requireAuth,
-        requireGuildModuleAccess('moderation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('moderation', 'manage'),
         validateParams(s.caseNumberParam),
         validateBody(s.updateReasonBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -196,8 +196,8 @@ export function setupModerationRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/moderation/cases/:caseId/deactivate',
         requireAuth,
-        requireGuildModuleAccess('moderation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('moderation', 'manage'),
         validateParams(s.caseIdParam),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)
@@ -238,8 +238,8 @@ export function setupModerationRoutes(app: Express): void {
     app.patch(
         '/api/guilds/:guildId/moderation/settings',
         requireAuth,
-        requireGuildModuleAccess('moderation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('moderation', 'manage'),
         validateParams(s.guildIdParam),
         validateBody(s.updateSettingsBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

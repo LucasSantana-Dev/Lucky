@@ -86,8 +86,8 @@ export function setupGuildSettingsRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/settings',
         requireAuth,
-        requireGuildModuleAccess('settings', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('settings', 'manage'),
         validateParams(s.guildIdParam),
         validateBody(settingsBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -119,8 +119,8 @@ export function setupGuildSettingsRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/modules/:slug/settings',
         requireAuth,
-        requireGuildModuleAccess('settings', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('settings', 'manage'),
         validateParams(moduleSlugParam),
         validateModuleSettingsBody,
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

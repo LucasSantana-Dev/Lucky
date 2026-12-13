@@ -39,8 +39,8 @@ export function setupEmbedRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/embeds',
         requireAuth,
-        requireGuildModuleAccess('automation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('automation', 'manage'),
         validateParams(s.guildIdParam),
         validateBody(s.createEmbedBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -97,8 +97,8 @@ export function setupEmbedRoutes(app: Express): void {
     app.patch(
         '/api/guilds/:guildId/embeds/:name',
         requireAuth,
-        requireGuildModuleAccess('automation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('automation', 'manage'),
         validateParams(s.embedNameParam),
         validateBody(s.updateEmbedBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -127,8 +127,8 @@ export function setupEmbedRoutes(app: Express): void {
     app.delete(
         '/api/guilds/:guildId/embeds/:name',
         requireAuth,
-        requireGuildModuleAccess('automation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('automation', 'manage'),
         validateParams(s.embedNameParam),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)

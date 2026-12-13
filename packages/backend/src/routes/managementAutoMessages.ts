@@ -63,8 +63,8 @@ export function setupAutoMessageRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/automessages',
         requireAuth,
-        requireGuildModuleAccess('automation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('automation', 'manage'),
         validateParams(s.guildIdParam),
         validateBody(s.createMessageBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -101,8 +101,8 @@ export function setupAutoMessageRoutes(app: Express): void {
     app.patch(
         '/api/guilds/:guildId/automessages/:id',
         requireAuth,
-        requireGuildModuleAccess('automation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('automation', 'manage'),
         validateParams(s.messageIdParam),
         validateBody(s.updateMessageBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -134,8 +134,8 @@ export function setupAutoMessageRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/automessages/:id/toggle',
         requireAuth,
-        requireGuildModuleAccess('automation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('automation', 'manage'),
         validateParams(s.messageIdParam),
         validateBody(s.toggleBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -164,8 +164,8 @@ export function setupAutoMessageRoutes(app: Express): void {
     app.delete(
         '/api/guilds/:guildId/automessages/:id',
         requireAuth,
-        requireGuildModuleAccess('automation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('automation', 'manage'),
         validateParams(s.messageIdParam),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)

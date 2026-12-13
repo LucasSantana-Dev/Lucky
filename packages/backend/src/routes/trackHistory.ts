@@ -123,8 +123,8 @@ export function setupTrackHistoryRoutes(app: Express): void {
     app.delete(
         '/api/guilds/:guildId/music/history',
         requireAuth,
-        requireGuildModuleAccess('music', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('music', 'manage'),
         validateParams(s.guildIdParam),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)

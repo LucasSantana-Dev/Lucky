@@ -174,8 +174,8 @@ export function setupManagementRoutes(app: Express): void {
     app.put(
         '/api/guilds/:guildId/logs/settings',
         requireAuth,
-        requireGuildModuleAccess('moderation', 'manage'),
         writeLimiter,
+        requireGuildModuleAccess('moderation', 'manage'),
         validateParams(s.guildIdParam),
         validateBody(s.logsSettingsBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
