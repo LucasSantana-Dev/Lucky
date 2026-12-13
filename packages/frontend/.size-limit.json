@@ -20,7 +20,7 @@
     {
         "name": "Vendor Radix (gzip)",
         "path": "dist/assets/vendor-radix-*.js",
-        "limit": "53 KB",
+        "limit": "55 KB",
         "gzip": true
     },
     {

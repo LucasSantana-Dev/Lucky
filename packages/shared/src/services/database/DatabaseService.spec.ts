@@ -13,7 +13,7 @@ const mockActivationEventDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockInviteClickDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockTopggVoteEventDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockRecommendationDeleteMany = jest.fn<(args?: any) => Promise<any>>()
-const mockSupportReportUpdateMany = jest.fn<(args?: any) => Promise<any>>()
+const mockSupportReportDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockGetPrismaClient = jest.fn<() => any>()
 
 jest.mock('../../utils/database/prismaClient', () => ({
@@ -65,11 +65,11 @@ describe('DatabaseService', () => {
                 deleteMany: mockRecommendationDeleteMany,
             },
             supportReport: {
-                updateMany: mockSupportReportUpdateMany,
+                deleteMany: mockSupportReportDeleteMany,
             },
         })
         mockRecommendationDeleteMany.mockResolvedValue({ count: 0 })
-        mockSupportReportUpdateMany.mockResolvedValue({ count: 0 })
+        mockSupportReportDeleteMany.mockResolvedValue({ count: 0 })
         mockServerLogDeleteMany.mockResolvedValue({ count: 0 })
         mockUserFeedbackDeleteMany.mockResolvedValue({ count: 0 })
         mockCommandEventDeleteMany.mockResolvedValue({ count: 0 })
@@ -180,11 +180,11 @@ describe('DatabaseService', () => {
             expect(mockUserFeedbackDeleteMany).toHaveBeenCalled()
         })
 
-        it('deletes autoplay picks and clears report screenshots after 180 days', async () => {
+        it('deletes autoplay picks and support reports after 180 days', async () => {
             mockTrackHistoryDeleteMany.mockResolvedValue({ count: 0 })
             mockRateLimitDeleteMany.mockResolvedValue({ count: 0 })
             mockRecommendationDeleteMany.mockResolvedValue({ count: 40 })
-            mockSupportReportUpdateMany.mockResolvedValue({ count: 2 })
+            mockSupportReportDeleteMany.mockResolvedValue({ count: 2 })
 
             const before = Date.now()
             const result = await service.cleanupOldData()
@@ -199,9 +199,8 @@ describe('DatabaseService', () => {
             expect(cutoff.getTime()).toBeLessThanOrEqual(
                 before - oneHundredEightyDaysMs + 1000,
             )
-            expect(mockSupportReportUpdateMany).toHaveBeenCalledWith({
-                where: { createdAt: { lt: cutoff }, image: { not: null } },
-                data: { image: null, imageMimeType: null },
+            expect(mockSupportReportDeleteMany).toHaveBeenCalledWith({
+                where: { createdAt: { lt: cutoff } },
             })
         })
 

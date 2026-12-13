@@ -97,7 +97,7 @@ describe('PrivacyPolicy', () => {
         ).toBeInTheDocument()
         expect(
             screen.getByText(
-                /Feedback, command usage and activation events: 180 days/i,
+                /Feedback, support reports, command usage and activation\s+events: 180 days/i,
             ),
         ).toBeInTheDocument()
     })
