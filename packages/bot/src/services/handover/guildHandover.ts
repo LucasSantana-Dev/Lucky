@@ -12,6 +12,7 @@ import {
     refreshOwnerAdminGuilds,
 } from '../musicManagement/ownerAdminGuilds'
 import { restoreGuildSession } from '../musicManagement/sessionStartupRestore'
+import { isRefillPending } from '../musicRecommendation/autoplay/refillInFlight'
 import { isStandby } from './handoverState'
 import { isStandbyPresent } from './standbyPresence'
 import {
@@ -141,6 +142,14 @@ export function sweepIdleQueues(): void {
         if (busy(guildId)) continue
         const empty = !queue.currentTrack && queue.tracks.size === 0
         if (empty) {
+            // Between autoplay tracks: the refill is still searching. Moving
+            // it now saves an empty snapshot and the standby restores
+            // nothing, ending the session (NININI, 8/12). Its next track
+            // start hands it over with something to play.
+            if (isRefillPending(guildId)) {
+                seenEmpty.delete(guildId)
+                continue
+            }
             if (!seenEmpty.has(guildId)) {
                 seenEmpty.add(guildId)
                 continue

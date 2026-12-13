@@ -9,6 +9,10 @@ import {
     resetGuildHandoverStateForTests,
 } from '../handover/guildHandoverState'
 import { setStandby } from '../handover/handoverState'
+import {
+    markRefillStarted,
+    resetRefillInFlight,
+} from '../musicRecommendation/autoplay/refillInFlight'
 
 // The real module reads guild settings from Postgres.
 jest.mock('./queueLeaveOptions', () => {
@@ -294,6 +298,40 @@ describe('MusicWatchdogService — orphan session monitor', () => {
             expect(deleteSnapshotMock).not.toHaveBeenCalled()
         },
     )
+
+    // NININI, 8/12: between autoplay tracks the queue is empty while the
+    // refill searches. Restoring into it found nothing and cleared the
+    // snapshot, and the session ended.
+    it('scanOrphanSessions leaves an empty queue alone while its autoplay refill runs', async () => {
+        listGuildIdsMock.mockResolvedValue(['guild-refill'])
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now() - 4_000,
+            voiceChannelId: 'vc-1',
+            tracks: [{ title: 'Song', url: 'https://example.com/song' }],
+        })
+        const existingQueue = {
+            node: { isPlaying: () => false },
+            connection: {},
+            currentTrack: null,
+            tracks: { size: 0 },
+        }
+        const nodes = {
+            get: jest.fn().mockReturnValue(existingQueue),
+            create: jest.fn(),
+        }
+        const player = { nodes, client: {} } as unknown as Player
+        markRefillStarted('guild-refill')
+        try {
+            const service = new MusicWatchdogService()
+            await service.scanOrphanSessions(player)
+        } finally {
+            resetRefillInFlight()
+        }
+
+        expect(getSnapshotMock).not.toHaveBeenCalled()
+        expect(restoreSnapshotMock).not.toHaveBeenCalled()
+        expect(deleteSnapshotMock).not.toHaveBeenCalled()
+    })
 
     it('scanOrphanSessions skips guild when voice channel has no non-bot members', async () => {
         listGuildIdsMock.mockResolvedValue(['guild-empty'])
