@@ -25,7 +25,7 @@ export function VoteBadge() {
                 href={status.voteUrl}
                 target='_blank'
                 rel='noreferrer'
-                className='lucky-focus-visible hidden sm:inline-flex items-center gap-1.5 rounded-md border border-lucky-border bg-lucky-bg-secondary px-2.5 py-1.5 type-body-sm text-lucky-text-secondary hover:border-lucky-border-strong hover:bg-lucky-bg-tertiary hover:text-lucky-text-primary transition-colors'
+                className='lucky-focus-visible hidden sm:inline-flex items-center gap-1.5 rounded-full bg-lucky-bg-active px-2.5 py-1.5 type-body-sm text-lucky-text-secondary hover:bg-lucky-surface-highlight hover:text-lucky-text-primary transition-colors'
                 title={t('ui.vote.title')}
             >
                 <ThumbsUp aria-hidden='true' className='h-3.5 w-3.5' />
@@ -42,7 +42,7 @@ export function VoteBadge() {
             href={status.voteUrl}
             target='_blank'
             rel='noreferrer'
-            className={`lucky-focus-visible hidden sm:inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 type-body-sm transition-colors hover:brightness-110 ${style}`}
+            className={`lucky-focus-visible hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 type-body-sm transition-colors hover:brightness-110 ${style}`}
             title={`${status.tier.label} — ${status.streak}-vote streak. Click to vote again.`}
         >
             <Heart aria-hidden='true' className='h-3.5 w-3.5 shrink-0' />

@@ -937,9 +937,9 @@ export default function PreferredArtistsPage() {
     const likedArtists = liked.map(prefToArtist)
 
     return (
-        <div className='space-y-10 pb-6'>
-            <header className='space-y-5'>
-                <div className='space-y-2'>
+        <div className='space-y-12 pb-6'>
+            <header className='space-y-6'>
+                <div className='space-y-3'>
                     <h1 className='type-h1 text-lucky-text-primary'>
                         {t('musicalTaste')}
                     </h1>
@@ -1003,7 +1003,7 @@ export default function PreferredArtistsPage() {
                 <section className='space-y-5' aria-labelledby='liked-all'>
                     <div className='flex items-end justify-between gap-4'>
                         <div>
-                            <p className='type-meta uppercase tracking-[0.14em] text-lucky-text-tertiary'>
+                            <p className='mb-1 type-meta uppercase tracking-[0.14em] text-lucky-text-tertiary'>
                                 {t('yourTasteStrapline')}
                             </p>
                             <h2
@@ -1234,7 +1234,7 @@ export default function PreferredArtistsPage() {
                         className='scroll-mt-24 space-y-4'
                     >
                         <div>
-                            <p className='type-meta uppercase tracking-[0.14em] text-lucky-text-tertiary'>
+                            <p className='mb-1 type-meta uppercase tracking-[0.14em] text-lucky-text-tertiary'>
                                 {t('forYouStrapline')}
                             </p>
                             <h2
