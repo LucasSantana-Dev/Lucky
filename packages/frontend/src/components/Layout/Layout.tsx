@@ -204,7 +204,9 @@ function Layout({ children }: LayoutProps) {
                 <div className='flex min-w-0 flex-1 flex-col bg-lucky-bg-secondary lg:overflow-hidden lg:rounded-xl'>
                     <header className='lucky-shell-header sticky top-0 z-30 relative'>
                         {/* Compact context bar, not a page heading: it is a <p>,
-                            and every routed page owns its own single H1. */}
+                            and every routed page owns its own single H1. From
+                            lg up the sidebar marks the page and the H1 sits
+                            right below, so the bar does not restate it. */}
                         {/* pl-16 (64px) clears the fixed mobile menu button in
                             Sidebar.tsx (left-3 + 44px = 56px right edge) below lg. */}
                         <div
@@ -215,7 +217,7 @@ function Layout({ children }: LayoutProps) {
                                     : 'max-w-[1400px] py-3 md:py-3.5',
                             )}
                         >
-                            <div className='min-w-0 md:w-56 md:shrink-0'>
+                            <div className='min-w-0 md:w-56 md:shrink-0 lg:hidden'>
                                 <p className='type-body font-bold text-lucky-text-primary leading-tight truncate'>
                                     {routeCopy.title}
                                 </p>

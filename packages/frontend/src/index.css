@@ -315,31 +315,36 @@
   font-family: var(--font-lucky-display);
   font-size: clamp(2rem, 3.5vw, 3rem);
   line-height: 1.1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
+  word-spacing: 0.05em;
   font-weight: 800;
+  text-wrap: balance;
 }
 
 @utility type-h1 {
   font-family: var(--font-lucky-display);
   font-size: clamp(1.6rem, 2.5vw, 2.25rem);
   line-height: 1.15;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
+  word-spacing: 0.05em;
   font-weight: 800;
+  text-wrap: balance;
 }
 
 @utility type-h2 {
   font-family: var(--font-lucky-display);
   font-size: clamp(1.25rem, 2vw, 1.75rem);
   line-height: 1.25;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
+  word-spacing: 0.04em;
   font-weight: 700;
+  text-wrap: balance;
 }
 
 @utility type-title {
   font-family: var(--font-lucky-display);
   font-size: 1rem;
   line-height: 1.4;
-  letter-spacing: -0.005em;
   font-weight: 600;
 }
 

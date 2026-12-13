@@ -33,6 +33,10 @@ Type: the LUCKY wordmark is `packages/frontend/branding/source/wordmark.svg` (ne
 In images (banners, social preview, recap card, year recap): Dela Gothic One for eyebrows, numbers,
 URLs and ラッキー; Manrope 600 for body. On the site and dashboard: Manrope only (400 to 800, titles
 at 800); no second display face (owner decision, 2026-12-13).
+Heading rhythm: Manrope's space is narrow (0.20em), so titles keep tracking light (display -0.02em,
+h1 -0.015em, h2 -0.01em, 0 below 20px) and add word-spacing (0.04 to 0.05em) to keep words apart.
+Gaps: eyebrow to title 6px, title to subtitle 8px, heading to content 16 to 24px, sections 48px.
+The top bar does not repeat the page title from lg up (the H1 is right below it).
 
 Shapes: square ink frames and full circles (the sun disc); flat fills; one ink stroke weight per
 piece. No rounded-rectangle cards with soft shadows.

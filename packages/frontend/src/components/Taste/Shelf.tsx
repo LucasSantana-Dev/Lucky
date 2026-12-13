@@ -36,7 +36,7 @@ export default function Shelf({
                     {anchor}
                     <div className='min-w-0'>
                         {strapline && (
-                            <p className='type-meta uppercase tracking-[0.14em] text-lucky-text-tertiary'>
+                            <p className='mb-1 type-meta uppercase tracking-[0.14em] text-lucky-text-tertiary'>
                                 {strapline}
                             </p>
                         )}
