@@ -6,6 +6,7 @@ import {
     type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cn } from '@/lib/utils'
 import {
     CalendarDays,
     Clock,
@@ -69,16 +70,27 @@ function Panel({
     title,
     aside,
     children,
+    band = false,
 }: {
     icon: React.ReactNode
     title: string
     aside?: React.ReactNode
     children: React.ReactNode
+    /** The week summary sits on a purple band, like a playlist header. */
+    band?: boolean
 }) {
     return (
-        <section className='surface-panel space-y-3 p-5'>
+        <section
+            className={cn(
+                'space-y-4 rounded-xl p-5 sm:p-6',
+                band
+                    ? // Tertiary grey is 3.9:1 on the purple band; lift it.
+                      'bg-lucky-brand-deep [&_.text-lucky-text-subtle]:text-lucky-text-secondary [&_.text-lucky-text-tertiary]:text-lucky-text-secondary'
+                    : 'bg-lucky-bg-tertiary',
+            )}
+        >
             <div className='flex items-center justify-between gap-3'>
-                <h2 className='type-title flex items-center gap-2 text-lucky-text-primary'>
+                <h2 className='flex items-center gap-2.5 text-lg font-bold leading-snug text-lucky-text-primary'>
                     <span className='text-lucky-brand-text' aria-hidden='true'>
                         {icon}
                     </span>
@@ -111,18 +123,22 @@ function TopList({
     return (
         <div className='space-y-2'>
             {!hideTitle && (
-                <h3 className='type-body-sm font-semibold uppercase text-lucky-text-tertiary'>
+                <h3 className='text-lg font-bold text-lucky-text-primary'>
                     {title}
                 </h3>
             )}
             <ol
-                className='space-y-1'
+                className={
+                    hideTitle
+                        ? 'space-y-1'
+                        : 'grid gap-x-6 gap-y-1 md:grid-cols-2'
+                }
                 aria-label={hideTitle ? title : undefined}
             >
                 {rows.map((row, i) => (
                     <li
                         key={row.key}
-                        className='flex items-center gap-3 rounded-md px-2 py-1.5'
+                        className='flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-lucky-bg-active'
                     >
                         <span className='type-body-sm w-5 shrink-0 text-right tabular-nums text-lucky-text-subtle'>
                             {i + 1}
@@ -141,6 +157,52 @@ function TopList({
                         <span className='type-body-sm shrink-0 tabular-nums text-lucky-text-tertiary'>
                             {t('serverWeek.playsCount', { count: row.plays })}
                         </span>
+                    </li>
+                ))}
+            </ol>
+        </div>
+    )
+}
+
+/** Top artists as round photos with their rank, like a streaming shelf. */
+function ArtistCircles({
+    title,
+    artists,
+    photos,
+}: {
+    title: string
+    artists: Array<{ name: string; plays: number }>
+    photos: Record<string, string | null | undefined>
+}) {
+    const { t } = useTranslation()
+    return (
+        <div className='space-y-3'>
+            <h3 className='text-lg font-bold text-lucky-text-primary'>
+                {title}
+            </h3>
+            <ol className='grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-4 gap-y-5'>
+                {artists.map((a, i) => (
+                    <li key={a.name} className='min-w-0 text-center'>
+                        <div className='relative'>
+                            <ArtistAvatar
+                                name={a.name}
+                                imageUrl={photos[a.name]}
+                                size='fill'
+                            />
+                            <span
+                                aria-hidden='true'
+                                className='absolute bottom-0 left-0 flex h-8 w-8 items-center justify-center rounded-full bg-lucky-bg-primary type-body-sm font-extrabold tabular-nums text-lucky-text-primary ring-2 ring-lucky-bg-tertiary'
+                            >
+                                {i + 1}
+                            </span>
+                        </div>
+                        <p className='mt-2.5 truncate type-body-sm font-bold text-lucky-text-primary'>
+                            <span className='sr-only'>{i + 1}. </span>
+                            {a.name}
+                        </p>
+                        <p className='type-body-sm tabular-nums text-lucky-text-tertiary'>
+                            {t('serverWeek.playsCount', { count: a.plays })}
+                        </p>
                     </li>
                 ))}
             </ol>
@@ -520,6 +582,7 @@ export default function ServerWeekPage() {
                     <Panel
                         icon={<Music2 className='h-4 w-4' />}
                         title={t('serverWeek.weekTitle')}
+                        band
                     >
                         <p className='type-body-sm text-lucky-text-tertiary'>
                             {t('serverWeek.weekRange', {
@@ -576,25 +639,19 @@ export default function ServerWeekPage() {
                                 />
                             </div>
                         </div>
+                    </Panel>
+
+                    <section className='space-y-8 rounded-xl bg-lucky-bg-tertiary p-5 sm:p-6'>
                         {week.plays === 0 ? (
                             <p className='type-body-sm text-lucky-text-secondary'>
                                 {t('serverWeek.emptyWeek')}
                             </p>
                         ) : (
-                            <div className='grid gap-5 md:grid-cols-2'>
-                                <TopList
+                            <div className='space-y-6'>
+                                <ArtistCircles
                                     title={t('serverWeek.topArtists')}
-                                    rows={week.topArtists.map((a) => ({
-                                        key: a.name,
-                                        primary: a.name,
-                                        plays: a.plays,
-                                        avatar: (
-                                            <ArtistAvatar
-                                                name={a.name}
-                                                imageUrl={artistPhotos[a.name]}
-                                            />
-                                        ),
-                                    }))}
+                                    artists={week.topArtists}
+                                    photos={artistPhotos}
                                 />
                                 <TopList
                                     title={t('serverWeek.topTracks')}
@@ -607,7 +664,7 @@ export default function ServerWeekPage() {
                                 />
                             </div>
                         )}
-                    </Panel>
+                    </section>
 
                     <div className='grid gap-4 lg:grid-cols-3'>
                         <Panel

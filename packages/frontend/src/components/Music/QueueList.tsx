@@ -305,10 +305,10 @@ const QueueItem = memo(function QueueItem({
             <TrackCover thumbnail={track.thumbnail} url={track.url} />
 
             <div className='flex-1 min-w-0'>
-                <p className='type-body text-lucky-text-primary truncate'>
+                <p className='type-body font-semibold text-lucky-text-primary truncate'>
                     {track.title}
                 </p>
-                <p className='type-meta text-lucky-text-secondary truncate'>
+                <p className='type-body-sm text-lucky-text-secondary truncate'>
                     {track.author}
                 </p>
                 {why ? (
@@ -325,7 +325,7 @@ const QueueItem = memo(function QueueItem({
                 ) : null}
             </div>
 
-            <span className='type-meta text-lucky-text-secondary tabular-nums shrink-0 hidden sm:block'>
+            <span className='type-meta text-lucky-text-secondary tabular-nums shrink-0 hidden sm:block pointer-fine:group-hover:hidden pointer-fine:group-focus-within:hidden'>
                 {track.durationFormatted}
             </span>
 
@@ -355,7 +355,7 @@ const QueueItem = memo(function QueueItem({
                     toast.success(t('ui.music.trackRemoved'))
                 }}
                 disabled={disabled}
-                className='min-h-[44px] min-w-[44px] flex items-center justify-center rounded hover:bg-red-500/10 active:bg-red-500/10 text-lucky-text-secondary hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0 disabled:opacity-40 disabled:cursor-not-allowed'
+                className='min-h-[44px] min-w-[44px] flex items-center justify-center overflow-hidden rounded hover:bg-red-500/10 active:bg-red-500/10 text-lucky-text-secondary hover:text-red-400 pointer-fine:w-0 pointer-fine:min-w-0 pointer-fine:opacity-0 pointer-fine:group-hover:w-11 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:w-11 pointer-fine:group-focus-within:opacity-100 transition-all shrink-0 disabled:opacity-40 disabled:cursor-not-allowed'
                 aria-label={t('ui.music.removeTrack', { title: track.title })}
             >
                 <Trash2 className='h-4 w-4' />
@@ -385,7 +385,7 @@ function QueueItemAction({
             disabled={disabled}
             title={label}
             aria-label={label}
-            className='min-h-[44px] min-w-[36px] sm:min-w-[44px] flex items-center justify-center rounded hover:bg-lucky-bg-secondary active:bg-lucky-bg-secondary text-lucky-text-secondary hover:text-white pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 transition-all shrink-0 disabled:opacity-40 disabled:cursor-not-allowed'
+            className='min-h-[44px] min-w-[36px] sm:min-w-[44px] flex items-center justify-center overflow-hidden rounded hover:bg-lucky-bg-secondary active:bg-lucky-bg-secondary text-lucky-text-secondary hover:text-white pointer-fine:w-0 pointer-fine:min-w-0 pointer-fine:opacity-0 pointer-fine:group-hover:w-11 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:w-11 pointer-fine:group-focus-within:opacity-100 transition-all shrink-0 disabled:opacity-40 disabled:cursor-not-allowed'
         >
             {children}
         </button>
