@@ -21,7 +21,7 @@ export default function AdminSidebar() {
 
     return (
         <div className='flex h-full flex-col'>
-            <div className='shrink-0 border-b border-lucky-border px-4 pb-3 pt-4'>
+            <div className='shrink-0 px-4 pb-2 pt-4'>
                 <Link
                     to='/admin/overview'
                     className='lucky-focus-visible flex items-center gap-2.5 rounded-md text-lucky-text-primary transition-colors hover:text-lucky-brand-text'
@@ -40,14 +40,14 @@ export default function AdminSidebar() {
                     >
                         lucky<span className='text-lucky-brand-text'>.</span>
                     </span>
-                    <span className='rounded-sm border border-lucky-border-strong px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-lucky-text-tertiary'>
+                    <span className='rounded-full bg-lucky-brand-strong px-2 py-0.5 text-[11px] font-bold text-lucky-text-primary'>
                         {t('admin.nav.badge')}
                     </span>
                 </Link>
                 <Link
                     to='/'
                     data-testid='admin-back-to-dashboard'
-                    className='lucky-focus-visible mt-3 flex min-h-[36px] items-center gap-2 rounded-md border border-lucky-border bg-lucky-bg-tertiary px-2.5 py-1.5 type-body-sm font-medium text-lucky-text-secondary transition-colors hover:border-lucky-border-strong hover:text-lucky-text-primary'
+                    className='lucky-focus-visible mt-3 flex min-h-[40px] items-center gap-2 rounded-full bg-lucky-bg-active px-4 py-2 type-body-sm font-bold text-lucky-text-primary transition-colors hover:bg-lucky-bg-tertiary'
                 >
                     <ArrowLeft
                         className='h-4 w-4 shrink-0'
@@ -63,7 +63,7 @@ export default function AdminSidebar() {
                 {adminNavFor(role).map((group) => (
                     <div key={group.id}>
                         <p
-                            className='mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-lucky-text-subtle'
+                            className='mb-1.5 px-3 text-xs font-bold text-lucky-text-subtle'
                             aria-hidden='true'
                         >
                             {t(group.labelKey)}
@@ -75,30 +75,21 @@ export default function AdminSidebar() {
                                         to={withAdminFilters(item.path, search)}
                                         className={({ isActive }) =>
                                             cn(
-                                                'lucky-focus-visible group relative flex min-h-[38px] items-center gap-2.5 rounded-md px-2.5 py-2 type-body-sm font-medium transition-colors duration-120',
+                                                'lucky-focus-visible group relative flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 type-body-sm font-bold transition-colors duration-120',
                                                 isActive
                                                     ? 'bg-lucky-bg-active text-lucky-text-primary'
-                                                    : 'text-lucky-text-tertiary hover:bg-lucky-bg-tertiary hover:text-lucky-text-primary',
+                                                    : 'text-lucky-text-tertiary hover:text-lucky-text-primary',
                                             )
                                         }
                                     >
                                         {({ isActive }) => (
                                             <>
-                                                <span
-                                                    className={cn(
-                                                        'absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r',
-                                                        isActive
-                                                            ? 'bg-lucky-brand'
-                                                            : 'bg-transparent',
-                                                    )}
-                                                    aria-hidden='true'
-                                                />
                                                 <item.icon
                                                     className={cn(
-                                                        'h-4 w-4 shrink-0',
+                                                        'h-5 w-5 shrink-0',
                                                         isActive
-                                                            ? 'text-lucky-brand-text'
-                                                            : 'text-lucky-text-subtle group-hover:text-lucky-text-tertiary',
+                                                            ? 'text-lucky-text-primary'
+                                                            : 'text-lucky-text-tertiary group-hover:text-lucky-text-primary',
                                                     )}
                                                     aria-hidden='true'
                                                 />

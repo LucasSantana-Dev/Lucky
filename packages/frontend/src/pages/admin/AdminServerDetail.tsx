@@ -38,7 +38,7 @@ function DetailContent({ data }: Readonly<{ data: AdminServerDetail }>) {
 
     return (
         <div className='space-y-5'>
-            <header className='surface-panel flex flex-wrap items-center gap-4 p-4'>
+            <header className='surface-card-flat flex flex-wrap items-center gap-4 p-4'>
                 <GuildIcon name={s.name} iconUrl={s.iconUrl} size='lg' />
                 <div className='min-w-0 flex-1 space-y-1'>
                     <h2

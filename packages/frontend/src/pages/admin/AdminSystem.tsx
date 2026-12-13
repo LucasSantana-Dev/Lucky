@@ -30,7 +30,7 @@ function Fact({
 }>) {
     const { t } = useTranslation()
     return (
-        <div className='surface-panel flex min-w-0 flex-col gap-1 p-4'>
+        <div className='surface-card-flat flex min-w-0 flex-col gap-1 p-4'>
             <div className='flex items-center justify-between gap-2'>
                 <dt className='type-meta text-lucky-text-secondary'>
                     {t(`admin.glossary.metrics.${metric}.label`)}
@@ -181,7 +181,7 @@ function SystemContent({ data }: Readonly<{ data: AdminSystem }>) {
                         })}
                     </Link>
                 </Fact>
-                <div className='surface-panel flex flex-col gap-1 p-4'>
+                <div className='surface-card-flat flex flex-col gap-1 p-4'>
                     <dt className='type-meta text-lucky-text-secondary'>
                         {t('admin.system.runtime')}
                     </dt>
