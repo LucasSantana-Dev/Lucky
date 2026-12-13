@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 const getByDiscordIdMock = jest.fn<Promise<unknown>, [discordId: string]>()
 const unlinkMock = jest.fn<
     Promise<string>,
@@ -33,7 +34,7 @@ const makeClient = (sendImpl?: () => Promise<unknown>) => {
     const sendMock = jest.fn(sendImpl ?? (() => Promise.resolve()))
     const fetchMock = jest.fn(() => Promise.resolve({ send: sendMock }))
     return {
-        client: { users: { fetch: fetchMock } } as never,
+        client: partial({ users: { fetch: fetchMock } }),
         sendMock,
         fetchMock,
     }

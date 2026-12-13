@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 const warnLogMock = jest.fn()
 const requestRecapCardMock = jest.fn()
 const renderEnabledMock = jest.fn()
@@ -25,7 +26,7 @@ import {
 } from './serverPlaylistCard'
 
 const NOW = new Date('2026-12-05T16:00:00.000Z')
-const t = ((key: string) => key) as never
+const t = partial((key: string) => key)
 const GUILD = { id: 'g1', name: 'Palácio\u202E do Loló' }
 
 function song(i: number, requests: number, likes: number) {

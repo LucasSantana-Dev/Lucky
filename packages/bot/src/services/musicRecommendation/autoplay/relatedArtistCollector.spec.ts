@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import type { Track, GuildQueue } from 'discord-player'
 import type { AutoplayContext } from './autoplayContext'
 
@@ -87,7 +88,7 @@ function createContext(
     }
 }
 
-const user = { id: 'user-1' } as never
+const user = partial({ id: 'user-1' })
 
 type Upsert = [unknown, Track, { score: number; source: string }]
 

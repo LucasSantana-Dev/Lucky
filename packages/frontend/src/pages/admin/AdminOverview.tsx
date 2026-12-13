@@ -45,26 +45,27 @@ function LiveStrip() {
     return (
         <Link
             to={link('/admin/live')}
-            className='lucky-focus-visible surface-panel flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 hover:border-lucky-border-strong'
+            className='lucky-focus-visible flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl bg-lucky-brand-deep px-5 py-3.5 transition-colors hover:bg-lucky-brand-strong'
             data-testid='live-strip'
         >
-            <span className='flex items-center gap-2 text-sm font-semibold text-lucky-text-primary'>
-                <Radio
-                    className='h-4 w-4 text-lucky-brand-text'
-                    aria-hidden='true'
-                />
+            <span className='flex items-center gap-2.5 type-body font-bold text-lucky-text-primary'>
+                <span className='relative flex h-2.5 w-2.5' aria-hidden='true'>
+                    <span className='absolute inline-flex h-full w-full rounded-full bg-lucky-success opacity-60 motion-safe:animate-ping' />
+                    <span className='relative inline-flex h-2.5 w-2.5 rounded-full bg-lucky-success' />
+                </span>
+                <Radio className='h-4 w-4' aria-hidden='true' />
                 {t('admin.overview.liveNow')}
             </span>
             {live?.available ? (
                 <>
                     <span className='text-sm text-lucky-text-secondary'>
-                        <span className='font-mono font-semibold tabular-nums text-lucky-text-primary'>
+                        <span className='text-lg font-extrabold tabular-nums text-lucky-text-primary'>
                             {f.number(sessions)}
                         </span>{' '}
                         {t('admin.glossary.metrics.sessionsNow.label')}
                     </span>
                     <span className='text-sm text-lucky-text-secondary'>
-                        <span className='font-mono font-semibold tabular-nums text-lucky-text-primary'>
+                        <span className='text-lg font-extrabold tabular-nums text-lucky-text-primary'>
                             {f.number(listeners)}
                         </span>{' '}
                         {t('admin.glossary.metrics.listenersNow.label')}
@@ -77,7 +78,7 @@ function LiveStrip() {
                         : t('admin.overview.liveUnavailable')}
                 </span>
             )}
-            <span className='ml-auto flex items-center gap-1 text-xs text-lucky-brand-text'>
+            <span className='ml-auto flex items-center gap-1 type-body-sm font-bold text-lucky-text-primary'>
                 {t('admin.overview.openLive')}
                 <ArrowRight className='h-3.5 w-3.5' aria-hidden='true' />
             </span>
@@ -111,7 +112,7 @@ function Attention({
             ) : (
                 <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
                     <div className='space-y-2'>
-                        <h4 className='flex items-center gap-1.5 type-meta text-lucky-text-tertiary'>
+                        <h4 className='flex items-center gap-1.5 type-body-sm font-bold text-lucky-text-secondary'>
                             <LifeBuoy
                                 className='h-3.5 w-3.5'
                                 aria-hidden='true'
@@ -132,7 +133,7 @@ function Attention({
                         </Link>
                     </div>
                     <div className='space-y-2'>
-                        <h4 className='flex items-center gap-1.5 type-meta text-lucky-text-tertiary'>
+                        <h4 className='flex items-center gap-1.5 type-body-sm font-bold text-lucky-text-secondary'>
                             <LogOut
                                 className='h-3.5 w-3.5'
                                 aria-hidden='true'
@@ -167,7 +168,7 @@ function Attention({
                         )}
                     </div>
                     <div className='space-y-2'>
-                        <h4 className='flex items-center gap-1.5 type-meta text-lucky-text-tertiary'>
+                        <h4 className='flex items-center gap-1.5 type-body-sm font-bold text-lucky-text-secondary'>
                             <AlertTriangle
                                 className='h-3.5 w-3.5'
                                 aria-hidden='true'
@@ -202,7 +203,7 @@ function Attention({
                     </div>
                     {showCommands && (
                         <div className='space-y-2'>
-                            <h4 className='flex items-center gap-1.5 type-meta text-lucky-text-tertiary'>
+                            <h4 className='flex items-center gap-1.5 type-body-sm font-bold text-lucky-text-secondary'>
                                 <Terminal
                                     className='h-3.5 w-3.5'
                                     aria-hidden='true'
@@ -273,7 +274,7 @@ function OverviewContent({ data }: Readonly<{ data: AdminOverview }>) {
                 <section key={group} aria-labelledby={`kpi-${group}`}>
                     <h3
                         id={`kpi-${group}`}
-                        className='mb-2 type-meta text-lucky-text-tertiary'
+                        className='mb-3 text-lg font-bold text-lucky-text-primary'
                     >
                         {t(`admin.glossary.groups.${group}`)}
                     </h3>

@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { MessageFlags } from 'discord.js'
 
 const telemetryLogMock = jest.fn()
@@ -57,7 +58,10 @@ function commandInteraction() {
         deferReply: jest.fn().mockResolvedValue(undefined),
         editReply,
     }
-    return { interaction: interaction as never, editReply }
+    return {
+        interaction: partial(interaction),
+        editReply,
+    }
 }
 
 function buttonInteraction(sendable = true) {
@@ -74,7 +78,12 @@ function buttonInteraction(sendable = true) {
         followUp,
         editReply,
     }
-    return { interaction: interaction as never, send, followUp, editReply }
+    return {
+        interaction: partial(interaction),
+        send,
+        followUp,
+        editReply,
+    }
 }
 
 const execute = (interaction: never) =>

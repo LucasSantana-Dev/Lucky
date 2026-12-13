@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { QueryType } from 'discord-player'
 
 const warnLogMock = jest.fn()
@@ -52,9 +53,13 @@ describe('searchTextWithFallbacks', () => {
             .mockRejectedValueOnce(new Error('Spotify 429'))
             .mockResolvedValueOnce(found('yt'))
 
-        const result = await searchTextWithFallbacks(client, 'song artist', {
-            id: 'u1',
-        } as never)
+        const result = await searchTextWithFallbacks(
+            client,
+            'song artist',
+            partial({
+                id: 'u1',
+            }),
+        )
 
         expect(result).toEqual(found('yt'))
         expect(searchMock).toHaveBeenLastCalledWith('song artist', {

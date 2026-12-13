@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import {
     checkForDuplicate,
     addTrackToHistory,
@@ -58,12 +59,16 @@ describe('duplicateChecker', () => {
     })
 
     it('returns non-duplicate when no recent history is available', async () => {
-        const result = await checkForDuplicate(track, 'guild-1', {
-            titleThreshold: 0.8,
-            artistThreshold: 0.8,
-            durationThreshold: 0.2,
-            overallThreshold: 0.75,
-        } as never)
+        const result = await checkForDuplicate(
+            track,
+            'guild-1',
+            partial({
+                titleThreshold: 0.8,
+                artistThreshold: 0.8,
+                durationThreshold: 0.2,
+                overallThreshold: 0.75,
+            }),
+        )
 
         expect(result).toEqual({ isDuplicate: false })
     })
@@ -289,12 +294,16 @@ describe('duplicateChecker', () => {
             areTracksSimilarMock.mockReturnValueOnce(true)
             calculateSimilarityScoreMock.mockReturnValueOnce(0.95)
 
-            const result = await checkForDuplicate(track, 'guild-1', {
-                titleThreshold: 0.8,
-                artistThreshold: 0.8,
-                durationThreshold: 0.2,
-                overallThreshold: 0.75,
-            } as never)
+            const result = await checkForDuplicate(
+                track,
+                'guild-1',
+                partial({
+                    titleThreshold: 0.8,
+                    artistThreshold: 0.8,
+                    durationThreshold: 0.2,
+                    overallThreshold: 0.75,
+                }),
+            )
 
             expect(getTrackHistoryMock).toHaveBeenCalledWith('guild-1', 20)
             expect(result.isDuplicate).toBe(true)
@@ -323,12 +332,16 @@ describe('duplicateChecker', () => {
                 .mockReturnValueOnce(false)
                 .mockReturnValueOnce(false)
 
-            const result = await checkForDuplicate(track, 'guild-1', {
-                titleThreshold: 0.8,
-                artistThreshold: 0.8,
-                durationThreshold: 0.2,
-                overallThreshold: 0.75,
-            } as never)
+            const result = await checkForDuplicate(
+                track,
+                'guild-1',
+                partial({
+                    titleThreshold: 0.8,
+                    artistThreshold: 0.8,
+                    durationThreshold: 0.2,
+                    overallThreshold: 0.75,
+                }),
+            )
 
             expect(result.isDuplicate).toBe(true)
             expect(result.reason).toBe(
@@ -353,12 +366,16 @@ describe('duplicateChecker', () => {
             getTrackHistoryMock.mockResolvedValueOnce([historyTrack])
             areTracksSimilarMock.mockReturnValueOnce(false)
 
-            const result = await checkForDuplicate(track, 'guild-1', {
-                titleThreshold: 0.8,
-                artistThreshold: 0.8,
-                durationThreshold: 0.2,
-                overallThreshold: 0.75,
-            } as never)
+            const result = await checkForDuplicate(
+                track,
+                'guild-1',
+                partial({
+                    titleThreshold: 0.8,
+                    artistThreshold: 0.8,
+                    durationThreshold: 0.2,
+                    overallThreshold: 0.75,
+                }),
+            )
 
             expect(result.isDuplicate).toBe(false)
         })
@@ -380,12 +397,16 @@ describe('duplicateChecker', () => {
                 throw error
             })
 
-            const result = await checkForDuplicate(track, 'guild-1', {
-                titleThreshold: 0.8,
-                artistThreshold: 0.8,
-                durationThreshold: 0.2,
-                overallThreshold: 0.75,
-            } as never)
+            const result = await checkForDuplicate(
+                track,
+                'guild-1',
+                partial({
+                    titleThreshold: 0.8,
+                    artistThreshold: 0.8,
+                    durationThreshold: 0.2,
+                    overallThreshold: 0.75,
+                }),
+            )
 
             expect(warnLogMock).toHaveBeenCalledWith(
                 expect.objectContaining({

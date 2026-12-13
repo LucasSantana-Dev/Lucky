@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import type { Track, GuildQueue } from 'discord-player'
 
 // Mock lru-cache to prevent LRUCache constructor errors in spotifyApi
@@ -161,7 +162,7 @@ describe('Autoplay eviction telemetry (#1585)', () => {
 
     it('should handle empty removed tracks array gracefully', async () => {
         // Mock a queue with no duplicates
-        mockQueue.tracks = {
+        mockQueue.tracks = partial({
             toArray: () => [
                 {
                     id: 'unique-1',
@@ -170,7 +171,7 @@ describe('Autoplay eviction telemetry (#1585)', () => {
                     metadata: { isAutoplay: true },
                 } as Track,
             ],
-        } as never
+        })
 
         const removed = purgeDuplicatesOfCurrentTrack(
             mockQueue as GuildQueue,

@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 // Mock the dependencies FIRST - before any imports
 const mockGetSongInfoMessage = jest.fn()
 const mockRecordRecommendationSkipReason = jest.fn()
@@ -64,26 +65,26 @@ describe('reactionHandler', () => {
         })
 
         // Set up default mock guild
-        mockGuild = {
+        mockGuild = partial({
             id: 'guild-123',
-        } as never
+        })
 
         // Set up default mock message
-        mockMessage = {
+        mockMessage = partial({
             id: 'message-456',
             guild: mockGuild as Guild,
             partial: false,
-        } as never
+        })
 
         // Set up default mock user
-        mockUser = {
+        mockUser = partial({
             id: 'user-789',
             bot: false,
             partial: false,
-        } as never
+        })
 
         // Set up default mock reaction
-        mockReaction = {
+        mockReaction = partial({
             emoji: {
                 name: '👎',
             } as never,
@@ -91,7 +92,7 @@ describe('reactionHandler', () => {
             partial: false,
             count: 1,
             fetch: jest.fn().mockResolvedValue(undefined),
-        } as never
+        })
 
         // Set up default mock client
         mockClient = {

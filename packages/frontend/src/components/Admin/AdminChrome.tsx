@@ -68,17 +68,17 @@ export function AdminToolbar({
             }
             // One row that sticks to the top of the scrolling content (from lg
             // up, where <main> scrolls), edge to edge of the content area.
-            className='sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-lucky-border bg-lucky-bg-primary/95 px-4 py-1.5 backdrop-blur-sm md:-mx-6 md:px-6 lg:flex-nowrap'
+            className='sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-lucky-border bg-lucky-bg-secondary/95 px-4 py-2 backdrop-blur-sm md:-mx-6 md:px-6 lg:flex-nowrap'
         >
             {filters && (
                 <>
                     <div className='flex items-center gap-1.5'>
                         <fieldset className='flex items-center gap-1.5'>
                             {/* Floated, the legend sits in the row like a label. */}
-                            <legend className='float-left type-meta text-lucky-text-tertiary'>
+                            <legend className='float-left mr-1 type-body-sm font-bold text-lucky-text-tertiary'>
                                 {t('admin.glossary.metrics.period.label')}
                             </legend>
-                            <div className='inline-flex rounded-md border border-lucky-border bg-lucky-bg-tertiary p-0.5'>
+                            <div className='inline-flex gap-1.5'>
                                 {ADMIN_PERIODS.map((p) => (
                                     <button
                                         key={p}
@@ -86,10 +86,10 @@ export function AdminToolbar({
                                         aria-pressed={period === p}
                                         onClick={() => setPeriod(p)}
                                         className={cn(
-                                            'lucky-focus-visible rounded-[5px] px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors',
+                                            'lucky-focus-visible rounded-full px-3 py-1.5 text-xs font-bold tabular-nums transition-colors',
                                             period === p
-                                                ? 'bg-lucky-brand-strong text-white'
-                                                : 'text-lucky-text-secondary hover:text-lucky-text-primary',
+                                                ? 'bg-lucky-text-primary text-lucky-bg-primary'
+                                                : 'bg-lucky-bg-active text-lucky-text-primary hover:bg-lucky-bg-tertiary',
                                         )}
                                     >
                                         {t(`admin.toolbar.periods.${p}`)}
@@ -137,7 +137,7 @@ export function AdminToolbar({
             )}
             <div className='ml-auto flex items-center gap-2'>
                 {updatedAt ? (
-                    <span className='type-meta tabular-nums text-lucky-text-tertiary'>
+                    <span className='type-body-sm tabular-nums text-lucky-text-tertiary'>
                         {t('admin.toolbar.updatedAt', {
                             time: f.clock(updatedAt),
                         })}
@@ -184,10 +184,10 @@ export function AdminPanel({
 }>) {
     const Heading = headingLevel
     return (
-        <section className={cn('surface-panel min-w-0 p-4', className)}>
+        <section className={cn('surface-card-flat min-w-0 p-4', className)}>
             <div className='mb-3 flex items-center justify-between gap-2'>
                 <div className='flex min-w-0 items-center gap-1'>
-                    <Heading className='truncate text-sm font-semibold text-lucky-text-primary'>
+                    <Heading className='truncate text-base font-bold text-lucky-text-primary'>
                         {title}
                     </Heading>
                     {metric && <InfoHint metric={metric} />}

@@ -453,7 +453,7 @@ describe('collectBroadFallbackCandidates', () => {
         cleanAuthorMock.mockImplementation(
             jest.requireActual<
                 typeof import('../../utils/music/searchQueryCleaner')
-            >('../../utils/music/searchQueryCleaner').cleanAuthor as never,
+            >('../../utils/music/searchQueryCleaner').cleanAuthor,
         )
     })
 

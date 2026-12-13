@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 import type {
     ChatInputCommandInteraction,
     VoiceChannel,
@@ -108,7 +109,7 @@ describe('queueHandler', () => {
         })
 
         it('should throw ValidationError when guild is missing', async () => {
-            const interaction = createMockInteraction({ guild: null } as never)
+            const interaction = createMockInteraction(partial({ guild: null }))
             const client = createMockClient()
 
             await expect(createQueue({ client, interaction })).rejects.toThrow(
@@ -117,7 +118,7 @@ describe('queueHandler', () => {
         })
 
         it('should include details in ValidationError', async () => {
-            const interaction = createMockInteraction({ guild: null } as never)
+            const interaction = createMockInteraction(partial({ guild: null }))
             const client = createMockClient()
 
             await expect(
@@ -129,10 +130,12 @@ describe('queueHandler', () => {
         })
 
         it('should handle interaction without user', async () => {
-            const interaction = createMockInteraction({
-                guild: null,
-                user: undefined,
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    guild: null,
+                    user: undefined,
+                }),
+            )
             const client = createMockClient()
 
             const error = await createQueue({ client, interaction }).catch(
@@ -145,10 +148,12 @@ describe('queueHandler', () => {
         })
 
         it('should handle interaction without channel', async () => {
-            const interaction = createMockInteraction({
-                guild: null,
-                channel: undefined,
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    guild: null,
+                    channel: undefined,
+                }),
+            )
             const client = createMockClient()
 
             const error = await createQueue({ client, interaction }).catch(
@@ -165,13 +170,15 @@ describe('queueHandler', () => {
     describe('queueConnect', () => {
         it('should connect queue to voice channel', async () => {
             const mockVoiceChannel = { id: 'voice-channel-1' } as VoiceChannel
-            const interaction = createMockInteraction({
-                member: {
-                    voice: {
-                        channel: mockVoiceChannel,
-                    },
-                } as GuildMember,
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    member: {
+                        voice: {
+                            channel: mockVoiceChannel,
+                        },
+                    } as GuildMember,
+                }),
+            )
             const queue = createMockQueue()
 
             await queueConnect({ queue, interaction })
@@ -214,9 +221,11 @@ describe('queueHandler', () => {
                     channel: mockVoiceChannel,
                 },
             } as GuildMember
-            const interaction = createMockInteraction({
-                member: mockMember,
-            } as never)
+            const interaction = createMockInteraction(
+                partial({
+                    member: mockMember,
+                }),
+            )
             const queue = createMockQueue()
 
             await queueConnect({ queue, interaction })
@@ -227,7 +236,7 @@ describe('queueHandler', () => {
 
     describe('ValidationError', () => {
         it('should create error with message and details', async () => {
-            const interaction = createMockInteraction({ guild: null } as never)
+            const interaction = createMockInteraction(partial({ guild: null }))
             const client = createMockClient()
 
             const error = await createQueue({ client, interaction }).catch(
@@ -242,7 +251,7 @@ describe('queueHandler', () => {
         })
 
         it('should work without details', async () => {
-            const interaction = createMockInteraction({ guild: null } as never)
+            const interaction = createMockInteraction(partial({ guild: null }))
             const client = createMockClient()
 
             await expect(

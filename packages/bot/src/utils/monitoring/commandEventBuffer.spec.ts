@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 const incMock = jest.fn()
 const warnLogMock = jest.fn()
 
@@ -36,7 +37,7 @@ describe('commandEventBuffer', () => {
     beforeEach(() => {
         jest.useFakeTimers()
         jest.clearAllMocks()
-        flushFn = jest.fn(async () => undefined) as never
+        flushFn = partial(jest.fn(async () => undefined))
     })
     afterEach(() => {
         jest.useRealTimers()
@@ -86,7 +87,7 @@ describe('commandEventBuffer', () => {
     })
 
     it('counts the batch size on flush failure, warns, does not throw or retry', async () => {
-        flushFn.mockRejectedValueOnce(new Error('db down') as never)
+        flushFn.mockRejectedValueOnce(partial(new Error('db down')))
         const buf = createCommandEventBuffer({ flush: flushFn, flushSize: 100 })
         buf.push(row(1))
         buf.push(row(2))
@@ -143,9 +144,7 @@ describe('commandEventBuffer', () => {
     })
 
     it('stays bounded when the DB never resolves (exact overflow counts)', async () => {
-        flushFn.mockImplementation(
-            (() => new Promise(() => undefined)) as never,
-        )
+        flushFn.mockImplementation(partial(() => new Promise(() => undefined)))
         const buf = createCommandEventBuffer({
             flush: flushFn,
             maxSize: 200,
@@ -174,9 +173,7 @@ describe('commandEventBuffer', () => {
     })
 
     it('stop gives up after the timeout when the flush hangs', async () => {
-        flushFn.mockImplementation(
-            (() => new Promise(() => undefined)) as never,
-        )
+        flushFn.mockImplementation(partial(() => new Promise(() => undefined)))
         const buf = createCommandEventBuffer({
             flush: flushFn,
             stopTimeoutMs: 5000,
@@ -245,9 +242,7 @@ describe('commandEventBuffer', () => {
     })
 
     it('counts abandoned rows when stop times out', async () => {
-        flushFn.mockImplementation(
-            (() => new Promise(() => undefined)) as never,
-        )
+        flushFn.mockImplementation(partial(() => new Promise(() => undefined)))
         const buf = createCommandEventBuffer({
             flush: flushFn,
             stopTimeoutMs: 100,

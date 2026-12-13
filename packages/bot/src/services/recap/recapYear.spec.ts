@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import type { YearRecapPayload } from '@lucky/shared/services'
 
 jest.mock('@lucky/shared/constants', () => ({
@@ -15,8 +16,9 @@ import {
 } from './recapYear'
 import { yearRecapDue } from './recapWindow'
 
-const t = ((key: string, vars?: Record<string, unknown>) =>
-    vars ? `${key} ${JSON.stringify(vars)}` : key) as never
+const t = partial((key: string, vars?: Record<string, unknown>) =>
+    vars ? `${key} ${JSON.stringify(vars)}` : key,
+)
 
 function year(overrides: Partial<YearRecapPayload> = {}): YearRecapPayload {
     return {

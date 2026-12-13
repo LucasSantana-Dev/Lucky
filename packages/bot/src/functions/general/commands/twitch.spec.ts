@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js'
 import type { ChatInputCommandInteraction, Guild, User } from 'discord.js'
 
@@ -70,11 +71,11 @@ describe('twitch command', () => {
         mockInteraction = createMockInteraction({
             guild: mockGuild as Guild,
             user: mockUser as User,
-            options: {
+            options: partial({
                 getSubcommand: mockGetSubcommand,
                 getString: jest.fn(),
                 getChannel: jest.fn(),
-            } as never,
+            }),
         })
 
         requireGuildMock.mockResolvedValue(true)

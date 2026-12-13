@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 import type { Client } from 'discord.js'
 
 const getTwitchUserAccessTokenMock = jest.fn()
@@ -181,11 +182,11 @@ describe('eventsubSubscriptions', () => {
                 (call[1] as { headers: Record<string, string> }).headers
                     .Authorization
             const unauthorized = () =>
-                ({
+                partial({
                     ok: false,
                     status: 401,
                     text: jest.fn().mockResolvedValue('Unauthorized'),
-                }) as never
+                })
 
             it('refreshes the token once, then stops without posting for the other broadcasters', async () => {
                 getTwitchUserAccessTokenMock
@@ -221,14 +222,17 @@ describe('eventsubSubscriptions', () => {
                         : 'shared-stale',
                 )
                 getDistinctTwitchUserIdsMock.mockResolvedValue(['b1'])
-                fetchSpy.mockImplementation((async (...args: unknown[]) =>
-                    authOf(args) === bearer('shared-fresh')
-                        ? { ok: true, status: 202 }
-                        : {
-                              ok: false,
-                              status: 401,
-                              text: async () => 'Unauthorized',
-                          }) as never)
+                fetchSpy.mockImplementation(
+                    partial(async (...args: unknown[]) =>
+                        authOf(args) === bearer('shared-fresh')
+                            ? { ok: true, status: 202 }
+                            : {
+                                  ok: false,
+                                  status: 401,
+                                  text: async () => 'Unauthorized',
+                              },
+                    ),
+                )
 
                 await Promise.all([
                     subscribeToStreamOnline('s', 'c', new Set()),
@@ -247,7 +251,7 @@ describe('eventsubSubscriptions', () => {
                 getDistinctTwitchUserIdsMock.mockResolvedValue(['b1'])
                 fetchSpy
                     .mockResolvedValueOnce(unauthorized())
-                    .mockResolvedValueOnce({ ok: true, status: 202 } as never)
+                    .mockResolvedValueOnce(partial({ ok: true, status: 202 }))
 
                 const ids = new Set<string>()
                 await subscribeToStreamOnline('s', 'client-id', ids)
@@ -263,16 +267,16 @@ describe('eventsubSubscriptions', () => {
         let mockChannel: { send: jest.Mock }
 
         beforeEach(() => {
-            mockChannel = {
+            mockChannel = partial({
                 isTextBased: jest.fn().mockReturnValue(true) as never,
                 isDMBased: jest.fn().mockReturnValue(false) as never,
                 send: jest.fn().mockResolvedValue({}),
-            } as never
+            })
 
             mockClient = {
-                channels: {
+                channels: partial({
                     fetch: jest.fn().mockResolvedValue(mockChannel),
-                } as never,
+                }),
             }
         })
 
@@ -558,12 +562,13 @@ describe('eventsubSubscriptions', () => {
                 isDMBased: jest.fn().mockReturnValue(false),
                 send: jest.fn().mockResolvedValue({}),
             }
-            jest.mocked(mockClient.channels!.fetch).mockImplementation(((
-                id: string,
-            ) =>
-                Promise.resolve(
-                    id === 'foreign-channel' ? foreignChannel : ownChannel,
-                )) as never)
+            jest.mocked(mockClient.channels!.fetch).mockImplementation(
+                partial((id: string) =>
+                    Promise.resolve(
+                        id === 'foreign-channel' ? foreignChannel : ownChannel,
+                    ),
+                ),
+            )
 
             getNotificationsByTwitchUserIdMock.mockResolvedValue([
                 {
@@ -724,16 +729,16 @@ describe('eventsubSubscriptions', () => {
         let mockChannel: { send: jest.Mock }
 
         beforeEach(() => {
-            mockChannel = {
+            mockChannel = partial({
                 isTextBased: jest.fn().mockReturnValue(true) as never,
                 isDMBased: jest.fn().mockReturnValue(false) as never,
                 send: jest.fn().mockResolvedValue({}),
-            } as never
+            })
 
             mockClient = {
-                channels: {
+                channels: partial({
                     fetch: jest.fn().mockResolvedValue(mockChannel),
-                } as never,
+                }),
             }
         })
 
@@ -802,16 +807,16 @@ describe('eventsubSubscriptions', () => {
         let mockChannel: { send: jest.Mock }
 
         beforeEach(() => {
-            mockChannel = {
+            mockChannel = partial({
                 isTextBased: jest.fn().mockReturnValue(true) as never,
                 isDMBased: jest.fn().mockReturnValue(false) as never,
                 send: jest.fn().mockResolvedValue({}),
-            } as never
+            })
 
             mockClient = {
-                channels: {
+                channels: partial({
                     fetch: jest.fn().mockResolvedValue(mockChannel),
-                } as never,
+                }),
             }
         })
 
@@ -967,16 +972,16 @@ describe('eventsubSubscriptions', () => {
         let mockChannel: { send: jest.Mock }
 
         beforeEach(() => {
-            mockChannel = {
+            mockChannel = partial({
                 isTextBased: jest.fn().mockReturnValue(true) as never,
                 isDMBased: jest.fn().mockReturnValue(false) as never,
                 send: jest.fn().mockResolvedValue({}),
-            } as never
+            })
 
             mockClient = {
-                channels: {
+                channels: partial({
                     fetch: jest.fn().mockResolvedValue(mockChannel),
-                } as never,
+                }),
             }
         })
 

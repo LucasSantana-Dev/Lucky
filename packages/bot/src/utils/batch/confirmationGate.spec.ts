@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { ChatInputCommandInteraction } from 'discord.js'
 jest.mock('@lucky/shared/constants', () => ({
     COLOR: { LUCKY_PURPLE: '#7e5bc2' },
 }))
@@ -99,7 +101,7 @@ describe('showBatchConfirmation', () => {
     it('returns false when interaction is not repliable', async () => {
         const { interaction } = makeInteraction({ repliable: false })
         const result = await showBatchConfirmation(
-            interaction as never,
+            partial<ChatInputCommandInteraction>(interaction),
             DEFAULT_PARAMS,
         )
         expect(result).toBe(false)
@@ -108,7 +110,7 @@ describe('showBatchConfirmation', () => {
     it('returns true when user clicks Proceed', async () => {
         const { interaction } = makeInteraction({ customId: 'batch_proceed' })
         const result = await showBatchConfirmation(
-            interaction as never,
+            partial<ChatInputCommandInteraction>(interaction),
             DEFAULT_PARAMS,
         )
         expect(result).toBe(true)
@@ -117,7 +119,7 @@ describe('showBatchConfirmation', () => {
     it('returns false when user clicks Cancel', async () => {
         const { interaction } = makeInteraction({ customId: 'batch_cancel' })
         const result = await showBatchConfirmation(
-            interaction as never,
+            partial<ChatInputCommandInteraction>(interaction),
             DEFAULT_PARAMS,
         )
         expect(result).toBe(false)
@@ -126,7 +128,7 @@ describe('showBatchConfirmation', () => {
     it('returns false on timeout or error', async () => {
         const { interaction } = makeInteraction({ awaitThrows: true })
         const result = await showBatchConfirmation(
-            interaction as never,
+            partial<ChatInputCommandInteraction>(interaction),
             DEFAULT_PARAMS,
         )
         expect(result).toBe(false)
@@ -137,7 +139,10 @@ describe('showBatchConfirmation', () => {
             deferred: false,
             replied: false,
         })
-        await showBatchConfirmation(interaction as never, DEFAULT_PARAMS)
+        await showBatchConfirmation(
+            partial<ChatInputCommandInteraction>(interaction),
+            DEFAULT_PARAMS,
+        )
         expect(mockReply).toHaveBeenCalled()
         expect(mockFollowUp).not.toHaveBeenCalled()
     })
@@ -147,7 +152,10 @@ describe('showBatchConfirmation', () => {
             deferred: true,
             replied: false,
         })
-        await showBatchConfirmation(interaction as never, DEFAULT_PARAMS)
+        await showBatchConfirmation(
+            partial<ChatInputCommandInteraction>(interaction),
+            DEFAULT_PARAMS,
+        )
         expect(mockFollowUp).toHaveBeenCalled()
         expect(mockReply).not.toHaveBeenCalled()
     })
@@ -157,7 +165,10 @@ describe('showBatchConfirmation', () => {
             deferred: false,
             replied: true,
         })
-        await showBatchConfirmation(interaction as never, DEFAULT_PARAMS)
+        await showBatchConfirmation(
+            partial<ChatInputCommandInteraction>(interaction),
+            DEFAULT_PARAMS,
+        )
         expect(mockFollowUp).toHaveBeenCalled()
         expect(mockReply).not.toHaveBeenCalled()
     })
@@ -166,7 +177,10 @@ describe('showBatchConfirmation', () => {
         const { interaction, mockUpdate } = makeInteraction({
             customId: 'batch_proceed',
         })
-        await showBatchConfirmation(interaction as never, DEFAULT_PARAMS)
+        await showBatchConfirmation(
+            partial<ChatInputCommandInteraction>(interaction),
+            DEFAULT_PARAMS,
+        )
         expect(mockUpdate).toHaveBeenCalledWith({ components: [] })
     })
 
@@ -179,7 +193,10 @@ describe('showBatchConfirmation', () => {
                 'Reactions will be lost',
             ],
         }
-        const result = await showBatchConfirmation(interaction as never, params)
+        const result = await showBatchConfirmation(
+            partial<ChatInputCommandInteraction>(interaction),
+            params,
+        )
         expect(result).toBe(true)
     })
 })

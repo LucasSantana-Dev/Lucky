@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import type { Track, GuildQueue } from 'discord-player'
 import { User } from 'discord.js'
 
@@ -335,10 +336,12 @@ describe('replenisher seam functions', () => {
             }
             const queue = createGuildQueue({
                 currentTrack: track,
-                tracks: createTracksMap([
-                    ['auto1', autoplayTrack],
-                    ['auto2', autoplayTrack],
-                ]) as never,
+                tracks: partial(
+                    createTracksMap([
+                        ['auto1', autoplayTrack],
+                        ['auto2', autoplayTrack],
+                    ]),
+                ),
             })
             const { premiumService } = require('@lucky/shared/services')
             premiumService.isPremium.mockResolvedValue(false)
@@ -393,7 +396,7 @@ describe('replenisher seam functions', () => {
             moodDetector.detectSessionMood.mockClear()
 
             const newQueue = createGuildQueue({
-                history: {
+                history: partial({
                     tracks: {
                         toArray: () => [
                             createTrack(),
@@ -401,7 +404,7 @@ describe('replenisher seam functions', () => {
                             createTrack(),
                         ],
                     } as never,
-                } as never,
+                }),
             })
             await extractSeedAndSessionMood(newQueue, currentTrack)
             expect(moodDetector.detectSessionMood).toHaveBeenCalled()
@@ -658,7 +661,7 @@ describe('replenisher seam functions', () => {
                 createTrack(),
                 [],
                 [],
-                history as never,
+                partial(history),
             )
 
             expect(result.artistFrequency.size).toBeGreaterThan(0)
@@ -676,7 +679,7 @@ describe('replenisher seam functions', () => {
                 createTrack(),
                 [],
                 [],
-                history as never,
+                partial(history),
             )
 
             expect(result.artistFrequency.get('beyoncé')).toBe(2)
@@ -944,7 +947,7 @@ describe('replenisher seam functions', () => {
             }
 
             const result = await collectAllCandidates(
-                autoplayContext as never,
+                partial(autoplayContext),
                 [createTrack()],
                 createUser(),
                 false,
@@ -1020,7 +1023,7 @@ describe('replenisher seam functions', () => {
                 )
                 selectDiverseCandidates.mockReturnValue(picks)
                 const result = await collectAllCandidates(
-                    context() as never,
+                    partial(context()),
                     [createTrack()],
                     createUser(),
                     false,
@@ -1123,7 +1126,7 @@ describe('replenisher seam functions', () => {
             })
             try {
                 await collectAllCandidates(
-                    {
+                    partial({
                         queue: createGuildQueue(),
                         currentTrack: createTrack(),
                         recentArtists: new Set(),
@@ -1146,7 +1149,7 @@ describe('replenisher seam functions', () => {
                         replayFrequentTrackIds: new Set(),
                         replayFrequentArtists: new Set(),
                         recentArtistIndices: new Map(),
-                    } as never,
+                    }),
                     [createTrack()],
                     null,
                     false,
@@ -1211,7 +1214,7 @@ describe('replenisher seam functions', () => {
             collectRecommendationCandidates.mockResolvedValue(new Map())
 
             const result = await collectAllCandidates(
-                autoplayContext as never,
+                partial(autoplayContext),
                 [createTrack()],
                 null,
                 false,
@@ -1285,7 +1288,7 @@ describe('replenisher seam functions', () => {
             const { selectDiverseCandidates } = require('./diversitySelector')
             selectDiverseCandidates.mockReturnValue([])
             return collectAllCandidates(
-                ctx as never,
+                partial(ctx),
                 [createTrack()],
                 null,
                 false,
@@ -1548,7 +1551,7 @@ describe('replenisher seam functions', () => {
                 mood,
                 createTrack(),
                 'similar',
-                { id: 'user-1' } as never,
+                partial({ id: 'user-1' }),
                 { reserveAnchor: true },
             )
 
@@ -1625,7 +1628,7 @@ describe('replenisher seam functions', () => {
                     mood,
                     createTrack(),
                     'similar',
-                    { id: 'user-1' } as never,
+                    partial({ id: 'user-1' }),
                 )
 
                 expect(ranked.map((t) => t.track.title)).toEqual([
@@ -1675,7 +1678,7 @@ describe('replenisher seam functions', () => {
                     mood,
                     createTrack(),
                     'similar',
-                    { id: 'user-1' } as never,
+                    partial({ id: 'user-1' }),
                 )
 
                 expect(ranked.map((t) => t.track.title)).toEqual([

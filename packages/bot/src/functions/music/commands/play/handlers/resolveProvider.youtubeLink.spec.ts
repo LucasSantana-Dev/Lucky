@@ -1,3 +1,5 @@
+import { partial } from '../../../../../../tests/utils/partial.js'
+import type { Track } from 'discord-player'
 import { QueryType } from 'discord-player'
 
 const warnLogMock = jest.fn()
@@ -35,16 +37,16 @@ const PLAYLIST_URL = 'https://www.youtube.com/playlist?list=PLxyz'
 describe('resolveQueryWithFallbacks with a YouTube link', () => {
     const originalEnv = process.env.HOSTED_YOUTUBE_ENABLED
     let player: { play: jest.Mock<(...args: unknown[]) => Promise<unknown>> }
-    const voiceChannel = { id: 'vc-1' } as never
+    const voiceChannel = partial({ id: 'vc-1' })
 
     const resolve = (query: string) =>
         resolveQueryWithFallbacks({
-            player: player as never,
+            player: partial(player),
             voiceChannel,
             query,
             requestedProvider: 'default',
             searchEngine: QueryType.AUTO,
-            playOptions: { searchEngine: QueryType.AUTO } as never,
+            playOptions: partial({ searchEngine: QueryType.AUTO }),
         })
 
     const engines = () =>
@@ -72,9 +74,9 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
         const track = { title: 'Song Title' }
         player.play
             .mockRejectedValueOnce(
-                new NoResultError('No results found') as never,
+                partial(new NoResultError('No results found')),
             )
-            .mockResolvedValueOnce(track as never)
+            .mockResolvedValueOnce(partial(track))
 
         const { result, telemetry } = await resolve(VIDEO_URL)
 
@@ -94,9 +96,9 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
         const track = { title: 'Song Title' }
         player.play
             .mockRejectedValueOnce(
-                new Error('Bridge exhausted: every stage failed') as never,
+                partial(new Error('Bridge exhausted: every stage failed')),
             )
-            .mockResolvedValueOnce(track as never)
+            .mockResolvedValueOnce(partial(track))
 
         const { telemetry } = await resolve('https://youtu.be/abcDEF12345')
 
@@ -107,11 +109,11 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
         const track = { title: 'Song Title' }
         player.play
             .mockRejectedValueOnce(
-                new NoResultError('No results found') as never,
+                partial(new NoResultError('No results found')),
             )
-            .mockRejectedValueOnce(new NoResultError('spotify') as never)
-            .mockRejectedValueOnce(new NoResultError('spotify retry') as never)
-            .mockResolvedValueOnce(track as never)
+            .mockRejectedValueOnce(partial(new NoResultError('spotify')))
+            .mockRejectedValueOnce(partial(new NoResultError('spotify retry')))
+            .mockResolvedValueOnce(partial(track))
 
         const { result, telemetry } = await resolve(
             'https://music.youtube.com/watch?v=abcDEF12345',
@@ -130,8 +132,8 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
     it('rethrows the link error when the title search finds nothing', async () => {
         const linkError = new NoResultError('No results found for link')
         player.play
-            .mockRejectedValueOnce(linkError as never)
-            .mockRejectedValue(new NoResultError('nothing') as never)
+            .mockRejectedValueOnce(partial(linkError))
+            .mockRejectedValue(partial(new NoResultError('nothing')))
 
         await expect(resolve(VIDEO_URL)).rejects.toBe(linkError)
     })
@@ -140,16 +142,16 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
         const voiceError = new Error('Cannot connect to voice')
         player.play
             .mockRejectedValueOnce(
-                new NoResultError('No results found') as never,
+                partial(new NoResultError('No results found')),
             )
-            .mockRejectedValue(voiceError as never)
+            .mockRejectedValue(partial(voiceError))
 
         await expect(resolve(VIDEO_URL)).rejects.toBe(voiceError)
     })
 
     it('rethrows the link error when oEmbed has no title', async () => {
         const linkError = new NoResultError('No results found for link')
-        player.play.mockRejectedValueOnce(linkError as never)
+        player.play.mockRejectedValueOnce(partial(linkError))
         fetchYoutubeOEmbedMock.mockResolvedValue(null)
 
         await expect(resolve(VIDEO_URL)).rejects.toBe(linkError)
@@ -158,7 +160,7 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
 
     it('does not fall back on errors other than a missing result', async () => {
         const voiceError = new Error('Cannot connect to voice')
-        player.play.mockRejectedValueOnce(voiceError as never)
+        player.play.mockRejectedValueOnce(partial(voiceError))
 
         await expect(resolve(VIDEO_URL)).rejects.toBe(voiceError)
         expect(fetchYoutubeOEmbedMock).not.toHaveBeenCalled()
@@ -166,7 +168,7 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
 
     it('answers a failed playlist-only link with YoutubePlaylistUnavailableError', async () => {
         player.play.mockRejectedValueOnce(
-            new NoResultError('No results') as never,
+            partial(new NoResultError('No results')),
         )
 
         await expect(resolve(PLAYLIST_URL)).rejects.toBeInstanceOf(
@@ -177,7 +179,7 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
 
     it('leaves a playlist link that resolves alone', async () => {
         const track = { title: 'First' }
-        player.play.mockResolvedValueOnce(track as never)
+        player.play.mockResolvedValueOnce(partial(track))
 
         const { telemetry } = await resolve(PLAYLIST_URL)
 
@@ -191,7 +193,7 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
 
         it('skips the link and searches the title directly', async () => {
             const track = { title: 'Song Title' }
-            player.play.mockResolvedValueOnce(track as never)
+            player.play.mockResolvedValueOnce(partial(track))
 
             const { result, telemetry } = await resolve(VIDEO_URL)
 
@@ -212,7 +214,7 @@ describe('resolveQueryWithFallbacks with a YouTube link', () => {
 
         it('rethrows the text search error when no provider has the title', async () => {
             const textError = new NoResultError('No results found')
-            player.play.mockRejectedValue(textError as never)
+            player.play.mockRejectedValue(partial(textError))
 
             await expect(resolve(VIDEO_URL)).rejects.toBe(textError)
             expect(engines()).not.toContain(QueryType.YOUTUBE_SEARCH)

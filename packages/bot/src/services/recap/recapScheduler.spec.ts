@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import {
     ButtonStyle,
     ChannelType,
@@ -1286,14 +1287,14 @@ describe('RecapScheduler (#2678)', () => {
 
     describe('resolveRecapChannel (#3062)', () => {
         function guildFor(channel: unknown, fetchError?: unknown) {
-            return {
+            return partial({
                 members: { me: {} },
                 channels: {
                     fetch: fetchError
                         ? jest.fn().mockRejectedValue(fetchError)
                         : jest.fn().mockResolvedValue(channel),
                 },
-            } as never
+            })
         }
         const sendable = (type: ChannelType) => ({
             type,

@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import { Collection } from 'discord.js'
 
 const getClientMock = jest.fn()
@@ -52,7 +53,7 @@ function makeClient(
         },
         roles: { fetch: jest.fn().mockResolvedValue(role) },
     }
-    return { guilds: { fetch: jest.fn().mockResolvedValue(guild) } } as never
+    return partial({ guilds: { fetch: jest.fn().mockResolvedValue(guild) } })
 }
 
 const JOB = (over: any = {}) => ({

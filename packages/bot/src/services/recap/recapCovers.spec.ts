@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import {
     COVER_MAX_BYTES,
     fetchCover,
@@ -20,7 +21,7 @@ function imageResponse(
         typeof bytes === 'number'
             ? Uint8Array.from({ length: bytes }, (_, i) => JPEG_MAGIC[i] ?? 1)
             : bytes
-    return new Response(body as never, { status, headers })
+    return new Response(partial(body), { status, headers })
 }
 
 describe('sanitizeCardText', () => {

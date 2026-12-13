@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import {
     closePlayStartWatch,
     openPlayStartWatch,
@@ -5,7 +6,7 @@ import {
     waitForPlayStartOutcome,
 } from './playStartWatch'
 
-const track = (id: string) => ({ id }) as never
+const track = (id: string) => partial({ id })
 
 describe('playStartWatch', () => {
     afterEach(() => {

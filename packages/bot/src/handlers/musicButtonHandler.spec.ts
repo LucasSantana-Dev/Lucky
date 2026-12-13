@@ -1,3 +1,5 @@
+import { partial } from '../../tests/utils/partial.js'
+import type { GuildQueue } from 'discord-player'
 import { MUSIC_BUTTON_IDS } from '../types/musicButtons'
 
 const resolveGuildQueueMock = jest.fn()
@@ -201,7 +203,7 @@ describe('handleMusicButtonInteraction — previous button (#1191)', () => {
 
     it('goes back when a previous track exists', async () => {
         const queue = createQueue()
-        queue.history.previousTrack = { id: 't1' } as never
+        queue.history.previousTrack = partial({ id: 't1' })
         resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
         const interaction = createInteraction(MUSIC_BUTTON_IDS.PREVIOUS)
 
@@ -225,7 +227,7 @@ describe('handleMusicButtonInteraction — previous button (#1191)', () => {
             tracks: { toArray: () => [{ id: 'next' }, previous] },
             node,
         })
-        rememberFinishedTrack(queue as never, previous as never)
+        rememberFinishedTrack(partial<GuildQueue>(queue), partial(previous))
         resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
         const interaction = createInteraction(MUSIC_BUTTON_IDS.PREVIOUS)
 
@@ -239,7 +241,7 @@ describe('handleMusicButtonInteraction — previous button (#1191)', () => {
 
     it('surfaces an error embed when the queue op throws (no silent desync)', async () => {
         const queue = createQueue()
-        queue.history.previousTrack = { id: 't1' } as never
+        queue.history.previousTrack = partial({ id: 't1' })
         queue.history.back.mockRejectedValue(new Error('voice connection lost'))
         resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
         const interaction = createInteraction(MUSIC_BUTTON_IDS.PREVIOUS)
@@ -257,7 +259,7 @@ describe('handleMusicButtonInteraction — previous button (#1191)', () => {
 
     it('counts an expired interaction (10062) instead of reporting an error', async () => {
         const queue = createQueue()
-        queue.history.previousTrack = { id: 't1' } as never
+        queue.history.previousTrack = partial({ id: 't1' })
         queue.history.back.mockRejectedValue(
             Object.assign(new Error('Unknown interaction'), { code: 10062 }),
         )
@@ -298,7 +300,7 @@ describe('handleMusicButtonInteraction - thumbs buttons (#2658)', () => {
         const interaction = thumbsInteraction(MUSIC_BUTTON_IDS.LIKE)
         const answer = { id: 'answer-1', components: [] }
         ;(interaction.followUp as jest.Mock).mockResolvedValueOnce(
-            answer as never,
+            partial(answer),
         )
 
         await handleMusicButtonInteraction(asButtonInteraction(interaction))

@@ -1,3 +1,4 @@
+import { partial } from '../../../../../../tests/utils/partial.js'
 import { QueryType } from 'discord-player'
 import type { VoiceChannel } from 'discord.js'
 
@@ -384,8 +385,8 @@ describe('resolveQueryWithFallbacks', () => {
                 .mockResolvedValueOnce({ track: mockTrack })
 
             await resolveQueryWithFallbacks({
-                player: mockPlayer as never,
-                voiceChannel: mockVoiceChannel as never,
+                player: partial(mockPlayer),
+                voiceChannel: partial(mockVoiceChannel),
                 query: 'chico preto jurandyr',
                 requestedProvider: 'spotify',
                 searchEngine: QueryType.SPOTIFY_SEARCH,
@@ -753,12 +754,12 @@ function makeMockTrack(title: string, author: string) {
 }
 
 describe('resolveQueryWithFallbacks onSearchResolved', () => {
-    const channel = { id: 'vc-1' } as never
+    const channel = partial({ id: 'vc-1' })
     const searchResultOf = (...titles: string[]) =>
-        ({
+        partial({
             tracks: titles.map((t) => makeMockTrack(t, 'Artist')),
             hasPlaylist: () => false,
-        }) as never
+        })
 
     it('is called with the reranked result from inside afterSearch, before play resolves', async () => {
         const seen: unknown[] = []

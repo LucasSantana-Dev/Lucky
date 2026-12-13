@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 const interactionReplyMock = jest.fn()
 const requireGuildMock = jest.fn()
 const setArtistFeedbackMock = jest.fn()
@@ -69,7 +70,7 @@ function run({ sub, artist = null, member = null }: Options) {
             getUser: () => member,
         },
     }
-    return tasteCommand.execute({ client: {}, interaction } as never)
+    return tasteCommand.execute(partial({ client: {}, interaction }))
 }
 
 const replied = () => interactionReplyMock.mock.calls[0][0].content
