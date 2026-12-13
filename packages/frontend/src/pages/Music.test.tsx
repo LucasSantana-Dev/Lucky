@@ -7,11 +7,25 @@ import { useMusicPlayer } from '@/hooks/useMusicPlayer'
 
 vi.mock('@/hooks/useGuildSelection')
 vi.mock('@/hooks/useMusicPlayer')
+const childProps = vi.hoisted(() => ({
+    search: null as null | {
+        onPlay: (q: string, now?: boolean) => Promise<void>
+    },
+    importer: null as null | { onImport: (url: string) => Promise<void> },
+}))
 vi.mock('@/components/Music/SearchBar', () => ({
-    default: () => <div data-testid='search-bar'>SearchBar</div>,
+    default: (props: {
+        onPlay: (q: string, now?: boolean) => Promise<void>
+    }) => {
+        childProps.search = props
+        return <div data-testid='search-bar'>SearchBar</div>
+    },
 }))
 vi.mock('@/components/Music/ImportPlaylist', () => ({
-    default: () => <div data-testid='import-playlist'>ImportPlaylist</div>,
+    default: (props: { onImport: (url: string) => Promise<void> }) => {
+        childProps.importer = props
+        return <div data-testid='import-playlist'>ImportPlaylist</div>
+    },
 }))
 vi.mock('@/components/Music/QueueList', () => ({
     // `disabled` is deliberately NOT wired to the native `disabled` attribute:
@@ -721,5 +735,112 @@ describe('MusicPage', () => {
         )
         fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
         expect(clearError).toHaveBeenCalledOnce()
+    })
+
+    describe('streaming layout wiring', () => {
+        function renderWith(overrides: Record<string, unknown> = {}) {
+            vi.mocked(useGuildSelection).mockReturnValue({
+                selectedGuild: mockGuild,
+            } as any)
+            vi.mocked(useMusicPlayer).mockReturnValue({
+                ...mockPlayer,
+                ...overrides,
+            } as any)
+            return render(
+                <MemoryRouter>
+                    <MusicPage />
+                </MemoryRouter>,
+            )
+        }
+
+        test('space toggles play and pause outside text fields', () => {
+            const pause = vi.fn()
+            const resume = vi.fn()
+            renderWith({
+                pause,
+                resume,
+                state: {
+                    ...mockPlayer.state,
+                    isPlaying: true,
+                    tracks: [mockTrack],
+                },
+            })
+            fireEvent.keyDown(window, { key: ' ' })
+            expect(pause).toHaveBeenCalledOnce()
+            fireEvent.keyDown(window, { key: ' ', ctrlKey: true })
+            expect(pause).toHaveBeenCalledOnce()
+            expect(resume).not.toHaveBeenCalled()
+        })
+
+        test('space resumes when paused and ignores inputs', () => {
+            const resume = vi.fn()
+            renderWith({ resume })
+            const input = document.createElement('input')
+            document.body.appendChild(input)
+            fireEvent.keyDown(input, { key: ' ' })
+            expect(resume).not.toHaveBeenCalled()
+            fireEvent.keyDown(window, { key: ' ' })
+            expect(resume).toHaveBeenCalledOnce()
+            input.remove()
+        })
+
+        test('space does nothing while the player is not connected', () => {
+            const resume = vi.fn()
+            renderWith({ resume, isConnected: false })
+            fireEvent.keyDown(window, { key: ' ' })
+            expect(resume).not.toHaveBeenCalled()
+        })
+
+        test.each(['queue', 'autoplay'] as const)(
+            'shows the repeat button for %s mode',
+            (mode) => {
+                renderWith({
+                    state: {
+                        ...mockPlayer.state,
+                        tracks: [mockTrack],
+                        repeatMode: mode,
+                    },
+                })
+                const button = screen.getByRole('button', {
+                    name: new RegExp(`Repeat`, 'i'),
+                })
+                expect(button.querySelector('svg')).not.toBeNull()
+            },
+        )
+
+        test('search and import call the player and surface failures', async () => {
+            const play = vi
+                .fn()
+                .mockResolvedValueOnce(true)
+                .mockResolvedValueOnce(false)
+            const importPlaylist = vi
+                .fn()
+                .mockResolvedValueOnce(true)
+                .mockResolvedValueOnce(false)
+            renderWith({ play, importPlaylist })
+            await expect(
+                childProps.search?.onPlay('song', true),
+            ).resolves.toBeUndefined()
+            expect(play).toHaveBeenCalledWith('song', undefined, true)
+            await expect(childProps.search?.onPlay('song')).rejects.toThrow()
+            await expect(
+                childProps.importer?.onImport('https://x'),
+            ).resolves.toBeUndefined()
+            await expect(
+                childProps.importer?.onImport('https://x'),
+            ).rejects.toThrow()
+        })
+
+        test('search and import refuse while the player is not connected', async () => {
+            const play = vi.fn()
+            const importPlaylist = vi.fn()
+            renderWith({ play, importPlaylist, isConnected: false })
+            await expect(childProps.search?.onPlay('song')).rejects.toThrow()
+            await expect(
+                childProps.importer?.onImport('https://x'),
+            ).rejects.toThrow()
+            expect(play).not.toHaveBeenCalled()
+            expect(importPlaylist).not.toHaveBeenCalled()
+        })
     })
 })
