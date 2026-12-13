@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 const infoLog = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
     infoLog: (...args: unknown[]) => infoLog(...args),
@@ -116,9 +117,9 @@ describe('listenerReach', () => {
         const src = {
             queues: () => [queue(EXTERNAL, ['a', 'b']), queue(INTERNAL, ['c'])],
         }
-        await recordListenerReach(src as never, now, redis)
+        await recordListenerReach(partial(src), now, redis)
         await recordListenerReach(
-            { queues: () => [queue(EXTERNAL, ['a'])] } as never,
+            partial({ queues: () => [queue(EXTERNAL, ['a'])] }),
             now + 60_000,
             redis,
         )
@@ -140,13 +141,13 @@ describe('listenerReach', () => {
     it('writes nothing when nobody is listening or Redis is down', async () => {
         const redis = fakeRedis()
         await recordListenerReach(
-            { queues: () => [queue(EXTERNAL, [])] } as never,
+            partial({ queues: () => [queue(EXTERNAL, [])] }),
             Date.now(),
             redis,
         )
         expect(redis.pfadd).not.toHaveBeenCalled()
         await expect(
-            recordListenerReach({ queues: () => [] } as never),
+            recordListenerReach(partial({ queues: () => [] })),
         ).resolves.toBeUndefined()
         await expect(logListenerReach()).resolves.toBeUndefined()
         expect(infoLog).not.toHaveBeenCalled()
@@ -158,7 +159,7 @@ describe('listenerReach', () => {
         redis.pfcount.mockRejectedValueOnce(new Error('down'))
         await expect(
             recordListenerReach(
-                { queues: () => [queue(EXTERNAL, ['a'])] } as never,
+                partial({ queues: () => [queue(EXTERNAL, ['a'])] }),
                 Date.now(),
                 redis,
             ),

@@ -59,7 +59,7 @@ export default function HeaderSearch() {
                         }}
                         placeholder={t('headerSearch.placeholder')}
                         autoComplete='off'
-                        className='lucky-focus-visible h-10 w-full rounded-full border border-lucky-border bg-lucky-bg-secondary pl-9 pr-4 text-sm text-lucky-text-primary placeholder:text-lucky-text-subtle hover:border-lucky-border-strong'
+                        className='lucky-focus-visible h-10 w-full rounded-full border border-transparent bg-lucky-bg-active pl-9 pr-4 text-sm text-lucky-text-primary placeholder:text-lucky-text-subtle hover:border-lucky-border-strong focus:border-lucky-border-strong'
                         {...combobox.inputProps}
                     />
                 </label>

@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import type { Track, GuildQueue } from 'discord-player'
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -42,14 +43,14 @@ describe('diversitySelector', () => {
         }
 
         mockQueue = {
-            tracks: {
+            tracks: partial({
                 toArray: jest.fn(() => []),
-            } as never,
-            history: {
+            }),
+            history: partial({
                 tracks: {
                     toArray: jest.fn(() => []),
                 } as never,
-            } as never,
+            }),
         }
     })
 
@@ -1294,9 +1295,9 @@ describe('diversitySelector', () => {
             const queueRemove = jest.fn()
             let mockQueueWithTracks: Partial<GuildQueue> = {
                 ...mockQueue,
-                tracks: {
+                tracks: partial({
                     toArray: jest.fn(() => [dupTrack as Track]),
-                } as never,
+                }),
                 node: { remove: queueRemove } as any,
             }
             purgeDuplicatesOfCurrentTrack(
@@ -1313,9 +1314,9 @@ describe('diversitySelector', () => {
             }
             mockQueueWithTracks = {
                 ...mockQueue,
-                tracks: {
+                tracks: partial({
                     toArray: jest.fn(() => [otherTrack as Track]),
-                } as never,
+                }),
                 node: { remove: jest.fn() } as any,
             }
             purgeDuplicatesOfCurrentTrack(
@@ -1328,7 +1329,7 @@ describe('diversitySelector', () => {
 
             mockQueueWithTracks = {
                 ...mockQueue,
-                tracks: { toArray: jest.fn(() => []) } as never,
+                tracks: partial({ toArray: jest.fn(() => []) }),
                 node: { remove: jest.fn() } as any,
             }
             expect(() => {
@@ -1353,8 +1354,8 @@ describe('diversitySelector', () => {
         test('marks and records each selected track with user ID or undefined', async () => {
             const mockQueueWithAdd: Partial<GuildQueue> = {
                 ...mockQueue,
-                guild: { id: 'guild-id-123' } as never,
-                tracks: { toArray: jest.fn(() => []) } as never,
+                guild: partial({ id: 'guild-id-123' }),
+                tracks: partial({ toArray: jest.fn(() => []) }),
                 addTrack: jest.fn(),
             }
 
@@ -1392,7 +1393,7 @@ describe('diversitySelector', () => {
 
             await addSelectedTracks(
                 mockQueueWithAdd as GuildQueue,
-                selected as never,
+                partial(selected),
                 new Set(),
                 new Set(),
                 'requesting-user-id',
@@ -1411,7 +1412,7 @@ describe('diversitySelector', () => {
             jest.clearAllMocks()
             await addSelectedTracks(
                 mockQueueWithAdd as GuildQueue,
-                [selected[0] as never],
+                [partial(selected[0])],
                 new Set(),
                 new Set(),
             )
@@ -1428,8 +1429,8 @@ describe('diversitySelector', () => {
         test('passes autoplay mode when provided', async () => {
             const mockQueueWithAdd: Partial<GuildQueue> = {
                 ...mockQueue,
-                guild: { id: 'guild-id-123' } as never,
-                tracks: { toArray: jest.fn(() => []) } as never,
+                guild: partial({ id: 'guild-id-123' }),
+                tracks: partial({ toArray: jest.fn(() => []) }),
                 addTrack: jest.fn(),
             }
 
@@ -1453,7 +1454,7 @@ describe('diversitySelector', () => {
 
             await addSelectedTracks(
                 mockQueueWithAdd as GuildQueue,
-                selected as never,
+                partial(selected),
                 new Set(),
                 new Set(),
                 'user-id',
@@ -1471,7 +1472,7 @@ describe('diversitySelector', () => {
             jest.clearAllMocks()
             await addSelectedTracks(
                 mockQueueWithAdd as GuildQueue,
-                selected as never,
+                partial(selected),
                 new Set(),
                 new Set(),
                 'user-id',
@@ -1489,7 +1490,7 @@ describe('diversitySelector', () => {
             jest.clearAllMocks()
             await addSelectedTracks(
                 mockQueueWithAdd as GuildQueue,
-                selected as never,
+                partial(selected),
                 new Set(),
                 new Set(),
                 'user-id',

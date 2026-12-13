@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 import type { Client, Guild, GuildMember, Role } from 'discord.js'
 
 const debugLogMock = jest.fn()
@@ -58,20 +59,20 @@ describe('followerRoleSync', () => {
             }),
         } as unknown as Response)
 
-        mockRole = {
+        mockRole = partial({
             id: 'role-123',
-        } as never
+        })
 
-        mockMember = {
+        mockMember = partial({
             id: 'user-123',
             roles: {
                 cache: new Map([['role-123', mockRole]]),
                 add: jest.fn(),
                 remove: jest.fn(),
             } as any,
-        } as never
+        })
 
-        mockGuild = {
+        mockGuild = partial({
             id: 'guild-123',
             members: {
                 fetch: jest.fn().mockResolvedValue(mockMember),
@@ -79,7 +80,7 @@ describe('followerRoleSync', () => {
             roles: {
                 cache: new Map([['role-123', mockRole]]),
             } as any,
-        } as never
+        })
 
         mockClient = {
             guilds: {

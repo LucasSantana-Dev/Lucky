@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { Track } from 'discord-player'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 
@@ -119,7 +121,7 @@ describe('createResilientStream: HOSTED_YOUTUBE_ENABLED = false (#2475 follow-up
         mockStreamViaSoundCloud.mockResolvedValue('soundcloud-stream')
         const track = makeTrack('https://www.youtube.com/watch?v=abc123')
 
-        const result = await createResilientStream(track as never)
+        const result = await createResilientStream(partial<Track>(track))
 
         expect(result).toBe('soundcloud-stream')
         expect(mockSpawn).not.toHaveBeenCalled()
@@ -130,7 +132,7 @@ describe('createResilientStream: HOSTED_YOUTUBE_ENABLED = false (#2475 follow-up
         mockStreamViaSoundCloud.mockResolvedValue('soundcloud-stream')
         const track = makeTrack('https://open.spotify.com/track/123')
 
-        const result = await createResilientStream(track as never)
+        const result = await createResilientStream(partial<Track>(track))
 
         expect(result).toBe('soundcloud-stream')
         expect(mockSpawn).not.toHaveBeenCalled()
@@ -204,7 +206,7 @@ describe('createResilientStream: kill-switch guardrail', () => {
             process.env.HOSTED_YOUTUBE_ENABLED = value
 
             const result = await createResilientStream(
-                makeTrack(SPOTIFY_URL) as never,
+                partial(makeTrack(SPOTIFY_URL)),
             )
 
             expect(result).toBe('soundcloud-stream')
@@ -224,7 +226,7 @@ describe('createResilientStream: kill-switch guardrail', () => {
         'https://youtu.be/abc123',
         'https://music.youtube.com/watch?v=abc123',
     ])('a YouTube URL track (%s) never reaches YouTube', async (url) => {
-        const result = await createResilientStream(makeTrack(url) as never)
+        const result = await createResilientStream(partial(makeTrack(url)))
 
         expect(result).toBe('soundcloud-stream')
         expectNoYoutubeReached()
@@ -238,7 +240,7 @@ describe('createResilientStream: kill-switch guardrail', () => {
         })
 
         const result = await createResilientStream(
-            makeTrack(SPOTIFY_URL) as never,
+            partial(makeTrack(SPOTIFY_URL)),
         )
 
         expect(result).toBe('soundcloud-stream')
@@ -252,7 +254,7 @@ describe('createResilientStream: kill-switch guardrail', () => {
     it('the onBeforeCreateStream entry for Spotify never reaches YouTube', async () => {
         const track = { ...makeTrack(SPOTIFY_URL), source: 'spotify' }
 
-        const result = await streamSpotifyTrackViaBridge(track as never)
+        const result = await streamSpotifyTrackViaBridge(partial<Track>(track))
 
         expect(result).toBe('soundcloud-stream')
         expectNoYoutubeReached()
@@ -260,9 +262,9 @@ describe('createResilientStream: kill-switch guardrail', () => {
 
     it('kill-switch rejections never open the yt-dlp block breaker', async () => {
         for (let i = 0; i < 3; i++) {
-            await createResilientStream(makeTrack(SPOTIFY_URL) as never)
+            await createResilientStream(partial(makeTrack(SPOTIFY_URL)))
             await createResilientStream(
-                makeTrack('https://www.youtube.com/watch?v=abc123') as never,
+                partial(makeTrack('https://www.youtube.com/watch?v=abc123')),
             )
         }
 
@@ -275,7 +277,7 @@ describe('createResilientStream: kill-switch guardrail', () => {
         setImmediate(() => proc.stdout.emit('data', Buffer.from('bytes')))
 
         const result = await createResilientStream(
-            makeTrack('https://soundcloud.com/artist/track') as never,
+            partial(makeTrack('https://soundcloud.com/artist/track')),
         )
 
         expect(result).toBeDefined()
@@ -298,7 +300,7 @@ describe('createResilientStream: kill-switch guardrail', () => {
         mockStreamViaSoundCloud.mockResolvedValue(null)
 
         await expect(
-            createResilientStream(makeTrack(SPOTIFY_URL) as never),
+            createResilientStream(partial(makeTrack(SPOTIFY_URL))),
         ).rejects.toThrow('Bridge exhausted')
         expect(mockSpawn).toHaveBeenCalled()
         expect(mockGetInnertube).toHaveBeenCalled()

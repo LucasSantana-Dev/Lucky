@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 const mockWarnLog = jest.fn()
 const mockDebugLog = jest.fn()
 const mockTranslatorForInteraction = jest.fn()
@@ -83,20 +84,20 @@ describe('nowPlayingDisplay', () => {
         mockCreateNowPlayingButtons.mockReturnValue(['panel-row'])
         mockGetAutoplayCount.mockResolvedValue(3)
 
-        mockGuild = {
+        mockGuild = partial({
             id: 'guild-123',
-        } as never
+        })
 
-        mockChannel = {
+        mockChannel = partial({
             id: 'channel-456',
             send: jest.fn(),
-        } as never
+        })
 
-        mockMessage = {
+        mockMessage = partial({
             id: 'message-789',
             react: jest.fn().mockResolvedValue(undefined),
             edit: jest.fn().mockResolvedValue(undefined),
-        } as never
+        })
 
         mockTrack = {
             title: 'Test Track',
@@ -114,8 +115,8 @@ describe('nowPlayingDisplay', () => {
                 channel: mockChannel as TextChannel,
             },
             currentTrack: mockTrack as Track,
-            node: { isPaused: () => false } as never,
-            tracks: { toArray: () => [], size: 0 } as never,
+            node: partial({ isPaused: () => false }),
+            tracks: partial({ toArray: () => [], size: 0 }),
             repeatMode: 0,
         }
 
@@ -241,11 +242,11 @@ describe('nowPlayingDisplay', () => {
             mockTrack.requestedBy = {
                 username: 'alice',
             } as Track['requestedBy']
-            mockTrack.playlist = {
+            mockTrack.playlist = partial({
                 type: 'album',
                 title: 'Abbey Road',
                 tracks: [{ url: 'https://example.com/other' }, mockTrack],
-            } as never
+            })
 
             await sendNowPlayingEmbed(
                 mockQueue as GuildQueue,

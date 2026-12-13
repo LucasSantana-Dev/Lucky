@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { MessageFlags } from 'discord.js'
 
 const errorLogMock = jest.fn()
@@ -53,7 +54,11 @@ function interactionFor({
         member: { voice: { channel: inVoice ? { id: 'vc1' } : null } },
         message: { id: messageId, createdTimestamp: Date.now() - ageMs, edit },
     }
-    return { interaction: interaction as never, followUp, edit }
+    return {
+        interaction: partial(interaction),
+        followUp,
+        edit,
+    }
 }
 
 const PLAYLIST = [

@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import type { Track, GuildQueue } from 'discord-player'
 import type { Guild, Client } from 'discord.js'
 
@@ -48,12 +49,12 @@ describe('lastfmScrobbler', () => {
         jest.clearAllMocks()
         mockIsEnabled.mockResolvedValue(true)
 
-        mockGuild = {
+        mockGuild = partial({
             id: 'guild-123',
-        } as never
+        })
 
         mockClient = {
-            user: { id: 'bot-id', username: 'Lucky' } as never,
+            user: partial({ id: 'bot-id', username: 'Lucky' }),
         }
 
         mockTrack = {
@@ -61,15 +62,15 @@ describe('lastfmScrobbler', () => {
             author: 'Test Artist',
             url: 'https://spotify.com/track/123',
             durationMS: 180000, // 3 minutes
-            requestedBy: {
+            requestedBy: partial({
                 id: 'user-123',
                 username: 'TestUser',
-            } as never,
+            }),
         }
 
         mockQueue = {
             guild: mockGuild as Guild,
-            player: { client: mockClient as Client } as never,
+            player: partial({ client: mockClient as Client }),
             metadata: { requestedBy: { id: 'user-123' } },
             currentTrack: mockTrack as Track,
         }
@@ -158,10 +159,10 @@ describe('lastfmScrobbler', () => {
         })
 
         it('disallows env fallback for identified requesters', async () => {
-            mockTrack.requestedBy = {
+            mockTrack.requestedBy = partial({
                 id: 'user-123',
                 username: 'User',
-            } as never
+            })
 
             await updateLastFmNowPlaying(
                 mockQueue as GuildQueue,
@@ -260,14 +261,14 @@ describe('lastfmScrobbler', () => {
                 author: 'Artist A',
                 url: 'https://spotify.com/track/A',
                 durationMS: 180000,
-                requestedBy: { id: 'user-123', username: 'User' } as never,
+                requestedBy: partial({ id: 'user-123', username: 'User' }),
             }
             const trackB: Partial<Track> = {
                 title: 'Track B',
                 author: 'Artist B',
                 url: 'https://spotify.com/track/B',
                 durationMS: 180000,
-                requestedBy: { id: 'user-123', username: 'User' } as never,
+                requestedBy: partial({ id: 'user-123', username: 'User' }),
             }
 
             // Track A is current and its now-playing request completes normally.
@@ -357,7 +358,7 @@ describe('lastfmScrobbler', () => {
                 title: 'Other Track',
                 author: 'Other Artist',
                 durationMS: 240000,
-                requestedBy: { id: 'user-456', username: 'Other' } as never,
+                requestedBy: partial({ id: 'user-456', username: 'Other' }),
             }
 
             await scrobbleCurrentTrackIfLastFm(
@@ -423,10 +424,10 @@ describe('lastfmScrobbler', () => {
         })
 
         it('disallows env fallback for identified requesters', async () => {
-            mockTrack.requestedBy = {
+            mockTrack.requestedBy = partial({
                 id: 'user-123',
                 username: 'User',
-            } as never
+            })
 
             await scrobbleCurrentTrackIfLastFm(mockQueue as GuildQueue)
 
@@ -604,7 +605,7 @@ describe('lastfmScrobbler', () => {
         ]
 
         beforeEach(() => {
-            mockQueue.channel = {
+            mockQueue.channel = partial({
                 members: new Map([
                     member('user-123'),
                     member('friend-1'),
@@ -612,7 +613,7 @@ describe('lastfmScrobbler', () => {
                     member('bot-1', { bot: true }),
                     member('unlinked-1'),
                 ]),
-            } as never
+            })
             mockLastFm.getSessionKeyForUser.mockImplementation(async (id) => {
                 if (id === 'user-123') return 'requester-key'
                 if (id === 'friend-1') return 'friend-key'

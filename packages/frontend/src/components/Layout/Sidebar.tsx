@@ -55,29 +55,22 @@ function NavLinkItem({
                 data-active={active ? 'true' : 'false'}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                    'lucky-focus-visible group relative flex min-h-[38px] items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors duration-120',
+                    'lucky-focus-visible group relative flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-120',
                     active
                         ? 'bg-lucky-bg-active text-lucky-text-primary'
-                        : 'text-lucky-text-tertiary hover:bg-lucky-bg-tertiary hover:text-lucky-text-primary',
+                        : 'text-lucky-text-tertiary hover:text-lucky-text-primary',
                 )}
             >
-                <span
-                    className={cn(
-                        'absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r transition-colors duration-120',
-                        active ? 'bg-lucky-brand' : 'bg-transparent',
-                    )}
-                    aria-hidden='true'
-                />
                 <Icon
                     className={cn(
-                        'h-4 w-4 shrink-0 transition-colors duration-120',
+                        'h-5 w-5 shrink-0 transition-colors duration-120',
                         active
-                            ? 'text-lucky-brand-text'
-                            : 'text-lucky-text-subtle group-hover:text-lucky-text-tertiary',
+                            ? 'text-lucky-text-primary'
+                            : 'text-lucky-text-tertiary group-hover:text-lucky-text-primary',
                     )}
                     aria-hidden='true'
                 />
-                <span className='type-body-sm truncate font-medium'>
+                <span className='type-body-sm truncate font-bold'>
                     {label}
                 </span>
                 {badge !== undefined && badge > 0 && (
@@ -96,7 +89,7 @@ function NavLinkItem({
 function SectionTitle({ children }: { children: React.ReactNode }) {
     return (
         <p
-            className='type-meta mb-2 px-2 text-lucky-text-subtle uppercase tracking-[0.22em] text-[10px] font-semibold'
+            className='mb-1.5 px-3 text-xs font-bold text-lucky-text-subtle'
             aria-hidden='true'
         >
             {children}
@@ -134,14 +127,14 @@ function NavSectionBlock({
     const title = t(section.titleKey)
 
     return (
-        <div className={cn(bordered && 'border-t border-lucky-border/70 pt-4')}>
+        <div className={cn(bordered && 'pt-2')}>
             {section.collapsible ? (
                 <button
                     type='button'
                     onClick={() => setOpen((v) => !v)}
                     aria-expanded={open}
                     aria-controls={listId}
-                    className='lucky-focus-visible mb-2 flex w-full items-center justify-between rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-lucky-text-subtle hover:text-lucky-text-tertiary'
+                    className='lucky-focus-visible mb-1.5 flex w-full items-center justify-between rounded-md px-3 py-1 text-xs font-bold text-lucky-text-subtle hover:text-lucky-text-tertiary'
                 >
                     {title}
                     <ChevronDown
@@ -204,7 +197,7 @@ function NavSections({
                     />
                 ))}
                 {hasAdminAccess && (
-                    <div className='border-t border-lucky-border/70 pt-4'>
+                    <div className='pt-2'>
                         <SectionTitle>{t('ui.nav.admin')}</SectionTitle>
                         <ul className='space-y-0.5' role='list'>
                             {adminLinks.map((link) => (
@@ -228,7 +221,7 @@ function SidebarBrand() {
     return (
         <Link
             to='/'
-            className='lucky-focus-visible flex shrink-0 items-center gap-2.5 border-b border-lucky-border px-4 py-4 text-lucky-text-primary transition-colors hover:text-lucky-brand-text'
+            className='lucky-focus-visible flex shrink-0 items-center gap-2.5 px-5 pb-2 pt-5 text-lucky-text-primary transition-colors hover:text-lucky-brand-text'
         >
             <img
                 src='/lucky-logo-128.webp'
@@ -253,7 +246,7 @@ function SidebarBrand() {
 function SidebarUpdatesLink() {
     const { t } = useTranslation()
     return (
-        <div className='shrink-0 border-t border-lucky-border px-2 py-3'>
+        <div className='shrink-0 px-2 py-3'>
             <a
                 href={UPDATES_FOLLOW_URL}
                 target='_blank'
@@ -366,7 +359,7 @@ function Sidebar() {
             </AnimatePresence>
 
             <aside
-                className='hidden h-screen w-64 shrink-0 border-r border-lucky-border bg-lucky-bg-secondary lg:flex lg:sticky lg:top-0 lg:flex-col'
+                className='hidden h-full w-64 shrink-0 overflow-hidden rounded-xl bg-lucky-bg-secondary lg:flex lg:flex-col'
                 aria-label={t('ui.nav.sidebar')}
             >
                 {sidebarContent}

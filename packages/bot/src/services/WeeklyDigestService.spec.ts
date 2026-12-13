@@ -1,3 +1,4 @@
+import { partial } from '../../tests/utils/partial.js'
 import { ChannelType } from 'discord.js'
 import type { Client, TextChannel, Guild, Collection } from 'discord.js'
 
@@ -59,7 +60,7 @@ function makeMockTextChannel(
         type: ChannelType.GuildText,
         guildId: 'guild-123',
         guild: guild as Guild,
-        send: jest.fn(async () => ({})) as never,
+        send: partial(jest.fn(async () => ({}))),
         messages: {
             fetch: jest.fn(async () => new Map()),
         } as unknown as TextChannel['messages'],
@@ -296,9 +297,12 @@ describe('WeeklyDigestService', () => {
         test('skips when digest channel has wrong type', async () => {
             const svc = makeSvc()
             const guild = makeMockGuild()
-            const ch = makeMockTextChannel(guild, {
-                type: ChannelType.GuildVoice as unknown as typeof ChannelType.GuildText,
-            } as never)
+            const ch = makeMockTextChannel(
+                guild,
+                partial({
+                    type: ChannelType.GuildVoice as unknown as typeof ChannelType.GuildText,
+                }),
+            )
             const client = {
                 channels: { fetch: jest.fn(async () => ch) },
             } as unknown as Client
@@ -385,11 +389,14 @@ describe('WeeklyDigestService', () => {
                     () => Promise<unknown>
                 >
             ).mockResolvedValue(forumChannel as unknown as TextChannel)
-            const digestChannel = makeMockTextChannel(guild, {
-                send: jest.fn(async () => {
-                    throw new Error('Discord down')
+            const digestChannel = makeMockTextChannel(
+                guild,
+                partial({
+                    send: jest.fn(async () => {
+                        throw new Error('Discord down')
+                    }),
                 }),
-            } as never)
+            )
             const client = {
                 channels: { fetch: jest.fn(async () => digestChannel) },
             } as unknown as Client
@@ -418,11 +425,14 @@ describe('WeeklyDigestService', () => {
                 ],
             ])
             const guild = makeMockGuild()
-            const forumChannel = makeMockTextChannel(guild, {
-                messages: {
-                    fetch: jest.fn(async () => msgMap),
-                } as unknown as TextChannel['messages'],
-            } as never)
+            const forumChannel = makeMockTextChannel(
+                guild,
+                partial({
+                    messages: {
+                        fetch: jest.fn(async () => msgMap),
+                    } as unknown as TextChannel['messages'],
+                }),
+            )
             ;(
                 guild.channels!.fetch as jest.MockedFunction<
                     () => Promise<unknown>
@@ -515,13 +525,16 @@ describe('WeeklyDigestService', () => {
         test('recovers gracefully when message fetch fails', async () => {
             const svc = makeSvc()
             const guild = makeMockGuild()
-            const forumChannel = makeMockTextChannel(guild, {
-                messages: {
-                    fetch: jest.fn(async () => {
-                        throw new Error('ratelimit')
-                    }),
-                } as unknown as TextChannel['messages'],
-            } as never)
+            const forumChannel = makeMockTextChannel(
+                guild,
+                partial({
+                    messages: {
+                        fetch: jest.fn(async () => {
+                            throw new Error('ratelimit')
+                        }),
+                    } as unknown as TextChannel['messages'],
+                }),
+            )
             ;(
                 guild.channels!.fetch as jest.MockedFunction<
                     () => Promise<unknown>

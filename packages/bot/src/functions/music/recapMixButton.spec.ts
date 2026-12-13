@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { ButtonStyle, MessageFlags } from 'discord.js'
 import type { TFunction } from 'i18next'
 import type { ButtonInteraction } from 'discord.js'
@@ -518,7 +519,7 @@ describe('armed mix on voice join', () => {
         handleArmedMixVoiceJoin(
             client,
             { channelId: oldChannelId },
-            state as never,
+            partial(state),
         )
 
     beforeEach(() => {

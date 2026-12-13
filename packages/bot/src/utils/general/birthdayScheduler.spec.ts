@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 jest.mock('@lucky/shared/utils', () => {
     const findMany = jest.fn()
     const settingsFindUnique = jest.fn()
@@ -106,7 +107,7 @@ describe('BirthdayScheduler.tick', () => {
     test('no-ops when no birthdays match the date', async () => {
         dbMocks.findMany.mockResolvedValue([])
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -125,7 +126,7 @@ describe('BirthdayScheduler.tick', () => {
             birthdayChannelId: 'chan-1',
         })
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -149,7 +150,7 @@ describe('BirthdayScheduler.tick', () => {
             birthdayChannelId: null,
         })
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -164,7 +165,7 @@ describe('BirthdayScheduler.tick', () => {
             birthdayChannelId: 'chan-1',
         })
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -180,7 +181,7 @@ describe('BirthdayScheduler.tick', () => {
             birthdayChannelId: 'chan-1',
         })
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         let currentDate = new Date('2026-04-20T23:30:00Z')
         const scheduler = new BirthdayScheduler({ clock: () => currentDate })
         scheduler['client'] = client
@@ -217,7 +218,7 @@ describe('BirthdayScheduler.tick', () => {
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
-        scheduler['client'] = client as never
+        scheduler['client'] = partial(client)
         await scheduler.tick()
         expect(rolesAdd).toHaveBeenCalledWith('role-1', expect.any(String))
     })
@@ -239,7 +240,7 @@ describe('BirthdayScheduler.tick', () => {
         const guildWithRole = makeGuildWithRole(
             'role-2',
             new Map(),
-            roleMembers as never,
+            partial(roleMembers),
         )
         const client = {
             channels: { fetch: jest.fn() },
@@ -248,7 +249,7 @@ describe('BirthdayScheduler.tick', () => {
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
-        scheduler['client'] = client as never
+        scheduler['client'] = partial(client)
         await scheduler.tick()
         expect(revokeSpy).toHaveBeenCalledWith('role-2', expect.any(String))
     })
@@ -272,7 +273,7 @@ describe('BirthdayScheduler.tick', () => {
         const guildWithRole = makeGuildWithRole(
             'role-1',
             currentMembers,
-            roleMembers as never,
+            partial(roleMembers),
         )
         const client = {
             ...makeClient(sent),
@@ -281,7 +282,7 @@ describe('BirthdayScheduler.tick', () => {
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
-        scheduler['client'] = client as never
+        scheduler['client'] = partial(client)
         await scheduler.tick()
         expect(rolesAdd).not.toHaveBeenCalled()
         expect(u1AsRoleMember.roles.remove).not.toHaveBeenCalled()
@@ -290,7 +291,7 @@ describe('BirthdayScheduler.tick', () => {
     test('continues after a db error', async () => {
         dbMocks.findMany.mockRejectedValue(new Error('db down'))
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -313,7 +314,7 @@ describe('BirthdayScheduler.tick', () => {
             birthdayChannelId: 'chan-1',
         })
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -330,11 +331,11 @@ describe('BirthdayScheduler.tick', () => {
             birthdayChannelId: 'chan-missing',
         })
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = {
+        const client = partial({
             channels: {
                 fetch: jest.fn(() => Promise.resolve(null)),
             },
-        } as never
+        })
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -353,7 +354,7 @@ describe('BirthdayScheduler.tick', () => {
             birthdayChannelId: 'chan-1',
         })
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -384,7 +385,7 @@ describe('BirthdayScheduler.tick', () => {
             return Promise.resolve({ birthdayChannelId: null })
         })
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -400,10 +401,10 @@ describe('BirthdayScheduler.tick', () => {
         dbMocks.findMany.mockResolvedValue([])
         dbMocks.settingsFindMany.mockResolvedValue([])
         const tickSpy = jest.spyOn(BirthdayScheduler.prototype, 'tick')
-        const client = {
+        const client = partial({
             channels: { fetch: jest.fn() },
             guilds: { fetch: jest.fn() },
-        } as never
+        })
         const scheduler = new BirthdayScheduler({ tickIntervalMs: 100 })
         scheduler.start(client)
         await new Promise((resolve) => setTimeout(resolve, 50))
@@ -414,9 +415,9 @@ describe('BirthdayScheduler.tick', () => {
 
     test('stop() clears the timer', async () => {
         const clearIntervalSpy = jest.spyOn(global, 'clearInterval')
-        const client = {
+        const client = partial({
             channels: { fetch: jest.fn() },
-        } as never
+        })
         const scheduler = new BirthdayScheduler({ tickIntervalMs: 100 })
         dbMocks.findMany.mockResolvedValue([])
         dbMocks.settingsFindMany.mockResolvedValue([])
@@ -430,7 +431,7 @@ describe('BirthdayScheduler.tick', () => {
         dbMocks.findMany.mockResolvedValue([{ guildId: 'g1', userId: 'u1' }])
         dbMocks.settingsFindUnique.mockResolvedValue(null)
         const sent: Array<{ channelId: string; payload: unknown }> = []
-        const client = makeClient(sent) as never
+        const client = partial(makeClient(sent))
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -452,7 +453,7 @@ describe('BirthdayScheduler.tick', () => {
         dbMocks.settingsFindMany
             .mockResolvedValueOnce(page1)
             .mockResolvedValueOnce(page2)
-        const client = {
+        const client = partial({
             channels: { fetch: jest.fn() },
             guilds: {
                 fetch: jest.fn(() =>
@@ -468,7 +469,7 @@ describe('BirthdayScheduler.tick', () => {
                     }),
                 ),
             },
-        } as never
+        })
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })
@@ -490,7 +491,7 @@ describe('BirthdayScheduler.tick', () => {
             birthdayRoleId: `role-${i}`,
         }))
         dbMocks.settingsFindMany.mockResolvedValueOnce(partialPage)
-        const client = {
+        const client = partial({
             channels: { fetch: jest.fn() },
             guilds: {
                 fetch: jest.fn(() =>
@@ -506,7 +507,7 @@ describe('BirthdayScheduler.tick', () => {
                     }),
                 ),
             },
-        } as never
+        })
         const scheduler = new BirthdayScheduler({
             clock: () => new Date('2026-04-20T00:00:00Z'),
         })

@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import { Collection } from 'discord.js'
 
 const getClientMock = jest.fn()
@@ -54,7 +55,7 @@ function makeClient(
         },
         roles: { fetch: jest.fn().mockResolvedValue(role) },
     }
-    return { guilds: { fetch: jest.fn().mockResolvedValue(guild) } } as never
+    return partial({ guilds: { fetch: jest.fn().mockResolvedValue(guild) } })
 }
 
 const JOB = (over: any = {}) => ({
@@ -266,21 +267,23 @@ describe('BulkRemoveRoleExecutor', () => {
     })
 
     test('throws when ManageRoles permission is missing', async () => {
-        getClientMock.mockReturnValue({
-            guilds: {
-                fetch: jest.fn().mockResolvedValue({
-                    members: {
-                        me: { permissions: { has: () => false } },
-                        fetch: jest.fn().mockResolvedValue(undefined),
-                    },
-                    roles: {
-                        fetch: jest
-                            .fn()
-                            .mockResolvedValue({ members: new Collection() }),
-                    },
-                }),
-            },
-        } as never)
+        getClientMock.mockReturnValue(
+            partial({
+                guilds: {
+                    fetch: jest.fn().mockResolvedValue({
+                        members: {
+                            me: { permissions: { has: () => false } },
+                            fetch: jest.fn().mockResolvedValue(undefined),
+                        },
+                        roles: {
+                            fetch: jest.fn().mockResolvedValue({
+                                members: new Collection(),
+                            }),
+                        },
+                    }),
+                },
+            }),
+        )
 
         await expect(
             new BulkRemoveRoleExecutor().execute(JOB(), jest.fn() as any),
@@ -288,13 +291,15 @@ describe('BulkRemoveRoleExecutor', () => {
     })
 
     test('throws when guild cannot be fetched', async () => {
-        getClientMock.mockReturnValue({
-            guilds: {
-                fetch: jest
-                    .fn()
-                    .mockRejectedValue(new Error('network timeout')),
-            },
-        } as never)
+        getClientMock.mockReturnValue(
+            partial({
+                guilds: {
+                    fetch: jest
+                        .fn()
+                        .mockRejectedValue(new Error('network timeout')),
+                },
+            }),
+        )
 
         await expect(
             new BulkRemoveRoleExecutor().execute(JOB(), jest.fn() as any),
@@ -302,21 +307,25 @@ describe('BulkRemoveRoleExecutor', () => {
     })
 
     test('throws when role cannot be fetched', async () => {
-        getClientMock.mockReturnValue({
-            guilds: {
-                fetch: jest.fn().mockResolvedValue({
-                    members: {
-                        me: { permissions: { has: () => true } },
-                        fetch: jest.fn().mockResolvedValue(undefined),
-                    },
-                    roles: {
-                        fetch: jest
-                            .fn()
-                            .mockRejectedValue(new Error('network timeout')),
-                    },
-                }),
-            },
-        } as never)
+        getClientMock.mockReturnValue(
+            partial({
+                guilds: {
+                    fetch: jest.fn().mockResolvedValue({
+                        members: {
+                            me: { permissions: { has: () => true } },
+                            fetch: jest.fn().mockResolvedValue(undefined),
+                        },
+                        roles: {
+                            fetch: jest
+                                .fn()
+                                .mockRejectedValue(
+                                    new Error('network timeout'),
+                                ),
+                        },
+                    }),
+                },
+            }),
+        )
 
         await expect(
             new BulkRemoveRoleExecutor().execute(JOB(), jest.fn() as any),

@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 const infoLog = jest.fn()
 const errorLog = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
@@ -63,14 +64,14 @@ function makeQueue(id: string, name: string, options: QueueOptions = {}) {
     for (let i = 0; i < deaf; i++)
         members.set(`d${i}`, { user: { bot: false }, voice: { deaf: true } })
     for (let i = 0; i < bots; i++) members.set(`b${i}`, { user: { bot: true } })
-    return {
+    return partial({
         guild: { id, name },
         currentTrack: track === null ? null : { title: track },
         channel: { members },
         connection: connected ? {} : undefined,
         node: { isPlaying: () => playing, isPaused: () => paused },
         tracks: { size: queued },
-    } as never
+    })
 }
 
 const track = (autoplay = false) =>
@@ -79,7 +80,7 @@ const track = (autoplay = false) =>
 function sources(queues: unknown[], guildIds: string[]) {
     return {
         guilds: () => guildIds.map((id) => ({ id, name: id })),
-        queues: () => queues as never,
+        queues: () => partial(queues),
     }
 }
 

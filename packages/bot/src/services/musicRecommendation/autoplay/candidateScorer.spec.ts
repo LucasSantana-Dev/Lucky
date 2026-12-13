@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 import type { Track } from 'discord-player'
 import {
     calculateRecommendationScore,
@@ -69,7 +70,7 @@ describe('candidateScorer', () => {
                 candidate: createTrack(overrides),
                 currentTrack: createTrack(),
                 recentArtists: new Set(),
-                blockedArtistKeys: blockedKeys as never,
+                blockedArtistKeys: partial(blockedKeys),
             })
             expect(result.score).toBe(-Infinity)
             expect(result.signals).toEqual([])
@@ -765,7 +766,7 @@ describe('candidateScorer', () => {
         ])('identifies family in genres', (genres, family, shouldExist) => {
             const result = getGenreFamilies(genres)
             if (shouldExist) {
-                expect(result.has(family as never)).toBe(true)
+                expect(result.has(partial(family))).toBe(true)
             } else {
                 expect(result.size).toBe(0)
             }

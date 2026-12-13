@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { Guild } from 'discord.js'
 const prisma = {
     guildSettings: { findUnique: jest.fn() },
 }
@@ -104,7 +106,7 @@ function setup({
         },
         channels: { cache: new Map([['recap-ch', channel]]) },
     }
-    return { guild: guild as never, send, message }
+    return { guild: partial<Guild>(guild), send, message }
 }
 
 describe('server playlist offer', () => {
@@ -131,7 +133,7 @@ describe('server playlist offer', () => {
             const { guild, send } = setup()
 
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
             ).resolves.toBe('sent')
 
             const payload = send.mock.calls[0][0]
@@ -156,7 +158,7 @@ describe('server playlist offer', () => {
             renderCardMock.mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff]))
             const { guild, send } = setup()
 
-            await offerServerPlaylist({} as never, guild, 'u1', NOW)
+            await offerServerPlaylist(partial({}), guild, 'u1', NOW)
 
             const payload = send.mock.calls[0][0]
             expect(payload.files.map((f: { name: string }) => f.name)).toEqual([
@@ -173,7 +175,7 @@ describe('server playlist offer', () => {
             send.mockRejectedValueOnce(new Error('Missing Permissions'))
 
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
             ).resolves.toBe('sent')
 
             const retry = send.mock.calls[1][0]
@@ -186,7 +188,7 @@ describe('server playlist offer', () => {
             jest.useFakeTimers({ now: NOW })
             const { guild, message } = setup()
 
-            await offerServerPlaylist({} as never, guild, 'u1', NOW)
+            await offerServerPlaylist(partial({}), guild, 'u1', NOW)
             jest.advanceTimersByTime(OFFER_TTL_MS - 1)
             expect(message.edit).not.toHaveBeenCalled()
             jest.advanceTimersByTime(1)
@@ -196,13 +198,13 @@ describe('server playlist offer', () => {
         it('offers the 30-day playlist once a month per guild', async () => {
             const { guild, send } = setup()
 
-            await offerServerPlaylist({} as never, guild, 'u1', NOW)
+            await offerServerPlaylist(partial({}), guild, 'u1', NOW)
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW + 3 * DAY_MS),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW + 3 * DAY_MS),
             ).resolves.toBe('already_offered')
             await expect(
                 offerServerPlaylist(
-                    {} as never,
+                    partial({}),
                     guild,
                     'u1',
                     NOW + OFFER_COOLDOWN_MS - 1,
@@ -224,7 +226,7 @@ describe('server playlist offer', () => {
             const { guild, send } = setup(opts)
 
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
             ).resolves.toBe(outcome)
             expect(send).not.toHaveBeenCalled()
         })
@@ -240,7 +242,7 @@ describe('server playlist offer', () => {
             const { guild, send } = setup()
 
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
             ).resolves.toBe('bot_busy')
             expect(send).not.toHaveBeenCalled()
         })
@@ -252,7 +254,7 @@ describe('server playlist offer', () => {
             const { guild, send } = setup()
 
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
             ).resolves.toBe('recap_off')
             expect(send).not.toHaveBeenCalled()
         })
@@ -262,7 +264,7 @@ describe('server playlist offer', () => {
             const { guild, send } = setup()
 
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
             ).resolves.toBe('resume_offered')
             expect(send).not.toHaveBeenCalled()
         })
@@ -272,7 +274,7 @@ describe('server playlist offer', () => {
             const { guild } = setup()
 
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
             ).resolves.toBe('pending_play')
         })
 
@@ -283,7 +285,7 @@ describe('server playlist offer', () => {
             const { guild, send } = setup()
 
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
             ).resolves.toBe('not_enough_tracks')
             expect(redis.setNxPx).not.toHaveBeenCalled()
             expect(send).not.toHaveBeenCalled()
@@ -294,7 +296,7 @@ describe('server playlist offer', () => {
             send.mockRejectedValue(new Error('Missing Access'))
 
             await expect(
-                offerServerPlaylist({} as never, guild, 'u1', NOW),
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
             ).resolves.toBe('failed')
             expect(redis.del).toHaveBeenCalledWith('server_playlist_offer:g1')
             await expect(claimOffer('g1', NOW + 1)).resolves.toBe(true)
@@ -343,12 +345,12 @@ describe('server playlist offer', () => {
             const { guild } = setup()
             return {
                 oldState: { channelId: oldChannel },
-                newState: {
+                newState: partial({
                     channelId: newChannel,
                     id: 'u1',
                     guild,
                     member: { user: { bot } },
-                } as never,
+                }),
             }
         }
 
@@ -358,21 +360,21 @@ describe('server playlist offer', () => {
             const bot = states(null, 'a', true)
             expect(
                 handleServerPlaylistVoiceJoin(
-                    {} as never,
+                    partial({}),
                     move.oldState,
                     move.newState,
                 ),
             ).toBe('not_a_join')
             expect(
                 handleServerPlaylistVoiceJoin(
-                    {} as never,
+                    partial({}),
                     leave.oldState,
                     leave.newState,
                 ),
             ).toBe('not_a_join')
             expect(
                 handleServerPlaylistVoiceJoin(
-                    {} as never,
+                    partial({}),
                     bot.oldState,
                     bot.newState,
                 ),
@@ -386,14 +388,14 @@ describe('server playlist offer', () => {
 
             expect(
                 handleServerPlaylistVoiceJoin(
-                    {} as never,
+                    partial({}),
                     first.oldState,
                     first.newState,
                 ),
             ).toBe('scheduled')
             expect(
                 handleServerPlaylistVoiceJoin(
-                    {} as never,
+                    partial({}),
                     second.oldState,
                     second.newState,
                 ),
@@ -408,8 +410,9 @@ describe('server playlist offer', () => {
     })
 
     describe('buildServerPlaylistEmbed', () => {
-        const t = ((key: string, opts?: object) =>
-            opts ? `${key} ${JSON.stringify(opts)}` : key) as never
+        const t = partial((key: string, opts?: object) =>
+            opts ? `${key} ${JSON.stringify(opts)}` : key,
+        )
 
         it('lists every song numbered, escapes names and shows the likes', () => {
             const list = tracks(10)
@@ -446,7 +449,7 @@ describe('server playlist offer', () => {
     })
 
     describe('buildServerPlaylistMessage', () => {
-        const t = ((key: string) => key) as never
+        const t = partial((key: string) => key)
 
         it('attaches the rendered card and keeps the buttons off when asked', async () => {
             const jpeg = Buffer.from([0xff, 0xd8, 0xff])

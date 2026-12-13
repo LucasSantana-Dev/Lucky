@@ -42,6 +42,10 @@ function mockPlayer(overrides: Record<string, unknown> = {}) {
         pause: vi.fn(),
         resume: vi.fn(),
         skip: vi.fn(),
+        previous: vi.fn(),
+        shuffle: vi.fn(),
+        setRepeatMode: vi.fn(),
+        setVolume: vi.fn(),
         ...overrides,
     }
     vi.mocked(useMusicPlayer).mockReturnValue(
@@ -84,6 +88,34 @@ describe('MiniPlayer', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
         expect(player.pause).toHaveBeenCalled()
         expect(player.skip).toHaveBeenCalled()
+    })
+
+    test('goes back, shuffles and cycles repeat to the next mode', () => {
+        const player = mockPlayer({
+            state: {
+                currentTrack: track,
+                isPlaying: true,
+                isPaused: false,
+                repeatMode: 'track',
+            },
+        })
+        renderMini()
+        fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }))
+        fireEvent.click(screen.getByRole('button', { name: /^Repeat:/ }))
+        expect(player.previous).toHaveBeenCalled()
+        expect(player.shuffle).toHaveBeenCalled()
+        expect(player.setRepeatMode).toHaveBeenCalledWith('queue')
+    })
+
+    test('sends the volume once the slider is released', () => {
+        const player = mockPlayer()
+        renderMini()
+        const slider = screen.getByRole('slider', { name: 'Volume' })
+        fireEvent.change(slider, { target: { value: '30' } })
+        expect(player.setVolume).not.toHaveBeenCalled()
+        fireEvent.pointerUp(slider)
+        expect(player.setVolume).toHaveBeenCalledWith(30)
     })
 
     test('resumes when paused', () => {

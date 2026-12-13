@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 jest.mock('../../i18n/acknowledgeAndTranslate', () => ({
     acknowledgeAndTranslate: jest.fn(async () =>
         jest
@@ -60,7 +61,7 @@ function setup({
         user: { id: 'user-1' },
         options: { getInteger: jest.fn(() => seconds) },
     }
-    return { seek, params: { client: {}, interaction } as never }
+    return { seek, params: partial({ client: {}, interaction }) }
 }
 
 const replied = () => (interactionReply as jest.Mock).mock.calls[0][0].content

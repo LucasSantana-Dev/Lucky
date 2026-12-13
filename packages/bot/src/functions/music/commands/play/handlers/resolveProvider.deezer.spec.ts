@@ -1,3 +1,4 @@
+import { partial } from '../../../../../../tests/utils/partial.js'
 import { QueryType } from 'discord-player'
 
 const infoLogMock = jest.fn()
@@ -55,7 +56,7 @@ function noResult(): Error {
     return error
 }
 
-const channel = { id: 'vc-1' } as never
+const channel = partial({ id: 'vc-1' })
 
 describe('resolveQueryWithFallbacks with the Deezer catalog', () => {
     const originalEnv = process.env.HOSTED_YOUTUBE_ENABLED

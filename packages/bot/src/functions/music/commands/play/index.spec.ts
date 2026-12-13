@@ -1,3 +1,5 @@
+import { partial } from '../../../../../tests/utils/partial.js'
+import type { Track } from 'discord-player'
 import { EventEmitter } from 'node:events'
 
 const flushPromises = () =>
@@ -1235,7 +1237,7 @@ describe('play command: early reply and start failure (#2741)', () => {
                     () =>
                         settlePlayStartWatch(
                             'guild-1',
-                            track as never,
+                            partial<Track>(track),
                             'gave_up',
                         ),
                     5,
@@ -1281,7 +1283,11 @@ describe('play command: early reply and start failure (#2741)', () => {
                     new Error('x'),
                     track,
                 )
-                settlePlayStartWatch('guild-1', track as never, 'gave_up')
+                settlePlayStartWatch(
+                    'guild-1',
+                    partial<Track>(track),
+                    'gave_up',
+                )
                 return { track, searchResult }
             },
         )
@@ -1312,7 +1318,7 @@ describe('play command: early reply and start failure (#2741)', () => {
                     () =>
                         settlePlayStartWatch(
                             'guild-1',
-                            track as never,
+                            partial<Track>(track),
                             'recovered',
                         ),
                     5,
@@ -1344,9 +1350,9 @@ describe('play command: early reply and start failure (#2741)', () => {
 
         // Recovery for this track later (queue advance) must find no watcher
         // and keep notifying the channel itself.
-        expect(settlePlayStartWatch('guild-1', track as never, 'gave_up')).toBe(
-            false,
-        )
+        expect(
+            settlePlayStartWatch('guild-1', partial<Track>(track), 'gave_up'),
+        ).toBe(false)
     })
 
     it('ignores a stream failure that belongs to another guild or track', async () => {

@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 // #2475: HOSTED_YOUTUBE_ENABLED kill switch. Verifies registerExtractorsInOrder
 // skips the YouTube extractor entirely when explicitly disabled, and still
 // registers it by default (unset defaults to enabled, so self-hosters are
@@ -55,9 +56,9 @@ import { registerExtractorsInOrder } from './playerFactory'
 import { EventEmitter } from 'node:events'
 
 function makeMockPlayer(extractors = new EventEmitter()) {
-    return {
+    return partial({
         extractors: Object.assign(extractors, { register: registerMock }),
-    } as never
+    })
 }
 
 describe('registerExtractorsInOrder: HOSTED_YOUTUBE_ENABLED', () => {

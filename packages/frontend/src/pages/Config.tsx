@@ -55,7 +55,7 @@ export default function ConfigPage() {
                     <div className='space-y-1'>
                         <h1
                             className='text-2xl font-semibold text-lucky-text-primary uppercase tracking-wide'
-                            style={{ fontFamily: 'Sora' }}
+                           
                         >
                             {t('config.configuration')}
                         </h1>
@@ -78,7 +78,7 @@ export default function ConfigPage() {
                 <div className='space-y-1'>
                     <h1
                         className='text-xl font-semibold text-lucky-text-primary uppercase tracking-wide'
-                        style={{ fontFamily: 'Sora' }}
+                       
                     >
                         {t('config.configuration')}
                     </h1>
@@ -132,7 +132,7 @@ export default function ConfigPage() {
                                         <div className='flex-1 text-left space-y-1'>
                                             <h3
                                                 className='text-base font-semibold text-lucky-text-primary'
-                                                style={{ fontFamily: 'Sora' }}
+                                               
                                             >
                                                 {module.name}
                                             </h3>

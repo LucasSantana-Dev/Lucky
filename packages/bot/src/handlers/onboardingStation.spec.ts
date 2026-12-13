@@ -1,3 +1,5 @@
+import { partial } from '../../tests/utils/partial.js'
+import type { ChatInputCommandInteraction } from 'discord.js'
 const infoLogMock = jest.fn()
 const warnLogMock = jest.fn()
 const interactionReplyMock = jest.fn()
@@ -191,7 +193,7 @@ describe('handleOnboardingStationButton', () => {
         })
 
         await expect(
-            handleOnboardingStationButton(interaction as never),
+            handleOnboardingStationButton(partial(interaction)),
         ).resolves.toBeUndefined()
 
         expect(interactionReplyMock).toHaveBeenCalled()
@@ -202,7 +204,7 @@ describe('handleOnboardingStationButton', () => {
             member: { voice: { channel: null } },
         })
 
-        await handleOnboardingStationButton(interaction as never)
+        await handleOnboardingStationButton(partial(interaction))
 
         expect(interactionReplyMock).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -239,7 +241,7 @@ describe('handleOnboardingStationButton', () => {
             member: { voice: { channel: createVoiceChannel(false) } },
         })
 
-        await handleOnboardingStationButton(interaction as never)
+        await handleOnboardingStationButton(partial(interaction))
 
         expect(createWarningEmbedMock).toHaveBeenCalledWith(
             'music.station.missingPermissionsTitle',
@@ -272,8 +274,8 @@ describe('handleOnboardingStationButton', () => {
         const secondPlay = (second.client as { player: { play: jest.Mock } })
             .player.play
 
-        const first = handleOnboardingStationButton(interaction as never)
-        await handleOnboardingStationButton(second as never)
+        const first = handleOnboardingStationButton(partial(interaction))
+        await handleOnboardingStationButton(partial(second))
         finishPlay({ track: { title: 'Fake Track' } })
         await first
 
@@ -294,7 +296,7 @@ describe('handleOnboardingStationButton', () => {
 
         // The lock is released afterwards: a later click plays again.
         const later = createInteraction()
-        await handleOnboardingStationButton(later as never)
+        await handleOnboardingStationButton(partial(later))
         expect(
             (later.client as { player: { play: jest.Mock } }).player.play,
         ).toHaveBeenCalledTimes(1)
@@ -327,16 +329,16 @@ describe('handleOnboardingStationButton', () => {
                 .player.play
 
             nowSpy.mockReturnValue(1_000)
-            const p1 = handleOnboardingStationButton(first as never)
+            const p1 = handleOnboardingStationButton(partial(first))
             await new Promise((resolve) => setImmediate(resolve))
             // The first start outlives the lock, so a second click takes over.
             nowSpy.mockReturnValue(1_000 + 31_000)
-            const p2 = handleOnboardingStationButton(second as never)
+            const p2 = handleOnboardingStationButton(partial(second))
             await new Promise((resolve) => setImmediate(resolve))
             finishFirst({ track: { title: 'Fake Track' } })
             await p1
 
-            await handleOnboardingStationButton(third as never)
+            await handleOnboardingStationButton(partial(third))
             expect(thirdPlay).not.toHaveBeenCalled()
 
             finishSecond({ track: { title: 'Fake Track' } })
@@ -353,7 +355,7 @@ describe('handleOnboardingStationButton', () => {
             .mockReturnValueOnce({ queue: fakeQueue }) // post-play lookup
         const interaction = createInteraction()
 
-        await handleOnboardingStationButton(interaction as never)
+        await handleOnboardingStationButton(partial(interaction))
 
         const client = interaction.client as { player: { play: jest.Mock } }
         expect(interaction.deferReply).toHaveBeenCalledWith({
@@ -411,7 +413,7 @@ describe('handleOnboardingStationButton', () => {
                 .mockRejectedValue(new Error('Unknown interaction')),
         })
 
-        await handleOnboardingStationButton(interaction as never)
+        await handleOnboardingStationButton(partial(interaction))
 
         const client = interaction.client as { player: { play: jest.Mock } }
         expect(client.player.play).not.toHaveBeenCalled()
@@ -432,7 +434,7 @@ describe('handleOnboardingStationButton', () => {
             interaction.client as { player: { play: jest.Mock } }
         ).player.play.mockRejectedValueOnce(new Error('no results'))
 
-        await handleOnboardingStationButton(interaction as never)
+        await handleOnboardingStationButton(partial(interaction))
 
         expect(createErrorEmbedMock).toHaveBeenCalledWith(
             'music.station.failedTitle',
@@ -452,7 +454,7 @@ describe('handleOnboardingStationButton', () => {
 
 describe('pickStationSeed', () => {
     const track = (title: string, durationMS: number) =>
-        ({ title, durationMS }) as never
+        partial({ title, durationMS })
 
     it('skips hour-long compilations and picks the first song-length track', () => {
         const picked = pickStationSeed([
@@ -473,7 +475,7 @@ describe('pickStationSeed', () => {
 
     it('prefers the upload by the seed artist over a cover listed first', () => {
         const picked = pickStationSeed(
-            [
+            partial([
                 {
                     title: 'Blinding Lights (cover)',
                     durationMS: 200_000,
@@ -484,7 +486,7 @@ describe('pickStationSeed', () => {
                     durationMS: 200_000,
                     author: 'TheWeeknd',
                 },
-            ] as never,
+            ]),
             'The Weeknd',
         )
         expect(picked).toEqual(expect.objectContaining({ author: 'TheWeeknd' }))
@@ -492,10 +494,10 @@ describe('pickStationSeed', () => {
 
     it('keeps the first song when no upload is by the artist', () => {
         const picked = pickStationSeed(
-            [
+            partial([
                 { title: 'Song', durationMS: 200_000, author: 'Someone' },
                 { title: 'Later song', durationMS: 200_000, author: 'Another' },
-            ] as never,
+            ]),
             'The Weeknd',
         )
         expect(picked).toEqual(expect.objectContaining({ author: 'Someone' }))
@@ -503,7 +505,7 @@ describe('pickStationSeed', () => {
 
     it('does not take a fan account named after the artist', () => {
         const picked = pickStationSeed(
-            [
+            partial([
                 {
                     title: 'Blinding Lights',
                     durationMS: 200_000,
@@ -514,7 +516,7 @@ describe('pickStationSeed', () => {
                     durationMS: 200_000,
                     author: 'The Weeknd',
                 },
-            ] as never,
+            ]),
             'The Weeknd',
         )
         expect(picked).toEqual(
@@ -566,7 +568,7 @@ describe('station seed', () => {
             tracks: [{ title: 'Mashup', durationMS: 3_600_000 }, song],
         })
 
-        await handleOnboardingStationButton(interaction as never)
+        await handleOnboardingStationButton(partial(interaction))
 
         expect(player.play).toHaveBeenCalledTimes(1)
         expect(player.play.mock.calls[0][1]).toBe(song)
@@ -594,7 +596,7 @@ describe('station seed', () => {
             ],
         }))
 
-        await handleOnboardingStationButton(interaction as never)
+        await handleOnboardingStationButton(partial(interaction))
 
         expect(player.search.mock.calls[0][0]).not.toBe(
             'popular music hits mix',
@@ -614,7 +616,7 @@ describe('station seed', () => {
         ).player
         player.search.mockRejectedValue(new Error('soundcloud down'))
 
-        await handleOnboardingStationButton(interaction as never)
+        await handleOnboardingStationButton(partial(interaction))
 
         expect(player.play).toHaveBeenCalledTimes(1)
         expect(player.play.mock.calls[0][1]).toBe('lofi hip hop beats to relax')
@@ -631,7 +633,7 @@ describe('station seed', () => {
             ).player
             player.search.mockReturnValue(new Promise(() => undefined))
 
-            const pending = handleOnboardingStationButton(interaction as never)
+            const pending = handleOnboardingStationButton(partial(interaction))
             await jest.advanceTimersByTimeAsync(5_000)
             await pending
 

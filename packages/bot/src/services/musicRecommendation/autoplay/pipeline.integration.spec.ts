@@ -1,3 +1,4 @@
+import { partial } from '../../../../tests/utils/partial.js'
 /**
  * Integration tests for the autoplay candidate-collection pipeline.
  *
@@ -292,7 +293,7 @@ describe('autoplay pipeline integration', () => {
 
             await collectSeedSimilarCandidates(
                 makeAutoplayContext({ queue, currentTrack }),
-                { id: 'user-1' } as never,
+                partial({ id: 'user-1' }),
                 candidates,
             )
 
@@ -302,7 +303,7 @@ describe('autoplay pipeline integration', () => {
     })
 
     describe('seed-coherent ranking (#2955, #2956)', () => {
-        const user = { id: 'user-1' } as never
+        const user = partial({ id: 'user-1' })
 
         function ranked(candidates: Map<string, ScoredTrack>): string[] {
             return [...candidates.values()]

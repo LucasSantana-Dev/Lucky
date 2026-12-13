@@ -1,3 +1,4 @@
+import { partial } from '../../../tests/utils/partial.js'
 import { describe, it, expect, jest, beforeEach } from '@jest/globals'
 
 const mockCreate = jest.fn<(a: unknown) => Promise<unknown>>()
@@ -56,8 +57,9 @@ import {
     type IdeaSubmission,
 } from './ideaForm'
 
-const t = ((key: string, vars?: object) =>
-    vars ? `${key} ${JSON.stringify(vars)}` : key) as never
+const t = partial((key: string, vars?: object) =>
+    vars ? `${key} ${JSON.stringify(vars)}` : key,
+)
 
 const TAGS = [
     { id: 'tag-music', name: 'Music', emoji: { name: '🎵' } },
@@ -102,7 +104,7 @@ function idea(extra: Partial<IdeaSubmission> = {}): IdeaSubmission {
         title: 'Sleep timer',
         problem: 'Music keeps going after everyone falls asleep',
         how: '/sleep 30m',
-        tag: TAGS[0] as never,
+        tag: partial(TAGS[0]),
         authorId: 'user-1',
         displayName: 'Ana',
         username: 'ana',
@@ -124,7 +126,7 @@ beforeEach(() => {
 describe('selectableTags', () => {
     it('leaves the Shipped marker out', () => {
         const forum = makeForum()
-        expect(selectableTags(forum as never).map((tag) => tag.name)).toEqual([
+        expect(selectableTags(partial(forum)).map((tag) => tag.name)).toEqual([
             'Music',
             'Dashboard',
         ])
@@ -133,7 +135,7 @@ describe('selectableTags', () => {
 
 describe('buildIdeaModal', () => {
     it('offers the forum tags as a select', () => {
-        const json = buildIdeaModal('m1', t, TAGS.slice(0, 2) as never).toJSON()
+        const json = buildIdeaModal('m1', t, partial(TAGS.slice(0, 2))).toJSON()
         const select = json.components
             .map((c) => (c as { component: { custom_id: string } }).component)
             .find((c) => c.custom_id === 'idea_form_tag') as unknown as {
@@ -381,11 +383,12 @@ describe('handleIdeaFormButton', () => {
         // Both forms are opened before either is sent.
         let releaseFirst: () => void = () => undefined
         const firstSubmit = first.i.awaitModalSubmit.getMockImplementation()!
-        first.i.awaitModalSubmit.mockImplementation(
-            () =>
+        first.i.awaitModalSubmit.mockImplementation(() =>
+            partial(
                 new Promise((resolve) => {
                     releaseFirst = () => resolve(firstSubmit() as never)
-                }) as never,
+                }),
+            ),
         )
         const running = handleIdeaFormButton(
             first.i as unknown as ButtonInteraction,

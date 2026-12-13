@@ -1,3 +1,5 @@
+import { partial } from '../../../../../tests/utils/partial.js'
+import type { GuildQueue, Track } from 'discord-player'
 const requireVoiceChannelMock = jest.fn()
 const requireDJRoleMock = jest.fn()
 const resolveGuildQueueMock = jest.fn()
@@ -1139,7 +1141,7 @@ describe('moveTrackToTop', () => {
 
     it('leaves an empty queue alone', () => {
         const queue = makeQueue(0)
-        moveTrackToTop(queue as never, track as never, true)
+        moveTrackToTop(partial<GuildQueue>(queue), partial<Track>(track), true)
         expect(queue.node.remove).not.toHaveBeenCalled()
         expect(queue.insertTrack).not.toHaveBeenCalled()
         expect(queue.node.skip).not.toHaveBeenCalled()
@@ -1147,7 +1149,7 @@ describe('moveTrackToTop', () => {
 
     it('moves the track to the head without skipping', () => {
         const queue = makeQueue(2)
-        moveTrackToTop(queue as never, track as never, false)
+        moveTrackToTop(partial<GuildQueue>(queue), partial<Track>(track), false)
         expect(queue.node.remove).toHaveBeenCalledWith(track)
         expect(queue.insertTrack).toHaveBeenCalledWith(track, 0)
         expect(queue.node.skip).not.toHaveBeenCalled()
@@ -1155,7 +1157,7 @@ describe('moveTrackToTop', () => {
 
     it('skips the current track when asked', () => {
         const queue = makeQueue(1)
-        moveTrackToTop(queue as never, track as never, true)
+        moveTrackToTop(partial<GuildQueue>(queue), partial<Track>(track), true)
         expect(queue.node.remove).toHaveBeenCalledWith(track)
         expect(queue.insertTrack).toHaveBeenCalledWith(track, 0)
         expect(queue.node.skip).toHaveBeenCalledTimes(1)
@@ -1168,8 +1170,8 @@ describe('playWithFallbacks', () => {
         const play = jest.fn().mockRejectedValue(boom)
         await expect(
             playWithFallbacks({
-                client: { player: { play } } as never,
-                voiceChannel: {} as never,
+                client: partial({ player: { play } }),
+                voiceChannel: partial({}),
                 query: 'q',
                 searchEngine: 'auto' as never,
                 afterSearch: jest.fn(),

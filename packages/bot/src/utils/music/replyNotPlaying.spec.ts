@@ -1,3 +1,5 @@
+import { partial } from '../../../tests/utils/partial.js'
+import type { ChatInputCommandInteraction } from 'discord.js'
 jest.mock('../general/interactionReply', () => ({
     interactionReply: jest.fn(),
 }))
@@ -19,7 +21,7 @@ describe('replyNotPlaying', () => {
     it('replies with the shared notPlaying message', async () => {
         const interaction = { id: 'i1' }
 
-        await replyNotPlaying(interaction as never)
+        await replyNotPlaying(partial<ChatInputCommandInteraction>(interaction))
 
         const call = (interactionReply as jest.Mock).mock.calls[0][0] as {
             interaction: unknown
