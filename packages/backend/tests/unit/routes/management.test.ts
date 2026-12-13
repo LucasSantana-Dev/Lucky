@@ -7,6 +7,10 @@ const requireGuildModuleAccess =
 
 jest.mock('../../../src/middleware/guildAccess', () => ({
     requireGuildModuleAccess,
+    guildModuleWrite: (module: string) => [
+        (_req: unknown, _res: unknown, next: () => void) => next(),
+        requireGuildModuleAccess(module, 'manage'),
+    ],
 }))
 
 jest.mock('../../../src/middleware/auth', () => ({

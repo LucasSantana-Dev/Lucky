@@ -1,8 +1,10 @@
 import type { Express, NextFunction, Request, Response } from 'express'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
-import { requireGuildModuleAccess } from '../middleware/guildAccess'
+import {
+    guildModuleWrite,
+    requireGuildModuleAccess,
+} from '../middleware/guildAccess'
 import { validateBody, validateParams } from '../middleware/validate'
-import { writeLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { managementSchemas as s } from '../schemas/management'
 import { guildSettingsService, RBAC_MODULES } from '@lucky/shared/services'
@@ -83,14 +85,9 @@ export function setupGuildSettingsRoutes(app: Express): void {
         }),
     )
 
-    app.post(
-        '/api/guilds/:guildId/settings',
-        requireAuth,
-        requireGuildModuleAccess('settings', 'manage'),
-        writeLimiter,
-        validateParams(s.guildIdParam),
-        validateBody(settingsBody),
-        asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    // Both settings routes save the same guild settings record.
+    const saveGuildSettings = asyncHandler(
+        async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)
             const saved = await guildSettingsService.setGuildSettings(
                 guildId,
@@ -100,7 +97,16 @@ export function setupGuildSettingsRoutes(app: Express): void {
                 throw new AppError(500, 'Failed to save guild settings')
             }
             res.json({ success: true })
-        }),
+        },
+    )
+
+    app.post(
+        '/api/guilds/:guildId/settings',
+        requireAuth,
+        ...guildModuleWrite('settings'),
+        validateParams(s.guildIdParam),
+        validateBody(settingsBody),
+        saveGuildSettings,
     )
 
     app.get(
@@ -119,20 +125,9 @@ export function setupGuildSettingsRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/modules/:slug/settings',
         requireAuth,
-        requireGuildModuleAccess('settings', 'manage'),
-        writeLimiter,
+        ...guildModuleWrite('settings'),
         validateParams(moduleSlugParam),
         validateModuleSettingsBody,
-        asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-            const guildId = p(req.params.guildId)
-            const saved = await guildSettingsService.setGuildSettings(
-                guildId,
-                req.body,
-            )
-            if (!saved) {
-                throw new AppError(500, 'Failed to save guild settings')
-            }
-            res.json({ success: true })
-        }),
+        saveGuildSettings,
     )
 }

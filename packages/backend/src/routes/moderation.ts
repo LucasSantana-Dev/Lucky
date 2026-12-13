@@ -1,12 +1,14 @@
 import type { Express, Response } from 'express'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
-import { requireGuildModuleAccess } from '../middleware/guildAccess'
+import {
+    guildModuleWrite,
+    requireGuildModuleAccess,
+} from '../middleware/guildAccess'
 import {
     validateBody,
     validateParams,
     validateQuery,
 } from '../middleware/validate'
-import { writeLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { AppError } from '../errors/AppError'
 import { moderationSchemas as s } from '../schemas/moderation'
@@ -164,8 +166,7 @@ export function setupModerationRoutes(app: Express): void {
     app.patch(
         '/api/guilds/:guildId/moderation/cases/:caseNumber/reason',
         requireAuth,
-        requireGuildModuleAccess('moderation', 'manage'),
-        writeLimiter,
+        ...guildModuleWrite('moderation'),
         validateParams(s.caseNumberParam),
         validateBody(s.updateReasonBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -196,8 +197,7 @@ export function setupModerationRoutes(app: Express): void {
     app.post(
         '/api/guilds/:guildId/moderation/cases/:caseId/deactivate',
         requireAuth,
-        requireGuildModuleAccess('moderation', 'manage'),
-        writeLimiter,
+        ...guildModuleWrite('moderation'),
         validateParams(s.caseIdParam),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
             const guildId = p(req.params.guildId)
@@ -238,8 +238,7 @@ export function setupModerationRoutes(app: Express): void {
     app.patch(
         '/api/guilds/:guildId/moderation/settings',
         requireAuth,
-        requireGuildModuleAccess('moderation', 'manage'),
-        writeLimiter,
+        ...guildModuleWrite('moderation'),
         validateParams(s.guildIdParam),
         validateBody(s.updateSettingsBody),
         asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
