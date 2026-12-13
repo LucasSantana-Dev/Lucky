@@ -7,8 +7,8 @@ name: Release Please
 # deploy.yml (unchanged 30-min bake → homelab webhook → migrations → rollback).
 # No auto-merge on push. Since decisions/2026-10-01-batched-releases.md the
 # release PR is merged by the owner or by the owner-authorized batch loop under
-# that ADR's release gate, so merged PRs reach prod in batches. deploy-frontend-cf.yml
-# follows a successful release deploy. Incident hotfixes still use the
+# that ADR's release gate, so merged PRs reach prod in batches. The site ships
+# with the same deploy (nginx serves the frontend image). Incident hotfixes still use the
 # workflow_dispatch fast-path.
 
 on:

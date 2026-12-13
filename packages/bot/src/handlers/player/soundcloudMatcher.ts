@@ -729,7 +729,8 @@ function toArtistKeys(expectedArtists: readonly string[] = []): string[] {
 }
 
 function toRequestedText(query: string, sourceTitle?: string): string {
-    return ` ${normalizeForMatch(`${query} ${sourceTitle ?? ''}`)} `
+    const requested = normalizeForMatch(`${query} ${sourceTitle ?? ''}`)
+    return ` ${requested} `
 }
 
 function isUnrequestedAlteredVersion(

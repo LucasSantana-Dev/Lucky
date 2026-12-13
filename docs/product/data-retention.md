@@ -18,6 +18,7 @@ runs once at startup and then once a day. It calls
 | `rate_limits`                         | when the window resets |
 | `user_feedback`                       | 180 days               |
 | `command_events`, `activation_events` | 180 days               |
+| `support_reports`                     | 180 days (`createdAt`) |
 
 One exception: the `taste_tip` row in `activation_events` (server id, date and
 the command that triggered it, no user data) has no deletion date,
@@ -44,8 +45,7 @@ Kept on purpose (`GUILD_PURGE_KEPT_TABLES`): `guilds` and
 `activation_events`, `command_events`, `user_feedback` (analytics with their
 own windows), `guild_subscriptions` (billing record) and `support_reports`.
 Apart from the tables with their own window above, these are kept with no
-deletion date today. `support_reports` (free text and screenshots) has no
-window yet; that gap is tracked in #3211.
+deletion date today.
 
 The sweep logs only row counts per table, never row content. Running it again
 over the same servers deletes nothing.
