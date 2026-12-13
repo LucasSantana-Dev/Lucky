@@ -379,7 +379,7 @@
 }
 
 /* Borderless rounded card on the content panel (streaming layout, 2026-12-13). */
-@utility surface-card {
+@utility surface-card-flat {
   border-radius: 0.75rem;
   background-color: var(--color-lucky-bg-tertiary);
 }

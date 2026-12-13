@@ -184,7 +184,7 @@ export function AdminPanel({
 }>) {
     const Heading = headingLevel
     return (
-        <section className={cn('surface-card min-w-0 p-4', className)}>
+        <section className={cn('surface-card-flat min-w-0 p-4', className)}>
             <div className='mb-3 flex items-center justify-between gap-2'>
                 <div className='flex min-w-0 items-center gap-1'>
                     <Heading className='truncate text-base font-bold text-lucky-text-primary'>
