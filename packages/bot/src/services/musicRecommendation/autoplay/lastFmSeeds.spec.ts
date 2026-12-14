@@ -464,3 +464,71 @@ describe('isLovedSeed', () => {
         },
     )
 })
+
+describe('Last.fm seed cache loop', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getLovedTracksMock.mockResolvedValue([])
+        getRecentTracksMock.mockResolvedValue([])
+    })
+    afterEach(() => jest.useRealTimers())
+
+    it('does not cache an empty answer, so the next refill retries', async () => {
+        getByDiscordIdMock.mockResolvedValue({ lastFmUsername: 'flaky' })
+        getTopTracksMock.mockResolvedValueOnce([])
+        expect(await getLastFmSeedTracks('user-empty-once')).toEqual([])
+
+        getTopTracksMock.mockResolvedValueOnce([
+            { artist: 'A1', title: 'S1', playCount: 1 },
+        ])
+        expect(await getLastFmSeedTracks('user-empty-once')).toEqual([
+            { artist: 'A1', title: 'S1' },
+        ])
+    })
+
+    it('a hung load does not hold later consumes for the same user', async () => {
+        jest.useFakeTimers()
+        getByDiscordIdMock.mockReturnValueOnce(new Promise(() => undefined))
+        const first = consumeLastFmSeedSlice('user-hung', 2)
+        await jest.advanceTimersByTimeAsync(10_000)
+        await expect(first).resolves.toEqual([])
+        // The hung load is forgotten after 30 s, so a new one may start.
+        await jest.advanceTimersByTimeAsync(20_000)
+
+        getByDiscordIdMock.mockResolvedValue({ lastFmUsername: 'ok' })
+        getTopTracksMock.mockResolvedValue([
+            { artist: 'A1', title: 'S1', playCount: 1 },
+        ])
+        await expect(consumeLastFmSeedSlice('user-hung', 2)).resolves.toEqual([
+            { artist: 'A1', title: 'S1' },
+        ])
+    })
+})
+
+describe('Last.fm seed loads in flight', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getLovedTracksMock.mockResolvedValue([])
+        getRecentTracksMock.mockResolvedValue([])
+    })
+
+    it('joins a load still running instead of starting another', async () => {
+        let answer: (value: unknown) => void = () => undefined
+        getByDiscordIdMock.mockReturnValueOnce(
+            new Promise((resolve) => {
+                answer = resolve
+            }),
+        )
+        getTopTracksMock.mockResolvedValue([
+            { artist: 'A1', title: 'S1', playCount: 1 },
+        ])
+
+        const first = getLastFmSeedTracks('user-inflight')
+        const second = getLastFmSeedTracks('user-inflight')
+        answer({ lastFmUsername: 'slow' })
+
+        await expect(first).resolves.toHaveLength(1)
+        await expect(second).resolves.toHaveLength(1)
+        expect(getByDiscordIdMock).toHaveBeenCalledTimes(1)
+    })
+})

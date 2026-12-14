@@ -67,46 +67,55 @@ const similarCache = new Map<
     { tracks: SimilarTrack[]; expiresAt: number }
 >()
 
+const similarInFlight = new Map<string, Promise<SimilarTrack[] | null>>()
+
+function storeSimilar(key: string, tracks: SimilarTrack[]): void {
+    // Drop any existing (expired) entry for this key first so the size
+    // check reflects live capacity: Map.set updates in place without
+    // reordering, which would otherwise leave the cache under capacity
+    // when refreshing a non-oldest expired entry.
+    similarCache.delete(key)
+    if (similarCache.size >= SIMILAR_CACHE_MAX) {
+        const oldest = similarCache.keys().next().value
+        if (oldest) similarCache.delete(oldest)
+    }
+    similarCache.set(key, {
+        tracks,
+        expiresAt: Date.now() + SIMILAR_CACHE_TTL_MS,
+    })
+}
+
 // Resolves to null when Last.fm times out or errors, so callers can tell a
-// failed lookup from a genuine "no similar tracks".
+// failed lookup from a genuine "no similar tracks". The cache is filled when
+// Last.fm answers, even after this refill gave up waiting, so a slow seed is
+// ready for the next refill instead of timing out again every time.
 async function fetchSeedSimilar(
     artist: string,
     title: string,
 ): Promise<SimilarTrack[] | null> {
     const key = `${artist.toLowerCase()}::${title.toLowerCase()}`
-    const now = Date.now()
     const cached = similarCache.get(key)
-    if (cached && cached.expiresAt > now) return cached.tracks
+    if (cached && cached.expiresAt > Date.now()) return cached.tracks
+
+    let call = similarInFlight.get(key)
+    if (!call) {
+        call = getSimilarTracks(artist, cleanTitle(title), MAX_SEED_SIMILAR)
+            .then((tracks) => {
+                if (tracks && tracks.length > 0) storeSimilar(key, tracks)
+                return tracks
+            })
+            .catch(() => null)
+            .finally(() => similarInFlight.delete(key))
+        similarInFlight.set(key, call)
+    }
 
     let timeoutId: ReturnType<typeof setTimeout> | undefined
     const timeout = new Promise<null>((resolve) => {
         timeoutId = setTimeout(() => resolve(null), SEED_SIMILAR_TIMEOUT_MS)
     })
-    const tracks = await Promise.race([
-        getSimilarTracks(artist, cleanTitle(title), MAX_SEED_SIMILAR),
-        timeout,
-    ])
-        .catch(() => null)
-        .finally(() => {
-            if (timeoutId) clearTimeout(timeoutId)
-        })
-
-    if (tracks && tracks.length > 0) {
-        // Drop any existing (expired) entry for this key first so the size
-        // check reflects live capacity — Map.set updates in place without
-        // reordering, which would otherwise leave the cache under capacity
-        // when refreshing a non-oldest expired entry.
-        similarCache.delete(key)
-        if (similarCache.size >= SIMILAR_CACHE_MAX) {
-            const oldest = similarCache.keys().next().value
-            if (oldest) similarCache.delete(oldest)
-        }
-        similarCache.set(key, {
-            tracks,
-            expiresAt: now + SIMILAR_CACHE_TTL_MS,
-        })
-    }
-    return tracks
+    return Promise.race([call, timeout]).finally(() => {
+        if (timeoutId) clearTimeout(timeoutId)
+    })
 }
 
 /**

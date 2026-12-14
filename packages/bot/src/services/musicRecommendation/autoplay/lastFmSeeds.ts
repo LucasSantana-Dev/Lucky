@@ -7,11 +7,16 @@ import {
 } from '../../../lastfm/lastFmApi'
 import { debugLog, errorLog } from '@lucky/shared/utils'
 import { cleanTitle } from '../../../utils/music/searchQueryCleaner'
+import { withTimeout } from '../../../handlers/player/withTimeout'
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 const TOP_TRACKS_LIMIT = 50
 const RECENT_TRACKS_LIMIT = 30
 export const LASTFM_SEED_COUNT = 15
+// A consume waits for the user's previous one (offset order). Without a cap,
+// one hung link lookup or Last.fm call held every later refill for that user.
+const SEED_LOAD_TIMEOUT_MS = 10_000
+const IN_FLIGHT_FORGET_MS = 30_000
 
 type CacheEntry = {
     tracks: { artist: string; title: string }[]
@@ -42,6 +47,15 @@ function deduplicateTracks(
     })
 }
 
+// Loads still running per user. A consume that timed out leaves its load
+// running; the next consume joins it instead of starting a second one, and a
+// late load cannot overwrite an entry (and reset its offset) that a newer
+// load already filled.
+const loadInFlight = new Map<
+    string,
+    Promise<{ artist: string; title: string }[]>
+>()
+
 export async function getLastFmSeedTracks(
     discordUserId: string,
 ): Promise<{ artist: string; title: string }[]> {
@@ -49,7 +63,27 @@ export async function getLastFmSeedTracks(
     if (cached) {
         return cached.tracks
     }
+    const running = loadInFlight.get(discordUserId)
+    if (running) return running
+    const load = loadLastFmSeedTracks(discordUserId).finally(() => {
+        clearTimeout(forget)
+        if (loadInFlight.get(discordUserId) === load)
+            loadInFlight.delete(discordUserId)
+    })
+    // A load that never settles must not block this user's seeds forever:
+    // after a while a new load may start (the late one cannot clobber it).
+    const forget = setTimeout(() => {
+        if (loadInFlight.get(discordUserId) === load)
+            loadInFlight.delete(discordUserId)
+    }, IN_FLIGHT_FORGET_MS)
+    forget.unref?.()
+    loadInFlight.set(discordUserId, load)
+    return load
+}
 
+async function loadLastFmSeedTracks(
+    discordUserId: string,
+): Promise<{ artist: string; title: string }[]> {
     try {
         const link = await lastFmLinkService.getByDiscordId(discordUserId)
         if (!link?.lastFmUsername) return []
@@ -73,11 +107,18 @@ export async function getLastFmSeedTracks(
             ),
         )
 
-        cache.set(discordUserId, {
-            tracks: merged,
-            lovedKeys,
-            offset: 0,
-        })
+        // Last.fm answers [] when it fails (lastFmApi swallows errors), so an
+        // empty merge is most likely a failure: caching it hid the user's
+        // seeds for 15 minutes. Not caching only costs a retry next refill.
+        // A load that outlived its turn must not replace a newer entry (and
+        // reset the offset the user's consumes advanced).
+        if (merged.length > 0 && !cache.get(discordUserId)) {
+            cache.set(discordUserId, {
+                tracks: merged,
+                lovedKeys,
+                offset: 0,
+            })
+        }
 
         debugLog({
             message: 'Loaded Last.fm seed tracks',
@@ -134,14 +175,25 @@ export async function consumeLastFmSeedSlice(
     count: number = LASTFM_SEED_COUNT,
 ): Promise<{ artist: string; title: string }[]> {
     const prev = consumeLocks.get(userId) ?? Promise.resolve()
-    const next = prev
+    const next: Promise<{ artist: string; title: string }[]> = prev
         .then(async () => {
-            await getLastFmSeedTracks(userId)
+            // On timeout the load keeps running and fills the cache for the
+            // next refill; this one goes on without the user's seeds.
+            await withTimeout(
+                getLastFmSeedTracks(userId),
+                SEED_LOAD_TIMEOUT_MS,
+                'Last.fm seed load',
+            )
             const slice = getLastFmSeedSlice(userId, count)
             advanceLastFmSeedOffsetBy(userId, slice.length)
             return slice
         })
         .catch(() => [])
+        .finally(() => {
+            // Drop the chain once it is idle, so the map does not keep one
+            // settled promise per user who ever had autoplay seeds.
+            if (consumeLocks.get(userId) === next) consumeLocks.delete(userId)
+        })
     consumeLocks.set(userId, next)
     return next
 }
