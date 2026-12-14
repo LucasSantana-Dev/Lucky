@@ -9,7 +9,7 @@ what it doesn't, and how to interpret silence.
 
 | Tool              | Type           | What it covers                                                    | Cost                  | Rate limit  |
 | ----------------- | -------------- | ----------------------------------------------------------------- | --------------------- | ----------- |
-| **Claude review** | AI             | Automatic reviewer for substantive concerns (`claude-review.yml`) | Claude subscription   | Plan limits |
+| **Claude review** | AI             | Manual reviewer (`/claude-review`) for substantive concerns (`claude-review.yml`) | Claude subscription   | Plan limits |
 | **SonarCloud**    | SAST + metrics | Quality gate, security hotspots, code smells                      | Free for public repos | Generous    |
 | **GitGuardian**   | Secret scan    | Leaked credentials                                                | Free for OSS          | Generous    |
 | **Socket**        | Supply-chain   | Dependency typosquatting, malware                                 | Free                  | Per-PR      |
@@ -21,7 +21,7 @@ what it doesn't, and how to interpret silence.
 | Tool           | Status                                                                                                                                                                           |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **CodeRabbit** | Retired 2026-06-04 (paid). Replaced by cubic (free on public repos) + the Claude review AI angle. See ADR `2026-05-21-replace-plan-limited-review-tools.md` (Update 2026-06-04). |
-| **cubic**      | Review limit reached 2026-12-06; stopped reviewing. Replaced by the automatic Claude review. Its dashboard notes below are kept for reference.                                   |
+| **cubic**      | Review limit reached 2026-12-06; stopped reviewing. Replaced by the manual Claude review. Its dashboard notes below are kept for reference.                                   |
 | **Greptile**   | Trial cap reached (50 reviews/lifetime). Posts may still appear but **do not gate merges**. Use cubic / Claude review for the same coverage.                                     |
 
 ## Why we replaced Greptile + tightened CodeRabbit (2026-05-10)
@@ -61,13 +61,13 @@ A PR is merge-eligible when ALL hold:
 - ✅ Danger has no `fail()` outputs (warnings are fine)
 - ✅ GitGuardian / Socket / TruffleHog clean
 
-Claude review runs on its own when a PR is opened, reopened or marked ready
-for review (`.github/workflows/claude-review.yml`, `anthropics/claude-code-action`
-with `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`). It posts inline
-comments plus one `Claude review:` summary, and skips drafts, fork PRs and
-bot-authored PRs. Pushes do not re-run it, to spare the plan's usage limits:
-comment `/claude-review` on the PR (write access required) for a fresh pass
-after real changes. It only reads and comments; it never pushes commits.
+Claude review is manual only (`.github/workflows/claude-review.yml`,
+`anthropics/claude-code-action` with `CLAUDE_CODE_OAUTH_TOKEN` from
+`claude setup-token`). Comment `/claude-review` on the PR (write access
+required) to run it; nothing triggers it automatically, to spare the plan's
+usage limits. It posts inline comments plus one `Claude review:` summary, and
+stops after 3 reviews per PR. It only reads and comments; it never pushes
+commits.
 
 ## Tools considered and skipped
 
