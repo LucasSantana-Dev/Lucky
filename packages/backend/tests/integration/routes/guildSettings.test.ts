@@ -29,12 +29,17 @@ jest.mock('../../../src/services/GuildAccessService', () => ({
 
 const mockGetSettings = jest.fn<AsyncMockFn>()
 const mockSetSettings = jest.fn<AsyncMockFn>()
+const mockPublishSettingsChanged = jest.fn<AsyncMockFn>()
 
 jest.mock('@lucky/shared/services', () => ({
     ...(jest.requireActual('@lucky/shared/services') as object),
     guildSettingsService: {
         getGuildSettings: (...args: any[]) => mockGetSettings(...args),
         setGuildSettings: (...args: any[]) => mockSetSettings(...args),
+    },
+    musicControlService: {
+        publishGuildSettingsChanged: (...args: any[]) =>
+            mockPublishSettingsChanged(...args),
     },
 }))
 
@@ -148,6 +153,8 @@ describe('Guild Settings Routes', () => {
                 language: 'pt-BR',
                 voteSkipThreshold: 60,
             })
+            // The bot caches the language in its own process.
+            expect(mockPublishSettingsChanged).toHaveBeenCalledWith(GUILD_ID)
         })
 
         test('returns 500 and no success flag when the save fails (#2454)', async () => {

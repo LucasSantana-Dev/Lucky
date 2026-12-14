@@ -147,5 +147,10 @@ export interface PendingResult {
 export const CHANNEL_COMMAND = 'music:command'
 export const CHANNEL_STATE = 'music:state'
 export const CHANNEL_RESULT = 'music:result'
+/**
+ * Guild ids whose settings the backend just wrote, so the bot drops what it
+ * caches from them (the guild language). The two run in separate processes.
+ */
+export const CHANNEL_GUILD_SETTINGS_CHANGED = 'guild:settings-changed'
 export const STATE_KEY_PREFIX = 'music:state:'
 export const STATE_TTL = 300
