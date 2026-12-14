@@ -27,20 +27,24 @@ export function createMemberBatcher<Request, Rows, Result>(options: {
     const flush = (key: string) => {
         const waiters = pending.get(key) ?? []
         pending.delete(key)
-        options.load(waiters.map((w) => w.request)).then(
-            (rows) => {
-                for (const waiter of waiters) {
-                    try {
-                        waiter.resolve(options.pick(rows, waiter.request))
-                    } catch (error) {
-                        waiter.reject(error)
+        // Through a promise, so a load that throws before returning one
+        // still rejects its waiters instead of leaving them hanging.
+        Promise.resolve()
+            .then(() => options.load(waiters.map((w) => w.request)))
+            .then(
+                (rows) => {
+                    for (const waiter of waiters) {
+                        try {
+                            waiter.resolve(options.pick(rows, waiter.request))
+                        } catch (error) {
+                            waiter.reject(error)
+                        }
                     }
-                }
-            },
-            (error: unknown) => {
-                for (const waiter of waiters) waiter.reject(error)
-            },
-        )
+                },
+                (error: unknown) => {
+                    for (const waiter of waiters) waiter.reject(error)
+                },
+            )
     }
 
     return (request) =>

@@ -38,6 +38,20 @@ describe('createMemberBatcher', () => {
         ])
     })
 
+    it('rejects every waiter when the load throws before returning a promise', async () => {
+        const get = createMemberBatcher<string, never, string>({
+            keyOf: () => 'k',
+            load: (() => {
+                throw new Error('sync throw')
+            }) as never,
+            pick: () => 'never',
+        })
+
+        const results = await Promise.allSettled([get('a'), get('b')])
+
+        expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected'])
+    })
+
     it('rejects every waiter when the load fails', async () => {
         const get = createMemberBatcher<string, never, string>({
             keyOf: () => 'k',

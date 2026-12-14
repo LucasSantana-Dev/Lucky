@@ -17,6 +17,8 @@ import { createMemberBatcher } from './memberBatch'
 // artist and capped like vote-derived artist weights.
 const IMPLICIT_ARTIST_DISLIKE_SHARE = 0.5
 const IMPLICIT_ARTIST_DISLIKE_CAP = 2
+// Artists read per member and preference type (newest first).
+const ARTIST_PREFERENCES_PER_MEMBER = 5000
 
 export type RecommendationFeedback = 'like' | 'dislike'
 export type ArtistFeedback = 'prefer' | 'block'
@@ -433,6 +435,8 @@ export class RecommendationFeedbackService {
                 guildId,
                 userId,
             })
+            // The cap is per member and type, as when each had its own
+            // query: one member's long list cannot push out another's blocks.
             return new Set(
                 prefs
                     .filter(
@@ -440,6 +444,7 @@ export class RecommendationFeedbackService {
                             p.discordUserId === userId &&
                             p.preference === preference,
                     )
+                    .slice(0, ARTIST_PREFERENCES_PER_MEMBER)
                     .map((p) => lookupArtistKey(p, cleanAuthor)),
             )
         } catch (error) {
@@ -484,7 +489,7 @@ export class RecommendationFeedbackService {
                     artistName: true,
                     preference: true,
                 },
-                take: 5000 * userIds.length,
+                orderBy: { updatedAt: 'desc' },
             })
         },
         pick: (rows) => rows,

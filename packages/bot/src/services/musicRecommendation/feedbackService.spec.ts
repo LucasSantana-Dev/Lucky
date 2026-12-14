@@ -698,7 +698,7 @@ describe('implicit feedback', () => {
                         discordUserId: { in: ['user-1'] },
                         guildId: 'guild-1',
                     }),
-                    take: 5000,
+                    orderBy: { updatedAt: 'desc' },
                 }),
             )
         })
