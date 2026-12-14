@@ -15,6 +15,7 @@ import {
     recapIdentity,
 } from '@lucky/shared/services/render/recapIdentity'
 import { getPrismaClient } from '@lucky/shared/utils'
+import { TtlCache } from '@lucky/shared/utils/cache'
 import { paramToString as p } from '../utils/paramCoerce'
 import { memberDisplayService } from '../services/MemberDisplayService'
 
@@ -22,9 +23,6 @@ const HOUR_MS = 60 * 60 * 1000
 const WEEK_HOURS = RECAP_WEEK_MS / HOUR_MS
 /** Covers in the dashboard mosaic: a 3x3 grid. */
 const MOSAIC_SIZE = 9
-/** Upper bound on the play times read for the hourly chart. */
-const MAX_HOURLY_ROWS = 20_000
-
 /** Plays and listened seconds over `[from, to)`, skips included like the recap. */
 async function totals(guildId: string, from: Date, to: Date) {
     const agg = await getPrismaClient().trackHistory.aggregate({
@@ -40,18 +38,27 @@ async function totals(guildId: string, from: Date, to: Date) {
 
 /**
  * Plays per hour since `from`, index 0 being the hour that starts at
- * `from`. The page groups them into the viewer's own days.
+ * `from`. The page groups them into the viewer's own days. Bucketed in SQL:
+ * at most 168 rows come back instead of every play's timestamp.
  */
 async function hourlyPlays(guildId: string, from: Date, to: Date) {
-    const rows = await getPrismaClient().trackHistory.findMany({
-        where: { guildId, playedAt: { gte: from, lt: to } },
-        select: { playedAt: true },
-        take: MAX_HOURLY_ROWS,
-    })
+    const rows = await getPrismaClient().$queryRaw<
+        { hour: unknown; plays: unknown }[]
+    >`
+        SELECT floor(extract(epoch FROM ("playedAt" - ${from.toISOString()}::timestamp)) / 3600) AS hour,
+               count(*) AS plays
+        FROM track_history
+        WHERE "guildId" = ${guildId}
+          AND "playedAt" >= ${from.toISOString()}::timestamp
+          AND "playedAt" < ${to.toISOString()}::timestamp
+        GROUP BY 1
+    `
     const hours = new Array<number>(WEEK_HOURS).fill(0)
-    for (const { playedAt } of rows) {
-        const i = Math.floor((playedAt.getTime() - from.getTime()) / HOUR_MS)
-        if (i >= 0 && i < WEEK_HOURS) hours[i]++
+    for (const row of rows) {
+        const i = Number(row.hour)
+        if (Number.isInteger(i) && i >= 0 && i < WEEK_HOURS) {
+            hours[i] = Number(row.plays)
+        }
     }
     return hours
 }
@@ -78,10 +85,11 @@ async function discoveries(guildId: string, from: Date, to: Date) {
         orderBy: [{ _count: { author: 'desc' } }, { author: 'asc' }],
     })
     if (thisWeek.length === 0) return []
-    const seen = await prisma.trackHistory.findMany({
+    // GROUP BY in SQL: one row per earlier artist. findMany with `distinct`
+    // loaded every earlier play into Node and deduplicated there.
+    const seen = await prisma.trackHistory.groupBy({
+        by: ['author'],
         where: { guildId, playedAt: { lt: from } },
-        distinct: ['author'],
-        select: { author: true },
     })
     const known = new Set(seen.map((r) => recapIdentity.artist(r.author).key))
     return rankArtists(
@@ -120,6 +128,69 @@ async function topRequesters(guildId: string, from: Date, to: Date) {
     )
 }
 
+// The week's numbers take about a dozen queries over the guild's history.
+// They move by a play at a time, so each guild's are reused for a minute
+// (the settings above them are always read fresh), and a reload while they
+// are being computed waits for that computation instead of starting another.
+const STATS_TTL_MS = 60 * 1000
+type WeekStats = Awaited<ReturnType<typeof computeWeekStats>>
+const statsCache = new TtlCache<WeekStats>({
+    ttlMs: STATS_TTL_MS,
+    maxEntries: 500,
+})
+const statsInFlight = new Map<string, Promise<WeekStats>>()
+
+/** Test seam: forget cached week stats. */
+export function clearRecapStatsCache(): void {
+    statsCache.clear()
+    statsInFlight.clear()
+}
+
+async function computeWeekStats(guildId: string, weekStart: Date, now: Date) {
+    const week = await getWeeklyRecap(guildId, weekStart, now, recapIdentity)
+    // The same days of last week, like /recap preview compares.
+    const [previous, covers, hourly, newArtists, requesters] =
+        await Promise.all([
+            totals(
+                guildId,
+                new Date(weekStart.getTime() - RECAP_WEEK_MS),
+                new Date(now.getTime() - RECAP_WEEK_MS),
+            ),
+            getRecapCardTracks(
+                guildId,
+                weekStart,
+                now,
+                recapIdentity,
+                MOSAIC_SIZE,
+            ),
+            hourlyPlays(guildId, weekStart, now),
+            discoveries(guildId, weekStart, now),
+            topRequesters(guildId, weekStart, now),
+        ])
+    return { week, previous, covers, hourly, newArtists, requesters }
+}
+
+function weekStats(
+    guildId: string,
+    weekStart: Date,
+    now: Date,
+): Promise<WeekStats> {
+    const key = `${guildId}:${weekStart.getTime()}`
+    const cached = statsCache.get(key)
+    if (cached) return Promise.resolve(cached)
+    let pending = statsInFlight.get(key)
+    if (!pending) {
+        pending = computeWeekStats(guildId, weekStart, now)
+            .then((stats) => {
+                statsCache.set(key, stats)
+                return stats
+            })
+            .finally(() => statsInFlight.delete(key))
+        statsInFlight.set(key, pending)
+    }
+    return pending
+}
+
 /**
  * Read-only view of a guild's weekly recap for the dashboard: where it posts,
  * when the next one goes out, and the week so far. The /recap command and the
@@ -135,7 +206,7 @@ export function setupRecapRoutes(app: Express): void {
             const guildId = p(req.params.guildId)
             const now = new Date()
             const weekStart = latestRecapBoundary(now)
-            const [row, week] = await Promise.all([
+            const [row, stats] = await Promise.all([
                 getPrismaClient().guildSettings.findUnique({
                     where: { guildId },
                     select: {
@@ -145,27 +216,10 @@ export function setupRecapRoutes(app: Express): void {
                         stayConnected: true,
                     },
                 }),
-                getWeeklyRecap(guildId, weekStart, now, recapIdentity),
+                weekStats(guildId, weekStart, now),
             ])
-            // The same days of last week, like /recap preview compares.
-            const [previous, covers, hourly, newArtists, requesters] =
-                await Promise.all([
-                    totals(
-                        guildId,
-                        new Date(weekStart.getTime() - RECAP_WEEK_MS),
-                        new Date(now.getTime() - RECAP_WEEK_MS),
-                    ),
-                    getRecapCardTracks(
-                        guildId,
-                        weekStart,
-                        now,
-                        recapIdentity,
-                        MOSAIC_SIZE,
-                    ),
-                    hourlyPlays(guildId, weekStart, now),
-                    discoveries(guildId, weekStart, now),
-                    topRequesters(guildId, weekStart, now),
-                ])
+            const { week, previous, covers, hourly, newArtists, requesters } =
+                stats
             const channelId = row?.recapChannelId ?? null
             const closesAt = nextRecapBoundary(now).toISOString()
             res.json({
