@@ -11,6 +11,7 @@ import { cleanAuthor } from '../../utils/music/searchQueryCleaner'
 import { normalizeTrackKey } from '../../utils/music/trackNormalization'
 // The scorer keys candidates with this variant; implicit keys must match it.
 import { normalizeTrackKey as normalizeScoringTrackKey } from './autoplay/scoringUtils'
+import { createMemberBatcher } from './memberBatch'
 
 // A rejection dislikes the artist at half the track's weight, summed per
 // artist and capped like vote-derived artist weights.
@@ -260,48 +261,79 @@ export class RecommendationFeedbackService {
         type: RecommendationFeedback,
         now: number,
     ): Promise<Map<string, number>> {
-        const weights = new Map<string, number>()
-
         try {
-            const db = getPrismaClient()
-            const nowDate = new Date(now)
-
-            // Lazy prune: delete expired entries opportunistically on read
-            await db.userTrackFeedback.deleteMany({
-                where: {
-                    discordUserId: userId,
-                    guildId,
-                    expiresAt: { lte: nowDate },
-                },
+            const rows = await this.loadTrackFeedbackBatch({
+                guildId,
+                userId,
+                now,
             })
-
-            // Fetch non-expired feedback with decay weights
-            const entries = await db.userTrackFeedback.findMany({
-                where: {
-                    discordUserId: userId,
-                    guildId,
-                    feedback: type,
-                    expiresAt: { gt: nowDate },
-                },
-                select: { trackKey: true, updatedAt: true },
-            })
-
-            for (const entry of entries) {
+            const weights = new Map<string, number>()
+            for (const entry of rows) {
+                if (entry.discordUserId !== userId || entry.feedback !== type)
+                    continue
                 weights.set(
                     entry.trackKey,
                     decayWeight(entry.updatedAt.getTime()),
                 )
             }
+            return weights
         } catch (error) {
             errorLog({
                 message: 'Failed to load feedback track weights',
                 error,
                 data: { guildId, userId, type },
             })
+            return new Map<string, number>()
         }
-
-        return weights
     }
+
+    // Likes and dislikes of every member asked for in the same tick come
+    // from one prune and one read (was 2 queries per member and type).
+    private readonly loadTrackFeedbackBatch = createMemberBatcher<
+        { guildId: string; userId: string; now: number },
+        {
+            discordUserId: string
+            trackKey: string
+            feedback: string
+            updatedAt: Date
+        }[],
+        {
+            discordUserId: string
+            trackKey: string
+            feedback: string
+            updatedAt: Date
+        }[]
+    >({
+        keyOf: (request) => request.guildId,
+        load: async (requests) => {
+            const db = getPrismaClient()
+            const { guildId, now } = requests[0]
+            const userIds = [...new Set(requests.map((r) => r.userId))]
+            const nowDate = new Date(now)
+            // Lazy prune: delete expired entries opportunistically on read
+            await db.userTrackFeedback.deleteMany({
+                where: {
+                    discordUserId: { in: userIds },
+                    guildId,
+                    expiresAt: { lte: nowDate },
+                },
+            })
+            return db.userTrackFeedback.findMany({
+                where: {
+                    discordUserId: { in: userIds },
+                    guildId,
+                    expiresAt: { gt: nowDate },
+                },
+                select: {
+                    discordUserId: true,
+                    trackKey: true,
+                    feedback: true,
+                    updatedAt: true,
+                },
+            })
+        },
+        pick: (rows) => rows,
+    })
 
     async getLikedTrackWeights(
         guildId: string,
@@ -397,13 +429,19 @@ export class RecommendationFeedbackService {
         if (!userId) return new Set<string>()
 
         try {
-            const db = getPrismaClient()
-            const prefs = await db.userArtistPreference.findMany({
-                where: { discordUserId: userId, guildId, preference },
-                select: { artistKey: true, artistName: true },
-                take: 5000,
+            const prefs = await this.loadArtistPreferenceBatch({
+                guildId,
+                userId,
             })
-            return new Set(prefs.map((p) => lookupArtistKey(p, cleanAuthor)))
+            return new Set(
+                prefs
+                    .filter(
+                        (p) =>
+                            p.discordUserId === userId &&
+                            p.preference === preference,
+                    )
+                    .map((p) => lookupArtistKey(p, cleanAuthor)),
+            )
         } catch (error) {
             errorLog({
                 message: `Failed to load ${preference} artist keys`,
@@ -413,6 +451,44 @@ export class RecommendationFeedbackService {
             return new Set<string>()
         }
     }
+
+    // Preferred and blocked artists of every member asked for in the same
+    // tick come from one read (was 2 queries per member, uncapped).
+    private readonly loadArtistPreferenceBatch = createMemberBatcher<
+        { guildId: string; userId: string },
+        {
+            discordUserId: string
+            artistKey: string
+            artistName: string
+            preference: string
+        }[],
+        {
+            discordUserId: string
+            artistKey: string
+            artistName: string
+            preference: string
+        }[]
+    >({
+        keyOf: (request) => request.guildId,
+        load: async (requests) => {
+            const db = getPrismaClient()
+            const userIds = [...new Set(requests.map((r) => r.userId))]
+            return db.userArtistPreference.findMany({
+                where: {
+                    discordUserId: { in: userIds },
+                    guildId: requests[0].guildId,
+                },
+                select: {
+                    discordUserId: true,
+                    artistKey: true,
+                    artistName: true,
+                    preference: true,
+                },
+                take: 5000 * userIds.length,
+            })
+        },
+        pick: (rows) => rows,
+    })
 
     async setArtistFeedback(
         guildId: string,

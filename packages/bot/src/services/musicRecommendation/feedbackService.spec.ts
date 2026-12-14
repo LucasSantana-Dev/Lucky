@@ -179,11 +179,13 @@ describe('RecommendationFeedbackService', () => {
 
             mockUserArtistPreference.findMany.mockResolvedValueOnce([
                 {
+                    discordUserId: 'user-1',
                     artistKey: artistKey1,
                     artistName: 'A',
                     preference: feedback,
                 },
                 {
+                    discordUserId: 'user-1',
                     artistKey: artistKey2,
                     artistName: 'B',
                     preference: feedback,
@@ -285,6 +287,8 @@ describe('RecommendationFeedbackService', () => {
             })
             mockUserTrackFeedback.findMany.mockResolvedValueOnce([
                 {
+                    discordUserId: 'user-1',
+                    feedback,
                     trackKey: key,
                     updatedAt: new Date(updatedAt),
                 },
@@ -327,6 +331,8 @@ describe('RecommendationFeedbackService', () => {
         })
         mockUserTrackFeedback.findMany.mockResolvedValueOnce([
             {
+                discordUserId: 'user-1',
+                feedback: 'like',
                 trackKey: key,
                 updatedAt: new Date(thirtyDaysAgo),
             },
@@ -665,8 +671,18 @@ describe('implicit feedback', () => {
             const service = new RecommendationFeedbackService(30)
 
             mockUserArtistPreference.findMany.mockResolvedValueOnce([
-                { artistKey: 'artist1', artistName: 'X', preference: 'prefer' },
-                { artistKey: 'artist2', artistName: 'X', preference: 'prefer' },
+                {
+                    discordUserId: 'user-1',
+                    artistKey: 'artist1',
+                    artistName: 'X',
+                    preference: 'prefer',
+                },
+                {
+                    discordUserId: 'user-1',
+                    artistKey: 'artist2',
+                    artistName: 'X',
+                    preference: 'prefer',
+                },
             ])
 
             const result = await service.getPreferredArtistKeys(
@@ -679,9 +695,8 @@ describe('implicit feedback', () => {
             expect(mockUserArtistPreference.findMany).toHaveBeenCalledWith(
                 expect.objectContaining({
                     where: expect.objectContaining({
-                        discordUserId: 'user-1',
+                        discordUserId: { in: ['user-1'] },
                         guildId: 'guild-1',
-                        preference: 'prefer',
                     }),
                     take: 5000,
                 }),
@@ -692,7 +707,12 @@ describe('implicit feedback', () => {
             const service = new RecommendationFeedbackService(30)
 
             mockUserArtistPreference.findMany.mockResolvedValueOnce([
-                { artistKey: 'blocked1', artistName: 'X', preference: 'block' },
+                {
+                    discordUserId: 'user-1',
+                    artistKey: 'blocked1',
+                    artistName: 'X',
+                    preference: 'block',
+                },
             ])
 
             const result = await service.getBlockedArtistKeys(
@@ -704,9 +724,8 @@ describe('implicit feedback', () => {
             expect(mockUserArtistPreference.findMany).toHaveBeenCalledWith(
                 expect.objectContaining({
                     where: expect.objectContaining({
-                        discordUserId: 'user-1',
+                        discordUserId: { in: ['user-1'] },
                         guildId: 'guild-1',
-                        preference: 'block',
                     }),
                 }),
             )
@@ -716,9 +735,24 @@ describe('implicit feedback', () => {
             const service = new RecommendationFeedbackService(30)
 
             mockUserArtistPreference.findMany.mockResolvedValueOnce([
-                { artistKey: 'bjork', artistName: 'Bjo\u0308rk' },
-                { artistKey: 'bjork', artistName: 'Bjork' },
-                { artistKey: 'bjrk', artistName: 'Björk - Topic' },
+                {
+                    discordUserId: 'user-1',
+                    preference: 'block',
+                    artistKey: 'bjork',
+                    artistName: 'Bjo\u0308rk',
+                },
+                {
+                    discordUserId: 'user-1',
+                    preference: 'block',
+                    artistKey: 'bjork',
+                    artistName: 'Bjork',
+                },
+                {
+                    discordUserId: 'user-1',
+                    preference: 'block',
+                    artistKey: 'bjrk',
+                    artistName: 'Björk - Topic',
+                },
             ])
 
             const result = await service.getBlockedArtistKeys(
@@ -729,7 +763,10 @@ describe('implicit feedback', () => {
             expect([...result].sort()).toEqual(['bjork', 'björk'])
             expect(mockUserArtistPreference.findMany).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    select: { artistKey: true, artistName: true },
+                    select: expect.objectContaining({
+                        artistKey: true,
+                        artistName: true,
+                    }),
                 }),
             )
         })
@@ -1066,5 +1103,82 @@ describe('implicit feedback', () => {
                 service.clearTrackFeedback('guild-1', 'user-1', 'song::artist'),
             ).resolves.toBe(false)
         })
+    })
+})
+
+describe('member batching', () => {
+    beforeEach(() => {
+        mockUserTrackFeedback.deleteMany.mockClear()
+        mockUserTrackFeedback.findMany.mockReset()
+        mockUserArtistPreference.findMany.mockReset()
+    })
+
+    it('reads likes and dislikes of a whole call with one prune and one query', async () => {
+        const service = new RecommendationFeedbackService(30)
+        const now = Date.now()
+        mockUserTrackFeedback.findMany.mockResolvedValueOnce([
+            {
+                discordUserId: 'u1',
+                feedback: 'like',
+                trackKey: 'k1',
+                updatedAt: new Date(now),
+            },
+            {
+                discordUserId: 'u2',
+                feedback: 'dislike',
+                trackKey: 'k2',
+                updatedAt: new Date(now),
+            },
+        ])
+
+        const [liked1, liked2, disliked1, disliked2] = await Promise.all([
+            service.getLikedTrackWeights('g', 'u1', now),
+            service.getLikedTrackWeights('g', 'u2', now),
+            service.getDislikedTrackWeights('g', 'u1', now),
+            service.getDislikedTrackWeights('g', 'u2', now),
+        ])
+
+        expect([...liked1.keys()]).toEqual(['k1'])
+        expect(liked2.size).toBe(0)
+        expect(disliked1.size).toBe(0)
+        expect([...disliked2.keys()]).toEqual(['k2'])
+        expect(mockUserTrackFeedback.deleteMany).toHaveBeenCalledTimes(1)
+        expect(mockUserTrackFeedback.findMany).toHaveBeenCalledTimes(1)
+        expect(mockUserTrackFeedback.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({
+                    discordUserId: { in: ['u1', 'u2'] },
+                }),
+            }),
+        )
+    })
+
+    it('reads preferred and blocked artists of a whole call with one query', async () => {
+        const service = new RecommendationFeedbackService(30)
+        mockUserArtistPreference.findMany.mockResolvedValueOnce([
+            {
+                discordUserId: 'u1',
+                preference: 'prefer',
+                artistKey: 'a',
+                artistName: 'A',
+            },
+            {
+                discordUserId: 'u2',
+                preference: 'block',
+                artistKey: 'b',
+                artistName: 'B',
+            },
+        ])
+
+        const [preferred1, blocked2, blocked1] = await Promise.all([
+            service.getPreferredArtistKeys('g', 'u1'),
+            service.getBlockedArtistKeys('g', 'u2'),
+            service.getBlockedArtistKeys('g', 'u1'),
+        ])
+
+        expect([...preferred1]).toEqual(['a'])
+        expect([...blocked2]).toEqual(['b'])
+        expect(blocked1.size).toBe(0)
+        expect(mockUserArtistPreference.findMany).toHaveBeenCalledTimes(1)
     })
 })

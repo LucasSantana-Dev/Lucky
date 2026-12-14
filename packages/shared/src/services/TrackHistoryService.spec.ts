@@ -70,6 +70,7 @@ jest.mock('../utils/database/prismaClient', () => ({
 import {
     TrackHistoryService,
     type TrackHistoryInput,
+    clearReplayFrequencyCache,
 } from './TrackHistoryService'
 
 const GUILD = 'guild-123'
@@ -103,6 +104,7 @@ function row(overrides: Record<string, unknown> = {}) {
 describe('TrackHistoryService', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        clearReplayFrequencyCache()
         mockGetPrismaClient.mockReturnValue({
             trackHistory: {
                 create: mockCreate,
@@ -480,6 +482,22 @@ describe('TrackHistoryService', () => {
             expect(result.artists.has('rare')).toBe(false)
         })
 
+        it('reuses the result for the same guild instead of re-aggregating', async () => {
+            groupByFrom([
+                { trackId: 't1', author: 'Frequent' },
+                { trackId: 't1', author: 'Frequent' },
+                { trackId: 't1', author: 'Frequent' },
+            ])
+            const service = new TrackHistoryService()
+
+            const first = await service.getReplayFrequentTracks(GUILD)
+            const calls = mockGroupBy.mock.calls.length
+            const second = await service.getReplayFrequentTracks(GUILD)
+
+            expect(second).toBe(first)
+            expect(mockGroupBy.mock.calls.length).toBe(calls)
+        })
+
         it('fails open with empty sets on error', async () => {
             mockGroupBy.mockRejectedValue(new Error('db'))
             const result =
@@ -557,6 +575,7 @@ describe('TrackHistoryService', () => {
                 by: ['trackId'],
                 where,
                 _count: { _all: true },
+                having: { trackId: { _count: { gt: 2 } } },
             })
             expect(mockGroupBy).toHaveBeenCalledWith({
                 by: ['author'],
