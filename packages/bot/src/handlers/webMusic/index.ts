@@ -6,7 +6,7 @@ import {
     type MusicCommandType,
 } from '@lucky/shared/services'
 import { infoLog, errorLog, warnLog, debugLog } from '@lucky/shared/utils'
-import { buildQueueState } from './mappers'
+import { buildQueueState, emptyQueueState } from './mappers'
 import * as playback from './commandHandlers'
 import * as queue from './queueHandlers'
 import * as settings from './settingsHandlers'
@@ -188,6 +188,26 @@ export async function setupWebMusicHandler(
                 await musicControlService.publishState(state)
             },
         )
+
+        // The queue is gone (stop, leave, idle disconnect, kicked from the
+        // call). Nothing else publishes then, and the periodic publish below
+        // skips empty queues, so the panel kept showing the last track as
+        // playing until the 5 min Redis TTL ran out. Skip guilds this process
+        // handed to the standby: its state is the live one.
+        const publishStopped = async (q: { guild: { id: string } }) => {
+            const guildId = q.guild.id
+            if (!ownsGuild(guildId)) return
+            try {
+                await musicControlService.publishState(emptyQueueState(guildId))
+            } catch (error) {
+                errorLog({
+                    message: 'Error publishing stopped queue state:',
+                    error,
+                })
+            }
+        }
+        client.player.events.on('queueDelete', publishStopped)
+        client.player.events.on('disconnect', publishStopped)
 
         // Periodically publish state for all active queues to keep SSE clients in sync.
         // Clear any prior handle first — a second setup() call (e.g. reconnect) would

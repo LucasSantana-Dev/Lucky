@@ -107,7 +107,7 @@ export async function buildQueueState(
     }
 }
 
-function emptyQueueState(guildId: string): QueueState {
+export function emptyQueueState(guildId: string): QueueState {
     return {
         guildId,
         currentTrack: null,

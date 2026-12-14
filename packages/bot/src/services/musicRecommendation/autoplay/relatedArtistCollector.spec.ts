@@ -400,6 +400,45 @@ describe('collectRelatedArtistCandidates (#2961)', () => {
         }
     })
 
+    it('keeps a lookup that answers after the timeout for the next refill', async () => {
+        jest.useFakeTimers()
+        try {
+            let answer: (value: unknown) => void = () => undefined
+            getArtistTopTracksMock.mockImplementation((artist: unknown) => {
+                if (artist === 'Close Band')
+                    return new Promise((resolve) => {
+                        answer = resolve
+                    })
+                if (artist === 'Seed Artist')
+                    return Promise.resolve([
+                        { artist: 'Seed Artist', title: 'Hit A' },
+                    ])
+                return Promise.resolve([
+                    { artist: String(artist), title: `${artist} Hit` },
+                ])
+            })
+
+            const first = run()
+            await jest.advanceTimersByTimeAsync(2000)
+            await first
+            answer([{ artist: 'Close Band', title: 'Close Band Hit' }])
+            await jest.advanceTimersByTimeAsync(0)
+
+            const calls = getArtistTopTracksMock.mock.calls.filter(
+                ([artist]) => artist === 'Close Band',
+            ).length
+            await run()
+            expect(
+                getArtistTopTracksMock.mock.calls.filter(
+                    ([artist]) => artist === 'Close Band',
+                ),
+            ).toHaveLength(calls)
+            expect(upserts().map((u) => u.title)).toContain('Close Band Hit')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
     it('refetches the Last.fm lookups after the cache expires', async () => {
         const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000)
         try {

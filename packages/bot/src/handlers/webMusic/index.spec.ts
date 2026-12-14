@@ -31,6 +31,12 @@ jest.mock('@lucky/shared/utils', () => ({
 jest.mock('./mappers', () => ({
     buildQueueState: (...a: Parameters<typeof buildQueueStateMock>) =>
         buildQueueStateMock(...a),
+    emptyQueueState: (guildId: string) => ({
+        guildId,
+        currentTrack: null,
+        tracks: [],
+        isPlaying: false,
+    }),
 }))
 jest.mock('./commandHandlers', () => ({}))
 jest.mock('./queueHandlers', () => ({}))
@@ -193,5 +199,37 @@ describe('web commands during a per-guild deploy handover', () => {
         expect(sendResult).toHaveBeenCalledWith(
             expect.objectContaining({ id: 'c1', guildId: 'g-moved' }),
         )
+    })
+})
+
+describe('setupWebMusicHandler: stopped queues', () => {
+    beforeEach(() => jest.clearAllMocks())
+    afterEach(() => {
+        resetGuildHandoverStateForTests()
+        stopWebMusicHandler()
+    })
+
+    it.each(['queueDelete', 'disconnect'])(
+        'publishes an empty state on %s so the panel stops showing the track',
+        async (event) => {
+            const { client, handlers } = makeClient()
+            await setupWebMusicHandler(client)
+            await handlers[event]({ guild: { id: 'g1' } })
+            expect(publishState).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    guildId: 'g1',
+                    currentTrack: null,
+                    isPlaying: false,
+                }),
+            )
+        },
+    )
+
+    it('stays silent for a guild handed to the standby', async () => {
+        const { client, handlers } = makeClient()
+        await setupWebMusicHandler(client)
+        markGuildHandedOut('g-moved')
+        await handlers.queueDelete({ guild: { id: 'g-moved' } })
+        expect(publishState).not.toHaveBeenCalled()
     })
 })

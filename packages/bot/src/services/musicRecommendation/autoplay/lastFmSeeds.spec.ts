@@ -464,3 +464,41 @@ describe('isLovedSeed', () => {
         },
     )
 })
+
+describe('Last.fm seed cache loop', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getLovedTracksMock.mockResolvedValue([])
+        getRecentTracksMock.mockResolvedValue([])
+    })
+    afterEach(() => jest.useRealTimers())
+
+    it('does not cache an empty answer, so the next refill retries', async () => {
+        getByDiscordIdMock.mockResolvedValue({ lastFmUsername: 'flaky' })
+        getTopTracksMock.mockResolvedValueOnce([])
+        expect(await getLastFmSeedTracks('user-empty-once')).toEqual([])
+
+        getTopTracksMock.mockResolvedValueOnce([
+            { artist: 'A1', title: 'S1', playCount: 1 },
+        ])
+        expect(await getLastFmSeedTracks('user-empty-once')).toEqual([
+            { artist: 'A1', title: 'S1' },
+        ])
+    })
+
+    it('a hung load does not hold later consumes for the same user', async () => {
+        jest.useFakeTimers()
+        getByDiscordIdMock.mockReturnValueOnce(new Promise(() => undefined))
+        const first = consumeLastFmSeedSlice('user-hung', 2)
+        await jest.advanceTimersByTimeAsync(10_000)
+        await expect(first).resolves.toEqual([])
+
+        getByDiscordIdMock.mockResolvedValue({ lastFmUsername: 'ok' })
+        getTopTracksMock.mockResolvedValue([
+            { artist: 'A1', title: 'S1', playCount: 1 },
+        ])
+        await expect(consumeLastFmSeedSlice('user-hung', 2)).resolves.toEqual([
+            { artist: 'A1', title: 'S1' },
+        ])
+    })
+})

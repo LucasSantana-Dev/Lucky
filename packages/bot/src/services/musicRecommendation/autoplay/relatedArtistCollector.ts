@@ -30,39 +30,57 @@ const LOOKUP_CACHE_MAX = 200
 type Pick = { artist: string; title: string; weight: number }
 
 const lookupCache = new Map<string, { value: unknown[]; expiresAt: number }>()
+// Last.fm calls still running for a key, so a refill that starts while an
+// earlier one's call is late waits on it instead of firing a second one.
+const lookupInFlight = new Map<string, Promise<unknown[] | null>>()
 
 export function __resetRelatedArtistCacheForTests(): void {
     lookupCache.clear()
+    lookupInFlight.clear()
+}
+
+function storeLookup(key: string, value: unknown[]): void {
+    lookupCache.delete(key)
+    if (lookupCache.size >= LOOKUP_CACHE_MAX) {
+        const oldest = lookupCache.keys().next().value
+        if (oldest !== undefined) lookupCache.delete(oldest)
+    }
+    lookupCache.set(key, { value, expiresAt: Date.now() + LOOKUP_CACHE_TTL_MS })
 }
 
 // Cached, time-boxed Last.fm lookup. A slow or failed call yields [] so the
-// replenish pass never stalls; only non-empty results are cached.
+// replenish pass never stalls; only non-empty results are cached. The cache
+// is written when the call itself finishes, not after the race: a call that
+// lost the race used to be thrown away, so a slow artist was fetched again
+// (and lost again) on every refill.
 async function cachedLookup<T>(
     key: string,
     fetcher: () => Promise<T[]>,
 ): Promise<T[]> {
-    const now = Date.now()
     const cached = lookupCache.get(key)
-    if (cached && cached.expiresAt > now) return cached.value as T[]
+    if (cached && cached.expiresAt > Date.now()) return cached.value as T[]
+
+    let call = lookupInFlight.get(key) as Promise<T[] | null> | undefined
+    if (!call) {
+        call = Promise.resolve()
+            .then(fetcher)
+            .then((value) => {
+                if (value && value.length > 0) storeLookup(key, value)
+                return value
+            })
+            .catch(() => null)
+            .finally(() => lookupInFlight.delete(key))
+        lookupInFlight.set(key, call)
+    }
 
     let timeoutId: ReturnType<typeof setTimeout> | undefined
     const timeout = new Promise<null>((resolve) => {
         timeoutId = setTimeout(() => resolve(null), LOOKUP_TIMEOUT_MS)
     })
-    const value = await Promise.race([
-        Promise.resolve()
-            .then(fetcher)
-            .catch(() => null),
-        timeout,
-    ]).finally(() => clearTimeout(timeoutId))
-    if (!value || value.length === 0) return []
-
-    if (lookupCache.size >= LOOKUP_CACHE_MAX) {
-        const oldest = lookupCache.keys().next().value
-        if (oldest !== undefined) lookupCache.delete(oldest)
-    }
-    lookupCache.set(key, { value, expiresAt: now + LOOKUP_CACHE_TTL_MS })
-    return value
+    const value = await Promise.race([call, timeout]).finally(() =>
+        clearTimeout(timeoutId),
+    )
+    return value && value.length > 0 ? value : []
 }
 
 const topTracksOf = (artist: string, limit: number) =>
