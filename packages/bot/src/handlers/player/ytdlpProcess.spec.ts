@@ -297,6 +297,30 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         })
     })
 
+    it('warns once that yt-dlp cannot parse the cookies file', async () => {
+        readableCookies()
+        const UNPARSEABLE = `ERROR: '${cookiesPath}' does not look like a Netscape format cookies file\n`
+        script(SIGN_IN, UNPARSEABLE, SIGN_IN, UNPARSEABLE)
+
+        await expect(streamViaYtDlp(validUrl)).rejects.toThrow(
+            'does not look like a Netscape format',
+        )
+        await expect(streamViaYtDlp(validUrl)).rejects.toThrow(
+            'does not look like a Netscape format',
+        )
+
+        const unparseableWarns = mockWarnLog.mock.calls.filter((call) =>
+            String(
+                (call[0] as { message?: string } | undefined)?.message,
+            ).includes('cannot parse the cookies file'),
+        )
+        expect(unparseableWarns).toHaveLength(1)
+        expect(unparseableWarns[0]?.[0]).toMatchObject({
+            data: { cookiesFile: cookiesPath },
+        })
+        expect(cookiesRejectedWarns()).toHaveLength(0)
+    })
+
     it('does not blame the cookies when the fast-path cookies attempt fails with 403', async () => {
         readableCookies()
         // Plays 1-2 arm the shortcut; play 3 uses fast-path → 403 (not a sign-in, no warn).

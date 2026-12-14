@@ -102,6 +102,7 @@ export function __resetYtdlpCookiesLogStateForTests(): void {
     loggedCookiesMissing = false
     loggedCookiesApplied = false
     cookiesRejectedWarnedAt = 0
+    cookiesUnparseableWarnedAt = 0
 }
 
 // Since 2026-10-19 the plain attempt hit YouTube's bot-check on nearly every
@@ -146,6 +147,36 @@ function warnCookiesRejected(cookiesFile: string | undefined): void {
             'Bridge: yt-dlp still got the sign-in check with cookies, re-export the cookies file (secrets/README.md)',
         data: { cookiesFile },
     })
+}
+
+// A readable file can still be garbage to yt-dlp (truncated, saved as JSON,
+// pasted with spaces instead of tabs). yt-dlp then fails the cookies attempt
+// with "does not look like a Netscape format cookies file" before reaching
+// YouTube, so the bot ran cookie-less for hours on 2026-12-14 with only a
+// generic "yt-dlp failed" in the logs. Name the real problem, hourly.
+const COOKIES_UNPARSEABLE_MARKER = 'does not look like a Netscape format'
+let cookiesUnparseableWarnedAt = 0
+
+function warnCookiesUnparseable(cookiesFile: string | undefined): void {
+    const now = Date.now()
+    if (now - cookiesUnparseableWarnedAt < COOKIES_REJECTED_WARN_COOLDOWN_MS)
+        return
+    cookiesUnparseableWarnedAt = now
+    warnLog({
+        message:
+            'Bridge: yt-dlp cannot parse the cookies file, re-export it in Netscape format (secrets/README.md)',
+        data: { cookiesFile },
+    })
+}
+
+function warnIfCookiesUnusable(error: unknown): void {
+    const cookiesFile = process.env.YTDLP_COOKIES_FILE
+    if (needsSignIn(error)) warnCookiesRejected(cookiesFile)
+    else if (
+        error instanceof Error &&
+        error.message.includes(COOKIES_UNPARSEABLE_MARKER)
+    )
+        warnCookiesUnparseable(cookiesFile)
 }
 
 function isReadableFile(cookiesFile: string): boolean {
@@ -367,8 +398,7 @@ export function streamViaYtDlp(
                 cookiesArgs,
                 Math.max(timeoutMs, YTDLP_COOKIES_STREAM_START_TIMEOUT_MS),
             ).catch((retryError: unknown) => {
-                if (needsSignIn(retryError))
-                    warnCookiesRejected(process.env.YTDLP_COOKIES_FILE)
+                warnIfCookiesUnusable(retryError)
                 if (classifyYtDlpFailure(retryError) === 'timeout')
                     markYtDlpBudgetMiss(retryError)
                 if (classifyYtDlpFailure(retryError) === 'forbidden')
@@ -433,8 +463,7 @@ async function retryOnce(
             Math.max(timeoutMs, YTDLP_COOKIES_STREAM_START_TIMEOUT_MS),
         )
     } catch (retryError) {
-        if (needsSignIn(retryError))
-            warnCookiesRejected(process.env.YTDLP_COOKIES_FILE)
+        warnIfCookiesUnusable(retryError)
         // A slow logged-in start must not open the block breaker; see
         // markYtDlpBudgetMiss.
         if (classifyYtDlpFailure(retryError) === 'timeout')
