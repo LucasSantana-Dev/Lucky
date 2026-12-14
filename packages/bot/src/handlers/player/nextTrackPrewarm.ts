@@ -20,7 +20,13 @@ import { youtubeWatchUrl } from './youtubeSearchMatcher'
  * after YTDLP_UNREAD_STREAM_GRACE_MS (30 s). The entry here also expires
  * sooner than that, so a stale stream is never handed out.
  */
-export const PREWARM_LEAD_MS = 10_000
+//
+// 15 s, not 10 s (14/12): on 2.110.0 the next track started only ~2.5 to
+// 7 s after a 10 s prewarm fired (the song ends before its listed length),
+// so 1 in 4 starts still waited on yt-dlp (waitedMs p75 545 ms, p95 1.8 s,
+// n=29). 15 s leaves ~8 to 12 s for a ~2.4 s yt-dlp start and stays well
+// under PREWARM_MAX_AGE_MS.
+export const PREWARM_LEAD_MS = 15_000
 /** Below the 30 s unread grace, so a taken stream is never already dead. */
 export const PREWARM_MAX_AGE_MS = 25_000
 
