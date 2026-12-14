@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.111.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.111.0...v2.111.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* apply a language changed on the dashboard right away ([#3722](https://github.com/LucasSantana-Dev/Lucky/issues/3722)) ([445c931](https://github.com/LucasSantana-Dev/Lucky/commit/445c9316deb9ffc088b918b3001dde6f0b6bd3e7))
+* **bot:** keep autoplay sessions alive between tracks during deploys ([#3714](https://github.com/LucasSantana-Dev/Lucky/issues/3714)) ([5265091](https://github.com/LucasSantana-Dev/Lucky/commit/5265091973f4a927887759d61449ca693f9cd1be))
+* **bot:** keep the query on the /play no-results warning ([#3723](https://github.com/LucasSantana-Dev/Lucky/issues/3723)) ([450f5b7](https://github.com/LucasSantana-Dev/Lucky/commit/450f5b7bdd71203d1eb714b36952be6dfc3d5a4c))
+* **bot:** station never starts with a cover, 8D or slowed upload ([#3720](https://github.com/LucasSantana-Dev/Lucky/issues/3720)) ([578c1a0](https://github.com/LucasSantana-Dev/Lucky/commit/578c1a0051ec4a109d2cf74f32726742d93ec80f))
+* close the cache loops behind stale panel state and Last.fm seeds ([#3718](https://github.com/LucasSantana-Dev/Lucky/issues/3718)) ([e83dd3c](https://github.com/LucasSantana-Dev/Lucky/commit/e83dd3c02322a7529dde5b0458656152496010fe))
+* cut the two N+1 queries from Sentry and log where a refill hangs ([#3716](https://github.com/LucasSantana-Dev/Lucky/issues/3716)) ([901e7a4](https://github.com/LucasSantana-Dev/Lucky/commit/901e7a456c2e2129303cbbb14d8f9021a3aeef23))
+
+
+### Performance Improvements
+
+* **autoplay:** batch the refill's feedback reads and bound pool waits ([#3719](https://github.com/LucasSantana-Dev/Lucky/issues/3719)) ([bfb61b9](https://github.com/LucasSantana-Dev/Lucky/commit/bfb61b96861c8ad9ebb0e7fc90c07f01dcbd1400))
+* **autoplay:** cut the CPU of the refill duplicate checks ([#3717](https://github.com/LucasSantana-Dev/Lucky/issues/3717)) ([7f56c84](https://github.com/LucasSantana-Dev/Lucky/commit/7f56c843916e83b735836b4c57ab911f7720a9ab))
+* **backend:** stop the dashboard recap from loading the guild's history ([#3721](https://github.com/LucasSantana-Dev/Lucky/issues/3721)) ([2e8fc72](https://github.com/LucasSantana-Dev/Lucky/commit/2e8fc7246ecce6802bb96b6f175afdb409ab4d07))
+
 ## [2.111.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.110.0...v2.111.0) (2026-12-13)
 
 
