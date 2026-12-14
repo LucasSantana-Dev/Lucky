@@ -523,6 +523,56 @@ describe('pickStationSeed', () => {
             expect.objectContaining({ author: 'The Weeknd' }),
         )
     })
+
+    it('skips covers, 8D and slowed uploads when no upload is by the artist', () => {
+        const picked = pickStationSeed(
+            partial([
+                {
+                    title: 'Bad Guy (8D AUDIO)',
+                    durationMS: 200_000,
+                    author: 'x',
+                },
+                {
+                    title: 'Uptown Funk (MAX & Mike Tompkins Cover)',
+                    durationMS: 200_000,
+                    author: 'MAX',
+                },
+                {
+                    title: 'the weeknd - starboy (slowed + reverb)',
+                    durationMS: 200_000,
+                    author: 'y',
+                },
+                { title: 'Starboy', durationMS: 230_000, author: 'z' },
+            ]),
+            'The Weeknd',
+            'Starboy The Weeknd',
+        )
+        expect(picked).toEqual(expect.objectContaining({ title: 'Starboy' }))
+    })
+
+    it('returns null when every song is an altered version', () => {
+        expect(
+            pickStationSeed(
+                partial([
+                    { title: 'Levitating (Nightcore)', durationMS: 200_000 },
+                    { title: 'Levitating sped up', durationMS: 150_000 },
+                ]),
+                'Dua Lipa',
+                'Levitating Dua Lipa',
+            ),
+        ).toBeNull()
+    })
+
+    it('keeps a version the query asks for', () => {
+        const picked = pickStationSeed(
+            [track('chill lofi beat', 200_000)],
+            undefined,
+            'lofi hip hop beats to relax',
+        )
+        expect(picked).toEqual(
+            expect.objectContaining({ title: 'chill lofi beat' }),
+        )
+    })
 })
 
 describe('pickStationQuery', () => {
@@ -600,6 +650,39 @@ describe('station seed', () => {
 
         expect(player.search.mock.calls[0][0]).not.toBe(
             'popular music hits mix',
+        )
+        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(player.play.mock.calls[0][1]).toEqual(
+            expect.objectContaining({ title: 'Original' }),
+        )
+    })
+
+    it('tries another hit when the first one only has covers', async () => {
+        const interaction = createInteraction({
+            guildId: 'guild-seed-retry',
+            customId: `${ONBOARDING_STATION_BUTTON_PREFIX}play`,
+        })
+        const player = (
+            interaction.client as {
+                player: { play: jest.Mock; search: jest.Mock }
+            }
+        ).player
+        player.search
+            .mockResolvedValueOnce({
+                tracks: [
+                    { title: 'Song (8D AUDIO)', durationMS: 200_000 },
+                    { title: 'Song slowed reverb', durationMS: 200_000 },
+                ],
+            })
+            .mockResolvedValueOnce({
+                tracks: [{ title: 'Original', durationMS: 200_000 }],
+            })
+
+        await handleOnboardingStationButton(partial(interaction))
+
+        expect(player.search).toHaveBeenCalledTimes(2)
+        expect(player.search.mock.calls[1][0]).not.toBe(
+            player.search.mock.calls[0][0],
         )
         expect(player.play).toHaveBeenCalledTimes(1)
         expect(player.play.mock.calls[0][1]).toEqual(
