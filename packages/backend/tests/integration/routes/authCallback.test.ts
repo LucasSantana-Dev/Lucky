@@ -251,7 +251,18 @@ describe('OAuth Callback (handleOAuthCallback)', () => {
                 .query({ code: MOCK_AUTH_CODE, state: MOCK_OAUTH_STATE })
                 .expect(302)
 
-            expect(secondAttempt.headers.location).toContain('invalid_state')
+            // The state was consumed and the login regenerated the session, so
+            // the retry (new cookie, authenticated session) is a replay: it is
+            // sent on to the dashboard and the code is never exchanged twice.
+            expect(secondAttempt.headers.location).toContain(
+                'authenticated=true',
+            )
+            expect(secondAttempt.headers.location).not.toContain(
+                'invalid_state',
+            )
+            expect(
+                getDiscordOAuthMock().exchangeCodeForToken,
+            ).toHaveBeenCalledTimes(1)
         })
 
         test('should send a replayed callback on an authenticated session to the dashboard (LUCKY-7E)', async () => {

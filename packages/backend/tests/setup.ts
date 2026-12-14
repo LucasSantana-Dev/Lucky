@@ -26,25 +26,30 @@ jest.mock('express-session', () => {
     class MockStore {}
 
     class MockMemoryStore extends MockStore {
+        private readonly sessions = new Map<string, string>()
+
         get(
-            _sid: string,
+            sid: string,
             callback: (error?: Error, data?: unknown) => void,
         ): void {
-            callback(undefined, null)
+            const raw = this.sessions.get(sid)
+            callback(undefined, raw === undefined ? null : JSON.parse(raw))
         }
 
         set(
-            _sid: string,
-            _data: unknown,
+            sid: string,
+            data: unknown,
             callback: (error?: Error) => void = () => {},
         ): void {
+            this.sessions.set(sid, JSON.stringify(data))
             callback()
         }
 
         destroy(
-            _sid: string,
+            sid: string,
             callback: (error?: Error) => void = () => {},
         ): void {
+            this.sessions.delete(sid)
             callback()
         }
     }
@@ -78,6 +83,9 @@ jest.mock('express-session', () => {
         )
     }
 
+    let sessionCounter = 0
+    const newSessionId = () => `mock-session-${++sessionCounter}`
+
     const normalizeSameSite = (value: unknown) => {
         if (value === 'none') return 'None'
         if (value === 'strict') return 'Strict'
@@ -99,6 +107,8 @@ jest.mock('express-session', () => {
             const cookieSecure = Boolean(options?.cookie?.secure)
             const cookieSameSite = normalizeSameSite(options?.cookie?.sameSite)
             const cookieMaxAge = options?.cookie?.maxAge
+            // One store per middleware instance, i.e. per test app.
+            const store = new MockMemoryStore()
 
             return (
                 req: {
@@ -123,11 +133,29 @@ jest.mock('express-session', () => {
                         ? getCookieValue(cookieHeader, cookieName)
                         : undefined
 
+                // Restore what an earlier request saved under this id.
+                let restored: Record<string, unknown> = {}
+                if (sessionId) {
+                    store.get(sessionId, (_err, data) => {
+                        if (data) restored = data as Record<string, unknown>
+                    })
+                }
+
+                const plainData = () => {
+                    const { cookie: _cookie, ...data } = (req.session ??
+                        {}) as Record<string, unknown>
+                    return data
+                }
+                const persist = (cb: (err?: Error) => void) => {
+                    store.set(req.sessionID as string, plainData(), cb)
+                }
+
                 req.sessionID = sessionId
                 req.session = {
+                    ...restored,
                     save(cb: (err?: Error) => void) {
                         if (!req.sessionID) {
-                            req.sessionID = 'mock-session-id'
+                            req.sessionID = newSessionId()
                         }
 
                         const canSetCookie =
@@ -159,9 +187,10 @@ jest.mock('express-session', () => {
                             res.setHeader('Set-Cookie', setCookieValue)
                         }
 
-                        cb()
+                        persist(cb)
                     },
                     destroy(cb: (err?: Error) => void) {
+                        if (req.sessionID) store.destroy(req.sessionID)
                         cb()
                     },
                     regenerate(cb: (err?: Error) => void) {
@@ -173,7 +202,8 @@ jest.mock('express-session', () => {
                                 if (key !== 'cookie') delete session[key]
                             }
                         }
-                        req.sessionID = 'mock-regenerated-session-id'
+                        if (req.sessionID) store.destroy(req.sessionID)
+                        req.sessionID = newSessionId()
                         cb()
                     },
                     cookie: options?.cookie ?? {},
@@ -183,6 +213,25 @@ jest.mock('express-session', () => {
                     regenerate: (cb: (err?: Error) => void) => void
                     cookie: unknown
                     [k: string]: unknown
+                }
+
+                // Like express-session, write back changes made to a session
+                // that already has an id, without waiting for save().
+                const initial = JSON.stringify(plainData())
+                const originalEnd = (
+                    res as { end?: (...args: unknown[]) => unknown }
+                ).end
+                if (typeof originalEnd === 'function') {
+                    ;(res as { end: (...args: unknown[]) => unknown }).end =
+                        function (this: unknown, ...args: unknown[]) {
+                            if (
+                                req.sessionID &&
+                                JSON.stringify(plainData()) !== initial
+                            ) {
+                                persist(() => {})
+                            }
+                            return originalEnd.apply(this, args)
+                        }
                 }
                 next()
             }
