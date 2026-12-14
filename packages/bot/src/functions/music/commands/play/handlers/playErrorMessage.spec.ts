@@ -251,6 +251,20 @@ describe('logPlayFailure', () => {
         expect(arg.data).toEqual({ guildId: 'g1', query: 'secret query' })
     })
 
+    it('drops the query string of a link on the no-results warning', () => {
+        const error = new Error('No results found for "x" (Extractor: y)')
+        error.name = 'NoResultError'
+
+        logPlayFailure('Play command error:', error, {
+            query: 'https://on.soundcloud.com/abc?secret_token=s-123',
+            guildId: 'g1',
+        })
+
+        expect(warnLogMock.mock.calls[0][0].data.query).toBe(
+            'https://on.soundcloud.com/abc',
+        )
+    })
+
     it('keeps reporting an error when youtube is degraded for a youtube query', () => {
         isExtractorDegradedMock.mockReturnValue(true)
         const error = new Error('No results found for "x" (Extractor: y)')
