@@ -744,6 +744,18 @@ function isUnrequestedAlteredVersion(
     )
 }
 
+/**
+ * True when a title names an altered recording (cover, 8D, slowed, nightcore,
+ * remix...) that `requested` does not ask for. Same word list the SoundCloud
+ * matcher uses to keep these from replacing the original.
+ */
+export function isAlteredVersionName(title: string, requested = ''): boolean {
+    return isUnrequestedAlteredVersion(
+        normalizeForMatch(title),
+        ` ${normalizeForMatch(requested)} `,
+    )
+}
+
 // "Kanye West, JAY-Z" / "Kanye West feat. Rihanna": uploads name the lead.
 // Only a credit separator ends the lead name: "&" stays (a duo like "Simon &
 // Garfunkel" is one name) and feat/ft need a space before them, so names
