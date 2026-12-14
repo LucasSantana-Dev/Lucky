@@ -8,6 +8,7 @@ import {
     CHANNEL_COMMAND,
     CHANNEL_STATE,
     CHANNEL_RESULT,
+    CHANNEL_GUILD_SETTINGS_CHANGED,
     STATE_KEY_PREFIX,
     STATE_TTL,
     type MusicCommand,
@@ -176,6 +177,44 @@ export class MusicControlService {
                 handler(JSON.parse(msg) as QueueState)
             } catch (error) {
                 errorLog({ message: 'Error handling music state:', error })
+            }
+        })
+    }
+
+    /**
+     * Tell the bot a guild's settings changed. Fire-and-forget: the write is
+     * already in Postgres, and without the signal the bot's cache still
+     * expires on its own TTL.
+     */
+    async publishGuildSettingsChanged(guildId: string): Promise<void> {
+        if (!this.publisher) return
+        try {
+            await this.publisher.publish(
+                CHANNEL_GUILD_SETTINGS_CHANGED,
+                guildId,
+            )
+        } catch (error) {
+            errorLog({
+                message: 'Error publishing guild settings change:',
+                error,
+            })
+        }
+    }
+
+    async subscribeToGuildSettingsChanged(
+        handler: (guildId: string) => void,
+    ): Promise<void> {
+        if (!this.subscriber) return
+        await this.subscriber.subscribe(CHANNEL_GUILD_SETTINGS_CHANGED)
+        this.subscriber.on('message', (ch: string, msg: string) => {
+            if (ch !== CHANNEL_GUILD_SETTINGS_CHANGED) return
+            try {
+                handler(msg)
+            } catch (error) {
+                errorLog({
+                    message: 'Error handling guild settings change:',
+                    error,
+                })
             }
         })
     }

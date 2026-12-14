@@ -7,7 +7,11 @@ import {
 import { validateBody, validateParams } from '../middleware/validate'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { managementSchemas as s } from '../schemas/management'
-import { guildSettingsService, RBAC_MODULES } from '@lucky/shared/services'
+import {
+    guildSettingsService,
+    musicControlService,
+    RBAC_MODULES,
+} from '@lucky/shared/services'
 import { SUPPORTED_BOT_LANGUAGES } from '@lucky/shared/constants'
 import { z } from 'zod'
 import { AppError } from '../errors/AppError'
@@ -96,6 +100,9 @@ export function setupGuildSettingsRoutes(app: Express): void {
             if (!saved) {
                 throw new AppError(500, 'Failed to save guild settings')
             }
+            // The bot caches the guild language for 5 min in its own
+            // process; without this a change made here showed only later.
+            void musicControlService.publishGuildSettingsChanged(guildId)
             res.json({ success: true })
         },
     )

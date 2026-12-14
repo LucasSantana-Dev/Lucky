@@ -5,6 +5,7 @@ import { partial } from '../../../tests/utils/partial.js'
 const onBeforeCreateStreamMock = jest.fn()
 const order: string[] = []
 const mockMaxListeners: number[] = []
+const mockEventListeners: Array<[string, unknown]> = []
 let mockPlayerThrows: Error | null = null
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -58,6 +59,11 @@ jest.mock('discord-player', () => ({
             if (mockPlayerThrows) throw mockPlayerThrows
             order.push('Player')
         }
+        events = {
+            on: (event: string, listener: unknown) => {
+                mockEventListeners.push([event, listener])
+            },
+        }
         setMaxListeners(n: number) {
             mockMaxListeners.push(n)
         }
@@ -70,6 +76,7 @@ jest.mock('discord-player', () => ({
 
 import { createPlayer } from './playerFactory'
 import { streamSpotifyTrackViaBridge } from './resilientStreamBridge'
+import { capSessionHistory } from './sessionHistoryCap'
 import { errorLog } from '@lucky/shared/utils'
 
 describe('createPlayer Spotify bridge hook', () => {
@@ -123,6 +130,16 @@ describe('createPlayer setup', () => {
         createPlayer({ client: partial({}) })
 
         expect(mockMaxListeners).toEqual([20])
+    })
+
+    it('caps the history of every queue it creates', () => {
+        mockEventListeners.length = 0
+        createPlayer({ client: partial({}) })
+
+        expect(mockEventListeners).toContainEqual([
+            'queueCreate',
+            capSessionHistory,
+        ])
     })
 
     it('logs and rethrows when the player cannot be constructed', () => {

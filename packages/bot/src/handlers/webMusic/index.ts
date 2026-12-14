@@ -13,6 +13,7 @@ import * as settings from './settingsHandlers'
 import { handleTrackVote } from './tasteHandlers'
 import { createGuildWarnThrottle } from '../../utils/misc/guildWarnThrottle'
 import { DJ_ONLY_ERROR, mayControlMusic } from './djGate'
+import { invalidateGuildLanguage } from '../../i18n/resolveGuildLanguage'
 import { isStandby } from '../../services/handover/handoverState'
 import {
     isGuildHandoverInFlight,
@@ -153,6 +154,12 @@ export async function setupWebMusicHandler(
 
         await musicControlService.subscribeToCommands(
             async (cmd: MusicCommand) => onWebMusicCommand(client, cmd),
+        )
+
+        // Settings saved on the dashboard (another process): drop the cached
+        // guild language so the next reply uses the new one.
+        await musicControlService.subscribeToGuildSettingsChanged(
+            invalidateGuildLanguage,
         )
 
         client.player.events.on(

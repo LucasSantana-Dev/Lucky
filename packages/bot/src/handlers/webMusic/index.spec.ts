@@ -3,6 +3,9 @@ const connect = jest.fn(async () => undefined)
 const subscribeToCommands = jest.fn(async () => undefined)
 const publishState = jest.fn(async () => undefined)
 const sendResult = jest.fn(async () => undefined)
+const subscribeToSettings = jest.fn(
+    async (_handler: (guildId: string) => void) => undefined,
+)
 const buildQueueStateMock = jest.fn(async () => ({
     isPlaying: false,
     tracks: [],
@@ -20,6 +23,9 @@ jest.mock('@lucky/shared/services', () => ({
         publishState: (...a: Parameters<typeof publishState>) =>
             publishState(...a),
         sendResult: (...a: Parameters<typeof sendResult>) => sendResult(...a),
+        subscribeToGuildSettingsChanged: (
+            ...a: Parameters<typeof subscribeToSettings>
+        ) => subscribeToSettings(...a),
     },
 }))
 jest.mock('@lucky/shared/utils', () => ({
@@ -231,5 +237,21 @@ describe('setupWebMusicHandler: stopped queues', () => {
         markGuildHandedOut('g-moved')
         await handlers.queueDelete({ guild: { id: 'g-moved' } })
         expect(publishState).not.toHaveBeenCalled()
+    })
+})
+
+describe('setupWebMusicHandler: dashboard settings', () => {
+    afterEach(() => stopWebMusicHandler())
+
+    it('drops the cached guild language when the dashboard saves settings', async () => {
+        const resolve = await import('../../i18n/resolveGuildLanguage')
+        const invalidate = jest.spyOn(resolve, 'invalidateGuildLanguage')
+        const { client } = makeClient()
+        await setupWebMusicHandler(client)
+
+        const handler = subscribeToSettings.mock.calls[0][0]
+        handler('g1')
+
+        expect(invalidate).toHaveBeenCalledWith('g1')
     })
 })

@@ -23,6 +23,7 @@ import { runPostPlayBackgroundOps } from '../functions/music/commands/play/handl
 import { resolveGuildQueue } from '../services/musicManagement/queueResolver'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { queueLeaveOptionsFor } from '../services/musicManagement/queueLeaveOptions'
+import { isAlteredVersionName } from './player/soundcloudMatcher'
 
 /**
  * One-click music station on the join onboarding embed (#2473). Seeds
@@ -113,15 +114,24 @@ const compactName = (value: string) =>
 /**
  * First result that looks like a single song, or null to keep the query.
  * With an artist, an upload by that artist wins over a cover or a fan upload
- * listed above it.
+ * listed above it. Altered versions (cover, 8D, slowed, nightcore...) never
+ * seed the station unless the query asks for them: "Bad Guy (8D AUDIO)",
+ * "Uptown Funk (MAX & Mike Tompkins Cover)" and "starboy (slowed + reverb)"
+ * were the first song of three new servers, all gone within minutes (12/12).
  */
 export function pickStationSeed(
     tracks: readonly Track[],
     artist?: string,
+    query = '',
 ): Track | null {
     const songs = tracks.filter(
         (track) =>
-            track.durationMS >= SEED_MIN_MS && track.durationMS <= SEED_MAX_MS,
+            track.durationMS >= SEED_MIN_MS &&
+            track.durationMS <= SEED_MAX_MS &&
+            !isAlteredVersionName(
+                track.title ?? '',
+                `${query} ${artist ?? ''}`,
+            ),
     )
     const wanted = artist ? compactName(artist) : ''
     // Exact account name, or the name plus a label suffix ("TheWeekndVEVO");
@@ -309,12 +319,10 @@ export async function handleOnboardingStationButton(
         const hadQueueBeforePlay = Boolean(
             resolveGuildQueue(client, guildId).queue,
         )
-        const station = pickStationQuery(genre)
-        const seed = await findStationSeed(
+        const { station, seed } = await pickGenreSeed(
             client,
-            station.query,
+            genre,
             interaction,
-            station.artist,
         )
         // Without a seed (search stalled or found nothing), the song query
         // itself still beats the genre's "hits mix", whose first hit is the
@@ -415,12 +423,48 @@ export async function handleOnboardingStationButton(
     }
 }
 
+// Only covers or edits for the first hit: one more try with another hit
+// before falling back to the raw query, whose first result is the same kind
+// of upload.
+async function pickGenreSeed(
+    client: CustomClient,
+    genre: StationGenre,
+    interaction: ButtonInteraction,
+): Promise<{
+    station: { query: string; artist?: string }
+    seed: Track | null
+}> {
+    const first = pickStationQuery(genre)
+    const { seed, searched } = await findStationSeed(
+        client,
+        first.query,
+        interaction,
+        first.artist,
+    )
+    const otherSeeds = (genre.seeds ?? []).filter(
+        (other) => `${other.title} ${other.artist}` !== first.query,
+    )
+    // A stalled or failed search is not retried: the 5 s timeout bounds the
+    // wait, and a second one would double it.
+    if (seed || !searched || !first.artist || otherSeeds.length === 0) {
+        return { station: first, seed }
+    }
+    const retry = pickStationQuery({ ...genre, seeds: otherSeeds })
+    const second = await findStationSeed(
+        client,
+        retry.query,
+        interaction,
+        retry.artist,
+    )
+    return { station: retry, seed: second.seed }
+}
+
 async function findStationSeed(
     client: CustomClient,
     query: string,
     interaction: ButtonInteraction,
     artist?: string,
-): Promise<Track | null> {
+): Promise<{ seed: Track | null; searched: boolean }> {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
         const timeout = new Promise<null>((resolve) => {
@@ -434,13 +478,17 @@ async function findStationSeed(
             }),
             timeout,
         ])
-        return result ? pickStationSeed(result.tracks, artist) : null
+        if (!result) return { seed: null, searched: false }
+        return {
+            seed: pickStationSeed(result.tracks, artist, query),
+            searched: true,
+        }
     } catch (error) {
         warnLog({
             message: 'Onboarding station seed search failed, using the query',
             error,
         })
-        return null
+        return { seed: null, searched: false }
     } finally {
         clearTimeout(timer)
     }

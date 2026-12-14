@@ -1,6 +1,7 @@
 import { getPrismaClient } from '../utils/database/prismaClient'
 import { infoLog, errorLog } from '../utils/general/log'
 import { rankArtists } from './render/recapIdentity'
+import { TtlCache } from '../utils/cache'
 
 /** A track entry in guild playback history. */
 export interface TrackHistoryEntry {
@@ -92,6 +93,17 @@ function inferSource(url: string): string {
  * played" marker used for duplicate detection is kept in-memory (ephemeral,
  * rebuilt after a restart by design).
  */
+// Per guild, 5 minutes. Failures are not cached (fail-open stays a retry).
+const replayFrequencyCache = new TtlCache<{
+    trackIds: Set<string>
+    artists: Set<string>
+}>({ ttlMs: 5 * 60 * 1000, maxEntries: 1000 })
+
+/** Test seam: forget cached replay frequencies. */
+export function clearReplayFrequencyCache(): void {
+    replayFrequencyCache.clear()
+}
+
 export class TrackHistoryService {
     private readonly ttlSeconds: number
     /** Ephemeral per-(guild,url) recently-played markers → expiry epoch ms. */
@@ -398,6 +410,10 @@ export class TrackHistoryService {
     async getReplayFrequentTracks(
         guildId: string,
     ): Promise<{ trackIds: Set<string>; artists: Set<string> }> {
+        // Runs on every autoplay refill (each track change) and aggregates
+        // 30 days of the guild's history, which a few new plays barely move.
+        const cached = replayFrequencyCache.get(guildId)
+        if (cached) return cached
         try {
             const prisma = getPrismaClient()
             const thirtyDaysAgo = new Date(
@@ -418,10 +434,13 @@ export class TrackHistoryService {
             // Counted in SQL: history is no longer trimmed per guild (#2678),
             // so a row cap here would silently drop older plays.
             const [trackGroups, artistGroups] = await Promise.all([
+                // Only replays come back: the database drops the long tail
+                // of tracks played once or twice instead of sending it all.
                 prisma.trackHistory.groupBy({
                     by: ['trackId'],
                     where,
                     _count: { _all: true },
+                    having: { trackId: { _count: { gt: 2 } } },
                 }),
                 prisma.trackHistory.groupBy({
                     by: ['author'],
@@ -451,7 +470,9 @@ export class TrackHistoryService {
                 if (count > 2) artists.add(artist)
             }
 
-            return { trackIds, artists }
+            const result = { trackIds, artists }
+            replayFrequencyCache.set(guildId, result)
+            return result
         } catch (error) {
             errorLog({
                 message: 'Failed to get replay-frequent tracks',

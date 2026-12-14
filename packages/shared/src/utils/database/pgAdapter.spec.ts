@@ -39,6 +39,7 @@ describe('pgAdapter pool size', () => {
         expect(mockPrismaPg).toHaveBeenCalledWith({
             connectionString: 'postgresql://u:p@localhost:5432/x',
             max: 7,
+            connectionTimeoutMillis: 15_000,
         })
     })
 
