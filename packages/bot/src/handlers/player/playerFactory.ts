@@ -50,7 +50,7 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
         registerExtractors(player)
 
         player.setMaxListeners(20)
-        player.events?.on?.('queueCreate', capSessionHistory)
+        player.events.on('queueCreate', capSessionHistory)
 
         infoLog({ message: 'Player created successfully' })
         return player

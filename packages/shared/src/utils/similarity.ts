@@ -16,34 +16,7 @@
  */
 export function levenshteinDistance(str1: string, str2: string): number {
     if (str1 === str2) return 0
-
-    let a = str1
-    let b = str2
-    if (a.length > b.length) {
-        const tmp = a
-        a = b
-        b = tmp
-    }
-
-    const m = a.length
-    const n = b.length
-    if (m === 0) return n
-
-    let prev: number[] = Array.from({ length: m + 1 }, (_, i) => i)
-    let curr: number[] = new Array<number>(m + 1)
-
-    for (let j = 1; j <= n; j++) {
-        curr[0] = j
-        for (let i = 1; i <= m; i++) {
-            const cost = a[i - 1] === b[j - 1] ? 0 : 1
-            curr[i] = Math.min(curr[i - 1] + 1, prev[i] + 1, prev[i - 1] + cost)
-        }
-        const tmp = prev
-        prev = curr
-        curr = tmp
-    }
-
-    return prev[m]
+    return boundedLevenshtein(str1, str2, Infinity)
 }
 
 /**
@@ -93,7 +66,10 @@ export function isLevenshteinSimilarAtLeast(
     return (longerLength - distance) / longerLength >= threshold
 }
 
-/** Levenshtein distance, or bound + 1 as soon as it must exceed bound. */
+/**
+ * Levenshtein distance, or bound + 1 as soon as it must exceed bound
+ * (an Infinity bound never stops early).
+ */
 function boundedLevenshtein(str1: string, str2: string, bound: number): number {
     let a = str1
     let b = str2
