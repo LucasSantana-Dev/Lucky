@@ -105,6 +105,11 @@ export class AutoplayAuditCollector {
         else this.phases.push([name, ms])
     }
 
+    /** The steps done so far, as in the audit's phases field. */
+    phaseSummary(): string {
+        return this.phases.map(([n, ms]) => `${n}=${ms}`).join(' ')
+    }
+
     recordEvaluated(
         track: Track,
         score: number,
@@ -165,7 +170,7 @@ export class AutoplayAuditCollector {
             durationMs,
             droppedCount,
             rejectedCount,
-            phases: this.phases.map(([n, ms]) => `${n}=${ms}`).join(' '),
+            phases: this.phaseSummary(),
         }
         for (const [name, ms] of this.phases) {
             record[`phase${name.charAt(0).toUpperCase()}${name.slice(1)}Ms`] =
