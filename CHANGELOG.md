@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.111.2](https://github.com/LucasSantana-Dev/Lucky/compare/v2.111.1...v2.111.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **bot:** bump yt-dlp to 2026.12.12 so YouTube streams resolve again ([#3730](https://github.com/LucasSantana-Dev/Lucky/issues/3730)) ([086535a](https://github.com/LucasSantana-Dev/Lucky/commit/086535a53ed9dcd5f83464be9e112f88c74c4b97))
+
+
+### Performance Improvements
+
+* **bot:** prewarm the next track 15 s before the end instead of 10 s ([#3728](https://github.com/LucasSantana-Dev/Lucky/issues/3728)) ([1f19d59](https://github.com/LucasSantana-Dev/Lucky/commit/1f19d59f79247549fa4ccc581be3f32b59bdd4c8))
+
 ## [2.111.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.111.0...v2.111.1) (2026-12-14)
 
 
