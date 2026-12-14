@@ -11,6 +11,7 @@
 // commit still carries attribution, so auto-merge waits for a clean PR.
 //
 //   node scripts/ai-footer.mjs pr      # CI: needs GITHUB_TOKEN, GITHUB_REPOSITORY, PR_NUMBER
+//   node scripts/ai-footer.mjs issue   # CI: needs GITHUB_TOKEN, GITHUB_REPOSITORY, ISSUE_NUMBER
 //   node scripts/ai-footer.mjs check   # stdin text, exit 1 and list lines when dirty
 //   node scripts/ai-footer.mjs strip   # stdin text, prints the cleaned text
 
@@ -145,6 +146,23 @@ export async function checkPullRequest({ repo, number, log = console.log }) {
     return problems
 }
 
+/**
+ * CI mode for issues: the same proxy appends the footer to every issue body
+ * it creates or edits, and issues have no merge to gate, so the body is only
+ * cleaned. Returns true when the body had attribution and was cleaned.
+ */
+export async function cleanIssue({ repo, number, log = console.log }) {
+    const issue = await api(`repos/${repo}/issues/${number}`)
+    const hits = findAiFooter(issue.body)
+    if (!hits.length) return false
+    log(`Issue body has ${hits.length} AI attribution line(s), removing.`)
+    await api(`repos/${repo}/issues/${number}`, {
+        method: 'PATCH',
+        body: { body: stripAiFooter(issue.body) },
+    })
+    return true
+}
+
 async function main(mode) {
     if (mode === 'strip') {
         process.stdout.write(stripAiFooter(readFileSync(0, 'utf8')))
@@ -170,7 +188,13 @@ async function main(mode) {
             console.log('No AI attribution in title, body or commits.')
         return problems.length ? 1 : 0
     }
-    console.error('usage: node scripts/ai-footer.mjs <pr|check|strip>')
+    if (mode === 'issue') {
+        const { GITHUB_REPOSITORY: repo, ISSUE_NUMBER: number } = process.env
+        const cleaned = await cleanIssue({ repo, number })
+        console.log(cleaned ? 'Issue body cleaned.' : 'Issue body is clean.')
+        return 0
+    }
+    console.error('usage: node scripts/ai-footer.mjs <pr|issue|check|strip>')
     return 2
 }
 

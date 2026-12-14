@@ -1,0 +1,39 @@
+name: AI footer (issues)
+
+# Issues opened or edited from a hosted agent get an AI attribution footer
+# appended by its proxy, even after the body is cleaned by hand. This removes
+# those lines on every open and edit (same patterns as the PR check, see
+# scripts/ai-footer.mjs). Edits made with the workflow token do not fire
+# another run, so there is no loop.
+
+on:
+    issues:
+        types: [opened, edited]
+
+permissions:
+    contents: read
+    issues: write
+
+concurrency:
+    group: ai-footer-issue-${{ github.event.issue.number }}
+    cancel-in-progress: false
+
+jobs:
+    clean-issue:
+        name: Clean AI footer from issue
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+              with:
+                  sparse-checkout: scripts/ai-footer.mjs
+                  sparse-checkout-cone-mode: false
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+              with:
+                  node-version: 22
+            - name: Clean the issue body
+              run: node scripts/ai-footer.mjs issue
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  ISSUE_NUMBER: ${{ github.event.issue.number }}
