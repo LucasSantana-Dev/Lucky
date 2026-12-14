@@ -2,7 +2,10 @@ import { errorHandler } from '../../../src/middleware/errorHandler'
 import { describe, test, expect, beforeEach, jest } from '@jest/globals'
 import request from 'supertest'
 import express from 'express'
-import { setupRecapRoutes } from '../../../src/routes/recap'
+import {
+    clearRecapStatsCache,
+    setupRecapRoutes,
+} from '../../../src/routes/recap'
 import { setupSessionMiddleware } from '../../../src/middleware/session'
 import { sessionService } from '../../../src/services/SessionService'
 import { guildAccessService } from '../../../src/services/GuildAccessService'
@@ -32,6 +35,7 @@ const mockAggregate = jest.fn<AsyncMockFn>()
 const mockFindMany = jest.fn<AsyncMockFn>()
 const mockCount = jest.fn<AsyncMockFn>()
 const mockGroupBy = jest.fn<AsyncMockFn>()
+const mockQueryRaw = jest.fn<AsyncMockFn>()
 const mockMemberDisplay = jest.fn<AsyncMockFn>()
 
 jest.mock('../../../src/services/MemberDisplayService', () => ({
@@ -46,6 +50,7 @@ jest.mock('@lucky/shared/utils', () => ({
     warnLog: jest.fn(),
     errorLog: jest.fn(),
     getPrismaClient: () => ({
+        $queryRaw: (...a: any[]) => mockQueryRaw(...a),
         guildSettings: { findUnique: (...a: any[]) => mockFindUnique(...a) },
         trackHistory: {
             aggregate: (...a: any[]) => mockAggregate(...a),
@@ -79,6 +84,7 @@ describe('Recap routes', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
+        clearRecapStatsCache()
         app = express()
         app.use(express.json())
         setupSessionMiddleware(app)
@@ -100,6 +106,7 @@ describe('Recap routes', () => {
         mockFindMany.mockResolvedValue([])
         mockCount.mockResolvedValue(0)
         mockGroupBy.mockResolvedValue([])
+        mockQueryRaw.mockResolvedValue([])
         mockMemberDisplay.mockResolvedValue(null)
     })
 
@@ -166,15 +173,11 @@ describe('Recap routes', () => {
 
     test('counts plays per hour since the week started', async () => {
         mockFindUnique.mockResolvedValue(null)
-        let weekStart = 0
-        mockGetWeeklyRecap.mockImplementation(async (...args: unknown[]) => {
-            weekStart = (args[1] as Date).getTime()
-            return WEEK
-        })
-        mockFindMany.mockImplementation(async () => [
-            { playedAt: new Date(weekStart + 5 * 60 * 1000) },
-            { playedAt: new Date(weekStart + 50 * 60 * 1000) },
-            { playedAt: new Date(weekStart + 3 * 60 * 60 * 1000 + 1) },
+        // count(*) comes back as bigint from $queryRaw.
+        mockQueryRaw.mockResolvedValue([
+            { hour: 0, plays: BigInt(2) },
+            { hour: 3, plays: BigInt(1) },
+            { hour: 999, plays: BigInt(7) },
         ])
         const res = await get()
         expect(res.status).toBe(200)
@@ -185,20 +188,25 @@ describe('Recap routes', () => {
         ).toBe(3)
     })
 
+    test('reuses the week numbers for a minute but reads settings fresh', async () => {
+        mockFindUnique.mockResolvedValue(null)
+        await get()
+        await get()
+        expect(mockGetWeeklyRecap).toHaveBeenCalledTimes(1)
+        expect(mockFindUnique).toHaveBeenCalledTimes(2)
+    })
+
     test('lists artists first heard this week', async () => {
         mockFindUnique.mockResolvedValue(null)
         mockCount.mockResolvedValue(40)
-        mockGroupBy.mockImplementation(async (args: any) =>
-            args.by[0] === 'author'
-                ? [
-                      { author: 'Old Band', _count: { _all: 5 } },
-                      { author: 'New Band', _count: { _all: 3 } },
-                  ]
-                : [],
-        )
-        mockFindMany.mockImplementation(async (args: any) =>
-            args.distinct ? [{ author: 'Old Band' }] : [],
-        )
+        mockGroupBy.mockImplementation(async (args: any) => {
+            if (args.by[0] !== 'author') return []
+            if (!args.where.playedAt.gte) return [{ author: 'Old Band' }]
+            return [
+                { author: 'Old Band', _count: { _all: 5 } },
+                { author: 'New Band', _count: { _all: 3 } },
+            ]
+        })
         const res = await get()
         expect(res.body.week.newArtists).toEqual([
             { name: 'New Band', plays: 3 },
@@ -208,18 +216,15 @@ describe('Recap routes', () => {
     test('treats spellings of one artist as one in discoveries', async () => {
         mockFindUnique.mockResolvedValue(null)
         mockCount.mockResolvedValue(40)
-        mockGroupBy.mockImplementation(async (args: any) =>
-            args.by[0] === 'author'
-                ? [
-                      { author: 'Milo j', _count: { _all: 6 } },
-                      { author: 'Duki', _count: { _all: 2 } },
-                      { author: 'DUKI', _count: { _all: 1 } },
-                  ]
-                : [],
-        )
-        mockFindMany.mockImplementation(async (args: any) =>
-            args.distinct ? [{ author: 'MILO J' }] : [],
-        )
+        mockGroupBy.mockImplementation(async (args: any) => {
+            if (args.by[0] !== 'author') return []
+            if (!args.where.playedAt.gte) return [{ author: 'MILO J' }]
+            return [
+                { author: 'Milo j', _count: { _all: 6 } },
+                { author: 'Duki', _count: { _all: 2 } },
+                { author: 'DUKI', _count: { _all: 1 } },
+            ]
+        })
         const res = await get()
         expect(res.body.week.newArtists).toEqual([{ name: 'Duki', plays: 3 }])
     })
