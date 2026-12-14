@@ -112,10 +112,30 @@ export function classifyPlayFailure(error: unknown): ClassifiedOutcome {
         : classified
 }
 
+const MAX_LOGGED_QUERY_CHARS = 120
+
+// A pasted link can carry a share token in its query string ("?si=",
+// "secret_token="): keep only origin and path.
+function loggableQuery(query: string | undefined): string | undefined {
+    if (query === undefined) return undefined
+    let text = query
+    if (/^https?:\/\//i.test(query)) {
+        try {
+            const url = new URL(query)
+            text = url.origin + url.pathname
+        } catch {
+            text = query.split(/[?#]/)[0]
+        }
+    }
+    return text.slice(0, MAX_LOGGED_QUERY_CHARS)
+}
+
 /**
  * "Nothing found" is the user's query, not a bot fault: log it as a warning
- * and leave the query text out (it would become the Sentry issue title and
- * split every distinct search into its own group). Anything else is an error.
+ * with the query text kept out of the message (it would become the Sentry
+ * issue title and split every distinct search into its own group). The query
+ * rides along as a data field, so a new server whose first /play found
+ * nothing can be traced (APU GAY CLUB, 12/12). Anything else is an error.
  */
 export function logPlayFailure(
     message: string,
@@ -140,7 +160,10 @@ export function logPlayFailure(
                 error instanceof AsmrBlockedError
                     ? `${message} ASMR blocked (expected)`
                     : `${message} no results (expected)`,
-            data: { guildId: data.guildId },
+            data: {
+                guildId: data.guildId,
+                query: loggableQuery(data.query),
+            },
         })
         return
     }

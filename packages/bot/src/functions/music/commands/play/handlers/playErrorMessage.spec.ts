@@ -233,7 +233,7 @@ describe('logPlayFailure', () => {
         isExtractorDegradedMock.mockReturnValue(false)
     })
 
-    it('logs a no-results failure as a warning without the query text', () => {
+    it('logs a no-results failure as a warning with the query out of the message', () => {
         const error = new Error(
             'No results found for "secret query" (Extractor: x)',
         )
@@ -246,9 +246,23 @@ describe('logPlayFailure', () => {
 
         expect(errorLogMock).not.toHaveBeenCalled()
         expect(warnLogMock).toHaveBeenCalledTimes(1)
-        const arg = JSON.stringify(warnLogMock.mock.calls[0][0])
-        expect(arg).not.toContain('secret query')
-        expect(arg).toContain('g1')
+        const arg = warnLogMock.mock.calls[0][0]
+        expect(arg.message).not.toContain('secret query')
+        expect(arg.data).toEqual({ guildId: 'g1', query: 'secret query' })
+    })
+
+    it('drops the query string of a link on the no-results warning', () => {
+        const error = new Error('No results found for "x" (Extractor: y)')
+        error.name = 'NoResultError'
+
+        logPlayFailure('Play command error:', error, {
+            query: 'https://on.soundcloud.com/abc?secret_token=s-123',
+            guildId: 'g1',
+        })
+
+        expect(warnLogMock.mock.calls[0][0].data.query).toBe(
+            'https://on.soundcloud.com/abc',
+        )
     })
 
     it('keeps reporting an error when youtube is degraded for a youtube query', () => {
