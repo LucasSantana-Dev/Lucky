@@ -60,6 +60,21 @@ const DYNAMIC_NOISE_PATTERNS: RegExp[] = [
 // prettier-ignore
 const DYNAMIC_VERSION_KEYWORD_RE = new RegExp(`\\b(?:${noiseTerms.versionVariants.map(termInner).join('|')})\\b`, 'i') // NOSONAR
 
+// One alternation per bracket kind, compiled once. hasVersionMarker used to
+// build 2 RegExp per version variant on every call (58 per call), and the
+// autoplay duplicate check calls it thousands of times per refill.
+const VERSION_VARIANT_ALTERNATION = noiseTerms.versionVariants
+    .map(termInner)
+    .join('|')
+const PAREN_VERSION_MARKER_RE = new RegExp(
+    `\\((?:${VERSION_VARIANT_ALTERNATION})[^)]*\\)`,
+    'i',
+) // NOSONAR
+const BRACKET_VERSION_MARKER_RE = new RegExp(
+    `\\[(?:${VERSION_VARIANT_ALTERNATION})[^\\]]*\\]`,
+    'i',
+) // NOSONAR
+
 const DYNAMIC_HYPHENATED_SUFFIXES: RegExp[] = noiseTerms.versionVariants.map(
     (t) => buildTermRe(t, 'suffix'),
 )
@@ -422,7 +437,25 @@ export function songIdentityKeys(title: string, author?: string): string[] {
  * not decided here: with neither half the author it can be a fan channel's
  * "Artist - Song" or Spotify's "Song - Descriptor" (see songIdentityKeys).
  */
+// songTitleHalves runs cleanTitle (dozens of regex passes) and the autoplay
+// refill asks for the same few hundred titles on every track change. Bounded
+// insertion-order cache; callers get a copy so they cannot mutate an entry.
+const SONG_TITLE_HALVES_CACHE_MAX = 2000
+const songTitleHalvesCache = new Map<string, string[]>()
+
 export function songTitleHalves(title: string): string[] {
+    const cached = songTitleHalvesCache.get(title)
+    if (cached) return [...cached]
+    const halves = computeSongTitleHalves(title)
+    if (songTitleHalvesCache.size >= SONG_TITLE_HALVES_CACHE_MAX) {
+        const oldest = songTitleHalvesCache.keys().next().value
+        if (oldest !== undefined) songTitleHalvesCache.delete(oldest)
+    }
+    songTitleHalvesCache.set(title, halves)
+    return [...halves]
+}
+
+function computeSongTitleHalves(title: string): string[] {
     // Per half and before cleanTitle (which rewrites "ft."), so a credit on
     // the artist half ("Drake ft. Jay-Z - Light Up") cannot eat the song half.
     const withoutCredits = (title.split('|')[0] ?? '')
@@ -568,14 +601,11 @@ export function hasVersionMarker(text: string): boolean {
     // hyphenated suffixes ("Song - Acoustic"). This avoids matching words
     // like "Live Wire", "The Cover of Rolling Stone", or "Clean" when
     // they're part of the actual song/artist name.
-    for (const term of noiseTerms.versionVariants) {
-        const inner = termInner(term)
-        if (
-            new RegExp(`\\(${inner}[^)]*\\)`, 'i').test(text) ||
-            new RegExp(`\\[${inner}[^\\]]*\\]`, 'i').test(text)
-        ) {
-            return true
-        }
+    if (
+        PAREN_VERSION_MARKER_RE.test(text) ||
+        BRACKET_VERSION_MARKER_RE.test(text)
+    ) {
+        return true
     }
     for (const sep of [' – ', ' - ', ' — ']) {
         // lastIndexOf, not indexOf: a version marker is the final segment

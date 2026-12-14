@@ -9,7 +9,7 @@ import {
     songTitleHalves,
 } from '../../../utils/music/searchQueryCleaner'
 import { primaryArtistKey } from '../../../utils/music/trackNormalization'
-import { calculateStringSimilarity } from '../../../utils/music/duplicateDetection/similarityChecker'
+import { isLevenshteinSimilarAtLeast } from '@lucky/shared/utils/similarity'
 import { markAndRecordAutoplayTrack } from './queueMarkers'
 import type { WhyPlayedContext } from './whyPlayed'
 import { extractYouTubeVideoId, seedFirstTier } from './scoringUtils'
@@ -94,21 +94,59 @@ function matchesPlayedHalf(
         (half) => half.length >= MIN_HALF_LENGTH,
     )
     if (halves.length === 0) return false
-    for (const key of excludedKeys) {
-        if (!key.startsWith('half::')) continue
-        const [, playedHalf, seconds] = key.split('::')
+    for (const played of fuzzyIndexOf(excludedKeys).halves) {
+        // Duration first: one subtraction rules out most played songs
+        // before any edit-distance work.
+        if (!durationsClose(played.seconds, track.durationMS)) continue
         if (
-            halves.some(
-                (half) =>
-                    calculateStringSimilarity(half, playedHalf) >=
+            halves.some((half) =>
+                isLevenshteinSimilarAtLeast(
+                    half,
+                    played.half,
                     FUZZY_TITLE_THRESHOLD,
-            ) &&
-            durationsClose(seconds, track.durationMS)
+                ),
+            )
         ) {
             return true
         }
     }
     return false
+}
+
+/**
+ * Pre-split view of an excluded-key set for the fuzzy checks, so a refill
+ * does not re-split and re-filter every key for every candidate. Keyed by
+ * the Set itself; selection only ever adds keys (never deletes), and a Set
+ * iterates in insertion order, so new keys are indexed by skipping the ones
+ * already seen.
+ */
+type FuzzyKeyIndex = {
+    seen: number
+    titles: string[]
+    halves: { half: string; seconds: string }[]
+}
+
+const fuzzyKeyIndexes = new WeakMap<Set<string>, FuzzyKeyIndex>()
+
+function fuzzyIndexOf(keys: Set<string>): FuzzyKeyIndex {
+    let index = fuzzyKeyIndexes.get(keys)
+    if (!index || index.seen > keys.size) {
+        index = { seen: 0, titles: [], halves: [] }
+        fuzzyKeyIndexes.set(keys, index)
+    }
+    if (index.seen === keys.size) return index
+    let position = 0
+    for (const key of keys) {
+        if (position++ < index.seen) continue
+        if (key.startsWith('half::')) {
+            const [, half, seconds] = key.split('::')
+            index.halves.push({ half: half ?? '', seconds: seconds ?? '' })
+        } else if (!key.includes('::') && key.length >= 5) {
+            index.titles.push(key)
+        }
+    }
+    index.seen = keys.size
+    return index
 }
 
 function songKeysOf(track: { title?: string; author?: string }): string[] {
@@ -394,11 +432,13 @@ export function isDuplicateCandidate(
     if (candidateTitleStripped && excludedKeys.has(candidateTitleStripped))
         return true
     if (candidateTitle.length >= 5) {
-        for (const key of excludedKeys) {
-            if (key.includes('::') || key.length < 5) continue
+        for (const key of fuzzyIndexOf(excludedKeys).titles) {
             if (
-                calculateStringSimilarity(candidateTitle, key) >=
-                FUZZY_TITLE_THRESHOLD
+                isLevenshteinSimilarAtLeast(
+                    candidateTitle,
+                    key,
+                    FUZZY_TITLE_THRESHOLD,
+                )
             ) {
                 return true
             }

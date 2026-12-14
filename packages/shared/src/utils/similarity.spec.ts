@@ -3,6 +3,7 @@ import { describe, it, expect } from '@jest/globals'
 import {
     levenshteinDistance,
     levenshteinSimilarity,
+    isLevenshteinSimilarAtLeast,
     jaccardSimilarity,
 } from './similarity'
 
@@ -163,5 +164,43 @@ describe('Similarity Functions', () => {
                 jaccardSimilarity('hello world!', 'hello world?'),
             ).toBeGreaterThan(0)
         })
+    })
+})
+
+describe('isLevenshteinSimilarAtLeast', () => {
+    it('matches levenshteinSimilarity >= threshold on many pairs', () => {
+        // Deterministic pseudo-random pairs over a tiny alphabet so close
+        // and far pairs both show up.
+        let seed = 42
+        const next = () => {
+            seed = (seed * 1103515245 + 12345) % 2147483648
+            return seed
+        }
+        const word = () => {
+            const length = next() % 14
+            let out = ''
+            for (let i = 0; i < length; i++) out += 'abcd'[next() % 4]
+            return out
+        }
+        for (const threshold of [0.5, 0.75, 0.8, 0.9, 1]) {
+            for (let i = 0; i < 2000; i++) {
+                const a = word()
+                const b = next() % 2 === 0 ? a + word().slice(0, 2) : word()
+                expect(isLevenshteinSimilarAtLeast(a, b, threshold)).toBe(
+                    levenshteinSimilarity(a, b) >= threshold,
+                )
+            }
+        }
+    })
+
+    it('rejects pairs whose length gap alone rules them out', () => {
+        expect(isLevenshteinSimilarAtLeast('abc', 'abcdefghij', 0.75)).toBe(
+            false,
+        )
+    })
+
+    it('accepts identical and both-empty strings', () => {
+        expect(isLevenshteinSimilarAtLeast('', '', 0.75)).toBe(true)
+        expect(isLevenshteinSimilarAtLeast('song', 'song', 1)).toBe(true)
     })
 })

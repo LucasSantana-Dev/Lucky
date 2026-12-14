@@ -15,6 +15,7 @@ import {
 } from './resilientStreamBridge'
 import { refreshSoundCloudClientId } from './soundcloudMatcher'
 import { setExtractorDegraded } from './extractorHealth'
+import { capSessionHistory } from './sessionHistoryCap'
 import { trackExtractorRegistration } from './extractorReadiness'
 import { logSpotifyApiFailures } from './spotifyApiFailureLog'
 import { useSpotifyApiForIsrc } from './spotifyIsrc'
@@ -49,6 +50,7 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
         registerExtractors(player)
 
         player.setMaxListeners(20)
+        player.events.on('queueCreate', capSessionHistory)
 
         infoLog({ message: 'Player created successfully' })
         return player
