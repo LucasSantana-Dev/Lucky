@@ -218,10 +218,12 @@ export function replenishQueue(
             'replenishQueue',
         ).catch((error) => {
             run.cancelled = true
+            // The steps that finished; the one that hung is the next one
+            // (a timed-out run never writes its audit, LUCKY-8G).
             errorLog({
                 message: 'Autoplay refill exceeded its deadline',
                 error,
-                data: { guildId },
+                data: { guildId, phasesDone: run.phasesDone?.() ?? '' },
             })
             return false
         })
@@ -253,6 +255,8 @@ export async function waitForReplenish(guildId: string): Promise<boolean> {
 type ReplenishRun = {
     cancelled: boolean
     shouldEnqueue?: () => boolean
+    /** Steps finished so far, for the deadline log. */
+    phasesDone?: () => string
 }
 
 function isWanted(run: ReplenishRun): boolean {
@@ -277,6 +281,8 @@ async function _replenishQueue(
         earlyPhases.push([name, ms])
         return ms
     }
+    run.phasesDone = () =>
+        earlyPhases.map(([name, ms]) => `${name}=${ms}`).join(' ')
     const sourcesCounts: Record<string, SourceCount> = {
         recommendation: 0,
         seedSimilar: 0,
@@ -418,6 +424,9 @@ async function _replenishQueue(
                 missingTracks,
             ),
         }
+
+        const audit = autoplayContext.auditCollector
+        if (audit) run.phasesDone = () => audit.phaseSummary()
 
         const { candidates, sourcesCounts: finalSourcesCounts } =
             await collectAllCandidates(

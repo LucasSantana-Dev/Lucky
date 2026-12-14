@@ -16,7 +16,7 @@ import {
     holdsActiveLease,
     isStandby,
 } from '../../services/handover/handoverState'
-import { currentSwapPlan } from '../../services/musicManagement/swapPlanFacts'
+import { swapPlanForScrape } from '../../services/musicManagement/swapPlanFacts'
 import {
     isOwnerAdminGuild,
     type OwnerAdminGuild,
@@ -257,7 +257,7 @@ export const swapBlockingSessionsGauge = new Gauge({
     help: 'Sessions of external servers in their first session with someone listening. -1 when unreadable.',
     registers: [registry],
     async collect(this: Gauge) {
-        const plan = await currentSwapPlan()
+        const plan = await swapPlanForScrape()
         this.set(plan ? plan.tiers.blocking.length : -1)
     },
 })
@@ -267,7 +267,7 @@ export const swapProtectedMidTrackGauge = new Gauge({
     help: 'Sessions of servers in their 2nd or 3rd session more than a minute from the end of a requested track. -1 when unreadable.',
     registers: [registry],
     async collect(this: Gauge) {
-        const plan = await currentSwapPlan()
+        const plan = await swapPlanForScrape()
         this.set(plan ? plan.protectedMidTrack.length : -1)
     },
 })

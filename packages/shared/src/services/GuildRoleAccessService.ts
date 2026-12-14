@@ -212,6 +212,12 @@ class GuildRoleAccessService {
         if (isAdminOverride) {
             return createManageAccessMap()
         }
+        // No roles, nothing a grant can match: skip the read. /api/guilds
+        // builds this for every server the user is in, most of them without
+        // the bot (so no roles), and the reads showed up as an N+1.
+        if (roleIds.length === 0) {
+            return createEmptyAccessMap()
+        }
 
         const grants = await this.listRoleGrants(guildId)
         const roleSet = new Set(roleIds)

@@ -14,6 +14,7 @@ import {
     factsForQueue,
     resetSwapPlanCacheForTests,
     startOfUtcDay,
+    swapPlanForScrape,
 } from './swapPlanFacts'
 
 const DAY = 24 * 60 * 60_000
@@ -152,6 +153,20 @@ describe('factsForQueue', () => {
         expect(findFirst).toHaveBeenCalledTimes(1)
     })
 
+    it('keeps the stage for the whole UTC day, past the old 10 min TTL', async () => {
+        await factsForQueue(queue(), new Set(), NOW)
+        await factsForQueue(queue(), new Set(), NOW + 3 * 60 * 60_000)
+        expect(findFirst).toHaveBeenCalledTimes(1)
+    })
+
+    it('shares one history walk between readers at the same time', async () => {
+        await Promise.all([
+            factsForQueue(queue(), new Set(), NOW),
+            factsForQueue(queue(), new Set(), NOW),
+        ])
+        expect(findFirst).toHaveBeenCalledTimes(1)
+    })
+
     it('reads the stage again after UTC midnight', async () => {
         const beforeMidnight = startOfUtcDay(NOW) + DAY - 60_000
         await factsForQueue(queue(), new Set(), beforeMidnight)
@@ -200,5 +215,31 @@ describe('currentSwapPlan', () => {
             ready: true,
             reason: 'no_priority_sessions',
         })
+    })
+})
+
+describe('swapPlanForScrape', () => {
+    beforeEach(() => resetSwapPlanCacheForTests())
+
+    it('gives both gauges of one scrape the same plan read', async () => {
+        const values = jest.fn(() => new Map().values())
+        ;(getStoredClient as jest.Mock).mockReturnValue({
+            player: { nodes: { cache: { values } } },
+        })
+        const first = swapPlanForScrape(NOW)
+        const second = swapPlanForScrape(NOW + 1_000)
+        expect(second).toBe(first)
+        await first
+        expect(values).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads again on the next scrape', async () => {
+        const values = jest.fn(() => new Map().values())
+        ;(getStoredClient as jest.Mock).mockReturnValue({
+            player: { nodes: { cache: { values } } },
+        })
+        await swapPlanForScrape(NOW)
+        await swapPlanForScrape(NOW + 15_000)
+        expect(values).toHaveBeenCalledTimes(2)
     })
 })

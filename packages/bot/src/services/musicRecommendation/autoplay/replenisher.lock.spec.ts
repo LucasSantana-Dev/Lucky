@@ -20,6 +20,7 @@ jest.mock('@lucky/shared/services', () => ({
 }))
 
 import { premiumService } from '@lucky/shared/services'
+import { errorLog } from '@lucky/shared/utils'
 import {
     REPLENISH_DEADLINE_MS,
     replenishQueue,
@@ -108,6 +109,13 @@ describe('waitForReplenish', () => {
 
             await expect(hung).resolves.toBe(false)
             await expect(wait).resolves.toBe(false)
+            // Hung in the gate: no step finished, logged as such (LUCKY-8G).
+            expect(errorLog).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: 'Autoplay refill exceeded its deadline',
+                    data: { guildId: 'hang-guild', phasesDone: '' },
+                }),
+            )
         } finally {
             jest.useRealTimers()
         }

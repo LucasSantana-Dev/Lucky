@@ -21,12 +21,18 @@ import {
  */
 
 const DAY_MS = 24 * 60 * 60_000
-const STAGE_TTL_MS = 10 * 60_000
+/** The two /metrics gauges of one scrape share a plan read this recent. */
+const SCRAPE_PLAN_TTL_MS = 5_000
 /** Reads at most this many parallel histories per plan. */
 const FACTS_CONCURRENCY = 4
 
 type Stage = Pick<SessionFacts, 'priorPlayDays' | 'lastPriorPlayAt'>
-const stageCache = new Map<string, { at: number; day: number; stage: Stage }>()
+// Keyed by UTC day: the stage only reads plays before today's midnight,
+// which do not change during the day, so one read per guild per day is
+// enough. It used to expire after 10 min and every /metrics scrape then
+// walked the history again (Sentry LUCKY-92, N+1 on track_history).
+const stageCache = new Map<string, { day: number; stage: Stage }>()
+const stageInFlight = new Map<string, Promise<Stage>>()
 
 type FactsQueue = {
     guild: OwnerAdminGuild
@@ -48,9 +54,9 @@ export function startOfUtcDay(now: number): number {
     return Math.floor(now / DAY_MS) * DAY_MS
 }
 
-function pruneStageCache(now: number): void {
+function pruneStageCache(today: number): void {
     for (const [guildId, entry] of stageCache) {
-        if (now - entry.at >= STAGE_TTL_MS) stageCache.delete(guildId)
+        if (entry.day !== today) stageCache.delete(guildId)
     }
 }
 
@@ -60,12 +66,22 @@ function pruneStageCache(now: number): void {
  * (at most PROTECTED_MAX_PRIOR_DAYS + 1 indexed reads), so a busy day never
  * hides an older one behind a row cap.
  */
-async function readStage(guildId: string, now: number): Promise<Stage> {
+function readStage(guildId: string, now: number): Promise<Stage> {
     const today = startOfUtcDay(now)
     const cached = stageCache.get(guildId)
-    if (cached && cached.day === today && now - cached.at < STAGE_TTL_MS) {
-        return cached.stage
-    }
+    if (cached && cached.day === today) return Promise.resolve(cached.stage)
+    // Two readers at once (the two gauges of a scrape) share one walk.
+    const key = `${guildId}:${today}`
+    const pending = stageInFlight.get(key)
+    if (pending) return pending
+    const read = walkStage(guildId, today).finally(() => {
+        stageInFlight.delete(key)
+    })
+    stageInFlight.set(key, read)
+    return read
+}
+
+async function walkStage(guildId: string, today: number): Promise<Stage> {
     let before = today
     let priorPlayDays = 0
     let lastPriorPlayAt: number | null = null
@@ -86,8 +102,8 @@ async function readStage(guildId: string, now: number): Promise<Stage> {
         before = startOfUtcDay(at)
     }
     const stage = { priorPlayDays, lastPriorPlayAt }
-    pruneStageCache(now)
-    stageCache.set(guildId, { at: now, day: today, stage })
+    pruneStageCache(today)
+    stageCache.set(guildId, { day: today, stage })
     return stage
 }
 
@@ -207,6 +223,24 @@ export function stopSwapPlanLog(): void {
 }
 
 /** Test seam. */
+let scrapePlan: { at: number; plan: Promise<SwapPlan | null> } | null = null
+
+/**
+ * The plan for a /metrics scrape. Its two gauges each ask for it; they get
+ * one read between them instead of two (owner-admin refresh and history
+ * walks included).
+ */
+export function swapPlanForScrape(now = Date.now()): Promise<SwapPlan | null> {
+    if (scrapePlan && now - scrapePlan.at < SCRAPE_PLAN_TTL_MS) {
+        return scrapePlan.plan
+    }
+    const plan = currentSwapPlan(now)
+    scrapePlan = { at: now, plan }
+    return plan
+}
+
 export function resetSwapPlanCacheForTests(): void {
     stageCache.clear()
+    stageInFlight.clear()
+    scrapePlan = null
 }

@@ -207,6 +207,19 @@ describe('GuildRoleAccessService', () => {
         expect(mockFindMany).not.toHaveBeenCalled()
     })
 
+    test('resolveEffectiveAccess skips the read when the user has no roles', async () => {
+        const access = await guildRoleAccessService.resolveEffectiveAccess(
+            guildId,
+            [],
+            false,
+        )
+
+        expect(Object.values(access).every((mode) => mode === 'none')).toBe(
+            true,
+        )
+        expect(mockFindMany).not.toHaveBeenCalled()
+    })
+
     test('hasAccess and hasAnyAccess enforce module permission checks', () => {
         const map = {
             overview: 'view',
