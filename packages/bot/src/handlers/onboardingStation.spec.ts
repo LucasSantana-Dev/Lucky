@@ -563,6 +563,17 @@ describe('pickStationSeed', () => {
         ).toBeNull()
     })
 
+    it('keeps the artist upload when the artist name has a version word', () => {
+        const picked = pickStationSeed(
+            partial([
+                { title: 'Song', durationMS: 200_000, author: 'Remix Kings' },
+            ]),
+            'Remix Kings',
+            'Song Remix Kings',
+        )
+        expect(picked).toEqual(expect.objectContaining({ title: 'Song' }))
+    })
+
     it('keeps a version the query asks for', () => {
         const picked = pickStationSeed(
             [track('chill lofi beat', 200_000)],
@@ -688,6 +699,24 @@ describe('station seed', () => {
         expect(player.play.mock.calls[0][1]).toEqual(
             expect.objectContaining({ title: 'Original' }),
         )
+    })
+
+    it('does not retry the play button when the search fails', async () => {
+        const interaction = createInteraction({
+            guildId: 'guild-seed-no-retry',
+            customId: `${ONBOARDING_STATION_BUTTON_PREFIX}play`,
+        })
+        const player = (
+            interaction.client as {
+                player: { play: jest.Mock; search: jest.Mock }
+            }
+        ).player
+        player.search.mockRejectedValue(new Error('soundcloud down'))
+
+        await handleOnboardingStationButton(partial(interaction))
+
+        expect(player.search).toHaveBeenCalledTimes(1)
+        expect(player.play).toHaveBeenCalledTimes(1)
     })
 
     it('falls back to the query when the seed search throws', async () => {

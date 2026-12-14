@@ -129,8 +129,8 @@ export function pickStationSeed(
             track.durationMS >= SEED_MIN_MS &&
             track.durationMS <= SEED_MAX_MS &&
             !isAlteredVersionName(
-                `${track.title ?? ''} ${track.author ?? ''}`,
-                query,
+                track.title ?? '',
+                `${query} ${artist ?? ''}`,
             ),
     )
     const wanted = artist ? compactName(artist) : ''
@@ -435,7 +435,7 @@ async function pickGenreSeed(
     seed: Track | null
 }> {
     const first = pickStationQuery(genre)
-    const seed = await findStationSeed(
+    const { seed, searched } = await findStationSeed(
         client,
         first.query,
         interaction,
@@ -444,19 +444,19 @@ async function pickGenreSeed(
     const otherSeeds = (genre.seeds ?? []).filter(
         (other) => `${other.title} ${other.artist}` !== first.query,
     )
-    if (seed || !first.artist || otherSeeds.length === 0) {
+    // A stalled or failed search is not retried: the 5 s timeout bounds the
+    // wait, and a second one would double it.
+    if (seed || !searched || !first.artist || otherSeeds.length === 0) {
         return { station: first, seed }
     }
     const retry = pickStationQuery({ ...genre, seeds: otherSeeds })
-    return {
-        station: retry,
-        seed: await findStationSeed(
-            client,
-            retry.query,
-            interaction,
-            retry.artist,
-        ),
-    }
+    const second = await findStationSeed(
+        client,
+        retry.query,
+        interaction,
+        retry.artist,
+    )
+    return { station: retry, seed: second.seed }
 }
 
 async function findStationSeed(
@@ -464,7 +464,7 @@ async function findStationSeed(
     query: string,
     interaction: ButtonInteraction,
     artist?: string,
-): Promise<Track | null> {
+): Promise<{ seed: Track | null; searched: boolean }> {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
         const timeout = new Promise<null>((resolve) => {
@@ -478,13 +478,17 @@ async function findStationSeed(
             }),
             timeout,
         ])
-        return result ? pickStationSeed(result.tracks, artist, query) : null
+        if (!result) return { seed: null, searched: false }
+        return {
+            seed: pickStationSeed(result.tracks, artist, query),
+            searched: true,
+        }
     } catch (error) {
         warnLog({
             message: 'Onboarding station seed search failed, using the query',
             error,
         })
-        return null
+        return { seed: null, searched: false }
     } finally {
         clearTimeout(timer)
     }
