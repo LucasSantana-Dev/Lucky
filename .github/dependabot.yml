@@ -46,6 +46,15 @@ updates:
       - dependency-name: "@snazzah/davey"
         versions:
           - ">=0.2.0"
+      # discord-player-youtubei 3.1.4 only validates text for AUTO,
+      # AUTO_SEARCH and ARBITRARY. Every YOUTUBE_SEARCH text query (/play
+      # through the Deezer catalog, the YouTube fallback arm) then found no
+      # extractor and came back empty, so /play fell to SoundCloud and
+      # played fan remixes and covers (13/12 to 15/12). Held at 3.1.0.
+      # Guarded by packages/bot/src/handlers/player/youtubeiCompat.spec.ts.
+      - dependency-name: "discord-player-youtubei"
+        versions:
+          - ">3.1.0"
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
