@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { STALE_CHUNK_RELOAD_KEY, handleStaleChunk } from './staleChunkReload'
+import {
+    STALE_CHUNK_RELOAD_KEY,
+    handleStaleChunk,
+    installStaleChunkReload,
+} from './staleChunkReload'
 
 function memoryStorage(initial: Record<string, string> = {}) {
     const data = new Map(Object.entries(initial))
@@ -61,5 +65,37 @@ describe('handleStaleChunk', () => {
             false,
         )
         expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('leaves the error alone when the timestamp cannot be saved', () => {
+        const reload = vi.fn()
+        const storage = {
+            getItem: () => null,
+            setItem: () => {
+                throw new Error('quota')
+            },
+        }
+        const event = new Event('vite:preloadError', { cancelable: true })
+
+        expect(handleStaleChunk(event, { storage, reload, now: () => 1 })).toBe(
+            false,
+        )
+        expect(reload).not.toHaveBeenCalled()
+        expect(event.defaultPrevented).toBe(false)
+    })
+})
+
+describe('installStaleChunkReload', () => {
+    it('handles vite:preloadError on window with sessionStorage', () => {
+        window.sessionStorage.removeItem(STALE_CHUNK_RELOAD_KEY)
+        installStaleChunkReload()
+        const event = new Event('vite:preloadError', { cancelable: true })
+
+        window.dispatchEvent(event)
+
+        expect(event.defaultPrevented).toBe(true)
+        expect(
+            window.sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY),
+        ).not.toBeNull()
     })
 })
