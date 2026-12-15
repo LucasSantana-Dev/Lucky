@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { initSentry } from './lib/sentry'
+import { installStaleChunkReload } from './lib/staleChunkReload'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary'
 import { Toaster } from './components/ui/sonner'
@@ -21,6 +22,7 @@ import '@fontsource/jetbrains-mono/600.css'
 import './index.css'
 
 initSentry()
+installStaleChunkReload()
 
 // Wait for the visitor's language catalogue (fetched on demand unless it is
 // English) so the first paint is already in their language.
