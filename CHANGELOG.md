@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.112.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.111.2...v2.112.0) (2026-12-15)
+
+
+### Features
+
+* **observability:** Sentry to Discord relay Worker for downtime alerts ([#3780](https://github.com/LucasSantana-Dev/Lucky/issues/3780)) ([6c5c6c4](https://github.com/LucasSantana-Dev/Lucky/commit/6c5c6c4e62cbc57d4f28be7bfbff48ed85e4ffe0))
+
+
+### Bug Fixes
+
+* **bot:** bring back YouTube search on /play and reject fan remixes ([#3781](https://github.com/LucasSantana-Dev/Lucky/issues/3781)) ([686a562](https://github.com/LucasSantana-Dev/Lucky/commit/686a562a3bae68a0e04c05f4afc2d2f439993da6))
+* **bot:** warn when yt-dlp cannot parse the YouTube cookies file ([#3777](https://github.com/LucasSantana-Dev/Lucky/issues/3777)) ([91e45e8](https://github.com/LucasSantana-Dev/Lucky/commit/91e45e8ae241954dd66e4c72292064347c455485))
+* **frontend:** reload once when a lazy route chunk was removed by a deploy ([#3779](https://github.com/LucasSantana-Dev/Lucky/issues/3779)) ([8a897f3](https://github.com/LucasSantana-Dev/Lucky/commit/8a897f33fcb9810fa8f0b43821b9cc418c637893))
+
 ## [2.111.2](https://github.com/LucasSantana-Dev/Lucky/compare/v2.111.1...v2.111.2) (2026-12-14)
 
 
