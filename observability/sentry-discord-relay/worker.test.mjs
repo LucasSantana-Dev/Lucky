@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createHmac } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 import worker, { formatMessage, verifySignature } from './worker.js'
 
-const SECRET = 'test-secret'
+const SECRET = randomBytes(16).toString('hex')
 const sign = (body) => createHmac('sha256', SECRET).update(body).digest('hex')
 
 test('verifySignature accepts the HMAC of the raw body and rejects others', async () => {
