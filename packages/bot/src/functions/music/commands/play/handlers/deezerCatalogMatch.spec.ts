@@ -184,6 +184,27 @@ describe('dressWithDeezer', () => {
         expect(dressWithDeezer(t, hit('Vampira', 'Matuê'))).toBe(true)
     })
 
+    it('leaves an upload with a featured artist Deezer lacks alone', () => {
+        const t = track(
+            'Sade - Young Lion featuring Schwanbeck & Slim Thug',
+            'realphareed',
+        )
+        expect(dressWithDeezer(t, hit('Young Lion', 'Sade'))).toBe(false)
+    })
+
+    it('takes a featured artist Deezer credits too', () => {
+        const t = track(
+            'Luis Fonsi - Despacito ft. Daddy Yankee (Official Video)',
+            'LuisFonsiVEVO',
+        )
+        expect(
+            dressWithDeezer(
+                t,
+                hit('Despacito (feat. Daddy Yankee)', 'Luis Fonsi'),
+            ),
+        ).toBe(true)
+    })
+
     it('does nothing without a track', () => {
         expect(dressWithDeezer(undefined, hit('Vampira', 'Matuê'))).toBe(false)
     })

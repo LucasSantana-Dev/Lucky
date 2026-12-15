@@ -167,6 +167,7 @@ export function isDeezerSong(
     if (hasVersionMarker(track.title) && !hasVersionMarker(match.title)) {
         return false
     }
+    if (hasExtraFeature(track.title, match)) return false
     // The artist must be credited too, on the channel ("Matuê - Topic") or
     // in the title ("Matuê - Vampira"): a short title like "Vampira" is
     // also another artist's song, a cover or a lyric upload.
@@ -175,4 +176,20 @@ export function isDeezerSong(
         (artist) => fieldTypoCost(artist, creditWords) !== null,
     )
     return credited
+}
+
+const FEATURE_RE = /\b(?:feat(?:uring)?|ft)\b\.?\s*([^()[\]]+)/gi
+
+/**
+ * True when the upload credits a featured artist Deezer's song does not
+ * have: "Sade - Young Lion featuring Schwanbeck & Slim Thug" is a fan remix
+ * of Deezer's "Young Lion" by Sade (15/12), with no remix marker to catch.
+ */
+function hasExtraFeature(title: string, match: DeezerMatch): boolean {
+    const known = new Set([...wordsOf(match.title), ...wordsOf(match.artist)])
+    for (const [, names] of title.matchAll(FEATURE_RE)) {
+        const words = wordsOf(names)
+        if (words.some((word) => !known.has(word))) return true
+    }
+    return false
 }
