@@ -1029,7 +1029,7 @@ describe('replenisher seam functions', () => {
                     false,
                     null,
                     new Map(),
-                    2,
+                    { missingTracks: 2 },
                 )
                 return {
                     result,
@@ -1288,8 +1288,7 @@ describe('replenisher seam functions', () => {
                 false,
                 null,
                 new Map(),
-                undefined,
-                isCancelled,
+                { isCancelled },
             )
 
         beforeEach(() => {
@@ -1468,7 +1467,7 @@ describe('replenisher seam functions', () => {
                 false,
                 null,
                 new Map(),
-                2,
+                { missingTracks: 2 },
             )
         }
 

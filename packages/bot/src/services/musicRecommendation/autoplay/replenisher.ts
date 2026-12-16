@@ -448,8 +448,7 @@ async function _replenishQueue(
                 blockSertanejo,
                 guildSettings,
                 contributionWeights,
-                missingTracks,
-                () => run.cancelled,
+                { missingTracks, isCancelled: () => run.cancelled },
             )
 
         debugLog({
@@ -1298,14 +1297,17 @@ export async function collectAllCandidates(
     blockSertanejo: boolean,
     guildSettings: { autoplayGenres?: string[] } | null,
     contributionWeights: Map<string, number>,
-    /** Buffer gap; when known, the Last.fm library is skipped if seed picks fill it. */
-    missingTracks?: number,
-    /** True once the run timed out: the seed searches then start no more calls. */
-    isCancelled?: () => boolean,
+    options: {
+        /** Buffer gap; when known, the Last.fm library is skipped if seed picks fill it. */
+        missingTracks?: number
+        /** True once the run timed out: the seed searches then start no more calls. */
+        isCancelled?: () => boolean
+    } = {},
 ): Promise<{
     candidates: Map<string, ScoredTrack>
     sourcesCounts: Record<string, SourceCount>
 }> {
+    const { missingTracks, isCancelled } = options
     const sourcesCounts: Record<string, SourceCount> = {
         recommendation: 0,
         seedSimilar: 0,
