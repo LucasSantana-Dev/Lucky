@@ -1,6 +1,6 @@
 import { endSession } from '../../services/musicManagement/sessionEndReason'
 import type { GuildQueue } from 'discord-player'
-import { warnLog } from '@lucky/shared/utils'
+import { errorLog, warnLog } from '@lucky/shared/utils'
 
 /**
  * discord-player's StreamDispatcher.playStream stores the audio resource
@@ -80,7 +80,7 @@ export function recoverFromVoiceConnectTimeout(
 
     if (!track || outOfRetries || !dispatcher.voiceConnection) {
         retries.delete(guildId)
-        warnLog({
+        const giveUp = {
             message:
                 'Voice connection never became ready, deleting the queue so the next /play starts fresh',
             data: {
@@ -89,7 +89,18 @@ export function recoverFromVoiceConnectTimeout(
                 hadTrack: Boolean(track),
                 attempts: state.attempts,
             },
-        })
+        }
+        if (track) {
+            // The one event worth an alert: errorLog forwards its error to
+            // Sentry, so no captureException here (LUCKY-50). A give up with
+            // nothing to play is normal and only warns.
+            errorLog({
+                ...giveUp,
+                error: new Error('Voice connection never became ready'),
+            })
+        } else {
+            warnLog(giveUp)
+        }
         try {
             endSession(queue, guildId, 'voice_connect_failed')
         } catch {
