@@ -47,16 +47,18 @@ import { memberDisplayService } from '../../../src/services/MemberDisplayService
 import { levelService, trackHistoryService } from '@lucky/shared/services'
 import { setupGraphqlRoute } from '../../../src/graphql'
 
+type AsyncMock = jest.Mock<(...args: any[]) => Promise<any>>
+
 const GUILD_ID = '111111111111111111'
 const guild = { id: GUILD_ID, name: 'Lucky HQ', icon: null, owner: false }
 
-const session = sessionService.getSession as jest.Mock<any>
-const resolveContext = guildAccessService.resolveGuildContext as jest.Mock<any>
-const listGuilds = guildAccessService.listAuthorizedGuilds as jest.Mock<any>
-const memberGet = memberDisplayService.get as jest.Mock<any>
-const getHistory = trackHistoryService.getTrackHistory as jest.Mock<any>
-const getLeaderboard = levelService.getLeaderboard as jest.Mock<any>
-const generateStats = trackHistoryService.generateStats as jest.Mock<any>
+const session = sessionService.getSession as AsyncMock
+const resolveContext = guildAccessService.resolveGuildContext as AsyncMock
+const listGuilds = guildAccessService.listAuthorizedGuilds as AsyncMock
+const memberGet = memberDisplayService.get as AsyncMock
+const getHistory = trackHistoryService.getTrackHistory as AsyncMock
+const getLeaderboard = levelService.getLeaderboard as AsyncMock
+const generateStats = trackHistoryService.generateStats as AsyncMock
 
 function access(effectiveAccess: Record<string, string>) {
     return { guildId: GUILD_ID, effectiveAccess }
@@ -165,7 +167,7 @@ describe('GraphQL read API', () => {
             },
         ])
         ;(
-            trackHistoryService.getTrackHistoryCount as jest.Mock<any>
+            trackHistoryService.getTrackHistoryCount as AsyncMock
         ).mockResolvedValue(42)
         memberGet.mockResolvedValue({ name: 'Ana', avatarUrl: null })
         getLeaderboard.mockResolvedValue([
@@ -218,7 +220,7 @@ describe('GraphQL read API', () => {
             row('d', 'u8'),
         ])
         ;(
-            trackHistoryService.getTrackHistoryCount as jest.Mock<any>
+            trackHistoryService.getTrackHistoryCount as AsyncMock
         ).mockResolvedValue(4)
         generateStats.mockResolvedValue(null)
         getLeaderboard.mockResolvedValue([])
@@ -244,7 +246,7 @@ describe('GraphQL read API', () => {
         )
         getHistory.mockResolvedValue([])
         ;(
-            trackHistoryService.getTrackHistoryCount as jest.Mock<any>
+            trackHistoryService.getTrackHistoryCount as AsyncMock
         ).mockResolvedValue(0)
         getLeaderboard.mockResolvedValue([])
 
