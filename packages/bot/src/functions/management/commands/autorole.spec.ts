@@ -74,7 +74,11 @@ function createInteraction(
         guild: { id: 'guild-1' },
         options: {
             getSubcommand: () => subcommand,
-            getRole: () => ({ id: 'role-1', toString: () => '<@&role-1>' }),
+            getRole: () => ({
+                id: 'role-1',
+                permissions: opts.permissions ?? '0',
+                toString: () => '<@&role-1>',
+            }),
             getInteger: () => opts.delay ?? 0,
         },
         channel: { send: jest.fn() },
@@ -89,6 +93,18 @@ describe('autorole command', () => {
 
     it('should be a valid command', () => {
         expect(autoroleCommand.data.name).toBe('autorole')
+    })
+
+    it('refuses a role that grants Administrator', async () => {
+        const interaction = createInteraction('add', { permissions: '8' })
+
+        await autoroleCommand.execute({ interaction } as any)
+
+        expect(addMock).not.toHaveBeenCalled()
+        expect(createErrorEmbedMock).toHaveBeenCalledWith(
+            'Role not allowed',
+            expect.stringContaining('Administrator'),
+        )
     })
 
     it('should add an autorole with no delay', async () => {

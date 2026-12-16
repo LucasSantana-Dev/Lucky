@@ -14,6 +14,7 @@ import {
     type EmbedData,
 } from '@lucky/shared/services'
 import { isManagementSuiteEnabled } from '../config/managementSuite'
+import { dangerousRolePermissions } from '../utils/moderation/dangerousRolePermissions'
 import { errorLog, debugLog } from '@lucky/shared/utils'
 
 async function handleMemberAdd(member: GuildMember): Promise<void> {
@@ -25,6 +26,16 @@ async function handleMemberAdd(member: GuildMember): Promise<void> {
         for (const autorole of autoroles) {
             const role = member.guild.roles.cache.get(autorole.roleId)
             if (!role) continue
+
+            // Re-checked on every join: the role's permissions may have been
+            // edited after it was registered as an autorole.
+            const dangerous = dangerousRolePermissions(role)
+            if (dangerous.length > 0) {
+                errorLog({
+                    message: `Skipped auto-role ${role.name} in guild ${member.guild.id}: it grants ${dangerous.join(', ')}`,
+                })
+                continue
+            }
 
             if (autorole.delayMinutes > 0) {
                 setTimeout(
