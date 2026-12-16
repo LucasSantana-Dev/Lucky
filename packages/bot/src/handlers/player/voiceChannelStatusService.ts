@@ -3,12 +3,31 @@ import { PermissionFlagsBits, type VoiceBasedChannel } from 'discord.js'
 import { debugLog, errorLog, warnLog } from '@lucky/shared/utils'
 
 const MAX_STATUS_LENGTH = 500
-const MISSING_PERMISSIONS = 50013
+// 50001 Missing Access (bot cannot view the channel) and 50013 Missing
+// Permissions are both expected refusals, not errors worth reporting.
+const MISSING_ACCESS_CODES = new Set<number>([50001, 50013])
+const BLOCKED_CHANNEL_MEMORY_MS = 60 * 60 * 1000
 
 // Guilds already warned about the missing permission. One warning per guild
 // per process keeps a misconfigured server from flooding the logs on every
 // track start.
 const warnedGuilds = new Set<string>()
+
+// Channels Discord refused, keyed `guildId:channelId`, mapped to the time the
+// memory expires. Refused requests count toward Discord's invalid-request
+// limit, so they are not repeated while the entry is live.
+const blockedChannels = new Map<string, number>()
+const blockedKey = (guildId: string, channelId: string): string =>
+    `${guildId}:${channelId}`
+
+function isChannelBlocked(guildId: string, channelId: string): boolean {
+    const key = blockedKey(guildId, channelId)
+    const expiresAt = blockedChannels.get(key)
+    if (expiresAt === undefined) return false
+    if (Date.now() < expiresAt) return true
+    blockedChannels.delete(key)
+    return false
+}
 
 function truncateStatus(text: string): string {
     if (text.length <= MAX_STATUS_LENGTH) return text
@@ -24,7 +43,7 @@ function warnMissingPermission(guildId: string, channelId: string): void {
     warnedGuilds.add(guildId)
     warnLog({
         message:
-            'Cannot set voice channel status: bot lacks the Set Voice Channel Status permission in this channel',
+            'Cannot set voice channel status: Discord refused access (bot lacks the Set Voice Channel Status permission or cannot view this channel)',
         data: { guildId, channelId },
     })
 }
@@ -73,6 +92,14 @@ async function putStatus(
         return
     }
 
+    if (isChannelBlocked(guildId, channel.id)) {
+        debugLog({
+            message: `Skipped voice channel status ${action}: Discord refused this channel recently`,
+            data: { guildId, channelId: channel.id },
+        })
+        return
+    }
+
     try {
         await channel.client.rest.put(`/channels/${channel.id}/voice-status`, {
             body: { status },
@@ -85,7 +112,12 @@ async function putStatus(
             data: { guildId, status },
         })
     } catch (error) {
-        if ((error as { code?: unknown })?.code === MISSING_PERMISSIONS) {
+        const code = (error as { code?: unknown })?.code
+        if (typeof code === 'number' && MISSING_ACCESS_CODES.has(code)) {
+            blockedChannels.set(
+                blockedKey(guildId, channel.id),
+                Date.now() + BLOCKED_CHANNEL_MEMORY_MS,
+            )
             warnMissingPermission(guildId, channel.id)
             return
         }
@@ -107,7 +139,8 @@ export async function clearStatus(queue: GuildQueue): Promise<void> {
     await putStatus(queue, '', 'clear')
 }
 
-/** Test hook: forget which guilds were already warned. */
+/** Test hook: forget warned guilds and remembered refused channels. */
 export function resetWarnedGuilds(): void {
     warnedGuilds.clear()
+    blockedChannels.clear()
 }
