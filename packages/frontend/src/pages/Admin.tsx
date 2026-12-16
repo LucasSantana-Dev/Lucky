@@ -1,7 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import { Eye, ShieldCheck } from 'lucide-react'
 import { canViewAdmin } from '@/components/Admin/adminAccess'
-import AdminGlossary from '@/components/Admin/AdminGlossary'
+import AdminGlossary from '@/components/Admin/AdminGlossaryDialog'
 import Button from '@/components/ui/Button'
 import { selectAdminRole } from '@/lib/adminRole'
 import { useAuthStore } from '@/stores/authStore'
@@ -29,10 +29,7 @@ export default function AdminLayout() {
                         />
                     </div>
                     <div className='space-y-2'>
-                        <h1
-                            className='text-xl font-semibold text-lucky-text-primary'
-                           
-                        >
+                        <h1 className='text-xl font-semibold text-lucky-text-primary'>
                             {t('admin.adminPanel')}
                         </h1>
                         <p
@@ -61,10 +58,7 @@ export default function AdminLayout() {
                         />
                     </div>
                     <div className='space-y-2'>
-                        <h1
-                            className='text-xl font-semibold text-lucky-text-primary'
-                           
-                        >
+                        <h1 className='text-xl font-semibold text-lucky-text-primary'>
                             {t('admin.accessDenied')}
                         </h1>
                         <p
