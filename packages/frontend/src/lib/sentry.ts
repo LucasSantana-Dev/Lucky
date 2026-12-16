@@ -6,6 +6,53 @@ import {
     useLocation,
     useNavigationType,
 } from 'react-router-dom'
+import { STALE_CHUNK_RELOAD_KEY } from './staleChunkReload'
+
+const STALE_CHUNK_MESSAGE =
+    /Failed to fetch dynamically imported module|Importing a module script failed|Unable to preload CSS|error loading dynamically imported module/
+const NETWORK_FAILURE_MESSAGE = /Unable to connect to the server/
+const RELOAD_WINDOW_MS = 10_000
+
+type EventLike = {
+    message?: string
+    exception?: { values?: Array<{ type?: string; value?: string }> }
+}
+
+/**
+ * True for events that are noise, not defects: a lazy-chunk import error in
+ * the seconds after staleChunkReload triggered a reload (LUCKY-9J), and the
+ * client-side network failure from the API client (LUCKY-99). The same chunk
+ * error outside that window still reports. A throwing storage counts as no
+ * stamp.
+ */
+export function shouldDropEvent(
+    event: EventLike,
+    storage: Pick<Storage, 'getItem'>,
+    now: number,
+): boolean {
+    // Linked errors (causes) are prepended, so the outermost thrown error is
+    // the last entry; only it decides whether the event is noise.
+    const values = event.exception?.values ?? []
+    const message = values.at(-1)?.value ?? ''
+    if (NETWORK_FAILURE_MESSAGE.test(message)) return true
+    if (!STALE_CHUNK_MESSAGE.test(message)) return false
+    try {
+        const at = Number(storage.getItem(STALE_CHUNK_RELOAD_KEY)) || 0
+        const age = now - at
+        return at > 0 && age >= 0 && age < RELOAD_WINDOW_MS
+    } catch {
+        return false
+    }
+}
+
+/** window.sessionStorage itself throws when storage is blocked (Safari, sandboxed iframes). */
+function safeSessionStorage(): Pick<Storage, 'getItem'> {
+    try {
+        return window.sessionStorage
+    } catch {
+        return { getItem: () => null }
+    }
+}
 
 /**
  * Initialize the Sentry browser SDK. Safe to call once at module top before
@@ -39,6 +86,10 @@ export function initSentry(): void {
                 matchRoutes,
             }),
         ],
+        beforeSend: (event) =>
+            shouldDropEvent(event, safeSessionStorage(), Date.now())
+                ? null
+                : event,
         tracesSampleRate: Number(
             import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? 0.1,
         ),

@@ -6,6 +6,7 @@ import Button from '@/components/ui/Button'
 import { api } from '@/services/api'
 import { usePageMetadata } from '@/hooks/usePageMetadata'
 import { metaFor } from '@/lib/seo/routeMeta'
+import { randomId } from '@/lib/randomId'
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -32,7 +33,7 @@ export default function SupportPage() {
     // One dedup key per form instance: a retry after a flaky response maps
     // to the same server-side report instead of a duplicate + second staff
     // ping (#1319). A fresh mount is a new submission.
-    const [submissionId] = useState(() => crypto.randomUUID())
+    const [submissionId] = useState(() => randomId())
 
     const canSubmit = useMemo(
         () => context.trim().length > 0 && !fileError && state !== 'submitting',

@@ -15,7 +15,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe('handleStaleChunk', () => {
-    it('reloads once and swallows the import error', () => {
+    it('reloads once and lets the import reject with its real error', () => {
         const storage = memoryStorage()
         const reload = vi.fn()
         const event = new Event('vite:preloadError', { cancelable: true })
@@ -24,7 +24,7 @@ describe('handleStaleChunk', () => {
             handleStaleChunk(event, { storage, reload, now: () => 1_000_000 }),
         ).toBe(true)
         expect(reload).toHaveBeenCalledTimes(1)
-        expect(event.defaultPrevented).toBe(true)
+        expect(event.defaultPrevented).toBe(false)
         expect(storage.data.get(STALE_CHUNK_RELOAD_KEY)).toBe('1000000')
     })
 
@@ -93,7 +93,7 @@ describe('installStaleChunkReload', () => {
 
         window.dispatchEvent(event)
 
-        expect(event.defaultPrevented).toBe(true)
+        expect(event.defaultPrevented).toBe(false)
         expect(
             window.sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY),
         ).not.toBeNull()

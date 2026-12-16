@@ -4,6 +4,12 @@
 // emits vite:preloadError for that failure; reloading picks up the new
 // index.html and its new chunks. The timestamp stops a reload loop when
 // the chunk is missing for another reason (network down, blocked request).
+//
+// The event is left alone on purpose: Vite's preload helper only rethrows
+// when the event is not defaultPrevented, so preventing it made the dynamic
+// import resolve to undefined and React.lazy crashed reading .default.
+// Letting the import reject keeps the real error; the page is
+// about to reload anyway.
 
 export const STALE_CHUNK_RELOAD_KEY = 'lucky:stale-chunk-reload-at'
 const RELOAD_COOLDOWN_MS = 60_000
@@ -14,8 +20,8 @@ type ReloadDeps = {
     now: () => number
 }
 
-/** Returns true when it reloaded (and swallowed the error). */
-export function handleStaleChunk(event: Event, deps: ReloadDeps): boolean {
+/** Returns true when it reloaded. The import error is not swallowed. */
+export function handleStaleChunk(_event: Event, deps: ReloadDeps): boolean {
     let last: number
     try {
         last = Number(deps.storage.getItem(STALE_CHUNK_RELOAD_KEY)) || 0
@@ -29,7 +35,6 @@ export function handleStaleChunk(event: Event, deps: ReloadDeps): boolean {
     } catch {
         return false
     }
-    event.preventDefault()
     deps.reload()
     return true
 }

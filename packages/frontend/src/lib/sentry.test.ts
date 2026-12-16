@@ -22,7 +22,8 @@ vi.mock('@sentry/react', () => ({
     replayIntegration: (...args: unknown[]) => replayIntegrationMock(...args),
 }))
 
-import { captureFrontendException, initSentry } from './sentry'
+import { captureFrontendException, initSentry, shouldDropEvent } from './sentry'
+import { STALE_CHUNK_RELOAD_KEY } from './staleChunkReload'
 
 const ORIGINAL_ENV = { ...import.meta.env }
 
@@ -184,5 +185,154 @@ describe('captureFrontendException', () => {
         expect(captureExceptionMock).toHaveBeenCalledWith(err, {
             extra: { guildId: '123' },
         })
+    })
+})
+
+describe('shouldDropEvent', () => {
+    const NOW = 1_000_000
+    const chunkEvent = (value: string) => ({
+        exception: { values: [{ type: 'TypeError', value }] },
+    })
+    const stamp = (at: number | string) => ({
+        getItem: (k: string) =>
+            k === STALE_CHUNK_RELOAD_KEY ? String(at) : null,
+    })
+
+    test.each([
+        'Failed to fetch dynamically imported module: https://x/a.js',
+        'Importing a module script failed.',
+        'error loading dynamically imported module: https://x/a.js',
+    ])('drops "%s" right after a stale chunk reload', (msg) => {
+        expect(shouldDropEvent(chunkEvent(msg), stamp(NOW - 3_000), NOW)).toBe(
+            true,
+        )
+    })
+
+    test('keeps the chunk error once the reload stamp is older than 10 s', () => {
+        const ev = chunkEvent('Failed to fetch dynamically imported module: x')
+        expect(shouldDropEvent(ev, stamp(NOW - 11_000), NOW)).toBe(false)
+    })
+
+    test('keeps the chunk error when no reload was triggered', () => {
+        const ev = chunkEvent('Failed to fetch dynamically imported module: x')
+        expect(shouldDropEvent(ev, { getItem: () => null }, NOW)).toBe(false)
+    })
+
+    test('treats a throwing sessionStorage as no stamp', () => {
+        const ev = chunkEvent('Failed to fetch dynamically imported module: x')
+        const storage = {
+            getItem: () => {
+                throw new Error('blocked')
+            },
+        }
+        expect(shouldDropEvent(ev, storage, NOW)).toBe(false)
+    })
+
+    test('drops the client network failure', () => {
+        expect(
+            shouldDropEvent(
+                {
+                    exception: {
+                        values: [
+                            {
+                                type: 'ApiError',
+                                value: 'Unable to connect to the server',
+                            },
+                        ],
+                    },
+                },
+                { getItem: () => null },
+                NOW,
+            ),
+        ).toBe(true)
+    })
+
+    test('passes every other event through', () => {
+        expect(
+            shouldDropEvent(
+                chunkEvent(
+                    "Cannot read properties of undefined (reading 'default')",
+                ),
+                stamp(NOW - 1_000),
+                NOW,
+            ),
+        ).toBe(false)
+        expect(shouldDropEvent({ message: 'hi' }, stamp(NOW), NOW)).toBe(false)
+    })
+})
+
+describe('shouldDropEvent edge cases', () => {
+    const NOW = 1_000_000
+    const stamp = (at: number) => ({ getItem: () => String(at) })
+
+    test('drops "Unable to preload CSS" right after a reload', () => {
+        const ev = {
+            exception: {
+                values: [{ value: 'Unable to preload CSS for /assets/a.css' }],
+            },
+        }
+        expect(shouldDropEvent(ev, stamp(NOW - 1_000), NOW)).toBe(true)
+    })
+
+    test('keeps the event when the stamp is in the future', () => {
+        const ev = {
+            exception: {
+                values: [{ value: 'Importing a module script failed.' }],
+            },
+        }
+        expect(shouldDropEvent(ev, stamp(NOW + 5_000), NOW)).toBe(false)
+    })
+
+    test('keeps an unrelated outer error whose cause is the network failure', () => {
+        // Sentry linked errors prepend causes, so the outermost error is last.
+        const ev = {
+            exception: {
+                values: [
+                    { value: 'Unable to connect to the server' },
+                    { value: 'Settings failed to load' },
+                ],
+            },
+        }
+        expect(shouldDropEvent(ev, { getItem: () => null }, NOW)).toBe(false)
+    })
+})
+
+describe('initSentry beforeSend', () => {
+    test('drops filtered events and returns others unchanged', () => {
+        setEnv({ VITE_SENTRY_DSN: 'https://abc@sentry.io/123' })
+        initSentry()
+        const config = initMock.mock.calls.at(-1)?.[0] as {
+            beforeSend: (e: unknown) => unknown
+        }
+        const keep = { exception: { values: [{ value: 'boom' }] } }
+        expect(config.beforeSend(keep)).toBe(keep)
+        expect(
+            config.beforeSend({
+                exception: {
+                    values: [{ value: 'Unable to connect to the server' }],
+                },
+            }),
+        ).toBeNull()
+    })
+})
+
+describe('initSentry beforeSend with blocked storage', () => {
+    test('keeps the event when reading window.sessionStorage throws', () => {
+        setEnv({ VITE_SENTRY_DSN: 'https://abc@sentry.io/123' })
+        initSentry()
+        const config = initMock.mock.calls.at(-1)?.[0] as {
+            beforeSend: (e: unknown) => unknown
+        }
+        const spy = vi
+            .spyOn(window, 'sessionStorage', 'get')
+            .mockImplementation(() => {
+                throw new DOMException('denied', 'SecurityError')
+            })
+        try {
+            const ev = { exception: { values: [{ value: 'boom' }] } }
+            expect(config.beforeSend(ev)).toBe(ev)
+        } finally {
+            spy.mockRestore()
+        }
     })
 })
