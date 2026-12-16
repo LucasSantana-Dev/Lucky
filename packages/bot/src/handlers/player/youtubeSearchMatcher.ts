@@ -34,6 +34,15 @@ const TITLE_MATCH_THRESHOLD = 0.75
 // A title in another script ("青のすみか" uploaded as "Where Our Blue Is")
 // only passes on the artist's own channel and this close in length.
 const TRANSLATED_TITLE_MAX_DELTA_SEC = 8
+// The same title in another script on any channel ("Law Qalbi" uploaded as
+// "قائد حلمي - لو قلبي" by a label, LUCKY-7H): no word and no artist can be
+// compared, so the length is the only evidence. Spotify and YouTube copies of
+// one master differ by a second or two of encoder padding; an edit, a live
+// take or another song of the same length rarely lands this close.
+const CROSS_SCRIPT_MAX_DELTA_SEC = 2
+// Below this many letters a one-letter change is usually another word
+// ("Halo" / "Hale"), so a short word must match exactly.
+const RESPELLED_WORD_MIN_LENGTH = 5
 const FAN_CHANNEL_MARKERS = [
     'fan',
     'fans',
@@ -157,6 +166,10 @@ const NON_LATIN_LETTER_RE = /(?!\p{Script=Latin})\p{L}/u
 
 function hasNonLatinLetter(value: string): boolean {
     return NON_LATIN_LETTER_RE.test(value)
+}
+
+function hasLatinLetter(value: string): boolean {
+    return /\p{Script=Latin}/u.test(value)
 }
 
 function tokenScore(tokens: string[], candidateNorm: string): number {
@@ -420,6 +433,89 @@ function isTranslatedTitleOnArtistChannel(
     return delta !== null && delta <= TRANSLATED_TITLE_MAX_DELTA_SEC
 }
 
+// A romanized Spotify title uploaded as "artist - title" wholly in another
+// script, on any channel (LUCKY-7H: a label channel). Tags are ignored, so
+// "(Official Video)" does not count as Latin. The two parts must have the
+// word counts of a credited artist and of the Spotify title, which is how a
+// transliteration reads; a bare foreign title ("ブルーアワー" for "Blue Hour")
+// names no artist. Never the other way round: a kana or Hangul title and
+// artist are one word each, so any Latin "X - Y" would fit the shape.
+function isCrossScriptUpload(
+    ctx: MatchContext,
+    candidate: YtSearchCandidate,
+): boolean {
+    const untagged = candidate.title.replace(TAG_RE, ' ')
+    if (
+        !hasLatinLetter(ctx.gateTitle) ||
+        hasNonLatinLetter(ctx.gateTitle) ||
+        hasLatinLetter(untagged) ||
+        !hasNonLatinLetter(untagged)
+    ) {
+        return false
+    }
+    const channelNorm = normalize(candidate.channel)
+    if (FAN_CHANNEL_MARKERS.some((m) => hasPhrase(channelNorm, m))) {
+        return false
+    }
+    const parts = TITLE_SEPARATORS.reduce(
+        (acc, sep) => acc.flatMap((p) => p.split(sep)),
+        [untagged],
+    ).map((p) => words(p).length)
+    const artistCounts = ctx.artists.map((a) => a.split(' ').length)
+    const titleCount = ctx.gateTokens.length
+    const shaped =
+        parts.length === 2 &&
+        ((artistCounts.includes(parts[0]) && parts[1] === titleCount) ||
+            (artistCounts.includes(parts[1]) && parts[0] === titleCount))
+    const delta = durationDelta(ctx, candidate)
+    return shaped && delta !== null && delta <= CROSS_SCRIPT_MAX_DELTA_SEC
+}
+
+// The same word romanized another way: same length, letters only, exactly
+// one letter apart ("Mshiti" / "Mchiti"). A plural or a longer word
+// ("Angel" / "Angels") changes the length and never counts.
+function isRespelledWord(a: string, b: string): boolean {
+    if (a.length !== b.length || a.length < RESPELLED_WORD_MIN_LENGTH) {
+        return false
+    }
+    if (!/^\p{L}+$/u.test(a) || !/^\p{L}+$/u.test(b)) return false
+    let differences = 0
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) differences++
+    }
+    return differences === 1
+}
+
+// A romanized title with one word spelled another way (LUCKY-7H: "Enti
+// Mshiti" uploaded as "Enti Mchiti"). One word only, and only when the
+// upload is the artist's: their own channel or their name in the title. The
+// usual duration gates still apply afterwards.
+function isRespelledTitleByArtist(
+    ctx: MatchContext,
+    candidate: YtSearchCandidate,
+    titleNorm: string,
+): boolean {
+    const byArtist =
+        isOwnArtistChannel(ctx, candidate.channel) ||
+        ctx.artists.some((a) => hasPhrase(titleNorm, a))
+    if (!byArtist) return false
+    const artistWords = new Set(ctx.artists.flatMap((a) => a.split(' ')))
+    // Tags and the artist name are not the song title ("(Music Video)",
+    // "Qaed Helmy" for "Helmi"): never a respelling of it.
+    const candidateWords = words(candidate.title.replace(TAG_RE, ' ')).filter(
+        (w) => !artistWords.has(w),
+    )
+    const misses = ctx.gateTokens.filter(
+        (t) => tokenScore([t], titleNorm) === 0,
+    )
+    // Every other word must match: the respelling replaces the base gate's
+    // one-word miss allowance instead of adding to it.
+    return (
+        misses.length === 1 &&
+        candidateWords.some((w) => isRespelledWord(misses[0], w))
+    )
+}
+
 // The upload is titled with the subtitle alone, give or take the artist
 // name and tags: "Two", 'Sleeping At Last - "Two" (Official Lyric Video)',
 // but not "Two Hearts".
@@ -467,20 +563,34 @@ function passesAltTitleGate(
     return false
 }
 
+// `crossScript` opens the gate to isCrossScriptUpload, which only the
+// last-resort pass (crossScriptPicks) does.
+function passesTitleGate(
+    ctx: MatchContext,
+    candidate: YtSearchCandidate,
+    titleNorm: string,
+    crossScript: boolean,
+): boolean {
+    return (
+        tokenScore(ctx.gateTokens, titleNorm) >= TITLE_MATCH_THRESHOLD ||
+        isRespacedTitle(ctx, titleNorm) ||
+        isTranslatedTitleOnArtistChannel(ctx, candidate) ||
+        (crossScript && isCrossScriptUpload(ctx, candidate)) ||
+        isRespelledTitleByArtist(ctx, candidate, titleNorm) ||
+        passesAltTitleGate(ctx, candidate, titleNorm)
+    )
+}
+
 function rejectionReason(
     ctx: MatchContext,
     candidate: YtSearchCandidate,
+    crossScript = false,
 ): RejectedYouTubeCandidate['reason'] | null {
     const titleNorm = normalize(candidate.title)
     const channelNorm = normalize(candidate.channel)
     const isUnrequested = (marker: string) => !hasPhrase(ctx.requested, marker)
 
-    if (
-        tokenScore(ctx.gateTokens, titleNorm) < TITLE_MATCH_THRESHOLD &&
-        !isRespacedTitle(ctx, titleNorm) &&
-        !isTranslatedTitleOnArtistChannel(ctx, candidate) &&
-        !passesAltTitleGate(ctx, candidate, titleNorm)
-    ) {
+    if (!passesTitleGate(ctx, candidate, titleNorm, crossScript)) {
         return 'title'
     }
     if (
@@ -561,8 +671,31 @@ export function pickYouTubeCandidate(
     // Stable sort: on a tie the earlier search hit wins.
     ranked.sort((a, b) => b.score - a.score)
     if (ranked.length === 0) ranked.push(...lengthRelaxedPicks(ctx, rejected))
+    if (ranked.length === 0) ranked.push(...crossScriptPicks(ctx, candidates))
 
     return { pick: ranked[0] ?? null, ranked, rejected }
+}
+
+/**
+ * Last resort, after the length-relaxed picks: hits that pass only as a
+ * cross-script upload, the weakest evidence (no word and no artist compared).
+ * Taken only when they all carry one title, tags aside: two different titles
+ * mean another song fits the length too, so none is played.
+ */
+function crossScriptPicks(
+    ctx: MatchContext,
+    candidates: readonly YtSearchCandidate[],
+): ScoredYouTubeCandidate[] {
+    const passing = candidates.filter(
+        (c) => rejectionReason(ctx, c, true) === null,
+    )
+    const titles = new Set(
+        passing.map((c) => normalize(c.title.replace(TAG_RE, ' '))),
+    )
+    if (titles.size !== 1) return []
+    return passing
+        .map((c) => ({ ...c, score: scoreCandidate(ctx, c) }))
+        .sort((a, b) => b.score - a.score)
 }
 
 /**
