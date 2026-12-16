@@ -50,6 +50,7 @@ jest.mock('./lastFmSeeder', () => ({
 
 import {
     collectRelatedArtistCandidates,
+    prepareRelatedArtistCandidates,
     __resetRelatedArtistCacheForTests,
 } from './relatedArtistCollector'
 import { normalizeTrackKey } from './scoringUtils'
@@ -135,6 +136,25 @@ describe('collectRelatedArtistCandidates (#2961)', () => {
 
     const run = (ctx = createContext()) =>
         collectRelatedArtistCandidates(ctx, user, new Map())
+
+    it('starts no search once shouldStop is true, and still searches when it is false or absent', async () => {
+        const candidates = new Map()
+
+        const stopped = await prepareRelatedArtistCandidates(
+            createContext(),
+            user,
+            () => true,
+        )
+        await stopped(candidates)
+        expect(searchLastFmQueryMock).not.toHaveBeenCalled()
+        expect(upsertScoredCandidateMock).not.toHaveBeenCalled()
+
+        await prepareRelatedArtistCandidates(createContext(), user, () => false)
+        const withFalse = searchLastFmQueryMock.mock.calls.length
+        expect(withFalse).toBeGreaterThan(0)
+        await prepareRelatedArtistCandidates(createContext(), user)
+        expect(searchLastFmQueryMock).toHaveBeenCalledTimes(withFalse * 2)
+    })
 
     it('runs the searches at most four at a time, keeping pick order', async () => {
         getSimilarArtistsMock.mockResolvedValue(

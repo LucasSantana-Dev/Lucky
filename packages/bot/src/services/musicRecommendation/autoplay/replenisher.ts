@@ -45,7 +45,10 @@ import {
     type ScoredTrack,
 } from './diversitySelector'
 import { collectLastFmCandidates, spotifySearchBudgetFor } from './lastFmSeeder'
-import { prepareSeedSimilarCandidates } from './seedSimilarityCollector'
+import {
+    prepareSeedSimilarCandidates,
+    type ApplyCandidates,
+} from './seedSimilarityCollector'
 import { prepareRelatedArtistCandidates } from './relatedArtistCollector'
 import {
     collectTasteArtistCandidates,
@@ -98,6 +101,15 @@ const HISTORY_SEED_LIMIT = 3
 const BROAD_FALLBACK_TIMEOUT_MS = 4_000
 // Two artist searches; YouTube answers in about a second each.
 const TASTE_TIMEOUT_MS = 4_000
+// Wall-clock budget, from the moment the seed-similar and related-artist
+// searches start, before the refill goes on without whichever has not
+// answered. Healthy refills finish them in 4-5 s (total 5-8 s); skip bursts
+// took 20-27 s and hit the 30 s deadline (LUCKY-8G). 12 s is above twice the
+// healthy case and leaves 18 s for the rest of the refill.
+const SEED_SEARCHES_BUDGET_MS = 12_000
+// After the budget the searches in flight may still run for one search
+// timeout (5 s, SEARCH_QUERY_TIMEOUT_MS in lastFmSeeder.ts) plus a second.
+const SEED_SEARCHES_GRACE_MS = 6_000
 // How many in-session history tracks to replay when every collector returns
 // empty (#2870). The song heard longest ago leads, see enqueueAndFinalize.
 const HISTORY_REPLAY_LIMIT = 2
@@ -436,7 +448,7 @@ async function _replenishQueue(
                 blockSertanejo,
                 guildSettings,
                 contributionWeights,
-                missingTracks,
+                { missingTracks, isCancelled: () => run.cancelled },
             )
 
         debugLog({
@@ -1197,8 +1209,81 @@ export function splitSpotifyBudget(
                 0,
                 shared.remaining - (granted - early.remaining),
             )
+            // A search still in flight must not draw on what was returned.
+            early.remaining = 0
         },
     }
+}
+
+const noApply: ApplyCandidates = async () => {}
+
+/** The work's value, or `fallback` once `ms` pass; a rejection still rejects. */
+async function orWhenLate<T>(
+    work: Promise<T>,
+    ms: number,
+    fallback: T,
+): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms)
+    })
+    try {
+        return await Promise.race([work, late])
+    } finally {
+        clearTimeout(timer)
+    }
+}
+
+/**
+ * Seed searches get SEED_SEARCHES_BUDGET_MS. When it ends no new search
+ * starts (`onExpired` flips the stop flag), the ones in flight finish within
+ * their own timeout, and every source keeps the hits that came back. The
+ * race against the grace period is only a backstop for a collector that
+ * hangs outside a search; that source then adds nothing.
+ */
+async function awaitSeedSearches(
+    ready: [Promise<ApplyCandidates>, Promise<ApplyCandidates>],
+    startedAt: number,
+    guildId: string,
+    onExpired: () => void,
+): Promise<[ApplyCandidates, ApplyCandidates]> {
+    const budgetLeftMs = Math.max(
+        0,
+        SEED_SEARCHES_BUDGET_MS - (Date.now() - startedAt),
+    )
+    let expired = false
+    const budgetTimer = setTimeout(() => {
+        expired = true
+        onExpired()
+    }, budgetLeftMs)
+    let applies: ApplyCandidates[]
+    try {
+        applies = await Promise.all(
+            ready.map((work) =>
+                orWhenLate(
+                    work,
+                    budgetLeftMs + SEED_SEARCHES_GRACE_MS,
+                    noApply,
+                ),
+            ),
+        )
+    } finally {
+        clearTimeout(budgetTimer)
+    }
+    if (expired) {
+        warnLog({
+            message:
+                'Autoplay: seed searches budget expired, kept the hits that finished',
+            data: {
+                guildId,
+                phase: 'seedSearches',
+                elapsedMs: Date.now() - startedAt,
+                budgetMs: SEED_SEARCHES_BUDGET_MS,
+                droppedSources: applies.filter((a) => a === noApply).length,
+            },
+        })
+    }
+    return [applies[0], applies[1]]
 }
 
 /**
@@ -1212,12 +1297,17 @@ export async function collectAllCandidates(
     blockSertanejo: boolean,
     guildSettings: { autoplayGenres?: string[] } | null,
     contributionWeights: Map<string, number>,
-    /** Buffer gap; when known, the Last.fm library is skipped if seed picks fill it. */
-    missingTracks?: number,
+    options: {
+        /** Buffer gap; when known, the Last.fm library is skipped if seed picks fill it. */
+        missingTracks?: number
+        /** True once the run timed out: the seed searches then start no more calls. */
+        isCancelled?: () => boolean
+    } = {},
 ): Promise<{
     candidates: Map<string, ScoredTrack>
     sourcesCounts: Record<string, SourceCount>
 }> {
+    const { missingTracks, isCancelled } = options
     const sourcesCounts: Record<string, SourceCount> = {
         recommendation: 0,
         seedSimilar: 0,
@@ -1241,13 +1331,19 @@ export async function collectAllCandidates(
         ...autoplayContext,
         spotifySearchBudget: earlyBudget.early,
     }
+    const seedSearchesStartedAt = Date.now()
+    let seedBudgetExpired = false
+    const stopSeedSearches = (): boolean =>
+        seedBudgetExpired || isCancelled?.() === true
     const seedSimilarReady = prepareSeedSimilarCandidates(
         earlyContext,
         requestedBy,
+        stopSeedSearches,
     )
     const relatedArtistReady = prepareRelatedArtistCandidates(
         earlyContext,
         requestedBy,
+        stopSeedSearches,
     )
     // Settled so a rejection while the recommendation collector runs is
     // not reported as unhandled; it is rethrown when awaited below.
@@ -1281,10 +1377,14 @@ export async function collectAllCandidates(
     // restored after a restart has no requester, and skipping them left
     // the pool empty, so autoplay looped on history replay (#3072).
     const beforeSeedSimilar = candidates.size
-    const [applySeedSimilar, applyRelatedArtist] = await Promise.all([
-        seedSimilarReady,
-        relatedArtistReady,
-    ]).finally(earlyBudget.settle)
+    const [applySeedSimilar, applyRelatedArtist] = await awaitSeedSearches(
+        [seedSimilarReady, relatedArtistReady],
+        seedSearchesStartedAt,
+        guildId,
+        () => {
+            seedBudgetExpired = true
+        },
+    ).finally(earlyBudget.settle)
     // Only the wait left after the recommendation collector finished.
     timeStep('seedSearches')
     await applySeedSimilar(candidates, autoplayContext.auditCollector)

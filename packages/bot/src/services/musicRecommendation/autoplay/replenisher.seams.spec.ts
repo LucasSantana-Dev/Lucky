@@ -1029,7 +1029,7 @@ describe('replenisher seam functions', () => {
                     false,
                     null,
                     new Map(),
-                    2,
+                    { missingTracks: 2 },
                 )
                 return {
                     result,
@@ -1244,6 +1244,179 @@ describe('replenisher seam functions', () => {
         })
     })
 
+    // LUCKY-8G: a seed search that never answers used to hold the whole
+    // refill until the 30 s deadline killed it and autoplay stopped.
+    describe('seed searches budget (LUCKY-8G)', () => {
+        const seedModule = require('./seedSimilarityCollector')
+        const relatedModule = require('./relatedArtistCollector')
+        const originalSeed = seedModule.prepareSeedSimilarCandidates
+        const originalRelated = relatedModule.prepareRelatedArtistCandidates
+        const { warnLog } = require('@lucky/shared/utils') as {
+            warnLog: jest.Mock
+        }
+
+        const seedContext = () =>
+            partial({
+                queue: createGuildQueue(),
+                currentTrack: createTrack(),
+                recentArtists: new Set(),
+                autoplayMode: 'similar' as const,
+                artistFrequency: new Map(),
+                excludedUrls: new Set(),
+                excludedKeys: new Set(),
+                preferredArtistKeys: new Set(),
+                blockedArtistKeys: new Set(),
+                implicitDislikeKeys: new Set(),
+                implicitLikeKeys: new Set(),
+                dislikedWeights: new Map(),
+                likedWeights: new Map(),
+                sessionMood: null,
+                genreContext: {
+                    getArtistTags: jest.fn().mockResolvedValue([]),
+                    currentTrackTags: [],
+                    sessionGenreFamilies: new Set(),
+                },
+                replayFrequentTrackIds: new Set(),
+                replayFrequentArtists: new Set(),
+                recentArtistIndices: new Map(),
+            })
+        const collect = (isCancelled?: () => boolean) =>
+            collectAllCandidates(
+                seedContext(),
+                [createTrack()],
+                null,
+                false,
+                null,
+                new Map(),
+                { isCancelled },
+            )
+
+        beforeEach(() => {
+            jest.useFakeTimers()
+            const {
+                collectRecommendationCandidates,
+            } = require('./candidateCollector')
+            collectRecommendationCandidates.mockResolvedValue(new Map())
+        })
+        afterEach(() => {
+            jest.useRealTimers()
+            seedModule.prepareSeedSimilarCandidates = originalSeed
+            relatedModule.prepareRelatedArtistCandidates = originalRelated
+        })
+
+        it('finishes with the other sources when the seed-similar search never answers', async () => {
+            seedModule.prepareSeedSimilarCandidates = () =>
+                new Promise<never>(() => {})
+            const {
+                collectRelatedArtistCandidates,
+            } = require('./relatedArtistCollector')
+            collectRelatedArtistCandidates.mockImplementationOnce(
+                async (
+                    _ctx: unknown,
+                    _by: unknown,
+                    pool: Map<string, unknown>,
+                ) => {
+                    pool.set('related-pick', { score: 1 })
+                },
+            )
+            let result: Awaited<ReturnType<typeof collect>> | undefined
+            void collect().then((r) => {
+                result = r
+            })
+
+            await jest.advanceTimersByTimeAsync(19_000)
+
+            expect(result?.candidates.has('related-pick')).toBe(true)
+            expect(warnLog).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: expect.stringContaining('seed searches'),
+                    data: expect.objectContaining({
+                        phase: 'seedSearches',
+                        elapsedMs: expect.any(Number),
+                    }),
+                }),
+            )
+        })
+
+        it('keeps the hits of searches that finished when the budget expires', async () => {
+            seedModule.prepareSeedSimilarCandidates = async (
+                _ctx: unknown,
+                _by: unknown,
+                shouldStop: () => boolean,
+            ) => {
+                // Like the real collector: no new search after the stop,
+                // the in-flight ones finish a little later.
+                while (!shouldStop()) {
+                    await new Promise((resolve) => setTimeout(resolve, 500))
+                }
+                await new Promise((resolve) => setTimeout(resolve, 2_000))
+                return async (pool: Map<string, unknown>) => {
+                    pool.set('finished-hit', { score: 1 })
+                }
+            }
+            let result: Awaited<ReturnType<typeof collect>> | undefined
+            void collect().then((r) => {
+                result = r
+            })
+
+            await jest.advanceTimersByTimeAsync(15_000)
+
+            expect(result?.candidates.has('finished-hit')).toBe(true)
+        })
+
+        it('does not wait on seed searches that answer in time', async () => {
+            let result: unknown
+            void collect().then((r) => {
+                result = r
+            })
+
+            await jest.advanceTimersByTimeAsync(1)
+
+            expect(result).toBeDefined()
+            expect(warnLog).not.toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ phase: 'seedSearches' }),
+                }),
+            )
+        })
+
+        it('tells the searches to stop once the run is cancelled', async () => {
+            const stops: Array<() => boolean> = []
+            seedModule.prepareSeedSimilarCandidates = async (
+                _ctx: unknown,
+                _by: unknown,
+                shouldStop: () => boolean,
+            ) => {
+                stops.push(shouldStop)
+                return async () => {}
+            }
+            let cancelled = false
+
+            await collect(() => cancelled)
+
+            expect(stops[0]()).toBe(false)
+            cancelled = true
+            expect(stops[0]()).toBe(true)
+        })
+
+        it('tells the searches to stop once the budget has expired', async () => {
+            const stops: Array<() => boolean> = []
+            seedModule.prepareSeedSimilarCandidates = (
+                _ctx: unknown,
+                _by: unknown,
+                shouldStop: () => boolean,
+            ) => {
+                stops.push(shouldStop)
+                return new Promise<never>(() => {})
+            }
+            void collect()
+
+            await jest.advanceTimersByTimeAsync(19_000)
+
+            expect(stops[0]()).toBe(true)
+        })
+    })
+
     describe('taste artists step', () => {
         const {
             recommendationFeedbackService,
@@ -1294,7 +1467,7 @@ describe('replenisher seam functions', () => {
                 false,
                 null,
                 new Map(),
-                2,
+                { missingTracks: 2 },
             )
         }
 
