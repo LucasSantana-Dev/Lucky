@@ -1,4 +1,5 @@
 import { getClient, getBotToken } from '../utils/discordClientAccessor'
+import { TtlCache } from '@lucky/shared/utils/cache'
 import { debugLog } from '@lucky/shared/utils'
 import { isSnowflakeId } from '../schemas/common'
 
@@ -25,9 +26,9 @@ interface DiscordMemberPayload {
 function fromPayload(
     guildId: string,
     payload: DiscordMemberPayload,
-): MemberDisplay | null {
+): MemberDisplay | undefined {
     const user = payload.user
-    if (!user) return null
+    if (!user) return undefined
     const avatarUrl = payload.avatar
         ? `https://cdn.discordapp.com/guilds/${guildId}/users/${user.id}/avatars/${payload.avatar}.png?size=64`
         : user.avatar
@@ -45,26 +46,29 @@ function fromPayload(
  * for ten minutes so a page refresh does not refetch them.
  */
 class MemberDisplayService {
-    private readonly cache = new Map<
-        string,
-        { value: MemberDisplay | null; expiresAt: number }
-    >()
+    private readonly cache = new TtlCache<MemberDisplay | null>({
+        ttlMs: CACHE_TTL_MS,
+        maxEntries: MAX_CACHE_ENTRIES,
+    })
 
     async get(guildId: string, userId: string): Promise<MemberDisplay | null> {
         if (!isSnowflakeId(guildId) || !isSnowflakeId(userId)) return null
         const key = `${guildId}:${userId}`
         const hit = this.cache.get(key)
-        if (hit && hit.expiresAt > Date.now()) return hit.value
+        if (hit !== undefined) return hit
+
         const value = await this.fetch(guildId, userId)
-        if (this.cache.size >= MAX_CACHE_ENTRIES) this.cache.clear()
-        this.cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS })
+        if (value === undefined) return null
+
+        this.cache.set(key, value)
         return value
     }
 
+    /** Only a 404 returns cacheable null. Undefined lets the next lookup retry. */
     private async fetch(
         guildId: string,
         userId: string,
-    ): Promise<MemberDisplay | null> {
+    ): Promise<MemberDisplay | null | undefined> {
         const client = getClient()
         const cached = client?.guilds.cache
             .get(guildId)
@@ -76,7 +80,7 @@ class MemberDisplayService {
             }
         }
         const token = getBotToken()
-        if (!token) return null
+        if (!token) return undefined
         try {
             const response = await fetch(
                 `${DISCORD_API_BASE_URL}/guilds/${guildId}/members/${userId}`,
@@ -85,14 +89,15 @@ class MemberDisplayService {
                     signal: AbortSignal.timeout(5_000),
                 },
             )
-            if (!response.ok) return null
+            if (response.status === 404) return null
+            if (!response.ok) return undefined
             return fromPayload(
                 guildId,
                 (await response.json()) as DiscordMemberPayload,
             )
         } catch (error) {
             debugLog({ message: 'Failed to fetch member display', error })
-            return null
+            return undefined
         }
     }
 
