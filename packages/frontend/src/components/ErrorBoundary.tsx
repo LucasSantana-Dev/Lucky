@@ -2,6 +2,7 @@ import i18n from '@/lib/i18n'
 import { Component, ErrorInfo, ReactNode } from 'react'
 import Button from './ui/Button'
 import { reportError } from '@/lib/sentry'
+import { randomId } from '@/lib/randomId'
 
 interface Props {
     children: ReactNode
@@ -15,17 +16,7 @@ interface State {
 
 /** Short, URL-safe id so a crashed session maps to a report and a logged error. */
 function mintCorrelationId(): string {
-    try {
-        return crypto.randomUUID().replace(/-/g, '').slice(0, 8)
-    } catch {
-        // Fallback for environments without randomUUID — still use the Web
-        // Crypto RNG (not Math.random) so it isn't a weak-randomness concern.
-        const bytes = new Uint8Array(4)
-        crypto.getRandomValues(bytes)
-        return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(
-            '',
-        )
-    }
+    return randomId().replace(/-/g, '').slice(0, 8)
 }
 
 class ErrorBoundary extends Component<Props, State> {
