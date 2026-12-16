@@ -461,12 +461,12 @@ function isCrossScriptUpload(
         (acc, sep) => acc.flatMap((p) => p.split(sep)),
         [untagged],
     ).map((p) => words(p).length)
-    const artistCounts = ctx.artists.map((a) => a.split(' ').length)
+    const artistCounts = new Set(ctx.artists.map((a) => a.split(' ').length))
     const titleCount = ctx.gateTokens.length
     const shaped =
         parts.length === 2 &&
-        ((artistCounts.includes(parts[0]) && parts[1] === titleCount) ||
-            (artistCounts.includes(parts[1]) && parts[0] === titleCount))
+        ((artistCounts.has(parts[0]) && parts[1] === titleCount) ||
+            (artistCounts.has(parts[1]) && parts[0] === titleCount))
     const delta = durationDelta(ctx, candidate)
     return shaped && delta !== null && delta <= CROSS_SCRIPT_MAX_DELTA_SEC
 }
