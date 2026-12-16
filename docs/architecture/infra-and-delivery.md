@@ -54,6 +54,14 @@ flowchart LR
 
 Other compose file: `docker-compose.dev.yml` (local).
 
+Plain HTTP: Cloudflare accepts HTTP for a proxied host on port 80 and on
+8080, 8880, 2052, 2082, 2086 and 2095, and forwards it through the tunnel.
+nginx answers those requests with a 301 to `https://` on the same host
+(`$cf_plain_http` in `nginx/nginx.conf`, tested by
+`scripts/ci/nginx-plain-http-redirect.sh`). The published host port is not on
+that path: the tunnel reaches nginx as `http://nginx:8080` on `lucky-network`.
+HSTS and "Always Use HTTPS" are Cloudflare zone settings, outside the repo.
+
 ## Delivery pipeline
 
 ```mermaid
