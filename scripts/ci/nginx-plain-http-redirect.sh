@@ -91,6 +91,15 @@ expect_redirect "POST over http" \
     "${CF[@]}" -H 'X-Forwarded-Proto: http' -H 'Host: lucky.example.test' \
     -X POST http://127.0.0.1:8080/webhooks/topgg-votes
 
+expect_redirect "Host in another letter case redirects to the lowercase name" \
+    "https://lucky.example.test/" \
+    "${CF[@]}" -H 'X-Forwarded-Proto: http' -H 'Host: LUCKY.Example.Test' \
+    http://127.0.0.1:8080/
+
+expect_untouched "Host that is not a plain hostname is never a redirect target" \
+    "${CF[@]}" -H 'X-Forwarded-Proto: http' -H 'Host: lucky_example.test' \
+    http://127.0.0.1:8080/
+
 expect_untouched "https through Cloudflare" \
     "${CF[@]}" -H 'X-Forwarded-Proto: https' -H 'Host: lucky.example.test' \
     http://127.0.0.1:8080/
