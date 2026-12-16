@@ -796,18 +796,65 @@ describe('errorEventHandlers', () => {
             expect(captureExceptionMock).toHaveBeenCalled()
         })
 
-        it('reports a voice connect timeout and hands the queue to the recovery', () => {
+        it('keeps a recovered voice connect timeout out of Sentry', () => {
             const onError = setupQueueErrorHandler()
             const queue = makeQueue()
+            recoverFromVoiceConnectTimeoutMock.mockReturnValueOnce(true)
             const error = new Error('The operation was aborted')
             error.name = 'AbortError'
 
             onError(queue, error)
 
-            expect(captureExceptionMock).toHaveBeenCalled()
             expect(recoverFromVoiceConnectTimeoutMock).toHaveBeenCalledWith(
                 queue,
             )
+            expect(warnLogMock).toHaveBeenCalledTimes(1)
+            expect(captureExceptionMock).not.toHaveBeenCalled()
+            expect(errorLogMock).not.toHaveBeenCalled()
+        })
+
+        it('still reports a voice connect timeout the recovery did not take', () => {
+            const onError = setupQueueErrorHandler()
+            const queue = makeQueue()
+            recoverFromVoiceConnectTimeoutMock.mockReturnValueOnce(false)
+            const error = new Error('The operation was aborted')
+            error.name = 'AbortError'
+
+            onError(queue, error)
+
+            expect(recoverFromVoiceConnectTimeoutMock).toHaveBeenCalledWith(
+                queue,
+            )
+            expect(errorLogMock).toHaveBeenCalledTimes(1)
+            expect(captureExceptionMock).toHaveBeenCalledTimes(1)
+        })
+
+        it('ends an unrecovered voice connect timeout after reporting it', () => {
+            const onError = setupQueueErrorHandler()
+            const rejoin = jest.fn()
+            const queue = makeQueue({
+                connection: { state: { status: 'idle' }, rejoin },
+            })
+            recoverFromVoiceConnectTimeoutMock.mockReturnValueOnce(false)
+            const error = new Error('aborted after ECONNRESET')
+            error.name = 'AbortError'
+
+            onError(queue, error)
+
+            expect(captureExceptionMock).toHaveBeenCalledTimes(1)
+            expect(debugLogMock).not.toHaveBeenCalled()
+            expect(rejoin).not.toHaveBeenCalled()
+        })
+
+        it('reports a non-abort queue error to the log and Sentry', () => {
+            const onError = setupQueueErrorHandler()
+            const error = new Error('ECONNRESET')
+
+            onError(makeQueue(), error)
+
+            expect(errorLogMock).toHaveBeenCalledTimes(1)
+            expect(captureExceptionMock).toHaveBeenCalledTimes(1)
+            expect(recoverFromVoiceConnectTimeoutMock).not.toHaveBeenCalled()
         })
 
         it('does not run the voice connect recovery for other errors', () => {
