@@ -173,9 +173,85 @@ describe('VoiceChannelStatusService', () => {
             await setTrackStatus(partial<GuildQueue>(queue))
             await setTrackStatus(partial<GuildQueue>(queue))
 
-            expect(put).toHaveBeenCalledTimes(2)
+            expect(put).toHaveBeenCalledTimes(1)
             expect(warnLogMock).toHaveBeenCalledTimes(1)
             expect(errorLogMock).not.toHaveBeenCalled()
+        })
+
+        it('treats a 50001 API error as expected, warning once and never logging an error', async () => {
+            const put = jest.fn<Promise<unknown>, unknown[]>()
+            put.mockRejectedValue(
+                Object.assign(new Error('Missing Access'), { code: 50001 }),
+            )
+            const queue = makeQueue({ channel: makeChannel({ put }) })
+            await setTrackStatus(partial<GuildQueue>(queue))
+            await clearStatus(partial<GuildQueue>(queue))
+
+            expect(warnLogMock).toHaveBeenCalledTimes(1)
+            expect(errorLogMock).not.toHaveBeenCalled()
+        })
+
+        it.each([50001, 50013])(
+            'does not call the API again for the same channel after a %i refusal',
+            async (code) => {
+                const put = jest.fn<Promise<unknown>, unknown[]>()
+                put.mockRejectedValue(
+                    Object.assign(new Error('refused'), { code }),
+                )
+                const queue = makeQueue({ channel: makeChannel({ put }) })
+                await setTrackStatus(partial<GuildQueue>(queue))
+                await setTrackStatus(partial<GuildQueue>(queue))
+                await clearStatus(partial<GuildQueue>(queue))
+
+                expect(put).toHaveBeenCalledTimes(1)
+                expect(debugLogMock).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        data: { guildId: 'guild-1', channelId: 'channel-1' },
+                    }),
+                )
+            },
+        )
+
+        it('attempts the API again once the remember window has passed', async () => {
+            jest.useFakeTimers()
+            try {
+                const put = jest.fn<Promise<unknown>, unknown[]>()
+                put.mockRejectedValue(
+                    Object.assign(new Error('Missing Access'), {
+                        code: 50001,
+                    }),
+                )
+                const queue = makeQueue({ channel: makeChannel({ put }) })
+                await setTrackStatus(partial<GuildQueue>(queue))
+                jest.advanceTimersByTime(59 * 60 * 1000)
+                await setTrackStatus(partial<GuildQueue>(queue))
+                expect(put).toHaveBeenCalledTimes(1)
+
+                jest.advanceTimersByTime(2 * 60 * 1000)
+                await setTrackStatus(partial<GuildQueue>(queue))
+                expect(put).toHaveBeenCalledTimes(2)
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('still calls the API for a different channel after a refusal', async () => {
+            const put = jest.fn<Promise<unknown>, unknown[]>()
+            put.mockRejectedValueOnce(
+                Object.assign(new Error('Missing Access'), { code: 50001 }),
+            )
+            put.mockResolvedValue(undefined)
+            const queue = makeQueue({ channel: makeChannel({ put }) })
+            await setTrackStatus(partial<GuildQueue>(queue))
+            const other = makeQueue({
+                channel: {
+                    ...makeChannel({ put, manageChannels: true }),
+                    id: 'channel-2',
+                },
+            })
+            await setTrackStatus(partial<GuildQueue>(other))
+
+            expect(put).toHaveBeenCalledTimes(2)
         })
 
         it('lets the API decide when the bot member is not cached', async () => {
