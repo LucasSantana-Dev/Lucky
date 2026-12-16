@@ -204,6 +204,57 @@ describe('POST /api/security/csp-report (#1283)', () => {
             expect(captureMock).toHaveBeenCalledTimes(1)
         })
 
+        describe('own-origin favicon probe (LUCKY-9A)', () => {
+            const apiDoc = 'https://api.example/api/health'
+
+            test('an own-origin img-src block of /favicon.ico is logged and counted but not sent to Sentry', async () => {
+                const { cspViolationsTotal } =
+                    await import('../../../src/utils/prometheus')
+                const count = async () =>
+                    (await cspViolationsTotal.get()).values.find(
+                        ({
+                            labels,
+                        }: {
+                            labels: Partial<Record<string, string | number>>
+                        }) =>
+                            labels.directive === 'img-src' &&
+                            labels.origin === 'own',
+                    )?.value ?? 0
+                const before = await count()
+
+                await post({
+                    'document-uri': apiDoc,
+                    'violated-directive': 'img-src',
+                    'blocked-uri': 'https://api.example/favicon.ico',
+                    disposition: 'enforce',
+                }).expect(204)
+
+                expect(warnLogMock).toHaveBeenCalledTimes(1)
+                expect(await count()).toBe(before + 1)
+                expect(captureMock).not.toHaveBeenCalled()
+            })
+
+            test('an own-origin img-src block of another path still reports', async () => {
+                await post({
+                    'document-uri': apiDoc,
+                    'violated-directive': 'img-src',
+                    'blocked-uri': 'https://api.example/other.ico',
+                }).expect(204)
+
+                expect(captureMock).toHaveBeenCalledTimes(1)
+            })
+
+            test('an own-origin script-src block of /favicon.ico still reports', async () => {
+                await post({
+                    'document-uri': apiDoc,
+                    'violated-directive': 'script-src',
+                    'blocked-uri': 'https://api.example/favicon.ico',
+                }).expect(204)
+
+                expect(captureMock).toHaveBeenCalledTimes(1)
+            })
+        })
+
         test('an inline or eval violation still reports', async () => {
             await post({
                 'document-uri': 'https://lucky.example/',
