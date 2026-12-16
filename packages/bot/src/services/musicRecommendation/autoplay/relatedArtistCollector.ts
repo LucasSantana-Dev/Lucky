@@ -151,11 +151,14 @@ function warnCollectorFailed(error: unknown): void {
 export async function prepareRelatedArtistCandidates(
     ctx: AutoplayContext,
     requestedBy: User | null,
+    /** True once the refill gave up on this run: no further search starts. */
+    shouldStop?: () => boolean,
 ): Promise<ApplyCandidates> {
     try {
         const apply = await prepareRelatedArtistCandidatesUnsafe(
             ctx,
             requestedBy,
+            shouldStop,
         )
         return async (candidates, auditCollector) => {
             try {
@@ -173,6 +176,7 @@ export async function prepareRelatedArtistCandidates(
 async function prepareRelatedArtistCandidatesUnsafe(
     ctx: AutoplayContext,
     requestedBy: User | null,
+    shouldStop?: () => boolean,
 ): Promise<ApplyCandidates> {
     const seed = ctx.anchorTrack ?? ctx.currentTrack
     const seedArtist = primaryArtistName(seed.author ?? '')
@@ -190,8 +194,9 @@ async function prepareRelatedArtistCandidatesUnsafe(
     const searched = await mapWithConcurrency(
         picks,
         AUTOPLAY_SEARCH_CONCURRENCY,
-        (pick) =>
-            searchLastFmQuery(
+        async (pick) => {
+            if (shouldStop?.()) return []
+            return searchLastFmQuery(
                 ctx.queue,
                 cleanSearchQuery(pick.title, pick.artist),
                 requestedBy,
@@ -204,7 +209,8 @@ async function prepareRelatedArtistCandidatesUnsafe(
                     error,
                 })
                 return []
-            }),
+            })
+        },
     )
     // One failure only drops its pick; all of them failing is a provider
     // outage, which must stay visible.
