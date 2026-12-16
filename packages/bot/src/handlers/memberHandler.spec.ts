@@ -383,6 +383,40 @@ describe('memberHandler', () => {
             })
         })
 
+        it('skips an auto-role that grants Administrator', async () => {
+            const rolesAddMock = jest.fn().mockResolvedValue(undefined)
+            const role = {
+                name: 'Server Admin',
+                id: 'role-admin',
+                permissions: { bitfield: 8n },
+            }
+            const member = {
+                guild: {
+                    id: 'guild-1',
+                    roles: { cache: new Map([['role-admin', role]]) },
+                },
+                user: { username: 'TestUser', tag: 'TestUser#0001' },
+                roles: { add: rolesAddMock },
+            } as unknown as GuildMember
+
+            ;(
+                autoMessageService.getWelcomeMessage as jest.Mock
+            ).mockResolvedValue(null)
+            ;(autoroleService.list as jest.Mock).mockResolvedValue([
+                { roleId: 'role-admin', delayMinutes: 0 },
+            ])
+
+            handleMemberEvents(client as any)
+            await triggerEvent(client, Events.GuildMemberAdd, member)
+
+            expect(rolesAddMock).not.toHaveBeenCalled()
+            expect(errorLog).toHaveBeenCalledWith({
+                message: expect.stringContaining(
+                    'Skipped auto-role Server Admin in guild guild-1: it grants Administrator',
+                ),
+            })
+        })
+
         it('should assign auto-role with delay and catch errors', async () => {
             jest.useFakeTimers()
 

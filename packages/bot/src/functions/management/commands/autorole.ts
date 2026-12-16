@@ -3,10 +3,15 @@ import { PermissionFlagsBits } from 'discord.js'
 import Command from '../../../models/Command'
 import { interactionReply } from '../../../utils/general/interactionReply'
 import { requireGuild } from '../../../utils/command/commandValidations'
-import { createSuccessEmbed, createErrorEmbed, createInfoEmbed } from '../../../utils/general/embeds'
+import {
+    createSuccessEmbed,
+    createErrorEmbed,
+    createInfoEmbed,
+} from '../../../utils/general/embeds'
 import { buildListPageEmbed } from '../../../utils/general/responseEmbeds'
 import { errorLog } from '@lucky/shared/utils'
 import { autoroleService } from '@lucky/shared/services'
+import { dangerousRolePermissions } from '../../../utils/moderation/dangerousRolePermissions'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -56,9 +61,30 @@ export default new Command({
         try {
             if (subcommand === 'add') {
                 const role = interaction.options.getRole('role', true)
-                const delayMinutes = interaction.options.getInteger('delay_minutes') ?? 0
+                const delayMinutes =
+                    interaction.options.getInteger('delay_minutes') ?? 0
 
-                await autoroleService.add(interaction.guild.id, role.id, delayMinutes)
+                const dangerous = dangerousRolePermissions(role)
+                if (dangerous.length > 0) {
+                    await interactionReply({
+                        interaction,
+                        content: {
+                            embeds: [
+                                createErrorEmbed(
+                                    'Role not allowed',
+                                    `${role} grants ${dangerous.join(', ')}. Auto-assigning it would give every new member staff powers. Pick a role without those permissions.`,
+                                ),
+                            ],
+                        },
+                    })
+                    return
+                }
+
+                await autoroleService.add(
+                    interaction.guild.id,
+                    role.id,
+                    delayMinutes,
+                )
 
                 await interactionReply({
                     interaction,
@@ -135,7 +161,9 @@ export default new Command({
                     embeds: [
                         createErrorEmbed(
                             'Error',
-                            error instanceof Error ? error.message : 'An error occurred.',
+                            error instanceof Error
+                                ? error.message
+                                : 'An error occurred.',
                         ),
                     ],
                     ephemeral: true,
