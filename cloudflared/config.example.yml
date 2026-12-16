@@ -8,7 +8,7 @@
 #
 # Production example (Lucky):
 #   hostname: lucky.lucassantana.tech
-#   service: http://nginx:80   # when cloudflared runs as Docker service in same compose network
+#   service: http://nginx:8080   # when cloudflared runs as Docker service in same compose network
 #   service: http://localhost:8090  # when cloudflared runs natively on host
 
 tunnel: <TUNNEL_ID>
