@@ -1,4 +1,4 @@
-import { API_ROUTES } from '@lucky/shared/constants'
+import { API_ROUTES, type PublicLiveStats } from '@lucky/shared/constants'
 import axios, { AxiosInstance } from 'axios'
 import type {
     User,
@@ -198,6 +198,7 @@ export const api = {
                 uptimeSeconds: number
                 serversOnline: number
             }>('/stats/public'),
+        getLive: () => apiClient.get<PublicLiveStats>('/stats/live'),
     },
 
     auth: {

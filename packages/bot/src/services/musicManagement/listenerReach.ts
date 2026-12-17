@@ -1,5 +1,6 @@
 import { debugLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
 import { redisClient } from '@lucky/shared/services'
+import { isoWeek, LISTENER_REACH_KEY_PREFIX } from '@lucky/shared/constants'
 import {
     getInternalGuildIds,
     type ActiveSessionsSources,
@@ -17,7 +18,7 @@ import {
  * Every 10 minutes the counts go to the "Listener reach" log line.
  */
 
-const KEY_PREFIX = 'bot:reach:listeners'
+const KEY_PREFIX = LISTENER_REACH_KEY_PREFIX
 const KEY_TTL_SECONDS = 100 * 24 * 60 * 60
 
 type MemberLike = { user: { bot: boolean }; voice?: { deaf?: boolean | null } }
@@ -33,21 +34,7 @@ type ReachRedis = {
     expire(key: string, seconds: number): Promise<number>
 }
 
-/** ISO 8601 week in UTC, e.g. 2026-W50. */
-export function isoWeek(now: number): string {
-    const date = new Date(now)
-    const day = date.getUTCDay() || 7
-    const thursday = Date.UTC(
-        date.getUTCFullYear(),
-        date.getUTCMonth(),
-        date.getUTCDate() + 4 - day,
-    )
-    const year = new Date(thursday).getUTCFullYear()
-    const week = Math.ceil(
-        ((thursday - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7,
-    )
-    return `${year}-W${String(week).padStart(2, '0')}`
-}
+export { isoWeek }
 
 export function reachKeys(now: number) {
     const week = isoWeek(now)

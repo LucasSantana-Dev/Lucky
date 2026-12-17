@@ -116,7 +116,9 @@ describe('buildSitemap', () => {
         const xml = buildSitemap(PUBLIC_ROUTES)
         const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
         const docsPages = locs.filter((l) => l?.includes('/docs/'))
-        expect(docsPages).toContain('https://lucky.lucassantana.tech/docs/music')
+        expect(docsPages).toContain(
+            'https://lucky.lucassantana.tech/docs/music',
+        )
         expect(docsPages).not.toContain(
             'https://lucky.lucassantana.tech/docs/overview',
         )
@@ -128,6 +130,7 @@ describe('buildSitemap', () => {
                 'https://lucky.lucassantana.tech/terms-of-service',
                 'https://lucky.lucassantana.tech/privacy-policy',
                 'https://lucky.lucassantana.tech/support',
+                'https://lucky.lucassantana.tech/stats',
             ].sort(),
         )
         // aliases excluded
