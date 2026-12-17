@@ -54,6 +54,12 @@ const CORE_ROUTES: RouteMeta[] = [
         description: 'Release notes and version history for Lucky.',
     },
     {
+        path: '/stats',
+        title: 'Live stats · Lucky',
+        description:
+            'How many servers have Lucky, how many people are listening right now and how much played in the last 24 hours.',
+    },
+    {
         path: '/support',
         title: 'Support · Lucky',
         description:

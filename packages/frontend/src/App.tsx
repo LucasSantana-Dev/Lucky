@@ -46,6 +46,7 @@ function PageLoader() {
 }
 
 const LandingPage = lazy(() => import('./pages/Landing'))
+const StatsPage = lazy(() => import('./pages/Stats'))
 const LoginPage = lazy(() => import('./pages/Login'))
 const ServersPage = lazy(() => import('./pages/ServersPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardOverview'))
@@ -104,6 +105,7 @@ const PUBLIC_PATH_PREFIXES = [
     '/docs',
     '/changelog',
     '/support',
+    '/stats',
     '/add',
     '/l',
 ]
@@ -470,6 +472,7 @@ function PublicRoutes() {
             <Route path='/docs/:slug' element={<DocsPage />} />
             <Route path='/changelog' element={<ChangelogPage />} />
             <Route path='/support' element={<SupportPage />} />
+            <Route path='/stats' element={<StatsPage />} />
             <Route path='/add' element={<AddLandingPage />} />
             <Route path='/l/:source' element={<AddLandingPage />} />
             <Route path='*' element={<NotFoundPage />} />
