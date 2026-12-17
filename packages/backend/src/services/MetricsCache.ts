@@ -255,7 +255,7 @@ export class MetricsCache {
             // fields), so a shape check is enough — validateRoleArray's full
             // per-item schema would silently drop roles missing optional
             // fields this endpoint never reads, undercounting them.
-            const rawRolesPayload = rolesResponse.ok
+            const rawRolesPayload: unknown = rolesResponse.ok
                 ? await rolesResponse.json()
                 : []
             const roleCount = Array.isArray(rawRolesPayload)
