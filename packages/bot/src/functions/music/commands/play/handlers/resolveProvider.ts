@@ -38,7 +38,7 @@ import {
     isAsmrTrack,
 } from '../../../../../utils/music/asmrFilter'
 
-import { trackTypoCost, wordsOf } from './queryMatch'
+import { sharesKeyWord, trackTypoCost, wordsOf } from './queryMatch'
 import {
     deezerSearchText,
     dressWithDeezer,
@@ -290,7 +290,7 @@ function rerankThenNotify(
         const final =
             deezer && !ranked.hasPlaylist()
                 ? keepDeezerSong(ranked, deezer)
-                : ranked
+                : keepRelatedSong(ranked, query)
         if (onSearchResolved && final.tracks.length > 0) {
             try {
                 onSearchResolved(final)
@@ -340,6 +340,47 @@ function keepDeezerSong(
     const [song] = reordered.splice(index, 1)
     reordered.unshift(song)
     return result.setTracks(reordered)
+}
+
+/**
+ * Without a Deezer match nothing checked that the hit is about the query:
+ * "o que separa os homens dos meninos part 2" (Sant) played "Dona do
+ * Hospício - Ao vivo" by Thalles e Júnior from Spotify's search (18/12). The
+ * first hit sharing a key word with the query goes to the front; with none,
+ * UnrelatedSearchResultError sends the play to the next source, and when no
+ * source has the song the person is told it was not found.
+ */
+function keepRelatedSong(result: SearchResult, query: string): SearchResult {
+    if (result.hasPlaylist() || result.tracks.length === 0) return result
+    if (/^https?:\/\//i.test(query.trim())) return result
+    const index = result.tracks.findIndex((track) =>
+        sharesKeyWord(track, query),
+    )
+    if (index === 0) return result
+    if (index < 0) {
+        warnLog({
+            message:
+                'Play: search result unrelated to the query, trying the next source',
+            data: {
+                query,
+                top: `${result.tracks[0]?.author ?? ''} - ${result.tracks[0]?.title ?? ''}`,
+                hits: result.tracks.length,
+            },
+        })
+        throw new UnrelatedSearchResultError(query)
+    }
+    const reordered = [...result.tracks]
+    const [song] = reordered.splice(index, 1)
+    reordered.unshift(song)
+    return result.setTracks(reordered)
+}
+
+/** No hit of a plain text search had a key word of the query. */
+export class UnrelatedSearchResultError extends Error {
+    constructor(query: string) {
+        super(`No result was about "${query}"`)
+        this.name = 'UnrelatedSearchResultError'
+    }
 }
 
 /** No hit of the search behind a Deezer match was Deezer's song. */
