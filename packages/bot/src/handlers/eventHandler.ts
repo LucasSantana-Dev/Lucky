@@ -4,7 +4,10 @@ import {
     isGuildHandoverInFlight,
     shouldHandleGuildInteraction,
 } from '../services/handover/guildHandoverState'
-import { forgetGuildSessionEnds } from '../services/musicManagement/sessionEndReason'
+import {
+    endSession,
+    forgetGuildSessionEnds,
+} from '../services/musicManagement/sessionEndReason'
 import { suggestTracks } from './trackSuggestions'
 import { withLowSpotifyPriority } from '@lucky/shared/utils/spotify/spotifyGate'
 import {
@@ -954,6 +957,14 @@ function handleGuildDelete(client: Client): void {
         await recordGuildLeaveContext(guild).catch((error: unknown) => {
             errorLog({ message: 'Error recording guild leave context', error })
         })
+        // A removed bot keeps no voice there: without this the queue lives on
+        // (prewarm, autoplay, "Active music session" with stale listeners).
+        try {
+            const queue = (client as CustomClient).player?.nodes.get(guild.id)
+            if (queue) endSession(queue, guild.id, 'disconnected')
+        } catch (error) {
+            errorLog({ message: 'Error ending session on guild delete', error })
+        }
         try {
             const duplicateDetection =
                 (await import('../utils/music/duplicateDetection/index.js')) as {

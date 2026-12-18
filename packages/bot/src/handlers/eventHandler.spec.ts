@@ -1920,6 +1920,43 @@ describe('eventHandler', () => {
                 )
             })
 
+            it('ends the guild queue when the bot is removed', async () => {
+                const { client, onMock } = createMockClient()
+                client.guilds = { cache: { size: 1 } } as any
+                const queue = { deleted: false, delete: jest.fn() }
+                const get = jest.fn().mockReturnValue(queue)
+                ;(client as any).player = { nodes: { get } }
+
+                handleEvents(asClient(client))
+
+                await getGuildDeleteHandler(onMock)?.({
+                    id: 'kicked-guild',
+                    name: 'Kicked',
+                    memberCount: 4,
+                })
+
+                expect(get).toHaveBeenCalledWith('kicked-guild')
+                expect(queue.delete).toHaveBeenCalledTimes(1)
+            })
+
+            it('keeps the queue for an unavailable guild', async () => {
+                const { client, onMock } = createMockClient()
+                client.guilds = { cache: { size: 1 } } as any
+                const queue = { deleted: false, delete: jest.fn() }
+                ;(client as any).player = {
+                    nodes: { get: jest.fn().mockReturnValue(queue) },
+                }
+
+                handleEvents(asClient(client))
+
+                await getGuildDeleteHandler(onMock)?.({
+                    id: 'outage-guild-2',
+                    available: false,
+                })
+
+                expect(queue.delete).not.toHaveBeenCalled()
+            })
+
             it('logs error if recording guild leave fails', async () => {
                 const { client, onMock } = createMockClient()
                 client.guilds = {
