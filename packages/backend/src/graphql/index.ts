@@ -1,9 +1,16 @@
 import type { Express, Request } from 'express'
-import { createSchema, createYoga } from 'graphql-yoga'
+import { createSchema, createYoga, type Plugin } from 'graphql-yoga'
 import { apiLimiter } from '../middleware/rateLimit'
 import { createContext } from './context'
+import { queryLimitsRule } from './limits'
 import { resolvers } from './resolvers'
 import { typeDefs } from './schema'
+
+const queryLimitsPlugin: Plugin = {
+    onValidate({ addValidationRule }) {
+        addValidationRule(queryLimitsRule)
+    },
+}
 
 export function createGraphqlHandler() {
     return createYoga({
@@ -13,6 +20,7 @@ export function createGraphqlHandler() {
         // dashboard CSP forbids) and no query logging of user data.
         graphiql: false,
         maskedErrors: process.env.NODE_ENV === 'production',
+        plugins: [queryLimitsPlugin],
         // Node's server adapter exposes the Express request as `req`.
         context: (initial) =>
             createContext((initial as unknown as { req: Request }).req),

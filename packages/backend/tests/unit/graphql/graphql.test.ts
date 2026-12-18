@@ -262,3 +262,71 @@ describe('GraphQL read API', () => {
         expect(getLeaderboard).toHaveBeenCalledWith(GUILD_ID, 50)
     })
 })
+
+describe('GraphQL query limits', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        session.mockResolvedValue({ userId: 'u1' })
+        listGuilds.mockResolvedValue([guild])
+        resolveContext.mockResolvedValue(
+            access({ overview: 'view', music: 'view', settings: 'view' }),
+        )
+        getHistory.mockResolvedValue([])
+        ;(
+            trackHistoryService.getTrackHistoryCount as AsyncMock
+        ).mockResolvedValue(0)
+    })
+
+    const aliased = (count: number) =>
+        Array.from(
+            { length: count },
+            (_, i) => `h${i}: trackHistory(limit: 100) { total }`,
+        ).join('\n')
+
+    test('rejects an aliased flood before any resolver runs', async () => {
+        const res = await gql(
+            `{ guild(id: "${GUILD_ID}") { ${aliased(200)} } }`,
+            'valid',
+        )
+
+        expect(res.body.errors[0].extensions.code).toBe('QUERY_TOO_COMPLEX')
+        expect(res.body.errors[0].message).toContain('aliases 200/10')
+        expect(res.body.data).toBeUndefined()
+        expect(session).not.toHaveBeenCalled()
+        expect(getHistory).not.toHaveBeenCalled()
+    })
+
+    test('counts aliases hidden in fragments', async () => {
+        const res = await gql(
+            `query { guild(id: "${GUILD_ID}") { ...F } }
+             fragment F on Guild { ${aliased(11)} }`,
+            'valid',
+        )
+
+        expect(res.body.errors[0].message).toContain('aliases 11/10')
+        expect(getHistory).not.toHaveBeenCalled()
+    })
+
+    test('weighs database fields under the server list by the list', async () => {
+        const res = await gql(
+            '{ guilds { stats { totalTracks } trackHistory { total } leaderboard { userId } r: stats { totalTracks } } }',
+            'valid',
+        )
+
+        expect(res.body.errors[0].message).toContain('cost 40/30')
+        expect(generateStats).not.toHaveBeenCalled()
+    })
+
+    test('lets a normal dashboard query through', async () => {
+        const res = await gql(
+            `{ guilds { id name }
+               guild(id: "${GUILD_ID}") {
+                 recent: trackHistory(limit: 20) { total entries { title playedByName } }
+               } }`,
+            'valid',
+        )
+
+        expect(res.body.errors).toBeUndefined()
+        expect(getHistory).toHaveBeenCalledWith(GUILD_ID, 20, 0)
+    })
+})
