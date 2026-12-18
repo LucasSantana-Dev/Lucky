@@ -79,6 +79,7 @@ import {
     restoreSessionsOnStartup,
 } from './sessionStartupRestore'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
+import { warnLog } from '@lucky/shared/utils'
 import {
     markGuildReceived,
     resetGuildHandoverStateForTests,
@@ -708,6 +709,41 @@ describe('restoreSessionsOnStartup', () => {
             await restoreSessionsOnStartup(clientWithChat(send))
 
             expect(send).not.toHaveBeenCalled()
+        })
+
+        it('falls back to the voice channel chat and survives a failed send', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 2 * 60 * 60 * 1000,
+                voiceChannelId: 'vc-1',
+                currentTrack: { title: 't' },
+            })
+            const send = jest.fn(async () => {
+                throw new Error('Missing Permissions')
+            })
+            const client = clientWith('g1')
+            const guild = client.guilds.cache.get('g1') as unknown as {
+                channels: { cache: { get: (id: string) => unknown } }
+            }
+            const original = guild.channels.cache.get
+            guild.channels.cache.get = (id: string) => {
+                const channel = original(id) as Record<string, unknown>
+                return id === 'vc-1'
+                    ? { ...channel, isTextBased: () => true, send }
+                    : channel
+            }
+
+            await expect(
+                restoreSessionsOnStartup(client),
+            ).resolves.not.toThrow()
+
+            expect(send).toHaveBeenCalledTimes(1)
+            expect(warnLog).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message:
+                        'Startup session sweep: could not post back-after-outage note',
+                }),
+            )
         })
     })
 
