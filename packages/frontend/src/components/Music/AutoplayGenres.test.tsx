@@ -305,14 +305,12 @@ describe('AutoplayGenres', () => {
         mockGet.mockResolvedValue({
             data: { genres: [] },
         })
+        let resolvePut: (value: unknown) => void = () => {}
         mockPut.mockImplementation(
             () =>
-                new Promise((resolve) =>
-                    setTimeout(
-                        () => resolve({ data: { genres: ['rock'] } }),
-                        50,
-                    ),
-                ),
+                new Promise((resolve) => {
+                    resolvePut = resolve
+                }),
         )
 
         render(<AutoplayGenres guildId={mockGuildId} />)
@@ -330,6 +328,11 @@ describe('AutoplayGenres', () => {
         await user.click(addButtons[addButtons.length - 1])
 
         expect(input).toBeDisabled()
+
+        resolvePut({ data: { genres: ['rock'] } })
+        await waitFor(() => {
+            expect(input).toBeEnabled()
+        })
     })
 
     test('hides suggested genres when at max limit', async () => {

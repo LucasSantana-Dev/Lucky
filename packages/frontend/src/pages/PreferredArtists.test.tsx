@@ -462,13 +462,18 @@ describe('PreferredArtistsPage', () => {
         )
         renderPage()
 
-        const showMore = await screen.findByRole('button', {
-            name: 'Show more',
-        })
+        // The first three shelves must land before the click: while they
+        // load the page ignores "Show more", and the button is already up.
+        await waitFor(() =>
+            expect(feedCards()).toEqual([
+                'Abba Friend | Like Abba',
+                'Bjork Friend | Like Bjork',
+                'Cher Friend | Like Cher',
+            ]),
+        )
         expect(mockGetRelated).toHaveBeenCalledTimes(3)
-        expect(feedCards()).not.toContain('Drake Friend | Like Drake')
         await act(async () => {
-            fireEvent.click(showMore)
+            fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
         })
         await waitFor(() =>
             expect(feedCards()).toContain('Drake Friend | Like Drake'),

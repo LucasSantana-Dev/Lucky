@@ -8,8 +8,16 @@ jest.mock('@lucky/shared/utils', () => ({
     runWithLogContext: (_ctx: unknown, fn: () => unknown) => fn(),
 }))
 const redisSet = jest.fn()
+const redisLpush = jest.fn()
+const redisLtrim = jest.fn()
+const redisExpire = jest.fn()
 jest.mock('@lucky/shared/services', () => ({
-    redisClient: { set: (...args: unknown[]) => redisSet(...args) },
+    redisClient: {
+        set: (...args: unknown[]) => redisSet(...args),
+        lpush: (...args: unknown[]) => redisLpush(...args),
+        ltrim: (...args: unknown[]) => redisLtrim(...args),
+        expire: (...args: unknown[]) => redisExpire(...args),
+    },
 }))
 
 import type { Track } from 'discord-player'
@@ -307,6 +315,36 @@ describe('activeSessions', () => {
             'bot:ops:liveSessions',
             expect.stringContaining('"guildName":"Game Room"'),
             180,
+        )
+        expect(redisLpush).not.toHaveBeenCalled()
+    })
+
+    it('adds a public sample with counts only when asked', async () => {
+        noteSessionTrackStart(EXTERNAL, track(true), 2, T0)
+        const src = sources([makeQueue(EXTERNAL, 'Game Room')], [EXTERNAL])
+        redisSet.mockResolvedValueOnce(true)
+        await publishLiveSessionsSnapshot(src, true)
+
+        expect(redisLpush).toHaveBeenCalledTimes(1)
+        const [key, raw] = redisLpush.mock.calls[0] as [string, string]
+        expect(key).toBe('bot:public:liveHistory')
+        const sample = JSON.parse(raw)
+        expect(Object.keys(sample).sort()).toEqual([
+            'listeners',
+            'sessions',
+            't',
+        ])
+        expect(sample.sessions).toBe(1)
+        expect(raw).not.toContain('Game Room')
+        expect(raw).not.toContain(EXTERNAL)
+        expect(redisLtrim).toHaveBeenCalledWith(
+            'bot:public:liveHistory',
+            0,
+            287,
+        )
+        expect(redisExpire).toHaveBeenCalledWith(
+            'bot:public:liveHistory',
+            26 * 60 * 60,
         )
     })
 
