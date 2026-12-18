@@ -2,10 +2,6 @@ import { describe, test, expect, jest, beforeEach } from '@jest/globals'
 import express from 'express'
 import request from 'supertest'
 
-jest.mock('../../../src/middleware/rateLimit', () => ({
-    apiLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
-}))
-
 jest.mock('../../../src/services/SessionService', () => ({
     sessionService: { getSession: jest.fn() },
 }))
@@ -79,10 +75,14 @@ function buildApp() {
     return app
 }
 
-function gql(query: string, sessionId?: string) {
-    const req = request(buildApp()).post('/graphql')
+function gql(
+    query: string,
+    sessionId?: string,
+    variables?: Record<string, unknown>,
+) {
+    const req = request(buildApp()).post('/api/graphql')
     if (sessionId) req.set('x-session', sessionId)
-    return req.send({ query })
+    return req.send({ query, variables })
 }
 
 describe('GraphQL read API', () => {
@@ -152,7 +152,16 @@ describe('GraphQL read API', () => {
             totalTracks: 7,
             totalPlayTime: 1200,
             topArtists: [{ artist: 'Milo J', plays: 4 }],
-            topTracks: [],
+            topTracks: [
+                {
+                    trackId: 't1',
+                    title: 'Song',
+                    author: 'Milo J',
+                    url: 'https://x/1',
+                    thumbnail: 'https://i.ytimg.com/vi/x/hq.jpg',
+                    plays: 4,
+                },
+            ],
         })
         getHistory.mockResolvedValue([
             {
@@ -177,7 +186,7 @@ describe('GraphQL read API', () => {
 
         const res = await gql(
             `{ guild(id: "${GUILD_ID}") {
-                stats { totalTracks topArtists { artist plays } }
+                stats { totalTracks topArtists { artist plays } topTracks { title thumbnail } }
                 trackHistory(limit: 1) { total entries { title playedAt playedByName skipped } }
                 leaderboard(limit: 2) { rank userId xp }
             } }`,
@@ -187,6 +196,9 @@ describe('GraphQL read API', () => {
         expect(res.body.errors).toBeUndefined()
         const g = res.body.data.guild
         expect(g.stats.topArtists).toEqual([{ artist: 'Milo J', plays: 4 }])
+        expect(g.stats.topTracks).toEqual([
+            { title: 'Song', thumbnail: 'https://i.ytimg.com/vi/x/hq.jpg' },
+        ])
         expect(g.trackHistory.total).toBe(42)
         expect(g.trackHistory.entries[0]).toEqual({
             title: 'Song',
@@ -328,5 +340,36 @@ describe('GraphQL query limits', () => {
 
         expect(res.body.errors).toBeUndefined()
         expect(getHistory).toHaveBeenCalledWith(GUILD_ID, 20, 0)
+    })
+
+    test('serves the track history page query and skips stats on later pages', async () => {
+        resolveContext.mockResolvedValue(
+            access({ overview: 'view', music: 'view' }),
+        )
+        getHistory.mockResolvedValue([])
+        ;(
+            trackHistoryService.getTrackHistoryCount as AsyncMock
+        ).mockResolvedValue(0)
+        generateStats.mockResolvedValue(null)
+        const query = `query Page($guildId: ID!, $limit: Int!, $offset: Int!, $withStats: Boolean!) {
+            guild(id: $guildId) {
+                stats @include(if: $withStats) { totalTracks topTracks { title thumbnail } }
+                trackHistory(limit: $limit, offset: $offset) { total entries { title playedAt } }
+            } }`
+        const vars = { guildId: GUILD_ID, limit: 50, offset: 50 }
+
+        const later = await gql(query, 'valid', { ...vars, withStats: false })
+
+        expect(later.body.errors).toBeUndefined()
+        expect(later.body.data.guild).toEqual({
+            trackHistory: { total: 0, entries: [] },
+        })
+        expect(generateStats).not.toHaveBeenCalled()
+        expect(getHistory).toHaveBeenCalledWith(GUILD_ID, 50, 50)
+
+        const first = await gql(query, 'valid', { ...vars, withStats: true })
+
+        expect(first.body.errors).toBeUndefined()
+        expect(generateStats).toHaveBeenCalledTimes(1)
     })
 })

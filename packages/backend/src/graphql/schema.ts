@@ -41,6 +41,7 @@ export const typeDefs = /* GraphQL */ `
         title: String!
         author: String!
         url: String!
+        thumbnail: String
         plays: Int!
     }
 

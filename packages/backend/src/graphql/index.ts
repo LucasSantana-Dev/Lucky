@@ -1,6 +1,5 @@
 import type { Express, Request } from 'express'
 import { createSchema, createYoga, type Plugin } from 'graphql-yoga'
-import { apiLimiter } from '../middleware/rateLimit'
 import { createContext } from './context'
 import { queryLimitsRule } from './limits'
 import { resolvers } from './resolvers'
@@ -12,10 +11,17 @@ const queryLimitsPlugin: Plugin = {
     },
 }
 
+/**
+ * Under /api so the one nginx in front of the site forwards it like the REST
+ * routes (decisions/2026-12-09-one-origin-site-and-api.md); a bare /graphql
+ * fell through to the static site. The shared /api limiter already covers it.
+ */
+export const GRAPHQL_PATH = '/api/graphql'
+
 export function createGraphqlHandler() {
     return createYoga({
         schema: createSchema({ typeDefs, resolvers }),
-        graphqlEndpoint: '/graphql',
+        graphqlEndpoint: GRAPHQL_PATH,
         // Read-only API: no GraphiQL page (it needs inline scripts the
         // dashboard CSP forbids) and no query logging of user data.
         graphiql: false,
@@ -33,5 +39,5 @@ export function createGraphqlHandler() {
  * same per-server RBAC (context.ts).
  */
 export function setupGraphqlRoute(app: Express): void {
-    app.use('/graphql', apiLimiter, createGraphqlHandler())
+    app.use(GRAPHQL_PATH, createGraphqlHandler())
 }

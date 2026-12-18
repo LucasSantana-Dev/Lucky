@@ -60,25 +60,53 @@ async function waitForAppLoaderToSettle(page: import('@playwright/test').Page) {
         .catch(() => {})
 }
 
-function mockTrackHistoryApi(page: import('@playwright/test').Page) {
-    return page.route('**/api/guilds/*/music/history**', async (route) => {
-        const url = route.request().url()
-        const isStats = url.includes('/stats')
+// The page reads history and stats in one GraphQL request (/api/graphql).
+function graphqlPage(
+    history: typeof MOCK_TRACK_HISTORY,
+    stats: typeof MOCK_STATS | null,
+) {
+    return {
+        data: {
+            guild: {
+                stats: stats && {
+                    ...stats,
+                    topTracks: stats.topTracks.map((t) => ({
+                        author: '',
+                        url: '',
+                        thumbnail: null,
+                        ...t,
+                    })),
+                },
+                trackHistory: {
+                    total: history.length,
+                    entries: history.map(({ timestamp, ...t }) => ({
+                        ...t,
+                        thumbnail: null,
+                        playedByName: null,
+                        playedAt: new Date(timestamp).toISOString(),
+                    })),
+                },
+            },
+        },
+    }
+}
 
+function mockTrackHistoryGraphql(
+    page: import('@playwright/test').Page,
+    history = MOCK_TRACK_HISTORY,
+    stats: typeof MOCK_STATS | null = MOCK_STATS,
+) {
+    return page.route('**/api/graphql', async (route) => {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            headers: {
-                'Access-Control-Allow-Origin': '*',
-                'Access-Control-Allow-Credentials': 'true',
-            },
-            body: JSON.stringify(
-                isStats
-                    ? { stats: MOCK_STATS }
-                    : { history: MOCK_TRACK_HISTORY },
-            ),
+            body: JSON.stringify(graphqlPage(history, stats)),
         })
     })
+}
+
+function mockTrackHistoryApi(page: import('@playwright/test').Page) {
+    return mockTrackHistoryGraphql(page)
 }
 
 function mockTrackHistoryClear(page: import('@playwright/test').Page) {
@@ -144,8 +172,19 @@ test.describe('Track History Page', () => {
         await page.addInitScript((guild) => {
             localStorage.setItem('selectedGuild', guild)
         }, GUILD_STORAGE)
+        const graphqlRequest = page.waitForRequest(
+            (req) =>
+                req.method() === 'POST' && req.url().endsWith('/api/graphql'),
+        )
 
         await page.goto('/music/history')
+        const body = (await graphqlRequest).postDataJSON()
+        expect(body.query).toContain('stats @include(if: $withStats)')
+        expect(body.variables).toMatchObject({
+            guildId: GUILD_ID,
+            offset: 0,
+            withStats: true,
+        })
         await page.waitForLoadState('domcontentloaded')
 
         await expect(
@@ -197,17 +236,7 @@ test.describe('Track History Page', () => {
     })
 
     test('shows empty state when no tracks played', async ({ page }) => {
-        await page.route('**/api/guilds/*/music/history**', async (route) => {
-            const url = route.request().url()
-            const isStats = url.includes('/stats')
-            await route.fulfill({
-                status: 200,
-                contentType: 'application/json',
-                body: JSON.stringify(
-                    isStats ? { stats: null } : { history: [] },
-                ),
-            })
-        })
+        await mockTrackHistoryGraphql(page, [], null)
         await page.addInitScript((guild) => {
             localStorage.setItem('selectedGuild', guild)
         }, GUILD_STORAGE)
@@ -222,7 +251,7 @@ test.describe('Track History Page', () => {
     })
 
     test('shows error state on API failure', async ({ page }) => {
-        await page.route('**/api/guilds/*/music/history**', async (route) => {
+        await page.route('**/api/graphql', async (route) => {
             await route.fulfill({ status: 500 })
         })
         await page.addInitScript((guild) => {
