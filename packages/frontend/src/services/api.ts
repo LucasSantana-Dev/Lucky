@@ -402,6 +402,13 @@ export const api = {
         getSystem: () => apiClient.get<AdminSystem>('/admin/system'),
     },
 
+    /** Read-only GraphQL endpoint (/api/graphql); same cookie session as REST. */
+    graphql: <T>(query: string, variables?: Record<string, unknown>) =>
+        apiClient.post<{
+            data?: T | null
+            errors?: Array<{ message: string; path?: string[] }>
+        }>('/graphql', { query, variables }),
+
     trackHistory: {
         getHistory: (guildId: string, limit = 50, offset = 0) =>
             apiClient.get<{
