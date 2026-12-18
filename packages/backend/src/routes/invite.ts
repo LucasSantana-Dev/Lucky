@@ -5,6 +5,11 @@ import { logAndSwallow, logAndWarn } from '@lucky/shared/utils/error'
 import { buildBotAddUrl } from '@lucky/shared/constants'
 import { apiLimiter } from '../middleware/rateLimit'
 import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
+import {
+    bridgeLanguage,
+    isMetaInAppBrowser,
+    renderInviteBridge,
+} from './inviteBridge'
 
 // Permissions come from the shared invite URL (#1894, #1923). The redirect
 // goes through the add flow (#2750), so `utm_source` survives the Discord
@@ -84,6 +89,21 @@ function recordInviteClick(fields: InviteClickFields): void {
     }
 }
 
+// The link the bridge page offers to pass to a server admin: same origin as
+// the OAuth callback, `utm_medium=share` so those clicks read apart from the
+// ad's own, and the ad's campaign kept for attribution.
+export function buildShareUrl(
+    redirectUri: string,
+    utmCampaign: string | undefined,
+): string {
+    const url = new URL('/invite', new URL(redirectUri).origin)
+    url.searchParams.set('utm_source', 'meta')
+    url.searchParams.set('utm_medium', 'share')
+    if (utmCampaign)
+        url.searchParams.set('utm_campaign', cap(utmCampaign) ?? '')
+    return url.toString()
+}
+
 export function setupInviteRoute(app: Express): void {
     app.get('/invite', apiLimiter, (req: Request, res: Response) => {
         const utm_source = toUtmString(req.query.utm_source)
@@ -101,21 +121,40 @@ export function setupInviteRoute(app: Express): void {
                     utm_medium,
                     utm_campaign,
                     utm_content,
+                    inAppBrowser: isMetaInAppBrowser(req.get('user-agent')),
                 },
             })
         } catch (err) {
             logAndSwallow(err, 'invite.infoLog')
         }
 
-        res.redirect(
-            302,
-            buildBotAddUrl(
-                utm_source,
-                getOAuthRedirectUri(req),
-                undefined,
-                clickId,
-            ),
+        const redirectUri = getOAuthRedirectUri(req)
+        const authorizeUrl = buildBotAddUrl(
+            utm_source,
+            redirectUri,
+            undefined,
+            clickId,
         )
+        const userAgent = req.get('user-agent')
+
+        if (isMetaInAppBrowser(userAgent)) {
+            res.status(200)
+                .type('html')
+                .set('Cache-Control', 'no-store')
+                .send(
+                    renderInviteBridge({
+                        authorizeUrl,
+                        shareUrl: buildShareUrl(redirectUri, utm_campaign),
+                        language: bridgeLanguage(
+                            utm_campaign,
+                            req.get('accept-language'),
+                        ),
+                        isAndroid: /Android/i.test(userAgent ?? ''),
+                    }),
+                )
+        } else {
+            res.redirect(302, authorizeUrl)
+        }
 
         recordInviteClick({
             clickId,
