@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.112.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.112.0...v2.112.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **backend:** skip sentry for own-origin favicon csp reports ([#3787](https://github.com/LucasSantana-Dev/Lucky/issues/3787)) ([0a9226d](https://github.com/LucasSantana-Dev/Lucky/commit/0a9226d50821d2d037f7a9e419d8624bd070cdac))
+* **bot:** bound autoplay seed searches so a slow one cannot sink refill ([#3790](https://github.com/LucasSantana-Dev/Lucky/issues/3790)) ([a428c16](https://github.com/LucasSantana-Dev/Lucky/commit/a428c1664a6f615521af5a84733c3ddc09f0f34f))
+* **bot:** match youtube uploads titled in another script or spelling ([#3791](https://github.com/LucasSantana-Dev/Lucky/issues/3791)) ([452bdaa](https://github.com/LucasSantana-Dev/Lucky/commit/452bdaa44e814234167f6f61066d14ffb461f133))
+* **bot:** never auto-assign roles with staff permissions on join ([#3783](https://github.com/LucasSantana-Dev/Lucky/issues/3783)) ([73c6f42](https://github.com/LucasSantana-Dev/Lucky/commit/73c6f421dc6aa9f1424f86a57bea4db785db71b8))
+* **bot:** report a voice connect timeout once, when recovery gives up ([#3788](https://github.com/LucasSantana-Dev/Lucky/issues/3788)) ([481d42c](https://github.com/LucasSantana-Dev/Lucky/commit/481d42ce80882cef79e5aab1eb8f11f21dea8056))
+* **bot:** stop retrying voice status when the channel refuses access ([#3786](https://github.com/LucasSantana-Dev/Lucky/issues/3786)) ([fd9fb89](https://github.com/LucasSantana-Dev/Lucky/commit/fd9fb89612fb5a8e83b4becb6edc066b79a96c75))
+* **frontend:** rename admin glossary dialog to end a casing collision ([#3785](https://github.com/LucasSantana-Dev/Lucky/issues/3785)) ([5162535](https://github.com/LucasSantana-Dev/Lucky/commit/5162535002e27578cf42a8f8444462d8052806ad))
+* **frontend:** stop stale chunk reload resolving imports to undefined ([#3789](https://github.com/LucasSantana-Dev/Lucky/issues/3789)) ([c8a0179](https://github.com/LucasSantana-Dev/Lucky/commit/c8a01791d87aac22e9a124c7960e963f3931ae5e))
+
 ## [2.112.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.111.2...v2.112.0) (2026-12-15)
 
 
