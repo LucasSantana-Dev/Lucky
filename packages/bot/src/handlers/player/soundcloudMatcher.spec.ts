@@ -33,6 +33,7 @@ import {
     parseDurationString,
     __resetSoundCloudRefreshStateForTests,
     SoundCloudNoMatchError,
+    isAlteredVersionName,
 } from './soundcloudMatcher.js'
 
 // ---------------------------------------------------------------------------
@@ -1684,5 +1685,24 @@ describe('streamViaSoundCloud – client id refresh', () => {
         } finally {
             jest.useRealTimers()
         }
+    })
+})
+
+describe('isAlteredVersionName', () => {
+    it('flags 8D and its siblings (16D) unless the request asks for them', () => {
+        expect(isAlteredVersionName('The Weeknd Starboy 16D AUDIO')).toBe(true)
+        expect(isAlteredVersionName('Bad Guy (8D AUDIO)')).toBe(true)
+        expect(isAlteredVersionName('Song 12D Audio')).toBe(true)
+        expect(isAlteredVersionName('Starboy 16D AUDIO', 'starboy 16d')).toBe(
+            false,
+        )
+    })
+
+    it('keeps plain titles that only contain digits', () => {
+        expect(isAlteredVersionName('The Weeknd - Starboy')).toBe(false)
+        expect(isAlteredVersionName('2Pac - 4D Lover')).toBe(false)
+        expect(isAlteredVersionName('Blink-182 - All The Small Things')).toBe(
+            false,
+        )
     })
 })
