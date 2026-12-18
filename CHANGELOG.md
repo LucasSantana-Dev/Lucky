@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.113.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.112.1...v2.113.0) (2026-12-18)
+
+
+### Features
+
+* **backend:** read-only GraphQL endpoint at /graphql ([#3797](https://github.com/LucasSantana-Dev/Lucky/issues/3797)) ([20501ab](https://github.com/LucasSantana-Dev/Lucky/commit/20501abe18504b484d2733744e0d63e4b3b1d76d))
+* public live stats page at /stats ([#3800](https://github.com/LucasSantana-Dev/Lucky/issues/3800)) ([35b7efd](https://github.com/LucasSantana-Dev/Lucky/commit/35b7efd9509983ddc6b98d494517d3edc55fcaf9))
+
+
+### Bug Fixes
+
+* **bot:** end the queue when the bot is removed from a server ([#3793](https://github.com/LucasSantana-Dev/Lucky/issues/3793)) ([7a2a3eb](https://github.com/LucasSantana-Dev/Lucky/commit/7a2a3eb558bcfa482ec11d784d97262e54022319))
+* **bot:** treat 16D and other spatial audio uploads as altered versions ([#3794](https://github.com/LucasSantana-Dev/Lucky/issues/3794)) ([b63cff7](https://github.com/LucasSantana-Dev/Lucky/commit/b63cff72f1214bd47b27ce31ef87641ab83ce33c))
+* **nginx:** redirect plain http from cloudflare to https ([#3792](https://github.com/LucasSantana-Dev/Lucky/issues/3792)) ([ec5ffc6](https://github.com/LucasSantana-Dev/Lucky/commit/ec5ffc6262a7a10d4772fbd3a6352918a4fd3c60))
+
 ## [2.112.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.112.0...v2.112.1) (2026-12-16)
 
 
