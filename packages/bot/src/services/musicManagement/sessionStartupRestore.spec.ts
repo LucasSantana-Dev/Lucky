@@ -78,6 +78,7 @@ import {
     restoreGuildSession,
     restoreSessionsOnStartup,
 } from './sessionStartupRestore'
+import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import {
     markGuildReceived,
     resetGuildHandoverStateForTests,
@@ -653,6 +654,61 @@ describe('restoreSessionsOnStartup', () => {
         await restoreSessionsOnStartup(clientWith('g1'))
         expect(deleteSnapshotMock).toHaveBeenCalledWith('g1')
         expect(restoreSnapshotMock).not.toHaveBeenCalled()
+    })
+
+    describe('the back-after-outage note', () => {
+        function clientWithChat(send: jest.Mock): CustomClient {
+            const client = clientWith('g1')
+            const chat = { id: 'text-1', isTextBased: () => true, send }
+            const guild = client.guilds.cache.get('g1') as unknown as {
+                channels: { cache: { get: (id: string) => unknown } }
+            }
+            const original = guild.channels.cache.get
+            guild.channels.cache.get = (id: string) =>
+                id === 'text-1' ? chat : original(id)
+            return client
+        }
+
+        beforeEach(() => {
+            ;(translatorForInteraction as jest.Mock).mockResolvedValue(
+                (key: string) => key,
+            )
+        })
+
+        it('is posted where the panel lived when an outage lost the session', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now() - 2 * 60 * 60 * 1000,
+                voiceChannelId: 'vc-1',
+                currentTrack: { title: 't', panelChannelId: 'text-1' },
+            })
+            const send = jest.fn(async () => ({ id: 'm' }))
+
+            await restoreSessionsOnStartup(clientWithChat(send))
+
+            expect(send).toHaveBeenCalledWith({
+                content: 'music.restartNotice.backAfterOutage',
+            })
+        })
+
+        it('is not posted for a session from days ago or with nothing playing', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            const send = jest.fn(async () => ({ id: 'm' }))
+            getSnapshotMock.mockResolvedValueOnce({
+                savedAt: Date.now() - 3 * 24 * 60 * 60 * 1000,
+                voiceChannelId: 'vc-1',
+                currentTrack: { title: 't', panelChannelId: 'text-1' },
+            })
+            await restoreSessionsOnStartup(clientWithChat(send))
+            getSnapshotMock.mockResolvedValueOnce({
+                savedAt: Date.now() - 2 * 60 * 60 * 1000,
+                voiceChannelId: 'vc-1',
+                currentTrack: null,
+            })
+            await restoreSessionsOnStartup(clientWithChat(send))
+
+            expect(send).not.toHaveBeenCalled()
+        })
     })
 
     describe('the "new version rolling out" note', () => {
