@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.114.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.113.1...v2.114.0) (2026-12-18)
+
+
+### Features
+
+* **bot:** say the bot is back when an outage lost the session ([#3808](https://github.com/LucasSantana-Dev/Lucky/issues/3808)) ([db23134](https://github.com/LucasSantana-Dev/Lucky/commit/db2313453c83f23db1f729d5bfc2fe4aca5845f1))
+* **frontend:** load the track history page through GraphQL ([#3809](https://github.com/LucasSantana-Dev/Lucky/issues/3809)) ([754ab6f](https://github.com/LucasSantana-Dev/Lucky/commit/754ab6f5a5327f1445fe23ec3683f08675bc0d9c))
+* **invite:** bridge page for Instagram and Facebook in-app browsers ([#3806](https://github.com/LucasSantana-Dev/Lucky/issues/3806)) ([9258386](https://github.com/LucasSantana-Dev/Lucky/commit/9258386edd13493d7125f6aacd92b273d3093a52))
+
+
+### Bug Fixes
+
+* **bot:** keep the /play reply on the track it asked for ([#3810](https://github.com/LucasSantana-Dev/Lucky/issues/3810)) ([d3242b1](https://github.com/LucasSantana-Dev/Lucky/commit/d3242b166898833566fa7f477315ce33337b6c1d))
+* **bot:** skip a /play search hit that has nothing to do with the query ([#3811](https://github.com/LucasSantana-Dev/Lucky/issues/3811)) ([327cba9](https://github.com/LucasSantana-Dev/Lucky/commit/327cba9f09a1fbea104ada38f32778480a5a0c57))
+
 ## [2.113.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.113.0...v2.113.1) (2026-12-18)
 
 
