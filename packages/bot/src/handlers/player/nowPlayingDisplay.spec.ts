@@ -865,6 +865,83 @@ describe('nowPlayingDisplay', () => {
             expect(mockChannel.send).toHaveBeenCalledTimes(1)
         })
 
+        it('keeps a /play reply on the asked track and posts the next one below', async () => {
+            mockGuild.id = 'guild-play-reply'
+            const { previous, fresh } = setup(0)
+            registerNowPlayingMessage(
+                'guild-play-reply',
+                'previous-message',
+                'channel-456',
+                undefined,
+                undefined,
+                true,
+            )
+
+            // The asked track takes the /play reply over in place.
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+            expect(previous.edit).toHaveBeenCalledWith(
+                expect.objectContaining({ components: ['panel-row'] }),
+            )
+            expect(mockChannel.send).not.toHaveBeenCalled()
+
+            // The next track leaves it: buttons off, card untouched, new panel.
+            previous.edit.mockClear()
+            ;(mockChannel.send as jest.Mock).mockResolvedValueOnce(fresh)
+            const next = { ...mockTrack, url: 'https://example.com/next' }
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                next as Track,
+                true,
+            )
+            expect(previous.edit).toHaveBeenCalledTimes(1)
+            expect(previous.edit).toHaveBeenCalledWith({ components: [] })
+            expect(previous.delete).not.toHaveBeenCalled()
+            expect(mockChannel.send).toHaveBeenCalledTimes(1)
+
+            // From then on the bot's own panel is edited in place.
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                { ...mockTrack, url: 'https://example.com/third' } as Track,
+                true,
+            )
+            expect(fresh.edit).toHaveBeenCalledWith(
+                expect.objectContaining({ components: ['panel-row'] }),
+            )
+            expect(mockChannel.send).toHaveBeenCalledTimes(1)
+        })
+
+        it('edits a /play reply in place when it cannot drop its buttons', async () => {
+            mockGuild.id = 'guild-play-reply-locked'
+            const { previous } = setup(0)
+            registerNowPlayingMessage(
+                'guild-play-reply-locked',
+                'previous-message',
+                'channel-456',
+                'https://example.com/asked',
+                false,
+                true,
+            )
+            previous.edit.mockImplementation(async (payload: unknown) => {
+                if ((payload as { embeds?: unknown }).embeds) return undefined
+                throw new Error('Missing Access')
+            })
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            expect(previous.edit).toHaveBeenCalledWith(
+                expect.objectContaining({ components: ['panel-row'] }),
+            )
+            expect(mockChannel.send).not.toHaveBeenCalled()
+        })
+
         it('posts one replacement when two tracks start at once', async () => {
             mockGuild.id = 'guild-concurrent'
             const { previous, fresh } = setup(5)

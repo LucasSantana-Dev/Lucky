@@ -39,6 +39,11 @@ type SongInfoMessage = {
     /** Set once the panel shows this track; unset on a bare /play reply. */
     trackUrl?: string
     isAutoplay?: boolean
+    /**
+     * The message is a /play reply. Discord keeps "X used /play <query>" on
+     * top of it, so it may only ever show the track that /play asked for.
+     */
+    fromCommandReply?: boolean
 }
 
 /**
@@ -60,12 +65,14 @@ class TrackNowPlayingState {
         channelId: string,
         trackUrl?: string,
         isAutoplay?: boolean,
+        fromCommandReply?: boolean,
     ): void {
         this.songInfoMessages.set(guildId, {
             messageId,
             channelId,
             trackUrl,
             isAutoplay,
+            fromCommandReply,
         })
     }
 
@@ -135,6 +142,7 @@ export function registerNowPlayingMessage(
     channelId: string,
     trackUrl?: string,
     isAutoplay?: boolean,
+    fromCommandReply?: boolean,
 ): void {
     trackNowPlayingState.registerNowPlayingMessage(
         guildId,
@@ -142,6 +150,7 @@ export function registerNowPlayingMessage(
         channelId,
         trackUrl,
         isAutoplay,
+        fromCommandReply,
     )
 }
 
@@ -254,7 +263,7 @@ function logPartialEmojiPrefill(
 async function tryUpdateExistingNowPlayingMessage(
     queue: GuildQueue,
     channel: NonNullable<QueueMetadata['channel']>,
-    previousMessage: { messageId: string; channelId: string },
+    previousMessage: SongInfoMessage,
     opts: {
         embed: EmbedBuilder
         track: Track
@@ -288,6 +297,7 @@ async function tryUpdateExistingNowPlayingMessage(
             channel.id,
             track.url,
             isAutoplay,
+            previousMessage.fromCommandReply,
         )
         debugLog({
             message: 'Updated now playing message in channel',
@@ -310,6 +320,14 @@ async function tryUpdateExistingNowPlayingMessage(
         deleteSongInfoMessage(queue.guild.id)
         return false
     }
+}
+
+function leavesCommandReply(previous: SongInfoMessage, track: Track): boolean {
+    return Boolean(
+        previous.fromCommandReply &&
+        previous.trackUrl &&
+        previous.trackUrl !== track.url,
+    )
 }
 
 // Messages after the controls before they count as out of sight mid-song.
@@ -663,6 +681,7 @@ export function moveNowPlayingPanel(
                     previous.channelId,
                     previous.trackUrl,
                     previous.isAutoplay,
+                    previous.fromCommandReply,
                 )
             }
         }
@@ -728,6 +747,19 @@ async function sendNowPlayingEmbedNow(
     const sameChannel =
         previousMessage && previousMessage.channelId === metadata.channel.id
     if (
+        sameChannel &&
+        leavesCommandReply(previousMessage, track) &&
+        // A /play reply keeps "X used /play <query>" on top, so moving it to
+        // another track reads as /play playing the wrong song (18/12: "kiss
+        // of life sade" showing a Thalles e Júnior track 44 min later). Its
+        // card stays on the asked track; the panel goes to a new message.
+        (await removeButtonsQuietly(
+            metadata.channel,
+            previousMessage.messageId,
+        ))
+    ) {
+        deleteSongInfoMessage(queue.guild.id)
+    } else if (
         sameChannel &&
         (await isBuried(
             metadata.channel,
@@ -997,6 +1029,7 @@ export function repostNowPlayingPanel(queue: GuildQueue): Promise<boolean> {
                 previous.channelId,
                 previous.trackUrl,
                 previous.isAutoplay,
+                previous.fromCommandReply,
             )
         try {
             await sendNowPlayingEmbedNow(

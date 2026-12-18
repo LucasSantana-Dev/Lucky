@@ -257,7 +257,14 @@ async function registerDeferredNowPlaying(
 ): Promise<string | undefined> {
     try {
         const deferredMsg = await interaction.fetchReply()
-        registerNowPlayingMessage(guildId, deferredMsg.id, channelId)
+        registerNowPlayingMessage(
+            guildId,
+            deferredMsg.id,
+            channelId,
+            undefined,
+            undefined,
+            true,
+        )
         return deferredMsg.id
     } catch (error) {
         // Non-fatal: playerStart sends its own message if this fails.
