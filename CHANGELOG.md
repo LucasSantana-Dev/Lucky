@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.113.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.113.0...v2.113.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **backend:** limit aliases, depth and cost on /graphql ([#3804](https://github.com/LucasSantana-Dev/Lucky/issues/3804)) ([5eb4df8](https://github.com/LucasSantana-Dev/Lucky/commit/5eb4df8394acde2db7de3fd0c6a9a22198495785))
+
 ## [2.113.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.112.1...v2.113.0) (2026-12-18)
 
 
