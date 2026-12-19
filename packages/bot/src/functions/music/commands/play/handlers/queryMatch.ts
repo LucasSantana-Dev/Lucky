@@ -119,3 +119,26 @@ export function trackTypoCost(
         .filter((c): c is number => c !== null)
     return costs.length > 0 ? title + Math.min(...costs) : null
 }
+
+// Words of four letters or more carry the meaning of a query; shorter ones
+// are mostly articles and particles ("o", "que", "os", "the", "de").
+function keyWords(query: string): string[] {
+    return wordsOf(query).filter((word) => Array.from(word).length >= 4)
+}
+
+/**
+ * True when the track's title or artist holds at least one key word of the
+ * query, typos forgiven. A query with no key word ("U2", "abc") says too
+ * little to judge, so every track passes.
+ */
+export function sharesKeyWord(
+    track: Pick<Track, 'title' | 'author'>,
+    query: string,
+): boolean {
+    const wanted = keyWords(query)
+    if (wanted.length === 0) return true
+    const have = wordsOf(`${track.title ?? ''} ${track.author ?? ''}`)
+    return wanted.some((word) =>
+        have.some((h) => h === word || typoCost(word, h) !== null),
+    )
+}

@@ -304,6 +304,7 @@ describe('api service bootstrap', () => {
         })
         await module.api.features.getGlobalToggles()
         await module.api.features.updateGlobalToggle('music', true)
+        await module.api.graphql('{ guilds { id } }', { a: 1 })
         await module.api.trackHistory.getHistory('guild-1')
         await module.api.trackHistory.getStats('guild-1')
         await module.api.trackHistory.getTopTracks('guild-1')
@@ -324,6 +325,10 @@ describe('api service bootstrap', () => {
 
         expect(apiClient.get).toHaveBeenCalledWith('/auth/status')
         expect(apiClient.post).toHaveBeenCalledWith('/auth/logout')
+        expect(apiClient.post).toHaveBeenCalledWith('/graphql', {
+            query: '{ guilds { id } }',
+            variables: { a: 1 },
+        })
         expect(apiClient.get).toHaveBeenCalledWith('/guilds/guild-1/invite')
         expect(apiClient.get).toHaveBeenCalledWith(
             '/guilds/guild-1/autoplay/genres',

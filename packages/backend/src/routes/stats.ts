@@ -5,6 +5,7 @@ import { redisClient } from '@lucky/shared/services'
 import { BOT_STATS_MEMBERS_KEY } from '@lucky/shared/constants'
 import { apiLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
+import { getPublicLiveStats } from '../services/publicLiveStats'
 
 const statsResponseSchema = z.object({
     totalGuilds: z.number().int().nonnegative(),
@@ -64,6 +65,21 @@ export function setupStatsRoutes(app: Express): void {
             })
 
             res.json(validatedStats)
+        }),
+    )
+
+    // Public numbers for the /stats page: aggregates only (no server name,
+    // id or track title), built at most once a minute.
+    app.get(
+        '/api/stats/live',
+        apiLimiter,
+        asyncHandler(async (_req: Request, res: Response) => {
+            const stats = await getPublicLiveStats()
+            res.set({
+                'Cache-Control':
+                    'public, max-age=60, s-maxage=60, stale-while-revalidate=60',
+            })
+            res.json(stats)
         }),
     )
 }

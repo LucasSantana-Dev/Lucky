@@ -55,6 +55,18 @@ export const setupErrorHandlers = (player: PlayerEvents): void => {
                 return
             }
             const details = toErrorDetails(error)
+            // An expected, recoverable timeout: the recovery reports once at
+            // error level if it gives up (LUCKY-50).
+            if (
+                isVoiceConnectTimeout(error) &&
+                recoverFromVoiceConnectTimeout(queue)
+            ) {
+                warnLog({
+                    message: `Voice connect timeout in queue ${queue?.guild?.name || 'unknown'}, recovering`,
+                    data: { guildId: queue?.guild?.id ?? 'unknown' },
+                })
+                return
+            }
             errorLog({
                 message: `Error in queue ${queue?.guild?.name || 'unknown'}:`,
                 error: toErrorInstance(error),
@@ -71,11 +83,9 @@ export const setupErrorHandlers = (player: PlayerEvents): void => {
                     guildId: queue?.guild?.id ?? undefined,
                 },
             )
-
-            if (isVoiceConnectTimeout(error)) {
-                recoverFromVoiceConnectTimeout(queue)
-                return
-            }
+            // Recovery did not take it: same end as before, no connection
+            // error handling for an abort.
+            if (isVoiceConnectTimeout(error)) return
 
             const isConnectionError =
                 details.errorMessage.includes('ECONNRESET') ||

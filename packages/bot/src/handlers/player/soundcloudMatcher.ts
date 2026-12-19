@@ -738,11 +738,21 @@ function isUnrequestedAlteredVersion(
     requested: string,
 ): boolean {
     const name = ` ${resultNorm} `
-    return ALTERED_VERSION_TERMS.some(
-        (term) =>
-            name.includes(` ${term} `) && !requested.includes(` ${term} `),
+    if (
+        ALTERED_VERSION_TERMS.some(
+            (term) =>
+                name.includes(` ${term} `) && !requested.includes(` ${term} `),
+        )
     )
+        return true
+    // "8D" has siblings: "The Weeknd Starboy 16D AUDIO" seeded a new server's
+    // station and it left 23 minutes later (2026-12-15).
+    const spatial = name.match(SPATIAL_AUDIO)
+    return spatial !== null && !requested.includes(` ${spatial[1]} `)
 }
+
+// 8D, 9D, 10D, 12D, 16D, 32D "audio" uploads.
+const SPATIAL_AUDIO = / ([89]d|[1-3]\dd) /
 
 /**
  * True when a title names an altered recording (cover, 8D, slowed, nightcore,

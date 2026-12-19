@@ -3,7 +3,12 @@ import { redisClient } from '@lucky/shared/services'
 import {
     OPS_LIVE_SESSIONS_KEY,
     OPS_LIVE_SESSIONS_TTL_SECONDS,
+    PUBLIC_LIVE_HISTORY_KEY,
+    PUBLIC_LIVE_HISTORY_MAX,
+    PUBLIC_LIVE_HISTORY_TTL_SECONDS,
+    PUBLIC_LIVE_SAMPLE_EVERY_TICKS,
     type OpsLiveSessionsSnapshot,
+    type PublicLiveSample,
 } from '@lucky/shared/constants'
 import {
     buildActiveSessionsReport,
@@ -39,15 +44,47 @@ export function buildLiveSessionsSnapshot(
     }
 }
 
+/** Counts only, for the public /stats page: no name, id or title. */
+export function toPublicLiveSample(
+    snapshot: OpsLiveSessionsSnapshot,
+): PublicLiveSample {
+    return {
+        t: snapshot.generatedAt,
+        sessions: snapshot.activeSessions,
+        listeners: snapshot.listeners,
+    }
+}
+
+/** Newest first, trimmed to 24 h (PUBLIC_LIVE_HISTORY_MAX samples). */
+export async function recordPublicLiveSample(
+    sample: PublicLiveSample,
+): Promise<void> {
+    await redisClient.lpush(PUBLIC_LIVE_HISTORY_KEY, JSON.stringify(sample))
+    await redisClient.ltrim(
+        PUBLIC_LIVE_HISTORY_KEY,
+        0,
+        PUBLIC_LIVE_HISTORY_MAX - 1,
+    )
+    await redisClient.expire(
+        PUBLIC_LIVE_HISTORY_KEY,
+        PUBLIC_LIVE_HISTORY_TTL_SECONDS,
+    )
+}
+
 export async function publishLiveSessionsSnapshot(
     sources: ActiveSessionsSources,
+    withPublicSample = false,
 ): Promise<void> {
     try {
+        const snapshot = buildLiveSessionsSnapshot(sources)
         await redisClient.set(
             OPS_LIVE_SESSIONS_KEY,
-            JSON.stringify(buildLiveSessionsSnapshot(sources)),
+            JSON.stringify(snapshot),
             OPS_LIVE_SESSIONS_TTL_SECONDS,
         )
+        if (withPublicSample) {
+            await recordPublicLiveSample(toPublicLiveSample(snapshot))
+        }
     } catch (error) {
         // Redis down is already reported elsewhere; the panel shows the
         // reading as unavailable once the key expires.
@@ -67,7 +104,10 @@ export function startLiveSessionsPublisher(
     if (publishTimer) return
     let ticks = 0
     const tick = () => {
-        void publishLiveSessionsSnapshot(sources)
+        void publishLiveSessionsSnapshot(
+            sources,
+            ticks % PUBLIC_LIVE_SAMPLE_EVERY_TICKS === 0,
+        )
         ticks += 1
         void recordListenerReach(sources).then(() => {
             if (ticks % REACH_LOG_EVERY_TICKS === 0) void logListenerReach()

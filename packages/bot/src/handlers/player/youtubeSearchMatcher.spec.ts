@@ -1004,3 +1004,287 @@ describe('pickYouTubeCandidate: title shapes the word overlap misses (Wiggler, 6
         expect(pick).toBeNull()
     })
 })
+
+describe('pickYouTubeCandidate: title in Arabic script or spelled another way (LUCKY-7H)', () => {
+    const lawQalbi = target({
+        title: 'Law Qalbi',
+        author: 'Qaed Helmy',
+        sourceTitle: 'Law Qalbi',
+        duration: '5:04',
+    })
+    const arabicUpload = (
+        id: string,
+        durationSec: number,
+        channel = 'Nojom AlBader',
+    ) =>
+        candidate(
+            id,
+            'قائد حلمي - لو قلبي ( النسخة الاصلية )',
+            channel,
+            durationSec,
+        )
+
+    it('plays the Arabic "artist - title" upload from a label channel this close in length', () => {
+        const { pick } = pickYouTubeCandidate(lawQalbi, [
+            arabicUpload('wR0ly44G0JM', 305),
+        ])
+        expect(pick?.id).toBe('wR0ly44G0JM')
+    })
+
+    it('picks none when cross-script hits carry different titles', () => {
+        const { pick } = pickYouTubeCandidate(lawQalbi, [
+            arabicUpload('wR0ly44G0JM', 305),
+            candidate('w1', 'قائد حلمي - يا حبيبي', 'Nojom AlBader', 304),
+        ])
+        expect(pick).toBeNull()
+    })
+
+    it('takes the closest of several uploads of one cross-script title', () => {
+        const { pick, ranked } = pickYouTubeCandidate(lawQalbi, [
+            arabicUpload('a', 306),
+            candidate('b', 'قائد حلمي - لو قلبي', 'Other Label', 304),
+        ])
+        expect(pick?.id).toBe('b')
+        expect(ranked).toHaveLength(2)
+    })
+
+    it('prefers a hit that passes the title gate over a cross-script one', () => {
+        const { pick, ranked } = pickYouTubeCandidate(lawQalbi, [
+            arabicUpload('ar', 304),
+            candidate('lat', 'Qaed Helmy - Law Qalbi', 'Some Uploads', 320),
+        ])
+        expect(pick?.id).toBe('lat')
+        expect(ranked.map((c) => c.id)).toEqual(['lat'])
+    })
+
+    it('keeps rejecting an Arabic upload more than 2 s off', () => {
+        const { pick, rejected } = pickYouTubeCandidate(lawQalbi, [
+            arabicUpload('late', 307),
+            arabicUpload('early', 301),
+        ])
+        expect(pick).toBeNull()
+        expect(rejected.map((r) => r.reason)).toEqual(['title', 'title'])
+    })
+
+    it('still applies channel and marker rejections to an Arabic upload', () => {
+        const { pick, ranked } = pickYouTubeCandidate(lawQalbi, [
+            candidate(
+                'k',
+                'قائد حلمي - لو قلبي (Karaoke)',
+                'Nojom AlBader',
+                304,
+            ),
+            arabicUpload('r', 304, 'Rotana Radio'),
+            arabicUpload('f', 304, 'Arabic Lyrics'),
+        ])
+        expect(pick).toBeNull()
+        expect(ranked).toEqual([])
+    })
+
+    it('needs the "artist - title" shape: a bare or mixed-script title is not enough', () => {
+        const { pick } = pickYouTubeCandidate(lawQalbi, [
+            candidate('bare', 'لو قلبي', 'Nojom AlBader', 304),
+            candidate('mixed', 'قائد حلمي - Ya Habibi', 'Nojom AlBader', 304),
+        ])
+        expect(pick).toBeNull()
+    })
+
+    it('does not read a Latin upload against a kana title (artist not comparable)', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'アイドル',
+                sourceTitle: 'アイドル',
+                author: 'YOASOBI',
+                duration: '3:33',
+            }),
+            [
+                candidate('racing', 'YOASOBI - Racing', 'Some Uploads', 213),
+                candidate('mixed', 'YOASOBI - 群青', 'Some Uploads', 213),
+            ],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('keeps playing the artist MV of a kana title over Latin uploads that fit the length', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: '青のすみか',
+                sourceTitle: '青のすみか',
+                author: 'キタニタツヤ',
+                duration: '3:18',
+            }),
+            [
+                candidate(
+                    'mv',
+                    'キタニタツヤ「青のすみか」MV',
+                    'キタニタツヤ',
+                    220,
+                ),
+                candidate('other', 'Kitani - Hakuchuumu', 'Some Uploads', 199),
+                candidate('adele', 'Adele - Hello', 'Some Uploads', 198),
+            ],
+        )
+        expect(pick?.id).toBe('mv')
+    })
+
+    it('needs a wholly Latin title against a title with letters and no Latin one', () => {
+        const byQaed = (title: string) =>
+            target({
+                title,
+                author: 'Qaed Helmy',
+                sourceTitle: title,
+                duration: '5:04',
+            })
+        const arabic = candidate(
+            'a',
+            'قائد حلمي - يا حبيبي',
+            'Nojom AlBader',
+            304,
+        )
+        const oneWord = candidate('o', 'قائد حلمي - حب', 'Nojom AlBader', 304)
+        expect(pickYouTubeCandidate(byQaed('1999'), [oneWord]).pick).toBeNull()
+        expect(
+            pickYouTubeCandidate(byQaed('Law قلبي'), [arabic]).pick,
+        ).toBeNull()
+        expect(
+            pickYouTubeCandidate(lawQalbi, [
+                candidate('d', '12 34 - 56 78', 'Nojom AlBader', 304),
+            ]).pick,
+        ).toBeNull()
+    })
+
+    it('does not open the gate for a Latin title of the same length', () => {
+        const { pick, rejected } = pickYouTubeCandidate(lawQalbi, [
+            candidate('l', 'Qaed Helmy - Ya Habibi', 'Nojom AlBader', 304),
+        ])
+        expect(pick).toBeNull()
+        expect(rejected[0].reason).toBe('title')
+    })
+
+    const entiMshiti = target({
+        title: 'Enti Mshiti',
+        author: 'Melhem Zein',
+        sourceTitle: 'Enti Mshiti',
+        duration: '5:53',
+    })
+
+    it('takes the artist video spelled one letter apart ("Mshiti" / "Mchiti")', () => {
+        // 26 s off: past the normal 20 s, inside the relaxed bound the
+        // artist's own channel already gets.
+        const { pick } = pickYouTubeCandidate(entiMshiti, [
+            candidate(
+                '0_8sdkwUlxc',
+                'Melhem Zein - Enti Mchiti [Official Music Video]',
+                'Melhem Zein',
+                327,
+            ),
+        ])
+        expect(pick?.id).toBe('0_8sdkwUlxc')
+        expect(pick?.lengthRelaxed).toBe(true)
+    })
+
+    it('keeps the artist video of another length over a cross-script hit', () => {
+        const { pick } = pickYouTubeCandidate(entiMshiti, [
+            candidate('ar', 'ملحم زين - بيت العز', 'Some Label', 354),
+            candidate(
+                '0_8sdkwUlxc',
+                'Melhem Zein - Enti Mchiti [Official Music Video]',
+                'Melhem Zein',
+                327,
+            ),
+        ])
+        expect(pick?.id).toBe('0_8sdkwUlxc')
+    })
+
+    it('accepts the respelling on the artist channel or with the artist in the title', () => {
+        const { ranked } = pickYouTubeCandidate(entiMshiti, [
+            candidate('own', 'Enti Mchiti', 'Melhem Zein', 352),
+            candidate('named', 'Melhem Zein - Enti Mchiti', 'Rotana', 352),
+        ])
+        expect(ranked.map((c) => c.id)).toEqual(['own', 'named'])
+    })
+
+    it('keeps the normal 20 s bound off the artist channel', () => {
+        const { pick, rejected } = pickYouTubeCandidate(entiMshiti, [
+            candidate('t', 'Melhem Zein - Enti Mchiti', 'Rotana', 327),
+        ])
+        expect(pick).toBeNull()
+        expect(rejected[0].reason).toBe('duration')
+    })
+
+    it('keeps rejecting a near-miss word when the artist is not confirmed', () => {
+        const { pick, rejected } = pickYouTubeCandidate(
+            target({
+                title: 'Faded Angel',
+                author: 'Alan Walker',
+                sourceTitle: 'Faded Angel',
+                duration: '3:32',
+            }),
+            [
+                candidate('plural', 'Faded Angels', 'Random Uploads', 212),
+                candidate('letter', 'Fader Angel', 'Random Uploads', 212),
+            ],
+        )
+        expect(pick).toBeNull()
+        expect(rejected.map((r) => r.reason)).toEqual(['title', 'title'])
+    })
+
+    it('only respells one long word by one letter, even on the artist channel', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Halo Faded Angels',
+                author: 'Alan Walker',
+                sourceTitle: 'Halo Faded Angels',
+                duration: '3:32',
+            }),
+            [
+                candidate('short', 'Hale Faded Angels', 'Alan Walker', 212),
+                candidate('singular', 'Halo Faded Angel', 'Alan Walker', 212),
+                candidate('swapped', 'Halo Faded Angles', 'Alan Walker', 212),
+                candidate('two', 'Halo Fader Angers', 'Alan Walker', 212),
+                candidate('digit', 'Halo Faded Angel5', 'Alan Walker', 212),
+            ],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('does not add a respelled word to the one-word miss allowance', () => {
+        const { pick } = pickYouTubeCandidate(
+            target({
+                title: 'Angel Of The Night',
+                author: 'Some Band',
+                sourceTitle: 'Angel Of The Night',
+                duration: '3:30',
+            }),
+            [
+                candidate(
+                    'x',
+                    'Some Band - Anger Of The Morning',
+                    'Some Band',
+                    210,
+                ),
+            ],
+        )
+        expect(pick).toBeNull()
+    })
+
+    it('does not respell against the artist name or tag words', () => {
+        const byArtist = (title: string) =>
+            target({ title, author: 'Qaed Helmy', sourceTitle: title })
+        expect(
+            pickYouTubeCandidate(byArtist('Helmi'), [
+                candidate('a', 'Qaed Helmy - Ya Habibi', 'Qaed Helmy', 226),
+            ]).pick,
+        ).toBeNull()
+        expect(
+            pickYouTubeCandidate(byArtist('Musik'), [
+                candidate(
+                    't',
+                    'Qaed Helmy - Song (Music Video)',
+                    'Qaed Helmy',
+                    226,
+                ),
+            ]).pick,
+        ).toBeNull()
+    })
+})

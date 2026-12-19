@@ -3,6 +3,7 @@ import type { User } from 'discord.js'
 import { lastFmLinkService } from '@lucky/shared/services'
 import { logAndSwallow, logAndWarn } from '@lucky/shared/utils/error'
 import { warnLog } from '@lucky/shared/utils'
+import { TimeoutError, withTimeout } from '@lucky/shared/utils/async'
 import {
     consumeLastFmSeedSlice,
     consumeBlendedSeedSlice,
@@ -54,6 +55,11 @@ const AUTOPLAY_BUFFER_SIZE = 8
 // A YouTube hit this far from Deezer's length is another cut of the song
 // (extended, intro, a mix with a skit), not the one Deezer named.
 const DEEZER_DURATION_TOLERANCE_MS = 20_000
+// Ceiling for one whole text search (Deezer lookup plus up to three engines).
+// A healthy one takes 1-2 s (10 seed searches, four at a time, finish in
+// 4-5 s); an engine that never answers used to hold the refill until its
+// 30 s deadline (LUCKY-8G).
+export const SEARCH_QUERY_TIMEOUT_MS = 5_000
 
 const SPOTIFY_SEARCH_WINDOW = 20
 const SPOTIFY_SEARCH_MIN_SAMPLES = 10
@@ -508,7 +514,32 @@ async function searchThroughDeezer(
     }
 }
 
+/**
+ * Text search for autoplay candidates, bounded by SEARCH_QUERY_TIMEOUT_MS.
+ * A search that runs late counts as no result, not as a failure: callers
+ * keep their "every search failed" warning for searches that threw. The
+ * late search is left to finish; the timeout is logged so it stays visible.
+ */
 export async function searchLastFmQuery(
+    ...args: Parameters<typeof searchLastFmQueryUnbounded>
+): Promise<Track[]> {
+    try {
+        return await withTimeout(
+            searchLastFmQueryUnbounded(...args),
+            SEARCH_QUERY_TIMEOUT_MS,
+            'searchLastFmQuery',
+        )
+    } catch (error) {
+        if (!(error instanceof TimeoutError)) throw error
+        warnLog({
+            message: 'Autoplay: text search timed out, counted as no result',
+            data: { query: args[1], timeoutMs: SEARCH_QUERY_TIMEOUT_MS },
+        })
+        return []
+    }
+}
+
+async function searchLastFmQueryUnbounded(
     queue: GuildQueue,
     query: string,
     requestedBy: User | null,

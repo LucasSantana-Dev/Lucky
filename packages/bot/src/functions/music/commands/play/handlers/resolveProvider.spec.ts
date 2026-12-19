@@ -888,6 +888,144 @@ describe('resolveQueryWithFallbacks onSearchResolved', () => {
         ).rejects.toMatchObject({ name: 'AsmrBlockedError' })
     })
 
+    it('tries the next source when the hit has nothing to do with the query', async () => {
+        const onSearchResolved = jest.fn()
+        const player: any = {
+            play: jest
+                .fn()
+                .mockImplementationOnce(
+                    async (_c: unknown, _q: unknown, opts: any) => {
+                        await opts.afterSearch(
+                            partial({
+                                tracks: [
+                                    makeMockTrack(
+                                        'Dona do Hospício - Ao vivo',
+                                        'Thalles e Júnior',
+                                    ),
+                                ],
+                                hasPlaylist: () => false,
+                            }),
+                        )
+                        return { track: {} }
+                    },
+                )
+                .mockImplementationOnce(
+                    async (_c: unknown, _q: unknown, opts: any) => {
+                        await opts.afterSearch(
+                            partial({
+                                tracks: [
+                                    makeMockTrack(
+                                        'O QUE SEPARA OS HOMENS DOS MENINOS 2',
+                                        'Sant',
+                                    ),
+                                ],
+                                hasPlaylist: () => false,
+                            }),
+                        )
+                        return { track: { title: 'O QUE SEPARA 2' } }
+                    },
+                ),
+        }
+
+        const resolution = await resolveQueryWithFallbacks({
+            player,
+            voiceChannel: channel,
+            query: 'o que separa os homens dos meninos part 2',
+            requestedProvider: 'spotify',
+            searchEngine: QueryType.SPOTIFY_SEARCH,
+            playOptions: {},
+            onSearchResolved,
+        })
+
+        expect(resolution.telemetry.resolvedVia).toBe('youtube-fallback')
+        expect(onSearchResolved).toHaveBeenCalledTimes(1)
+        expect(onSearchResolved.mock.calls[0][0].tracks[0].author).toBe('Sant')
+        expect(warnLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message:
+                    'Play: search result unrelated to the query, trying the next source',
+            }),
+        )
+    })
+
+    it('fails when no source has anything about the query', async () => {
+        const player: any = {
+            play: jest.fn(async (_c: unknown, _q: unknown, opts: any) => {
+                await opts.afterSearch(searchResultOf('Unrelated Hit'))
+                return { track: {} }
+            }),
+        }
+
+        await expect(
+            resolveQueryWithFallbacks({
+                player,
+                voiceChannel: channel,
+                query: 'separa meninos',
+                requestedProvider: 'spotify',
+                searchEngine: QueryType.SPOTIFY_SEARCH,
+                playOptions: {},
+            }),
+        ).rejects.toMatchObject({ name: 'UnrelatedSearchResultError' })
+        expect(player.play).toHaveBeenCalledTimes(3)
+    })
+
+    it('moves a related hit ahead of an unrelated first one', async () => {
+        const onSearchResolved = jest.fn()
+        const player: any = {
+            play: jest.fn(async (_c: unknown, _q: unknown, opts: any) => {
+                await opts.afterSearch(
+                    partial({
+                        tracks: [
+                            makeMockTrack('Other Song', 'Someone'),
+                            makeMockTrack('Kiss of Life', 'Sade'),
+                        ],
+                        hasPlaylist: () => false,
+                        setTracks(tracks: unknown[]) {
+                            return { ...this, tracks }
+                        },
+                    }),
+                )
+                return { track: {} }
+            }),
+        }
+
+        await resolveQueryWithFallbacks({
+            player,
+            voiceChannel: channel,
+            query: 'kiss of life sade',
+            requestedProvider: 'spotify',
+            searchEngine: QueryType.SPOTIFY_SEARCH,
+            playOptions: {},
+            onSearchResolved,
+        })
+
+        expect(onSearchResolved.mock.calls[0][0].tracks[0].title).toBe(
+            'Kiss of Life',
+        )
+    })
+
+    it('lets a query too short to judge through', async () => {
+        const onSearchResolved = jest.fn()
+        const player: any = {
+            play: jest.fn(async (_c: unknown, _q: unknown, opts: any) => {
+                await opts.afterSearch(searchResultOf('Beautiful Day'))
+                return { track: {} }
+            }),
+        }
+
+        await resolveQueryWithFallbacks({
+            player,
+            voiceChannel: channel,
+            query: 'u2',
+            requestedProvider: 'spotify',
+            searchEngine: QueryType.SPOTIFY_SEARCH,
+            playOptions: {},
+            onSearchResolved,
+        })
+
+        expect(onSearchResolved).toHaveBeenCalledTimes(1)
+    })
+
     it('is not called for an empty result', async () => {
         const onSearchResolved = jest.fn()
         const player: any = {

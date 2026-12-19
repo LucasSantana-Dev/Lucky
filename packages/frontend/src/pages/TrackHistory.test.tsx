@@ -4,10 +4,12 @@ import { userEvent } from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import TrackHistoryPage from './TrackHistory'
 import { api } from '@/services/api'
+import { fetchTrackHistoryPage } from '@/services/trackHistoryGraphql'
 import i18n from '@/lib/i18n'
 import en from '@/locales/en.json'
 
 vi.mock('@/services/api')
+vi.mock('@/services/trackHistoryGraphql')
 vi.mock('@/hooks/useGuildSelection')
 
 type AccessValue = 'none' | 'view' | 'manage'
@@ -98,6 +100,18 @@ function mockGuildSelection(guild: typeof mockGuild | null) {
     })
 }
 
+function mockPage(
+    history: Array<Record<string, unknown>>,
+    stats: typeof mockStats | null,
+    total = history.length,
+) {
+    vi.mocked(fetchTrackHistoryPage).mockResolvedValue({
+        history,
+        total,
+        stats,
+    } as any)
+}
+
 function renderPage() {
     return render(
         <MemoryRouter>
@@ -133,12 +147,7 @@ describe('TrackHistoryPage', () => {
 
     test('shows loading skeletons while fetching', () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockReturnValue(
-            new Promise(() => {}),
-        )
-        vi.mocked(api.trackHistory.getStats).mockReturnValue(
-            new Promise(() => {}),
-        )
+        vi.mocked(fetchTrackHistoryPage).mockReturnValue(new Promise(() => {}))
 
         renderPage()
 
@@ -148,12 +157,7 @@ describe('TrackHistoryPage', () => {
 
     test('renders stats cards and track list on success', async () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: { history: mockHistory },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: mockStats },
-        } as any)
+        mockPage(mockHistory, mockStats)
 
         renderPage()
 
@@ -178,12 +182,7 @@ describe('TrackHistoryPage', () => {
 
     test('shows artist photos in the top artists ranking', async () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: { history: mockHistory },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: mockStats },
-        } as any)
+        mockPage(mockHistory, mockStats)
         vi.mocked(api.artists.getPhotos).mockResolvedValue({
             data: {
                 photos: [
@@ -215,12 +214,7 @@ describe('TrackHistoryPage', () => {
 
     test('renders exactly one h1', async () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: { history: mockHistory },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: mockStats },
-        } as any)
+        mockPage(mockHistory, mockStats)
 
         renderPage()
 
@@ -231,12 +225,7 @@ describe('TrackHistoryPage', () => {
 
     test('renders ranking cards for top tracks and artists', async () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: { history: mockHistory },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: mockStats },
-        } as any)
+        mockPage(mockHistory, mockStats)
 
         renderPage()
 
@@ -249,10 +238,7 @@ describe('TrackHistoryPage', () => {
 
     test('shows error message on fetch failure', async () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockRejectedValue(
-            new Error('Network error'),
-        )
-        vi.mocked(api.trackHistory.getStats).mockRejectedValue(
+        vi.mocked(fetchTrackHistoryPage).mockRejectedValue(
             new Error('Network error'),
         )
 
@@ -267,12 +253,7 @@ describe('TrackHistoryPage', () => {
 
     test('shows empty state when no tracks played', async () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: { history: [] },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: null },
-        } as any)
+        mockPage([], null)
 
         renderPage()
 
@@ -285,12 +266,7 @@ describe('TrackHistoryPage', () => {
         async function openClearDialog() {
             const user = userEvent.setup()
             mockGuildSelection(mockGuild)
-            vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-                data: { history: mockHistory },
-            } as any)
-            vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-                data: { stats: mockStats },
-            } as any)
+            mockPage(mockHistory, mockStats)
             vi.mocked(api.trackHistory.clearHistory).mockResolvedValue({
                 data: { success: true },
             } as any)
@@ -385,12 +361,7 @@ describe('TrackHistoryPage', () => {
 
     test('track links open in new tab', async () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: { history: mockHistory },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: mockStats },
-        } as any)
+        mockPage(mockHistory, mockStats)
 
         renderPage()
 
@@ -411,16 +382,13 @@ describe('TrackHistoryPage', () => {
     test('shows load-more button and track count when more tracks available', async () => {
         const user = userEvent.setup()
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory)
+        vi.mocked(fetchTrackHistoryPage)
             .mockResolvedValueOnce({
-                data: { history: mockHistory, total: 10 },
-            } as any)
-            .mockResolvedValueOnce({
-                data: { history: [], total: 10 },
-            } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: mockStats },
-        } as any)
+                history: mockHistory,
+                total: 10,
+                stats: mockStats,
+            })
+            .mockResolvedValueOnce({ history: [], total: 10, stats: null })
 
         renderPage()
 
@@ -434,17 +402,18 @@ describe('TrackHistoryPage', () => {
 
         await user.click(screen.getByRole('button', { name: /Load More/ }))
 
-        expect(api.trackHistory.getHistory).toHaveBeenCalledTimes(2)
+        expect(fetchTrackHistoryPage).toHaveBeenCalledTimes(2)
+        expect(fetchTrackHistoryPage).toHaveBeenLastCalledWith({
+            guildId: '123',
+            limit: 50,
+            offset: 50,
+            withStats: false,
+        })
     })
 
     test('hides load-more button when all tracks are loaded', async () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: { history: mockHistory, total: 2 },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: mockStats },
-        } as any)
+        mockPage(mockHistory, mockStats, 2)
 
         renderPage()
 
@@ -462,12 +431,7 @@ describe('TrackHistoryPage', () => {
             ...mockGuild,
             effectiveAccess: { ...fullAccess, music: 'view' },
         })
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: { history: mockHistory },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: mockStats },
-        } as any)
+        mockPage(mockHistory, mockStats)
 
         renderPage()
 
@@ -491,20 +455,16 @@ describe('TrackHistoryPage', () => {
             true,
         )
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: {
-                history: [
-                    {
-                        ...mockHistory[0],
-                        playedBy: '111111111111111111',
-                        playedByName: 'Alice',
-                    },
-                ],
-            },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: null },
-        } as any)
+        mockPage(
+            [
+                {
+                    ...mockHistory[0],
+                    playedBy: '111111111111111111',
+                    playedByName: 'Alice',
+                },
+            ],
+            null,
+        )
 
         renderPage()
 
@@ -516,20 +476,16 @@ describe('TrackHistoryPage', () => {
 
     test('hides the requester when no display name resolved', async () => {
         mockGuildSelection(mockGuild)
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: {
-                history: [
-                    {
-                        ...mockHistory[0],
-                        playedBy: '111111111111111111',
-                        playedByName: null,
-                    },
-                ],
-            },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: null },
-        } as any)
+        mockPage(
+            [
+                {
+                    ...mockHistory[0],
+                    playedBy: '111111111111111111',
+                    playedByName: null,
+                },
+            ],
+            null,
+        )
 
         renderPage()
 
@@ -548,19 +504,15 @@ describe('TrackHistoryPage', () => {
             title: `Song ${id}`,
             timestamp: now - ms,
         })
-        vi.mocked(api.trackHistory.getHistory).mockResolvedValue({
-            data: {
-                history: [
-                    at('a', 1000),
-                    at('b', 5 * 60000),
-                    at('c', 3 * 3600000),
-                    at('d', 2 * 86400000),
-                ],
-            },
-        } as any)
-        vi.mocked(api.trackHistory.getStats).mockResolvedValue({
-            data: { stats: mockStats },
-        } as any)
+        mockPage(
+            [
+                at('a', 1000),
+                at('b', 5 * 60000),
+                at('c', 3 * 3600000),
+                at('d', 2 * 86400000),
+            ],
+            mockStats,
+        )
 
         renderPage()
 

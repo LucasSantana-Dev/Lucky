@@ -160,6 +160,21 @@ const isOwnOrigin = (fields: ReturnType<typeof pickReportFields>): boolean => {
     return blockedOrigin === originOf(fields.documentUri)
 }
 
+// A browser tab opened on an API URL asks for /favicon.ico on the API host; that
+// request is redirected to the SPA host, which img-src does not allow, so the
+// block is reported (LUCKY-9A). The app never loads it, so it is only noise.
+const isFaviconProbe = (
+    directive: string,
+    fields: ReturnType<typeof pickReportFields>,
+): boolean => {
+    if (directive !== 'img-src') return false
+    try {
+        return new URL(fields.blockedUri ?? '').pathname === '/favicon.ico'
+    } catch {
+        return false
+    }
+}
+
 export function setupSecurityRoutes(app: Express): void {
     app.post(
         '/api/security/csp-report',
@@ -189,6 +204,7 @@ export function setupSecurityRoutes(app: Express): void {
                     if (!own && !ALWAYS_REPORT_DIRECTIVES.has(directive)) {
                         continue
                     }
+                    if (own && isFaviconProbe(directive, fields)) continue
                     captureMessageThrottled(
                         `csp:${fields.violatedDirective ?? 'unknown'}`,
                         `CSP violation: ${

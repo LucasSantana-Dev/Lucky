@@ -1,4 +1,4 @@
-import { API_ROUTES } from '@lucky/shared/constants'
+import { API_ROUTES, type PublicLiveStats } from '@lucky/shared/constants'
 import axios, { AxiosInstance } from 'axios'
 import type {
     User,
@@ -198,6 +198,7 @@ export const api = {
                 uptimeSeconds: number
                 serversOnline: number
             }>('/stats/public'),
+        getLive: () => apiClient.get<PublicLiveStats>('/stats/live'),
     },
 
     auth: {
@@ -400,6 +401,13 @@ export const api = {
             apiClient.get<AdminAcquisition>('/admin/acquisition', { params }),
         getSystem: () => apiClient.get<AdminSystem>('/admin/system'),
     },
+
+    /** Read-only GraphQL endpoint (/api/graphql); same cookie session as REST. */
+    graphql: <T>(query: string, variables?: Record<string, unknown>) =>
+        apiClient.post<{
+            data?: T | null
+            errors?: Array<{ message: string; path?: string[] }>
+        }>('/graphql', { query, variables }),
 
     trackHistory: {
         getHistory: (guildId: string, limit = 50, offset = 0) =>

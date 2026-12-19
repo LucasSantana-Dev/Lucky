@@ -42,6 +42,7 @@ import { setupPortraitRoutes } from './portrait'
 import { setupAchievementRoutes } from './achievements'
 import { isRolesManagePath } from './rolesManageGuard'
 import { setupManagementSuiteGate } from './managementSuiteGate'
+import { setupGraphqlRoute } from '../graphql'
 
 type GuildGuardConfig = {
     path: string
@@ -145,6 +146,7 @@ export function setupRoutes(app: Express): void {
     setupAdminGates(app)
     setupWebhookApiRoutes(app)
     setupAdminRoutes(app)
+    setupGraphqlRoute(app)
 
     for (const config of guildGuardConfigs) {
         const moduleCheck = config.mode

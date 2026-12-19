@@ -24,7 +24,12 @@ jest.mock('../../../src/middleware/rateLimit', () => ({
     apiLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
 }))
 
-import { setupInviteRoute, referrerHostOf } from '../../../src/routes/invite'
+import {
+    setupInviteRoute,
+    referrerHostOf,
+    buildShareUrl,
+    isLinkCrawler,
+} from '../../../src/routes/invite'
 
 function buildApp() {
     const app = express()
@@ -75,6 +80,8 @@ describe('GET /invite', () => {
                     utm_medium: undefined,
                     utm_campaign: undefined,
                     utm_content: undefined,
+                    inAppBrowser: false,
+                    crawler: false,
                 },
             }),
         )
@@ -248,5 +255,130 @@ describe('referrerHostOf', () => {
     test('returns null for a missing or malformed referer', () => {
         expect(referrerHostOf(undefined)).toBeNull()
         expect(referrerHostOf('not a url')).toBeNull()
+    })
+})
+
+const INSTAGRAM_IOS_UA =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 300.0.0.0'
+const FACEBOOK_ANDROID_UA =
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/450.0.0.0;]'
+
+describe('GET /invite from the Meta in-app browser', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockInviteClickCreate.mockResolvedValue({})
+        mockGetPrismaClient.mockImplementation(() => ({
+            inviteClick: { create: mockInviteClickCreate },
+        }))
+    })
+
+    test('serves the bridge page instead of redirecting', async () => {
+        const res = await request(buildApp())
+            .get('/invite?utm_source=meta&utm_campaign=br')
+            .set('User-Agent', INSTAGRAM_IOS_UA)
+        expect(res.status).toBe(200)
+        expect(res.headers['content-type']).toContain('text/html')
+        expect(res.headers['cache-control']).toBe('no-store')
+        expect(res.text).toContain('lang="pt-BR"')
+        expect(res.text).toContain('href="https://discord.com/oauth2/authorize')
+        expect(res.text).toContain('Abrir no navegador')
+        expect(res.text).not.toContain('<script')
+    })
+
+    test('still records the click and flags the in-app browser', async () => {
+        await request(buildApp())
+            .get('/invite?utm_source=meta&utm_campaign=es')
+            .set('User-Agent', INSTAGRAM_IOS_UA)
+        expect(mockInviteClickCreate).toHaveBeenCalledTimes(1)
+        expect(mockInfoLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({ inAppBrowser: true }),
+            }),
+        )
+    })
+
+    test('uses an Android intent and the ad language on Android', async () => {
+        const res = await request(buildApp())
+            .get('/invite?utm_source=meta&utm_campaign=es')
+            .set('User-Agent', FACEBOOK_ANDROID_UA)
+        expect(res.text).toContain('lang="es"')
+        expect(res.text).toContain(
+            'href="intent://discord.com/oauth2/authorize',
+        )
+        expect(res.text).toContain('#Intent;scheme=https;end')
+        expect(res.text).not.toContain('Abrir en el navegador')
+    })
+
+    test('offers a share link tagged as share', async () => {
+        const res = await request(buildApp())
+            .get('/invite?utm_source=meta&utm_campaign=br')
+            .set('User-Agent', INSTAGRAM_IOS_UA)
+        expect(res.text).toContain(
+            '/invite?utm_source=meta&amp;utm_medium=share&amp;utm_campaign=br',
+        )
+    })
+
+    test('regular browsers keep the redirect', async () => {
+        const res = await request(buildApp())
+            .get('/invite?utm_source=meta')
+            .set('User-Agent', 'Mozilla/5.0 (Macintosh) Safari/605.1.15')
+        expect(res.status).toBe(302)
+    })
+})
+
+describe('link crawlers', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockInviteClickCreate.mockResolvedValue({})
+    })
+
+    // Prod 2026-12-18: Meta opened the ad URL ~100 times on each save or
+    // publish, and the panel showed 340 meta clicks before the ads ran.
+    test('does not record a click from the Meta crawler', async () => {
+        const res = await request(buildApp())
+            .get('/invite?utm_source=meta&utm_campaign=br')
+            .set(
+                'User-Agent',
+                'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+            )
+        expect(res.status).toBe(302)
+        expect(mockInviteClickCreate).not.toHaveBeenCalled()
+        expect(mockInfoLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({ crawler: true }),
+            }),
+        )
+    })
+
+    test('flags crawler user agents only', () => {
+        expect(isLinkCrawler('meta-externalagent/1.1')).toBe(true)
+        expect(isLinkCrawler('Mozilla/5.0 (compatible; Discordbot/2.0)')).toBe(
+            true,
+        )
+        expect(isLinkCrawler('Mozilla/5.0 (iPhone) Instagram 300.0')).toBe(
+            false,
+        )
+        expect(isLinkCrawler(undefined)).toBe(false)
+    })
+})
+
+describe('buildShareUrl', () => {
+    test('keeps the callback origin and caps the campaign', () => {
+        const url = new URL(
+            buildShareUrl(
+                'https://lucky.example/api/auth/callback',
+                'x'.repeat(300),
+            ),
+        )
+        expect(url.origin).toBe('https://lucky.example')
+        expect(url.searchParams.get('utm_medium')).toBe('share')
+        expect(url.searchParams.get('utm_campaign')).toHaveLength(100)
+    })
+
+    test('omits the campaign when absent', () => {
+        const url = new URL(
+            buildShareUrl('https://lucky.example/api/auth/callback', undefined),
+        )
+        expect(url.searchParams.has('utm_campaign')).toBe(false)
     })
 })

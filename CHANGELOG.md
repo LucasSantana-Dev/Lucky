@@ -5,6 +5,57 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.114.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.113.1...v2.114.0) (2026-12-18)
+
+
+### Features
+
+* **bot:** say the bot is back when an outage lost the session ([#3808](https://github.com/LucasSantana-Dev/Lucky/issues/3808)) ([db23134](https://github.com/LucasSantana-Dev/Lucky/commit/db2313453c83f23db1f729d5bfc2fe4aca5845f1))
+* **frontend:** load the track history page through GraphQL ([#3809](https://github.com/LucasSantana-Dev/Lucky/issues/3809)) ([754ab6f](https://github.com/LucasSantana-Dev/Lucky/commit/754ab6f5a5327f1445fe23ec3683f08675bc0d9c))
+* **invite:** bridge page for Instagram and Facebook in-app browsers ([#3806](https://github.com/LucasSantana-Dev/Lucky/issues/3806)) ([9258386](https://github.com/LucasSantana-Dev/Lucky/commit/9258386edd13493d7125f6aacd92b273d3093a52))
+
+
+### Bug Fixes
+
+* **bot:** keep the /play reply on the track it asked for ([#3810](https://github.com/LucasSantana-Dev/Lucky/issues/3810)) ([d3242b1](https://github.com/LucasSantana-Dev/Lucky/commit/d3242b166898833566fa7f477315ce33337b6c1d))
+* **bot:** skip a /play search hit that has nothing to do with the query ([#3811](https://github.com/LucasSantana-Dev/Lucky/issues/3811)) ([327cba9](https://github.com/LucasSantana-Dev/Lucky/commit/327cba9f09a1fbea104ada38f32778480a5a0c57))
+
+## [2.113.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.113.0...v2.113.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **backend:** limit aliases, depth and cost on /graphql ([#3804](https://github.com/LucasSantana-Dev/Lucky/issues/3804)) ([5eb4df8](https://github.com/LucasSantana-Dev/Lucky/commit/5eb4df8394acde2db7de3fd0c6a9a22198495785))
+
+## [2.113.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.112.1...v2.113.0) (2026-12-18)
+
+
+### Features
+
+* **backend:** read-only GraphQL endpoint at /graphql ([#3797](https://github.com/LucasSantana-Dev/Lucky/issues/3797)) ([20501ab](https://github.com/LucasSantana-Dev/Lucky/commit/20501abe18504b484d2733744e0d63e4b3b1d76d))
+* public live stats page at /stats ([#3800](https://github.com/LucasSantana-Dev/Lucky/issues/3800)) ([35b7efd](https://github.com/LucasSantana-Dev/Lucky/commit/35b7efd9509983ddc6b98d494517d3edc55fcaf9))
+
+
+### Bug Fixes
+
+* **bot:** end the queue when the bot is removed from a server ([#3793](https://github.com/LucasSantana-Dev/Lucky/issues/3793)) ([7a2a3eb](https://github.com/LucasSantana-Dev/Lucky/commit/7a2a3eb558bcfa482ec11d784d97262e54022319))
+* **bot:** treat 16D and other spatial audio uploads as altered versions ([#3794](https://github.com/LucasSantana-Dev/Lucky/issues/3794)) ([b63cff7](https://github.com/LucasSantana-Dev/Lucky/commit/b63cff72f1214bd47b27ce31ef87641ab83ce33c))
+* **nginx:** redirect plain http from cloudflare to https ([#3792](https://github.com/LucasSantana-Dev/Lucky/issues/3792)) ([ec5ffc6](https://github.com/LucasSantana-Dev/Lucky/commit/ec5ffc6262a7a10d4772fbd3a6352918a4fd3c60))
+
+## [2.112.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.112.0...v2.112.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **backend:** skip sentry for own-origin favicon csp reports ([#3787](https://github.com/LucasSantana-Dev/Lucky/issues/3787)) ([0a9226d](https://github.com/LucasSantana-Dev/Lucky/commit/0a9226d50821d2d037f7a9e419d8624bd070cdac))
+* **bot:** bound autoplay seed searches so a slow one cannot sink refill ([#3790](https://github.com/LucasSantana-Dev/Lucky/issues/3790)) ([a428c16](https://github.com/LucasSantana-Dev/Lucky/commit/a428c1664a6f615521af5a84733c3ddc09f0f34f))
+* **bot:** match youtube uploads titled in another script or spelling ([#3791](https://github.com/LucasSantana-Dev/Lucky/issues/3791)) ([452bdaa](https://github.com/LucasSantana-Dev/Lucky/commit/452bdaa44e814234167f6f61066d14ffb461f133))
+* **bot:** never auto-assign roles with staff permissions on join ([#3783](https://github.com/LucasSantana-Dev/Lucky/issues/3783)) ([73c6f42](https://github.com/LucasSantana-Dev/Lucky/commit/73c6f421dc6aa9f1424f86a57bea4db785db71b8))
+* **bot:** report a voice connect timeout once, when recovery gives up ([#3788](https://github.com/LucasSantana-Dev/Lucky/issues/3788)) ([481d42c](https://github.com/LucasSantana-Dev/Lucky/commit/481d42ce80882cef79e5aab1eb8f11f21dea8056))
+* **bot:** stop retrying voice status when the channel refuses access ([#3786](https://github.com/LucasSantana-Dev/Lucky/issues/3786)) ([fd9fb89](https://github.com/LucasSantana-Dev/Lucky/commit/fd9fb89612fb5a8e83b4becb6edc066b79a96c75))
+* **frontend:** rename admin glossary dialog to end a casing collision ([#3785](https://github.com/LucasSantana-Dev/Lucky/issues/3785)) ([5162535](https://github.com/LucasSantana-Dev/Lucky/commit/5162535002e27578cf42a8f8444462d8052806ad))
+* **frontend:** stop stale chunk reload resolving imports to undefined ([#3789](https://github.com/LucasSantana-Dev/Lucky/issues/3789)) ([c8a0179](https://github.com/LucasSantana-Dev/Lucky/commit/c8a01791d87aac22e9a124c7960e963f3931ae5e))
+
 ## [2.112.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.111.2...v2.112.0) (2026-12-15)
 
 

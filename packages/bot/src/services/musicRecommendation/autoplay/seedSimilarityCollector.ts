@@ -259,6 +259,8 @@ const NOTHING_TO_APPLY: ApplyCandidates = async () => {}
 export async function prepareSeedSimilarCandidates(
     ctx: AutoplayContext,
     requestedBy: User | null,
+    /** True once the refill gave up on this run: no further search starts. */
+    shouldStop?: () => boolean,
 ): Promise<ApplyCandidates> {
     const seed = ctx.anchorTrack ?? ctx.currentTrack
     const seedArtist = seed.author?.trim()
@@ -282,8 +284,9 @@ export async function prepareSeedSimilarCandidates(
     const searched = await mapWithConcurrency(
         similar,
         AUTOPLAY_SEARCH_CONCURRENCY,
-        (s) =>
-            searchLastFmQuery(
+        async (s) => {
+            if (shouldStop?.()) return []
+            return searchLastFmQuery(
                 ctx.queue,
                 cleanSearchQuery(s.title, s.artist),
                 requestedBy,
@@ -298,7 +301,8 @@ export async function prepareSeedSimilarCandidates(
                     error,
                 })
                 return []
-            }),
+            })
+        },
     )
     // One failure only drops its pick; all of them failing is a provider
     // outage, which must stay visible.

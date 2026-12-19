@@ -190,6 +190,39 @@ describe('searchLastFmQuery', () => {
         expect(result[0]).toBe(track)
     })
 
+    describe('per-search timeout (LUCKY-8G)', () => {
+        beforeEach(() => jest.useFakeTimers())
+        afterEach(() => jest.useRealTimers())
+
+        const hangingQueue = (): GuildQueue => {
+            const queue = createQueue()
+            ;(queue.player.search as jest.Mock).mockImplementation(
+                () => new Promise(() => {}),
+            )
+            return queue
+        }
+
+        it('gives up on a search that never answers after 5 s, as no result', async () => {
+            let result: Track[] | undefined
+            void searchLastFmQuery(hangingQueue(), 'q', createUser()).then(
+                (r) => {
+                    result = r
+                },
+            )
+
+            await jest.advanceTimersByTimeAsync(4_999)
+            expect(result).toBeUndefined()
+            await jest.advanceTimersByTimeAsync(1)
+
+            expect(result).toEqual([])
+            expect(warnLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: expect.stringContaining('timed out'),
+                }),
+            )
+        })
+    })
+
     it('searches without a requester on a restored session (#3072)', async () => {
         const track = createTrack()
         const queue = createQueue({ tracks: [track] })
@@ -405,6 +438,37 @@ describe('Spotify 429 block and per-replenish cap (#2972)', () => {
                     artist: `A${i}`,
                 })),
             )
+        })
+
+        it('does not let a hung search hold the Last.fm library collector', async () => {
+            jest.useFakeTimers()
+            consumeLastFmSeedSliceMock.mockResolvedValue(
+                Array.from({ length: 4 }, (_, i) => ({
+                    title: `T${i}`,
+                    artist: `A${i}`,
+                })),
+            )
+            getTagTopTracksMock.mockResolvedValue([])
+            const queue = createQueue({ tracks: [createTrack()] })
+            ;(queue.player.search as jest.Mock).mockImplementationOnce(
+                () => new Promise(() => {}),
+            )
+            let done = false
+            void collectLastFmCandidates(
+                createAutoplayContext({ queue }),
+                createUser(),
+                new Map(),
+            ).then(() => {
+                done = true
+            })
+
+            await jest.advanceTimersByTimeAsync(5_000)
+
+            expect(done).toBe(true)
+            expect(
+                (queue.player.search as jest.Mock).mock.calls.length,
+            ).toBeGreaterThan(1)
+            jest.useRealTimers()
         })
 
         it('caps Spotify text searches for the whole replenish', async () => {

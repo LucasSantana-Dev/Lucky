@@ -24,8 +24,12 @@ import type { GuildQueue } from 'discord-player'
 import { whenExtractorsReady } from '../../handlers/player/extractorReadiness'
 import { guildReceiving, isGuildReceived } from '../handover/guildHandoverState'
 import { applyStoredAutoplayPreference } from '../../functions/music/commands/play/handlers/autoplayPreference'
+import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 
 const STARTUP_MAX_AGE_MS = 30 * 60 * 1_000
+// A session older than this was not cut by an outage this boot follows:
+// nobody there remembers it, so the "back" note would be noise.
+export const OUTAGE_NOTE_MAX_AGE_MS = 12 * 60 * 60 * 1_000
 // Long enough for a normal registration (about 4 s at boot), short enough
 // that a stuck one cannot hold every listener in silence.
 const STARTUP_EXTRACTOR_WAIT_MS = 8_000
@@ -172,6 +176,9 @@ export async function restoreGuildSession(
         if (ageMs > STARTUP_MAX_AGE_MS) {
             lossDetail = 'stale_snapshot'
             await musicSessionSnapshotService.deleteSnapshot(guildId)
+            if (hadPlayback && ageMs <= OUTAGE_NOTE_MAX_AGE_MS) {
+                await postBackAfterOutage(guild, snapshot)
+            }
             warnLog({
                 message: 'Startup session sweep: stale snapshot deleted',
                 data: { guildId, ageMs, maxAgeMs: STARTUP_MAX_AGE_MS },
@@ -422,4 +429,44 @@ function restoredPanelChannel(
     const candidate = stored ?? voiceChannel
     if (!candidate.isTextBased()) return undefined
     return candidate as unknown as NonNullable<QueueMetadata['channel']>
+}
+
+/**
+ * The bot was down longer than a restore can cover (power cut, host
+ * outage): the session it was playing is gone. Three big servers stopped
+ * for good after the 2026-12-11 power cut with no word from the bot. One
+ * short note in the chat the panel lived in says it is back and how to play
+ * again. Once per lost session; best effort, never throws.
+ */
+async function postBackAfterOutage(
+    guild: Guild,
+    snapshot: {
+        voiceChannelId?: string | null
+        currentTrack: SnapshotTrack | null
+    },
+): Promise<void> {
+    try {
+        const voice = snapshot.voiceChannelId
+            ? guild.channels.cache.get(snapshot.voiceChannelId)
+            : undefined
+        const target =
+            (snapshot.currentTrack?.panelChannelId
+                ? guild.channels.cache.get(snapshot.currentTrack.panelChannelId)
+                : undefined) ?? voice
+        if (!target?.isTextBased()) return
+        const t = await translatorForInteraction({ guildId: guild.id, guild })
+        await target.send({ content: t('music.restartNotice.backAfterOutage') })
+        infoLog({
+            message: 'Startup session sweep: posted back-after-outage note',
+            data: { guildId: guild.id },
+        })
+    } catch (error) {
+        // Missing permission or a deleted chat: nothing else to do.
+        warnLog({
+            message:
+                'Startup session sweep: could not post back-after-outage note',
+            data: { guildId: guild.id },
+            error,
+        })
+    }
 }

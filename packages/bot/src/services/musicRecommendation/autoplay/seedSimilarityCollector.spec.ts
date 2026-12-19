@@ -67,6 +67,7 @@ jest.mock('./lastFmSeeder', () => ({
 import {
     collectSeedSimilarCandidates,
     fetchDeezerSimilar,
+    prepareSeedSimilarCandidates,
 } from './seedSimilarityCollector'
 
 function createTrack(
@@ -169,6 +170,41 @@ describe('collectSeedSimilarCandidates', () => {
         )
         const call = upsertScoredCandidateMock.mock.calls[0]
         expect((call?.[2] as { source: string })?.source).toBe('seed-similar')
+    })
+
+    it('starts no search once shouldStop is true, and still searches when it is false or absent', async () => {
+        getSimilarTracksMock.mockResolvedValue([
+            { title: 'Sim', artist: 'SimA', match: 1 },
+            { title: 'Sim2', artist: 'SimB', match: 1 },
+        ])
+        const candidates = new Map()
+
+        const stopped = await prepareSeedSimilarCandidates(
+            createAutoplayContext({
+                currentTrack: createTrack('Stop Song', 'Stop Artist'),
+            }),
+            createUser(),
+            () => true,
+        )
+        await stopped(candidates)
+        expect(searchLastFmQueryMock).not.toHaveBeenCalled()
+        expect(candidates.size).toBe(0)
+
+        await prepareSeedSimilarCandidates(
+            createAutoplayContext({
+                currentTrack: createTrack('Stop Song', 'Stop Artist'),
+            }),
+            createUser(),
+            () => false,
+        )
+        expect(searchLastFmQueryMock).toHaveBeenCalledTimes(2)
+        await prepareSeedSimilarCandidates(
+            createAutoplayContext({
+                currentTrack: createTrack('Stop Song', 'Stop Artist'),
+            }),
+            createUser(),
+        )
+        expect(searchLastFmQueryMock).toHaveBeenCalledTimes(4)
     })
 
     it('threads the replenish Spotify search budget into every search (#2971)', async () => {

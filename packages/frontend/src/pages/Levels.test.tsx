@@ -141,7 +141,9 @@ describe('Levels', () => {
             expect(api.levels.getConfig).toHaveBeenCalledWith('123456')
         })
 
-        const enableSwitch = screen.getByRole('switch', { name: /enable xp/i })
+        const enableSwitch = await screen.findByRole('switch', {
+            name: /enable xp/i,
+        })
         expect(enableSwitch).toBeChecked()
 
         const inputs = container.querySelectorAll(
@@ -270,37 +272,25 @@ describe('Levels', () => {
 
     test('updates xp per message input', async () => {
         mockGuildStore()
-        const { container } = render(<Levels />)
+        render(<Levels />)
 
-        await waitFor(() => {
-            expect(api.levels.getConfig).toHaveBeenCalled()
-        })
+        const xpInput = (await screen.findByLabelText(
+            /xp per message/i,
+        )) as HTMLInputElement
+        expect(xpInput.value).toBe('15')
+        fireEvent.change(xpInput, { target: { value: '25' } })
 
-        const inputs = container.querySelectorAll(
-            'input[type="number"]',
-        ) as NodeListOf<HTMLInputElement>
-        const xpInput = Array.from(inputs).find(
-            (input) => Number(input.min) === 1 && Number(input.max) === 1000,
-        )
-        expect(xpInput).toBeDefined()
-
-        if (xpInput) {
-            fireEvent.change(xpInput, { target: { value: '25' } })
-            expect(xpInput.value).toBe('25')
-        }
+        expect(xpInput.value).toBe('25')
     })
 
     test('updates cooldown input', async () => {
         mockGuildStore()
-        const { container } = render(<Levels />)
+        render(<Levels />)
 
-        await waitFor(() => {
-            expect(api.levels.getConfig).toHaveBeenCalled()
-        })
-
-        const cooldownInput = container.querySelector(
-            'input[type="number"][value="60000"]',
-        ) as HTMLInputElement
+        const cooldownInput = (await screen.findByLabelText(
+            /cooldown/i,
+        )) as HTMLInputElement
+        expect(cooldownInput.value).toBe('60000')
         fireEvent.change(cooldownInput, { target: { value: '90000' } })
 
         expect(cooldownInput.value).toBe('90000')

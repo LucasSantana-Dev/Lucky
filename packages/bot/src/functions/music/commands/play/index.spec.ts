@@ -1127,7 +1127,7 @@ describe('play command: early reply and start failure (#2741)', () => {
     const track = {
         id: 'track-1',
         title: 'Song A',
-        author: 'Artist A',
+        author: 'Test Query',
         url: 'https://example.com/a',
         metadata: null,
         setMetadata: jest.fn(),
@@ -1482,7 +1482,7 @@ describe('play command: characterization of remaining handler branches', () => {
     const track = {
         id: 'track-1',
         title: 'Song A',
-        author: 'Artist A',
+        author: 'Test Query',
         url: 'https://example.com/a',
         metadata: null,
         setMetadata: jest.fn(),

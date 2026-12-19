@@ -7,9 +7,11 @@ import {
 } from './voiceConnectTimeout'
 
 const warnLogMock = jest.fn()
+const errorLogMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
     warnLog: (...args: unknown[]) => warnLogMock(...args),
+    errorLog: (...args: unknown[]) => errorLogMock(...args),
 }))
 
 function abortError(): Error {
@@ -182,6 +184,16 @@ describe('voiceConnectTimeout', () => {
         expect(queue.delete).toHaveBeenCalledTimes(1)
     })
 
+    it('only warns when the queue gives up with no track to play', () => {
+        const { queue } = stuckQueue({ currentTrack: null })
+
+        recoverFromVoiceConnectTimeout(queue as any, 1_000)
+
+        expect(queue.delete).toHaveBeenCalledTimes(1)
+        expect(warnLogMock).toHaveBeenCalledTimes(1)
+        expect(errorLogMock).not.toHaveBeenCalled()
+    })
+
     it('deletes the queue when the retry play rejects', async () => {
         const { queue, play } = stuckQueue()
         play.mockReturnValueOnce(Promise.reject(new Error('no connection')))
@@ -190,6 +202,41 @@ describe('voiceConnectTimeout', () => {
         await new Promise((resolve) => setImmediate(resolve))
 
         expect(queue.delete).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports the give up once at error level with guild, attempts and status', () => {
+        const { queue, dispatcher } = stuckQueue()
+        let now = 1_000
+        for (let i = 0; i < VOICE_CONNECT_RETRY_DELAYS_MS.length; i++) {
+            dispatcher.audioResource = { ended: false }
+            recoverFromVoiceConnectTimeout(queue as any, now)
+            now += 20_000
+        }
+        expect(errorLogMock).not.toHaveBeenCalled()
+        expect(queue.delete).not.toHaveBeenCalled()
+
+        dispatcher.audioResource = { ended: false }
+        recoverFromVoiceConnectTimeout(queue as any, now)
+
+        expect(queue.delete).toHaveBeenCalledTimes(1)
+        expect(errorLogMock).toHaveBeenCalledTimes(1)
+        const params = errorLogMock.mock.calls[0][0]
+        expect(params.error).toBeInstanceOf(Error)
+        expect(params.data).toMatchObject({
+            guildId: 'guild-1',
+            attempts: VOICE_CONNECT_RETRY_DELAYS_MS.length,
+            connectionStatus: 'signalling',
+        })
+    })
+
+    it('reports nothing at error level while a retry is still in progress', () => {
+        const { queue, rejoin } = stuckQueue()
+
+        recoverFromVoiceConnectTimeout(queue as any, 1_000)
+
+        expect(rejoin).toHaveBeenCalledTimes(1)
+        expect(warnLogMock).toHaveBeenCalledTimes(1)
+        expect(errorLogMock).not.toHaveBeenCalled()
     })
 
     it('leaves a queue that is really playing alone', () => {

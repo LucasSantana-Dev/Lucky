@@ -12,6 +12,11 @@ import { useGuildSelection } from '@/hooks/useGuildSelection'
 import { useGuildStore } from '@/stores/guildStore'
 import { hasModuleAccess } from '@/lib/rbac'
 import { api } from '@/services/api'
+import {
+    fetchTrackHistoryPage,
+    type HistoryStats,
+    type HistoryTrack,
+} from '@/services/trackHistoryGraphql'
 import StatTile from '@/components/ui/StatTile'
 import TrackCover from '@/components/Music/TrackCover'
 import ArtistAvatar from '@/components/Music/ArtistAvatar'
@@ -28,34 +33,9 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog'
 
-interface TrackEntry {
-    trackId: string
-    title: string
-    author: string
-    duration: string
-    url: string
-    timestamp: number
-    playedBy?: string
-    playedByName?: string | null
-    thumbnail?: string
-}
-
-interface TopTrack {
-    trackId: string
-    title: string
-    author?: string
-    url?: string
-    thumbnail?: string
-    plays: number
-}
-
-interface Stats {
-    totalTracks: number
-    totalPlayTime: number
-    topArtists: Array<{ artist: string; plays: number }>
-    topTracks: TopTrack[]
-    lastUpdated: string
-}
+type TrackEntry = HistoryTrack
+type Stats = HistoryStats
+type TopTrack = HistoryStats['topTracks'][number]
 
 function formatPlayTime(seconds: number): string {
     const hrs = Math.floor(seconds / 3600)
@@ -115,19 +95,19 @@ export default function TrackHistoryPage() {
             setError(null)
             try {
                 const offset = reset ? 0 : (page - 1) * PAGE_SIZE
-                const [histRes, statsRes] = await Promise.all([
-                    api.trackHistory.getHistory(guildId, PAGE_SIZE, offset),
-                    reset
-                        ? api.trackHistory.getStats(guildId)
-                        : Promise.resolve(null),
-                ])
+                const res = await fetchTrackHistoryPage({
+                    guildId,
+                    limit: PAGE_SIZE,
+                    offset,
+                    withStats: reset,
+                })
                 if (reset) {
-                    setHistory(histRes.data.history)
-                    setStats(statsRes?.data.stats ?? null)
+                    setHistory(res.history)
+                    setStats(res.stats)
                 } else {
-                    setHistory((prev) => [...prev, ...histRes.data.history])
+                    setHistory((prev) => [...prev, ...res.history])
                 }
-                setTotal(histRes.data.total)
+                setTotal(res.total)
             } catch {
                 setError(t('trackHistory.failedToLoadHistory'))
             } finally {
