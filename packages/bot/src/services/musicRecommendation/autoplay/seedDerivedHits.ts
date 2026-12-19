@@ -69,7 +69,6 @@ export async function addSeedDerivedHits(
             implicitLikeKeys: ctx.implicitLikeKeys,
             dislikedWeights: ctx.dislikedWeights,
             sessionMood: ctx.sessionMood,
-            skipNoveltyBoost: true,
             // Seed-derived: relax the genre guards to the safe radius around
             // the seed so related-but-different artists aren't scored out.
             seedDerived: true,

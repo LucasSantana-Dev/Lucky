@@ -484,7 +484,7 @@ describe('candidateScorer', () => {
                 expect(score(3) - score(0)).toBeCloseTo(penalty, 5)
             })
 
-            it('drops the novelty and discovery boosts when restless', () => {
+            it('drops the discovery boost when restless', () => {
                 const score = (restless: boolean) =>
                     calculateRecommendationScore({
                         candidate: createTrack({
@@ -498,9 +498,7 @@ describe('candidateScorer', () => {
                     })
                 const calm = score(false)
                 const restless = score(true)
-                expect(calm.signals).toContain('session novelty')
                 expect(calm.signals).toContain('discovery boost')
-                expect(restless.signals).not.toContain('session novelty')
                 expect(restless.signals).not.toContain('discovery boost')
                 expect(restless.score).toBeLessThan(calm.score)
             })
@@ -1068,7 +1066,7 @@ describe('candidateScorer', () => {
     describe('co-credited artist', () => {
         // Prod 2026-10-15: "Michael Jackson, Steve Aoki" counted as a new
         // artist on a Michael Jackson seed, so it dodged the same-artist
-        // penalty and picked up session novelty.
+        // penalty.
         it.each([
             ['Billie Jean', 'Michael Jackson', 'Michael Jackson, Steve Aoki'],
             ["Baby's On Fire", 'Die Antwoord', 'Die Antwoord, G.O.D.'],
@@ -1085,7 +1083,6 @@ describe('candidateScorer', () => {
                 const solo = score(artist)
                 const credited = score(coCredit)
                 expect(credited.score).toBeCloseTo(solo.score)
-                expect(credited.signals).not.toContain('session novelty')
             },
         )
 
@@ -1115,7 +1112,6 @@ describe('candidateScorer', () => {
                 recentArtists: new Set(['michael jackson']),
                 recentArtistIndices: new Map([['michael jackson', 1]]),
             })
-            expect(result.signals).not.toContain('session novelty')
             expect(result.signals).toContain('recency decay')
         })
     })
@@ -1187,8 +1183,18 @@ describe('candidateScorer', () => {
             expect(many.score - base.score).toBeCloseTo(0.4)
         })
 
-        it('a dislike on one song demotes the same artist below an equal unrelated candidate', () => {
-            const dislikedWeights = votes('Billie Jean')
+        // Decayed votes are 0.15..1 each, so a weak or old dislike stays a
+        // penalty and a fresh one is a veto.
+        const weakVotes = (...titles: string[]) =>
+            new Map(
+                titles.map((t) => [
+                    normalizeTrackKey(t, 'Michael Jackson'),
+                    0.2,
+                ]),
+            )
+
+        it('a weak dislike on one song demotes the same artist below an equal unrelated candidate', () => {
+            const dislikedWeights = weakVotes('Billie Jean')
             const disliked = score(sameArtist, { dislikedWeights })
             const other = score(unrelated, { dislikedWeights })
             expect(disliked.score).toBeLessThan(other.score)
@@ -1196,15 +1202,23 @@ describe('candidateScorer', () => {
             expect(disliked.signals).toContain('disliked artist')
         })
 
-        it('two disliked songs of an artist weigh more than one', () => {
+        it('two weak disliked songs of an artist weigh more than one', () => {
             const one = score(sameArtist, {
-                dislikedWeights: votes('Billie Jean'),
+                dislikedWeights: weakVotes('Billie Jean'),
             })
             const two = score(sameArtist, {
-                dislikedWeights: votes('Billie Jean', 'Thriller'),
+                dislikedWeights: weakVotes('Billie Jean', 'Thriller'),
             })
             expect(two.score).toBeLessThan(one.score)
             expect(two.score).toBeGreaterThan(-Infinity)
+        })
+
+        it('a fresh dislike vetoes the artist', () => {
+            const result = score(sameArtist, {
+                dislikedWeights: votes('Billie Jean'),
+            })
+            expect(result.score).toBe(-Infinity)
+            expect(result.veto).toBe('disliked-artist')
         })
 
         it('buildArtistFeedbackWeights sums per primary artist and caps at 2', () => {

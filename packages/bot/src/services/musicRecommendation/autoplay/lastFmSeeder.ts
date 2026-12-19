@@ -236,7 +236,6 @@ export async function collectLastFmCandidates(
                 implicitLikeKeys: ctx.implicitLikeKeys,
                 dislikedWeights: ctx.dislikedWeights,
                 sessionMood: ctx.sessionMood,
-                skipNoveltyBoost: true,
                 // Seeds are the user's Last.fm profile, not the session seed,
                 // so these are not inside the session's safe radius: keep the
                 // strict genre guard (ADR 2026-06-07, addendum 2026-09-29).
@@ -316,7 +315,6 @@ export async function collectLastFmCandidates(
                     implicitLikeKeys: ctx.implicitLikeKeys,
                     dislikedWeights: ctx.dislikedWeights,
                     sessionMood: ctx.sessionMood,
-                    skipNoveltyBoost: true,
                     seedDerived: false,
                     genreContext: {
                         candidateTags: tags,
@@ -405,7 +403,6 @@ export async function collectLastFmCandidates(
                         implicitLikeKeys: ctx.implicitLikeKeys,
                         dislikedWeights: ctx.dislikedWeights,
                         sessionMood: ctx.sessionMood,
-                        skipNoveltyBoost: true,
                         genreContext: {
                             candidateTags: tags,
                             currentTrackTags,

@@ -29,7 +29,6 @@ export type RecommendationSignal =
     | 'implicit dislike'
     | 'album match'
     | 'deep-dive artist'
-    | 'session novelty'
     | 'source variety'
     | 'similar title mood'
     | 'similar energy'
@@ -59,6 +58,7 @@ export type VetoReason =
     | 'cross-locale'
     | 'cross-genre'
     | 'disliked'
+    | 'disliked-artist'
     | 'other-version'
     | 'live-version'
 
