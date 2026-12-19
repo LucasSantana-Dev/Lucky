@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { infoLog, warnLog } from '../general/log'
+import { noteCacheHit, resetHotCacheKeysForTests } from './hotCacheKeys'
 import {
     type CachedSpotifyResponse,
     cacheEntryOf,
@@ -356,6 +357,7 @@ async function guardedFetch(
     const cached = await readCache(key)
     if (cached) {
         hourCache.hits += 1
+        noteCacheHit(key, url)
         return responseOf(cached)
     }
     const pending = inFlight.get(key)
@@ -506,5 +508,6 @@ export function resetSpotifyGateForTests(
     hourRefused = { blocked: 0, budget: 0 }
     hourCache = { hits: 0, shared: 0, misses: 0 }
     inFlight.clear()
+    resetHotCacheKeysForTests()
     redisOverride = redisForTests
 }

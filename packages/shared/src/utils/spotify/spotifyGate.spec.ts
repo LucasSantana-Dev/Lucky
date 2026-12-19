@@ -13,6 +13,7 @@ const infoLogMock = jest.fn<(...a: any[]) => void>()
 jest.mock('../general/log', () => ({
     warnLog: (...a: unknown[]) => warnLogMock(...a),
     infoLog: (...a: unknown[]) => infoLogMock(...a),
+    errorLog: jest.fn(),
 }))
 
 import {
