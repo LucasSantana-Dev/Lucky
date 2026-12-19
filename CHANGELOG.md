@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.114.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.114.0...v2.114.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **bot:** give each yt-dlp run its own copy of the YouTube cookies ([#3817](https://github.com/LucasSantana-Dev/Lucky/issues/3817)) ([e414d30](https://github.com/LucasSantana-Dev/Lucky/commit/e414d3057afdd29ec382f220136bafbc2740bcc3))
+* **invite:** do not count link-preview crawlers as invite clicks ([#3814](https://github.com/LucasSantana-Dev/Lucky/issues/3814)) ([5d63b2e](https://github.com/LucasSantana-Dev/Lucky/commit/5d63b2e00dfd3b157ffb6febb1967a360d34c3ce))
+* **shared:** name the caller when the same Spotify answer is read in a loop ([#3818](https://github.com/LucasSantana-Dev/Lucky/issues/3818)) ([cef63b7](https://github.com/LucasSantana-Dev/Lucky/commit/cef63b7506ce18ccc4a3bb103aa13978129c236a))
+
 ## [2.114.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.113.1...v2.114.0) (2026-12-18)
 
 
