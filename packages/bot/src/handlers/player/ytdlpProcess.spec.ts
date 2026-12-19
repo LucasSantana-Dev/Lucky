@@ -13,7 +13,9 @@ const mockStatSync = jest.fn()
 const mockAccessSync = jest.fn()
 const mockMkdtempSync = jest.fn((prefix: string) => `${prefix}XXXXXX`)
 const mockRmSync = jest.fn()
+const mockCopyFileSync = jest.fn()
 jest.mock('node:fs', () => ({
+    copyFileSync: (...args: unknown[]) => mockCopyFileSync(...args),
     statSync: (...args: unknown[]) => mockStatSync(...args),
     accessSync: (...args: unknown[]) => mockAccessSync(...args),
     mkdtempSync: (prefix: string) => mockMkdtempSync(prefix),
@@ -164,6 +166,7 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         mockStatSync.mockReset()
         mockMkdtempSync.mockClear()
         mockRmSync.mockClear()
+        mockCopyFileSync.mockReset()
         mockAccessSync.mockReset()
         mockInfoLog.mockReset()
         mockWarnLog.mockReset()
@@ -218,9 +221,41 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
 
             expect(mockSpawn).toHaveBeenCalledTimes(2)
             const args = spawnArgs(1)
-            expect(args[args.indexOf('--cookies') + 1]).toBe(cookiesPath)
+            // yt-dlp gets a private copy in its work dir, never the file.
+            const workDir = mockSpawn.mock.calls[1]?.[2]?.cwd as string
+            expect(args[args.indexOf('--cookies') + 1]).toBe(
+                `${workDir}/cookies.txt`,
+            )
+            expect(mockCopyFileSync).toHaveBeenCalledWith(
+                cookiesPath,
+                `${workDir}/cookies.txt`,
+            )
         },
     )
+
+    it('falls back to the configured file when the private copy fails', async () => {
+        readableCookies()
+        mockCopyFileSync.mockImplementationOnce(() => {
+            throw new Error('ENOSPC')
+        })
+        script(SIGN_IN, 'ok')
+
+        await streamViaYtDlp(validUrl)
+
+        const args = spawnArgs(1)
+        expect(args[args.indexOf('--cookies') + 1]).toBe(cookiesPath)
+    })
+
+    it('does not retry with an empty cookies file', async () => {
+        process.env.YTDLP_COOKIES_FILE = cookiesPath
+        mockStatSync.mockReturnValue({ isFile: () => true, size: 0 })
+        mockAccessSync.mockReturnValue(undefined)
+        script(SIGN_IN)
+
+        await expect(streamViaYtDlp(validUrl)).rejects.toThrow()
+
+        expect(mockSpawn).toHaveBeenCalledTimes(1)
+    })
 
     it('retries a 403 once without cookies, even when cookies are configured', async () => {
         readableCookies()

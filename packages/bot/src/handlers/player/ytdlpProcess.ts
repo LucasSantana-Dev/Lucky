@@ -1,6 +1,13 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { accessSync, constants, mkdtempSync, rmSync, statSync } from 'node:fs'
+import {
+    accessSync,
+    constants,
+    copyFileSync,
+    mkdtempSync,
+    rmSync,
+    statSync,
+} from 'node:fs'
 import { setPriority, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -181,7 +188,10 @@ function warnIfCookiesUnusable(error: unknown): void {
 
 function isReadableFile(cookiesFile: string): boolean {
     try {
-        if (!statSync(cookiesFile).isFile()) return false
+        const stats = statSync(cookiesFile)
+        // An empty file is as good as none: yt-dlp rejects it as "not a
+        // Netscape format cookies file" and the attempt fails outright.
+        if (!stats.isFile() || stats.size === 0) return false
         accessSync(cookiesFile, constants.R_OK)
         return true
     } catch {
@@ -213,6 +223,30 @@ function ytdlpCookiesArgs(): string[] {
         })
     }
     return ['--cookies', cookiesFile]
+}
+
+// yt-dlp writes its cookie jar back to the --cookies file when it exits, and
+// one killed while writing (timeout, lost race) leaves the file empty. On
+// 2026-12-14 and 2026-12-19 the shared file went to 0 bytes and every YouTube
+// stream failed until it was restored by hand. Each run reads and writes its
+// own copy inside its work dir instead, so the configured file is only read.
+// When the copy fails the run keeps the configured file, as before.
+export function privateCookiesArgs(
+    cookiesArgs: string[],
+    workDir: string,
+): string[] {
+    const flag = cookiesArgs.indexOf('--cookies')
+    const source = flag >= 0 ? cookiesArgs[flag + 1] : undefined
+    if (!source) return cookiesArgs
+    const copy = join(workDir, 'cookies.txt')
+    try {
+        copyFileSync(source, copy)
+    } catch {
+        return cookiesArgs
+    }
+    const args = [...cookiesArgs]
+    args[flag + 1] = copy
+    return args
 }
 
 // ADR 2026-06-18, step 2 of the escalation ladder (amendment 2026-10-21):
@@ -532,7 +566,7 @@ function spawnYtDlp(
                 `node:${process.execPath}`,
                 ...ytdlpYoutubeClientArgs(url, cookiesArgs.length > 0),
                 ...ytdlpPotProviderArgs(url),
-                ...cookiesArgs,
+                ...privateCookiesArgs(cookiesArgs, workDir),
                 url,
             ],
             { stdio: ['ignore', 'pipe', 'pipe'], cwd: workDir },
