@@ -28,6 +28,7 @@ import {
     setupInviteRoute,
     referrerHostOf,
     buildShareUrl,
+    isLinkCrawler,
 } from '../../../src/routes/invite'
 
 function buildApp() {
@@ -80,6 +81,7 @@ describe('GET /invite', () => {
                     utm_campaign: undefined,
                     utm_content: undefined,
                     inAppBrowser: false,
+                    crawler: false,
                 },
             }),
         )
@@ -321,6 +323,42 @@ describe('GET /invite from the Meta in-app browser', () => {
             .get('/invite?utm_source=meta')
             .set('User-Agent', 'Mozilla/5.0 (Macintosh) Safari/605.1.15')
         expect(res.status).toBe(302)
+    })
+})
+
+describe('link crawlers', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockInviteClickCreate.mockResolvedValue({})
+    })
+
+    // Prod 2026-12-18: Meta opened the ad URL ~100 times on each save or
+    // publish, and the panel showed 340 meta clicks before the ads ran.
+    test('does not record a click from the Meta crawler', async () => {
+        const res = await request(buildApp())
+            .get('/invite?utm_source=meta&utm_campaign=br')
+            .set(
+                'User-Agent',
+                'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+            )
+        expect(res.status).toBe(302)
+        expect(mockInviteClickCreate).not.toHaveBeenCalled()
+        expect(mockInfoLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({ crawler: true }),
+            }),
+        )
+    })
+
+    test('flags crawler user agents only', () => {
+        expect(isLinkCrawler('meta-externalagent/1.1')).toBe(true)
+        expect(isLinkCrawler('Mozilla/5.0 (compatible; Discordbot/2.0)')).toBe(
+            true,
+        )
+        expect(isLinkCrawler('Mozilla/5.0 (iPhone) Instagram 300.0')).toBe(
+            false,
+        )
+        expect(isLinkCrawler(undefined)).toBe(false)
     })
 })
 

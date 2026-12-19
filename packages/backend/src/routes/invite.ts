@@ -104,6 +104,16 @@ export function buildShareUrl(
     return url.toString()
 }
 
+// Link-preview and ad-review crawlers open the ad URL many times when an ad
+// is saved or published (Meta opened it ~100 times per edit on 18/12).
+// They are not people, so they must not count as invite clicks.
+const LINK_CRAWLER_UA =
+    /facebookexternalhit|facebot|meta-external(agent|fetcher)|adsbot|googlebot|bingbot|twitterbot|discordbot|slackbot|telegrambot|linkedinbot|whatsapp/i
+
+export function isLinkCrawler(userAgent: string | undefined): boolean {
+    return LINK_CRAWLER_UA.test(userAgent ?? '')
+}
+
 export function setupInviteRoute(app: Express): void {
     app.get('/invite', apiLimiter, (req: Request, res: Response) => {
         const utm_source = toUtmString(req.query.utm_source)
@@ -111,6 +121,8 @@ export function setupInviteRoute(app: Express): void {
         const utm_campaign = toUtmString(req.query.utm_campaign)
         const utm_content = toUtmString(req.query.utm_content)
         const clickId = newInviteClickId()
+        const userAgent = req.get('user-agent')
+        const crawler = isLinkCrawler(userAgent)
 
         try {
             infoLog({
@@ -121,7 +133,8 @@ export function setupInviteRoute(app: Express): void {
                     utm_medium,
                     utm_campaign,
                     utm_content,
-                    inAppBrowser: isMetaInAppBrowser(req.get('user-agent')),
+                    inAppBrowser: isMetaInAppBrowser(userAgent),
+                    crawler,
                 },
             })
         } catch (err) {
@@ -135,7 +148,6 @@ export function setupInviteRoute(app: Express): void {
             undefined,
             clickId,
         )
-        const userAgent = req.get('user-agent')
 
         if (isMetaInAppBrowser(userAgent)) {
             res.status(200)
@@ -155,6 +167,8 @@ export function setupInviteRoute(app: Express): void {
         } else {
             res.redirect(302, authorizeUrl)
         }
+
+        if (crawler) return
 
         recordInviteClick({
             clickId,
