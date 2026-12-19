@@ -252,7 +252,9 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         mockAccessSync.mockReturnValue(undefined)
         script(SIGN_IN)
 
-        await expect(streamViaYtDlp(validUrl)).rejects.toThrow()
+        await expect(streamViaYtDlp(validUrl)).rejects.toThrow(
+            /Sign in to confirm/,
+        )
 
         expect(mockSpawn).toHaveBeenCalledTimes(1)
     })
