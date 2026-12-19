@@ -24,6 +24,9 @@ const SCORE_DURATION_BONUS_THRESHOLD = 0.05
 const SCORE_ACOUSTICNESS_MATCH = 0.1
 const SCORE_BLOCKED_ARTIST = -0.4
 const SCORE_FREQUENT_ARTIST = -0.2
+// Tracks over 7 minutes: skipped early 24% of the time vs 6% overall
+// (offline eval, 18/11 to 19/12/2026), so -0.2 was too mild.
+const SCORE_LONG_TRACK = -0.4
 const SCORE_GENRE_TAG_MAX = 0.2
 const SCORE_GENRE_TAG_PER_MATCH = 0.05
 const SCORE_LIKED_ARTIST_WEIGHT = 0.2
@@ -65,8 +68,8 @@ export const RECENCY_WINDOW_TRACKS = 10
 const SCORE_AUTOPLAY_ONLY_REPEAT_STEP = -0.25
 const SCORE_AUTOPLAY_ONLY_REPEAT_MAX = -0.75
 // Unrequested remix penalty: a remix credited to "Artist, Remixer" dodges the
-// same-artist penalty (-0.35) and picks up session novelty (+0.15), so it led
-// the original by ~0.5 in prod. Must outweigh that gap.
+// same-artist penalty (-0.35), so it led the original in prod. Must outweigh
+// that gap.
 const SCORE_UNREQUESTED_REMIX = -0.6
 // Remix-family markers only. Official cuts ("Single Edit", "Single Mix",
 // "Remaster") are left alone.
@@ -241,7 +244,6 @@ export interface ScoringContext {
     likedArtistWeights?: Map<string, number>
     dislikedArtistWeights?: Map<string, number>
     sessionMood?: SessionMood | null
-    skipNoveltyBoost?: boolean
     /**
      * True when the candidate came from a Last.fm-similarity-vetted source
      * (seed-similar / lastfm-similar / lastfm-loved) — i.e. inside the "safe
@@ -355,7 +357,6 @@ export function calculateRecommendationScore(ctx: ScoringContext): {
         likedArtistWeights = new Map<string, number>(),
         dislikedArtistWeights = new Map<string, number>(),
         sessionMood = null,
-        skipNoveltyBoost = false,
         seedDerived = false,
         genreContext = {},
         replayFrequentTrackIds = new Set(),
@@ -381,7 +382,7 @@ export function calculateRecommendationScore(ctx: ScoringContext): {
     )
     // Compare on the first credited artist: "Michael Jackson, Steve Aoki" is
     // still Michael Jackson, so a co-credit does not dodge the same-artist
-    // penalty or earn session novelty.
+    // penalty.
     const currentArtist = primaryArtistKey(currentTrack.author)
     const candidateArtist = primaryArtistKey(candidate.author)
     const candidateAuthor = cleanAuthor(candidate.author)
@@ -546,6 +547,12 @@ export function calculateRecommendationScore(ctx: ScoringContext): {
     }
     const dislikedArtistWeight = dislikedArtistWeights.get(candidateVoteArtist)
     if (dislikedArtistWeight !== undefined) {
+        // A clearly disliked artist was still skipped early 43% of the time
+        // under the soft penalty (offline eval, 18/11 to 19/12/2026): past the
+        // same threshold as a disliked track, it is a veto.
+        if (dislikedArtistWeight > DISLIKE_WEIGHT_THRESHOLD) {
+            return { score: -Infinity, signals: [], veto: 'disliked-artist' }
+        }
         score += SCORE_DISLIKED_ARTIST * dislikedArtistWeight
         signals.push('disliked artist')
     }
@@ -585,14 +592,6 @@ export function calculateRecommendationScore(ctx: ScoringContext): {
             score += SCORE_TITLE_SIM_BONUS
             signals.push('deep-dive artist')
         }
-    } else if (
-        !skipNoveltyBoost &&
-        !sessionMood?.restless &&
-        !recentArtists.has(candidateArtist) &&
-        !isDeepDive
-    ) {
-        score += SCORE_DURATION_MATCH
-        signals.push('session novelty')
     }
     if (
         candidate.source === currentTrack.source &&
@@ -629,7 +628,7 @@ export function calculateRecommendationScore(ctx: ScoringContext): {
     }
 
     if (candidate.durationMS && candidate.durationMS > 7 * 60 * 1000) {
-        score += SCORE_FREQUENT_ARTIST
+        score += SCORE_LONG_TRACK
         signals.push('long track penalty')
     }
 

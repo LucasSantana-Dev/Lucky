@@ -125,7 +125,7 @@ describe('recommendationTelemetry', () => {
                     source: 'genre-tag',
                     signals: [
                         'energy match',
-                        'session novelty',
+                        'source variety',
                         'genre family drift',
                     ],
                 },
@@ -138,7 +138,7 @@ describe('recommendationTelemetry', () => {
             const callArgs = mockCreate.mock.calls[0][0]
             expect(callArgs.data.signals).toEqual([
                 'energy match',
-                'session novelty',
+                'source variety',
                 'genre family drift',
             ])
         })
