@@ -15,6 +15,10 @@ jest.mock('../musicManagement/startupStreamPrewarm', () => ({
 jest.mock('../../handlers/player/extractorReadiness', () => ({
     whenExtractorsReady: jest.fn(async () => true),
 }))
+const startGraceMock = jest.fn()
+jest.mock('../../handlers/player/ytdlpBlockBreaker', () => ({
+    startYtDlpBreakerGrace: () => startGraceMock(),
+}))
 const startPresenceMock = jest.fn(async (_holder: string) => undefined)
 const stopPresenceMock = jest.fn(async () => undefined)
 jest.mock('./standbyPresence', () => ({
@@ -130,6 +134,12 @@ describe('guildReceiver', () => {
         expect(stopPresenceMock).toHaveBeenCalled()
         expect(sub.unsubscribe).toHaveBeenCalledWith(GUILD_HANDOVER_CHANNEL)
         expect(sub.disconnect).toHaveBeenCalled()
+    })
+
+    it('starts the yt-dlp breaker grace when a guild arrives', async () => {
+        startGraceMock.mockClear()
+        await receiveGuild(client, GUILD, deps(null))
+        expect(startGraceMock).toHaveBeenCalled()
     })
 
     it('a failed restore still marks the guild received and never throws', async () => {

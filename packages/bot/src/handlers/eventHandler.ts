@@ -167,6 +167,7 @@ import {
     RECAP_YEAR_MIX_BUTTON_ID,
 } from '../services/recap/recapYear'
 import { noteReplyActivity } from './player/replyCleanup'
+import { startYtDlpBreakerGrace } from './player/ytdlpBlockBreaker'
 
 function handleClientReady(client: Client): void {
     // A standby bot registers its events only when it takes over, after
@@ -181,6 +182,8 @@ function handleClientReady(client: Client): void {
 
 function runReadyTasks(client: Client): void {
     infoLog({ message: `Logged in as ${client.user?.tag}!` })
+    // Startup restores make the first stream starts slow for host reasons.
+    startYtDlpBreakerGrace()
     debugLog({
         message: `Bot is ready with ${(client as CustomClient).commands.size} commands loaded`,
     })
