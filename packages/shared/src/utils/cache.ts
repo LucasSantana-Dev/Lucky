@@ -26,7 +26,7 @@ export class TtlCache<V> {
         this.maxEntries = options.maxEntries
     }
 
-    /** Returns the cached value, or \`undefined\` if absent or expired. */
+    /** Returns the cached value, or `undefined` if absent or expired. */
     get(key: string): V | undefined {
         const entry = this.store.get(key)
         if (entry === undefined) {

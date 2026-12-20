@@ -36,9 +36,9 @@ function fromPayload(
     const user = payload.user
     if (!user) return undefined
     const avatarUrl = payload.avatar
-        ? \`https://cdn.discordapp.com/guilds/\${guildId}/users/\${user.id}/avatars/\${payload.avatar}.png?size=64\`
+        ? `https://cdn.discordapp.com/guilds/${guildId}/users/${user.id}/avatars/${payload.avatar}.png?size=64`
         : user.avatar
-          ? \`https://cdn.discordapp.com/avatars/\${user.id}/\${user.avatar}.png?size=64\`
+          ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=64`
           : null
     return {
         name: payload.nick || user.global_name || user.username,
@@ -74,7 +74,7 @@ class MemberDisplayService {
 
     async get(guildId: string, userId: string): Promise<MemberDisplay | null> {
         if (!isSnowflakeId(guildId) || !isSnowflakeId(userId)) return null
-        const key = \`\${guildId}:\${userId}\`
+        const key = `${guildId}:${userId}`
         const hit = this.cache.get(key)
         if (hit !== undefined) return hit
         if (this.transientCache.get(key) !== undefined) return null
@@ -111,9 +111,9 @@ class MemberDisplayService {
 
         try {
             const response = await fetch(
-                \`\${DISCORD_API_BASE_URL}/guilds/\${guildId}/members/\${userId}\`,
+                `${DISCORD_API_BASE_URL}/guilds/${guildId}/members/${userId}`,
                 {
-                    headers: { Authorization: \`Bot \${token}\` },
+                    headers: { Authorization: `Bot ${token}` },
                     signal: AbortSignal.timeout(5_000),
                 },
             )
