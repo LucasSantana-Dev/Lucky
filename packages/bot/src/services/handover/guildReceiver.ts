@@ -2,6 +2,7 @@ import { redisClient } from '@lucky/shared/services'
 import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import type { CustomClient } from '../../types'
 import { restoreGuildSession } from '../musicManagement/sessionStartupRestore'
+import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
 import { prewarmGuildSnapshotStream } from '../musicManagement/startupStreamPrewarm'
 import { whenExtractorsReady } from '../../handlers/player/extractorReadiness'
 import { startYtDlpBreakerGrace } from '../../handlers/player/ytdlpBlockBreaker'
@@ -25,6 +26,12 @@ import { isStandby } from './handoverState'
  * it again once this bot is fully active.
  */
 const EXTRACTOR_WAIT_MS = 8_000
+// A guild nobody is listening to waits this long before its restore, and
+// gets no prewarm. On 2026-12-20 (v2.114.1) three such guilds restored at
+// once with the only one that had listeners: their yt-dlp and SoundCloud
+// starts saturated the host, every stream start timed out, and the guild
+// with listeners heard nothing for 90 s after its 5 s restore.
+export const NO_LISTENER_RESTORE_DELAY_MS = 45_000
 
 type Subscriber = {
     subscribe(channel: string): Promise<unknown>
@@ -40,6 +47,31 @@ type ReceiverDeps = {
     createSubscriber: () => Subscriber | null
     restore: (client: CustomClient, guildId: string) => Promise<boolean>
     prewarm: (guildId: string) => Promise<boolean>
+    hasListeners?: (client: CustomClient, guildId: string) => Promise<boolean>
+    wait?: (ms: number) => Promise<void>
+}
+
+/**
+ * Whether a person is in the call the guild's snapshot was saved in.
+ * Unknown (no snapshot, channel not cached, an error) counts as yes, so
+ * a doubt never delays anyone's music.
+ */
+export async function snapshotCallHasListeners(
+    client: CustomClient,
+    guildId: string,
+): Promise<boolean> {
+    try {
+        const snapshot = await musicSessionSnapshotService.getSnapshot(guildId)
+        const channelId = snapshot?.voiceChannelId
+        if (!channelId) return true
+        const channel = client.guilds.cache
+            .get(guildId)
+            ?.channels.cache.get(channelId)
+        if (!channel?.isVoiceBased()) return true
+        return channel.members.some((member) => !member.user.bot)
+    } catch {
+        return true
+    }
 }
 
 const defaultDeps: ReceiverDeps = {
@@ -47,7 +79,11 @@ const defaultDeps: ReceiverDeps = {
         (redisClient.getClient()?.duplicate() as unknown as Subscriber) ?? null,
     restore: restoreGuildSession,
     prewarm: (guildId) => prewarmGuildSnapshotStream(guildId),
+    hasListeners: snapshotCallHasListeners,
 }
+
+const sleep = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 let subscriber: Subscriber | null = null
 // Runs once, at the first guild received: what keeps that session safe
@@ -58,7 +94,10 @@ let onFirstGuild: (() => void) | null = null
 export async function receiveGuild(
     client: CustomClient,
     guildId: string,
-    deps: Pick<ReceiverDeps, 'restore' | 'prewarm'> = defaultDeps,
+    deps: Pick<
+        ReceiverDeps,
+        'restore' | 'prewarm' | 'hasListeners' | 'wait'
+    > = defaultDeps,
 ): Promise<boolean> {
     if (!/^\d{5,25}$/.test(guildId)) {
         warnLog({
@@ -88,7 +127,20 @@ export async function receiveGuild(
     const task = (async () => {
         infoLog({ message: 'Handover: guild received', data: { guildId } })
         try {
-            void deps.prewarm(guildId)
+            const listened = deps.hasListeners
+                ? await deps.hasListeners(client, guildId)
+                : true
+            if (listened) {
+                void deps.prewarm(guildId)
+            } else {
+                // Leaves the host to the guilds people are hearing.
+                infoLog({
+                    message:
+                        'Handover: nobody in the call, restoring the guild later',
+                    data: { guildId, delayMs: NO_LISTENER_RESTORE_DELAY_MS },
+                })
+                await (deps.wait ?? sleep)(NO_LISTENER_RESTORE_DELAY_MS)
+            }
             if (client.player) {
                 await whenExtractorsReady(client.player, EXTRACTOR_WAIT_MS)
             }
