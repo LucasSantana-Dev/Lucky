@@ -4,6 +4,7 @@ import type { CustomClient } from '../../types'
 import { restoreGuildSession } from '../musicManagement/sessionStartupRestore'
 import { prewarmGuildSnapshotStream } from '../musicManagement/startupStreamPrewarm'
 import { whenExtractorsReady } from '../../handlers/player/extractorReadiness'
+import { startYtDlpBreakerGrace } from '../../handlers/player/ytdlpBlockBreaker'
 import {
     GUILD_HANDOVER_CHANNEL,
     guildReceiving,
@@ -69,6 +70,9 @@ export async function receiveGuild(
     const running = guildReceiving(guildId)
     if (running) return running
     markGuildReceived(guildId)
+    // Restores share the host with the old bot: its slow starts are not a
+    // YouTube outage.
+    startYtDlpBreakerGrace()
     const first = onFirstGuild
     onFirstGuild = null
     if (first) {

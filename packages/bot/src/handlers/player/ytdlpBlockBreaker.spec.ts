@@ -404,3 +404,51 @@ describe('synthetic play probe (#2920)', () => {
         expect(isYtDlpBlocked(1_002)).toBe(true)
     })
 })
+
+describe('startup grace for slow failures (2026-12-20)', () => {
+    const TIMEOUT = new Error('yt-dlp: timed out waiting for stream start')
+    const EMPTY = new Error('yt-dlp exited without output (code 0)')
+
+    function freshBreaker(): typeof import('./ytdlpBlockBreaker') {
+        let mod!: typeof import('./ytdlpBlockBreaker')
+        jest.isolateModules(() => {
+            mod = jest.requireActual('./ytdlpBlockBreaker')
+        })
+        return mod
+    }
+
+    it('does not open on timeouts and empty exits during the grace', () => {
+        const b = freshBreaker()
+        b.startYtDlpBreakerGrace(0)
+        for (let i = 0; i < 6; i++) {
+            b.recordYtDlpFailure(i % 2 ? TIMEOUT : EMPTY, 1_000 + i)
+        }
+        expect(b.isYtDlpBlocked(2_000)).toBe(false)
+    })
+
+    it('counts slow failures again once the grace ends', () => {
+        const b = freshBreaker()
+        b.startYtDlpBreakerGrace(0)
+        const after = b.YTDLP_STARTUP_GRACE_MS
+        for (let i = 0; i < 4; i++) b.recordYtDlpFailure(TIMEOUT, after + i)
+        expect(b.isYtDlpBlocked(after + 10)).toBe(true)
+    })
+
+    it('still opens on 403s for distinct videos during the grace', () => {
+        const b = freshBreaker()
+        b.startYtDlpBreakerGrace(0)
+        b.recordYtDlpFailure(FORBIDDEN, 1_000, undefined, 'a')
+        b.recordYtDlpFailure(FORBIDDEN, 2_000, undefined, 'b')
+        expect(b.isYtDlpBlocked(3_000)).toBe(true)
+    })
+
+    it('a grace-time timeout does not use up the play', () => {
+        const b = freshBreaker()
+        b.startYtDlpBreakerGrace(0)
+        const play = {}
+        b.recordYtDlpFailure(TIMEOUT, 1_000, play, 'a')
+        b.recordYtDlpFailure(FORBIDDEN, 1_500, play, 'a')
+        b.recordYtDlpFailure(FORBIDDEN, 2_000, {}, 'b')
+        expect(b.isYtDlpBlocked(3_000)).toBe(true)
+    })
+})
