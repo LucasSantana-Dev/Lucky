@@ -36,6 +36,7 @@ import {
     buildLiveSessionsSnapshot,
     publishLiveSessionsSnapshot,
 } from './liveSessionsPublisher'
+import { markPausedOnEmpty } from './pausedOnEmpty'
 
 const INTERNAL = '1091067952599674980'
 const EXTERNAL = '1288739680602427445'
@@ -202,6 +203,36 @@ describe('activeSessions', () => {
             'paused',
         ])
         expect(report.lines[0]).toMatchObject({ tracks: 0, autoplayPct: 0 })
+    })
+
+    it('marks a 24/7 queue paused by an empty call as waiting and leaves it out of the counts', () => {
+        const waiting = makeQueue(EXTERNAL, 'Friends', {
+            playing: false,
+            paused: true,
+            humans: 0,
+        })
+        markPausedOnEmpty(waiting)
+        const report = buildActiveSessionsReport(
+            sources(
+                [
+                    waiting,
+                    makeQueue('2', 'B', { playing: false, paused: true }),
+                ],
+                [EXTERNAL, '2'],
+            ),
+            new Set(),
+            T0,
+        )
+        expect(report.lines.map((line) => line.status).sort()).toEqual([
+            'paused',
+            'waiting',
+        ])
+        expect(report).toMatchObject({
+            activeSessions: 1,
+            externalSessions: 1,
+            internalSessions: 0,
+        })
+        expect(report.summary).toMatch(/^1 active sessions/)
     })
 
     it('counts a connected session between tracks and sees listeners who joined mid-track', () => {

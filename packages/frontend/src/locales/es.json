@@ -452,6 +452,7 @@
             "status": {
                 "playing": "Sonando",
                 "paused": "En pausa",
+                "waiting": "24/7, llamada vacía",
                 "idle": "Detenido"
             },
             "durationMinutes": "{{minutes}} min",
@@ -591,6 +592,7 @@
                 "all": "Cualquier estado",
                 "playing": "Sonando ahora",
                 "paused": "En pausa",
+                "waiting": "24/7, llamada vacía",
                 "idle": "Esperando"
             },
             "sortLabel": "Ordenar por",
