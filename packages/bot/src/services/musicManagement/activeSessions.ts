@@ -2,6 +2,7 @@ import type { GuildQueue, Track } from 'discord-player'
 import { errorLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
 import type { OpsLiveSession } from '@lucky/shared/constants'
 import { getInternalGuildIds } from './internalGuilds'
+import { isPausedOnEmpty } from './pausedOnEmpty'
 
 export { getInternalGuildIds }
 
@@ -235,7 +236,11 @@ function describeLine(line: SessionLine): string {
 }
 
 function sessionStatus(queue: QueueLike): SessionLine['status'] {
-    if (queue.node.isPaused()) return 'paused'
+    // 24/7 holds the queue paused while the call is empty: nobody is being
+    // served, so it is waiting rather than a session someone paused.
+    if (queue.node.isPaused()) {
+        return isPausedOnEmpty(queue) ? 'waiting' : 'paused'
+    }
     return queue.node.isPlaying() ? 'playing' : 'idle'
 }
 
@@ -305,13 +310,16 @@ export function buildActiveSessionsReport(
             b.minutesActive - a.minutesActive,
     )
 
-    const external = lines.filter((line) => line.external)
+    // A 24/7 queue waiting in an empty call stays listed but is not a
+    // session: it would read as "playing now" for hours with nobody there.
+    const active = lines.filter((line) => line.status !== 'waiting')
+    const external = active.filter((line) => line.external)
     const sum = (items: SessionLine[]) =>
         items.reduce((total, line) => total + line.listeners, 0)
     const externalGuilds = totalGuilds - internalGuildsPresent
 
     const head =
-        `${lines.length} active sessions (${external.length} external) ` +
+        `${active.length} active sessions (${external.length} external) ` +
         `in ${totalGuilds} guilds (${externalGuilds} external)`
     const summary =
         lines.length === 0
@@ -321,10 +329,10 @@ export function buildActiveSessionsReport(
     return {
         totalGuilds,
         externalGuilds,
-        activeSessions: lines.length,
+        activeSessions: active.length,
         externalSessions: external.length,
-        internalSessions: lines.length - external.length,
-        listeners: sum(lines),
+        internalSessions: active.length - external.length,
+        listeners: sum(active),
         externalListeners: sum(external),
         externalGuildNames: external.map((line) => line.guildName).join(', '),
         summary,

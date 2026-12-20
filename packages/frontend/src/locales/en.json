@@ -452,6 +452,7 @@
             "status": {
                 "playing": "Playing",
                 "paused": "Paused",
+                "waiting": "24/7, empty call",
                 "idle": "Idle"
             },
             "durationMinutes": "{{minutes}} min",
@@ -591,6 +592,7 @@
                 "all": "Any status",
                 "playing": "Playing now",
                 "paused": "On pause",
+                "waiting": "24/7, empty call",
                 "idle": "Waiting"
             },
             "sortLabel": "Sort by",

@@ -148,13 +148,13 @@ function SessionControls({
                     value={status}
                     onChange={(e) => onStatus(e.target.value as StatusFilter)}
                 >
-                    {(['all', 'playing', 'paused', 'idle'] as const).map(
-                        (o) => (
-                            <option key={o} value={o}>
-                                {t(`admin.live.statuses.${o}`)}
-                            </option>
-                        ),
-                    )}
+                    {(
+                        ['all', 'playing', 'paused', 'waiting', 'idle'] as const
+                    ).map((o) => (
+                        <option key={o} value={o}>
+                            {t(`admin.live.statuses.${o}`)}
+                        </option>
+                    ))}
                 </select>
             </label>
             <label className='flex items-center gap-1.5 text-xs text-lucky-text-tertiary'>

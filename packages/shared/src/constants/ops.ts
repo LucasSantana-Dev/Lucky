@@ -13,7 +13,11 @@ export type OpsLiveSession = {
     guildId: string
     guildName: string
     external: boolean
-    status: 'playing' | 'paused' | 'idle'
+    /**
+     * `waiting`: a 24/7 queue paused because its call emptied. It resumes
+     * when someone joins and is left out of the session counts.
+     */
+    status: 'playing' | 'paused' | 'idle' | 'waiting'
     minutesActive: number
     listeners: number
     peakListeners: number

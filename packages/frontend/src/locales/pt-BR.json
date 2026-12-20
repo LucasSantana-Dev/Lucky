@@ -452,6 +452,7 @@
             "status": {
                 "playing": "Tocando",
                 "paused": "Pausado",
+                "waiting": "24/7, call vazia",
                 "idle": "Parado"
             },
             "durationMinutes": "{{minutes}} min",
@@ -591,6 +592,7 @@
                 "all": "Qualquer status",
                 "playing": "Tocando agora",
                 "paused": "Em pausa",
+                "waiting": "24/7, call vazia",
                 "idle": "Aguardando"
             },
             "sortLabel": "Ordenar por",
