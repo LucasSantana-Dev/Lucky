@@ -25,7 +25,7 @@ function run(body, { listeners = ['0'], env = {}, since } = {}) {
     if (since !== undefined) writeFileSync(join(dir, 'since'), `${since}\n`)
     writeFileSync(
         join(dir, 'count.sh'),
-        `#!/bin/bash\nf="${d}/listeners"\nline=$(head -1 "$f")\n[ "$(wc -l <"$f")" -gt 1 ] && sed -i 1d "$f"\n[ "$line" = fail ] && exit 1\necho "$line"\n`,
+        `#!/bin/bash\nf="${d}/listeners"\nline=$(head -1 "$f")\n[ "$(wc -l <"$f")" -gt 1 ] && sed -i.bak 1d "$f"\n[ "$line" = fail ] && exit 1\necho "$line"\n`,
     )
     const prelude = [
         'log() { echo "LOG $*"; }',
@@ -362,9 +362,9 @@ function handover(
         ),
         lines('lucky_bot_guild_handover_pending', pending),
         'echo old1 >"$D/ids"',
-        `gauge() { case "$2" in lucky_bot_handover_supported) echo ${supported};; lucky_bot_standby|lucky_bot_swap_*|lucky_bot_guild_handover_*) f="$D/$2"; [ "$2" = lucky_bot_standby ] && f="$D/standby"; [ -f "$f" ] || return 1; line=$(head -1 "$f"); [ "$(wc -l <"$f")" -gt 1 ] && sed -i 1d "$f"; echo "$line";; *) return 1;; esac; }`,
+        `gauge() { case "$2" in lucky_bot_handover_supported) echo ${supported};; lucky_bot_standby|lucky_bot_swap_*|lucky_bot_guild_handover_*) f="$D/$2"; [ "$2" = lucky_bot_standby ] && f="$D/standby"; [ -f "$f" ] || return 1; line=$(head -1 "$f"); [ "$(wc -l <"$f")" -gt 1 ] && sed -i.bak 1d "$f"; echo "$line";; *) return 1;; esac; }`,
         'docker_compose() { echo "COMPOSE $*" >>"$D/calls"; case "$*" in *"--scale bot=2"*) echo new1 >>"$D/ids";; "ps -q bot") cat "$D/ids";; esac; }',
-        `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; "inspect old1 --format {{.State.Running}}") [ -f "$D/stopped" ] && echo false || echo true;; "inspect new1 --format {{.State.Running}}") [ -f "$D/new-dies" ] && echo false || echo true;; *State.Running*) echo true;; "stop -t 30 old1") [ -n "$FAKE_STOP_FAILS" ] || touch "$D/stopped";; "start old1") rm -f "$D/stopped";; rm*) sed -i "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
+        `docker() { echo "DOCKER $*" >>"$D/calls"; case "$*" in "inspect lucky-bot --format {{.Id}}") echo old1;; *"{{.Name}}"*) [ "$2" = new1 ] && echo /lucky-bot-2 || echo /lucky-bot;; *Health*) echo ${health};; "inspect old1 --format {{.State.Running}}") [ -f "$D/stopped" ] && echo false || echo true;; "inspect new1 --format {{.State.Running}}") [ -f "$D/new-dies" ] && echo false || echo true;; *State.Running*) echo true;; "stop -t 30 old1") [ -n "$FAKE_STOP_FAILS" ] || touch "$D/stopped";; "start old1") rm -f "$D/stopped";; rm*) sed -i.bak "/^\${*: -1}$/d" "$D/ids";; *) return 0;; esac; }`,
     ].join('\n')
     return run(`${prelude}\n${body}\ncat "$D/calls" 2>/dev/null || true`, {
         listeners,
