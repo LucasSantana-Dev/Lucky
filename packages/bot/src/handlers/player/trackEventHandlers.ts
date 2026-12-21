@@ -2,6 +2,11 @@ import type { Track, GuildQueue } from 'discord-player'
 import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
 import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
 import {
+    beginPrewarmGeneration,
+    invalidatePrewarm,
+    recheckPrewarmHead,
+} from './prewarmIdentity'
+import {
     noteSessionSkip,
     noteSessionTrackStart,
     takeSession,
@@ -119,6 +124,7 @@ export const setupTrackHandlers = ({
     client,
 }: SetupTrackHandlersParams): void => {
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
+        const generation = beginPrewarmGeneration(queue)
         // A deploy with a standby ready moves this guild to it now, at the
         // first frames of the new track (guildHandover.ts), before any embed,
         // history or scrobble: the standby plays the track and does those.
@@ -126,6 +132,7 @@ export const setupTrackHandlers = ({
         if (handOverAtTrackStart(queue)) return
         // Read once: they describe this play of a restored track only.
         const resume = takeResumeMarkers(track)
+        generation.resumed = resume.resumedFromMs > 0 || resume.sessionCounted
         noteSessionTrackStart(
             queue.guild.id,
             track,
@@ -153,7 +160,7 @@ export const setupTrackHandlers = ({
         } else {
             // Start the next track's yt-dlp shortly before this one ends, so
             // the song change has no 2 to 3 s gap (nextTrackPrewarm.ts).
-            scheduleNextTrackPrewarm(queue, track)
+            scheduleNextTrackPrewarm(queue, track, generation)
         }
         // After handlePlayerStart: it can replenish an empty autoplay queue,
         // and the prefetch peeks at the next track. Delayed past the start of
@@ -173,18 +180,21 @@ export const setupTrackHandlers = ({
     player.events.on(
         'playerSkip',
         async (queue: GuildQueue, track: Track, reason?: string) => {
+            invalidatePrewarm(queue)
             await handlePlayerSkip(queue, track, reason)
         },
     )
     player.events.on('audioTrackAdd', (queue: GuildQueue, track: Track) => {
         removeAsmr(queue, [track])
         keepRequestsAheadOfAutoplay(queue)
+        recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('audioTracksAdd', (queue: GuildQueue, tracks: Track[]) => {
         if (!Array.isArray(tracks)) return
         const dropped = new Set(removeAsmr(queue, tracks))
         keepRequestsAheadOfAutoplay(queue)
+        recheckPrewarmHead(queue)
         const first = tracks.find((track) => !dropped.has(track))
         if (first) {
             infoLog({
@@ -195,18 +205,22 @@ export const setupTrackHandlers = ({
     })
     // The panel shows the pause state and what comes next: keep it current.
     player.events.on('audioTrackRemove', (queue: GuildQueue) => {
+        recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('audioTracksRemove', (queue: GuildQueue) => {
+        recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('emptyQueue', (queue: GuildQueue) => {
+        invalidatePrewarm(queue)
         scheduleIdleDisconnect(queue)
         // discord-player leaves leaveOnEndCooldown from now unless something
         // plays: remember it so that leave can explain itself (leaveNotice.ts).
         armEndLeaveNotice(queue)
     })
     player.events.on('playerPause', (queue: GuildQueue) => {
+        invalidatePrewarm(queue)
         markPaused(queue.guild.id, Date.now())
         scheduleNowPlayingRefresh(queue)
     })
@@ -215,6 +229,7 @@ export const setupTrackHandlers = ({
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('queueDelete', async (queue: GuildQueue) => {
+        invalidatePrewarm(queue)
         stopTransitionFade(queue.guild.id)
         await handleQueueDelete(queue)
     })

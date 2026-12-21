@@ -1,3 +1,7 @@
+import {
+    invalidatePrewarm,
+    recheckPrewarmHead,
+} from '../player/prewarmIdentity'
 import type { CustomClient } from '../../types'
 import {
     musicControlService,
@@ -47,6 +51,7 @@ export async function handleQueueMove(
 
     const [moved] = tracksArray.splice(from, 1)
     tracksArray.splice(to, 0, moved)
+    invalidatePrewarm(queue)
     queue.tracks.clear()
     for (const track of tracksArray) queue.addTrack(track)
 
@@ -72,6 +77,7 @@ export async function handleQueueRemove(
     }
 
     queue.removeTrack(index)
+    recheckPrewarmHead(queue)
     const state = await buildQueueState(client, cmd.guildId)
     await musicControlService.publishState(state)
     return ok(cmd.id, cmd.guildId)
@@ -84,6 +90,7 @@ export async function handleQueueClear(
     const queue = resolveGuildQueue(client, cmd.guildId).queue
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
 
+    invalidatePrewarm(queue)
     queue.tracks.clear()
     const state = await buildQueueState(client, cmd.guildId)
     await musicControlService.publishState(state)

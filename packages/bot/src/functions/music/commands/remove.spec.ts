@@ -14,6 +14,11 @@ const createErrorEmbedMock = jest.fn((title: string, desc?: string) => ({
     description: desc,
 }))
 const resolveGuildQueueMock = jest.fn()
+const recheckPrewarmHeadMock = jest.fn()
+
+jest.mock('../../../handlers/player/prewarmIdentity', () => ({
+    recheckPrewarmHead: (queue: unknown) => recheckPrewarmHeadMock(queue),
+}))
 
 jest.mock('../../../i18n/translatorForInteraction', () => ({
     translatorForInteraction: jest.fn(async () =>
@@ -167,6 +172,33 @@ describe('remove command', () => {
             expect.stringContaining('Track 1'),
         )
     })
+
+    it.each([
+        [1, 'Track 2'],
+        [2, 'Track 1'],
+    ])(
+        'rechecks the new queue head after removing position %d',
+        async (position, expectedHead) => {
+            const queue = createQueue(3)
+            const tracks = queue.tracks.toArray()
+            queue.tracks.remove.mockImplementation(
+                (matches: (track: unknown, index: number) => boolean) => {
+                    tracks.splice(tracks.findIndex(matches), 1)
+                },
+            )
+            recheckPrewarmHeadMock.mockImplementationOnce(() => {
+                expect(tracks[0].title).toBe(expectedHead)
+            })
+            resolveGuildQueueMock.mockReturnValue({ queue })
+
+            await removeCommand.execute({
+                client: {} as any,
+                interaction: makeInteraction(position),
+            } as any)
+
+            expect(recheckPrewarmHeadMock).toHaveBeenCalledWith(queue)
+        },
+    )
 
     it('converts 1-based position to 0-based index', async () => {
         const queue = createQueue(3)

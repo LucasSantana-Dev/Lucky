@@ -1,3 +1,4 @@
+import { invalidatePrewarm } from './player/prewarmIdentity'
 import { endSession } from '../services/musicManagement/sessionEndReason'
 import {
     type ActionRowBuilder,
@@ -514,6 +515,7 @@ async function handleClearQueue(
     interaction: ButtonInteraction,
     queue: NonNullQueue,
 ): Promise<void> {
+    invalidatePrewarm(queue)
     queue.tracks.clear()
     setReplenishSuppressed(queue.guild.id, 30_000)
     scheduleNowPlayingRefresh(queue)

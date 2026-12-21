@@ -411,6 +411,48 @@ export const playRescuedTotal = new Counter({
 })
 playRescuedTotal.inc(0)
 
+export const prewarmIdentityResults = [
+    'matched',
+    'queue_mismatch',
+    'occurrence_mismatch',
+    'stale_generation',
+    'missing_context',
+    'ambiguous',
+] as const
+
+export type PrewarmIdentity = (typeof prewarmIdentityResults)[number]
+
+export const prewarmIdentityTotal = new Counter<'result'>({
+    name: 'lucky_bot_prewarm_identity_total',
+    help: 'Prewarmed stream takes by queue and occurrence identity result.',
+    labelNames: ['result'],
+    registers: [registry],
+})
+for (const result of prewarmIdentityResults) {
+    prewarmIdentityTotal.labels(result).inc(0)
+}
+
+export const prewarmSimulationTotal = new Counter<'scenario' | 'outcome'>({
+    name: 'lucky_bot_prewarm_simulation_total',
+    help: 'Observed and projected prewarm take outcomes for hypothetical earlier scheduling.',
+    labelNames: ['scenario', 'outcome'],
+    registers: [registry],
+})
+for (const outcome of ['fast', 'slow']) {
+    prewarmSimulationTotal.labels('observed', outcome).inc(0)
+}
+for (const scenario of ['half', 'full']) {
+    for (const outcome of [
+        'fast',
+        'saved',
+        'slow',
+        'unknown_fast',
+        'unknown_slow',
+    ]) {
+        prewarmSimulationTotal.labels(scenario, outcome).inc(0)
+    }
+}
+
 /**
  * Gauge: yt-dlp child processes spawned by the bot that have not exited yet.
  * One per playing stream plus the ones still resolving; a value that only

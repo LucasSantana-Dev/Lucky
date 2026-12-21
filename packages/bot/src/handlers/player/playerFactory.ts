@@ -13,6 +13,7 @@ import {
     createResilientStream,
     streamSpotifyTrackViaBridge,
 } from './resilientStreamBridge'
+import { rememberPrewarmConsumer } from './prewarmIdentity'
 import { refreshSoundCloudClientId } from './soundcloudMatcher'
 import { setExtractorDegraded } from './extractorHealth'
 import { capSessionHistory } from './sessionHistoryCap'
@@ -41,6 +42,7 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
         onBeforeCreateStream((track, _queryType, queue) => {
             const guildId = queue?.guild?.id
             rememberStreamGuild(track, guildId)
+            rememberPrewarmConsumer(track, queue)
             return runInGuildLogContext(guildId, () =>
                 streamSpotifyTrackViaBridge(track),
             )

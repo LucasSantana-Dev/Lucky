@@ -1,3 +1,4 @@
+import { invalidatePrewarm } from '../../handlers/player/prewarmIdentity'
 import { QueryType, type Track, type GuildQueue } from 'discord-player'
 import { errorLog, debugLog } from '@lucky/shared/utils'
 import { replenishQueue } from '../../services/musicRecommendation/autoplay/replenisher'
@@ -99,6 +100,7 @@ export async function rescueQueue(
 
         // tracks.clear(), not queue.clear(): that also wipes the history
         // and leaves the Back button with nothing to go back to.
+        invalidatePrewarm(queue)
         queue.tracks.clear()
         for (const track of keptTracks) {
             queue.addTrack(track)

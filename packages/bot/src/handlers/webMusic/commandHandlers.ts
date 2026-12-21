@@ -1,3 +1,7 @@
+import {
+    invalidatePrewarm,
+    recheckPrewarmHead,
+} from '../player/prewarmIdentity'
 import { markSessionEnd } from '../../services/musicManagement/sessionEndReason'
 import { QueueRepeatMode } from 'discord-player'
 import type { CustomClient } from '../../types'
@@ -176,6 +180,7 @@ export async function handleStop(
     // snapshot and plays again 30 to 90 s later.
     await prepareIntentionalStop(cmd.guildId)
     markSessionEnd(cmd.guildId, 'stop_web')
+    invalidatePrewarm(queue)
     queue.node.stop()
     queue.clear()
     queue.delete()
@@ -204,6 +209,7 @@ export async function handleShuffle(
     const queue = getQueue(client, cmd.guildId)
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
     queue.tracks.shuffle()
+    recheckPrewarmHead(queue)
     return publishAndOk(client, cmd)
 }
 

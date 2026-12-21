@@ -1,3 +1,4 @@
+import { invalidatePrewarm } from '../../../handlers/player/prewarmIdentity'
 import { markSessionEnd } from '../../../services/musicManagement/sessionEndReason'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import Command from '../../../models/Command'
@@ -42,6 +43,7 @@ export default new Command({
         // delete() swallows the playerFinish this stop would cause, so the
         // interrupted play is written to track_history by the queueDelete
         // handler in trackEventHandlers, not here.
+        if (queue) invalidatePrewarm(queue)
         queue?.node.stop()
         queue?.clear()
         queue?.delete()

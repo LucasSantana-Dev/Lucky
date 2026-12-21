@@ -1,3 +1,4 @@
+import { invalidatePrewarm } from '../../handlers/player/prewarmIdentity'
 import type { GuildQueue, Track } from 'discord-player'
 import { isHeldForRestart } from '../musicManagement/restartDrain'
 import { isPausedOnEmpty } from '../musicManagement/pausedOnEmpty'
@@ -892,6 +893,7 @@ export class MusicSessionSnapshotService {
                     })
                 } else {
                     // Rollback: clear partial queue state on any search/add failure
+                    invalidatePrewarm(queue)
                     queue.clear()
                     errorLog({
                         message:

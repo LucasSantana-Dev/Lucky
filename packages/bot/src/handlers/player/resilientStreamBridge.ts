@@ -1,4 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { streamViaYtDlpPrewarmed } from './nextTrackPrewarm'
+import { takePrewarmConsumer, type PrewarmConsumer } from './prewarmIdentity'
+
 import type { Readable } from 'node:stream'
 import type { Track } from 'discord-player'
 import { debugLog, infoLog, warnLog } from '@lucky/shared/utils'
@@ -71,6 +74,10 @@ import {
     raceStreams,
     raceWonByAnotherArm,
 } from './bridgeRace'
+
+const prewarmConsumerContext = new AsyncLocalStorage<
+    PrewarmConsumer | undefined
+>()
 
 type BridgeTrack = Pick<
     Track,
@@ -215,7 +222,10 @@ async function attemptYtDlpUrl(
 ): Promise<Readable | null> {
     const startedAt = Date.now()
     try {
-        const stream = await streamViaYtDlpPrewarmed(track.url as string)
+        const stream = await streamViaYtDlpPrewarmed(
+            track.url as string,
+            prewarmConsumerContext.getStore(),
+        )
         const durationMs = observeStage('ytdlp_url', startedAt, 'ok')
         recordYtDlpSuccess()
         addBreadcrumb(
@@ -580,7 +590,10 @@ async function attemptCachedSpotifySource(
 ): Promise<{ stream: Readable | null; killSwitch: boolean }> {
     const startedAt = Date.now()
     try {
-        const stream = await streamViaYtDlpPrewarmed(cachedUrl)
+        const stream = await streamViaYtDlpPrewarmed(
+            cachedUrl,
+            prewarmConsumerContext.getStore(),
+        )
         const durationMs = observeStage('ytdlp_search', startedAt, 'ok')
         recordYtDlpSuccess()
         infoLog({
@@ -940,11 +953,25 @@ function currentPassKey(ext: unknown): object | null {
     }
 }
 
-export async function createResilientStream(
+const prewarmPasses = new WeakSet<object>()
+
+export function createResilientStream(
     track: BridgeTrack,
     ext?: unknown,
 ): Promise<Readable> {
     const passKey = currentPassKey(ext)
+    const consumer = takePrewarmConsumer(track)
+    const fallback = passKey && prewarmPasses.has(passKey)
+    if (passKey) prewarmPasses.add(passKey)
+    return prewarmConsumerContext.run(fallback ? 'ambiguous' : consumer, () =>
+        createResilientStreamInContext(track, passKey),
+    )
+}
+
+async function createResilientStreamInContext(
+    track: BridgeTrack,
+    passKey: object | null,
+): Promise<Readable> {
     breakerPlays.set(track, passKey ?? {})
     if (passKey && exhaustedPasses.has(passKey)) {
         return retryExhaustedPass(

@@ -1,5 +1,6 @@
 import { partial } from '../../../tests/utils/partial.js'
 import { EventEmitter } from 'events'
+import { PassThrough } from 'node:stream'
 
 // --- mocks (declared before imports) ---
 const mockStreamViaSoundCloud = jest.fn()
@@ -22,6 +23,13 @@ const mockRescuedInc = jest.fn()
 const mockGetSpotifySource = jest.fn()
 const mockSetSpotifySource = jest.fn()
 const mockSetSpotifySourceNegative = jest.fn()
+const mockRecordPrewarmSimulation = jest.fn()
+jest.mock('./prewarmSimulation', () => ({
+    PREWARM_LEAD_MS: 15_000,
+    PREWARM_MAX_AGE_MS: 25_000,
+    recordPrewarmSimulation: (...args: unknown[]) =>
+        mockRecordPrewarmSimulation(...args),
+}))
 
 jest.mock('../../utils/monitoring/prometheus', () => ({
     playStageSeconds: { observe: (...args: unknown[]) => mockObserve(...args) },
@@ -142,6 +150,14 @@ jest.mock('./ytdlpBlockBreaker', () => ({
 }))
 
 import { isReportedBridgeExhausted } from './bridgeExhaustedError'
+import {
+    beginPrewarmGeneration,
+    rememberPrewarmConsumer,
+} from './prewarmIdentity'
+import {
+    resetPrewarmForTests,
+    scheduleNextTrackPrewarm,
+} from './nextTrackPrewarm'
 import { runAsPlayProbe } from './probeContext'
 import { RaceLostError } from './bridgeRace'
 import {
@@ -235,6 +251,68 @@ describe('createResilientStream', () => {
         mockCleanSearchQuery.mockReturnValue('test track test artist')
         mockExtractSongCore.mockReturnValue(null)
         mockIsAvailable.mockReturnValue(true)
+    })
+
+    describe('prewarm consumer identity', () => {
+        beforeEach(() => {
+            jest.useFakeTimers()
+            resetPrewarmForTests()
+        })
+        afterEach(() => {
+            resetPrewarmForTests()
+            jest.useRealTimers()
+        })
+
+        it.each(['youtube', 'spotify'] as const)(
+            'carries the actual %s Track and queue through the bridge take',
+            async (source) => {
+                const track = Object.assign(
+                    makeTrack({
+                        url:
+                            source === 'spotify'
+                                ? 'https://open.spotify.com/track/1'
+                                : 'https://www.youtube.com/watch?v=abc123',
+                    }),
+                    { source },
+                )
+                if (source === 'spotify')
+                    mockGetSpotifySource.mockResolvedValue({
+                        source: 'youtube',
+                        id: 'abc123',
+                        method: 'ytdlp-search',
+                    })
+                const tracks = [track]
+                const queue = {
+                    guild: { id: 'g1' },
+                    tracks: {
+                        at: (i: number) => tracks[i],
+                        toArray: () => [...tracks],
+                    },
+                }
+                const primed = new PassThrough()
+                mockStreamViaYtDlp.mockResolvedValueOnce(primed)
+                const generation = beginPrewarmGeneration(queue)
+                jest.advanceTimersByTime(300)
+                scheduleNextTrackPrewarm(
+                    queue,
+                    { durationMS: 20_000 },
+                    generation,
+                )
+                await jest.advanceTimersByTimeAsync(5_000)
+                tracks.shift()
+                rememberPrewarmConsumer(track, queue)
+                await expect(createResilientStream(track)).resolves.toBe(primed)
+                expect(mockStreamViaYtDlp).toHaveBeenCalledTimes(1)
+                expect(mockRecordPrewarmSimulation).toHaveBeenCalledTimes(1)
+                expect(mockRecordPrewarmSimulation).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        identity: 'matched',
+                        delayMs: 300,
+                        durationMs: 20_000,
+                    }),
+                )
+            },
+        )
     })
 
     describe('play stage telemetry', () => {
