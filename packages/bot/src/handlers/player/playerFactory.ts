@@ -17,6 +17,7 @@ import { rememberPrewarmConsumer } from './prewarmIdentity'
 import { refreshSoundCloudClientId } from './soundcloudMatcher'
 import { setExtractorDegraded } from './extractorHealth'
 import { capSessionHistory } from './sessionHistoryCap'
+import { respectDisabledEffects } from './disabledEffects'
 import { trackExtractorRegistration } from './extractorReadiness'
 import { logSpotifyApiFailures } from './spotifyApiFailureLog'
 import { useSpotifyApiForIsrc } from './spotifyIsrc'
@@ -53,6 +54,7 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
 
         player.setMaxListeners(20)
         player.events.on('queueCreate', capSessionHistory)
+        player.events.on('willPlayTrack', respectDisabledEffects)
 
         infoLog({ message: 'Player created successfully' })
         return player
