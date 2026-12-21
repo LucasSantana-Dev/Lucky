@@ -1,3 +1,4 @@
+import { observeVoiceAudio } from './voiceAudioQuality'
 import type { Track, GuildQueue } from 'discord-player'
 import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
 import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
@@ -347,6 +348,7 @@ const handlePlayerStart = async (
         // Activation telemetry (#2471): the actual audio origin, not the
         // search source track_history.source already records.
         const streamSource = resolveActualStreamSource(track)
+        observeVoiceAudio(queue, track, streamSource)
         telemetryLog('track_stream_source', {
             guildId: queue.guild.id,
             source: streamSource,

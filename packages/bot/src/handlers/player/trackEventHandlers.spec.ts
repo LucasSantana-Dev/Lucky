@@ -319,6 +319,15 @@ describe('trackHandlers autoplay replenishment', () => {
 
         await handlers.playerStart(queue, track)
 
+        expect(telemetryLogMock).toHaveBeenCalledWith(
+            'audio_quality_start',
+            expect.objectContaining({
+                guildId: 'guild-1',
+                source: 'soundcloud-bridge',
+                channelBitrateBps: 'unknown',
+                sourceCodec: 'unknown',
+            }),
+        )
         expect(resolveActualStreamSourceMock).toHaveBeenCalledWith(track)
         expect(telemetryLogMock).toHaveBeenCalledWith('track_stream_source', {
             guildId: 'guild-1',
