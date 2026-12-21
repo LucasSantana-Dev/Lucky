@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto'
+import { randomUUID } from 'node:crypto'
 import type { GuildQueue, Track } from 'discord-player'
 import { errorLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
 import type { OpsLiveSession } from '@lucky/shared/constants'

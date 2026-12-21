@@ -633,11 +633,8 @@ async function logSessionEnd(queue: GuildQueue): Promise<void> {
         endReason === 'stop' ||
         endReason === 'stop_web' ||
         endReason === 'leave'
-    const key = audible
-        ? stats.sessionEndKey
-        : intentional
-          ? pending
-          : undefined
+    const fallbackKey = intentional ? pending : undefined
+    const key = audible ? stats.sessionEndKey : fallbackKey
     const outcome =
         audible || key
             ? await recordSessionEnd(guildId, endReason, undefined, key)
