@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.116.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.115.0...v2.116.0) (2026-12-21)
+
+
+### Features
+
+* **player:** trace audio quality from source to voice playback ([#3832](https://github.com/LucasSantana-Dev/Lucky/issues/3832)) ([f57ac76](https://github.com/LucasSantana-Dev/Lucky/commit/f57ac767f6dec8f7464e34f3442eeda0c3033f76))
+
+
+### Bug Fixes
+
+* **bot:** pause empty 24/7 restores after buffering ([#3828](https://github.com/LucasSantana-Dev/Lucky/issues/3828)) ([a31669d](https://github.com/LucasSantana-Dev/Lucky/commit/a31669dd763e2c69de00bf58fba8df5817835efb))
+* **bot:** prioritize voice playback during resource contention ([#3827](https://github.com/LucasSantana-Dev/Lucky/issues/3827)) ([0a1e6a4](https://github.com/LucasSantana-Dev/Lucky/commit/0a1e6a49d5f4057fa5326398283db0bf9e8c4685))
+* **player:** prevent nested spotify fallback loops ([#3826](https://github.com/LucasSantana-Dev/Lucky/issues/3826)) ([c23d4e5](https://github.com/LucasSantana-Dev/Lucky/commit/c23d4e5bbc2aec7871d57a0504778b6e4c0f75a9))
+* **player:** skip disabled compressor and reverb on fresh queues ([#3829](https://github.com/LucasSantana-Dev/Lucky/issues/3829)) ([c56dc84](https://github.com/LucasSantana-Dev/Lucky/commit/c56dc8423bc416ae77432239c0da2f77a88c3a28))
+
 ## [2.115.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.114.1...v2.115.0) (2026-12-21)
 
 
