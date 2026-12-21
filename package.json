@@ -143,6 +143,9 @@
         "qs": "6.17.1",
         "find-my-way": "9.8.0",
         "deepmerge-ts": "8.0.2",
-        "googlevideo": "5.0.1"
+        "googlevideo": "5.0.1",
+        "prisma": {
+            "mysql2": "3.27.0"
+        }
     }
 }

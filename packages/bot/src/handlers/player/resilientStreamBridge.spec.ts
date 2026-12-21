@@ -1,3 +1,9 @@
+import {
+    captureSourceAudioQuality,
+    takeSourceAudioQuality,
+} from './sourceAudioQuality'
+import { readFile } from 'node:fs/promises'
+jest.mock('node:fs/promises', () => ({ readFile: jest.fn() }))
 import { partial } from '../../../tests/utils/partial.js'
 import { EventEmitter } from 'events'
 import { PassThrough } from 'node:stream'
@@ -290,6 +296,10 @@ describe('createResilientStream', () => {
                     },
                 }
                 const primed = new PassThrough()
+                jest.mocked(readFile).mockResolvedValueOnce(
+                    'opus|128.64|48000\n',
+                )
+                await captureSourceAudioQuality(primed, 'temp')
                 mockStreamViaYtDlp.mockResolvedValueOnce(primed)
                 const generation = beginPrewarmGeneration(queue)
                 jest.advanceTimersByTime(300)
@@ -302,6 +312,12 @@ describe('createResilientStream', () => {
                 tracks.shift()
                 rememberPrewarmConsumer(track, queue)
                 await expect(createResilientStream(track)).resolves.toBe(primed)
+                expect(takeSourceAudioQuality(track)).toEqual({
+                    sourceCodec: 'opus',
+                    sourceBitrateKbps: 128.64,
+                    sourceSampleRateHz: 48000,
+                })
+                expect(takeSourceAudioQuality(track).sourceCodec).toBeNull()
                 expect(mockStreamViaYtDlp).toHaveBeenCalledTimes(1)
                 expect(mockRecordPrewarmSimulation).toHaveBeenCalledTimes(1)
                 expect(mockRecordPrewarmSimulation).toHaveBeenCalledWith(

@@ -1,3 +1,4 @@
+import { bindSourceAudioQuality } from './sourceAudioQuality'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { streamViaYtDlpPrewarmed } from './nextTrackPrewarm'
 import { takePrewarmConsumer, type PrewarmConsumer } from './prewarmIdentity'
@@ -964,7 +965,10 @@ export function createResilientStream(
     const fallback = passKey && prewarmPasses.has(passKey)
     if (passKey) prewarmPasses.add(passKey)
     return prewarmConsumerContext.run(fallback ? 'ambiguous' : consumer, () =>
-        createResilientStreamInContext(track, passKey),
+        createResilientStreamInContext(track, passKey).then((stream) => {
+            bindSourceAudioQuality(track, stream)
+            return stream
+        }),
     )
 }
 

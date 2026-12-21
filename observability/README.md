@@ -272,3 +272,43 @@ until a Loki datasource is added.
 Lines are stored as `[LEVEL] {json}`: LogQL `| json` does not work on them,
 use `regexp`. Error and warning panels match on the `[ERROR]` and `[WARN]`
 prefix.
+
+### Investigate an audio quality report
+
+In Grafana Explore, select Loki, narrow the time range around the report
+and replace `GUILD_ID` with the affected Guild ID. Match each window to the
+most recent start with the same `guildId` and `trackId`.
+
+```logql
+{container_name=~"lucky-bot(-[0-9]+)?"}
+  |= `"guildId":"GUILD_ID"`
+  |~ `"msg":"audio_quality_(start|window)"`
+```
+
+- `audio_quality_start` records the voice channel setting (`channelBitrateBps`).
+  For yt-dlp streams, `sourceCodec`, `sourceBitrateKbps` and `sourceSampleRateHz`
+  describe the selected format as reported by the extractor. Late or missing
+  metadata can leave fields `unknown`.
+- `audio_quality_window` covers 1,500 reads (about 30 seconds of playback)
+  or a final partial window. `opusBitrateBps` estimates encoded payload rate
+  from available Opus frames. Convert kbps to bps before comparing rates.
+  Each run of empty reads counts as one `bufferStalls` event. `missedFrames`
+  counts the individual misses.
+- `localReadJitterMs` measures mean absolute deviation from the 20 ms read
+  interval. Check `maxReadGapMs` alongside it. Pauses are excluded.
+  `wsPingMs` measures voice WebSocket round-trip latency.
+- `keepaliveReceived` counts observed in-order UDP keepalive echoes.
+  `keepaliveMissing` counts sequence gaps up to 11 missing echoes. Late
+  echoes can inflate this count. `keepaliveSpacingDeviationMs` measures mean
+  absolute deviation from five seconds between adjacent sequence numbers.
+  No echoes means insufficient evidence. These signals cover the bot's path
+  to the voice server. The installed voice library exposes
+  neither listener packet loss nor receiver jitter, so `packetLossPct` and
+  `networkJitterMs` remain `unknown`. Never treat missing values as zero.
+
+To isolate windows with a measured Opus rate, append this filter before
+numeric aggregation. It excludes `unknown` and missing fields.
+
+```logql
+|~ `"opusBitrateBps":"[0-9]+([.][0-9]+)?"`
+```

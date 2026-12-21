@@ -1,3 +1,7 @@
+import {
+    audioFormatArgs,
+    captureSourceAudioQuality,
+} from './sourceAudioQuality'
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import {
@@ -557,6 +561,7 @@ function spawnYtDlp(
                 '--no-playlist',
                 '-f',
                 'bestaudio/best',
+                ...audioFormatArgs,
                 '-o',
                 '-',
                 '--quiet',
@@ -622,6 +627,7 @@ function spawnYtDlp(
                 settled = true
                 clearTimeout(timeout)
                 const through = new PassThrough()
+                void captureSourceAudioQuality(through, workDir)
                 stopWhenAbandoned(through, kill)
                 stopWhenStalled(
                     assertDefined(
