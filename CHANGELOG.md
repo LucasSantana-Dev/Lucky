@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.115.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.114.1...v2.115.0) (2026-12-21)
+
+
+### Features
+
+* **bot:** measure potential prewarm gains across queue transitions ([#3825](https://github.com/LucasSantana-Dev/Lucky/issues/3825)) ([a7b38bc](https://github.com/LucasSantana-Dev/Lucky/commit/a7b38bc83e9a162db21cb06950f186f3281b844b))
+
+
+### Bug Fixes
+
+* **admin:** show 24/7 queues waiting in an empty call apart from live sessions ([#3820](https://github.com/LucasSantana-Dev/Lucky/issues/3820)) ([40c1571](https://github.com/LucasSantana-Dev/Lucky/commit/40c1571851f9420cb755db3c1d5c2a595568570b))
+* **bot:** do not let startup timeouts open the yt-dlp breaker ([#3822](https://github.com/LucasSantana-Dev/Lucky/issues/3822)) ([efcb9d8](https://github.com/LucasSantana-Dev/Lucky/commit/efcb9d8dcc558ae9a098d6faa81260916fd8c337))
+* **bot:** restore handed-over guilds nobody hears after the ones people hear ([#3823](https://github.com/LucasSantana-Dev/Lucky/issues/3823)) ([d329ef8](https://github.com/LucasSantana-Dev/Lucky/commit/d329ef834e5274724562ff947b743e9443add49c))
+
 ## [2.114.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.114.0...v2.114.1) (2026-12-19)
 
 
