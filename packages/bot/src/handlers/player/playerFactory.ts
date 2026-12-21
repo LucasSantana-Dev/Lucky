@@ -1,3 +1,4 @@
+import { useExtractorSnapshot } from './extractorSnapshot'
 import { Player, onBeforeCreateStream } from 'discord-player'
 import type { BaseExtractor } from 'discord-player'
 import {
@@ -49,6 +50,7 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
         })
 
         const player = new Player(client)
+        useExtractorSnapshot(player.extractors)
         registerExtractors(player)
 
         player.setMaxListeners(20)
