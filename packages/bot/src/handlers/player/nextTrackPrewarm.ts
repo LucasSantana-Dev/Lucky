@@ -91,6 +91,14 @@ function matchesExpectation(
     )
 }
 
+function nextPlaylistCandidate(
+    queue: PrewarmQueue,
+    current: PrewarmTrack,
+): PrewarmTrack | undefined {
+    if (!isRequestedPlaylistTrack(current)) return
+    return queue.tracks.at?.(0)
+}
+
 // Only the next observed start resolves an expectation. A stop without
 // another start cannot distinguish voluntary departure from a failed stream.
 function observePlaylistStart(
@@ -295,10 +303,7 @@ export function scheduleNextTrackPrewarm(
     cancelNextTrackPrewarm(guildId)
     reportUntaken(guildId, current.url)
     const observe = generation && !generation.resumed
-    const next =
-        observe && isRequestedPlaylistTrack(current)
-            ? queue.tracks.at?.(0)
-            : undefined
+    const next = observe ? nextPlaylistCandidate(queue, current) : undefined
     const timing = prewarmDuration(current, next, PREWARM_LEAD_MS)
     if (observe) {
         observePlaylistStart(queue, current, next, timing.source)
