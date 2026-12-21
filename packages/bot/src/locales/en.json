@@ -297,6 +297,7 @@
             "offDone": "🔕 Weekly recap turned off.",
             "djChallenge": "Who takes the crown? One `/play` is all it takes.",
             "noDjChallenge": "Your song missing from this week's top? Request it with `/play`.",
+            "replayHint": "To replay your top track this week, use `/play` and search for `{{track}}`.",
             "smallTop": "🎵 Your most played song this week was {{track}}. Want to hear it again?",
             "voteAsk": "💛 Enjoying Lucky? A vote on top.gg helps other servers find it.",
             "tip": {

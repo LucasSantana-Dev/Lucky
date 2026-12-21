@@ -182,12 +182,14 @@ function makeClient(
     {
         perms = ALL_RECAP_PERMS,
         fetchError,
+        guildId = 'g-1',
         me = {},
         fetchMe = jest.fn().mockRejectedValue(new Error('gateway')),
         joinedTimestamp,
     }: {
         perms?: bigint[]
         fetchError?: unknown
+        guildId?: string
         me?: unknown
         fetchMe?: AnyFn
         joinedTimestamp?: number
@@ -207,14 +209,16 @@ function makeClient(
         ? jest.fn().mockRejectedValue(fetchError)
         : jest.fn().mockResolvedValue(ch)
     const guild = {
-        id: 'g-1',
+        id: guildId,
         joinedTimestamp,
         members: { me, fetchMe },
         channels: { fetch },
     }
     const client = {
         guilds: {
-            cache: { get: (id: string) => (id === 'g-1' ? guild : undefined) },
+            cache: {
+                get: (id: string) => (id === guildId ? guild : undefined),
+            },
         },
     }
     return { client, send }
@@ -1040,6 +1044,92 @@ describe('RecapScheduler (#2678)', () => {
                         outcomes: { posted: 1, quiet: 1, not_in_cache: 1 },
                     }),
                 }),
+            ])
+        })
+    })
+
+    describe('retention experiment', () => {
+        const original = process.env.LUCKY_MUSIC_EXPERIMENT
+        const variant = '100000000000000002'
+        const control = '100000000000000004'
+
+        afterEach(() => {
+            if (original === undefined)
+                delete process.env.LUCKY_MUSIC_EXPERIMENT
+            else process.env.LUCKY_MUSIC_EXPERIMENT = original
+        })
+
+        function weekly(guildId: string, plays = 5) {
+            listDueRecapsMock.mockResolvedValue([{ guildId, channelId: 'c-1' }])
+            getWeeklyRecapMock.mockResolvedValue({
+                ...recap(plays),
+                guildId,
+                topTracks: [{ title: 'Skyfall', author: 'Adele', plays }],
+            })
+            return makeClient('text', {
+                guildId,
+                perms: ATTACH_PERMS,
+                joinedTimestamp: BOUNDARY.getTime() - 86_400_000,
+            })
+        }
+
+        it('changes only the variant mix and records a single successful delivery', async () => {
+            const { client, send } = weekly(variant)
+            delete process.env.LUCKY_MUSIC_EXPERIMENT
+            await runTick(client)
+            process.env.LUCKY_MUSIC_EXPERIMENT = 'retention'
+            const other = weekly(control)
+            await runTick(other.client)
+            weekly(variant)
+            await runTick(client)
+
+            expect(send).toHaveBeenCalledTimes(4)
+            expect(textOf(send.mock.calls[0][0])).not.toContain(
+                'music.recap.replayHint',
+            )
+            expect(textOf(other.send.mock.calls[0][0])).toEqual(
+                textOf(send.mock.calls[0][0]),
+            )
+            expect(textOf(send.mock.calls[2][0])).toContain(
+                'music.recap.replayHint',
+            )
+            expect(buttonsOf(send.mock.calls[2][0])).toEqual(
+                buttonsOf(send.mock.calls[0][0]),
+            )
+            expect(buttonsOf(send.mock.calls[3][0]).at(-1)?.custom_id).toBe(
+                'recap_off',
+            )
+            expect(send.mock.calls[2][0].allowedMentions).toEqual({ parse: [] })
+            expect(recordActivationEventMock.mock.calls).toEqual([
+                [variant, 'recap_posted', 'week'],
+                [control, 'recap_posted', 'week:retention:control'],
+                [variant, 'recap_posted', 'week:retention:variant'],
+            ])
+        })
+
+        it('respects opt-out and the first-week exception, then marks only the delivered retry', async () => {
+            process.env.LUCKY_MUSIC_EXPERIMENT = 'retention'
+            const { client, send } = weekly(variant, 4)
+            claimRecapWeekMock.mockResolvedValueOnce(false)
+            await runTick(client)
+            expect(send).not.toHaveBeenCalled()
+            expect(recordActivationEventMock).not.toHaveBeenCalled()
+
+            await runTick(client)
+            expect(textOf(send.mock.calls[0][0])).not.toContain(
+                'music.recap.replayHint',
+            )
+            weekly(variant)
+            send.mockRejectedValueOnce(
+                Object.assign(new Error('no files'), { code: 50013 }),
+            )
+            await runTick(client)
+            expect(textOf(send.mock.calls[3][0])).toContain(
+                'music.recap.replayHint',
+            )
+            expect(recordActivationEventMock.mock.calls).toEqual([
+                [variant, 'recap_posted', 'week'],
+                [variant, 'recap_posted', 'week:retention:variant'],
             ])
         })
     })

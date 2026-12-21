@@ -33,6 +33,7 @@ import {
     buildRecapMessage,
     headlineText,
     hookText,
+    replayHint,
     trendClause,
 } from './recapMessage'
 
@@ -88,6 +89,44 @@ describe('recap message', () => {
                 '-# 29/11 a 06/12 · 780 músicas · 43h 16m ouvindo · ' +
                 '📈 12% a mais que a semana passada',
         )
+    })
+
+    it.each([
+        ['en', 'To replay'],
+        ['pt-BR', 'Para ouvir'],
+        ['es', 'Para volver'],
+    ] as const)('shows one localized replay hint in %s', (language, lead) => {
+        const translate = translatorFor(language)
+        const { main, extras } = buildRecapMessage({
+            recap,
+            t: translate,
+            guildName: 'G',
+            cardFile: 'recap.jpg',
+            replayHint: replayHint(recap, translate),
+        })
+        const text = parts(main)
+            .map((part) => part.content)
+            .join('\n')
+        expect(text).toContain(lead)
+        expect(text.match(/\/play/g)).toHaveLength(1)
+        expect(text).toContain('Skyfall')
+        expect(JSON.stringify(extras)).not.toContain('Skyfall')
+        expect(main.allowedMentions).toEqual({ parse: [] })
+    })
+
+    it('keeps untrusted titles inside one short inline code span', () => {
+        const title = 'Song`\n<@123> @everyone <#456> ' + 'x'.repeat(4000)
+        const line = replayHint(
+            {
+                ...recap,
+                topTracks: [{ title, author: 'A', plays: 5 }],
+            },
+            translatorFor('en'),
+        )
+        expect(line).toContain('Song')
+        expect(line).not.toMatch(/[@<>\r\n]/)
+        expect(line?.match(/`/g)).toHaveLength(4)
+        expect(line?.length).toBeLessThan(180)
     })
 
     it('shows the card full width and the lists only without it', () => {

@@ -63,6 +63,7 @@ export type RecapMessageInput = {
     inviteMedium?: 'card' | 'month'
     /** When the Lucky joined the server (epoch ms): its first weeks get a tip. */
     joinedAt?: number | null
+    replayHint?: string
 }
 
 function clip(text: string, max: number): string {
@@ -72,6 +73,26 @@ function clip(text: string, max: number): string {
 /** Track metadata is untrusted: a newline would forge an extra line. */
 function safe(text: string): string {
     return clip(escapeMarkdown(text.replace(/[\r\n]+/g, ' ')), LINE_LIMIT)
+}
+
+// The title sits inside inline code. Strip delimiters, mentions and line
+// breaks, including control characters that could disguise another command.
+export function replayHint(
+    recap: RecapPayload,
+    t: TFunction,
+): string | undefined {
+    const title = recap.topTracks[0]?.title
+        .replace(
+            /<[@#][!&]?\d{1,20}>|@(?:everyone|here)|[\x60@<>\\\p{Cc}\p{Cf}]/gu,
+            ' ',
+        )
+        .replace(/\s+/gu, ' ')
+        .trim()
+    if (!title) return undefined
+    return t('music.recap.replayHint', {
+        track: clip(title, LINE_LIMIT),
+        nest: false,
+    })
 }
 
 function listened(seconds: number): string {
@@ -167,7 +188,9 @@ export function hookText(input: RecapMessageInput): string {
     const lines: string[] = []
     const dj = highlights?.djs[0]
     const top = recap.topTracks[0]
-    if (recap.plays < SMALL_WEEK_PLAYS && top) {
+    if (input.replayHint && (recap.plays < SMALL_WEEK_PLAYS || !dj)) {
+        lines.push(input.replayHint)
+    } else if (recap.plays < SMALL_WEEK_PLAYS && top) {
         lines.push(
             t('music.recap.smallTop', {
                 track: safe(`${top.title} (${top.author})`),
@@ -178,7 +201,7 @@ export function hookText(input: RecapMessageInput): string {
             `${t('music.recap.djTop', {
                 user: `<@${dj.userId}>`,
                 count: dj.requests,
-            })}. ${t('music.recap.djChallenge')}`,
+            })}. ${input.replayHint ?? t('music.recap.djChallenge')}`,
         )
     } else {
         lines.push(t('music.recap.noDjChallenge'))

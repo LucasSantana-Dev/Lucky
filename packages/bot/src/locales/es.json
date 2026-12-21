@@ -296,6 +296,7 @@
             "offDone": "🔕 Resumen semanal desactivado.",
             "djChallenge": "¿Quién se lleva la corona? Basta un `/play`.",
             "noDjChallenge": "¿Faltó tu canción en el top de la semana? Pídela con `/play`.",
+            "replayHint": "Para volver a escuchar la más reproducida de la semana, usa `/play` y busca `{{track}}`.",
             "smallTop": "🎵 La más pedida de la semana fue {{track}}. ¿La escuchan otra vez?",
             "voteAsk": "💛 ¿Te gusta Lucky? Un voto en top.gg ayuda a otros servidores a encontrarlo.",
             "tip": {
