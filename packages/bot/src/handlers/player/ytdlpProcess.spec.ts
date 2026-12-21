@@ -1,3 +1,9 @@
+import { readFile } from 'node:fs/promises'
+import {
+    bindSourceAudioQuality,
+    takeSourceAudioQuality,
+} from './sourceAudioQuality'
+jest.mock('node:fs/promises', () => ({ readFile: jest.fn() }))
 import { EventEmitter } from 'events'
 import { PassThrough, Writable } from 'stream'
 
@@ -83,6 +89,29 @@ function makeFakeProc(): FakeProc {
 // ---------------------------------------------------------------------------
 
 describe('streamViaYtDlp – URL validation', () => {
+    it('keeps the selected audio format off stdout', async () => {
+        const proc = makeFakeProc()
+        mockSpawn.mockReturnValue(proc)
+        setImmediate(() => proc.stdout.emit('data', Buffer.from('bytes')))
+        jest.mocked(readFile).mockResolvedValueOnce('mp4a.40.2|NA|44100')
+        const stream = await streamViaYtDlp('https://youtu.be/x')
+        const track = {}
+        bindSourceAudioQuality(track, stream)
+        expect(takeSourceAudioQuality(track)).toEqual({
+            sourceCodec: 'mp4a.40.2',
+            sourceBitrateKbps: null,
+            sourceSampleRateHz: 44100,
+        })
+        expect(mockSpawn).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.arrayContaining([
+                '--print-to-file',
+                'before_dl:%(acodec).32s|%(abr).16s|%(asr).16s',
+                'source-audio.txt',
+            ]),
+            expect.any(Object),
+        )
+    })
     it.each([
         ['not-a-url', 'yt-dlp: invalid URL'],
         [
