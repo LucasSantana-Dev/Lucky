@@ -11,6 +11,7 @@ jest.mock('@lucky/shared/config', () => ({
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
+    runWithLogContext: (_ctx: unknown, fn: () => unknown) => fn(),
     errorLog: jest.fn(),
     infoLog: jest.fn(),
     warnLog: jest.fn(),
@@ -32,7 +33,7 @@ jest.mock('../musicRecommendation/sessionSnapshots', () => ({
     },
 }))
 
-const recordSessionEndMock = jest.fn()
+const recordSessionEndMock = jest.fn().mockResolvedValue('inserted')
 const lastSessionEndAtMock = jest.fn(
     (_guildId: string): number | undefined => undefined,
 )
@@ -394,7 +395,12 @@ describe('restoreSessionsOnStartup', () => {
 
     describe('a session the restart did not bring back', () => {
         const flush = () => new Promise((resolve) => setImmediate(resolve))
-        const playing = { title: 'Song', author: 'Artist', url: 'https://x' }
+        const playing = {
+            sessionTally: { sessionEndKey: 'test-key' },
+            title: 'Song',
+            author: 'Artist',
+            url: 'https://x',
+        }
 
         it('is not recorded for a queue that never started playing', async () => {
             listGuildIdsMock.mockResolvedValue(['g1'])
@@ -468,6 +474,25 @@ describe('restoreSessionsOnStartup', () => {
                 'g1',
                 'restart',
                 'no_humans',
+                'test-key',
+            )
+        })
+
+        it('reuses the snapshot identity for a legacy restart loss', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                sessionSnapshotId: 'legacy-snapshot',
+                savedAt: Date.now(),
+                voiceChannelId: 'vc-1',
+                currentTrack: { title: 'Song' },
+            })
+            await restoreSessionsOnStartup(clientWith('g1', true, 0))
+            await flush()
+            expect(recordSessionEndMock).toHaveBeenCalledWith(
+                'g1',
+                'restart',
+                'no_humans',
+                'legacy-snapshot',
             )
         })
 
@@ -487,6 +512,7 @@ describe('restoreSessionsOnStartup', () => {
                 'g1',
                 'restart',
                 'not_restored',
+                'test-key',
             )
         })
 

@@ -750,7 +750,14 @@ export class MusicSessionSnapshotService {
                 parsedTally &&
                 parsedTally.bootId !== currentBootId() &&
                 Date.now() - snapshot.savedAt <= CARRY_MAX_SNAPSHOT_AGE_MS
-                    ? parsedTally
+                    ? {
+                          ...parsedTally,
+                          // Legacy saves have a UUID per snapshot. Promote it once
+                          // so further saves carry the same private key.
+                          sessionEndKey:
+                              parsedTally.sessionEndKey ??
+                              snapshot.sessionSnapshotId,
+                      }
                     : undefined
 
             let restoredCount = 0

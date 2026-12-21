@@ -25,6 +25,7 @@ import {
 export type SessionTally = {
     /** The process that wrote it: a restore in the same process ignores it. */
     bootId: string
+    sessionEndKey?: string
     startedAt: number
     tracks: number
     autoplayTracks: number
@@ -124,6 +125,7 @@ export function carrySessionTally(
         guildId,
         {
             startedAt,
+            sessionEndKey: tally.sessionEndKey,
             tracks: tally.tracks,
             autoplayTracks: tally.autoplayTracks,
             skips: tally.skips,

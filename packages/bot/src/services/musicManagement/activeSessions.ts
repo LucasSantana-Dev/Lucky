@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import type { GuildQueue, Track } from 'discord-player'
 import { errorLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
 import type { OpsLiveSession } from '@lucky/shared/constants'
@@ -34,6 +35,7 @@ export function getActiveSessionsReportIntervalMs(): number {
 // guild queue: it starts at the first track and ends at queueDelete.
 
 type SessionStats = {
+    sessionEndKey?: string
     startedAt: number
     tracks: number
     autoplayTracks: number
@@ -50,6 +52,7 @@ function statsFor(guildId: string, now: number): SessionStats {
     let stats = sessions.get(guildId)
     if (!stats) {
         stats = {
+            sessionEndKey: randomUUID(),
             startedAt: now,
             tracks: 0,
             autoplayTracks: 0,
@@ -122,6 +125,7 @@ export function mergeSession(
     now = Date.now(),
 ): void {
     const stats = statsFor(guildId, now)
+    if (carried.sessionEndKey) stats.sessionEndKey = carried.sessionEndKey
     stats.startedAt = Math.min(stats.startedAt, carried.startedAt)
     stats.tracks += carried.tracks
     stats.autoplayTracks += carried.autoplayTracks

@@ -1,8 +1,12 @@
 import { lastSessionEndAt, recordSessionEnd } from './sessionEndReason'
-import { getInternalGuildIds } from './internalGuilds'
 import type { CustomClient } from '../../types'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
-import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
+import {
+    errorLog,
+    infoLog,
+    warnLog,
+    runWithLogContext,
+} from '@lucky/shared/utils'
 import { mapWithConcurrency } from '@lucky/shared/utils/async'
 import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
 import {
@@ -137,8 +141,19 @@ export async function restoreGuildSession(
     let lossDetail: string | null = null
     // A snapshot with no current track held a queue nobody was hearing:
     // not a session the restart could lose.
-    let hadPlayback = true
+    let sessionEndKey: string | undefined
+    let hadPlayback = false
     try {
+        const snapshot = await musicSessionSnapshotService.getSnapshot(guildId)
+        if (!snapshot) {
+            lossDetail = null
+            return restored
+        }
+        lossDetail = 'not_restored'
+        hadPlayback = Boolean(snapshot.currentTrack)
+        sessionEndKey =
+            snapshot.currentTrack?.sessionTally?.sessionEndKey ??
+            snapshot.sessionSnapshotId
         const guild = client.guilds.cache.get(guildId)
         if (!guild) {
             lossDetail = 'guild_missing'
@@ -149,13 +164,6 @@ export async function restoreGuildSession(
             return restored
         }
 
-        const snapshot = await musicSessionSnapshotService.getSnapshot(guildId)
-        if (!snapshot) {
-            lossDetail = null
-            return restored
-        }
-        lossDetail = 'not_restored'
-        hadPlayback = Boolean(snapshot.currentTrack)
         notice = restartNoticeFrom(snapshot.currentTrack)
         noticeGuild = guild
 
@@ -317,7 +325,12 @@ export async function restoreGuildSession(
         })
     } finally {
         if (recordLoss && !restored && lossDetail && hadPlayback) {
-            void recordRestartLoss(guildId, lossDetail, liveQueue)
+            void recordRestartLoss(
+                guildId,
+                lossDetail,
+                liveQueue,
+                sessionEndKey,
+            )
         }
         if (notice && noticeGuild) {
             void settleNoticeFromLiveQueue(
@@ -342,13 +355,14 @@ async function recordRestartLoss(
     guildId: string,
     detail: string,
     queue: GuildQueue | undefined,
+    sessionEndKey?: string,
 ): Promise<void> {
     const since = Date.now()
     try {
         if (queue) await musicSessionSnapshotService.restoresSettled(guildId)
         // A /stop, /leave or kick during the wait already recorded how the
         // session ended: that cause stands.
-        const endedMeanwhile = lastSessionEndAt(guildId)
+        const endedMeanwhile = lastSessionEndAt(guildId, sessionEndKey)
         if (endedMeanwhile !== undefined && endedMeanwhile >= since) return
         if (musicWatchdogService.isIntentionalStop(guildId)) return
         const live =
@@ -356,16 +370,27 @@ async function recordRestartLoss(
             !queue.deleted &&
             (Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0)
         if (live) return
-        recordSessionEnd(guildId, 'restart', detail)
-        infoLog({
-            message: 'Session ended',
-            data: {
-                guildId,
-                endReason: 'restart',
-                endDetail: detail,
-                external: !getInternalGuildIds().has(guildId),
-            },
-        })
+        const outcome = await recordSessionEnd(
+            guildId,
+            'restart',
+            detail,
+            sessionEndKey,
+        )
+
+        runWithLogContext({}, () =>
+            infoLog({
+                message:
+                    outcome === 'inserted'
+                        ? 'Session ended'
+                        : 'Session end diagnostic',
+                data: {
+                    endReason: 'restart',
+                    endDetail: detail,
+                    outcome,
+                    external: outcome !== 'internal',
+                },
+            }),
+        )
     } catch (error) {
         errorLog({
             message: 'Startup session sweep: failed to record a lost session',

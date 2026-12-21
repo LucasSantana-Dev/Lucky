@@ -102,6 +102,28 @@ describe('session tally across a deploy', () => {
         expect(exportSessionTally('g1')).toMatchObject({ tracks: 1 })
     })
 
+    it('keeps one private end key across saves and handover, then rotates it', () => {
+        noteSessionTrackStart('g1', track('a'), 1, 0)
+        const first = exportSessionTally('g1')
+        expect(first?.sessionEndKey).toBeDefined()
+        expect(exportSessionTally('g1')?.sessionEndKey).toBe(
+            first?.sessionEndKey,
+        )
+        expect(takeSession('g1')).not.toHaveProperty('sessionEndKey')
+        carrySessionTally(
+            'g1',
+            fromOldBot({ sessionEndKey: first?.sessionEndKey }),
+        )
+        expect(exportSessionTally('g1')?.sessionEndKey).toBe(
+            first?.sessionEndKey,
+        )
+        takeSession('g1')
+        noteSessionTrackStart('g1', track('a'), 1, 0)
+        expect(exportSessionTally('g1')?.sessionEndKey).not.toBe(
+            first?.sessionEndKey,
+        )
+    })
+
     it('exports what the snapshot needs, without taking it', () => {
         noteSessionTrackStart('g1', track('a'), 2, 0)
         noteSessionTrackSource('g1', true)
@@ -112,6 +134,7 @@ describe('session tally across a deploy', () => {
 
         expect(exportSessionTally('g1', 'b')).toEqual({
             bootId: currentBootId(),
+            sessionEndKey: expect.any(String),
             startedAt: 0,
             tracks: 2,
             autoplayTracks: 1,

@@ -9,6 +9,7 @@ import {
 import {
     noteSessionSkip,
     noteSessionTrackStart,
+    peekSession,
     takeSession,
 } from '../../services/musicManagement/activeSessions'
 import { holdAtTrackStart } from '../../services/musicManagement/restartDrain'
@@ -20,6 +21,7 @@ import { chosenVolume } from './chosenVolume'
 import { QueueRepeatMode } from 'discord-player'
 import {
     infoLog,
+    runWithLogContext,
     debugLog,
     errorLog,
     telemetryLog,
@@ -597,10 +599,11 @@ const handlePlayerFinish = async (
  * whether the session ran with no YouTube audio. `withoutYoutube` is only
  * present for a session that started at least one track.
  */
-function logSessionEnd(queue: GuildQueue): void {
+async function logSessionEnd(queue: GuildQueue): Promise<void> {
     const guildId = queue.guild.id
     const streak = takeSkipStreak(guildId)
     const sources = takeSessionSources(guildId)
+    const key = peekSession(guildId)?.stats.sessionEndKey
     const session = takeSession(guildId)
     const listeners = listenerIds(queue).length
     const endReason = resolveSessionEndReason(guildId, {
@@ -610,24 +613,30 @@ function logSessionEnd(queue: GuildQueue): void {
     })
     // A queue that never started a track (a failed connect, a resume that
     // found nothing) is not a session anyone heard: logged, not recorded.
-    if (session) recordSessionEnd(guildId, endReason)
-    infoLog({
-        message: 'Session ended',
-        data: {
-            guildId,
-            guildName: queue.guild.name,
-            endReason,
-            ...(session ?? {}),
-            skipsBeforeEnd: streak.skips,
-            autoplaySkipsBeforeEnd: streak.autoplaySkips,
-            listeners,
-            tracks: sources.tracks,
-            youtubeTracks: sources.youtubeTracks,
-            ...(sources.tracks > 0
-                ? { withoutYoutube: sources.youtubeTracks === 0 }
-                : {}),
-        },
-    })
+    const outcome = session
+        ? await recordSessionEnd(guildId, endReason, undefined, key)
+        : 'no_session'
+    runWithLogContext({}, () =>
+        infoLog({
+            message:
+                outcome === 'inserted'
+                    ? 'Session ended'
+                    : 'Session end diagnostic',
+            data: {
+                outcome,
+                endReason,
+                ...(session ?? {}),
+                skipsBeforeEnd: streak.skips,
+                autoplaySkipsBeforeEnd: streak.autoplaySkips,
+                listeners,
+                tracks: sources.tracks,
+                youtubeTracks: sources.youtubeTracks,
+                ...(sources.tracks > 0
+                    ? { withoutYoutube: sources.youtubeTracks === 0 }
+                    : {}),
+            },
+        }),
+    )
 }
 
 /**
@@ -675,7 +684,7 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
         })
         return
     }
-    logSessionEnd(queue)
+    const recorded = logSessionEnd(queue)
     try {
         const lastStarted = takeGuildLastStartedTrack(queue.guild.id)
         const track = queue.currentTrack ?? lastStarted
@@ -697,6 +706,8 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
         await scrobbleAndRecord(queue, track, played)
     } catch (error) {
         errorLog({ message: 'Error in queueDelete event:', error })
+    } finally {
+        await recorded
     }
 }
 

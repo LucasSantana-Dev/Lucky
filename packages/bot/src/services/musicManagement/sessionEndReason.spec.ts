@@ -102,8 +102,14 @@ describe('sessionEndReason', () => {
         expect(endLeaveReason(false, 3)).toBe('disconnected')
     })
 
+    it('does not suppress another session ending at the same instant', async () => {
+        await recordSessionEnd(INTERNAL, 'stop', undefined, 'first', 1234)
+        expect(lastSessionEndAt(INTERNAL, 'first')).toBe(1234)
+        expect(lastSessionEndAt(INTERNAL, 'second')).toBeUndefined()
+    })
+
     it('remembers when the last end was recorded', () => {
-        recordSessionEnd(INTERNAL, 'stop', undefined, 1234)
+        recordSessionEnd(INTERNAL, 'stop', undefined, undefined, 1234)
         expect(lastSessionEndAt(INTERNAL)).toBe(1234)
     })
 
@@ -147,7 +153,9 @@ describe('sessionEndReason', () => {
     })
 
     it('remembers but does not record an internal guild', async () => {
-        recordSessionEnd(INTERNAL, 'stop')
+        await expect(recordSessionEnd(INTERNAL, 'stop')).resolves.toBe(
+            'internal',
+        )
         await flush()
 
         expect(recordActivationEventMock).not.toHaveBeenCalled()

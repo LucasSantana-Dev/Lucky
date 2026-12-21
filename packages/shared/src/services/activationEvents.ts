@@ -43,3 +43,48 @@ export async function recordActivationEvent(
         return false
     }
 }
+
+export type SessionEndWrite =
+    'inserted' | 'corrected' | 'duplicate' | 'write_error'
+
+/** The unique index arbitrates writers. A correction never emits another end. */
+export async function persistSessionEnd(
+    guildDiscordId: string,
+    reason: string,
+    sessionEndKey: string,
+): Promise<SessionEndWrite> {
+    if (!SNOWFLAKE.test(guildDiscordId)) return 'write_error'
+    try {
+        const events = getPrismaClient().activationEvent
+        const kind = 'session_ended'
+        const { count } = await events.createMany({
+            data: {
+                guildDiscordId,
+                kind,
+                reason: reason.slice(0, MAX_REASON_LENGTH),
+                sessionEndKey,
+            },
+            skipDuplicates: true,
+        })
+        if (count === 1) return 'inserted'
+        if (reason === 'stop' || reason === 'stop_web') {
+            const corrected = await events.updateMany({
+                where: {
+                    guildDiscordId,
+                    kind,
+                    sessionEndKey,
+                    OR: [
+                        { reason: 'restart' },
+                        { reason: { startsWith: 'restart:' } },
+                    ],
+                },
+                data: { reason },
+            })
+            if (corrected.count === 1) return 'corrected'
+        }
+        return 'duplicate'
+    } catch {
+        // The caller reports the outcome without logging Prisma arguments.
+        return 'write_error'
+    }
+}

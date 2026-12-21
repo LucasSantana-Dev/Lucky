@@ -58,7 +58,10 @@ ACTIVITY = (
     "(SELECT \"guildId\" AS g, \"playedAt\" AS t FROM track_history "
     "UNION ALL SELECT \"guildId\", \"occurredAt\" FROM command_events WHERE \"guildId\" IS NOT NULL)"
 )
-APP = 'container_name=~"lucky-(bot|backend|render)"'
+BOT = "lucky-bot(-[0-9]+)?"
+SERVICES = f"({BOT}|lucky-backend|lucky-render)"
+APP = f'container_name=~"{SERVICES}"'
+BOT_STREAM = f'{{container_name=~"{BOT}"}}'
 # Matches the line with the `[LEVEL] ` token (homelab promtail keeps it) and the
 # pure JSON line (Lucky Alloy strips it, #2393), so the panels read both Lokis.
 ERR_LINE = r'|~ `^\[(ERROR|FATAL|CRITICAL)\]|^\{"ts":"[^"]*","level":"(error|fatal|critical)"`'
@@ -73,15 +76,15 @@ RED, ORANGE, GREEN = "red", "orange", "green"
 GLOSSARY = (
     "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n"
     "**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um "
-    "comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n"
+    "comando nos últimos 7 dias. A janela móvel termina agora. A decisão usa semanas fechadas de segunda a domingo UTC.\n\n"
     "**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, "
     "os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, "
     "porque erro é erro em qualquer servidor.\n\n"
     "**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. "
     "**DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n"
     "**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n"
-    "**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir "
-    "do oitavo dia.\n\n"
+    "**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; registrou faixa ou comando a partir "
+    "do oitavo dia. O D8 exige 8 dias completos de observação e difere do D7.\n\n"
     "**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n"
     "**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n"
     "**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; "
@@ -359,7 +362,7 @@ def negocio():
            "SELECT round(100.0 * count(*) FILTER (WHERE t <= now() - interval '8 days' AND d8) "
            "/ nullif(count(*) FILTER (WHERE t <= now() - interval '8 days'), 0), 1) AS \"Dia 8 (%)\" FROM c"),
            unit="percent", th=thresholds((RED, 0), (ORANGE, 10), (GREEN, 15)), w=5, no_value="sem guildas elegíveis",
-           desc="Guildas que entraram entre 8 e 28 dias atrás e ainda tocaram ou usaram comando a partir do dia 8. Meta: 15%.")
+           desc="Entradas contadas nos últimos 28 dias com 8 dias completos. Conta faixa ou comando desde 7 dias após a entrada até agora. Meta: 15%.")
     b.stat("Servidores com o Lucky", prom('max(lucky_bot_guilds_total{state="active"})', instant=True), w=4)
     b.stat("Entraram (período)", sql(
         f"WITH {COUNTED_JOINS} SELECT count(*) AS \"Entradas\" FROM counted_joins WHERE $__timeFilter(t) AND g NOT IN {EXCL}"), w=3,
@@ -375,7 +378,7 @@ def negocio():
         f"count(DISTINCT a.g) >= 20 AS \"Meta ≥ 20\", w.week_start + 7 <= now()::date AS \"Fechada\" "
         f"FROM wag_windows w LEFT JOIN activity a ON a.wk = w.week_start AND a.g NOT IN {EXCL} "
         f"GROUP BY w.week_start ORDER BY w.week_start")], w=12, h=5,
-        desc="Semanas segunda a domingo que terminam em 29/11, 06/12 e 13/12/2026 (emenda 5 do ADR). Mesma definição de scripts/music-first-gates.sql. "
+        desc="Semanas segunda a domingo que terminam em 27/12/2026, 03/01/2027 e 10/01/2027 (UTC). Mesma definição de scripts/music-first-gates.sql. "
              "Semana não fechada ainda lê baixo.")
     b.add("timeseries", "Servidores ativos por semana (últimas 4 semanas)", [sql(
         f"SELECT date_trunc('week', t) AS time, count(DISTINCT g) AS \"Guildas ativas\" FROM {ACTIVITY} a "
@@ -490,15 +493,18 @@ def negocio():
         "SELECT round(100.0 * count(*) FILTER (WHERE \"isAutoplay\") / nullif(count(*), 0), 1) AS \"Autoplay (%)\" "
         f"FROM track_history WHERE $__timeFilter(\"playedAt\") AND \"guildId\" NOT IN {EXCL}"), unit="percent", w=6,
         desc="Inflado: o autoplay grava uma linha ao enfileirar e outra ao tocar (#2667).")
-    b.stat("Aceite das recomendações", sql(
-        "SELECT round(100.0 * count(*) FILTER (WHERE \"isAccepted\") / nullif(count(*) FILTER (WHERE \"isAccepted\" OR \"isRejected\"), 0), 1) "
-        "AS \"Aceite (%)\" FROM recommendations WHERE $__timeFilter(\"createdAt\")"), unit="percent",
-        th=thresholds((RED, 0), (ORANGE, 60), (GREEN, 80)), w=6,
-        desc="Aceitas / (aceitas + rejeitadas). Pendentes ficam fora.")
+    accepted = '("isAccepted" AND "isRejected" IS NOT TRUE)'
+    rejected = '("isRejected" AND "isAccepted" IS NOT TRUE)'
+    acceptance = (
+        f'round(100.0 * count(*) FILTER (WHERE {accepted}) '
+        f'/ nullif(count(*) FILTER (WHERE {accepted} OR {rejected}), 0), 1) AS "Aceite (%)" '
+        f'FROM recommendations WHERE $__timeFilter("createdAt") AND "guildId" NOT IN {EXCL}')
+    scope = "Só servidores externos. Aceitas sobre decisões únicas. Pendentes e conflitos ficam fora."
+    b.stat("Aceite das recomendações", sql("SELECT " + acceptance), unit="percent",
+        th=thresholds((RED, 0), (ORANGE, 60), (GREEN, 80)), w=6, desc=scope)
+    by_source = """SELECT coalesce(source::text, 'sem fonte') AS "Fonte", """ + acceptance
     b.add("bargauge", "Aceite por fonte da recomendação", [sql(
-        "SELECT coalesce(source::text, 'sem fonte') AS \"Fonte\", round(100.0 * count(*) FILTER (WHERE \"isAccepted\") "
-        "/ nullif(count(*) FILTER (WHERE \"isAccepted\" OR \"isRejected\"), 0), 1) AS \"Aceite (%)\" "
-        "FROM recommendations WHERE $__timeFilter(\"createdAt\") GROUP BY 1 ORDER BY count(*) DESC")],
+        by_source + " GROUP BY 1 ORDER BY count(*) DESC")], desc=scope,
         w=12, h=7, unit="percent", th=thresholds((RED, 0), (ORANGE, 60), (GREEN, 80)),
         options={"displayMode": "basic", "orientation": "horizontal", "showUnfilled": True,
                  "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": True}})
@@ -510,12 +516,12 @@ def negocio():
     b.stat("Cards de recap postados (período)", prom("sum(increase(lucky_bot_recap_card_posted_total[$__range])) or vector(0)", instant=True), w=4,
            decimals=0, desc="Recap semanal: domingo 18:00 UTC.")
     b.stat("Onboardings entregues (período)", loki(
-        'sum(count_over_time({container_name="lucky-bot"} |= `"msg":"onboarding"` |= `"delivered":true` [$__range])) or vector(0)', instant=True), w=4,
+        'sum(count_over_time(' + BOT_STREAM + ' |= `"msg":"onboarding"` |= `"delivered":true` [$__range])) or vector(0)', instant=True), w=4,
         desc="Mensagem de boas-vindas que chegou ao servidor novo.")
     b.stat("Logins no painel web (período)", loki(
         'sum(count_over_time({container_name="lucky-backend"} |= `"msg":"dashboard_login"` [$__range])) or vector(0)', instant=True), w=4)
     b.add("piechart", "De onde vem o áudio tocado", [loki(
-        'sum by (fonte) (count_over_time({container_name="lucky-bot"} |= `"msg":"track_stream_source"` '
+        'sum by (fonte) (count_over_time(' + BOT_STREAM + ' |= `"msg":"track_stream_source"` '
         '| regexp `"source":"(?P<fonte>[^"]+)"` [$__range]))', "{{fonte}}", instant=True)],
         w=8, h=7, options={"legend": {"displayMode": "table", "placement": "right", "values": ["value", "percent"]},
                            "pieType": "donut", "reduceOptions": {"calcs": ["lastNotNull"], "values": True}},
@@ -612,10 +618,11 @@ def negocio():
         th=thresholds((RED, 0), (ORANGE, 2), (GREEN, 4)), w=8, h=7,
         desc="Quantas das 4 últimas semanas fechadas (segunda a domingo) tiveram 300 ou mais servidores ativos. "
              "O gatilho bate com 4. Não depende do período escolhido no painel.")
+    # Internal sessions deliberately bypass the external activation table.
+    ended = BOT_STREAM + ' |~ `"msg":"Session ended"|"outcome":"internal"`'
     b.stat("Sessões sem YouTube (período)", loki(
-        '100 * (sum(count_over_time({container_name="lucky-bot"} |= `"msg":"Session ended"` '
-        '|= `"withoutYoutube":true` [$__range])) or vector(0)) / sum(count_over_time({container_name="lucky-bot"} '
-        '|= `"msg":"Session ended"` |= `"withoutYoutube":` [$__range]))', instant=True),
+        '100 * (sum(count_over_time(' + ended + ' |= `"withoutYoutube":true` [$__range])) or vector(0)) '
+        '/ sum(count_over_time(' + ended + ' |= `"withoutYoutube":` [$__range]))', instant=True),
         unit="percent", decimals=0, th=thresholds((RED, 0), (ORANGE, 25), (GREEN, 50)), w=8, h=7,
         no_value="sem sessões no período",
         desc="Segundo gatilho: o modo sem YouTube sustentando 50 % das sessões. Conta as sessões de música em que "
@@ -763,17 +770,17 @@ def produto():
     b.stat("Sessões tocando agora", prom("max(lucky_bot_active_listener_sessions) or vector(0)", instant=True), w=6, decimals=0,
            desc="Calls com uma música tocando ou pausada e pelo menos uma pessoa (não bot) na call, neste momento, em todos os servidores (inclui os do Luk). "
                 "É o número que o deploy espera zerar antes de reiniciar o bot.")
-    b.add("table", "Por que as sessões de música acabaram", [loki(
-        'sum by (motivo) (count_over_time({container_name="lucky-bot"} |= `"msg":"Session ended"` '
-        '|= `"external":true` | regexp `"endReason":"(?P<motivo>[a-z_]+)"` | motivo != "" [$__range]))', instant=True)],
+    b.add("table", "Por que as sessões de música acabaram", [sql(
+        """SELECT coalesce(nullif(split_part(reason, ':', 1), ''), 'unknown') AS "Motivo",
+                  count(*) AS "Sessões"
+           FROM activation_events
+           WHERE kind = 'session_ended' AND $__timeFilter("occurredAt") """
+        f'AND "guildDiscordId" NOT IN {EXCL} GROUP BY 1 ORDER BY 2 DESC, 1')],
         w=9, h=9, no_value="nenhuma sessão de servidor externo terminou no período (o motivo é gravado desde a 2.102.0)",
         options={"showHeader": True, "cellHeight": "sm", "footer": {"show": False}},
-        transformations=[{"id": "organize", "options": {"excludeByName": {"Time": True},
-                                                        "renameByName": {"motivo": "Motivo", "Value #A": "Sessões"}}},
-                         {"id": "sortBy", "options": {"sort": [{"field": "Sessões", "desc": True}]}}],
         overrides=[{"matcher": {"id": "byName", "options": "Motivo"}, "properties": [{"id": "mappings", "value": [
             {"type": "value", "options": {"stop": {"text": "Alguém usou /stop"}, "stop_web": {"text": "Parou pelo painel web"}, "leave": {"text": "Alguém usou /leave"}, "disconnected": {"text": "Tiraram o bot da call"}, "empty_channel": {"text": "Todo mundo saiu da call"}, "queue_end": {"text": "A fila acabou (autoplay desligado)"}, "autoplay_ran_dry": {"text": "O autoplay não achou mais músicas"}, "idle": {"text": "Ficou parado sem ninguém"}, "voice_connect_failed": {"text": "Não conseguiu conectar na call"}, "recovery_failed": {"text": "Travou e não voltou"}, "restart": {"text": "Caiu num restart e não voltou"}, "unknown": {"text": "Motivo desconhecido"}}}]}]}],
-        desc="Só servidores externos. Cada vez que o Lucky saiu de uma call, por quê. Parar de propósito (/stop, /leave, todo mundo "
+        desc="Só servidores externos. O motivo final vem do Postgres e pode corrigir o primeiro log após um reinício. Registros antigos sem chave contam individualmente. Parar de propósito (/stop, /leave, todo mundo "
              "saiu) é uso normal. Fique de olho em 'travou e não voltou', 'caiu num restart', 'não conseguiu conectar' e "
              "'o autoplay não achou mais músicas': são falhas nossas que fazem o servidor desistir.")
     b.add("timeseries", "Ao entrar na call: a fila salva voltou?", [prom(
@@ -905,7 +912,7 @@ def sistema():
     for title, expr in [("Bot", 'max(up{job="lucky-bot"})'), ("Discord conectado", "max(lucky_bot_gateway_connected)"),
                         ("Painel web (servidor)", 'max(up{job="lucky-backend"})'), ("Render (cards)", 'max(up{job="lucky-render"})')]:
         b.stat(title, prom(expr, instant=True), mappings=UP_MAP, th=thresholds((RED, 0), (GREEN, 1)), w=4)
-    b.stat("Ligado há", prom('min(time() - container_start_time_seconds{name="lucky-bot"})', instant=True), unit="s", w=4,
+    b.stat("Ligado há", prom(f'min(time() - container_start_time_seconds{{name=~"{BOT}"}})', instant=True), unit="s", w=4,
            th=thresholds(("text", 0)),
            desc="Tempo desde o último início do container do bot (deploy ou restart).")
     b.stat("Disco livre (pior partição)", prom(
@@ -939,14 +946,15 @@ def sistema():
         for q in (0.5, 0.95)], w=24, h=8, unit="s", custom=LINES, options=TS_OPTS,
         desc="Onde o /play gasta tempo: yt-dlp por URL, yt-dlp por busca, SoundCloud (cada tentativa) e o total da ponte. Etapas que falham também contam.")
 
+    containers = f"({SERVICES}|lucky-postgres|lucky-redis|lucky-frontend|lucky-nginx)"
     b.row("Recursos")
     b.add("timeseries", "Memória usada / limite do container", [prom(
-        'max by (name) (container_memory_working_set_bytes{name=~"lucky-(bot|backend|render|postgres|redis|frontend|nginx)"} '
-        '/ (container_spec_memory_limit_bytes{name=~"lucky-(bot|backend|render|postgres|redis|frontend|nginx)"} > 0))', "{{name}}")],
+        'max by (name) (container_memory_working_set_bytes{name=~"' + containers + '"} '
+        '/ (container_spec_memory_limit_bytes{name=~"' + containers + '"} > 0))', "{{name}}")],
         w=12, h=8, unit="percentunit", custom={**LINES, "thresholdsStyle": {"mode": "dashed"}},
         th=thresholds((GREEN, 0), (ORANGE, 0.8), (RED, 0.9)), options=TS_OPTS, desc="Acima de 90% o container corre risco de OOM.")
     b.add("timeseries", "CPU por container", [prom(
-        'sum by (name) (rate(container_cpu_usage_seconds_total{name=~"lucky-(bot|backend|render|postgres|redis|frontend|nginx)"}[$__rate_interval]))',
+        'sum by (name) (rate(container_cpu_usage_seconds_total{name=~"' + containers + '"}[$__rate_interval]))',
         "{{name}}")], w=12, h=8, unit="percentunit", custom=LINES, options=TS_OPTS, desc="1 = um núcleo inteiro.")
     b.add("timeseries", "Node.js: atraso do bot para responder (event loop, p99)", [prom("max by (job) (nodejs_eventloop_lag_p99_seconds)", "{{job}}")],
           w=8, h=8, unit="s", custom=LINES, options=TS_OPTS, desc="Acima de 100 ms o bot começa a responder devagar.")
@@ -1007,8 +1015,8 @@ def logs():
               "Linhas de log do bot, backend e render, com filtros. Fonte: Loki. Nada para digitar além dos filtros no topo.",
               "now-6h", ("logs",))
     b.variables = [
-        custom_var("servico", "Serviço", ["bot : lucky-bot", "backend : lucky-backend", "render : lucky-render"],
-                   "lucky-(bot|backend|render)", "Qual serviço mostrar."),
+        custom_var("servico", "Serviço", [f"bot : {BOT}", "backend : lucky-backend", "render : lucky-render"],
+                   SERVICES, "Qual serviço mostrar."),
         # Each value is the whole line regex, so "All" can be `.*` and keep lines with no level
         # (a crash trace, pretty-format output). Same dual form as ERR_LINE: `[LEVEL] {json}`
         # (homelab promtail) or the pure JSON line (Lucky Alloy).
@@ -1040,7 +1048,7 @@ def logs():
                "(guildId, userId, correlationId, error).")
     b.row("Seguir uma requisição")
     b.add("logs", "Seguir uma requisição (correlationId)", [loki(
-        '{container_name=~"lucky-(bot|backend|render)"} |= `"correlationId":"$correlationId"`')], w=24, h=12,
+        f'{{{APP}}} |= `"correlationId":"$correlationId"`')], w=24, h=12,
           options={"showTime": True, "wrapLogMessage": True, "sortOrder": "Ascending", "enableLogDetails": True,
                    "prettifyLogMessage": False, "dedupStrategy": "none"},
           no_value="preencha correlationId no topo",
