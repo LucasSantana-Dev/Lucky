@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto'
 import type { GuildQueue } from 'discord-player'
-import type { QueueSessionSnapshot } from '../musicRecommendation/sessionSnapshots'
+
+// Session snapshots depend on these helpers, so keep their input structural.
+type SessionEndSnapshot = {
+    sessionSnapshotId: string
+    currentTrack: {
+        sessionTally?: { tracks: number; sessionEndKey?: string }
+    } | null
+}
 
 export function validSessionEndKey(value: unknown): string | undefined {
     return typeof value === 'string' &&
@@ -11,7 +18,7 @@ export function validSessionEndKey(value: unknown): string | undefined {
         : undefined
 }
 
-export function hadPlayback(snapshot: QueueSessionSnapshot): boolean {
+export function hadPlayback(snapshot: SessionEndSnapshot): boolean {
     // Legacy snapshots predate tallies. An explicit zero means only errors.
     const track = snapshot.currentTrack
     if (!track) return false
@@ -20,7 +27,7 @@ export function hadPlayback(snapshot: QueueSessionSnapshot): boolean {
 }
 
 export function snapshotEndKey(
-    snapshot: QueueSessionSnapshot,
+    snapshot: SessionEndSnapshot,
 ): string | undefined {
     if (!hadPlayback(snapshot)) return undefined
     const key = validSessionEndKey(
