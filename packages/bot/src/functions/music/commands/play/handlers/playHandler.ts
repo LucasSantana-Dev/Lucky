@@ -575,6 +575,7 @@ async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
     ctx.measurement.resolved(
         track,
         result.queue?.tracks?.toArray?.().includes(track) ?? false,
+        result.queue,
     )
     const isPlaylist = stampPlaylistTracks(result.searchResult)
 

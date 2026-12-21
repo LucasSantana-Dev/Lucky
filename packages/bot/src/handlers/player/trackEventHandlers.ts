@@ -2,6 +2,7 @@ import {
     notePlayOutcome,
     notePlayRemoval,
     notePlaySkip,
+    settleQueueRequests,
 } from '../../utils/monitoring/playRequest'
 import type { Track, GuildQueue } from 'discord-player'
 import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
@@ -677,10 +678,11 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
     // Refill counter and mood cache belong to the session that just ended
     // (#3280); /leave and the idle disconnect both land here via delete().
     void clearAutoplayGuildState(queue.guild.id)
-    if (
+    const continues =
         isGuildHandedOut(queue.guild.id) ||
         musicSessionSnapshotService.isLeftForNextBot(queue.guild.id)
-    ) {
+    settleQueueRequests(queue, continues)
+    if (continues) {
         // Handed to the standby (deploy), or torn down by this process's
         // own shutdown after it saved the session: the session goes on in
         // the next bot, which carries its tally over (sessionTally.ts). Not

@@ -1,8 +1,13 @@
-import type { Track } from 'discord-player'
+import type { GuildQueue, Track } from 'discord-player'
+import {
+    endSession,
+    resetSessionEndReasonsForTests,
+} from '../../services/musicManagement/sessionEndReason'
 import { partial } from '../../../tests/utils/partial.js'
 import { registry } from './botRegistry'
 import {
     beginPlayRequest,
+    settleQueueRequests,
     notePlayOutcome,
     notePlayRemoval,
     notePlaySkip,
@@ -160,4 +165,86 @@ it('settles a rejected replacement once', async () => {
     fail?.()
     fail?.()
     expect(await registry.metrics()).toContain(stage('failed'))
+})
+
+it.each(['panel', 'button', 'leave'])(
+    'settles only the deleted queue after %s teardown',
+    async (source) => {
+        const track = partial<Track>({})
+        const other = partial<Track>({})
+        const upcoming = [track]
+        const guild = { id: 'same' }
+        const clear = () => {
+            upcoming.length = 0
+        }
+        const queue = partial<GuildQueue>({
+            guild,
+            tracks: { toArray: () => upcoming },
+            clear,
+            delete: () => {
+                // discord-player clears the queue before emitting queueDelete.
+                clear()
+                settleQueueRequests(queue)
+            },
+        })
+        const nextQueue = partial<GuildQueue>({ guild })
+        beginPlayRequest(Date.now()).resolved(track, true, queue)
+        beginPlayRequest(Date.now()).resolved(other, true, nextQueue)
+        if (source === 'panel') queue.clear()
+        if (source === 'button') endSession(queue, guild.id, 'stop')
+        else queue.delete()
+        resetSessionEndReasonsForTests()
+        settleQueueRequests(queue)
+        notePlayOutcome(track, 'started')
+        const beforeOtherStart = await registry.metrics()
+        expect(beforeOtherStart).toContain(stage('cancelled'))
+        expect(beforeOtherStart).not.toContain(stage('started_queued'))
+        notePlayOutcome(other, 'started')
+        const metrics = await registry.metrics()
+        expect(metrics).toContain(stage('cancelled'))
+        expect(metrics).toContain(stage('started_queued'))
+    },
+)
+
+it('cancels a transferred observer once and leaves completed requests alone', async () => {
+    const queue = partial<GuildQueue>({})
+    const original = partial<Track>({})
+    const replacement = partial<Track>({})
+    beginPlayRequest(Date.now()).resolved(original, true, queue)
+    const fail = transferPlayRequest(original, replacement)
+    beginPlayRequest(Date.now()).resolved(original, true, queue)
+    notePlayOutcome(original, 'started')
+    settleQueueRequests(queue)
+    fail?.()
+    notePlayOutcome(replacement, 'started')
+    const metrics = await registry.metrics()
+    expect(metrics).toContain(stage('cancelled'))
+    expect(metrics).toContain(stage('started_queued'))
+    expect(metrics).not.toContain(stage('failed'))
+})
+
+it('handles queue deletion before resolution without losing a prior start', async () => {
+    const queue = partial<GuildQueue>({ deleted: true })
+    const started = partial<Track>({})
+    const request = beginPlayRequest(Date.now())
+    request.bind(started)
+    notePlayOutcome(started, 'started')
+    request.resolved(started, false, queue)
+    beginPlayRequest(Date.now()).resolved(partial({}), false, queue)
+    const metrics = await registry.metrics()
+    expect(metrics).toContain(stage('cancelled'))
+    expect(metrics).toContain(stage('started_immediate'))
+})
+
+it('marks pending and late resolutions ambiguous when the session continues', async () => {
+    const queue = partial<GuildQueue>({ deleted: false })
+    const track = partial<Track>({})
+    beginPlayRequest(Date.now()).resolved(track, true, queue)
+    Object.assign(queue, { deleted: true })
+    settleQueueRequests(queue, true)
+    beginPlayRequest(Date.now()).resolved(partial({}), false, queue)
+    notePlayOutcome(track, 'started')
+    const metrics = await registry.metrics()
+    expect(metrics).toContain(stage('ambiguous', 2))
+    expect(metrics).not.toContain(stage('cancelled'))
 })

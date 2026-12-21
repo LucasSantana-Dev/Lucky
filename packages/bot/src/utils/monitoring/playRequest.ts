@@ -44,6 +44,44 @@ function attach(observer: Observer) {
     observer.notify(result)
 }
 
+// Queue deletion empties tracks before notifying listeners. Index only
+// unresolved observers, keeping their identity across stream recovery.
+type QueueEntry = { refs: Set<WeakRef<Observer>>; ref: WeakRef<Observer> }
+const byQueue = new WeakMap<GuildQueue, Set<WeakRef<Observer>>>()
+// Normal outcomes detach synchronously. A silent queue mutation must not
+// retain a discarded Track or accumulate dead entries in a 24/7 queue.
+const discarded = new FinalizationRegistry<QueueEntry>(({ refs, ref }) => {
+    refs.delete(ref)
+})
+
+function indexRequest(queue: GuildQueue, observer: Observer): QueueEntry {
+    const refs = byQueue.get(queue) ?? new Set<WeakRef<Observer>>()
+    const ref = new WeakRef(observer)
+    refs.add(ref)
+    byQueue.set(queue, refs)
+    const entry = { refs, ref }
+    discarded.register(observer, entry, observer)
+    return entry
+}
+
+const handedOver = new WeakSet<GuildQueue>()
+
+export function settleQueueRequests(
+    queue: GuildQueue,
+    continues = false,
+): void {
+    if (continues) handedOver.add(queue)
+    const observers = byQueue.get(queue)
+    if (!observers) return
+    byQueue.delete(queue)
+    for (const ref of observers) {
+        ref.deref()?.notify({
+            outcome: continues ? 'ambiguous' : 'cancelled',
+            at: Date.now(),
+        })
+    }
+}
+
 export function notePlayOutcome(
     track: Track | undefined,
     outcome: Outcome,
@@ -105,9 +143,16 @@ export function beginPlayRequest(startedAt: number) {
     let early: Result | undefined
     let path: Path | undefined
     let done = false
+    let entry: QueueEntry | undefined
 
     function detach() {
-        if (observer && pending.get(observer.target) === observer)
+        if (!observer) return
+        if (entry) {
+            entry.refs.delete(entry.ref)
+            discarded.unregister(observer)
+            entry = undefined
+        }
+        if (pending.get(observer.target) === observer)
             pending.delete(observer.target)
     }
 
@@ -135,7 +180,7 @@ export function beginPlayRequest(startedAt: number) {
     }
 
     function bind(track: Track) {
-        if (done || candidate === track) return
+        if (done || path || candidate === track) return
         detach()
         candidate = track
         early = undefined
@@ -145,13 +190,21 @@ export function beginPlayRequest(startedAt: number) {
 
     return {
         bind,
-        resolved(track: Track, queued: boolean) {
+        resolved(track: Track, queued: boolean, queue?: GuildQueue) {
             if (done || path) return
             if (!track) return finish({ outcome: 'ambiguous', at: Date.now() })
             bind(track)
             path = queued && !early ? 'queued' : 'immediate'
             if (path === 'queued') events.labels('queued').inc()
-            if (early) finish(early)
+            if (early) return finish(early)
+            if (!queue || !observer) return
+            if (queue.deleted) {
+                return finish({
+                    outcome: handedOver.has(queue) ? 'ambiguous' : 'cancelled',
+                    at: Date.now(),
+                })
+            }
+            entry = indexRequest(queue, observer)
         },
         failed() {
             if (!path) finish({ outcome: 'failed', at: Date.now() })
