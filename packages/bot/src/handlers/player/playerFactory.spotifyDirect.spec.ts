@@ -78,6 +78,7 @@ jest.mock('discord-player', () => ({
 import { createPlayer } from './playerFactory'
 import { streamSpotifyTrackViaBridge } from './resilientStreamBridge'
 import { capSessionHistory } from './sessionHistoryCap'
+import { respectDisabledEffects } from './disabledEffects'
 import { errorLog } from '@lucky/shared/utils'
 
 describe('createPlayer Spotify bridge hook', () => {
@@ -140,6 +141,16 @@ describe('createPlayer setup', () => {
         expect(mockEventListeners).toContainEqual([
             'queueCreate',
             capSessionHistory,
+        ])
+    })
+
+    it('respects disabled effects before each track starts', () => {
+        mockEventListeners.length = 0
+        createPlayer({ client: partial({}) })
+
+        expect(mockEventListeners).toContainEqual([
+            'willPlayTrack',
+            respectDisabledEffects,
         ])
     })
 
