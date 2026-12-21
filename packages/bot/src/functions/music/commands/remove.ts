@@ -1,4 +1,5 @@
 import { recheckPrewarmHead } from '../../../handlers/player/prewarmIdentity'
+import { notePlayRemoval } from '../../../utils/monitoring/playRequest'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import Command from '../../../models/Command'
 import { interactionReply } from '../../../utils/general/interactionReply'
@@ -43,6 +44,7 @@ function removeTrackFromQueue(queue: GuildQueue, pos: number): unknown {
     const tracks = queue.tracks.toArray()
     const removed = tracks[pos]
     queue.tracks.remove((_, i) => i === pos)
+    if (removed) notePlayRemoval(queue, removed)
     recheckPrewarmHead(queue)
     return removed
 }

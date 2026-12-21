@@ -2,6 +2,7 @@ import {
     invalidatePrewarm,
     recheckPrewarmHead,
 } from '../player/prewarmIdentity'
+import { capturePlayClear } from '../../utils/monitoring/playRequest'
 import type { CustomClient } from '../../types'
 import {
     musicControlService,
@@ -91,7 +92,9 @@ export async function handleQueueClear(
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
 
     invalidatePrewarm(queue)
+    const cancelled = capturePlayClear(queue)
     queue.tracks.clear()
+    cancelled()
     const state = await buildQueueState(client, cmd.guildId)
     await musicControlService.publishState(state)
     return ok(cmd.id, cmd.guildId)
