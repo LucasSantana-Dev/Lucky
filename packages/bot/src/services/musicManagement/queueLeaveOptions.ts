@@ -68,6 +68,41 @@ export function applyLeaveOptionsToQueue(
     queue.options.leaveOnEnd = options.leaveOnEnd
 }
 
+// The startup sweep checks twice. Both can finish before the first packet,
+// when discord-voip still rejects pause(). Watch only that buffering state.
+const pendingHolds = new WeakSet<object>()
+
+function holdAfterBuffering(queue: GuildQueue): void {
+    const player = queue.dispatcher?.audioPlayer
+    const buffering = player?.state
+    const channel = queue.channel
+    if (!player || buffering?.status !== 'buffering' || !buffering.resource) {
+        return
+    }
+    if (pendingHolds.has(buffering)) return
+    pendingHolds.add(buffering)
+    player.once('stateChange', () => {
+        const started = player.state
+        if (
+            started.status !== 'playing' ||
+            started.resource !== buffering.resource
+        ) {
+            return
+        }
+        // Let playerStart finish dispatching before changing the voice state.
+        queueMicrotask(() => {
+            if (
+                queue.dispatcher?.audioPlayer !== player ||
+                queue.channel !== channel
+            ) {
+                return
+            }
+            if (player.state !== started || queue.node.isPaused()) return
+            pauseInEmptyChannel(queue)
+        })
+    })
+}
+
 /**
  * Holds a 24/7 queue in a voice channel with no listeners exactly the way
  * discord-player does when everyone leaves at runtime: paused, and marked as
@@ -82,13 +117,21 @@ export function applyLeaveOptionsToQueue(
  * Returns whether it holds the queue.
  */
 export function pauseInEmptyChannel(queue: GuildQueue): boolean {
-    if (!queue.options.pauseOnEmpty) return false
+    if (queue.deleted || !queue.options.pauseOnEmpty) return false
+    if (
+        queue.options.leaveOnEmpty !== false ||
+        queue.options.leaveOnEnd !== false
+    ) {
+        return false
+    }
     const channel = queue.channel
-    if (!channel) return false
-    const listeners = channel.members.filter((member) => !member.user.bot)
-    if (listeners.size > 0) return false
-    if (!queue.node.isPlaying() && !queue.node.isPaused()) return false
-    if (!queue.node.isPaused()) queue.node.setPaused(true)
+    const listeners = channel?.members?.filter((member) => !member.user?.bot)
+    if (listeners?.size !== 0) return false
+    if (!queue.node.isPlaying() && !queue.node.isPaused()) {
+        holdAfterBuffering(queue)
+        return false
+    }
+    if (!queue.node.isPaused() && !queue.node.setPaused(true)) return false
     markPausedOnEmpty(queue)
     return true
 }
