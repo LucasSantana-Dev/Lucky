@@ -1,3 +1,4 @@
+import * as growth from '../services/musicGrowthExperiment'
 import {
     Events,
     ChannelType,
@@ -1619,6 +1620,44 @@ describe('eventHandler', () => {
                 )
             })
 
+            it.each(['variant', 'control'] as const)(
+                'sends once even when recording %s exposure fails',
+                async (arm) => {
+                    jest.spyOn(growth, 'musicExperimentArm').mockReturnValue(
+                        arm,
+                    )
+                    const { client, onMock } = createMockClient()
+                    client.guilds = { cache: { size: 5 } } as any
+                    const send = jest.fn().mockResolvedValue(undefined)
+                    recordActivationEventMock.mockRejectedValueOnce(
+                        new Error('write failed'),
+                    )
+                    handleEvents(asClient(client))
+                    getGuildCreateHandler(onMock)?.({
+                        id: 'g-test',
+                        name: 'Guild',
+                        memberCount: 9,
+                        members: { me: { id: 'bot' } },
+                        systemChannel: {
+                            type: ChannelType.GuildText,
+                            send,
+                            permissionsFor: () => ({ has: () => true }),
+                        },
+                        channels: { cache: { find: () => undefined } },
+                    })
+                    await new Promise<void>((resolve) => setImmediate(resolve))
+                    expect(send).toHaveBeenCalledTimes(1)
+                    expect(buildOnboardingEmbedMock).toHaveBeenCalledWith(
+                        expect.any(Function),
+                        arm,
+                    )
+                    expect(recordActivationEventMock).toHaveBeenCalledWith(
+                        'g-test',
+                        'onboarding_delivered',
+                        `activation:${arm}`,
+                    )
+                },
+            )
             it('posts a utility onboarding message to a postable channel', async () => {
                 const { client, onMock } = createMockClient()
                 client.guilds = { cache: { size: 5 } } as any
