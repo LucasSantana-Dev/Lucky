@@ -1,3 +1,8 @@
+import {
+    notePlayOutcome,
+    notePlayRemoval,
+    notePlaySkip,
+} from '../../utils/monitoring/playRequest'
 import type { Track, GuildQueue } from 'discord-player'
 import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
 import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
@@ -126,6 +131,7 @@ export const setupTrackHandlers = ({
     client,
 }: SetupTrackHandlersParams): void => {
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
+        notePlayOutcome(track, 'started')
         const generation = beginPrewarmGeneration(queue)
         // A deploy with a standby ready moves this guild to it now, at the
         // first frames of the new track (guildHandover.ts), before any embed,
@@ -183,6 +189,7 @@ export const setupTrackHandlers = ({
         'playerSkip',
         async (queue: GuildQueue, track: Track, reason?: string) => {
             invalidatePrewarm(queue)
+            notePlaySkip(queue, track, reason)
             await handlePlayerSkip(queue, track, reason)
         },
     )
@@ -206,14 +213,19 @@ export const setupTrackHandlers = ({
         scheduleNowPlayingRefresh(queue)
     })
     // The panel shows the pause state and what comes next: keep it current.
-    player.events.on('audioTrackRemove', (queue: GuildQueue) => {
+    player.events.on('audioTrackRemove', (queue: GuildQueue, track: Track) => {
+        notePlayRemoval(queue, track)
         recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
-    player.events.on('audioTracksRemove', (queue: GuildQueue) => {
-        recheckPrewarmHead(queue)
-        scheduleNowPlayingRefresh(queue)
-    })
+    player.events.on(
+        'audioTracksRemove',
+        (queue: GuildQueue, tracks: Track[]) => {
+            for (const track of tracks ?? []) notePlayRemoval(queue, track)
+            recheckPrewarmHead(queue)
+            scheduleNowPlayingRefresh(queue)
+        },
+    )
     player.events.on('emptyQueue', (queue: GuildQueue) => {
         invalidatePrewarm(queue)
         scheduleIdleDisconnect(queue)

@@ -877,12 +877,13 @@ def erros():
         desc="YouTube/Spotify fora ou limitados. Verde \"ok\" = funcionando; vermelho = degradado.")
     failed = ('(sum(increase(lucky_bot_play_stage_seconds_count{stage="bridge_total",outcome="fail"}[15m])) or vector(0)) '
               '- (sum(increase(lucky_bot_play_rescued_total[15m])) or vector(0))')
-    b.add("timeseries", "Plays que falharam (% do total)", [prom(
-        f'({failed}) / sum(increase(lucky_bot_play_stage_seconds_count{{stage="bridge_total"}}[15m]))', "plays que falharam")],
+    b.add("timeseries", "Falhas líquidas por tentativa no bridge (15 min)", [prom(
+        f'({failed}) / sum(increase(lucky_bot_play_stage_seconds_count{{stage="bridge_total"}}[15m]))', "falhas líquidas no bridge")],
         w=12, h=8, unit="percentunit", min_val=0, max_val=1, th=thresholds((GREEN, 0), (RED, 0.5)),
         custom={**LINES, "thresholdsStyle": {"mode": "line"}}, options=TS_OPTS,
-        desc="Parcela dos /play em que o bridge esgotou todas as etapas (YouTube e SoundCloud), em janela de 15 min, "
-             "sem contar os que o fallback resgatou. Mesma conta do alerta LuckyPlayFailureRateHigh (#3079).")
+        desc="Falhas do bridge menos resgates, divididas pelas tentativas no bridge nos últimos 15 minutos. "
+             "Um pedido pode gerar várias tentativas. A taxa não mede quantos pedidos de /play ficaram sem áudio. "
+             "Mesma conta do alerta LuckyPlayFailureRateHigh (#3079).")
     b.add("timeseries", "Falhas de extração por classe", [
         prom("sum by (type) (increase(lucky_bot_extraction_failures_total[$__rate_interval]))", "yt-dlp: {{type}}"),
         prom('sum(increase(lucky_bot_play_stage_seconds_count{stage="bridge_total",outcome="fail"}[$__rate_interval]))',
@@ -982,6 +983,19 @@ def sistema():
           w=12, h=8, unit="s", custom=LINES, options=TS_OPTS,
           desc="Última vez que cada etapa rodou: resolve (busca) e first_byte (primeiros bytes do stream). "
                "Um caso que falha no resolve fica sem first_byte.")
+    request_lines = {**LINES, "stacking": {"mode": "none"}}
+    b.row("Pedidos de /play padrão")
+    b.add("timeseries", "/play até o início no bot por caminho (p95, 15 min)", [prom(
+        "histogram_quantile(0.95, sum by (le, path) (rate(lucky_bot_play_request_start_seconds_bucket[15m])))", "{{path}}")],
+        w=12, h=8, unit="s", custom=request_lines, options=TS_OPTS,
+        desc="Tempo desde o comando até o início da primeira faixa no servidor (playerStart). "
+             "queued inclui a espera na fila. immediate indica início direto. "
+             "Só entram faixas iniciadas nos últimos 15 minutos. O início no bot não confirma que alguém ouviu o áudio.")
+    b.add("timeseries", "/play por etapa (eventos em 15 min)", [prom(
+        "sum by (stage) (increase(lucky_bot_play_request_events_total[15m]))", "{{stage}}")],
+        w=12, h=8, custom=request_lines, options=TS_OPTS,
+        desc="Use accepted para contar pedidos. Não some as etapas. Um pedido aceito pode entrar na fila (queued) "
+             "e começar em outra janela (started_queued). Nem todo pedido aceito termina nesses 15 minutos.")
     return b
 
 

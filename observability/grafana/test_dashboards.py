@@ -29,6 +29,26 @@ class DashboardTests(unittest.TestCase):
         self.assertIn(boards.EXCL, query)
         self.assertNotIn("sessionEndKey", query)
 
+    def test_play_requests(self):
+        panels = {p["id"]: p for p in boards.sistema().json()["panels"]}
+        self.assertEqual(panels[23]["title"], "Sonda: tempo por etapa")
+        metric = "lucky_bot_play_request"
+        for number, label, query in (
+            (25, "path", f"histogram_quantile(0.95, sum by (le, path) (rate({metric}_start_seconds_bucket[15m])))"),
+            (26, "stage", f"sum by (stage) (increase({metric}_events_total[15m]))"),
+        ):
+            panel = panels[number]
+            target, = panel["targets"]
+            self.assertEqual(target["expr"], query)
+            self.assertEqual(target["legendFormat"], "{{" + label + "}}")
+            self.assertEqual(panel["fieldConfig"]["defaults"]["custom"]["stacking"]["mode"], "none")
+        self.assertEqual(panels[25]["fieldConfig"]["defaults"]["unit"], "s")
+        self.assertIn("fila", panels[25]["description"])
+        self.assertIn("accepted", panels[26]["description"])
+        bridge = next(p for p in boards.erros().json()["panels"] if p["id"] == 15)
+        self.assertIn("bridge", bridge["title"])
+        self.assertIn("bridge_total", bridge["targets"][0]["expr"])
+
     def test_business(self):
         panels = {p["id"]: p for p in boards.negocio().json()["panels"]}
         for number in (23, 24):

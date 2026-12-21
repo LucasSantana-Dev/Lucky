@@ -1026,8 +1026,8 @@
         },
         {
             "type": "timeseries",
-            "title": "Plays que falharam (% do total)",
-            "description": "Parcela dos /play em que o bridge esgotou todas as etapas (YouTube e SoundCloud), em janela de 15 min, sem contar os que o fallback resgatou. Mesma conta do alerta LuckyPlayFailureRateHigh (#3079).",
+            "title": "Falhas líquidas por tentativa no bridge (15 min)",
+            "description": "Falhas do bridge menos resgates, divididas pelas tentativas no bridge nos últimos 15 minutos. Um pedido pode gerar várias tentativas. A taxa não mede quantos pedidos de /play ficaram sem áudio. Mesma conta do alerta LuckyPlayFailureRateHigh (#3079).",
             "gridPos": {
                 "x": 0,
                 "y": 38,
@@ -1045,7 +1045,7 @@
                         "uid": "${ds_prometheus}"
                     },
                     "expr": "((sum(increase(lucky_bot_play_stage_seconds_count{stage=\"bridge_total\",outcome=\"fail\"}[15m])) or vector(0)) - (sum(increase(lucky_bot_play_rescued_total[15m])) or vector(0))) / sum(increase(lucky_bot_play_stage_seconds_count{stage=\"bridge_total\"}[15m]))",
-                    "legendFormat": "plays que falharam",
+                    "legendFormat": "falhas líquidas no bridge",
                     "instant": false,
                     "range": true,
                     "refId": "A"

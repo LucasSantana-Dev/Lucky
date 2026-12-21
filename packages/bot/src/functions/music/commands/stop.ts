@@ -1,3 +1,4 @@
+import { capturePlayClear } from '../../../utils/monitoring/playRequest'
 import { invalidatePrewarm } from '../../../handlers/player/prewarmIdentity'
 import { markSessionEnd } from '../../../services/musicManagement/sessionEndReason'
 import { SlashCommandBuilder } from '@discordjs/builders'
@@ -44,8 +45,10 @@ export default new Command({
         // interrupted play is written to track_history by the queueDelete
         // handler in trackEventHandlers, not here.
         if (queue) invalidatePrewarm(queue)
+        const cancelled = queue && capturePlayClear(queue, true)
         queue?.node.stop()
         queue?.clear()
+        cancelled?.()
         queue?.delete()
 
         const t = await translatorForInteraction(interaction)
