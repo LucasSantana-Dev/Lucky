@@ -1,3 +1,7 @@
+import {
+    snapshotEndKey,
+    bindRestoringSession,
+} from '../musicManagement/sessionEndIdentity'
 import { invalidatePrewarm } from '../../handlers/player/prewarmIdentity'
 import type { GuildQueue, Track } from 'discord-player'
 import { isHeldForRestart } from '../musicManagement/restartDrain'
@@ -648,6 +652,7 @@ export class MusicSessionSnapshotService {
         requestedBy: User | undefined,
         options: RestoreOptions,
     ): Promise<SnapshotRestoreResult> {
+        let releaseIdentity: (() => void) | undefined
         try {
             if (queue.currentTrack || queue.tracks.size > 0) {
                 return {
@@ -686,6 +691,12 @@ export class MusicSessionSnapshotService {
                 }
             }
 
+            const endKey = snapshotEndKey(snapshot)
+            releaseIdentity = bindRestoringSession(
+                queue,
+                endKey,
+                options.signal,
+            )
             const searchOptions: SearchOptions = {
                 searchEngine: QueryType.AUTO,
                 ...(requestedBy ? { requestedBy } : {}),
@@ -752,11 +763,7 @@ export class MusicSessionSnapshotService {
                 Date.now() - snapshot.savedAt <= CARRY_MAX_SNAPSHOT_AGE_MS
                     ? {
                           ...parsedTally,
-                          // Legacy saves have a UUID per snapshot. Promote it once
-                          // so further saves carry the same private key.
-                          sessionEndKey:
-                              parsedTally.sessionEndKey ??
-                              snapshot.sessionSnapshotId,
+                          sessionEndKey: endKey,
                       }
                     : undefined
 
@@ -1000,6 +1007,8 @@ export class MusicSessionSnapshotService {
                 sessionSnapshotId: null,
                 skippedYoutubeCount: 0,
             }
+        } finally {
+            releaseIdentity?.()
         }
     }
 }

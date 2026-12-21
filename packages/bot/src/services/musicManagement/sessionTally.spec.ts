@@ -169,6 +169,14 @@ describe('session tally across a deploy', () => {
 })
 
 describe('parseSessionTally', () => {
+    it.each(['invalid', 123, {}, '00000000-0000-0000-0000-000000000000'])(
+        'drops malformed private keys without losing counts (%p)',
+        (sessionEndKey) => {
+            const tally = parseSessionTally({ ...fromOldBot(), sessionEndKey })
+            expect(tally?.tracks).toBe(fromOldBot().tracks)
+            expect(tally?.sessionEndKey).toBeUndefined()
+        },
+    )
     it('reads a tally back from snapshot JSON', () => {
         const tally = fromOldBot()
         expect(parseSessionTally(JSON.parse(JSON.stringify(tally)))).toEqual(

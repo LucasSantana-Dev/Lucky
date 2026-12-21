@@ -1691,7 +1691,7 @@ describe('MusicSessionSnapshotService', () => {
                 sessionCounted: true,
             })
             expect(exportSessionTally('guild-carried')).toMatchObject({
-                sessionEndKey: 'snap-1',
+                sessionEndKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
                 startedAt,
                 tracks: 18,
                 peakListeners: 4,

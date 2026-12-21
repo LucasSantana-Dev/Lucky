@@ -4,6 +4,7 @@ import {
     notePlaySkip,
     settleQueueRequests,
 } from '../../utils/monitoring/playRequest'
+import { takeRestoringKey } from '../../services/musicManagement/sessionEndIdentity'
 import type { Track, GuildQueue } from 'discord-player'
 import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
 import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
@@ -616,7 +617,8 @@ async function logSessionEnd(queue: GuildQueue): Promise<void> {
     const guildId = queue.guild.id
     const streak = takeSkipStreak(guildId)
     const sources = takeSessionSources(guildId)
-    const key = peekSession(guildId)?.stats.sessionEndKey
+    const stats = peekSession(guildId)?.stats
+    const pending = takeRestoringKey(queue)
     const session = takeSession(guildId)
     const listeners = listenerIds(queue).length
     const endReason = resolveSessionEndReason(guildId, {
@@ -626,9 +628,20 @@ async function logSessionEnd(queue: GuildQueue): Promise<void> {
     })
     // A queue that never started a track (a failed connect, a resume that
     // found nothing) is not a session anyone heard: logged, not recorded.
-    const outcome = session
-        ? await recordSessionEnd(guildId, endReason, undefined, key)
-        : 'no_session'
+    const audible = stats && stats.tracks > 0
+    const intentional =
+        endReason === 'stop' ||
+        endReason === 'stop_web' ||
+        endReason === 'leave'
+    const key = audible
+        ? stats.sessionEndKey
+        : intentional
+          ? pending
+          : undefined
+    const outcome =
+        audible || key
+            ? await recordSessionEnd(guildId, endReason, undefined, key)
+            : 'no_session'
     runWithLogContext({}, () =>
         infoLog({
             message:
@@ -638,7 +651,11 @@ async function logSessionEnd(queue: GuildQueue): Promise<void> {
             data: {
                 outcome,
                 endReason,
-                ...(session ?? {}),
+                ...(outcome !== 'no_session' && {
+                    external: outcome !== 'internal',
+                }),
+                ...session,
+                errors: stats?.errors ?? 0,
                 skipsBeforeEnd: streak.skips,
                 autoplaySkipsBeforeEnd: streak.autoplaySkips,
                 listeners,

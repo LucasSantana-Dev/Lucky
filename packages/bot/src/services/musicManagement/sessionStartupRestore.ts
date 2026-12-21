@@ -1,3 +1,8 @@
+import {
+    hadPlayback as snapshotHadPlayback,
+    snapshotEndKey,
+    bindRestoringSession,
+} from './sessionEndIdentity'
 import { lastSessionEndAt, recordSessionEnd } from './sessionEndReason'
 import type { CustomClient } from '../../types'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
@@ -150,10 +155,8 @@ export async function restoreGuildSession(
             return restored
         }
         lossDetail = 'not_restored'
-        hadPlayback = Boolean(snapshot.currentTrack)
-        sessionEndKey =
-            snapshot.currentTrack?.sessionTally?.sessionEndKey ??
-            snapshot.sessionSnapshotId
+        hadPlayback = snapshotHadPlayback(snapshot)
+        sessionEndKey = snapshotEndKey(snapshot)
         const guild = client.guilds.cache.get(guildId)
         if (!guild) {
             lossDetail = 'guild_missing'
@@ -258,6 +261,7 @@ export async function restoreGuildSession(
         let result: Awaited<
             ReturnType<typeof musicSessionSnapshotService.restoreSnapshot>
         >
+        let releaseIdentity: (() => void) | undefined
         let queue: GuildQueue
         try {
             queue = client.player.nodes.create(guild, {
@@ -268,6 +272,11 @@ export async function restoreGuildSession(
                 ...leaveOptionsForStayConnected(stayConnected),
             })
             liveQueue = queue
+            releaseIdentity = bindRestoringSession(
+                queue,
+                sessionEndKey,
+                controller.signal,
+            )
             // Same as /play: without it the queue runs with repeat mode
             // OFF and stops after the restored track (#3061).
             await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, the mode must be set before the restore
@@ -299,6 +308,7 @@ export async function restoreGuildSession(
                 },
             )
         } finally {
+            releaseIdentity?.()
             release()
         }
 

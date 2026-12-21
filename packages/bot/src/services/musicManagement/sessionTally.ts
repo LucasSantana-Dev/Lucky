@@ -1,3 +1,4 @@
+import { validSessionEndKey } from './sessionEndIdentity'
 import { randomUUID } from 'crypto'
 import { infoLog } from '@lucky/shared/utils'
 import { mergeSession, peekSession } from './activeSessions'
@@ -99,6 +100,7 @@ export function parseSessionTally(value: unknown): SessionTally | undefined {
     }
     return {
         ...(raw as Omit<SessionTally, 'currentTrackCounted'>),
+        sessionEndKey: validSessionEndKey(raw.sessionEndKey),
         currentTrackCounted: raw.currentTrackCounted === true,
     }
 }

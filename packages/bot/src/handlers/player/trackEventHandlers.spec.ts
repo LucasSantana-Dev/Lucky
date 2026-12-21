@@ -1,4 +1,12 @@
-import { noteSessionTrackStart } from '../../services/musicManagement/activeSessions'
+import { randomUUID } from 'node:crypto'
+import { restoreGuildSession } from '../../services/musicManagement/sessionStartupRestore'
+import { prepareIntentionalStop } from '../../services/musicManagement/intentionalStop'
+import type { CustomClient } from '../../types'
+import {
+    noteSessionError,
+    noteSessionTrackStart,
+    peekSession,
+} from '../../services/musicManagement/activeSessions'
 import { partial } from '../../../tests/utils/partial.js'
 import { type GuildQueue, type Track } from 'discord-player'
 import { setupTrackHandlers } from './trackEventHandlers'
@@ -59,6 +67,7 @@ const armEndLeaveNoticeMock = jest.fn()
 const clearLeaveNoticeMock = jest.fn()
 const isEndLeaveMock = jest.fn((..._args: unknown[]) => false)
 jest.mock('../../services/musicManagement/leaveNotice', () => ({
+    disarmEndLeaveNotice: jest.fn(),
     armEndLeaveNotice: (...args: unknown[]) => armEndLeaveNoticeMock(...args),
     clearLeaveNotice: (...args: unknown[]) => clearLeaveNoticeMock(...args),
     isEndLeave: (...args: unknown[]) => isEndLeaveMock(...args),
@@ -89,12 +98,13 @@ jest.mock('../../services/handover/guildHandover', () => ({
 }))
 
 jest.mock('../../services/musicManagement/restartNotice', () => ({
+    restartNoticeFrom: () => null,
     postRestartNotice: (...a: unknown[]) => postRestartNoticeMock(...a),
 }))
 
-const mockEndWrite = jest.fn(async () => 'inserted')
+const mockEndWrite = jest.fn(async (..._args: unknown[]) => 'inserted')
 jest.mock('@lucky/shared/services', () => ({
-    persistSessionEnd: () => mockEndWrite(),
+    persistSessionEnd: (...args: unknown[]) => mockEndWrite(...args),
 }))
 
 jest.mock('../../services/musicManagement/queueOperations', () => ({
@@ -122,16 +132,40 @@ jest.mock('../../utils/music/autoplayManager', () => ({
     resetAutoplayCount: (...args: unknown[]) => resetAutoplayCountMock(...args),
 }))
 
+jest.mock(
+    '../../functions/music/commands/play/handlers/autoplayPreference',
+    () => ({
+        applyStoredAutoplayPreference: jest.fn(),
+    }),
+)
+jest.mock('../../services/musicManagement/queueLeaveOptions', () => ({
+    isStayConnected: async () => false,
+    leaveOptionsForStayConnected: () => ({}),
+}))
+jest.mock('../../i18n/translatorForInteraction', () => ({}))
+let mockRecovery = new AbortController()
+const mockRestore = jest.fn()
+const mockSnapshot = jest.fn()
 jest.mock('../../services/musicManagement/watchdog', () => ({
     musicWatchdogService: {
         arm: (...args: unknown[]) => watchdogArmMock(...args),
         clear: (...args: unknown[]) => watchdogClearMock(...args),
-        isIntentionalStop: () => false,
+        registerRecoveryController: () => ({
+            controller: mockRecovery,
+            release: jest.fn(),
+        }),
+        markIntentionalStop: () => mockRecovery.abort(),
+        isIntentionalStop: (id: string) =>
+            id === 'restoring' && mockRecovery.signal.aborted,
     },
 }))
 
 jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
+        getSnapshot: () => mockSnapshot(),
+        restoreSnapshot: () => mockRestore(),
+        restoresSettled: jest.fn(),
+        deleteSnapshot: jest.fn(),
         saveSnapshot: (...args: unknown[]) => saveSnapshotMock(...args),
         clearSnapshotIfStale: jest.fn().mockResolvedValue(undefined),
         isLeftForNextBot: (guildId: string) => isLeftForNextBotMock(guildId),
@@ -1485,6 +1519,78 @@ describe('track history when a queue is deleted mid-play', () => {
         expect(ends.length).toBeLessThanOrEqual(1)
         return ends[0]?.data
     }
+
+    it('keeps a failed first start diagnostic without counting a session', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('failed')
+        noteSessionError('failed')
+        markSessionEnd('failed', 'stop_web')
+        await handlers.queueDelete(queue)
+        expect(mockEndWrite).not.toHaveBeenCalled()
+        expect(sessionEnd()).toBeUndefined()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Session end diagnostic',
+                data: expect.objectContaining({
+                    outcome: 'no_session',
+                    errors: 1,
+                }),
+            }),
+        )
+    })
+
+    it.each([true, false])(
+        'records stop_web once before the restored track resolves (local error %s)',
+        async (failed) => {
+            mockRecovery = new AbortController()
+            const handlers = setupHandlers()
+            const queue = Object.assign(makeQueue('restoring'), {
+                connection: {},
+            })
+            const key = randomUUID()
+            mockSnapshot.mockResolvedValueOnce({
+                savedAt: Date.now(),
+                voiceChannelId: 'vc',
+                currentTrack: {
+                    sessionTally: { tracks: 4, sessionEndKey: key },
+                },
+            })
+            const voice = {
+                isVoiceBased: () => true,
+                isTextBased: () => false,
+                members: { filter: () => ({ size: 1 }) },
+            }
+            const guild = { channels: { cache: { get: () => voice } } }
+            const client = {
+                guilds: { cache: { get: () => guild } },
+                player: { nodes: { create: () => queue } },
+            } as unknown as CustomClient
+            mockRestore.mockImplementationOnce(async () => {
+                if (failed) noteSessionError('restoring')
+                await prepareIntentionalStop('restoring')
+                return { restoredCount: 0 }
+            })
+            await restoreGuildSession(client, 'restoring')
+            expect(mockRestore).toHaveBeenCalled()
+            expect(peekSession('restoring')?.stats.tracks).toBe(
+                failed ? 0 : undefined,
+            )
+            markSessionEnd('restoring', 'stop_web')
+            await handlers.queueDelete(queue)
+            await handlers.queueDelete(queue)
+            expect(mockEndWrite).toHaveBeenCalledTimes(1)
+            expect(mockEndWrite).toHaveBeenCalledWith(
+                'restoring',
+                'stop_web',
+                key,
+            )
+            expect(sessionEnd()).toMatchObject({
+                endReason: 'stop_web',
+                external: true,
+            })
+            expect(JSON.stringify(infoLogMock.mock.calls)).not.toContain(key)
+        },
+    )
 
     it.each(['duplicate', 'corrected', 'write_error', 'internal'])(
         'keeps a diagnostic instead of a counted end for %s',

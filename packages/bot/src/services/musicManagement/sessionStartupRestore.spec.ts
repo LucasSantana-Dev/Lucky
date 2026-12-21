@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { CustomClient } from '../../types'
 
 const registerNowPlayingMessageMock = jest.fn()
@@ -395,8 +396,12 @@ describe('restoreSessionsOnStartup', () => {
 
     describe('a session the restart did not bring back', () => {
         const flush = () => new Promise((resolve) => setImmediate(resolve))
+        const sessionKey = randomUUID()
+        const publicId = randomUUID()
         const playing = {
-            sessionTally: { sessionEndKey: 'test-key' },
+            sessionTally: {
+                sessionEndKey: sessionKey,
+            },
             title: 'Song',
             author: 'Artist',
             url: 'https://x',
@@ -474,27 +479,58 @@ describe('restoreSessionsOnStartup', () => {
                 'g1',
                 'restart',
                 'no_humans',
-                'test-key',
+                sessionKey,
             )
         })
 
-        it('reuses the snapshot identity for a legacy restart loss', async () => {
+        it('does not count a restart for a snapshot with only failed attempts', async () => {
             listGuildIdsMock.mockResolvedValue(['g1'])
             getSnapshotMock.mockResolvedValue({
                 sessionSnapshotId: 'legacy-snapshot',
                 savedAt: Date.now(),
                 voiceChannelId: 'vc-1',
-                currentTrack: { title: 'Song' },
+                currentTrack: {
+                    ...playing,
+                    sessionTally: {
+                        ...playing.sessionTally,
+                        tracks: 0,
+                        errors: 1,
+                    },
+                },
             })
             await restoreSessionsOnStartup(clientWith('g1', true, 0))
             await flush()
-            expect(recordSessionEndMock).toHaveBeenCalledWith(
-                'g1',
-                'restart',
-                'no_humans',
-                'legacy-snapshot',
-            )
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
         })
+
+        it.each([undefined, 'invalid', publicId])(
+            'derives a stable private key for repeated legacy losses (%#)',
+            async (sessionEndKey) => {
+                listGuildIdsMock.mockResolvedValue(['g1'])
+                getSnapshotMock.mockResolvedValue({
+                    sessionSnapshotId: publicId,
+                    savedAt: Date.now(),
+                    voiceChannelId: 'vc-1',
+                    currentTrack: {
+                        title: 'Song',
+                        sessionTally: sessionEndKey
+                            ? { sessionEndKey, tracks: 1 }
+                            : undefined,
+                    },
+                })
+                await restoreSessionsOnStartup(clientWith('g1', true, 0))
+                await flush()
+                await restoreSessionsOnStartup(clientWith('g1', true, 0))
+                await flush()
+                const key = recordSessionEndMock.mock.calls[0][3]
+                expect(key).toMatch(/^[0-9a-f-]{36}$/)
+                expect(key).not.toBe(publicId)
+                expect(recordSessionEndMock.mock.calls).toEqual([
+                    ['g1', 'restart', 'no_humans', key],
+                    ['g1', 'restart', 'no_humans', key],
+                ])
+            },
+        )
 
         it('is recorded when the restore brought nothing back', async () => {
             listGuildIdsMock.mockResolvedValue(['g1'])
@@ -512,7 +548,7 @@ describe('restoreSessionsOnStartup', () => {
                 'g1',
                 'restart',
                 'not_restored',
-                'test-key',
+                sessionKey,
             )
         })
 
