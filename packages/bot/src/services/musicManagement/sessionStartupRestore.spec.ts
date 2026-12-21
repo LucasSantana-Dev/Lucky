@@ -1,4 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import type { GuildQueue } from 'discord-player'
+import { partial } from '../../../tests/utils/partial.js'
+import { noteSessionTrackStart, takeSession } from './activeSessions'
+import { carrySessionTally, exportSessionTally } from './sessionTally'
+import {
+    takeSessionSources,
+    takeSkipStreak,
+} from '../../handlers/player/autoplayOutcomeTracking'
 import type { CustomClient } from '../../types'
 
 const registerNowPlayingMessageMock = jest.fn()
@@ -8,7 +16,10 @@ jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
 }))
 
 jest.mock('@lucky/shared/config', () => ({
-    ENVIRONMENT_CONFIG: { MUSIC: { SESSION_RESTORE_ENABLED: true } },
+    ENVIRONMENT_CONFIG: {
+        MUSIC: { SESSION_RESTORE_ENABLED: true },
+        SESSIONS: { QUEUE_SESSION_TTL: 7200 },
+    },
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
@@ -406,6 +417,124 @@ describe('restoreSessionsOnStartup', () => {
             author: 'Artist',
             url: 'https://x',
         }
+
+        async function rejectRestoredPlay(guildId: string) {
+            const { musicSessionSnapshotService: service } = jest.requireActual<
+                typeof import('../musicRecommendation/sessionSnapshots')
+            >('../musicRecommendation/sessionSnapshots')
+            const snapshot = {
+                guildId,
+                savedAt: Date.now(),
+                sessionSnapshotId: publicId,
+                voiceChannelId: 'vc-1',
+                upcomingTracks: [],
+                currentTrack: {
+                    ...playing,
+                    duration: '5:00',
+                    source: 'spotify',
+                    sessionTally: {
+                        bootId: 'previous-boot',
+                        sessionEndKey: sessionKey,
+                        startedAt: Date.now() - 900_000,
+                        tracks: 3,
+                        autoplayTracks: 1,
+                        skips: 1,
+                        errors: 0,
+                        peakListeners: 5,
+                        sourceTracks: 3,
+                        youtubeTracks: 2,
+                        streakSkips: 1,
+                        streakAutoplaySkips: 0,
+                        currentTrackCounted: true,
+                    },
+                },
+            }
+            getSnapshotMock.mockResolvedValue(snapshot)
+            jest.spyOn(service, 'getSnapshot').mockResolvedValue(snapshot)
+            const play = jest.fn().mockRejectedValue(new Error('no stream'))
+            const track = { id: 'old', setMetadata: jest.fn() }
+            restoreSnapshotMock.mockImplementationOnce((queue: GuildQueue) => {
+                Object.assign(queue, {
+                    guild: { id: guildId },
+                    connection: {},
+                    tracks: { size: 0 },
+                    player: { search: async () => ({ tracks: [track] }) },
+                    addTrack: jest.fn(),
+                    node: { isPlaying: () => false, play, remove: jest.fn() },
+                })
+                return service.restoreSnapshot(queue)
+            })
+
+            await restoreGuildSession(clientWith(guildId), guildId)
+            await flush()
+            expect(play).toHaveBeenCalledTimes(1)
+            return snapshot.currentTrack.sessionTally
+        }
+
+        it('starts a fresh session after play rejects on a connected queue', async () => {
+            const guildId = 'rejected-play'
+            await rejectRestoredPlay(guildId)
+            expect(recordSessionEndMock).toHaveBeenCalledWith(
+                guildId,
+                'restart',
+                'not_restored',
+                sessionKey,
+            )
+            const later = Date.now() + 240_000
+            noteSessionTrackStart(guildId, partial({ id: 'new' }), 1, later)
+            const next = exportSessionTally(guildId)
+            expect(next?.sessionEndKey).not.toBe(sessionKey)
+            expect(next).toMatchObject({
+                sessionEndKey: expect.any(String),
+                startedAt: later,
+                tracks: 1,
+                peakListeners: 1,
+                sourceTracks: 0,
+                streakSkips: 0,
+            })
+            takeSession(guildId)
+        })
+
+        it('can carry the lost tally once if the same snapshot is retried', async () => {
+            const guildId = 'retried-play'
+            const tally = await rejectRestoredPlay(guildId)
+            expect(carrySessionTally(guildId, tally)).toBe(true)
+            expect(carrySessionTally(guildId, tally)).toBe(false)
+            expect(exportSessionTally(guildId)).toMatchObject({
+                sessionEndKey: sessionKey,
+                tracks: 3,
+                sourceTracks: 3,
+                streakSkips: 1,
+            })
+            takeSession(guildId)
+            takeSessionSources(guildId)
+            takeSkipStreak(guildId)
+        })
+
+        it('keeps the carried tally if a concurrent restore already started the track', async () => {
+            const guildId = 'concurrent-play'
+            restoresSettledMock.mockImplementationOnce(async () => {
+                noteSessionTrackStart(
+                    guildId,
+                    partial({ id: 'restored' }),
+                    2,
+                    Date.now(),
+                    true,
+                )
+                return undefined
+            })
+            await rejectRestoredPlay(guildId)
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+            expect(exportSessionTally(guildId)).toMatchObject({
+                sessionEndKey: sessionKey,
+                tracks: 3,
+                sourceTracks: 3,
+                streakSkips: 1,
+            })
+            takeSession(guildId)
+            takeSessionSources(guildId)
+            takeSkipStreak(guildId)
+        })
 
         it('is not recorded for a queue that never started playing', async () => {
             listGuildIdsMock.mockResolvedValue(['g1'])

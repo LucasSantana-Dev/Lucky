@@ -99,17 +99,25 @@ export type SessionStatsCopy = Omit<SessionStats, 'lastTrackId'>
 
 /**
  * A copy of the session's tally, left in place, and whether `currentTrackId`
- * is the track counted last. Undefined when the guild has no session.
+ * is the track counted last. Only a local playerStart sets the last track
+ * id, even when the previous process already counted that track.
  */
 export function peekSession(
     guildId: string,
     currentTrackId?: string,
-): { stats: SessionStatsCopy; currentTrackCounted: boolean } | undefined {
+):
+    | {
+          stats: SessionStatsCopy
+          currentTrackCounted: boolean
+          startedHere: boolean
+      }
+    | undefined {
     const stats = sessions.get(guildId)
     if (!stats) return undefined
     const { lastTrackId, ...copy } = stats
     return {
         stats: copy,
+        startedHere: lastTrackId !== undefined,
         currentTrackCounted:
             currentTrackId !== undefined && lastTrackId === currentTrackId,
     }

@@ -4,6 +4,7 @@ import {
     bindRestoringSession,
 } from './sessionEndIdentity'
 import { lastSessionEndAt, recordSessionEnd } from './sessionEndReason'
+import { confirmRestartLoss } from './sessionTally'
 import type { CustomClient } from '../../types'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import {
@@ -380,6 +381,13 @@ async function recordRestartLoss(
             !queue.deleted &&
             (Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0)
         if (live) return
+        if (
+            queue &&
+            sessionEndKey &&
+            !confirmRestartLoss(guildId, sessionEndKey)
+        ) {
+            return
+        }
         const outcome = await recordSessionEnd(
             guildId,
             'restart',
