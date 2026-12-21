@@ -311,6 +311,27 @@ describe('trackHandlers autoplay replenishment', () => {
         jest.useRealTimers()
     })
 
+    it('observes only filter replacements on playerTrigger without replaying start bookkeeping', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+        const track = createTrack()
+        await handlers.playerTrigger(queue, track, 'normal')
+        expect(telemetryLogMock).not.toHaveBeenCalled()
+        resolveActualStreamSourceMock.mockReturnValueOnce('youtube')
+        await handlers.playerTrigger(queue, track, 'filters')
+        expect(telemetryLogMock).toHaveBeenCalledTimes(1)
+        expect(telemetryLogMock).toHaveBeenCalledWith(
+            'audio_quality_start',
+            expect.objectContaining({
+                guildId: 'guild-1',
+                trackId: 'track-1',
+                source: 'youtube',
+                trigger: 'filters',
+            }),
+        )
+        expect(queue.node.setVolume).not.toHaveBeenCalled()
+    })
+
     it('logs track_stream_source telemetry on playerStart with guildId and resolved source', async () => {
         const handlers = setupHandlers()
         const queue = createQueue(QueueRepeatMode.OFF)

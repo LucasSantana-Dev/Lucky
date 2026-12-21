@@ -25,6 +25,7 @@ export function observeVoiceAudio(
     queue: GuildQueue,
     track: Track,
     source: string,
+    trigger?: 'filters',
 ) {
     try {
         const dispatcher = queue.dispatcher
@@ -35,6 +36,7 @@ export function observeVoiceAudio(
         telemetryLog('audio_quality_start', {
             ...ids,
             source,
+            ...(trigger && { trigger }),
             channelBitrateBps: field(queue.channel?.bitrate),
             sourceCodec: field(quality.sourceCodec),
             sourceBitrateKbps: field(quality.sourceBitrateKbps),

@@ -1,5 +1,5 @@
 import { observeVoiceAudio } from './voiceAudioQuality'
-import type { Track, GuildQueue } from 'discord-player'
+import type { Track, GuildQueue, PlayerTriggeredReason } from 'discord-player'
 import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
 import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
 import {
@@ -124,6 +124,21 @@ export const setupTrackHandlers = ({
     player,
     client,
 }: SetupTrackHandlersParams): void => {
+    // A filter change replaces the Opus resource without emitting playerStart.
+    // Normal triggers are followed by playerStart and must only be observed there.
+    player.events.on(
+        'playerTrigger',
+        (queue: GuildQueue, track: Track, reason: PlayerTriggeredReason) => {
+            if (reason === 'filters' && track) {
+                observeVoiceAudio(
+                    queue,
+                    track,
+                    resolveActualStreamSource(track),
+                    reason,
+                )
+            }
+        },
+    )
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
         const generation = beginPrewarmGeneration(queue)
         // A deploy with a standby ready moves this guild to it now, at the
