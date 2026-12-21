@@ -51,6 +51,7 @@ jest.mock('discord-player-youtubei', () => ({ YoutubeExtractor: class {} }))
 jest.mock('discord-player', () => ({
     Player: class {
         extractors = {
+            store: new Map(),
             register: jest.fn(async () => true),
             on: jest.fn(),
             off: jest.fn(),

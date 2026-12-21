@@ -2,7 +2,13 @@ jest.mock('discord-player', () => {
     const loadMulti = jest.fn().mockResolvedValue(undefined)
     const register = jest.fn().mockResolvedValue(true)
     const MockPlayer = jest.fn().mockImplementation(function (this: any) {
-        this.extractors = { loadMulti, register, on: jest.fn(), off: jest.fn() }
+        this.extractors = {
+            store: new Map(),
+            loadMulti,
+            register,
+            on: jest.fn(),
+            off: jest.fn(),
+        }
         this.setMaxListeners = jest.fn()
         this.events = {
             on: jest.fn(),
@@ -85,6 +91,8 @@ describe('playerFactory', () => {
             const player = createPlayer({ client: mockClient })
             expect(player).toBeDefined()
             expect(Player).toHaveBeenCalledWith(mockClient)
+            const store = player.extractors.store
+            expect(store.values).not.toBe(Map.prototype.values)
         })
     })
 
@@ -213,6 +221,7 @@ describe('playerFactory', () => {
                     this: any,
                 ) {
                     this.extractors = {
+                        store: new Map(),
                         register,
                         on: jest.fn(),
                         off: jest.fn(),
@@ -266,6 +275,7 @@ describe('playerFactory', () => {
                     this: any,
                 ) {
                     this.extractors = {
+                        store: new Map(),
                         register,
                         on: jest.fn(),
                         off: jest.fn(),
@@ -314,6 +324,7 @@ describe('playerFactory', () => {
                     this: any,
                 ) {
                     this.extractors = {
+                        store: new Map(),
                         register,
                         on: jest.fn(),
                         off: jest.fn(),
@@ -364,6 +375,7 @@ describe('playerFactory', () => {
                     this: any,
                 ) {
                     this.extractors = {
+                        store: new Map(),
                         register,
                         on: jest.fn(),
                         off: jest.fn(),
