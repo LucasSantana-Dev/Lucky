@@ -25,9 +25,9 @@ homelab (veja [`observability/README.md`](../../observability/README.md)).
   15%), faixas por dia (pedidas e autoplay), guildas tocando, comandos mais
   usados, entradas e saídas de servidores, aceite do autoplay por fonte,
   votos no top.gg, cards de recap, onboarding e de onde vem o áudio. A
-  seção "Convites e votos" mostra cliques em `/invite` por origem, as
-  entradas de guildas ligadas a eles (aproximado: clique mais recente nos
-  10 minutos antes da entrada) e os votos no top.gg por dia.
+  seção "Convites e votos" mostra cliques estimados em `/invite` por origem
+  e os votos no top.gg por dia. A conversão por guilda exige a consulta de
+  aquisição abaixo.
 - **Lucky: produto**: guildas ativas por dia, semana e mês (DAU/WAU/MAU de
   guildas), fidelidade DAU/MAU, retenção D1/D7/D30 por semana de entrada,
   comandos por dia, comandos mais usados e guildas que mais usam comandos,
@@ -59,6 +59,69 @@ operador, de listagem e de teste nunca contam como uso.
 | Loki                          | erros e avisos, onboarding, logins, fonte do áudio | Filtra pelo prefixo `[ERROR]`/`[WARN]` que o logger escreve; o label `level` do promtail não é confiável. |
 | Prometheus                    | serviços no ar, 5xx, memória, CPU, recap, render   | Métricas de comando só aparecem depois do primeiro comando pós-deploy.                                    |
 | Sentry                        | eventos e issues do projeto `lucky`                |                                                                                                           |
+
+### Conferir encerramentos e pedidos de música
+
+Antes de atualizar o bot, aplique a [migração de encerramentos](../../prisma/migrations/20261221010000_session_end_key/migration.sql).
+Em **Lucky: produto**, abra **Por que as sessões de música acabaram**. O
+painel conta os eventos `session_ended` de guildas externas no Postgres.
+Cada chave nova conta uma vez, mesmo se um pedido de parada corrigir o
+motivo de reinício. Registros antigos sem chave continuam contando
+individualmente.
+
+No Prometheus, consulte os eventos do `/play` padrão nos últimos 15 minutos
+e o p95 em segundos até o início da primeira faixa, por caminho.
+
+```promql
+sum by (stage) (increase(lucky_bot_play_request_events_total[15m]))
+```
+
+```promql
+histogram_quantile(0.95, sum by (le, path) (rate(lucky_bot_play_request_start_seconds_bucket[15m])))
+```
+
+Use `accepted` para contar pedidos. Evite somar as etapas. Um mesmo pedido
+pode passar por `queued` e `started_queued` em janelas diferentes. O p95
+inclui a espera na fila em `queued` e separa os inícios imediatos em
+`immediate`. Um comando pode ter sucesso ao enfileirar uma faixa. O histórico
+pode registrar essa faixa antes do início. O evento `playerStart` confirma
+o início no bot, sem garantir que alguém ouviu o áudio.
+
+### Medir aquisição, ativação e retorno
+
+Configure `LUCKY_MUSIC_EXPERIMENT` com o mesmo valor em todas as réplicas
+do bot. Use `activation` para testar o título de boas-vindas ou `retention`
+para sugerir uma nova reprodução no resumo semanal. Cada guilda fica no
+mesmo grupo durante o teste. Remova a variável de todas as réplicas para
+voltar ao padrão, com os dois testes desligados.
+
+Na raiz do repositório, use uma conexão de leitura. A aquisição exige acesso
+já autorizado ao vínculo OAuth, fora do papel `grafana_ro`. Defina `INICIO`
+e `CORTE` em UTC no formato `AAAA-MM-DDTHH:MM:SSZ`. Rode a linha do teste
+ativo com um período contínuo desde a atualização da última réplica.
+Guarde os totais por corte. O histórico expira em 30 dias e somar janelas
+sobrepostas repete guildas.
+
+```sh
+medir_musica() {
+    sed -n '/^\\set excluded_ids/p' scripts/music-first-gates.sql
+    cat "scripts/$1.sql"
+}
+medir_musica acquisition-funnel | psql -X -v ON_ERROR_STOP=1 -v cut="$CORTE"
+medir_musica music-activation-experiment | psql -X -v ON_ERROR_STOP=1 -v start_utc="$INICIO" -v cut_utc="$CORTE"
+medir_musica music-retention-experiment | psql -X -v ON_ERROR_STOP=1 -v experiment_start="$INICIO" -v cut="$CORTE"
+```
+
+Na ativação, compare a proporção de entradas com registro de faixa na
+primeira hora (H1). Na retenção, divida `manual_d8_14` por `eligible` em
+cada grupo. Essa taxa mede o retorno sem autoplay do dia 8 ao 14 nas
+guildas com H1, inclusive as que ficaram sem resumo.
+
+A meta é aumentar o retorno em 5 pontos percentuais frente ao controle.
+Espere pelo menos 50 entradas com a janela completa por grupo e avalie a
+incerteza. Essa amostra pode ser insuficiente. Interrompa o teste e
+investigue se a H1 cair mais de 3 pontos ou se a saída em cinco minutos
+subir mais de 2 pontos em relação ao controle.
 
 ### Editar um dashboard
 
