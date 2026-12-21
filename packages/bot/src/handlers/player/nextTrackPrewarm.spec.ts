@@ -1,4 +1,5 @@
 import { PassThrough } from 'node:stream'
+import type { PrewarmTrack } from './prewarmDuration'
 
 const streamViaYtDlpMock = jest.fn()
 const getSpotifySourceMock = jest.fn()
@@ -43,7 +44,7 @@ import {
 
 const YT = 'https://www.youtube.com/watch?v=abc'
 
-function queue(next?: { url?: string; source?: string }, guildId = 'g1') {
+function queue(next?: PrewarmTrack, guildId = 'g1') {
     return {
         guild: { id: guildId },
         tracks: { at: (i: number) => (i === 0 ? next : undefined) },
@@ -212,6 +213,240 @@ describe('nextTrackPrewarm', () => {
         expect(streamViaYtDlpMock.mock.calls[0][0]).toContain('vid1')
     })
 
+    describe('requested playlist transitions', () => {
+        const playlist = { type: 'playlist' }
+        const spotify = {
+            source: 'spotify',
+            playlist,
+            metadata: { isPlaylist: true, source: { duration_ms: 60_000 } },
+            durationMS: 0,
+        }
+        const next = { ...spotify, url: 'https://open.spotify.com/track/next' }
+
+        it('keeps primary timing and tags a matched playlist wait separately', async () => {
+            const q = queue(next)
+            getSpotifySourceMock.mockResolvedValueOnce({
+                source: 'youtube',
+                id: 'abc',
+            })
+            streamViaYtDlpMock.mockResolvedValueOnce(new PassThrough())
+            scheduleNextTrackPrewarm(
+                q,
+                { ...spotify, durationMS: 20_000 },
+                beginPrewarmGeneration(q),
+            )
+            jest.advanceTimersByTime(5_000)
+            await flush()
+            rememberPrewarmConsumer(next, q)
+            await takePrewarmedStream(YT, Date.now(), takePrewarmConsumer(next))
+            expect(infoLogMock).toHaveBeenCalledWith({
+                message: 'Prewarm: next track stream was ready',
+                data: expect.objectContaining({
+                    durationSource: 'track',
+                    playlist: true,
+                    identity: 'matched',
+                    waitedMs: 0,
+                }),
+            })
+        })
+
+        it('prepares the same playlist from Spotify milliseconds with the existing lead and identity', async () => {
+            const q = queue(next)
+            const stream = new PassThrough()
+            getSpotifySourceMock.mockResolvedValueOnce({
+                source: 'youtube',
+                id: 'abc',
+            })
+            streamViaYtDlpMock.mockResolvedValueOnce(stream)
+            scheduleNextTrackPrewarm(q, spotify, beginPrewarmGeneration(q))
+            jest.advanceTimersByTime(44_999)
+            expect(getSpotifySourceMock).not.toHaveBeenCalled()
+            jest.advanceTimersByTime(1)
+            await flush()
+            expect(getSpotifySourceMock).toHaveBeenCalledTimes(1)
+            expect(getSpotifySourceMock).toHaveBeenCalledWith(next.url)
+            rememberPrewarmConsumer(next, q)
+            await expect(
+                takePrewarmedStream(YT, Date.now(), takePrewarmConsumer(next)),
+            ).resolves.toBe(stream)
+            expect(recordPrewarmSimulationMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    durationMs: 60_000,
+                    identity: 'matched',
+                }),
+            )
+            expect(infoLogMock).toHaveBeenCalledWith({
+                message: 'Prewarm: next track stream was ready',
+                data: expect.objectContaining({
+                    durationSource: 'spotify-metadata',
+                    identity: 'matched',
+                    waitedMs: 0,
+                }),
+            })
+        })
+
+        it('counts only the expected requested Track as continued, even without prewarm', () => {
+            let head = next
+            const q = { ...queue(), tracks: { at: () => head } }
+            const missing = { ...spotify, metadata: { isPlaylist: true } }
+            scheduleNextTrackPrewarm(q, missing, beginPrewarmGeneration(q))
+            head = { ...next }
+            scheduleNextTrackPrewarm(q, next, beginPrewarmGeneration(q))
+            scheduleNextTrackPrewarm(
+                q,
+                { ...next, playlist: { ...playlist } },
+                beginPrewarmGeneration(q),
+            )
+            const transitions = infoLogMock.mock.calls
+                .map(([entry]) => entry)
+                .filter(
+                    (entry) => entry.message === 'Prewarm: playlist transition',
+                )
+                .map((entry) => entry.data)
+            expect(transitions).toEqual([
+                { outcome: 'expected', durationSource: 'unknown' },
+                { outcome: 'continued', durationSource: 'unknown' },
+                { outcome: 'expected', durationSource: 'spotify-metadata' },
+                { outcome: 'changed', durationSource: 'spotify-metadata' },
+            ])
+        })
+
+        it('ignores a late schedule from an older playerStart without canceling the new timer', async () => {
+            const q = queue(next)
+            const old = beginPrewarmGeneration(q)
+            scheduleNextTrackPrewarm(q, spotify, beginPrewarmGeneration(q))
+            scheduleNextTrackPrewarm(q, { durationMS: 0 }, old)
+            jest.advanceTimersByTime(45_000)
+            await flush()
+            expect(getSpotifySourceMock).toHaveBeenCalledWith(next.url)
+        })
+
+        it('leaves short, ambiguous, automatic and unrelated transitions unscheduled', () => {
+            const automatic = {
+                ...spotify,
+                metadata: { ...spotify.metadata, isAutoplay: true },
+            }
+            let index = 0
+            for (const [current, target] of [
+                [{ ...spotify, durationMS: 10_000 }, next],
+                [{ ...spotify, live: true }, next],
+                [spotify, { ...next, live: true }],
+                [automatic, next],
+                [spotify, automatic],
+                [spotify, { ...next, requestedBy: { bot: true } }],
+                [spotify, { ...next, playlist: { ...playlist } }],
+                [spotify, { ...next, metadata: {} }],
+                [{ ...spotify, source: 'youtube' }, next],
+                [
+                    {
+                        ...spotify,
+                        metadata: {
+                            isPlaylist: true,
+                            source: { duration: 60_000 },
+                        },
+                    },
+                    next,
+                ],
+                ...['60000', 1.5, -1, 0, NaN, Infinity, 2 ** 32].map(
+                    (duration_ms) =>
+                        [
+                            {
+                                ...spotify,
+                                metadata: {
+                                    isPlaylist: true,
+                                    source: { duration_ms },
+                                },
+                            },
+                            next,
+                        ] as const,
+                ),
+            ] as const) {
+                const q = queue(target, String(index++))
+                scheduleNextTrackPrewarm(q, current, beginPrewarmGeneration(q))
+            }
+            expect(jest.getTimerCount()).toBe(0)
+            expect(getSpotifySourceMock).not.toHaveBeenCalled()
+        })
+
+        it('abandons a recovered timer when the head changes away and back', async () => {
+            let head = next
+            const q = { ...queue(), tracks: { at: () => head } }
+            scheduleNextTrackPrewarm(q, spotify, beginPrewarmGeneration(q))
+            head = { ...next, playlist: { ...playlist } }
+            recheckPrewarmHead(q)
+            head = next
+            recheckPrewarmHead(q)
+            jest.advanceTimersByTime(45_000)
+            await flush()
+            expect(getSpotifySourceMock).not.toHaveBeenCalled()
+        })
+
+        it('drops a recovered target replaced during source resolution', async () => {
+            let head = next
+            const q = { ...queue(), tracks: { at: () => head } }
+            getSpotifySourceMock.mockImplementationOnce(async () => {
+                head = { ...next, playlist: { ...playlist } }
+                return { source: 'youtube', id: 'abc' }
+            })
+            scheduleNextTrackPrewarm(q, spotify, beginPrewarmGeneration(q))
+            jest.advanceTimersByTime(45_000)
+            await flush()
+            expect(getSpotifySourceMock).toHaveBeenCalledWith(next.url)
+            expect(streamViaYtDlpMock).not.toHaveBeenCalled()
+        })
+
+        it('reserves the recovered stream for the original playlist occurrence', async () => {
+            const q = queue(next)
+            const stream = new PassThrough()
+            getSpotifySourceMock.mockResolvedValueOnce({
+                source: 'youtube',
+                id: 'abc',
+            })
+            streamViaYtDlpMock.mockResolvedValueOnce(stream)
+            scheduleNextTrackPrewarm(q, spotify, beginPrewarmGeneration(q))
+            jest.advanceTimersByTime(45_000)
+            await flush()
+            const other = { ...next, playlist: { ...playlist } }
+            rememberPrewarmConsumer(other, q)
+            expect(
+                takePrewarmedStream(YT, Date.now(), takePrewarmConsumer(other)),
+            ).toBeNull()
+            rememberPrewarmConsumer(next, q)
+            await expect(
+                takePrewarmedStream(YT, Date.now(), takePrewarmConsumer(next)),
+            ).resolves.toBe(stream)
+        })
+
+        it('does not hand a recovered stream to a Track moved to another playlist', async () => {
+            const moved = { ...next }
+            const q = queue(moved)
+            getSpotifySourceMock.mockResolvedValueOnce({
+                source: 'youtube',
+                id: 'abc',
+            })
+            streamViaYtDlpMock.mockResolvedValueOnce(new PassThrough())
+            scheduleNextTrackPrewarm(q, spotify, beginPrewarmGeneration(q))
+            jest.advanceTimersByTime(45_000)
+            await flush()
+            expect(streamViaYtDlpMock).toHaveBeenCalledWith(YT)
+            moved.playlist = { ...playlist }
+            rememberPrewarmConsumer(moved, q)
+            expect(
+                takePrewarmedStream(YT, Date.now(), takePrewarmConsumer(moved)),
+            ).toBeNull()
+        })
+
+        it('does not infer a full duration for a resumed playlist', async () => {
+            const q = queue(next)
+            const generation = beginPrewarmGeneration(q)
+            generation.resumed = true
+            scheduleNextTrackPrewarm(q, spotify, generation)
+            jest.advanceTimersByTime(60_000)
+            await flush()
+            expect(getSpotifySourceMock).not.toHaveBeenCalled()
+        })
+    })
+
     describe('why a prewarm did not help', () => {
         const reasons = () =>
             infoLogMock.mock.calls
@@ -245,9 +480,33 @@ describe('nextTrackPrewarm', () => {
             })
         })
 
-        it('logs a track with no usable duration', () => {
-            scheduleNextTrackPrewarm(queue({ url: YT }), { durationMS: 0 })
-            expect(reasons()).toEqual(['unknown-or-short-duration'])
+        it('separates missing, short, live and invalid durations without scheduling a timer', () => {
+            const q = queue({ url: YT })
+            for (const track of [
+                {},
+                { durationMS: 0 },
+                { durationMS: PREWARM_LEAD_MS },
+                { durationMS: 1 },
+                { durationMS: 0, live: true },
+                { durationMS: -1 },
+                { durationMS: NaN },
+                { durationMS: Infinity },
+                { durationMS: 2 ** 32 },
+            ]) {
+                scheduleNextTrackPrewarm(q, track)
+            }
+            expect(reasons()).toEqual([
+                'unknown-duration',
+                'unknown-duration',
+                'short-duration',
+                'short-duration',
+                'live-track',
+                'invalid-duration',
+                'invalid-duration',
+                'invalid-duration',
+                'invalid-duration',
+            ])
+            expect(jest.getTimerCount()).toBe(0)
         })
 
         it('reports a prewarmed stream that the next start did not take', async () => {

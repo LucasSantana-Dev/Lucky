@@ -1,3 +1,7 @@
+import {
+    snapshotEndKey,
+    bindRestoringSession,
+} from '../musicManagement/sessionEndIdentity'
 import { invalidatePrewarm } from '../../handlers/player/prewarmIdentity'
 import type { GuildQueue, Track } from 'discord-player'
 import { isHeldForRestart } from '../musicManagement/restartDrain'
@@ -648,6 +652,7 @@ export class MusicSessionSnapshotService {
         requestedBy: User | undefined,
         options: RestoreOptions,
     ): Promise<SnapshotRestoreResult> {
+        let releaseIdentity: (() => void) | undefined
         try {
             if (queue.currentTrack || queue.tracks.size > 0) {
                 return {
@@ -686,6 +691,12 @@ export class MusicSessionSnapshotService {
                 }
             }
 
+            const endKey = snapshotEndKey(snapshot)
+            releaseIdentity = bindRestoringSession(
+                queue,
+                endKey,
+                options.signal,
+            )
             const searchOptions: SearchOptions = {
                 searchEngine: QueryType.AUTO,
                 ...(requestedBy ? { requestedBy } : {}),
@@ -750,7 +761,10 @@ export class MusicSessionSnapshotService {
                 parsedTally &&
                 parsedTally.bootId !== currentBootId() &&
                 Date.now() - snapshot.savedAt <= CARRY_MAX_SNAPSHOT_AGE_MS
-                    ? parsedTally
+                    ? {
+                          ...parsedTally,
+                          sessionEndKey: endKey,
+                      }
                     : undefined
 
             let restoredCount = 0
@@ -993,6 +1007,8 @@ export class MusicSessionSnapshotService {
                 sessionSnapshotId: null,
                 skippedYoutubeCount: 0,
             }
+        } finally {
+            releaseIdentity?.()
         }
     }
 }

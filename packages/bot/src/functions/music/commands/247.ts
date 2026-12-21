@@ -97,6 +97,7 @@ export default new Command({
                 ? [
                       await createOnboardingStationRow(
                           interaction.guild ?? { id: guildId },
+                          '247',
                       ),
                   ]
                 : []

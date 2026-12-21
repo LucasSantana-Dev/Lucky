@@ -1,3 +1,9 @@
+import { partial } from '../../../../tests/utils/partial.js'
+import { registry } from '../../../utils/monitoring/botRegistry'
+import {
+    beginPlayRequest,
+    notePlayOutcome,
+} from '../../../utils/monitoring/playRequest'
 import removeCommand from './remove'
 
 const requireGuildMock = jest.fn()
@@ -171,6 +177,30 @@ describe('remove command', () => {
             'Song removed',
             expect.stringContaining('Track 1'),
         )
+    })
+
+    it('cancels only the removed /play request while the Queue stays active', async () => {
+        registry.resetMetrics()
+        const queue = createQueue(2)
+        const tracks = queue.tracks.toArray()
+        const [kept, removed] = tracks
+        queue.tracks.remove.mockImplementationOnce(() => tracks.pop())
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        for (const track of tracks)
+            beginPlayRequest(Date.now(), 'guild-1').resolved(track, true, queue)
+
+        await removeCommand.execute(
+            partial({ client: {}, interaction: makeInteraction(2) }),
+        )
+
+        expect(tracks).toEqual([kept])
+        notePlayOutcome(removed, 'failed', queue)
+        notePlayOutcome(kept, 'started', queue)
+        const events = await registry.getSingleMetricAsString(
+            'lucky_bot_play_request_events_total',
+        )
+        expect(events).toMatch(/stage="cancelled"[^}]*} 1\b/)
+        expect(events).toMatch(/stage="started_queued"[^}]*} 1\b/)
     })
 
     it.each([

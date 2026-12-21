@@ -124,6 +124,7 @@
         "nowPlaying": "Reproduciendo {{title}}, no pares",
         "onboarding": {
             "title": "🎵 Lucky está listo para sonar",
+            "activationTitle": "Entra a un canal de voz y pulsa Empezar a Escuchar sin elegir una canción",
             "description": "Entra a un canal de voz y pulsa **Empezar a Escuchar**, o usa `/play` con el nombre de una canción o un enlace de Spotify.\n\nCuando la cola termina, Lucky sigue con canciones parecidas. Con `/247` se queda en el canal de voz entre una sesión y otra.\n\nTras la primera canción, Lucky publica una vez por semana, en el canal de texto donde se pidió, un resumen de las canciones y artistas más escuchados del servidor, si puede publicar en él. Un administrador puede desactivarlo con el botón del resumen o con `/recap off`.",
             "playButton": "▶ Empezar a Escuchar",
             "reminderTitle": "🎧 Lucky todavía no ha sonado por aquí",
@@ -295,6 +296,7 @@
             "offDone": "🔕 Resumen semanal desactivado.",
             "djChallenge": "¿Quién se lleva la corona? Basta un `/play`.",
             "noDjChallenge": "¿Faltó tu canción en el top de la semana? Pídela con `/play`.",
+            "replayHint": "Para volver a escuchar la más reproducida de la semana, usa `/play` y busca `{{track}}`.",
             "smallTop": "🎵 La más pedida de la semana fue {{track}}. ¿La escuchan otra vez?",
             "voteAsk": "💛 ¿Te gusta Lucky? Un voto en top.gg ayuda a otros servidores a encontrarlo.",
             "tip": {

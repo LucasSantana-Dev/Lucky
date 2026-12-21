@@ -1,5 +1,5 @@
+import { registry } from './botRegistry'
 import {
-    Registry,
     collectDefaultMetrics,
     Counter,
     Gauge,
@@ -32,7 +32,7 @@ import {
  * against this registry so the /metrics endpoint produces a single
  * coherent scrape.
  */
-export const registry = new Registry()
+export { registry }
 
 registry.setDefaultLabels({ service: 'lucky-bot' })
 collectDefaultMetrics({ register: registry })

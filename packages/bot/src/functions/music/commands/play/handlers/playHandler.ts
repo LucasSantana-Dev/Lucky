@@ -1,3 +1,7 @@
+import {
+    beginPlayRequest,
+    snapshotPlayTracks,
+} from '../../../../../utils/monitoring/playRequest'
 import type {
     ChatInputCommandInteraction,
     GuildMember,
@@ -188,6 +192,7 @@ type PlayContext = {
     query: string
     provider: string | null
     t: TFunction
+    measurement: ReturnType<typeof beginPlayRequest>
     commandStartedAt: number
     reservation: CollaborativeReservation
 }
@@ -323,6 +328,7 @@ function createEarlyReplier(
     const { client, interaction, guildId, t, commandStartedAt } = ctx
     return (searchResult) => {
         const found = searchResult.tracks[0]
+        if (found) ctx.measurement.bind(found)
         if (!found || (!searchResult.playlist && !found.title)) return
         if (!searchResult.playlist) {
             // Lets stream recovery hand its outcome to this command
@@ -569,6 +575,11 @@ async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
     }
 
     const track = result.track
+    ctx.measurement.resolved(
+        track,
+        snapshotPlayTracks(result.queue).includes(track),
+        result.queue,
+    )
     const isPlaylist = stampPlaylistTracks(result.searchResult)
 
     // discord-player does not throw to this caller when every stream
@@ -719,6 +730,7 @@ export async function executePlayHandler({
         provider,
         t,
         commandStartedAt,
+        measurement: beginPlayRequest(commandStartedAt, guildId),
         reservation,
     }
     // Written by the search callback while play() is still awaiting voice
@@ -728,6 +740,7 @@ export async function executePlayHandler({
     try {
         await runPlay(ctx, early)
     } catch (error) {
+        ctx.measurement.failed()
         await reportPlayFailure(ctx, early, error)
     } finally {
         if (early.watch) closePlayStartWatch(early.watch)

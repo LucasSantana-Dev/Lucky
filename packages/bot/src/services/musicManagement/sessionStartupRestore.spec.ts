@@ -1,3 +1,12 @@
+import { randomUUID } from 'node:crypto'
+import type { GuildQueue } from 'discord-player'
+import { partial } from '../../../tests/utils/partial.js'
+import { noteSessionTrackStart, takeSession } from './activeSessions'
+import { carrySessionTally, exportSessionTally } from './sessionTally'
+import {
+    takeSessionSources,
+    takeSkipStreak,
+} from '../../handlers/player/autoplayOutcomeTracking'
 import type { CustomClient } from '../../types'
 
 const registerNowPlayingMessageMock = jest.fn()
@@ -7,10 +16,14 @@ jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
 }))
 
 jest.mock('@lucky/shared/config', () => ({
-    ENVIRONMENT_CONFIG: { MUSIC: { SESSION_RESTORE_ENABLED: true } },
+    ENVIRONMENT_CONFIG: {
+        MUSIC: { SESSION_RESTORE_ENABLED: true },
+        SESSIONS: { QUEUE_SESSION_TTL: 7200 },
+    },
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
+    runWithLogContext: (_ctx: unknown, fn: () => unknown) => fn(),
     errorLog: jest.fn(),
     infoLog: jest.fn(),
     warnLog: jest.fn(),
@@ -32,7 +45,7 @@ jest.mock('../musicRecommendation/sessionSnapshots', () => ({
     },
 }))
 
-const recordSessionEndMock = jest.fn()
+const recordSessionEndMock = jest.fn().mockResolvedValue('inserted')
 const lastSessionEndAtMock = jest.fn(
     (_guildId: string): number | undefined => undefined,
 )
@@ -394,7 +407,164 @@ describe('restoreSessionsOnStartup', () => {
 
     describe('a session the restart did not bring back', () => {
         const flush = () => new Promise((resolve) => setImmediate(resolve))
-        const playing = { title: 'Song', author: 'Artist', url: 'https://x' }
+        const sessionKey = randomUUID()
+        const publicId = randomUUID()
+        const playing = {
+            sessionTally: {
+                sessionEndKey: sessionKey,
+            },
+            title: 'Song',
+            author: 'Artist',
+            url: 'https://x',
+        }
+
+        async function rejectRestoredPlay(
+            guildId: string,
+            retryHandover = false,
+        ) {
+            const { musicSessionSnapshotService: service } = jest.requireActual<
+                typeof import('../musicRecommendation/sessionSnapshots')
+            >('../musicRecommendation/sessionSnapshots')
+            const snapshot = {
+                guildId,
+                savedAt: Date.now(),
+                sessionSnapshotId: publicId,
+                voiceChannelId: 'vc-1',
+                upcomingTracks: [],
+                currentTrack: {
+                    ...playing,
+                    duration: '5:00',
+                    source: 'spotify',
+                    sessionTally: {
+                        bootId: 'previous-boot',
+                        sessionEndKey: sessionKey,
+                        startedAt: Date.now() - 900_000,
+                        tracks: 3,
+                        autoplayTracks: 1,
+                        skips: 1,
+                        errors: 0,
+                        peakListeners: 5,
+                        sourceTracks: 3,
+                        youtubeTracks: 2,
+                        streakSkips: 1,
+                        streakAutoplaySkips: 0,
+                        currentTrackCounted: true,
+                    },
+                },
+            }
+            getSnapshotMock.mockResolvedValue(snapshot)
+            jest.spyOn(service, 'getSnapshot').mockResolvedValue(snapshot)
+            const play = jest.fn().mockRejectedValue(new Error('no stream'))
+            const track = { id: 'old', setMetadata: jest.fn() }
+            const restore = (queue: GuildQueue) => {
+                Object.assign(queue, {
+                    guild: { id: guildId },
+                    connection: {},
+                    tracks: { size: 0 },
+                    player: { search: async () => ({ tracks: [track] }) },
+                    addTrack: jest.fn(),
+                    node: { isPlaying: () => false, play, remove: jest.fn() },
+                })
+                return service.restoreSnapshot(queue)
+            }
+
+            const client = clientWith(guildId)
+            restoreSnapshotMock.mockImplementationOnce(restore)
+            await restoreGuildSession(client, guildId)
+            await flush()
+            if (retryHandover) {
+                restoreSnapshotMock.mockImplementationOnce(restore)
+                await restoreGuildSession(client, guildId, {
+                    recordLoss: false,
+                })
+                await flush()
+            }
+            expect(play).toHaveBeenCalledTimes(retryHandover ? 2 : 1)
+            return snapshot.currentTrack.sessionTally
+        }
+
+        it('starts a fresh session after play rejects on a connected queue', async () => {
+            const guildId = 'rejected-play'
+            await rejectRestoredPlay(guildId)
+            expect(recordSessionEndMock).toHaveBeenCalledWith(
+                guildId,
+                'restart',
+                'not_restored',
+                sessionKey,
+            )
+            const later = Date.now() + 240_000
+            noteSessionTrackStart(guildId, partial({ id: 'new' }), 1, later)
+            const next = exportSessionTally(guildId)
+            expect(next?.sessionEndKey).not.toBe(sessionKey)
+            expect(next).toMatchObject({
+                sessionEndKey: expect.any(String),
+                startedAt: later,
+                tracks: 1,
+                peakListeners: 1,
+                sourceTracks: 0,
+                streakSkips: 0,
+            })
+            takeSession(guildId)
+        })
+
+        it('drops the tally again after a failed handover retry without a second restart', async () => {
+            const guildId = 'rejected-handover-retry'
+            await rejectRestoredPlay(guildId, true)
+            expect(recordSessionEndMock.mock.calls).toEqual([
+                [guildId, 'restart', 'not_restored', sessionKey],
+            ])
+            noteSessionTrackStart(guildId, partial({ id: 'new' }), 1)
+            const next = exportSessionTally(guildId)
+            expect(next?.sessionEndKey).not.toBe(sessionKey)
+            expect(next).toMatchObject({
+                sessionEndKey: expect.any(String),
+                tracks: 1,
+                sourceTracks: 0,
+                streakSkips: 0,
+            })
+            takeSession(guildId)
+        })
+
+        it('can carry the lost tally once if the same snapshot is retried', async () => {
+            const guildId = 'retried-play'
+            const tally = await rejectRestoredPlay(guildId)
+            expect(carrySessionTally(guildId, tally)).toBe(true)
+            expect(carrySessionTally(guildId, tally)).toBe(false)
+            expect(exportSessionTally(guildId)).toMatchObject({
+                sessionEndKey: sessionKey,
+                tracks: 3,
+                sourceTracks: 3,
+                streakSkips: 1,
+            })
+            takeSession(guildId)
+            takeSessionSources(guildId)
+            takeSkipStreak(guildId)
+        })
+
+        it('keeps the carried tally if a concurrent restore already started the track', async () => {
+            const guildId = 'concurrent-play'
+            restoresSettledMock.mockImplementationOnce(async () => {
+                noteSessionTrackStart(
+                    guildId,
+                    partial({ id: 'restored' }),
+                    2,
+                    Date.now(),
+                    true,
+                )
+                return undefined
+            })
+            await rejectRestoredPlay(guildId)
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+            expect(exportSessionTally(guildId)).toMatchObject({
+                sessionEndKey: sessionKey,
+                tracks: 3,
+                sourceTracks: 3,
+                streakSkips: 1,
+            })
+            takeSession(guildId)
+            takeSessionSources(guildId)
+            takeSkipStreak(guildId)
+        })
 
         it('is not recorded for a queue that never started playing', async () => {
             listGuildIdsMock.mockResolvedValue(['g1'])
@@ -468,8 +638,58 @@ describe('restoreSessionsOnStartup', () => {
                 'g1',
                 'restart',
                 'no_humans',
+                sessionKey,
             )
         })
+
+        it('does not count a restart for a snapshot with only failed attempts', async () => {
+            listGuildIdsMock.mockResolvedValue(['g1'])
+            getSnapshotMock.mockResolvedValue({
+                sessionSnapshotId: 'legacy-snapshot',
+                savedAt: Date.now(),
+                voiceChannelId: 'vc-1',
+                currentTrack: {
+                    ...playing,
+                    sessionTally: {
+                        ...playing.sessionTally,
+                        tracks: 0,
+                        errors: 1,
+                    },
+                },
+            })
+            await restoreSessionsOnStartup(clientWith('g1', true, 0))
+            await flush()
+            expect(recordSessionEndMock).not.toHaveBeenCalled()
+        })
+
+        it.each([undefined, 'invalid', publicId])(
+            'derives a stable private key for repeated legacy losses (%#)',
+            async (sessionEndKey) => {
+                listGuildIdsMock.mockResolvedValue(['g1'])
+                getSnapshotMock.mockResolvedValue({
+                    sessionSnapshotId: publicId,
+                    savedAt: Date.now(),
+                    voiceChannelId: 'vc-1',
+                    currentTrack: {
+                        title: 'Song',
+                        sessionTally: sessionEndKey
+                            ? { sessionEndKey, tracks: 1 }
+                            : undefined,
+                    },
+                })
+                await restoreSessionsOnStartup(clientWith('g1', true, 0))
+                await flush()
+                await restoreSessionsOnStartup(clientWith('g1', true, 0))
+                await flush()
+                const key = recordSessionEndMock.mock.calls[0][3]
+                expect(key).toMatch(/^[0-9a-f-]{36}$/)
+                expect(key).not.toBe(publicId)
+                expect(recordSessionEndMock.mock.calls).toEqual([
+                    ['g1', 'restart', 'no_humans', key],
+                    ['g1', 'restart', 'no_humans', key],
+                ])
+            },
+        )
 
         it('is recorded when the restore brought nothing back', async () => {
             listGuildIdsMock.mockResolvedValue(['g1'])
@@ -487,6 +707,7 @@ describe('restoreSessionsOnStartup', () => {
                 'g1',
                 'restart',
                 'not_restored',
+                sessionKey,
             )
         })
 

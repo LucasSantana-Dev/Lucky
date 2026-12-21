@@ -58,3 +58,20 @@ describe('buildOnboardingEmbed', () => {
         expect(embed.description!.toLowerCase()).not.toMatch(/invit|vot/)
     })
 })
+
+it.each(['en', 'pt-BR', 'es'] as const)(
+    'changes only the activation title in %s',
+    (locale) => {
+        const t = translatorFor(locale)
+        const base = buildOnboardingEmbed(t).toJSON()
+        const title = t('music.onboarding.activationTitle')
+        expect(title).toContain(
+            t('music.onboarding.playButton').replace('▶ ', ''),
+        )
+        expect(buildOnboardingEmbed(t, 'control').toJSON()).toEqual(base)
+        expect(buildOnboardingEmbed(t, 'variant').toJSON()).toEqual({
+            ...base,
+            title,
+        })
+    },
+)

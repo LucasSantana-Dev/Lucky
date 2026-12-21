@@ -12,8 +12,9 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = new URL('..', import.meta.url).pathname
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const agents = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8')
 const scripts = JSON.parse(
     readFileSync(join(ROOT, 'package.json'), 'utf8'),

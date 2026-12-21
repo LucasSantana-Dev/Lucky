@@ -1,5 +1,10 @@
 import { partial } from '../../tests/utils/partial.js'
-import type { GuildQueue } from 'discord-player'
+import type { GuildQueue, Track } from 'discord-player'
+import { registry } from '../utils/monitoring/botRegistry'
+import {
+    beginPlayRequest,
+    notePlayOutcome,
+} from '../utils/monitoring/playRequest'
 import { MUSIC_BUTTON_IDS } from '../types/musicButtons'
 
 const resolveGuildQueueMock = jest.fn()
@@ -779,6 +784,39 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
             components: ['pages'],
             ephemeral: true,
         })
+    })
+
+    it('cancels the queued /play request on clear without stopping the current Track', async () => {
+        registry.resetMetrics()
+        const currentTrack = partial<Track>({})
+        const next = partial<Track>({})
+        const upcoming = [next]
+        const queue = partial<GuildQueue>({
+            guild: { id: 'guild-1' },
+            currentTrack,
+            tracks: {
+                toArray: () => upcoming,
+                clear: () => upcoming.splice(0),
+            },
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        beginPlayRequest(Date.now(), 'guild-1').resolved(
+            currentTrack,
+            false,
+            queue,
+        )
+        beginPlayRequest(Date.now(), 'guild-1').resolved(next, true, queue)
+        const interaction = createInteraction(MUSIC_BUTTON_IDS.CLEAR_QUEUE)
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(upcoming).toHaveLength(0)
+        notePlayOutcome(currentTrack, 'started', queue)
+        const events = await registry.getSingleMetricAsString(
+            'lucky_bot_play_request_events_total',
+        )
+        expect(events).toMatch(/stage="cancelled"[^}]*} 1\b/)
+        expect(events).toMatch(/stage="started_immediate"[^}]*} 1\b/)
     })
 
     it('clear autoplay keeps the layout of the message it was clicked on', async () => {

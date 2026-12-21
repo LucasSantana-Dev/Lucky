@@ -1,8 +1,18 @@
+import {
+    hadPlayback as snapshotHadPlayback,
+    snapshotEndKey,
+    bindRestoringSession,
+} from './sessionEndIdentity'
 import { lastSessionEndAt, recordSessionEnd } from './sessionEndReason'
-import { getInternalGuildIds } from './internalGuilds'
+import { confirmRestartLoss } from './sessionTally'
 import type { CustomClient } from '../../types'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
-import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
+import {
+    errorLog,
+    infoLog,
+    warnLog,
+    runWithLogContext,
+} from '@lucky/shared/utils'
 import { mapWithConcurrency } from '@lucky/shared/utils/async'
 import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
 import {
@@ -89,7 +99,10 @@ export async function restoreSessionsOnStartup(
             // failed has no live queue and is tried again here.
             const receiving = guildReceiving(guildId)
             if (receiving) await receiving.catch(() => false)
-            if (isGuildReceived(guildId) && hasLiveQueue(client, guildId)) {
+            if (
+                isGuildReceived(guildId) &&
+                hasPlayback(client.player?.nodes?.get(guildId))
+            ) {
                 infoLog({
                     message:
                         'Startup session sweep: guild already handed over and playing, skipping',
@@ -107,8 +120,7 @@ export async function restoreSessionsOnStartup(
     )
 }
 
-function hasLiveQueue(client: CustomClient, guildId: string): boolean {
-    const queue = client.player?.nodes?.get(guildId)
+function hasPlayback(queue: GuildQueue | null | undefined): boolean {
     return (
         !!queue &&
         !queue.deleted &&
@@ -137,8 +149,17 @@ export async function restoreGuildSession(
     let lossDetail: string | null = null
     // A snapshot with no current track held a queue nobody was hearing:
     // not a session the restart could lose.
-    let hadPlayback = true
+    let sessionEndKey: string | undefined
+    let hadPlayback = false
     try {
+        const snapshot = await musicSessionSnapshotService.getSnapshot(guildId)
+        if (!snapshot) {
+            lossDetail = null
+            return restored
+        }
+        lossDetail = 'not_restored'
+        hadPlayback = snapshotHadPlayback(snapshot)
+        sessionEndKey = snapshotEndKey(snapshot)
         const guild = client.guilds.cache.get(guildId)
         if (!guild) {
             lossDetail = 'guild_missing'
@@ -149,13 +170,6 @@ export async function restoreGuildSession(
             return restored
         }
 
-        const snapshot = await musicSessionSnapshotService.getSnapshot(guildId)
-        if (!snapshot) {
-            lossDetail = null
-            return restored
-        }
-        lossDetail = 'not_restored'
-        hadPlayback = Boolean(snapshot.currentTrack)
         notice = restartNoticeFrom(snapshot.currentTrack)
         noticeGuild = guild
 
@@ -250,6 +264,7 @@ export async function restoreGuildSession(
         let result: Awaited<
             ReturnType<typeof musicSessionSnapshotService.restoreSnapshot>
         >
+        let releaseIdentity: (() => void) | undefined
         let queue: GuildQueue
         try {
             queue = client.player.nodes.create(guild, {
@@ -260,6 +275,11 @@ export async function restoreGuildSession(
                 ...leaveOptionsForStayConnected(stayConnected),
             })
             liveQueue = queue
+            releaseIdentity = bindRestoringSession(
+                queue,
+                sessionEndKey,
+                controller.signal,
+            )
             // Same as /play: without it the queue runs with repeat mode
             // OFF and stops after the restored track (#3061).
             await applyStoredAutoplayPreference(queue, guildId) // NOSONAR: S9382, the mode must be set before the restore
@@ -291,6 +311,7 @@ export async function restoreGuildSession(
                 },
             )
         } finally {
+            releaseIdentity?.()
             release()
         }
 
@@ -316,8 +337,13 @@ export async function restoreGuildSession(
             data: { guildId },
         })
     } finally {
-        if (recordLoss && !restored && lossDetail && hadPlayback) {
-            void recordRestartLoss(guildId, lossDetail, liveQueue)
+        if (!restored && lossDetail && hadPlayback) {
+            void settleFailedRestore(
+                guildId,
+                recordLoss ? lossDetail : undefined,
+                liveQueue,
+                sessionEndKey,
+            )
         }
         if (notice && noticeGuild) {
             void settleNoticeFromLiveQueue(
@@ -333,39 +359,53 @@ export async function restoreGuildSession(
 }
 
 /**
- * A session the restart did not bring back, logged like any other end
- * ("Session ended", endReason restart) once every restore for the guild is
- * done: the connection handler's restore can still bring it back after this
- * sweep found nothing to add.
+ * Wait for the connection handler too. A handover retry can leave another
+ * provisional tally even though the first attempt already recorded the loss.
  */
-async function recordRestartLoss(
+async function settleFailedRestore(
     guildId: string,
-    detail: string,
+    lossToRecord: string | undefined,
     queue: GuildQueue | undefined,
+    sessionEndKey?: string,
 ): Promise<void> {
     const since = Date.now()
     try {
         if (queue) await musicSessionSnapshotService.restoresSettled(guildId)
+        if (musicWatchdogService.isIntentionalStop(guildId)) return
+        if (hasPlayback(queue)) return
+        if (
+            queue &&
+            sessionEndKey &&
+            !confirmRestartLoss(guildId, sessionEndKey)
+        ) {
+            return
+        }
+        if (!lossToRecord) return
         // A /stop, /leave or kick during the wait already recorded how the
         // session ended: that cause stands.
-        const endedMeanwhile = lastSessionEndAt(guildId)
+        const endedMeanwhile = lastSessionEndAt(guildId, sessionEndKey)
         if (endedMeanwhile !== undefined && endedMeanwhile >= since) return
-        if (musicWatchdogService.isIntentionalStop(guildId)) return
-        const live =
-            !!queue &&
-            !queue.deleted &&
-            (Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0)
-        if (live) return
-        recordSessionEnd(guildId, 'restart', detail)
-        infoLog({
-            message: 'Session ended',
-            data: {
-                guildId,
-                endReason: 'restart',
-                endDetail: detail,
-                external: !getInternalGuildIds().has(guildId),
-            },
-        })
+        const outcome = await recordSessionEnd(
+            guildId,
+            'restart',
+            lossToRecord,
+            sessionEndKey,
+        )
+
+        runWithLogContext({}, () =>
+            infoLog({
+                message:
+                    outcome === 'inserted'
+                        ? 'Session ended'
+                        : 'Session end diagnostic',
+                data: {
+                    endReason: 'restart',
+                    endDetail: lossToRecord,
+                    outcome,
+                    external: outcome !== 'internal',
+                },
+            }),
+        )
     } catch (error) {
         errorLog({
             message: 'Startup session sweep: failed to record a lost session',
@@ -407,11 +447,7 @@ async function settleNoticeFromLiveQueue(
     queue: GuildQueue | undefined,
 ): Promise<void> {
     if (queue) await musicSessionSnapshotService.restoresSettled(guildId)
-    const live =
-        !!queue &&
-        !queue.deleted &&
-        (Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0)
-    await settleRestartNotice(guild, notice, restored || live)
+    await settleRestartNotice(guild, notice, restored || hasPlayback(queue))
 }
 
 /**

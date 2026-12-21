@@ -1,3 +1,4 @@
+import type { SessionEndWrite } from '@lucky/shared/services'
 import { getInternalGuildIds } from './internalGuilds'
 
 /**
@@ -144,7 +145,10 @@ export function resolveSessionEndReason(
 
 // The last cause per guild, so a guild leave can say how its last session
 // ended. In memory only: a restart in between leaves it unknown.
-const lastEnds = new Map<string, { reason: SessionEndReason; at: number }>()
+const lastEnds = new Map<
+    string,
+    { reason: SessionEndReason; at: number; sessionEndKey?: string }
+>()
 
 export function lastSessionEndReason(
     guildId: string,
@@ -153,34 +157,46 @@ export function lastSessionEndReason(
 }
 
 /** When the guild's last session end was recorded, undefined if never. */
-export function lastSessionEndAt(guildId: string): number | undefined {
-    return lastEnds.get(guildId)?.at
+export function lastSessionEndAt(
+    guildId: string,
+    sessionEndKey?: string,
+): number | undefined {
+    const last = lastEnds.get(guildId)
+    if (
+        sessionEndKey &&
+        last?.sessionEndKey &&
+        sessionEndKey !== last.sessionEndKey
+    )
+        return undefined
+    return last?.at
 }
 
 /**
  * Keeps the cause for the guild and, for an external guild, writes it to
- * `activation_events` (fire-and-forget, never throws). `detail` is a short
+ * `activation_events` (only insertion counts as a new end). `detail` is a short
  * qualifier such as the restart cause.
  */
-export function recordSessionEnd(
+export async function recordSessionEnd(
     guildId: string,
     reason: SessionEndReason,
     detail?: string,
+    sessionEndKey?: string,
     now = Date.now(),
-): void {
-    lastEnds.set(guildId, { reason, at: now })
-    if (getInternalGuildIds().has(guildId)) return
-    // Loaded on use: the shared services barrel pulls in Prisma, which the
-    // player code paths importing this module do not otherwise need.
-    void import('@lucky/shared/services')
-        .then(({ recordActivationEvent }) =>
-            recordActivationEvent(
-                guildId,
-                'session_ended',
-                detail ? `${reason}:${detail}` : reason,
-            ),
-        )
-        .catch(() => undefined)
+): Promise<SessionEndWrite | 'internal'> {
+    lastEnds.set(guildId, { reason, at: now, sessionEndKey })
+    if (getInternalGuildIds().has(guildId)) return 'internal'
+    try {
+        const { recordActivationEvent, persistSessionEnd } =
+            await import('@lucky/shared/services')
+        const cause = detail ? `${reason}:${detail}` : reason
+        if (sessionEndKey)
+            return await persistSessionEnd(guildId, cause, sessionEndKey)
+        return (await recordActivationEvent(guildId, 'session_ended', cause))
+            ? 'inserted'
+            : 'write_error'
+    } catch {
+        return 'write_error'
+    }
 }
 
 export function forgetGuildSessionEnds(guildId: string): void {

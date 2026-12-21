@@ -116,7 +116,10 @@ describe('/247 command', () => {
             interaction: call,
         } as any)
 
-        expect(createOnboardingStationRowMock).toHaveBeenCalledWith(call.guild)
+        expect(createOnboardingStationRowMock).toHaveBeenCalledWith(
+            call.guild,
+            '247',
+        )
         expect(repliedComponents()).toEqual([{ kind: 'station-row' }])
     })
 
@@ -127,9 +130,12 @@ describe('/247 command', () => {
             interaction: call,
         } as any)
 
-        expect(createOnboardingStationRowMock).toHaveBeenCalledWith({
-            id: 'g-1',
-        })
+        expect(createOnboardingStationRowMock).toHaveBeenCalledWith(
+            {
+                id: 'g-1',
+            },
+            '247',
+        )
         expect(repliedComponents()).toEqual([{ kind: 'station-row' }])
     })
 

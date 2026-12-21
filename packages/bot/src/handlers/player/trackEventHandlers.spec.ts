@@ -1,3 +1,12 @@
+import { randomUUID } from 'node:crypto'
+import { restoreGuildSession } from '../../services/musicManagement/sessionStartupRestore'
+import { prepareIntentionalStop } from '../../services/musicManagement/intentionalStop'
+import type { CustomClient } from '../../types'
+import {
+    noteSessionError,
+    noteSessionTrackStart,
+    peekSession,
+} from '../../services/musicManagement/activeSessions'
 import { partial } from '../../../tests/utils/partial.js'
 import { type GuildQueue, type Track } from 'discord-player'
 import { setupTrackHandlers } from './trackEventHandlers'
@@ -58,6 +67,7 @@ const armEndLeaveNoticeMock = jest.fn()
 const clearLeaveNoticeMock = jest.fn()
 const isEndLeaveMock = jest.fn((..._args: unknown[]) => false)
 jest.mock('../../services/musicManagement/leaveNotice', () => ({
+    disarmEndLeaveNotice: jest.fn(),
     armEndLeaveNotice: (...args: unknown[]) => armEndLeaveNoticeMock(...args),
     clearLeaveNotice: (...args: unknown[]) => clearLeaveNoticeMock(...args),
     isEndLeave: (...args: unknown[]) => isEndLeaveMock(...args),
@@ -88,10 +98,14 @@ jest.mock('../../services/handover/guildHandover', () => ({
 }))
 
 jest.mock('../../services/musicManagement/restartNotice', () => ({
+    restartNoticeFrom: () => null,
     postRestartNotice: (...a: unknown[]) => postRestartNoticeMock(...a),
 }))
 
-jest.mock('@lucky/shared/services', () => ({}))
+const mockEndWrite = jest.fn(async (..._args: unknown[]) => 'inserted')
+jest.mock('@lucky/shared/services', () => ({
+    persistSessionEnd: (...args: unknown[]) => mockEndWrite(...args),
+}))
 
 jest.mock('../../services/musicManagement/queueOperations', () => ({
     replenishQueue: (...args: unknown[]) => replenishQueueMock(...args),
@@ -118,16 +132,40 @@ jest.mock('../../utils/music/autoplayManager', () => ({
     resetAutoplayCount: (...args: unknown[]) => resetAutoplayCountMock(...args),
 }))
 
+jest.mock(
+    '../../functions/music/commands/play/handlers/autoplayPreference',
+    () => ({
+        applyStoredAutoplayPreference: jest.fn(),
+    }),
+)
+jest.mock('../../services/musicManagement/queueLeaveOptions', () => ({
+    isStayConnected: async () => false,
+    leaveOptionsForStayConnected: () => ({}),
+}))
+jest.mock('../../i18n/translatorForInteraction', () => ({}))
+let mockRecovery = new AbortController()
+const mockRestore = jest.fn()
+const mockSnapshot = jest.fn()
 jest.mock('../../services/musicManagement/watchdog', () => ({
     musicWatchdogService: {
         arm: (...args: unknown[]) => watchdogArmMock(...args),
         clear: (...args: unknown[]) => watchdogClearMock(...args),
-        isIntentionalStop: () => false,
+        registerRecoveryController: () => ({
+            controller: mockRecovery,
+            release: jest.fn(),
+        }),
+        markIntentionalStop: () => mockRecovery.abort(),
+        isIntentionalStop: (id: string) =>
+            id === 'restoring' && mockRecovery.signal.aborted,
     },
 }))
 
 jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
+        getSnapshot: () => mockSnapshot(),
+        restoreSnapshot: () => mockRestore(),
+        restoresSettled: jest.fn(),
+        deleteSnapshot: jest.fn(),
         saveSnapshot: (...args: unknown[]) => saveSnapshotMock(...args),
         clearSnapshotIfStale: jest.fn().mockResolvedValue(undefined),
         isLeftForNextBot: (guildId: string) => isLeftForNextBotMock(guildId),
@@ -153,6 +191,7 @@ jest.mock('@lucky/shared/config', () => ({
 const telemetryLogMock = jest.fn()
 
 jest.mock('@lucky/shared/utils', () => ({
+    runWithLogContext: (_ctx: unknown, fn: () => unknown) => fn(),
     infoLog: (...args: unknown[]) => infoLogMock(...args),
     debugLog: (...args: unknown[]) => debugLogMock(...args),
     errorLog: (...args: unknown[]) => errorLogMock(...args),
@@ -1473,16 +1512,102 @@ describe('track history when a queue is deleted mid-play', () => {
         } as unknown as GuildQueue
     }
 
-    function sessionEnd(guildId = 'guild-1') {
-        return infoLogMock.mock.calls
+    function sessionEnd() {
+        const ends = infoLogMock.mock.calls
             .map(([entry]) => entry)
-            .filter(
-                (entry) =>
-                    entry.message === 'Session ended' &&
-                    entry.data.guildId === guildId,
-            )
-            .at(-1)?.data
+            .filter((entry) => entry.message === 'Session ended')
+        expect(ends.length).toBeLessThanOrEqual(1)
+        return ends[0]?.data
     }
+
+    it('keeps a failed first start diagnostic without counting a session', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('failed')
+        noteSessionError('failed')
+        markSessionEnd('failed', 'stop_web')
+        await handlers.queueDelete(queue)
+        expect(mockEndWrite).not.toHaveBeenCalled()
+        expect(sessionEnd()).toBeUndefined()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Session end diagnostic',
+                data: expect.objectContaining({
+                    outcome: 'no_session',
+                    errors: 1,
+                }),
+            }),
+        )
+    })
+
+    it.each([true, false])(
+        'records stop_web once before the restored track resolves (local error %s)',
+        async (failed) => {
+            mockRecovery = new AbortController()
+            const handlers = setupHandlers()
+            const queue = Object.assign(makeQueue('restoring'), {
+                connection: {},
+            })
+            const key = randomUUID()
+            mockSnapshot.mockResolvedValueOnce({
+                savedAt: Date.now(),
+                voiceChannelId: 'vc',
+                currentTrack: {
+                    sessionTally: { tracks: 4, sessionEndKey: key },
+                },
+            })
+            const voice = {
+                isVoiceBased: () => true,
+                isTextBased: () => false,
+                members: { filter: () => ({ size: 1 }) },
+            }
+            const guild = { channels: { cache: { get: () => voice } } }
+            const client = {
+                guilds: { cache: { get: () => guild } },
+                player: { nodes: { create: () => queue } },
+            } as unknown as CustomClient
+            mockRestore.mockImplementationOnce(async () => {
+                if (failed) noteSessionError('restoring')
+                await prepareIntentionalStop('restoring')
+                return { restoredCount: 0 }
+            })
+            await restoreGuildSession(client, 'restoring')
+            expect(mockRestore).toHaveBeenCalled()
+            expect(peekSession('restoring')?.stats.tracks).toBe(
+                failed ? 0 : undefined,
+            )
+            markSessionEnd('restoring', 'stop_web')
+            await handlers.queueDelete(queue)
+            await handlers.queueDelete(queue)
+            expect(mockEndWrite).toHaveBeenCalledTimes(1)
+            expect(mockEndWrite).toHaveBeenCalledWith(
+                'restoring',
+                'stop_web',
+                key,
+            )
+            expect(sessionEnd()).toMatchObject({
+                endReason: 'stop_web',
+                external: true,
+            })
+            expect(JSON.stringify(infoLogMock.mock.calls)).not.toContain(key)
+        },
+    )
+
+    it.each(['duplicate', 'corrected', 'write_error', 'internal'])(
+        'keeps a diagnostic instead of a counted end for %s',
+        async (outcome) => {
+            const handlers = setupHandlers()
+            const queue = makeQueue()
+            await handlers.playerStart(queue, asTrack(createTrack('duplicate')))
+            mockEndWrite.mockResolvedValueOnce(outcome)
+            await handlers.queueDelete(queue)
+            expect(sessionEnd()).toBeUndefined()
+            const diagnostic = infoLogMock.mock.calls.find(
+                ([event]) => event.message === 'Session end diagnostic',
+            )?.[0]
+            expect(diagnostic?.data.outcome).toBe(outcome)
+            expect(diagnostic?.data).not.toHaveProperty('sessionEndKey')
+        },
+    )
 
     it('logs how many tracks were skipped in a row before the session ended', async () => {
         const handlers = setupHandlers()
@@ -1524,7 +1649,7 @@ describe('track history when a queue is deleted mid-play', () => {
             resetGuildHandoverStateForTests()
         }
 
-        expect(sessionEnd('guild-moved')).toBeUndefined()
+        expect(sessionEnd()).toBeUndefined()
         expect(infoLogMock).toHaveBeenCalledWith(
             expect.objectContaining({
                 message: 'Session handed over to the standby',
@@ -1541,7 +1666,7 @@ describe('track history when a queue is deleted mid-play', () => {
         isLeftForNextBotMock.mockReturnValueOnce(true)
         await handlers.queueDelete(queue)
 
-        expect(sessionEnd('guild-shutdown')).toBeUndefined()
+        expect(sessionEnd()).toBeUndefined()
         // The next bot resumes the track and records the whole play.
         expect(addTrackToHistoryMock).not.toHaveBeenCalled()
         expect(infoLogMock).toHaveBeenCalledWith(
@@ -1588,7 +1713,7 @@ describe('track history when a queue is deleted mid-play', () => {
         )
         await handlers.queueDelete(queue)
         // The old bot counted the first start; the repeat counts here.
-        expect(sessionEnd('guild-resumed')).toMatchObject({ tracks: 1 })
+        expect(sessionEnd()).toMatchObject({ tracks: 1 })
     })
 
     it('marks a session whose audio never came from YouTube', async () => {
@@ -1631,6 +1756,7 @@ describe('track history when a queue is deleted mid-play', () => {
 
         it('logs the cause marked before the delete (/stop)', async () => {
             const handlers = setupHandlers()
+            noteSessionTrackStart('guild-1', asTrack(createTrack('session')), 1)
             const queue = makeQueue()
             markSessionEnd('guild-1', 'stop')
 
@@ -1641,6 +1767,7 @@ describe('track history when a queue is deleted mid-play', () => {
 
         it('reads discord-player leaving an autoplay queue that ran dry as autoplay_ran_dry', async () => {
             const handlers = setupHandlers()
+            noteSessionTrackStart('guild-1', asTrack(createTrack('session')), 1)
             const queue = makeQueue()
             ;(queue as unknown as { repeatMode: number }).repeatMode =
                 QueueRepeatMode.AUTOPLAY
@@ -1655,6 +1782,7 @@ describe('track history when a queue is deleted mid-play', () => {
 
         it('reads the same leave without autoplay as queue_end', async () => {
             const handlers = setupHandlers()
+            noteSessionTrackStart('guild-1', asTrack(createTrack('session')), 1)
             isEndLeaveMock.mockReturnValue(true)
 
             await handlers.queueDelete(makeQueue())
@@ -1664,6 +1792,7 @@ describe('track history when a queue is deleted mid-play', () => {
 
         it('reads a delete with leaveOnEmpty on and nobody in the call as empty_channel', async () => {
             const handlers = setupHandlers()
+            noteSessionTrackStart('guild-1', asTrack(createTrack('session')), 1)
             const queue = makeQueue()
             ;(queue as unknown as { options: object }).options = {
                 leaveOnEmpty: true,
@@ -1676,6 +1805,7 @@ describe('track history when a queue is deleted mid-play', () => {
 
         it('says unknown when nothing explains the delete', async () => {
             const handlers = setupHandlers()
+            noteSessionTrackStart('guild-1', asTrack(createTrack('session')), 1)
 
             await handlers.queueDelete(makeQueue())
 
@@ -1688,8 +1818,7 @@ describe('track history when a queue is deleted mid-play', () => {
 
         await handlers.queueDelete(makeQueue('guild-empty'))
 
-        expect(sessionEnd('guild-empty')).toMatchObject({ tracks: 0 })
-        expect(sessionEnd('guild-empty')).not.toHaveProperty('withoutYoutube')
+        expect(sessionEnd()).toBeUndefined()
     })
 
     it('resets the skip streak when a track plays through', async () => {
@@ -1757,7 +1886,11 @@ describe('track history when a queue is deleted mid-play', () => {
         await handlers.playerSkip(queue, asTrack(skipped))
         await handlers.queueDelete(queue)
         await handlers.queueDelete(queue)
+        expect(sessionEnd()).toMatchObject({ skipsBeforeEnd: 1 })
 
+        infoLogMock.mockClear()
+        await handlers.playerStart(queue, asTrack(createTrack('next-1')))
+        await handlers.queueDelete(queue)
         expect(sessionEnd()).toMatchObject({ skipsBeforeEnd: 0 })
     })
 

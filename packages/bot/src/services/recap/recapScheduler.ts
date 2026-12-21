@@ -26,7 +26,12 @@ import { renderRecapCard } from './recapCard'
 import { recapIdentity } from '@lucky/shared/services/render/recapIdentity'
 import { archiveRecapWeeks } from './recapArchive'
 import { sweepAchievements } from '../achievements/achievementSweep'
-import { buildRecapMessage, type RecapMessageInput } from './recapMessage'
+import { musicExperimentArm } from '../musicGrowthExperiment'
+import {
+    buildRecapMessage,
+    replayHint,
+    type RecapMessageInput,
+} from './recapMessage'
 import { loadRecapIdeas } from '../ideaVote/ideaVote'
 import type { RenderFailureReason } from '@lucky/shared/services/render/recapRenderClient'
 import {
@@ -100,10 +105,27 @@ const CARD_FILE = 'recap.jpg'
 const OUTCOME_EVENTS: Partial<
     Record<RecapOutcome, { kind: ActivationEventKind; reason?: string }>
 > = {
-    posted: { kind: 'recap_posted', reason: 'week' },
     year: { kind: 'recap_posted', reason: 'year' },
     channel_unusable: { kind: 'recap_disabled', reason: 'channel_unusable' },
     send_refused: { kind: 'recap_disabled', reason: 'send_refused' },
+}
+
+function weeklyExperiment(
+    guildId: string,
+    recap: RecapPayload,
+    t: RecapMessageInput['t'],
+) {
+    // First-week recaps can be posted below the usual five plays. Leave
+    // those posts and weeks without a usable title out of exposure counts.
+    const arm =
+        recap.plays >= RECAP_MIN_PLAYS
+            ? musicExperimentArm(guildId, 'retention')
+            : undefined
+    const hint = arm && replayHint(recap, t)
+    return {
+        replayHint: arm === 'variant' ? hint : undefined,
+        reason: hint ? `week:retention:${arm}` : 'week',
+    }
 }
 
 type MonthPortrait = { jpeg: Buffer; plays: number; name: string }
@@ -728,9 +750,11 @@ export class RecapScheduler extends IntervalScheduler {
             )
             const t = await translatorForInteraction({ guildId, guild })
             const ideas = this.client ? await loadRecapIdeas(this.client) : []
+            const experiment = weeklyExperiment(guildId, recap, t)
             const { hasCards, withCards, textOnly, extras } = recapPost(
                 {
                     recap,
+                    replayHint: experiment.replayHint,
                     t,
                     guildName: guild.name,
                     previous,
@@ -806,6 +830,12 @@ export class RecapScheduler extends IntervalScheduler {
                     ...(month ? { monthPlays: month.plays } : {}),
                 },
             })
+            // One event per delivered mix, including a successful text retry.
+            await recordActivationEvent(
+                guildId,
+                'recap_posted',
+                experiment.reason,
+            )
             return 'posted'
         } catch (error) {
             errorLog({

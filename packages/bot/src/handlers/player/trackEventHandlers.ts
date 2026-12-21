@@ -1,3 +1,10 @@
+import {
+    notePlayOutcome,
+    notePlayRemoval,
+    notePlaySkip,
+    settleQueueRequests,
+} from '../../utils/monitoring/playRequest'
+import { takeRestoringKey } from '../../services/musicManagement/sessionEndIdentity'
 import type { Track, GuildQueue } from 'discord-player'
 import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
 import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
@@ -9,6 +16,7 @@ import {
 import {
     noteSessionSkip,
     noteSessionTrackStart,
+    peekSession,
     takeSession,
 } from '../../services/musicManagement/activeSessions'
 import { holdAtTrackStart } from '../../services/musicManagement/restartDrain'
@@ -20,6 +28,7 @@ import { chosenVolume } from './chosenVolume'
 import { QueueRepeatMode } from 'discord-player'
 import {
     infoLog,
+    runWithLogContext,
     debugLog,
     errorLog,
     telemetryLog,
@@ -124,6 +133,7 @@ export const setupTrackHandlers = ({
     client,
 }: SetupTrackHandlersParams): void => {
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
+        notePlayOutcome(track, 'started', queue)
         const generation = beginPrewarmGeneration(queue)
         // A deploy with a standby ready moves this guild to it now, at the
         // first frames of the new track (guildHandover.ts), before any embed,
@@ -181,6 +191,7 @@ export const setupTrackHandlers = ({
         'playerSkip',
         async (queue: GuildQueue, track: Track, reason?: string) => {
             invalidatePrewarm(queue)
+            notePlaySkip(queue, track, reason)
             await handlePlayerSkip(queue, track, reason)
         },
     )
@@ -204,14 +215,19 @@ export const setupTrackHandlers = ({
         scheduleNowPlayingRefresh(queue)
     })
     // The panel shows the pause state and what comes next: keep it current.
-    player.events.on('audioTrackRemove', (queue: GuildQueue) => {
+    player.events.on('audioTrackRemove', (queue: GuildQueue, track: Track) => {
+        notePlayRemoval(queue, track)
         recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
-    player.events.on('audioTracksRemove', (queue: GuildQueue) => {
-        recheckPrewarmHead(queue)
-        scheduleNowPlayingRefresh(queue)
-    })
+    player.events.on(
+        'audioTracksRemove',
+        (queue: GuildQueue, tracks: Track[]) => {
+            for (const track of tracks ?? []) notePlayRemoval(queue, track)
+            recheckPrewarmHead(queue)
+            scheduleNowPlayingRefresh(queue)
+        },
+    )
     player.events.on('emptyQueue', (queue: GuildQueue) => {
         invalidatePrewarm(queue)
         scheduleIdleDisconnect(queue)
@@ -597,10 +613,12 @@ const handlePlayerFinish = async (
  * whether the session ran with no YouTube audio. `withoutYoutube` is only
  * present for a session that started at least one track.
  */
-function logSessionEnd(queue: GuildQueue): void {
+async function logSessionEnd(queue: GuildQueue): Promise<void> {
     const guildId = queue.guild.id
     const streak = takeSkipStreak(guildId)
     const sources = takeSessionSources(guildId)
+    const stats = peekSession(guildId)?.stats
+    const pending = takeRestoringKey(queue)
     const session = takeSession(guildId)
     const listeners = listenerIds(queue).length
     const endReason = resolveSessionEndReason(guildId, {
@@ -610,24 +628,42 @@ function logSessionEnd(queue: GuildQueue): void {
     })
     // A queue that never started a track (a failed connect, a resume that
     // found nothing) is not a session anyone heard: logged, not recorded.
-    if (session) recordSessionEnd(guildId, endReason)
-    infoLog({
-        message: 'Session ended',
-        data: {
-            guildId,
-            guildName: queue.guild.name,
-            endReason,
-            ...(session ?? {}),
-            skipsBeforeEnd: streak.skips,
-            autoplaySkipsBeforeEnd: streak.autoplaySkips,
-            listeners,
-            tracks: sources.tracks,
-            youtubeTracks: sources.youtubeTracks,
-            ...(sources.tracks > 0
-                ? { withoutYoutube: sources.youtubeTracks === 0 }
-                : {}),
-        },
-    })
+    const audible = stats && stats.tracks > 0
+    const intentional =
+        endReason === 'stop' ||
+        endReason === 'stop_web' ||
+        endReason === 'leave'
+    const fallbackKey = intentional ? pending : undefined
+    const key = audible ? stats.sessionEndKey : fallbackKey
+    const outcome =
+        audible || key
+            ? await recordSessionEnd(guildId, endReason, undefined, key)
+            : 'no_session'
+    runWithLogContext({}, () =>
+        infoLog({
+            message:
+                outcome === 'inserted'
+                    ? 'Session ended'
+                    : 'Session end diagnostic',
+            data: {
+                outcome,
+                endReason,
+                ...(outcome !== 'no_session' && {
+                    external: outcome !== 'internal',
+                }),
+                ...session,
+                errors: stats?.errors ?? 0,
+                skipsBeforeEnd: streak.skips,
+                autoplaySkipsBeforeEnd: streak.autoplaySkips,
+                listeners,
+                tracks: sources.tracks,
+                youtubeTracks: sources.youtubeTracks,
+                ...(sources.tracks > 0
+                    ? { withoutYoutube: sources.youtubeTracks === 0 }
+                    : {}),
+            },
+        }),
+    )
 }
 
 /**
@@ -656,10 +692,11 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
     // Refill counter and mood cache belong to the session that just ended
     // (#3280); /leave and the idle disconnect both land here via delete().
     void clearAutoplayGuildState(queue.guild.id)
-    if (
+    const continues =
         isGuildHandedOut(queue.guild.id) ||
         musicSessionSnapshotService.isLeftForNextBot(queue.guild.id)
-    ) {
+    settleQueueRequests(queue, continues)
+    if (continues) {
         // Handed to the standby (deploy), or torn down by this process's
         // own shutdown after it saved the session: the session goes on in
         // the next bot, which carries its tally over (sessionTally.ts). Not
@@ -675,7 +712,7 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
         })
         return
     }
-    logSessionEnd(queue)
+    const recorded = logSessionEnd(queue)
     try {
         const lastStarted = takeGuildLastStartedTrack(queue.guild.id)
         const track = queue.currentTrack ?? lastStarted
@@ -697,6 +734,8 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
         await scrobbleAndRecord(queue, track, played)
     } catch (error) {
         errorLog({ message: 'Error in queueDelete event:', error })
+    } finally {
+        await recorded
     }
 }
 

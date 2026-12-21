@@ -1,11 +1,14 @@
+import { validSessionEndKey } from './sessionEndIdentity'
 import { randomUUID } from 'crypto'
 import { infoLog } from '@lucky/shared/utils'
-import { mergeSession, peekSession } from './activeSessions'
+import { mergeSession, peekSession, takeSession } from './activeSessions'
 import {
     addSessionSources,
     addSkipStreak,
     peekSessionSources,
     peekSkipStreak,
+    takeSessionSources,
+    takeSkipStreak,
 } from '../../handlers/player/autoplayOutcomeTracking'
 
 /**
@@ -25,6 +28,7 @@ import {
 export type SessionTally = {
     /** The process that wrote it: a restore in the same process ignores it. */
     bootId: string
+    sessionEndKey?: string
     startedAt: number
     tracks: number
     autoplayTracks: number
@@ -50,6 +54,26 @@ export function resetCarriedTalliesForTests(): void {
 
 export function currentBootId(): string {
     return BOOT_ID
+}
+
+/**
+ * Carry happens before play() so a synchronous playerStart sees the tally.
+ * Once restores settle, discard only a provisional carry. A start in this
+ * process means another restore brought the session back, even if the queue
+ * is already empty again.
+ */
+export function confirmRestartLoss(
+    guildId: string,
+    sessionEndKey: string,
+): boolean {
+    const session = peekSession(guildId)
+    if (session?.stats.sessionEndKey !== sessionEndKey) return true
+    if (session.startedHere) return false
+    takeSession(guildId)
+    takeSessionSources(guildId)
+    takeSkipStreak(guildId)
+    carried.delete(guildId)
+    return true
 }
 
 /** The guild's tally for the snapshot; undefined when it has no session. */
@@ -98,6 +122,7 @@ export function parseSessionTally(value: unknown): SessionTally | undefined {
     }
     return {
         ...(raw as Omit<SessionTally, 'currentTrackCounted'>),
+        sessionEndKey: validSessionEndKey(raw.sessionEndKey),
         currentTrackCounted: raw.currentTrackCounted === true,
     }
 }
@@ -124,6 +149,7 @@ export function carrySessionTally(
         guildId,
         {
             startedAt,
+            sessionEndKey: tally.sessionEndKey,
             tracks: tally.tracks,
             autoplayTracks: tally.autoplayTracks,
             skips: tally.skips,

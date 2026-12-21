@@ -1,3 +1,4 @@
+import { notePlayOutcome } from '../../utils/monitoring/playRequest'
 import { invalidatePrewarm } from './prewarmIdentity'
 import type { GuildQueue, Track } from 'discord-player'
 import {
@@ -164,6 +165,8 @@ async function handlePlayerErrorSafely(
         await handlePlayerError(queue, error, track)
     } catch (err) {
         logHandlerFailure('Player error event handler failed:', err)
+    } finally {
+        notePlayOutcome(track, 'failed', queue)
     }
 }
 

@@ -1,3 +1,4 @@
+import { musicExperimentArm } from '../services/musicGrowthExperiment'
 import {
     ActionRowBuilder,
     ButtonBuilder,
@@ -156,22 +157,30 @@ type GuildLike = {
 
 export async function createOnboardingStationRow(
     guild: GuildLike,
+    source?: '247',
 ): Promise<ActionRowBuilder<ButtonBuilder>> {
     const t = await translatorForInteraction({ guildId: guild.id, guild })
+    const tag =
+        source === '247' && musicExperimentArm(guild.id, 'activation')
+            ? 'play_247'
+            : 'play'
     return new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
-            .setCustomId(`${ONBOARDING_STATION_BUTTON_PREFIX}play`)
+            .setCustomId(`${ONBOARDING_STATION_BUTTON_PREFIX}${tag}`)
             .setLabel(t('music.onboarding.playButton'))
             .setStyle(ButtonStyle.Primary),
     )
 }
 
-function logStationClick(data: {
-    guildId: string
-    genre: string
-    started: boolean
-    reason: string
-}): void {
+function recordStationClick(
+    from247: boolean,
+    data: {
+        guildId: string
+        genre: string
+        started: boolean
+        reason: string
+    },
+): void {
     infoLog({
         message: 'Onboarding station clicked',
         data: { event: 'onboarding_station', ...data },
@@ -179,7 +188,7 @@ function logStationClick(data: {
     void recordActivationEvent(
         data.guildId,
         'station_click',
-        `${data.genre}:${data.reason}`,
+        `${data.genre}:${data.reason}${from247 ? ':247' : ''}`,
     ).catch(() => undefined)
 }
 
@@ -187,9 +196,13 @@ export async function handleOnboardingStationButton(
     interaction: ButtonInteraction,
 ): Promise<void> {
     const guildId = interaction.guildId
-    const genreId = interaction.customId.slice(
+    const button = interaction.customId.slice(
         ONBOARDING_STATION_BUTTON_PREFIX.length,
     )
+    // Legacy buttons stay valid. Never infer a source from the order of events.
+    const from247 = button === 'play_247'
+    const genreId = from247 ? 'play' : button
+    const logStationClick = recordStationClick.bind(null, from247)
     const genre = STATION_GENRES.find((candidate) => candidate.id === genreId)
 
     if (!guildId || !interaction.guild || !genre) {

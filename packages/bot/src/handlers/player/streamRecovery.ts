@@ -1,3 +1,4 @@
+import { transferPlayRequest } from '../../utils/monitoring/playRequest'
 import { QueryType, type GuildQueue, type Track } from 'discord-player'
 import type { User } from 'discord.js'
 import { debugLog, warnLog } from '@lucky/shared/utils'
@@ -166,10 +167,20 @@ export async function recoverFromStreamExtractionError(
             replacements.add(alternativeTrack)
             // Something is playing or starting: the replacement goes next.
             // The queue ended: start it, nothing else will.
-            if (queue.currentTrack) {
-                queue.insertTrack(alternativeTrack, 0)
-            } else {
-                await queue.node.play(alternativeTrack)
+            const failReplacement = transferPlayRequest(
+                currentTrack,
+                alternativeTrack,
+                queue,
+            )
+            try {
+                if (queue.currentTrack) {
+                    queue.insertTrack(alternativeTrack, 0)
+                } else {
+                    await queue.node.play(alternativeTrack)
+                }
+            } catch (error) {
+                failReplacement?.()
+                throw error
             }
             settlePlayStartWatch(queue.guild.id, currentTrack, 'recovered')
             providerHealthService.recordSuccess('youtube')

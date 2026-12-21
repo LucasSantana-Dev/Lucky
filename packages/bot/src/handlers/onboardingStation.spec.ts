@@ -1,3 +1,4 @@
+import * as growth from '../services/musicGrowthExperiment'
 import { partial } from '../../tests/utils/partial.js'
 import type { ChatInputCommandInteraction } from 'discord.js'
 const infoLogMock = jest.fn()
@@ -161,6 +162,36 @@ describe('createOnboardingStationRow', () => {
         translatorForInteractionMock.mockResolvedValue((key: string) => key)
     })
 
+    it('tags enrolled /247 buttons and handles them after opt-out', async () => {
+        const arm = jest
+            .spyOn(growth, 'musicExperimentArm')
+            .mockReturnValue('control')
+        const guild = { id: 'guild-1' }
+        const row = await createOnboardingStationRow(guild, '247')
+        const button = row.components[0] as unknown as {
+            setCustomId: jest.Mock
+        }
+        const customId = button.setCustomId.mock.calls[0][0]
+        expect(customId).toBe('station_play_247')
+        arm.mockReturnValue(undefined)
+        const normal = await createOnboardingStationRow(guild, '247')
+        expect(normal.components[0].setCustomId).toHaveBeenCalledWith(
+            'station_play',
+        )
+        await handleOnboardingStationButton(
+            partial(
+                createInteraction({
+                    customId,
+                    member: { voice: { channel: null } },
+                }),
+            ),
+        )
+        expect(recordActivationEventMock).toHaveBeenCalledWith(
+            guild.id,
+            'station_click',
+            'play:not_in_voice:247',
+        )
+    })
     it('builds a single play button with station_play customId', async () => {
         const row = (await createOnboardingStationRow({
             id: 'guild-1',

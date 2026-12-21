@@ -1,3 +1,4 @@
+import { capturePlayClear } from '../../../utils/monitoring/playRequest'
 import { invalidatePrewarm } from '../../../handlers/player/prewarmIdentity'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import {
@@ -45,7 +46,9 @@ async function clearQueueAndRespond(
     guildId: string,
 ): Promise<void> {
     invalidatePrewarm(queue)
+    const cancelled = capturePlayClear(queue)
     queue.clear()
+    cancelled()
     // Suppress autoplay refill so the still-playing current track's natural
     // end doesn't silently undo this /clear (#1957). The real lift happens
     // when the next explicit (non-autoplay) track starts playing (see

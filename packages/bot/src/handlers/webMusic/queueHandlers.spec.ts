@@ -1,4 +1,7 @@
 import { partial } from '../../../tests/utils/partial.js'
+import type { GuildQueue, Track } from 'discord-player'
+import { registry } from '../../utils/monitoring/botRegistry'
+import { beginPlayRequest } from '../../utils/monitoring/playRequest'
 import type {
     MusicCommand,
     MusicCommandData,
@@ -148,6 +151,39 @@ describe('web music queueHandlers queue resolution', () => {
         expect(removed.error).toBe('Invalid track index')
         expect(clear).not.toHaveBeenCalled()
         expect(removeTrack).not.toHaveBeenCalled()
+    })
+
+    it('cancels pending /play requests once on clear but preserves them on move', async () => {
+        registry.resetMetrics()
+        const first = partial<Track>({ title: 'First' })
+        const second = partial<Track>({ title: 'Second' })
+        const upcoming = [first, second]
+        const queue = partial<GuildQueue>({
+            tracks: {
+                toArray: () => [...upcoming],
+                clear: () => upcoming.splice(0),
+            },
+            addTrack: (track: Track) => upcoming.push(track),
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        for (const track of upcoming)
+            beginPlayRequest(Date.now(), 'guild-1').resolved(track, true, queue)
+        const client = createClient()
+
+        await handleQueueMove(
+            client,
+            createCommand('queue_move', { from: 0, to: 1 }),
+        )
+        expect(upcoming).toEqual([second, first])
+        const events = () =>
+            registry.getSingleMetricAsString(
+                'lucky_bot_play_request_events_total',
+            )
+        expect(await events()).not.toContain('stage="cancelled"')
+
+        await handleQueueClear(client, createCommand('queue_clear'))
+        expect(upcoming).toHaveLength(0)
+        expect(await events()).toMatch(/stage="cancelled"[^}]*} 2\b/)
     })
 
     it('publishes state when queue clear resolves queue', async () => {

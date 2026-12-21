@@ -152,9 +152,11 @@ model IdeaVote {
 }
 
 /// Activation funnel events (onboarding delivery, station clicks, recap
-/// auto-enable). Append-only, no relation to Guild: rows must survive a guild
+/// auto-enable). No relation to Guild: rows must survive a guild
 /// removal so the funnel keeps counting guilds that left.
 model ActivationEvent {
+  /// Private idempotency key. Absent on historical rows and unrelated events.
+  sessionEndKey  String?  @unique @db.Uuid
   id             Int      @id @default(autoincrement())
   guildDiscordId String
   /// Free-form String on purpose (no enum, avoids enum migrations). Values are

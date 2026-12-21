@@ -1,4 +1,5 @@
 import { invalidatePrewarm } from './player/prewarmIdentity'
+import { capturePlayClear } from '../utils/monitoring/playRequest'
 import { endSession } from '../services/musicManagement/sessionEndReason'
 import {
     type ActionRowBuilder,
@@ -516,7 +517,9 @@ async function handleClearQueue(
     queue: NonNullQueue,
 ): Promise<void> {
     invalidatePrewarm(queue)
+    const cancelled = capturePlayClear(queue)
     queue.tracks.clear()
+    cancelled()
     setReplenishSuppressed(queue.guild.id, 30_000)
     scheduleNowPlayingRefresh(queue)
     const t = await translatorForInteraction(interaction)

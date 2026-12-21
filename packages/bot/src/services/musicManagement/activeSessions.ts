@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { GuildQueue, Track } from 'discord-player'
 import { errorLog, infoLog, runWithLogContext } from '@lucky/shared/utils'
 import type { OpsLiveSession } from '@lucky/shared/constants'
@@ -34,6 +35,7 @@ export function getActiveSessionsReportIntervalMs(): number {
 // guild queue: it starts at the first track and ends at queueDelete.
 
 type SessionStats = {
+    sessionEndKey?: string
     startedAt: number
     tracks: number
     autoplayTracks: number
@@ -50,6 +52,7 @@ function statsFor(guildId: string, now: number): SessionStats {
     let stats = sessions.get(guildId)
     if (!stats) {
         stats = {
+            sessionEndKey: randomUUID(),
             startedAt: now,
             tracks: 0,
             autoplayTracks: 0,
@@ -96,17 +99,25 @@ export type SessionStatsCopy = Omit<SessionStats, 'lastTrackId'>
 
 /**
  * A copy of the session's tally, left in place, and whether `currentTrackId`
- * is the track counted last. Undefined when the guild has no session.
+ * is the track counted last. Only a local playerStart sets the last track
+ * id, even when the previous process already counted that track.
  */
 export function peekSession(
     guildId: string,
     currentTrackId?: string,
-): { stats: SessionStatsCopy; currentTrackCounted: boolean } | undefined {
+):
+    | {
+          stats: SessionStatsCopy
+          currentTrackCounted: boolean
+          startedHere: boolean
+      }
+    | undefined {
     const stats = sessions.get(guildId)
     if (!stats) return undefined
     const { lastTrackId, ...copy } = stats
     return {
         stats: copy,
+        startedHere: lastTrackId !== undefined,
         currentTrackCounted:
             currentTrackId !== undefined && lastTrackId === currentTrackId,
     }
@@ -122,6 +133,7 @@ export function mergeSession(
     now = Date.now(),
 ): void {
     const stats = statsFor(guildId, now)
+    if (carried.sessionEndKey) stats.sessionEndKey = carried.sessionEndKey
     stats.startedAt = Math.min(stats.startedAt, carried.startedAt)
     stats.tracks += carried.tracks
     stats.autoplayTracks += carried.autoplayTracks

@@ -1,3 +1,4 @@
+import { musicExperimentArm } from '../services/musicGrowthExperiment'
 import { recordGuildLeaveContext } from '../services/guildLeaveContext'
 import { isStandby } from '../services/handover/handoverState'
 import {
@@ -258,10 +259,11 @@ async function sendOnboardingMessage(guild: Guild): Promise<void> {
         ).catch(() => undefined)
         return
     }
+    const arm = musicExperimentArm(guild.id, 'activation')
     const t = await translatorForInteraction({ guildId: guild.id, guild })
     try {
         await channel.send({
-            embeds: [buildOnboardingEmbed(t)],
+            embeds: [buildOnboardingEmbed(t, arm)],
             components: [await createOnboardingStationRow(guild)],
         })
         telemetryLog('onboarding', {
@@ -269,9 +271,14 @@ async function sendOnboardingMessage(guild: Guild): Promise<void> {
             delivered: true,
             reason: 'ok',
         })
-        void recordActivationEvent(guild.id, 'onboarding_delivered').catch(
-            () => undefined,
-        )
+        const delivery = arm
+            ? recordActivationEvent(
+                  guild.id,
+                  'onboarding_delivered',
+                  `activation:${arm}`,
+              )
+            : recordActivationEvent(guild.id, 'onboarding_delivered')
+        void delivery.catch(() => undefined)
     } catch (error) {
         telemetryLog('onboarding', {
             guildId: guild.id,
