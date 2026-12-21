@@ -20,28 +20,92 @@ const latency = new Histogram<'path'>({
     registers: [registry],
 })
 
-// Match the Track instance, never its URL or a guild's next arbitrary start.
-type Observer = {
-    notify: (result: Result) => void
-    target: Track
+// A metrics failure must not escape into the audio event handlers.
+function record(stage: string, path?: Path, seconds?: number) {
+    try {
+        events.labels(stage).inc()
+        if (path && seconds !== undefined) latency.labels(path).observe(seconds)
+    } catch {
+        // Playback continues even when the registry is unavailable.
+    }
 }
-const pending = new WeakMap<Track, Observer>()
-const ambiguous = new WeakSet<Track>()
 
-function attach(observer: Observer) {
-    const track = observer.target
-    const other = pending.get(track)
-    if (!other && !ambiguous.has(track)) {
-        pending.set(track, observer)
+export function snapshotPlayTracks(queue: GuildQueue): Track[] {
+    try {
+        return queue?.tracks?.toArray?.() ?? []
+    } catch {
+        return []
+    }
+}
+
+// QueryCache can share one Track across queues. Only a queue and a Track
+// together identify a pending play. A collision lasts until those copies drain.
+type Observer = {
+    target: Track
+    early?: Result
+    notify?: (result: Result) => void
+}
+type Pending = Observer | 'ambiguous'
+const pending = new WeakMap<GuildQueue, WeakMap<Track, Pending>>()
+
+function notify(observer: Observer, result: Result) {
+    if (observer.notify) observer.notify(result)
+    else observer.early ??= result
+}
+
+function attach(queue: GuildQueue, observer: Observer) {
+    const tracks = pending.get(queue) ?? new WeakMap<Track, Pending>()
+    pending.set(queue, tracks)
+    const other = tracks.get(observer.target)
+    if (!other) {
+        tracks.set(observer.target, observer)
         return
     }
-    // Two unresolved requests sharing one cached object have no observable
-    // order after a reorder. Account for both without guessing which started.
-    ambiguous.add(track)
-    pending.delete(track)
+    tracks.set(observer.target, 'ambiguous')
     const result = { outcome: 'ambiguous', at: Date.now() } as const
-    other?.notify(result)
-    observer.notify(result)
+    if (other !== 'ambiguous') notify(other, result)
+    notify(observer, result)
+}
+
+// A search result is known before play() returns its queue. Record early
+// events for the matching Guild, then keep only the queue play() returned.
+type Search = {
+    guildId: string
+    track: Track
+    queues: Map<GuildQueue, Observer>
+}
+const searching = new WeakMap<Track, Set<Search>>()
+
+function lookup(queue: GuildQueue, track: Track) {
+    const known = pending.get(queue)?.get(track)
+    const candidates = searching.get(track)
+    if (known || !candidates) return known
+    for (const search of candidates) {
+        if (search.guildId !== queue.guild?.id || search.queues.has(queue))
+            continue
+        const observer = { target: track }
+        search.queues.set(queue, observer)
+        attach(queue, observer)
+    }
+    return pending.get(queue)?.get(track)
+}
+
+function release(search?: Search, track?: Track, resolvedQueue?: GuildQueue) {
+    if (!search) return
+    const keep =
+        track === search.track && resolvedQueue
+            ? search.queues.get(resolvedQueue)
+            : undefined
+    const candidates = searching.get(search.track)
+    candidates?.delete(search)
+    if (candidates?.size === 0) searching.delete(search.track)
+    for (const [queue, observer] of search.queues) {
+        const tracks = pending.get(queue)
+        if (observer !== keep && tracks?.get(observer.target) === observer)
+            tracks.delete(observer.target)
+    }
+    search.queues.clear()
+    return keep
 }
 
 // Queue deletion empties tracks before notifying listeners. Index only
@@ -71,11 +135,12 @@ export function settleQueueRequests(
     continues = false,
 ): void {
     if (continues) handedOver.add(queue)
+    pending.delete(queue)
     const observers = byQueue.get(queue)
     if (!observers) return
     byQueue.delete(queue)
     for (const ref of observers) {
-        ref.deref()?.notify({
+        ref.deref()?.notify?.({
             outcome: continues ? 'ambiguous' : 'cancelled',
             at: Date.now(),
         })
@@ -85,12 +150,15 @@ export function settleQueueRequests(
 export function notePlayOutcome(
     track: Track | undefined,
     outcome: Outcome,
+    queue: GuildQueue,
 ): void {
     if (!track) return
-    const observer = pending.get(track)
+    const observer = lookup(queue, track)
     if (!observer) return
-    pending.delete(track)
-    observer.notify({ outcome, at: Date.now() })
+    if (observer === 'ambiguous' && snapshotPlayTracks(queue).includes(track))
+        return
+    pending.get(queue)?.delete(track)
+    if (observer !== 'ambiguous') notify(observer, { outcome, at: Date.now() })
 }
 
 export function notePlaySkip(
@@ -99,115 +167,113 @@ export function notePlaySkip(
     reason?: string,
 ): void {
     // ERR_NO_STREAM is followed by playerError, which can rescue the request.
-    if (reason === 'ERR_NO_STREAM' || !pending.has(track)) return
+    if (reason === 'ERR_NO_STREAM' || !lookup(queue, track)) return
     // A skip of the current track can refer to a cached object queued again.
-    if (queue.tracks.toArray().includes(track)) return
-    notePlayOutcome(track, 'cancelled')
+    if (snapshotPlayTracks(queue).includes(track)) return
+    notePlayOutcome(track, 'cancelled', queue)
 }
 
-export function transferPlayRequest(original: Track, replacement: Track) {
-    const observer = pending.get(original)
-    if (!observer) return
-    pending.delete(original)
+export function transferPlayRequest(
+    original: Track,
+    replacement: Track,
+    queue: GuildQueue,
+) {
+    const observer = lookup(queue, original)
+    if (!observer || observer === 'ambiguous') return
+    pending.get(queue)?.delete(original)
     observer.target = replacement
-    attach(observer)
+    attach(queue, observer)
     return () => {
-        if (pending.get(replacement) === observer)
-            notePlayOutcome(replacement, 'failed')
+        if (pending.get(queue)?.get(replacement) === observer)
+            notePlayOutcome(replacement, 'failed', queue)
     }
 }
 
 export function capturePlayClear(queue: GuildQueue, stop = false) {
-    const tracks = [...(queue.tracks?.toArray?.() ?? [])]
+    const tracks = [...snapshotPlayTracks(queue)]
     if (stop && queue.currentTrack) tracks.push(queue.currentTrack)
     return () => {
-        for (const track of tracks) notePlayOutcome(track, 'cancelled')
+        for (const track of tracks) notePlayOutcome(track, 'cancelled', queue)
     }
 }
 
 // Moving a request ahead of autoplay removes and reinserts it synchronously.
 export function notePlayRemoval(queue: GuildQueue, track: Track): void {
-    const observer = pending.get(track)
+    const observer = lookup(queue, track)
     if (!observer) return
     queueMicrotask(() => {
-        if (pending.get(track) !== observer) return
-        if (queue.tracks.toArray().includes(track)) return
-        notePlayOutcome(track, 'cancelled')
+        if (pending.get(queue)?.get(track) !== observer) return
+        if (snapshotPlayTracks(queue).includes(track)) return
+        notePlayOutcome(track, 'cancelled', queue)
     })
 }
 
-export function beginPlayRequest(startedAt: number) {
-    events.labels('accepted').inc()
-    let candidate: Track | undefined
-    let observer: Observer | undefined
-    let early: Result | undefined
+export function beginPlayRequest(startedAt: number, guildId: string) {
+    record('accepted')
+    let search: Search | undefined
     let path: Path | undefined
     let done = false
     let entry: QueueEntry | undefined
-
-    function detach() {
-        if (!observer) return
-        if (entry) {
-            entry.refs.delete(entry.ref)
-            discarded.unregister(observer)
-            entry = undefined
-        }
-        if (pending.get(observer.target) === observer)
-            pending.delete(observer.target)
-    }
+    let observer: Observer | undefined
 
     function finish({ outcome, at }: Result) {
         if (done) return
         done = true
-        detach()
+        if (entry && observer) {
+            entry.refs.delete(entry.ref)
+            discarded.unregister(observer)
+        }
         if (outcome === 'started' && path) {
-            latency.labels(path).observe(Math.max(0, at - startedAt) / 1000)
-            events
-                .labels(
-                    path === 'queued' ? 'started_queued' : 'started_immediate',
-                )
-                .inc()
+            record(
+                path === 'queued' ? 'started_queued' : 'started_immediate',
+                path,
+                Math.max(0, at - startedAt) / 1000,
+            )
         } else {
-            events.labels(outcome).inc()
+            record(outcome)
         }
     }
 
-    function notify(result: Result) {
-        // playerStart can precede resolution of player.play(). Wait for the
-        // winning search arm before attributing any event to this request.
-        if (path) finish(result)
-        else early ??= result
+    function bind(track: Track) {
+        if (done || path || search?.track === track) return
+        release(search)
+        search = { guildId, track, queues: new Map() }
+        const candidates = searching.get(track) ?? new Set<Search>()
+        candidates.add(search)
+        searching.set(track, candidates)
     }
 
-    function bind(track: Track) {
-        if (done || path || candidate === track) return
-        detach()
-        candidate = track
-        early = undefined
-        observer = { target: track, notify }
-        attach(observer)
+    function watch(queue: GuildQueue, track: Track, matched?: Observer) {
+        observer = matched ?? { target: track }
+        observer.notify = finish
+        if (!matched) attach(queue, observer)
+        if (!done) entry = indexRequest(queue, observer)
     }
 
     return {
         bind,
-        resolved(track: Track, queued: boolean, queue?: GuildQueue) {
+        resolved(track: Track, queued: boolean, queue: GuildQueue) {
             if (done || path) return
-            if (!track) return finish({ outcome: 'ambiguous', at: Date.now() })
-            bind(track)
-            path = queued && !early ? 'queued' : 'immediate'
-            if (path === 'queued') events.labels('queued').inc()
-            if (early) return finish(early)
-            if (!queue || !observer) return
+            const matched = release(search, track, queue)
+            search = undefined
+            if (!track || !queue)
+                return finish({ outcome: 'ambiguous', at: Date.now() })
+            path = queued && !matched?.early ? 'queued' : 'immediate'
+            if (path === 'queued') record('queued')
+            if (matched?.early) return finish(matched.early)
             if (queue.deleted) {
                 return finish({
                     outcome: handedOver.has(queue) ? 'ambiguous' : 'cancelled',
                     at: Date.now(),
                 })
             }
-            entry = indexRequest(queue, observer)
+            watch(queue, track, matched)
         },
         failed() {
-            if (!path) finish({ outcome: 'failed', at: Date.now() })
+            if (path || done) return
+            release(search)
+            search = undefined
+            finish({ outcome: 'failed', at: Date.now() })
         },
     }
 }

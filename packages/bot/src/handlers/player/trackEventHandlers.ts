@@ -133,7 +133,7 @@ export const setupTrackHandlers = ({
     client,
 }: SetupTrackHandlersParams): void => {
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
-        notePlayOutcome(track, 'started')
+        notePlayOutcome(track, 'started', queue)
         const generation = beginPrewarmGeneration(queue)
         // A deploy with a standby ready moves this guild to it now, at the
         // first frames of the new track (guildHandover.ts), before any embed,

@@ -170,6 +170,7 @@ export async function recoverFromStreamExtractionError(
             const failReplacement = transferPlayRequest(
                 currentTrack,
                 alternativeTrack,
+                queue,
             )
             try {
                 if (queue.currentTrack) {

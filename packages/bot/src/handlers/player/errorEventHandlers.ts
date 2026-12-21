@@ -166,7 +166,7 @@ async function handlePlayerErrorSafely(
     } catch (err) {
         logHandlerFailure('Player error event handler failed:', err)
     } finally {
-        notePlayOutcome(track, 'failed')
+        notePlayOutcome(track, 'failed', queue)
     }
 }
 

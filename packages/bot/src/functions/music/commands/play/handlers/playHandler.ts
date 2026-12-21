@@ -1,4 +1,7 @@
-import { beginPlayRequest } from '../../../../../utils/monitoring/playRequest'
+import {
+    beginPlayRequest,
+    snapshotPlayTracks,
+} from '../../../../../utils/monitoring/playRequest'
 import type {
     ChatInputCommandInteraction,
     GuildMember,
@@ -574,7 +577,7 @@ async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
     const track = result.track
     ctx.measurement.resolved(
         track,
-        result.queue?.tracks?.toArray?.().includes(track) ?? false,
+        snapshotPlayTracks(result.queue).includes(track),
         result.queue,
     )
     const isPlaylist = stampPlaylistTracks(result.searchResult)
@@ -727,7 +730,7 @@ export async function executePlayHandler({
         provider,
         t,
         commandStartedAt,
-        measurement: beginPlayRequest(commandStartedAt),
+        measurement: beginPlayRequest(commandStartedAt, guildId),
         reservation,
     }
     // Written by the search callback while play() is still awaiting voice
