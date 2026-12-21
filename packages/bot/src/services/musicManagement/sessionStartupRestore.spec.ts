@@ -418,7 +418,10 @@ describe('restoreSessionsOnStartup', () => {
             url: 'https://x',
         }
 
-        async function rejectRestoredPlay(guildId: string) {
+        async function rejectRestoredPlay(
+            guildId: string,
+            retryHandover = false,
+        ) {
             const { musicSessionSnapshotService: service } = jest.requireActual<
                 typeof import('../musicRecommendation/sessionSnapshots')
             >('../musicRecommendation/sessionSnapshots')
@@ -453,7 +456,7 @@ describe('restoreSessionsOnStartup', () => {
             jest.spyOn(service, 'getSnapshot').mockResolvedValue(snapshot)
             const play = jest.fn().mockRejectedValue(new Error('no stream'))
             const track = { id: 'old', setMetadata: jest.fn() }
-            restoreSnapshotMock.mockImplementationOnce((queue: GuildQueue) => {
+            const restore = (queue: GuildQueue) => {
                 Object.assign(queue, {
                     guild: { id: guildId },
                     connection: {},
@@ -463,11 +466,20 @@ describe('restoreSessionsOnStartup', () => {
                     node: { isPlaying: () => false, play, remove: jest.fn() },
                 })
                 return service.restoreSnapshot(queue)
-            })
+            }
 
-            await restoreGuildSession(clientWith(guildId), guildId)
+            const client = clientWith(guildId)
+            restoreSnapshotMock.mockImplementationOnce(restore)
+            await restoreGuildSession(client, guildId)
             await flush()
-            expect(play).toHaveBeenCalledTimes(1)
+            if (retryHandover) {
+                restoreSnapshotMock.mockImplementationOnce(restore)
+                await restoreGuildSession(client, guildId, {
+                    recordLoss: false,
+                })
+                await flush()
+            }
+            expect(play).toHaveBeenCalledTimes(retryHandover ? 2 : 1)
             return snapshot.currentTrack.sessionTally
         }
 
@@ -489,6 +501,24 @@ describe('restoreSessionsOnStartup', () => {
                 startedAt: later,
                 tracks: 1,
                 peakListeners: 1,
+                sourceTracks: 0,
+                streakSkips: 0,
+            })
+            takeSession(guildId)
+        })
+
+        it('drops the tally again after a failed handover retry without a second restart', async () => {
+            const guildId = 'rejected-handover-retry'
+            await rejectRestoredPlay(guildId, true)
+            expect(recordSessionEndMock.mock.calls).toEqual([
+                [guildId, 'restart', 'not_restored', sessionKey],
+            ])
+            noteSessionTrackStart(guildId, partial({ id: 'new' }), 1)
+            const next = exportSessionTally(guildId)
+            expect(next?.sessionEndKey).not.toBe(sessionKey)
+            expect(next).toMatchObject({
+                sessionEndKey: expect.any(String),
+                tracks: 1,
                 sourceTracks: 0,
                 streakSkips: 0,
             })

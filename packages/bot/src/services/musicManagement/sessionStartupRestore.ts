@@ -99,7 +99,10 @@ export async function restoreSessionsOnStartup(
             // failed has no live queue and is tried again here.
             const receiving = guildReceiving(guildId)
             if (receiving) await receiving.catch(() => false)
-            if (isGuildReceived(guildId) && hasLiveQueue(client, guildId)) {
+            if (
+                isGuildReceived(guildId) &&
+                hasPlayback(client.player?.nodes?.get(guildId))
+            ) {
                 infoLog({
                     message:
                         'Startup session sweep: guild already handed over and playing, skipping',
@@ -117,8 +120,7 @@ export async function restoreSessionsOnStartup(
     )
 }
 
-function hasLiveQueue(client: CustomClient, guildId: string): boolean {
-    const queue = client.player?.nodes?.get(guildId)
+function hasPlayback(queue: GuildQueue | null | undefined): boolean {
     return (
         !!queue &&
         !queue.deleted &&
@@ -335,10 +337,10 @@ export async function restoreGuildSession(
             data: { guildId },
         })
     } finally {
-        if (recordLoss && !restored && lossDetail && hadPlayback) {
-            void recordRestartLoss(
+        if (!restored && lossDetail && hadPlayback) {
+            void settleFailedRestore(
                 guildId,
-                lossDetail,
+                recordLoss ? lossDetail : undefined,
                 liveQueue,
                 sessionEndKey,
             )
@@ -357,30 +359,20 @@ export async function restoreGuildSession(
 }
 
 /**
- * A session the restart did not bring back, logged like any other end
- * ("Session ended", endReason restart) once every restore for the guild is
- * done: the connection handler's restore can still bring it back after this
- * sweep found nothing to add.
+ * Wait for the connection handler too. A handover retry can leave another
+ * provisional tally even though the first attempt already recorded the loss.
  */
-async function recordRestartLoss(
+async function settleFailedRestore(
     guildId: string,
-    detail: string,
+    lossToRecord: string | undefined,
     queue: GuildQueue | undefined,
     sessionEndKey?: string,
 ): Promise<void> {
     const since = Date.now()
     try {
         if (queue) await musicSessionSnapshotService.restoresSettled(guildId)
-        // A /stop, /leave or kick during the wait already recorded how the
-        // session ended: that cause stands.
-        const endedMeanwhile = lastSessionEndAt(guildId, sessionEndKey)
-        if (endedMeanwhile !== undefined && endedMeanwhile >= since) return
         if (musicWatchdogService.isIntentionalStop(guildId)) return
-        const live =
-            !!queue &&
-            !queue.deleted &&
-            (Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0)
-        if (live) return
+        if (hasPlayback(queue)) return
         if (
             queue &&
             sessionEndKey &&
@@ -388,10 +380,15 @@ async function recordRestartLoss(
         ) {
             return
         }
+        if (!lossToRecord) return
+        // A /stop, /leave or kick during the wait already recorded how the
+        // session ended: that cause stands.
+        const endedMeanwhile = lastSessionEndAt(guildId, sessionEndKey)
+        if (endedMeanwhile !== undefined && endedMeanwhile >= since) return
         const outcome = await recordSessionEnd(
             guildId,
             'restart',
-            detail,
+            lossToRecord,
             sessionEndKey,
         )
 
@@ -403,7 +400,7 @@ async function recordRestartLoss(
                         : 'Session end diagnostic',
                 data: {
                     endReason: 'restart',
-                    endDetail: detail,
+                    endDetail: lossToRecord,
                     outcome,
                     external: outcome !== 'internal',
                 },
@@ -450,11 +447,7 @@ async function settleNoticeFromLiveQueue(
     queue: GuildQueue | undefined,
 ): Promise<void> {
     if (queue) await musicSessionSnapshotService.restoresSettled(guildId)
-    const live =
-        !!queue &&
-        !queue.deleted &&
-        (Boolean(queue.currentTrack) || (queue.tracks?.size ?? 0) > 0)
-    await settleRestartNotice(guild, notice, restored || live)
+    await settleRestartNotice(guild, notice, restored || hasPlayback(queue))
 }
 
 /**
