@@ -1,3 +1,4 @@
+import { invalidatePrewarm } from './prewarmIdentity'
 import type { GuildQueue, Track } from 'discord-player'
 import {
     errorLog,
@@ -238,6 +239,7 @@ function handleAutoplayStreamFailure(queue: GuildQueue): void {
 
     resetAutoplayFailureStreak(guildId)
     queue.tracks.clear()
+    invalidatePrewarm(queue)
     stopAutoplayAfterFailures(guildId, AUTOPLAY_STOP_SUPPRESSION_MS)
     warnLog({
         message: 'Autoplay stopped after consecutive stream failures',

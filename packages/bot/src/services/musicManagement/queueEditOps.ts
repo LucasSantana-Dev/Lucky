@@ -1,3 +1,7 @@
+import {
+    invalidatePrewarm,
+    recheckPrewarmHead,
+} from '../../handlers/player/prewarmIdentity'
 import { type Track, type GuildQueue } from 'discord-player'
 import { randomInt } from 'node:crypto'
 import { debugLog, errorLog } from '@lucky/shared/utils'
@@ -18,6 +22,7 @@ function randomJitter(max: number): number {
 
 export async function clearQueue(queue: GuildQueue): Promise<boolean> {
     try {
+        invalidatePrewarm(queue)
         queue.clear()
         debugLog({ message: 'Queue cleared successfully' })
         return true
@@ -39,6 +44,7 @@ export async function shuffleQueue(queue: GuildQueue): Promise<boolean> {
 
         // tracks.clear(), not queue.clear(): that also wipes the history
         // and leaves the Back button with nothing to go back to.
+        invalidatePrewarm(queue)
         queue.tracks.clear()
         for (const track of tracks) {
             queue.addTrack(track)
@@ -93,6 +99,7 @@ export async function smartShuffleQueue(queue: GuildQueue): Promise<boolean> {
 
         // tracks.clear(), not queue.clear(): that also wipes the history
         // and leaves the Back button with nothing to go back to.
+        invalidatePrewarm(queue)
         queue.tracks.clear()
         for (const track of shuffled) {
             queue.addTrack(track)
@@ -270,6 +277,7 @@ export function keepRequestsAheadOfAutoplay(queue: GuildQueue): boolean {
     const requested = store.filter((track) => !isAutoplayPick(track))
     const autoplay = store.filter(isAutoplayPick)
     store.splice(0, store.length, ...requested, ...autoplay)
+    recheckPrewarmHead(queue)
 
     debugLog({
         message: 'Requested tracks moved ahead of autoplay picks',
