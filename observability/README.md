@@ -294,6 +294,16 @@ most recent start with the same `guildId` and `trackId`.
   from available Opus frames. Convert kbps to bps before comparing rates.
   Each run of empty reads counts as one `bufferStalls` event. `missedFrames`
   counts the individual misses.
+- Compare three values in the same window. `channelBitrateBps` is the
+  channel setting at flush time. `encoderBitrateBps` is the native encoder's
+  reported rate on the first available packet. `opusBitrateBps` averages
+  the observed payload bytes across the window. These rates can differ
+  with automatic or variable bitrate encoding. A difference alone cannot
+  establish packet loss or the quality at the listener.
+- `voiceEncoderPresent` identifies an Opus encoder on the voice resource.
+  When false, the resource can be passing through packets already encoded
+  upstream. An unsupported or unavailable getter leaves the encoder rate
+  `unknown` even when the resource has an encoder.
 - `localReadJitterMs` measures mean absolute deviation from the 20 ms read
   interval. Check `maxReadGapMs` alongside it. Pauses are excluded.
   `wsPingMs` measures voice WebSocket round-trip latency.
