@@ -1,3 +1,4 @@
+import { probeMemory, processGcSeconds } from './probePressure'
 import type { Readable } from 'node:stream'
 import { QueryType, type Player, type Track } from 'discord-player'
 import { infoLog, warnLog } from '@lucky/shared/utils'
@@ -285,6 +286,8 @@ export async function runPlayProbe(
     cases: ProbeCase[] = probeCasesFromEnv(),
     timeoutMs = STAGE_TIMEOUT_MS,
 ): Promise<ProbeResult[]> {
+    const gcStart = await processGcSeconds()
+    const started = performance.now()
     const results: ProbeResult[] = []
     for (const probeCase of cases) {
         // Sequential on purpose: one case at a time, no burst against YouTube.
@@ -303,9 +306,15 @@ export async function runPlayProbe(
             })
         }
     }
+    const gcEnd = await processGcSeconds()
     infoLog({
         message: 'play probe: run',
         data: {
+            durationMs: Math.round(performance.now() - started),
+            processGcMs:
+                gcStart !== undefined && gcEnd !== undefined
+                    ? Math.round((gcEnd - gcStart) * 1000)
+                    : undefined,
             ok: results.filter((r) => r.ok).length,
             failed: results.filter((r) => !r.ok).map((r) => r.id),
         },
@@ -321,6 +330,7 @@ export function __resetPlayProbeStateForTests(): void {
 export class PlayProbeScheduler {
     private firstRun: ReturnType<typeof setTimeout> | undefined
     private interval: ReturnType<typeof setInterval> | undefined
+    private retry: ReturnType<typeof setTimeout> | undefined
     private running = false
 
     start(player: Pick<Player, 'search'>): void {
@@ -329,10 +339,37 @@ export class PlayProbeScheduler {
             infoLog({ message: 'play probe: disabled by PLAY_PROBE_ENABLED' })
             return
         }
-        const tick = () => {
-            if (this.running) return
+        const run = async (retry: boolean) => {
+            const memory = await probeMemory()
+            if (this.interval !== interval) return
+            // A restore burst reached 92% working set. Yield once, never
+            // suppress the post-deploy check or reset its regular cadence.
+            if (
+                !retry &&
+                memory &&
+                memory.workingSetBytes >= memory.limitBytes * 0.9
+            ) {
+                this.retry = setTimeout(() => {
+                    this.retry = undefined
+                    tick(true)
+                }, 60_000)
+                this.retry.unref?.()
+                infoLog({
+                    message: 'play probe: deferred for memory pressure',
+                    data: memory,
+                })
+                return
+            }
+            infoLog({
+                message: 'play probe: start',
+                data: { ...memory, retry },
+            })
+            await runPlayProbe(player)
+        }
+        const tick = (retry = false) => {
+            if (this.running || this.retry) return
             this.running = true
-            runPlayProbe(player)
+            run(retry)
                 .catch((error) => {
                     warnLog({ message: 'play probe: run crashed', error })
                 })
@@ -342,7 +379,8 @@ export class PlayProbeScheduler {
         }
         this.firstRun = setTimeout(tick, PROBE_FIRST_RUN_DELAY_MS)
         this.firstRun.unref?.()
-        this.interval = setInterval(tick, PROBE_INTERVAL_MS)
+        const interval = setInterval(tick, PROBE_INTERVAL_MS)
+        this.interval = interval
         this.interval.unref?.()
         infoLog({
             message: 'play probe: scheduled',
@@ -353,6 +391,8 @@ export class PlayProbeScheduler {
     stop(): void {
         clearTimeout(this.firstRun)
         clearInterval(this.interval)
+        clearTimeout(this.retry)
+        this.retry = undefined
         this.firstRun = undefined
         this.interval = undefined
     }
