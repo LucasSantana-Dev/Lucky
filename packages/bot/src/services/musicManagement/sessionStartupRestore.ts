@@ -3,7 +3,7 @@ import { getInternalGuildIds } from './internalGuilds'
 import type { CustomClient } from '../../types'
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
-import { mapWithConcurrency } from '@lucky/shared/utils/async'
+import { withTimeout } from '@lucky/shared/utils/async'
 import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
 import {
     isStayConnected,
@@ -33,9 +33,69 @@ export const OUTAGE_NOTE_MAX_AGE_MS = 12 * 60 * 60 * 1_000
 // Long enough for a normal registration (about 4 s at boot), short enough
 // that a stuck one cannot hold every listener in silence.
 const STARTUP_EXTRACTOR_WAIT_MS = 8_000
-// Guilds rejoined at once by the startup sweep. Matches the 3 streams the
-// boot prewarms (startupStreamPrewarm.ts).
+// Matches the three streams prewarmed at boot. The standby receiver,
+// take-back and cold startup all run in this process.
 export const STARTUP_RESTORE_CONCURRENCY = 3
+// Match the snapshot service's fallback for a stuck connection restore.
+const LATE_RESTORE_GRACE_MS = 30_000
+
+type Release = () => void
+type Admit = (release: Release) => void
+
+class RestoreSlots {
+    private active = 0
+    private emptyActive = false
+    private readonly listeners: Admit[] = []
+    private readonly empty: Admit[] = []
+
+    acquire(hasListeners = true): Promise<Release> {
+        return new Promise((resolve) => {
+            const waiting = hasListeners ? this.listeners : this.empty
+            waiting.push(resolve)
+            this.admitNext()
+        })
+    }
+
+    private admitNext(): void {
+        if (this.active >= STARTUP_RESTORE_CONCURRENCY) return
+        const listener = this.listeners.shift()
+        const start =
+            listener ?? (this.emptyActive ? undefined : this.empty.shift())
+        if (!start) return
+        this.active++
+        if (!listener) this.emptyActive = true
+        start(() => {
+            this.active--
+            if (!listener) this.emptyActive = false
+            this.admitNext()
+        })
+    }
+}
+
+const snapshotReads = new RestoreSlots()
+const rejoins = new RestoreSlots()
+
+async function releaseAfterConnectionRestore(
+    guildId: string,
+    release: Release,
+): Promise<void> {
+    try {
+        await withTimeout(
+            musicSessionSnapshotService.restoresSettled(guildId),
+            LATE_RESTORE_GRACE_MS,
+            'connection restore',
+        )
+    } catch (error) {
+        warnLog({
+            message:
+                'Startup session sweep: releasing slot with a pending connection restore',
+            data: { guildId },
+            error,
+        })
+    } finally {
+        release()
+    }
+}
 
 /**
  * Restores guild session snapshots (now stored in Postgres) on startup by
@@ -74,14 +134,10 @@ export async function restoreSessionsOnStartup(
         }
     }
 
-    // A few guilds at a time: one after another, the last of 4 sessions
-    // waited for the 3 before it and heard nothing for 28 s (v2.107.0; the
-    // budget is 7 s per swap). Bounded, because every rejoin starts a
-    // yt-dlp on the bot's 2 CPUs. restoreGuildSession never throws.
-    await mapWithConcurrency(
-        guildIds,
-        STARTUP_RESTORE_CONCURRENCY,
-        async (guildId) => {
+    // Bound snapshot reads and rejoins separately. A delayed handover
+    // or a line of empty channels must not hide a listener later in the list.
+    await Promise.all(
+        guildIds.map(async (guildId) => {
             // Per-guild deploy handover: the guild came over while this bot
             // was a standby. A restore of it still running is waited for,
             // and one that brought it back is not repeated: that would
@@ -103,7 +159,7 @@ export async function restoreSessionsOnStartup(
             await restoreGuildSession(client, guildId, {
                 recordLoss: !isGuildReceived(guildId),
             })
-        },
+        }),
     )
 }
 
@@ -132,6 +188,8 @@ export async function restoreGuildSession(
     let noticeGuild: Guild | undefined
     let restored = false
     let liveQueue: GuildQueue | undefined
+    let releaseRead: Release | undefined
+    let releaseRejoin: Release | undefined
     // Why this guild's session did not come back, when it did not. Set
     // once a snapshot exists: no snapshot means no session to lose.
     let lossDetail: string | null = null
@@ -149,6 +207,7 @@ export async function restoreGuildSession(
             return restored
         }
 
+        releaseRead = await snapshotReads.acquire()
         const snapshot = await musicSessionSnapshotService.getSnapshot(guildId)
         if (!snapshot) {
             lossDetail = null
@@ -213,6 +272,12 @@ export async function restoreGuildSession(
             })
             return restored
         }
+
+        releaseRead()
+        releaseRead = undefined
+        // queue.connect itself triggers a snapshot restore. Admit the Guild
+        // before creating its Queue and recheck /stop after waiting.
+        releaseRejoin = await rejoins.acquire(humansPresent > 0)
 
         // Without a text channel the restored session played on with no
         // panel at all, while the one from before the restart stayed
@@ -316,6 +381,7 @@ export async function restoreGuildSession(
             data: { guildId },
         })
     } finally {
+        releaseRead?.()
         if (recordLoss && !restored && lossDetail && hadPlayback) {
             void recordRestartLoss(guildId, lossDetail, liveQueue)
         }
@@ -327,6 +393,13 @@ export async function restoreGuildSession(
                 restored,
                 liveQueue,
             )
+        }
+        if (releaseRejoin) {
+            // The connection handler can return at its deadline while its
+            // search still runs. Keep the slot without holding up the caller.
+            if (liveQueue)
+                void releaseAfterConnectionRestore(guildId, releaseRejoin)
+            else releaseRejoin()
         }
     }
     return restored

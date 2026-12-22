@@ -1,0 +1,41 @@
+# ADR 2026-12-22: Bound startup and handover restores together
+
+**Status:** Accepted
+
+## Context
+
+On December 20, empty voice channels competed with a listener during handover
+(#3823). Delaying empty channels by 45 seconds protected the first start but
+let them all rejoin together later. The startup sweep limited itself to three
+Guilds. Independent handover messages bypassed that limit.
+
+On December 22 at 17:10:46 UTC, five snapshot deadlines fired together. About
+68 seconds later, event loop lag reached 7.537 seconds and an audio gap reached
+8,449 ms. The working set reached 1,416 of 1,536 MiB. Swap grew by 137 MiB
+and the host recorded 7,192 major page faults across 48 seconds. These events
+are correlated. The evidence does not establish which work caused the stall.
+
+## Decision
+
+Admit up to three Guilds per process across startup, handover and take-back
+before Queue creation. Connecting can trigger another restore. Give waiting
+listeners priority and allow only one empty 24/7 channel at a time. Bound
+snapshot reads separately so empty channels cannot block discovery of
+listeners. Keep the 45-second delay and check for a user stop after waiting.
+
+## Consequences
+
+Empty channels can take longer to return. The rest of boot still waits at
+most 10 seconds for the sweep. A connection restore can keep running after
+its two-second deadline. Hold the slot after the Guild restore returns until
+that work settles, with a 30-second grace period matching the snapshot
+service's fallback. On expiry, warn and admit the next Guild. A stuck search
+can overlap later work. Prewarming and ordinary playback remain independent.
+
+## Revisit when
+
+At the next handover with multiple saved Sessions, compare the first two
+minutes against normal playback. Check concurrent rejoins, deadline clusters,
+event loop lag, audio gaps, swap and page faults. Verify all eligible Guilds
+return. Revisit if listeners exceed the seven-second swap budget, pending
+restore warnings recur or the stalls persist despite staggered rejoins.
