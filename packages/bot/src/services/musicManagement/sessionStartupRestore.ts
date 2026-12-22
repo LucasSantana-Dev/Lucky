@@ -40,36 +40,68 @@ export const STARTUP_RESTORE_CONCURRENCY = 3
 const LATE_RESTORE_GRACE_MS = 30_000
 
 type Release = () => void
-type Admit = (release: Release) => void
+type WaitingRestore = {
+    hasListeners: () => boolean
+    start: (release: Release) => void
+}
 
 class RestoreSlots {
     private active = 0
     private emptyActive = false
-    private readonly listeners: Admit[] = []
-    private readonly empty: Admit[] = []
+    private readonly waiting: WaitingRestore[] = []
 
-    acquire(hasListeners = true): Promise<Release> {
-        return new Promise((resolve) => {
-            const waiting = hasListeners ? this.listeners : this.empty
-            waiting.push(resolve)
+    acquire(hasListeners: () => boolean = () => true): Promise<Release> {
+        return new Promise((start) => {
+            this.waiting.push({ hasListeners, start })
             this.admitNext()
         })
     }
 
     private admitNext(): void {
-        if (this.active >= STARTUP_RESTORE_CONCURRENCY) return
-        const listener = this.listeners.shift()
-        const start =
-            listener ?? (this.emptyActive ? undefined : this.empty.shift())
-        if (!start) return
-        this.active++
-        if (!listener) this.emptyActive = true
-        start(() => {
-            this.active--
-            if (!listener) this.emptyActive = false
-            this.admitNext()
-        })
+        while (
+            this.active < STARTUP_RESTORE_CONCURRENCY &&
+            this.waiting.length
+        ) {
+            // Voice membership can change while a Guild waits. Choose by
+            // current occupancy, preserving arrival order within each class.
+            const listener = this.waiting.findIndex((item) =>
+                item.hasListeners(),
+            )
+            const empty = listener === -1
+            if (empty && this.emptyActive) return
+            const [next] = this.waiting.splice(empty ? 0 : listener, 1)
+            this.active++
+            if (empty) this.emptyActive = true
+            next.start(() => {
+                this.active--
+                if (empty) this.emptyActive = false
+                this.admitNext()
+            })
+        }
     }
+}
+
+// A stuck connect, search or play must not permanently block every other
+// empty channel. Allow four snapshot wait windows before freeing its slot.
+const REJOIN_MAX_HOLD_MS = 120_000
+
+function boundRejoin(guildId: string, release: Release): Release {
+    let released = false
+    const finish = () => {
+        if (released) return
+        released = true
+        clearTimeout(timer)
+        release()
+    }
+    const timer = setTimeout(() => {
+        warnLog({
+            message: 'Startup session sweep: releasing a stalled rejoin slot',
+            data: { guildId, timeoutMs: REJOIN_MAX_HOLD_MS },
+        })
+        finish()
+    }, REJOIN_MAX_HOLD_MS)
+    timer.unref()
+    return finish
 }
 
 const snapshotReads = new RestoreSlots()
@@ -256,14 +288,23 @@ export async function restoreGuildSession(
             return restored
         }
 
-        const humansPresent = channel.members.filter(
-            (member) => !member.user.bot,
-        ).size
+        const hasListeners = () =>
+            channel.members.filter((member) => !member.user.bot).size > 0
         // 24/7 means the bot waits in the call: rejoin an empty channel
         // too, and hold the session the way discord-player does when
         // everyone leaves at runtime (see pauseInEmptyChannel below).
         const stayConnected = await isStayConnected(guildId)
-        if (humansPresent === 0 && !stayConnected) {
+        releaseRead()
+        releaseRead = undefined
+        // queue.connect itself triggers a snapshot restore. Admit the Guild
+        // before creating its Queue and recheck /stop after waiting.
+        if (stayConnected || hasListeners()) {
+            releaseRejoin = boundRejoin(
+                guildId,
+                await rejoins.acquire(hasListeners),
+            )
+        }
+        if (!stayConnected && !hasListeners()) {
             lossDetail = 'no_humans'
             infoLog({
                 message:
@@ -272,12 +313,6 @@ export async function restoreGuildSession(
             })
             return restored
         }
-
-        releaseRead()
-        releaseRead = undefined
-        // queue.connect itself triggers a snapshot restore. Admit the Guild
-        // before creating its Queue and recheck /stop after waiting.
-        releaseRejoin = await rejoins.acquire(humansPresent > 0)
 
         // Without a text channel the restored session played on with no
         // panel at all, while the one from before the restart stayed

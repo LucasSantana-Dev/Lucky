@@ -20,9 +20,12 @@ The evidence does not establish which work caused the stall.
 
 Admit up to three Guilds per process across startup, handover and take-back
 before Queue creation. Connecting can trigger another restore. Give waiting
-listeners priority and allow only one empty 24/7 channel at a time. Bound
-snapshot reads separately so empty channels cannot block discovery of
-listeners. Keep the 45-second delay and check for a user stop after waiting.
+listeners priority and allow only one empty 24/7 channel at a time. Check
+current voice membership whenever a slot opens. Promote channels that gained
+listeners, move newly empty 24/7 channels behind listeners and skip other
+empty channels. Bound snapshot reads separately so empty channels cannot
+block discovery of listeners. Keep the 45-second delay and check for a user
+stop after waiting.
 
 ## Consequences
 
@@ -30,8 +33,12 @@ Empty channels can take longer to return. The rest of boot still waits at
 most 10 seconds for the sweep. A connection restore can keep running after
 its two-second deadline. Hold the slot after the Guild restore returns until
 that work settles, with a 30-second grace period matching the snapshot
-service's fallback. On expiry, warn and admit the next Guild. A stuck search
-can overlap later work. Prewarming and ordinary playback remain independent.
+service's fallback. Cap the entire slot hold at 120 seconds from admission,
+including connection and playback. This leaves four snapshot wait windows
+for slow work. When either deadline expires, warn and release the slot once.
+The original work can still finish later and overlap a new rejoin. Its late
+completion cannot free a second slot. Prewarming and ordinary playback
+remain independent.
 
 ## Revisit when
 
