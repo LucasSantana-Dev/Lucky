@@ -9,8 +9,29 @@ const field = (value: number | string | null | undefined) =>
 const frameMs = 20 // discord-voip advances playbackDuration by 20 per Opus packet
 const windowFrames = 30_000 / frameMs
 
+function hasBitrateGetter(value: object): value is { getBitrate(): unknown } {
+    return 'getBitrate' in value && typeof value.getBitrate === 'function'
+}
+
+// mediaplex resolves its automatic bitrate after encoding starts. The
+// wrapper clears its native handle at EOF, before the final window flush.
+function encoderBitrate(
+    resource: NonNullable<GuildQueue['dispatcher']>['audioResource'],
+): number | undefined {
+    try {
+        const native = resource?.encoder?.encoder
+        if (!native || !hasBitrateGetter(native)) return
+        const value = native.getBitrate()
+        if (typeof value === 'number' && Number.isFinite(value) && value > 0)
+            return value
+    } catch {
+        // Native getters vary by backend and can fail during teardown.
+    }
+}
+
 function emptyWindow() {
     return {
+        encoderBitrateBps: undefined as number | undefined,
         bytes: 0,
         frames: 0,
         misses: 0,
@@ -53,14 +74,25 @@ export function observeVoiceAudio(
         let keepalive: ReturnType<typeof observeKeepalive> | undefined
 
         const flush = () => {
-            const { frames, bytes, misses, stalls, gaps, deviation, longest } =
-                window
+            const {
+                frames,
+                bytes,
+                misses,
+                stalls,
+                gaps,
+                deviation,
+                longest,
+                encoderBitrateBps,
+            } = window
             window = emptyWindow()
             if (!frames && !misses) return
             try {
                 telemetryLog('audio_quality_window', {
                     ...ids,
                     ...keepalive?.flush(),
+                    channelBitrateBps: field(queue.channel?.bitrate),
+                    voiceEncoderPresent: Boolean(resource.encoder),
+                    encoderBitrateBps: field(encoderBitrateBps),
                     opusBitrateBps: field(
                         frames
                             ? Math.round((bytes * 8000) / (frames * frameMs))
@@ -98,6 +130,8 @@ export function observeVoiceAudio(
             }
             previous = now
             if (packet) {
+                if (window.frames === 0)
+                    window.encoderBitrateBps = encoderBitrate(resource)
                 window.bytes += packet.length
                 window.frames++
             } else {

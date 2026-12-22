@@ -12,10 +12,10 @@ jest.mock('./sourceAudioQuality', () => ({
     }),
 }))
 
-function fixture() {
+function fixture(encoder?: { encoder: { getBitrate: () => number } | null }) {
     const track = { id: '123' } as Track
     const read = jest.fn<Buffer | null, []>(() => Buffer.alloc(200))
-    const resource = { read, silenceRemaining: -1 }
+    const resource = { read, silenceRemaining: -1, encoder }
     const audioPlayer = Object.assign(new EventEmitter(), {
         state: { status: 'playing', resource },
     })
@@ -70,6 +70,9 @@ describe('voice audio quality', () => {
         expect(telemetryLog).toHaveBeenCalledWith('audio_quality_window', {
             guildId: '456',
             trackId: '123',
+            channelBitrateBps: '64000',
+            voiceEncoderPresent: false,
+            encoderBitrateBps: 'unknown',
             opusFrames: '2',
             opusBitrateBps: '60000',
             missedFrames: '0',
@@ -85,6 +88,58 @@ describe('voice audio quality', () => {
         })
         expect(resource.read).toBe(read)
         expect(audioPlayer.listenerCount('stateChange')).toBe(0)
+    })
+
+    it('samples the native encoder on the first packet of each window, before cleanup', () => {
+        const getBitrate = jest
+            .fn()
+            .mockReturnValueOnce(99000)
+            .mockReturnValueOnce(96000)
+        const encoder: { encoder: { getBitrate: () => number } | null } = {
+            encoder: { getBitrate },
+        }
+        const { resource, read, change } = fixture(encoder)
+        read.mockReturnValueOnce(null)
+        resource.read()
+        expect(getBitrate).not.toHaveBeenCalled()
+        for (let i = 0; i < 1500; i++) resource.read()
+        encoder.encoder = null
+        change({ status: 'idle' })
+        expect(getBitrate).toHaveBeenCalledTimes(2)
+        expect(telemetryLog).toHaveBeenNthCalledWith(
+            2,
+            'audio_quality_window',
+            expect.objectContaining({
+                channelBitrateBps: '64000',
+                voiceEncoderPresent: true,
+                encoderBitrateBps: '99000',
+                opusBitrateBps: '80000',
+            }),
+        )
+        expect(telemetryLog).toHaveBeenLastCalledWith(
+            'audio_quality_window',
+            expect.objectContaining({ encoderBitrateBps: '96000' }),
+        )
+    })
+
+    it('keeps playback and measurements intact when the native getter fails', () => {
+        const { resource, change } = fixture({
+            encoder: {
+                getBitrate: () => {
+                    throw new Error('disposed')
+                },
+            },
+        })
+        expect(resource.read()).toHaveLength(200)
+        change({ status: 'idle' })
+        expect(telemetryLog).toHaveBeenLastCalledWith(
+            'audio_quality_window',
+            expect.objectContaining({
+                voiceEncoderPresent: true,
+                encoderBitrateBps: 'unknown',
+                opusBitrateBps: '80000',
+            }),
+        )
     })
 
     it('counts consecutive empty reads as one stall, excluding pauses and silence padding', () => {
