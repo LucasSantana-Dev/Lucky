@@ -9,11 +9,12 @@ On December 20, empty voice channels competed with a listener during handover
 let them all rejoin together later. The startup sweep limited itself to three
 Guilds. Independent handover messages bypassed that limit.
 
-On December 22 at 17:10:46 UTC, five snapshot deadlines fired together. About
-68 seconds later, event loop lag reached 7.537 seconds and an audio gap reached
-8,449 ms. The working set reached 1,416 of 1,536 MiB. Swap grew by 137 MiB
-and the host recorded 7,192 major page faults across 48 seconds. These events
-are correlated. The evidence does not establish which work caused the stall.
+On December 22 at 17:10:46 UTC, five snapshot deadlines fired together.
+At 17:10:57 UTC, the event loop monitor recorded a peak lag of 7.537 seconds.
+Audio telemetry also showed an 8,449 ms gap during the incident. The working
+set reached 1,416 of 1,536 MiB. Swap grew by 137 MiB and the host recorded
+7,192 major page faults across 48 seconds. These events are correlated.
+The evidence does not establish which work caused the stall.
 
 ## Decision
 
