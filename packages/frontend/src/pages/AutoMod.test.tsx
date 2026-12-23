@@ -944,7 +944,7 @@ describe('AutoModPage in pt-BR', () => {
             screen.getByPlaceholderText('ID do canal...'),
         ).toBeInTheDocument()
         expect(
-            screen.getByPlaceholderText('ID da função...'),
+            screen.getByPlaceholderText('ID do cargo...'),
         ).toBeInTheDocument()
         expect(
             screen.getAllByRole('button', { name: /Salvar Alterações/ }).length,
