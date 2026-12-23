@@ -21,18 +21,34 @@ function abortError(): Error {
     return error
 }
 
-function stuckQueue(overrides: Record<string, unknown> = {}) {
-    const track = { title: 'Innerbloom' }
+const TRACK = { title: 'Innerbloom' }
+
+/** What playStream leaves behind when the connection never gets ready. */
+const stuckResource = (metadata: unknown = TRACK): unknown => ({
+    ended: false,
+    metadata,
+})
+
+function stuckQueue(
+    overrides: Record<string, unknown> = {},
+    track: typeof TRACK | null = TRACK,
+) {
     const rejoin = jest.fn(() => true)
     const play = jest.fn(() => Promise.resolve())
     const dispatcher = {
-        audioResource: { ended: false } as unknown,
+        audioResource: stuckResource(track),
         isPlaying: jest.fn(() => false),
         voiceConnection: { state: { status: 'signalling' }, rejoin },
     }
     const queue = {
         guild: { id: 'guild-1' },
-        currentTrack: track,
+        // Same as GuildQueue: the current track is the one of the resource.
+        get currentTrack() {
+            const resource = dispatcher.audioResource as {
+                metadata?: unknown
+            } | null
+            return resource?.metadata ?? null
+        },
         dispatcher,
         node: { play },
         delete: jest.fn(),
@@ -72,7 +88,7 @@ describe('voiceConnectTimeout', () => {
             recoverFromVoiceConnectTimeout(queue as any, 1_000)
             expect(rejoin).toHaveBeenCalledTimes(1)
 
-            dispatcher.audioResource = { ended: false }
+            dispatcher.audioResource = stuckResource()
             recoverFromVoiceConnectTimeout(queue as any, 21_000)
             expect(dispatcher.audioResource).toBeNull()
             expect(rejoin).toHaveBeenCalledTimes(1)
@@ -94,7 +110,7 @@ describe('voiceConnectTimeout', () => {
             const { queue, dispatcher, rejoin } = stuckQueue()
             let now = 1_000
             for (const delay of VOICE_CONNECT_RETRY_DELAYS_MS) {
-                dispatcher.audioResource = { ended: false }
+                dispatcher.audioResource = stuckResource()
                 recoverFromVoiceConnectTimeout(queue as any, now)
                 jest.advanceTimersByTime(delay)
                 now += delay + 20_000
@@ -104,7 +120,7 @@ describe('voiceConnectTimeout', () => {
             )
             expect(queue.delete).not.toHaveBeenCalled()
 
-            dispatcher.audioResource = { ended: false }
+            dispatcher.audioResource = stuckResource()
             recoverFromVoiceConnectTimeout(queue as any, now)
 
             expect(dispatcher.audioResource).toBeNull()
@@ -119,7 +135,7 @@ describe('voiceConnectTimeout', () => {
         try {
             const { queue, dispatcher, rejoin } = stuckQueue()
             recoverFromVoiceConnectTimeout(queue as any, 1_000)
-            dispatcher.audioResource = { ended: false }
+            dispatcher.audioResource = stuckResource()
             recoverFromVoiceConnectTimeout(queue as any, 21_000)
             ;(queue as { deleted?: boolean }).deleted = true
 
@@ -136,11 +152,11 @@ describe('voiceConnectTimeout', () => {
         try {
             const { queue, dispatcher, rejoin, play } = stuckQueue()
             recoverFromVoiceConnectTimeout(queue as any, 1_000)
-            dispatcher.audioResource = { ended: false }
+            dispatcher.audioResource = stuckResource()
             recoverFromVoiceConnectTimeout(queue as any, 21_000)
-            ;(queue as { currentTrack: unknown }).currentTrack = {
+            dispatcher.audioResource = stuckResource({
                 title: 'Something else',
-            }
+            })
 
             jest.advanceTimersByTime(VOICE_CONNECT_RETRY_DELAYS_MS[1])
 
@@ -154,7 +170,9 @@ describe('voiceConnectTimeout', () => {
     it('gives a new queue in the same guild every attempt again', () => {
         const first = stuckQueue()
         recoverFromVoiceConnectTimeout(first.queue as any, 1_000)
+        first.dispatcher.audioResource = stuckResource()
         recoverFromVoiceConnectTimeout(first.queue as any, 21_000)
+        first.dispatcher.audioResource = stuckResource()
         recoverFromVoiceConnectTimeout(first.queue as any, 41_000)
 
         const second = stuckQueue()
@@ -165,8 +183,9 @@ describe('voiceConnectTimeout', () => {
     })
 
     it('starts counting again once the window has passed', () => {
-        const { queue, rejoin } = stuckQueue()
+        const { queue, dispatcher, rejoin } = stuckQueue()
         recoverFromVoiceConnectTimeout(queue as any, 1_000)
+        dispatcher.audioResource = stuckResource()
         recoverFromVoiceConnectTimeout(
             queue as any,
             1_000 + VOICE_CONNECT_RETRY_WINDOW_MS,
@@ -177,7 +196,7 @@ describe('voiceConnectTimeout', () => {
     })
 
     it('deletes the queue when there is no track to retry', () => {
-        const { queue, play } = stuckQueue({ currentTrack: null })
+        const { queue, play } = stuckQueue({}, null)
 
         recoverFromVoiceConnectTimeout(queue as any, 1_000)
 
@@ -186,7 +205,7 @@ describe('voiceConnectTimeout', () => {
     })
 
     it('only warns when the queue gives up with no track to play', () => {
-        const { queue } = stuckQueue({ currentTrack: null })
+        const { queue } = stuckQueue({}, null)
 
         recoverFromVoiceConnectTimeout(queue as any, 1_000)
 
@@ -209,14 +228,14 @@ describe('voiceConnectTimeout', () => {
         const { queue, dispatcher } = stuckQueue()
         let now = 1_000
         for (let i = 0; i < VOICE_CONNECT_RETRY_DELAYS_MS.length; i++) {
-            dispatcher.audioResource = { ended: false }
+            dispatcher.audioResource = stuckResource()
             recoverFromVoiceConnectTimeout(queue as any, now)
             now += 20_000
         }
         expect(errorLogMock).not.toHaveBeenCalled()
         expect(queue.delete).not.toHaveBeenCalled()
 
-        dispatcher.audioResource = { ended: false }
+        dispatcher.audioResource = stuckResource()
         recoverFromVoiceConnectTimeout(queue as any, now)
 
         expect(queue.delete).toHaveBeenCalledTimes(1)
@@ -231,13 +250,17 @@ describe('voiceConnectTimeout', () => {
     })
 
     it.each([
-        ['full', true, 'full'],
-        ['open', false, 'none'],
+        ['full', true, 'full', null, false],
+        ['open', false, 'none', null, false],
+        ['open, already joined', false, 'none', 'vc-1', true],
     ])(
         'logs whether Discord had a reason to ignore the join (%s channel)',
-        (_name, full, joinBlock) => {
+        (_name, full, joinBlock, channelId, botInChannel) => {
             const { queue } = stuckQueue({
-                guild: { id: 'guild-1', members: { me: { id: 'bot' } } },
+                guild: {
+                    id: 'guild-1',
+                    members: { me: { id: 'bot', voice: { channelId } } },
+                },
                 channel: {
                     id: 'vc-1',
                     full,
@@ -254,7 +277,7 @@ describe('voiceConnectTimeout', () => {
 
             expect(warnLogMock).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    data: expect.objectContaining({ joinBlock }),
+                    data: expect.objectContaining({ joinBlock, botInChannel }),
                 }),
             )
         },
