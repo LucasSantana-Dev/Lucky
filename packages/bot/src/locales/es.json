@@ -109,6 +109,8 @@
             "notInVoiceAutoStart": "Únete a {{channel}} (o a cualquier canal de voz) en los próximos 3 minutos y tu canción empieza sola.",
             "notInVoiceAutoStartAny": "Únete a un canal de voz en los próximos 3 minutos y tu canción empieza sola.",
             "notInVoiceStarting": "🎧 Entraste a {{channel}}, empezando tu canción.",
+            "voiceFullTitle": "Canal de voz lleno",
+            "voiceFull": "{{channel}} no tiene lugar para mí. Sube el límite de usuarios en uno, o usa otro canal.",
             "notSameVoiceTitle": "Canal de voz incorrecto",
             "notSameVoice": "Únete a {{channel}} para controlar la música.",
             "nothingPlaying": "No se está reproduciendo nada ahora mismo.",

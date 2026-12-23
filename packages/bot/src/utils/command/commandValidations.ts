@@ -13,6 +13,7 @@ import {
 import type { GuildQueue } from 'discord-player'
 import { errorEmbed, createErrorEmbed } from '../general/embeds'
 import { interactionReply } from '../general/interactionReply'
+import { botJoinBlock, type BotJoinBlock } from './botJoinBlock'
 import {
     handleError,
     createUserErrorMessage,
@@ -140,6 +141,47 @@ export function suggestVoiceChannelId(
 }
 
 /**
+ * Tells the member why the bot cannot get into their channel. Only asked when
+ * the bot is in no channel: otherwise the command is about the running session.
+ */
+async function refuseUnjoinableChannel(
+    interaction: ChatInputCommandInteraction,
+    channelId: string,
+    block: BotJoinBlock,
+): Promise<void> {
+    warnLog({
+        message: `requireVoiceChannel: bot cannot join (${block})`,
+        data: {
+            commandName: interaction.commandName,
+            guildId: interaction.guildId ?? undefined,
+            channelId,
+        },
+    })
+    if (!interaction.deferred && !interaction.replied) {
+        try {
+            await interaction.deferReply({ flags: 64 })
+        } catch {
+            // interactionReply below records an expired interaction.
+        }
+    }
+    const t = await translatorForInteraction(interaction)
+    const embed =
+        block === 'full'
+            ? createErrorEmbed(
+                  t('music.errors.voiceFullTitle'),
+                  t('music.errors.voiceFull', { channel: `<#${channelId}>` }),
+              )
+            : createErrorEmbed(
+                  t('music.station.missingPermissionsTitle'),
+                  t('music.station.missingPermissionsDescription'),
+              )
+    await interactionReply({
+        interaction,
+        content: { embeds: [embed], ephemeral: true },
+    })
+}
+
+/**
  * Refuses a command from outside voice. With `onJoin`, the refusal also
  * waits a few minutes for the member to join a channel and then runs it, so
  * a /play sent too early still plays.
@@ -149,7 +191,14 @@ export async function requireVoiceChannel(
     options: { onJoin?: () => Promise<void> } = {},
 ): Promise<boolean> {
     const member = interaction.member as GuildMember
-    if (member?.voice?.channel) return true
+    const channel = member?.voice?.channel
+    if (channel) {
+        const me = interaction.guild?.members?.me
+        const block = me?.voice?.channelId ? null : botJoinBlock(channel, me)
+        if (!block) return true
+        await refuseUnjoinableChannel(interaction, channel.id, block)
+        return false
+    }
 
     const suggestedChannelId = suggestVoiceChannelId(interaction)
     warnLog({

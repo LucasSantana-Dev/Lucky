@@ -2,7 +2,6 @@ import {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
-    PermissionFlagsBits,
     type ButtonInteraction,
     type GuildMember,
 } from 'discord.js'
@@ -24,6 +23,7 @@ import { resolveGuildQueue } from '../services/musicManagement/queueResolver'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { registerPendingPlay } from '../services/onboarding/playOnVoiceJoin'
 import { suggestVoiceChannelId } from '../utils/command/commandValidations'
+import { botJoinBlock } from '../utils/command/botJoinBlock'
 import { queueLeaveOptionsFor } from '../services/musicManagement/queueLeaveOptions'
 import { isAlteredVersionName } from './player/soundcloudMatcher'
 
@@ -309,28 +309,29 @@ export async function handleOnboardingStationButton(
         return
     }
 
-    const me = interaction.guild.members.me
-    const hasVoicePermissions = Boolean(
-        me &&
-        voiceChannel
-            .permissionsFor(me)
-            ?.has([PermissionFlagsBits.Connect, PermissionFlagsBits.Speak]),
-    )
-    if (!hasVoicePermissions) {
+    const block = botJoinBlock(voiceChannel, interaction.guild.members.me)
+    if (block) {
         logStationClick({
             guildId,
             genre: genre.id,
             started: false,
-            reason: 'missing_permissions',
+            reason: block,
         })
         await interactionReply({
             interaction,
             content: {
                 embeds: [
-                    createWarningEmbed(
-                        t('music.station.missingPermissionsTitle'),
-                        t('music.station.missingPermissionsDescription'),
-                    ),
+                    block === 'full'
+                        ? createWarningEmbed(
+                              t('music.errors.voiceFullTitle'),
+                              t('music.errors.voiceFull', {
+                                  channel: `<#${voiceChannel.id}>`,
+                              }),
+                          )
+                        : createWarningEmbed(
+                              t('music.station.missingPermissionsTitle'),
+                              t('music.station.missingPermissionsDescription'),
+                          ),
                 ],
                 ephemeral: true,
             },

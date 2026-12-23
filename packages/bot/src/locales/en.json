@@ -109,6 +109,8 @@
             "notInVoiceAutoStart": "Join {{channel}} (or any voice channel) in the next 3 minutes and your song starts by itself.",
             "notInVoiceAutoStartAny": "Join a voice channel in the next 3 minutes and your song starts by itself.",
             "notInVoiceStarting": "🎧 You joined {{channel}}, starting your song.",
+            "voiceFullTitle": "Voice channel is full",
+            "voiceFull": "{{channel}} has no room for me. Raise its user limit by one, or use another channel.",
             "notSameVoiceTitle": "Wrong voice channel",
             "notSameVoice": "Join {{channel}} to control the music.",
             "nothingPlaying": "Nothing is playing right now.",

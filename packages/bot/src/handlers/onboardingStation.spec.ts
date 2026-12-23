@@ -39,7 +39,13 @@ jest.mock('discord.js', () => {
         ActionRowBuilder: MockActionRowBuilder,
         ButtonBuilder: MockButtonBuilder,
         ButtonStyle: { Secondary: 'SECONDARY' },
-        PermissionFlagsBits: { Connect: 'CONNECT', Speak: 'SPEAK' },
+        ChannelType: { GuildStageVoice: 13 },
+        PermissionFlagsBits: {
+            ViewChannel: 'VIEW',
+            Connect: 'CONNECT',
+            Speak: 'SPEAK',
+            MoveMembers: 'MOVE',
+        },
     }
 })
 
@@ -123,11 +129,13 @@ import {
 import { handlePendingPlayVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
 
 type MockVoiceChannel = {
+    id: string
     permissionsFor: jest.Mock
 }
 
 function createVoiceChannel(hasPermissions: boolean): MockVoiceChannel {
     return {
+        id: 'voice-1',
         permissionsFor: jest.fn().mockReturnValue({
             has: jest.fn().mockReturnValue(hasPermissions),
         }),
@@ -323,6 +331,40 @@ describe('handleOnboardingStationButton', () => {
                 data: expect.objectContaining({
                     started: false,
                     reason: 'missing_permissions',
+                }),
+            }),
+        )
+    })
+
+    it('says the channel is full instead of starting a station nobody hears', async () => {
+        const interaction = createInteraction({
+            member: {
+                voice: {
+                    channel: {
+                        id: 'voice-1',
+                        full: true,
+                        permissionsFor: () => ({
+                            has: (asked: unknown) => asked !== 'MOVE',
+                        }),
+                    },
+                },
+            },
+        })
+
+        await handleOnboardingStationButton(partial(interaction))
+
+        expect(createWarningEmbedMock).toHaveBeenCalledWith(
+            'music.errors.voiceFullTitle',
+            'music.errors.voiceFull',
+        )
+        expect(
+            (interaction.client as { player: { play: jest.Mock } }).player.play,
+        ).not.toHaveBeenCalled()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    started: false,
+                    reason: 'full',
                 }),
             }),
         )

@@ -1,3 +1,4 @@
+import { PermissionFlagsBits, PermissionsBitField } from 'discord.js'
 import {
     isVoiceConnectTimeout,
     recoverFromVoiceConnectTimeout,
@@ -228,6 +229,36 @@ describe('voiceConnectTimeout', () => {
             connectionStatus: 'signalling',
         })
     })
+
+    it.each([
+        ['full', true, 'full'],
+        ['open', false, 'none'],
+    ])(
+        'logs whether Discord had a reason to ignore the join (%s channel)',
+        (_name, full, joinBlock) => {
+            const { queue } = stuckQueue({
+                guild: { id: 'guild-1', members: { me: { id: 'bot' } } },
+                channel: {
+                    id: 'vc-1',
+                    full,
+                    permissionsFor: () =>
+                        new PermissionsBitField([
+                            PermissionFlagsBits.ViewChannel,
+                            PermissionFlagsBits.Connect,
+                            PermissionFlagsBits.Speak,
+                        ]),
+                },
+            })
+
+            recoverFromVoiceConnectTimeout(queue as any, 1_000)
+
+            expect(warnLogMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ joinBlock }),
+                }),
+            )
+        },
+    )
 
     it('reports nothing at error level while a retry is still in progress', () => {
         const { queue, rejoin } = stuckQueue()
