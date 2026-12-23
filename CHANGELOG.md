@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.118.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.117.0...v2.118.0) (2026-12-23)
+
+
+### Features
+
+* **bot:** add a Play now button to queued /play replies ([#3877](https://github.com/LucasSantana-Dev/Lucky/issues/3877)) ([94c7514](https://github.com/LucasSantana-Dev/Lucky/commit/94c75149add073737930e0cd1799f4263ce4fd33))
+* **bot:** turn autoplay on and off with a command ([#3875](https://github.com/LucasSantana-Dev/Lucky/issues/3875)) ([a6fdb03](https://github.com/LucasSantana-Dev/Lucky/commit/a6fdb03873142adf3313e0ff645a952cfa1d07a5))
+* **site:** give the landing page a Portuguese and a Spanish address ([#3874](https://github.com/LucasSantana-Dev/Lucky/issues/3874)) ([98efad4](https://github.com/LucasSantana-Dev/Lucky/commit/98efad48264291f6a19b7a59b13a0adc67d9a6a3))
+
+
+### Bug Fixes
+
+* **autoplay:** learn from a stop early in an autoplay pick ([#3879](https://github.com/LucasSantana-Dev/Lucky/issues/3879)) ([0ade85b](https://github.com/LucasSantana-Dev/Lucky/commit/0ade85baf25bbc8b3d699e33875e568bbae9e511))
+* **autoplay:** treat a Deezer artist without a radio as an empty answer ([#3856](https://github.com/LucasSantana-Dev/Lucky/issues/3856)) ([8d29717](https://github.com/LucasSantana-Dev/Lucky/commit/8d2971732b1c755ba91f4d3e6e4a6756a23ed222))
+* **bot:** check in the background whether YouTube search is back ([#3866](https://github.com/LucasSantana-Dev/Lucky/issues/3866)) ([417614f](https://github.com/LucasSantana-Dev/Lucky/commit/417614f9cb892d79f1f717756515675c063217ae))
+* **bot:** count a removal survey Discord cannot deliver as undeliverable ([#3862](https://github.com/LucasSantana-Dev/Lucky/issues/3862)) ([e966f90](https://github.com/LucasSantana-Dev/Lucky/commit/e966f901cbdb6a5a53769d8b12c23b58be81c9ce))
+* **bot:** fill in the length of songs from pasted YouTube links ([#3868](https://github.com/LucasSantana-Dev/Lucky/issues/3868)) ([5892bfc](https://github.com/LucasSantana-Dev/Lucky/commit/5892bfc3316e557597eff864b50d15ff1667661e))
+* **bot:** keep the player controls when a 24/7 call empties ([#3852](https://github.com/LucasSantana-Dev/Lucky/issues/3852)) ([da4835c](https://github.com/LucasSantana-Dev/Lucky/commit/da4835c394b4365684c08f1b60a0d31b354717ca))
+* **bot:** send the muted, stage and idle notices in the server's language ([#3864](https://github.com/LucasSantana-Dev/Lucky/issues/3864)) ([35b03e8](https://github.com/LucasSantana-Dev/Lucky/commit/35b03e80f622fe9fe0a2bb05475ade5d988fbccc))
+* **bot:** start the welcome station when the person joins voice ([#3873](https://github.com/LucasSantana-Dev/Lucky/issues/3873)) ([2d09b59](https://github.com/LucasSantana-Dev/Lucky/commit/2d09b59ef7c0f254c41a3b1a05a8d717dd53f9d6))
+* **bot:** stop reporting late /play suggestions as errors and drop "Prod by" from searches ([#3876](https://github.com/LucasSantana-Dev/Lucky/issues/3876)) ([90476fc](https://github.com/LucasSantana-Dev/Lucky/commit/90476fcb1789c46812756a85ef1f5f8a76502903))
+* **deps:** bump the minor-patch group across 1 directory with 42 updates ([#3836](https://github.com/LucasSantana-Dev/Lucky/issues/3836)) ([ad928de](https://github.com/LucasSantana-Dev/Lucky/commit/ad928dea170931842d448f5fc10fce2833f8fd87))
+* **feedback:** ask admins only what is missing ([#3880](https://github.com/LucasSantana-Dev/Lucky/issues/3880)) ([c852914](https://github.com/LucasSantana-Dev/Lucky/commit/c852914252d8899c70f44aa1bf217b5cc44cdb4f))
+* **music:** clear the voice channel status before leaving ([#3881](https://github.com/LucasSantana-Dev/Lucky/issues/3881)) ([d9dcbb9](https://github.com/LucasSantana-Dev/Lucky/commit/d9dcbb9d289b3b1c979e9556eba76934acfc3fdb))
+* **music:** open a normal session when /play now:true starts the call ([#3884](https://github.com/LucasSantana-Dev/Lucky/issues/3884)) ([5597480](https://github.com/LucasSantana-Dev/Lucky/commit/55974806d4b579427ea71fa20ec0e2b70c21d5b5))
+* **music:** run the voice connect retry instead of cancelling it ([#3883](https://github.com/LucasSantana-Dev/Lucky/issues/3883)) ([5df3b8f](https://github.com/LucasSantana-Dev/Lucky/commit/5df3b8feb553cf203cbde198fe9433b8a8539ce1))
+* **music:** say why the bot cannot join a full or closed voice channel ([#3882](https://github.com/LucasSantana-Dev/Lucky/issues/3882)) ([46ee914](https://github.com/LucasSantana-Dev/Lucky/commit/46ee9141acad736b3b532ff5bca1d0fdc98e6061))
+* **onboarding:** start the station with the original song ([#3854](https://github.com/LucasSantana-Dev/Lucky/issues/3854)) ([ee29211](https://github.com/LucasSantana-Dev/Lucky/commit/ee292112f9cc65d68ffd375e33a0bb0d83d6a45b))
+* **play:** announce the real queue position when autoplay is on ([#3863](https://github.com/LucasSantana-Dev/Lucky/issues/3863)) ([e7b6b5e](https://github.com/LucasSantana-Dev/Lucky/commit/e7b6b5e97acf544cbaeca1d54f2ba2d6f680de56))
+* **player:** give each search its own track instead of a shared cached one ([#3867](https://github.com/LucasSantana-Dev/Lucky/issues/3867)) ([2d37616](https://github.com/LucasSantana-Dev/Lucky/commit/2d376168f061eff5325710c808de27282161fc6c))
+* **player:** give YouTube playlist songs their duration and artist ([#3855](https://github.com/LucasSantana-Dev/Lucky/issues/3855)) ([9608439](https://github.com/LucasSantana-Dev/Lucky/commit/96084390306c37e212a4bb313bf532f43ac15628))
+* **player:** go back to the default logged-in YouTube clients ([#3860](https://github.com/LucasSantana-Dev/Lucky/issues/3860)) ([469b4ca](https://github.com/LucasSantana-Dev/Lucky/commit/469b4caab458e6f5be9529e8cdce766d3119bcdc))
+* **player:** keep the rest of a track paused in an empty call ([#3851](https://github.com/LucasSantana-Dev/Lucky/issues/3851)) ([1e39220](https://github.com/LucasSantana-Dev/Lucky/commit/1e392202873bd283cccddab1d8c606fafc996c51))
+* **play:** explain why a song or Spotify link was not found ([#3853](https://github.com/LucasSantana-Dev/Lucky/issues/3853)) ([6d76fe2](https://github.com/LucasSantana-Dev/Lucky/commit/6d76fe2f327752c0f9d024775a4bc0529b5268c6))
+* **site:** tell people Lucky joined their server and what to do next ([#3872](https://github.com/LucasSantana-Dev/Lucky/issues/3872)) ([a58e9bc](https://github.com/LucasSantana-Dev/Lucky/commit/a58e9bc2e260343942110337618d129823ff5d2a))
+
+
+### Performance Improvements
+
+* **backend:** load the dashboard server list without per-server Discord calls ([#3858](https://github.com/LucasSantana-Dev/Lucky/issues/3858)) ([eb5a635](https://github.com/LucasSantana-Dev/Lucky/commit/eb5a6359cbbb14fbd73b46579bea64b1a291578d))
+* **bot:** answer commands in one call instead of two ([#3870](https://github.com/LucasSantana-Dev/Lucky/issues/3870)) ([a550c01](https://github.com/LucasSantana-Dev/Lucky/commit/a550c01b0b74afa6bdbf7244277c7045c26c4310))
+* **bot:** count the servers for metrics every 5 minutes ([#3857](https://github.com/LucasSantana-Dev/Lucky/issues/3857)) ([0681023](https://github.com/LucasSantana-Dev/Lucky/commit/06810237407e3347ca7cf61cc0584517a20791af))
+* **bot:** find the next Spotify song's match before it is due ([#3869](https://github.com/LucasSantana-Dev/Lucky/issues/3869)) ([869426f](https://github.com/LucasSantana-Dev/Lucky/commit/869426f53200f3660a390a089d0af83c2452fa92))
+* **bot:** look for the station's first song while Discord confirms the click ([#3878](https://github.com/LucasSantana-Dev/Lucky/issues/3878)) ([858bcb0](https://github.com/LucasSantana-Dev/Lucky/commit/858bcb0aca3469befae7e2f0546e430efb4396b6))
+* **bot:** start the /play search while Discord acknowledges it ([#3871](https://github.com/LucasSantana-Dev/Lucky/issues/3871)) ([2082592](https://github.com/LucasSantana-Dev/Lucky/commit/2082592cc25f62101cc32c2f9dfd844805c9c762))
+* **monitoring:** stop tracing health checks and metric scrapes ([#3865](https://github.com/LucasSantana-Dev/Lucky/issues/3865)) ([d3a87d1](https://github.com/LucasSantana-Dev/Lucky/commit/d3a87d1ad0248d1a4e97ff1dd4d8c334e28a9a19))
+* **player:** stop retrying YouTube without a login so often ([#3861](https://github.com/LucasSantana-Dev/Lucky/issues/3861)) ([1882f62](https://github.com/LucasSantana-Dev/Lucky/commit/1882f622cc679fc0feafe2b91d6302573fbe99ff))
+
 ## [2.117.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.116.0...v2.117.0) (2026-12-23)
 
 
