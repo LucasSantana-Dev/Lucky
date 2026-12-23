@@ -113,7 +113,7 @@ import {
     handleOnboardingStationButton,
     ONBOARDING_STATION_BUTTON_PREFIX,
     pickStationSeed,
-    pickStationQuery,
+    pickCleanSeed,
 } from './onboardingStation'
 
 type MockVoiceChannel = {
@@ -586,26 +586,65 @@ describe('pickStationSeed', () => {
     })
 })
 
-describe('pickStationQuery', () => {
-    it('keeps the genre query when the genre has no seed songs', () => {
-        expect(pickStationQuery({ query: 'lofi hip hop' })).toEqual({
-            query: 'lofi hip hop',
-        })
+describe('pickCleanSeed', () => {
+    const shape = { title: 'Shape of You', artist: 'Ed Sheeran' }
+    const upload = (title: string, author = 'someone', durationMS = 200_000) =>
+        partial({ title, author, durationMS })
+
+    // First songs of real station starts, 11 to 23/12.
+    it.each([
+        [
+            'Ed Sheeran & Sia - Shape of You / The Greatest / Cheap Thrills',
+            shape,
+        ],
+        [
+            'Dua Lipa - Levitating (Fixed Version)',
+            { title: 'Levitating', artist: 'Dua Lipa' },
+        ],
+        [
+            'The Weeknd - Blinding Lights (Fideles Edit)',
+            { title: 'Blinding Lights', artist: 'The Weeknd' },
+        ],
+        [
+            'The Weeknd Starboy 16D AUDIO',
+            { title: 'Starboy', artist: 'The Weeknd' },
+        ],
+        ['Ed Sheeran - Shape of You feat. Someone - Club Edit', shape],
+    ])('refuses "%s"', (title, seed) => {
+        expect(pickCleanSeed([upload(title)], seed)).toBeNull()
     })
 
-    it('starts with a known song and its artist', () => {
-        const seeds = [
-            { title: 'Blinding Lights', artist: 'The Weeknd' },
-            { title: 'Levitating', artist: 'Dua Lipa' },
-        ]
-        expect(pickStationQuery({ query: 'q', seeds }, () => 0.99)).toEqual({
-            query: 'Levitating Dua Lipa',
-            artist: 'Dua Lipa',
-        })
-        expect(pickStationQuery({ query: 'q', seeds }, () => 0)).toEqual({
-            query: 'Blinding Lights The Weeknd',
-            artist: 'The Weeknd',
-        })
+    it.each([
+        ['Shape of You', 'Ed Sheeran'],
+        ['Ed Sheeran - Shape of You', 'someone'],
+        ['Ed Sheeran - Shape Of You [Official Lyric Video]', 'someone'],
+        ['Shape of You (feat. Another Name)', 'edsheeranVEVO'],
+    ])('accepts "%s" by %s', (title, author) => {
+        expect(pickCleanSeed([upload(title, author)], shape)).toEqual(
+            expect.objectContaining({ title }),
+        )
+    })
+
+    it('refuses the right title when nothing names the artist', () => {
+        expect(pickCleanSeed([upload('Shape of You')], shape)).toBeNull()
+    })
+
+    it('refuses another song by the artist', () => {
+        expect(
+            pickCleanSeed([upload('Ed Sheeran', 'Ed Sheeran')], shape),
+        ).toBeNull()
+    })
+
+    it('refuses a preview and an hour-long loop', () => {
+        expect(
+            pickCleanSeed(
+                [
+                    upload('Shape of You', 'Ed Sheeran', 30_000),
+                    upload('Shape of You', 'Ed Sheeran', 3_600_000),
+                ],
+                shape,
+            ),
+        ).toBeNull()
     })
 })
 
@@ -635,88 +674,104 @@ describe('station seed', () => {
         expect(player.play.mock.calls[0][1]).toBe(song)
     })
 
-    it('starts the play button with a known song by its artist', async () => {
+    const playButton = (guildId: string) => {
         const interaction = createInteraction({
-            guildId: 'guild-seed-play',
+            guildId,
             customId: `${ONBOARDING_STATION_BUTTON_PREFIX}play`,
         })
-        const player = (
-            interaction.client as {
-                player: { play: jest.Mock; search: jest.Mock }
+        const { player } = interaction.client as {
+            player: { play: jest.Mock; search: jest.Mock }
+        }
+        return { interaction, player }
+    }
+    const remix = (query: string) => ({
+        title: `${query} Remix`,
+        durationMS: 200_000,
+        author: 'Fan',
+    })
+    const original = (query: string) => ({
+        title: query,
+        durationMS: 200_000,
+        author: 'Fan',
+    })
+
+    it('searches three hits at once and plays a clean upload', async () => {
+        const { interaction, player } = playButton('guild-seed-play')
+        const queries: string[] = []
+        player.search.mockImplementation(async (query: string) => {
+            queries.push(query)
+            const last = queries.length === 3
+            return {
+                tracks: [remix(query), ...(last ? [original(query)] : [])],
             }
-        ).player
-        // The artist is the query's tail: "<title> <artist>".
+        })
+
+        await handleOnboardingStationButton(partial(interaction))
+
+        expect(new Set(queries).size).toBe(3)
+        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(player.play.mock.calls[0][1]).toEqual(original(queries[2]))
+    })
+
+    it('does not wait for a slow search once a clean upload is found', async () => {
+        const { interaction, player } = playButton('guild-seed-fast')
+        player.search
+            .mockReturnValueOnce(new Promise(() => undefined))
+            .mockImplementation(async (query: string) => ({
+                tracks: [original(query)],
+            }))
+
+        await handleOnboardingStationButton(partial(interaction))
+
+        expect(player.play.mock.calls[0][1]).toEqual(
+            original(player.search.mock.calls[1][0]),
+        )
+    })
+
+    it('tries other hits when the first ones only have other versions', async () => {
+        const { interaction, player } = playButton('guild-seed-retry')
+        let calls = 0
         player.search.mockImplementation(async (query: string) => ({
-            tracks: [
-                { title: 'Song (cover)', durationMS: 200_000, author: 'Fan' },
-                {
-                    title: 'Original',
-                    durationMS: 200_000,
-                    author: query.split(' ').slice(-2).join(' '),
-                },
-            ],
+            tracks: [++calls > 3 ? original(query) : remix(query)],
         }))
 
         await handleOnboardingStationButton(partial(interaction))
 
-        expect(player.search.mock.calls[0][0]).not.toBe(
-            'popular music hits mix',
-        )
-        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(player.search).toHaveBeenCalledTimes(6)
         expect(player.play.mock.calls[0][1]).toEqual(
-            expect.objectContaining({ title: 'Original' }),
+            original(player.search.mock.calls[3][0]),
         )
     })
 
-    it('tries another hit when the first one only has covers', async () => {
-        const interaction = createInteraction({
-            guildId: 'guild-seed-retry',
-            customId: `${ONBOARDING_STATION_BUTTON_PREFIX}play`,
+    it('plays the closest upload when no hit has a clean one', async () => {
+        const { interaction, player } = playButton('guild-seed-closest')
+        const edit = (query: string) => ({
+            title: `${query} (Someone Edit)`,
+            durationMS: 200_000,
+            author: 'Fan',
         })
-        const player = (
-            interaction.client as {
-                player: { play: jest.Mock; search: jest.Mock }
-            }
-        ).player
-        player.search
-            .mockResolvedValueOnce({
-                tracks: [
-                    { title: 'Song (8D AUDIO)', durationMS: 200_000 },
-                    { title: 'Song slowed reverb', durationMS: 200_000 },
-                ],
-            })
-            .mockResolvedValueOnce({
-                tracks: [{ title: 'Original', durationMS: 200_000 }],
-            })
+        player.search.mockImplementation(async (query: string) => ({
+            tracks: [remix(query), edit(query)],
+        }))
 
         await handleOnboardingStationButton(partial(interaction))
 
-        expect(player.search).toHaveBeenCalledTimes(2)
-        expect(player.search.mock.calls[1][0]).not.toBe(
-            player.search.mock.calls[0][0],
-        )
-        expect(player.play).toHaveBeenCalledTimes(1)
         expect(player.play.mock.calls[0][1]).toEqual(
-            expect.objectContaining({ title: 'Original' }),
+            edit(player.search.mock.calls[0][0]),
         )
     })
 
-    it('does not retry the play button when the search fails', async () => {
-        const interaction = createInteraction({
-            guildId: 'guild-seed-no-retry',
-            customId: `${ONBOARDING_STATION_BUTTON_PREFIX}play`,
-        })
-        const player = (
-            interaction.client as {
-                player: { play: jest.Mock; search: jest.Mock }
-            }
-        ).player
+    it('does not repeat the searches when all of them fail', async () => {
+        const { interaction, player } = playButton('guild-seed-no-retry')
         player.search.mockRejectedValue(new Error('soundcloud down'))
 
         await handleOnboardingStationButton(partial(interaction))
 
-        expect(player.search).toHaveBeenCalledTimes(1)
+        expect(player.search).toHaveBeenCalledTimes(3)
         expect(player.play).toHaveBeenCalledTimes(1)
+        expect(player.play.mock.calls[0][1]).toBe(
+            player.search.mock.calls[0][0],
+        )
     })
 
     it('falls back to the query when the seed search throws', async () => {
