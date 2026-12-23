@@ -75,11 +75,27 @@ jest.mock('discord-player', () => ({
     },
 }))
 
-import { createPlayer } from './playerFactory'
+import { createPlayer as createRealPlayer } from './playerFactory'
+import { whenExtractorsReady } from './extractorReadiness'
 import { streamSpotifyTrackViaBridge } from './resilientStreamBridge'
 import { capSessionHistory } from './sessionHistoryCap'
 import { respectDisabledEffects } from './disabledEffects'
 import { errorLog } from '@lucky/shared/utils'
+
+// createPlayer() registers the extractors in the background. Ending the file
+// before that is over makes Jest fail the run with every test green.
+const players: Array<ReturnType<typeof createRealPlayer>> = []
+const createPlayer: typeof createRealPlayer = (params) => {
+    const player = createRealPlayer(params)
+    players.push(player)
+    return player
+}
+
+afterEach(async () => {
+    await Promise.all(
+        players.splice(0).map((player) => whenExtractorsReady(player, 4_000)),
+    )
+})
 
 describe('createPlayer Spotify bridge hook', () => {
     beforeEach(() => {
