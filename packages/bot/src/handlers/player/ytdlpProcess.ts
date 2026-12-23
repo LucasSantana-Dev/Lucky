@@ -336,6 +336,9 @@ function ytdlpPotProviderArgs(url: string): string[] {
 // (#3843, reverted): real plays then started in about 8 s instead of 5 s (prod
 // 2026-12-23). The gap matches the pre-roll wait yt-dlp applies per client. The
 // play probe did not show it: its videos started in 3.4 to 3.8 s.
+//
+// With cookies the default clients are only asked when visionos gives no direct
+// audio (ytdlp-plugins, first_client.py), so keep visionos first in the list.
 function ytdlpYoutubeClientArgs(url: string, withCookies: boolean): string[] {
     if (!isYoutubeYtDlpTarget(url)) return []
     const clients = withCookies ? 'visionos,default' : 'visionos'
