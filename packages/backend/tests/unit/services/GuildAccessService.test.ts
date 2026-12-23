@@ -32,6 +32,7 @@ const mockGetGuildMemberContext =
             userId: string,
         ) => Promise<{ nickname: string | null; roleIds: string[] } | null>
     >()
+const mockPrefetchBotGuilds = jest.fn<() => void>()
 const mockEnrichGuildsWithBotStatus =
     jest.fn<
         (
@@ -79,6 +80,7 @@ jest.mock('../../../src/services/GuildService', () => ({
         hasBotInGuild: (...args: [string]) => mockHasBotInGuild(...args),
         fetchGuildMemberContext: (...args: [string, string]) =>
             mockGetGuildMemberContext(...args),
+        prefetchBotGuilds: () => mockPrefetchBotGuilds(),
         enrichGuildsWithBotStatus: (...args: [DiscordGuild[]]) =>
             mockEnrichGuildsWithBotStatus(...args),
     },
@@ -258,6 +260,23 @@ describe('GuildAccessService', () => {
 
         expect(result.map((guild) => guild.id)).toEqual(['101'])
         expect(mockEnrichGuildsWithBotStatus).toHaveBeenCalledWith([guilds[0]])
+    })
+
+    test('loads the bot guild list while Discord answers the user list', async () => {
+        let answer: (guilds: DiscordGuild[]) => void = () => {}
+        mockGetUserGuilds.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve
+            }),
+        )
+        mockEnrichGuildsWithBotStatus.mockResolvedValue([])
+
+        const listing = guildAccessService.listAuthorizedGuilds(SESSION)
+        await Promise.resolve()
+
+        expect(mockPrefetchBotGuilds).toHaveBeenCalledTimes(1)
+        answer([])
+        await expect(listing).resolves.toEqual([])
     })
 
     test('listAuthorizedGuilds maps Discord 401 errors to unauthorized AppError', async () => {

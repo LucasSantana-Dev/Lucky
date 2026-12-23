@@ -1,4 +1,11 @@
-import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals'
+import {
+    describe,
+    test,
+    expect,
+    beforeEach,
+    afterEach,
+    jest,
+} from '@jest/globals'
 
 jest.mock('../../../src/utils/discordClientAccessor', () => ({
     getClient: jest.fn(() => null),
@@ -13,6 +20,7 @@ import {
     fetchWithRateLimitRetry,
     guildBotStatusService,
 } from '../../../src/services/GuildBotStatusService'
+import { metricsService } from '../../../src/services/MetricsCache'
 
 function jsonResponse(status: number, body: unknown): Response {
     const text = JSON.stringify(body)
@@ -160,5 +168,49 @@ describe('guildBotStatusService bot guild ids', () => {
         mockFetch.mockResolvedValueOnce(jsonResponse(500, { message: 'down' }))
 
         expect(await guildBotStatusService.hasBotInGuild('g1')).toBe(false)
+    })
+
+    test('finds the bot in a guild past the first page of 200', async () => {
+        const firstPage = Array.from({ length: 200 }, (_, i) => ({
+            id: `g${i}`,
+        }))
+        mockFetch
+            .mockResolvedValueOnce(jsonResponse(200, firstPage))
+            .mockResolvedValueOnce(jsonResponse(200, [{ id: 'g200' }]))
+
+        expect(await guildBotStatusService.hasBotInGuild('g200')).toBe(true)
+        expect(String(mockFetch.mock.calls[1][0])).toContain('after=g199')
+    })
+
+    test('takes member counts from the list, with no request per guild', async () => {
+        process.env.CLIENT_ID = 'client-id'
+        mockFetch.mockResolvedValueOnce(
+            jsonResponse(200, [
+                { id: 'g1', approximate_member_count: 42 },
+                { id: 'g2' },
+            ]),
+        )
+        const guild = (id: string) => ({
+            id,
+            name: id,
+            icon: null,
+            owner: true,
+            permissions: '8',
+            features: [],
+        })
+
+        const result = await guildBotStatusService.enrichGuildsWithBotStatus([
+            guild('g1'),
+            guild('g2'),
+            guild('g3'),
+        ])
+
+        expect(result.map((g) => [g.id, g.hasBot, g.memberCount])).toEqual([
+            ['g1', true, 42],
+            ['g2', true, null],
+            ['g3', false, null],
+        ])
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+        expect(metricsService.getGuildMetrics).not.toHaveBeenCalled()
     })
 })
