@@ -11,6 +11,7 @@ import { debugLog, errorLog, infoLog } from '@lucky/shared/utils'
 import { createErrorEmbed, createSuccessEmbed } from '../utils/general/embeds'
 import {
     MUSIC_BUTTON_IDS,
+    PLAY_NOW_BUTTON_PREFIX,
     QUEUE_BUTTON_PREFIX,
     LEADERBOARD_BUTTON_PREFIX,
 } from '../types/musicButtons'
@@ -38,6 +39,8 @@ import { buildListPageEmbed } from '../utils/general/responseEmbeds'
 import { levelService } from '@lucky/shared/services'
 import { setReplenishSuppressed } from '../services/musicManagement/replenishSuppressionStore'
 import { turnAutoplayOff } from './player/autoplayToggle'
+import { playQueuedNow } from './player/playQueuedNow'
+import { buildPlayResponseEmbed } from '../utils/music/nowPlayingEmbed'
 import { resumeAutoplay } from './player/autoplayFailureStreak'
 import { scheduleFollowUpCleanup } from './player/replyCleanup'
 import { buildTasteArtistRow } from '../services/musicTaste/tasteArtistButtons'
@@ -133,7 +136,8 @@ export async function handleMusicButtonInteraction(
         }
 
         if (
-            DJ_BUTTONS.has(interaction.customId) &&
+            (DJ_BUTTONS.has(interaction.customId) ||
+                interaction.customId.startsWith(PLAY_NOW_BUTTON_PREFIX)) &&
             !(await interactionMayControlMusic(
                 interaction,
                 interaction.guildId ?? '',
@@ -213,6 +217,9 @@ async function routeButtonAction(
         case MUSIC_BUTTON_IDS.QUEUE:
             return handleShowQueue(interaction, queue)
         default:
+            if (customId.startsWith(PLAY_NOW_BUTTON_PREFIX)) {
+                return handlePlayNow(interaction, queue)
+            }
             if (customId.startsWith(QUEUE_BUTTON_PREFIX)) {
                 return handleQueuePage(interaction, queue)
             }
@@ -409,6 +416,41 @@ async function handleSkip(
     queue.node.skip()
     debugLog({ message: 'Track skipped via button' })
     await maybePromptAutoplayFeedback(interaction, skippedAutoplay)
+}
+
+/** "Play now" on a queued song's /play reply, like `/play now:True`. */
+async function handlePlayNow(
+    interaction: ButtonInteraction,
+    queue: NonNullQueue,
+): Promise<void> {
+    const t = await translatorForInteraction(interaction)
+    const track = await playQueuedNow(
+        queue,
+        interaction.customId.slice(PLAY_NOW_BUTTON_PREFIX.length),
+    )
+    // Either way the button has nothing left to do.
+    if (!track) {
+        await interaction.editReply({ components: [] })
+        await interaction.followUp({
+            content: t('music.buttons.playNowGone'),
+            ephemeral: true,
+        })
+        return
+    }
+    await interaction.editReply({
+        embeds: [
+            buildPlayResponseEmbed(
+                {
+                    kind: 'nowPlaying',
+                    track,
+                    requestedBy: track.requestedBy ?? interaction.user,
+                },
+                t,
+            ),
+        ],
+        components: [],
+    })
+    debugLog({ message: 'Queued track played now via button' })
 }
 
 async function handleShuffle(

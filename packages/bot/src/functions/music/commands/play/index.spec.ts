@@ -199,6 +199,7 @@ jest.mock('../../../../utils/music/nowPlayingEmbed', () => ({
 jest.mock('../../../../utils/music/buttonComponents', () => ({
     createMusicControlButtons: (queue: unknown) =>
         createMusicControlButtonsMock(queue),
+    createPlayNowRow: (trackId: string) => ({ playNow: trackId }),
 }))
 
 jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
@@ -1453,6 +1454,7 @@ describe('play command: early reply and start failure (#2741)', () => {
 
         expect(interaction.editReply).toHaveBeenCalledWith({
             embeds: [expect.objectContaining({ type: 'error' })],
+            components: [],
         })
         // Not a second (ephemeral) reply on top of the early one.
         expect(interactionReplyMock).toHaveBeenCalledTimes(1)
@@ -1505,6 +1507,42 @@ describe('play command: early reply and start failure (#2741)', () => {
             expect.objectContaining({ queuePosition: 1 }),
         )
         expect(interaction.editReply).toHaveBeenCalledTimes(1)
+        // A song that waits its turn can be pulled to the front, in both the
+        // early reply and the corrected one.
+        const row = { components: [{ playNow: track.id }] }
+        expect(interactionReplyMock).toHaveBeenCalledWith(
+            expect.objectContaining({ content: expect.objectContaining(row) }),
+        )
+        expect(interaction.editReply).toHaveBeenCalledWith(
+            expect.objectContaining(row),
+        )
+    })
+
+    it.each([
+        ['a song that starts right away', null, searchResult],
+        [
+            'a playlist',
+            { repeatMode: 0, tracks: { size: 1, toArray: () => [track] } },
+            { ...searchResult, playlist: { title: 'Mix', url: 'https://x' } },
+        ],
+    ])('offers no Play now for %s', async (_name, queue, found) => {
+        const interaction = createInteraction('guild-1')
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        const client = createClient(
+            async (_channel: unknown, _query: unknown, opts: unknown) => {
+                await afterSearchOf(opts)(found)
+                return { track, searchResult: found }
+            },
+        )
+
+        await playCommand.execute({ client, interaction } as any)
+        await flushPromises()
+
+        expect(interactionReplyMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: expect.objectContaining({ components: [] }),
+            }),
+        )
     })
 
     it('announces the place ahead of the autoplay picks, with no second edit', async () => {

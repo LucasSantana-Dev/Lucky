@@ -689,7 +689,9 @@
                 "autoplay": "Autoplay"
             },
             "queueCleared": "🗑️ Queue cleared",
-            "autoplayOff": "🤖 Autoplay turned off for this session. To keep it off, use `/autoplay off`."
+            "autoplayOff": "🤖 Autoplay turned off for this session. To keep it off, use `/autoplay off`.",
+            "playNow": "Play now",
+            "playNowGone": "That song already played or is no longer in the queue."
         },
         "sessionResume": {
             "button": "Continue where you left off",
