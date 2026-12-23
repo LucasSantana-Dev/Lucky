@@ -122,8 +122,8 @@ export function trackTypoCost(
 
 // Words of four letters or more carry the meaning of a query; shorter ones
 // are mostly articles and particles ("o", "que", "os", "the", "de").
-function keyWords(query: string): string[] {
-    return wordsOf(query).filter((word) => Array.from(word).length >= 4)
+function isKeyWord(word: string): boolean {
+    return Array.from(word).length >= 4
 }
 
 /**
@@ -135,10 +135,16 @@ export function sharesKeyWord(
     track: Pick<Track, 'title' | 'author'>,
     query: string,
 ): boolean {
-    const wanted = keyWords(query)
+    const wanted = wordsOf(query).filter(isKeyWord)
     if (wanted.length === 0) return true
     const have = wordsOf(`${track.title ?? ''} ${track.author ?? ''}`)
-    return wanted.some((word) =>
-        have.some((h) => h === word || typoCost(word, h) !== null),
+    // Spaces are typed freely: "جانجان" is the song "جان جان" and "black pink"
+    // is BLACKPINK, so each side is also looked for as joined words.
+    const typed = wordsOf(query)
+    return (
+        wanted.some((word) => fieldTypoCost(word, have) !== null) ||
+        have.some(
+            (word) => isKeyWord(word) && fieldTypoCost(word, typed) !== null,
+        )
     )
 }
