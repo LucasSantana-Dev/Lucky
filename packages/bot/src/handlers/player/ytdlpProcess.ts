@@ -31,6 +31,7 @@ import {
     onRaceLost,
     raceLostByThisArm,
 } from './bridgeRace'
+import { YtDlpStageClock, ytDlpFailureLine } from './ytdlpStages'
 
 // Absolute path, not a bare "yt-dlp" resolved via PATH lookup (CWE-426):
 // the Dockerfile symlinks the venv binary to this fixed location. Override
@@ -386,6 +387,7 @@ function spawnTimed(
         return spawnYtDlp(url, cookiesArgs, timeoutMs)
     }
     const startedAt = Date.now()
+    const stages = new YtDlpStageClock()
     const report = (outcome: string, timing?: StartTiming) =>
         infoLog({
             message: 'Bridge: yt-dlp attempt',
@@ -395,9 +397,10 @@ function spawnTimed(
                 ms: Date.now() - startedAt,
                 timeoutMs,
                 ...timing,
+                ...stages.snapshot(),
             },
         })
-    return spawnYtDlp(url, cookiesArgs, timeoutMs).then(
+    return spawnYtDlp(url, cookiesArgs, timeoutMs, stages).then(
         (stream) => {
             report('ok')
             return stream
@@ -562,6 +565,7 @@ function spawnYtDlp(
     url: string,
     cookiesArgs: string[],
     timeoutMs = YTDLP_STREAM_START_TIMEOUT_MS,
+    stages?: YtDlpStageClock,
 ): Promise<Readable> {
     // Another source already won this play: spawning would only burn CPU.
     if (raceLostByThisArm()) return Promise.reject(new RaceLostError())
@@ -584,7 +588,9 @@ function spawnYtDlp(
                 ...audioFormatArgs,
                 '-o',
                 '-',
-                '--quiet',
+                // With `-o -` yt-dlp prints its steps to stderr, never into
+                // the audio on stdout.
+                ...(stages ? [] : ['--quiet']),
                 '--no-warnings',
                 '--no-progress',
                 '--js-runtimes',
@@ -623,13 +629,17 @@ function spawnYtDlp(
             )
         }, delayMs)
 
+        let settled = false
         const stderrChunks: Buffer[] = []
         assertDefined(proc.stderr, 'stderr guaranteed by stdio config').on(
             'data',
-            (chunk: Buffer) => stderrChunks.push(chunk),
+            (chunk: Buffer) => {
+                // Still drained after the start, but nothing reads it then.
+                if (settled) return
+                stderrChunks.push(chunk)
+                stages?.push(chunk)
+            },
         )
-
-        let settled = false
 
         // Losing a bridge race: stop now instead of running to the budget.
         onRaceLost(() => {
@@ -679,8 +689,10 @@ function spawnYtDlp(
             if (settled) return
             settled = true
             clearTimeout(timeout)
-            const stderr = Buffer.concat(stderrChunks).toString().trim()
-            const reason = stderr ? ` - ${stderr.split('\n')[0]}` : ''
+            const failure = ytDlpFailureLine(
+                Buffer.concat(stderrChunks).toString(),
+            )
+            const reason = failure ? ` - ${failure}` : ''
             if (code && code !== 0) {
                 reject(new Error(`yt-dlp exited with code ${code}${reason}`))
             } else {

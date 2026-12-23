@@ -532,6 +532,57 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
             .filter((entry) => entry.message === 'Bridge: yt-dlp attempt')
             .map((entry) => entry.data)
 
+    it('logs when each yt-dlp step began, for a start that worked', async () => {
+        mockSpawn.mockImplementationOnce(() => {
+            const proc = makeFakeProc()
+            setImmediate(() => {
+                proc.stderr.emit(
+                    'data',
+                    Buffer.from(
+                        '[youtube] Extracting URL: x\n[youtube] abc: Downloading webpage\n',
+                    ),
+                )
+                proc.stderr.emit(
+                    'data',
+                    Buffer.from(
+                        '[info] abc: Downloading 1 format(s): 251\n[download] Destination: -\n',
+                    ),
+                )
+                proc.stdout.emit('data', Buffer.from('bytes'))
+            })
+            return proc
+        })
+
+        await streamViaYtDlp(validUrl)
+
+        expect(attemptLogs()).toEqual([
+            expect.objectContaining({
+                outcome: 'ok',
+                extractAtMs: expect.any(Number),
+                webpageAtMs: expect.any(Number),
+                formatAtMs: expect.any(Number),
+                downloadAtMs: expect.any(Number),
+                formatId: '251',
+            }),
+        ])
+        expect(mockSpawn.mock.calls[0][1]).not.toContain('--quiet')
+    })
+
+    it('still retries with cookies when progress lines come before the sign-in error', async () => {
+        readableCookies()
+        script(`[youtube] abc123: Downloading webpage\n${SIGN_IN}`, 'ok')
+
+        await expect(streamViaYtDlp(validUrl)).resolves.toBeDefined()
+
+        expect(mockSpawn).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps SoundCloud downloads quiet', async () => {
+        script('ok')
+        await streamViaYtDlp('https://soundcloud.com/artist/song')
+        expect(mockSpawn.mock.calls[0][1]).toContain('--quiet')
+    })
+
     it('logs one timing line per YouTube attempt, with its kind and outcome', async () => {
         readableCookies()
         // Plays 1-2: plain:botcheck → cookies:ok (arms the fast-path shortcut).
