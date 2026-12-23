@@ -133,6 +133,14 @@ jobs:
                 # Docker registry refs must be lowercase; IMAGE_PREFIX preserves
                 # the GitHub owner's case (LucasSantana-Dev), so normalize here.
                 IMAGE="$(printf '%s' "${{ env.IMAGE_PREFIX }}-${{ matrix.service }}" | tr '[:upper:]' '[:lower:]')"
+                # One dropped connection here used to fail the job and abort the
+                # deploy (v2.119.3), so the pull gets three tries. The checks
+                # below run once: a failure there is about the image.
+                for attempt in 1 2 3; do
+                  docker pull --quiet "$IMAGE:${{ steps.meta.outputs.version }}" && break
+                  [ "$attempt" -lt 3 ] || exit 1
+                  sleep $((attempt * 5))
+                done
                 docker run --rm "$IMAGE:${{ steps.meta.outputs.version }}" yt-dlp --version
                 # Same po_token plugin check as ci.yml: this build may pull a
                 # newer yt-dlp than the PR build did.
