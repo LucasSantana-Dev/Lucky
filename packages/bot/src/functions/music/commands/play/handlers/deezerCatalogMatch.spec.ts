@@ -123,6 +123,17 @@ describe('findDeezerMatch', () => {
         expect(searchMock).toHaveBeenCalledTimes(2)
     })
 
+    it('shares one request between callers waiting for the same text', async () => {
+        searchMock.mockResolvedValue([hit('Vampira', 'Matuê')])
+        const [first, second] = await Promise.all([
+            findDeezerMatch('vampira matue'),
+            findDeezerMatch(' Vampira Matue'),
+        ])
+        expect(first?.artist).toBe('Matuê')
+        expect(second).toBe(first)
+        expect(searchMock).toHaveBeenCalledTimes(1)
+    })
+
     it('asks again after a failed call instead of caching it', async () => {
         searchMock.mockRejectedValueOnce(new Error('down'))
         expect(await findDeezerMatch('vampira matue')).toBeNull()

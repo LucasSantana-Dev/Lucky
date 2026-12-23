@@ -65,6 +65,24 @@ export async function findDeezerMatch(
     const key = text.toLowerCase()
     const cached = recallMatch(key)
     if (cached !== undefined) return cached
+    // /play asks while Discord still acknowledges the command, then again
+    // when it searches: the second caller gets the answer on its way.
+    const running = pendingMatches.get(key)
+    if (running) return running
+    const asked = askDeezer(text, key, timeoutMs).finally(() => {
+        pendingMatches.delete(key)
+    })
+    pendingMatches.set(key, asked)
+    return asked
+}
+
+const pendingMatches = new Map<string, Promise<DeezerMatch | null>>()
+
+async function askDeezer(
+    text: string,
+    key: string,
+    timeoutMs: number,
+): Promise<DeezerMatch | null> {
     const hits = await searchDeezerCatalogTracks(
         text,
         DEEZER_CANDIDATES,
