@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.118.3](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.2...v2.118.3) (2026-12-23)
+
+
+### Performance Improvements
+
+* **music:** stop at the first YouTube client that gives audio ([#3897](https://github.com/LucasSantana-Dev/Lucky/issues/3897)) ([d3e0f90](https://github.com/LucasSantana-Dev/Lucky/commit/d3e0f90f3d259af977c8e13bcdc2e5dbe7b7fc02))
+
 ## [2.118.2](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.1...v2.118.2) (2026-12-23)
 
 
