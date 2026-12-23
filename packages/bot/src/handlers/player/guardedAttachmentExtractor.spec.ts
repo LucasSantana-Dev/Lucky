@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { PassThrough, Readable } from 'node:stream'
-import { Player, QueryType } from 'discord-player'
+import { Player, QueryType, Util } from 'discord-player'
 import type { Track } from 'discord-player'
 import { Client } from 'discord.js'
 import {
@@ -671,7 +671,6 @@ describe('GuardedAttachmentExtractor hosts', () => {
             'cdn.discordapp.com',
             'media.discordapp.net',
             'archive.org',
-            'upload.wikimedia.org',
             'raw.githubusercontent.com',
         ])
     })
@@ -681,6 +680,7 @@ describe('GuardedAttachmentExtractor hosts', () => {
         'archive.org.evil.test',
         'evilarchive.org',
         'discordapp.com',
+        'upload.wikimedia.org',
     ])('never contacts %s by default, in handle or stream', async (host) => {
         const target = await serve(audio)
         const dnsSpy = answerDns('127.0.0.1')
@@ -851,16 +851,123 @@ describe('GuardedAttachmentExtractor hosts', () => {
     it.each([
         (url: string) => url.replace('http:', 'HTTP:'),
         (url: string) => ` ${url}`,
-    ])('opens a link written unusually (%#)', async (rewrite) => {
+    ])('opens and cleans a link written unusually (%#)', async (rewrite) => {
         const target = await serve(audio)
         const url = rewrite(target.url)
         const subject = extractor(local)
 
         const { tracks } = await search(subject, url)
 
-        expect(tracks.map((track) => [track.url, track.title])).toEqual([
-            [url, 'song.mp3'],
+        expect(
+            tracks.map((track) => [
+                track.url,
+                (track.raw as { engine?: string }).engine,
+                track.title,
+            ]),
+        ).toEqual([[target.url, target.url, 'song.mp3']])
+        await expect(read(subject, target.url)).resolves.toBe(
+            'not really audio',
+        )
+    })
+})
+
+describe('GuardedAttachmentExtractor track text', () => {
+    /** An MP3 that names its own title and artist. */
+    function taggedMp3(title: string, artist: string) {
+        const frame = (id: string, text: string) => {
+            const data = Buffer.from(`\0${text}`, 'latin1')
+            const header = Buffer.alloc(10)
+            header.write(id)
+            header.writeUInt32BE(data.length, 4)
+            return Buffer.concat([header, data])
+        }
+        const frames = Buffer.concat([
+            frame('TIT2', title),
+            frame('TPE1', artist),
         ])
-        await expect(read(subject, url)).resolves.toBe('not really audio')
+        const tag = Buffer.from([
+            0x49,
+            0x44,
+            0x33,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            frames.length,
+        ])
+        const mpeg = Buffer.alloc(417)
+        mpeg.set([0xff, 0xfb, 0x90, 0x00])
+        return Buffer.concat([tag, frames, ...Array(40).fill(mpeg)])
+    }
+
+    /** Names the server on the socket, as TLS does for an https link. */
+    function withServerNames() {
+        const get = http.get
+        jest.spyOn(http, 'get').mockImplementation(((
+            url: string | URL,
+            options: http.RequestOptions,
+            callback: (res: http.IncomingMessage) => void,
+        ) =>
+            get(url, options, (res) => {
+                Object.assign(res.socket, {
+                    servername: new URL(url).hostname,
+                })
+                callback(res)
+            })) as typeof http.get)
+    }
+
+    async function trackOf(path: string, handler: Handler = audio) {
+        const node = await serve(handler)
+        const front = await serve(
+            redirectTo(
+                `http://b.test:${node.port}/node/Can%C3%A7%C3%A3o_2.mp3`,
+            ),
+        )
+        answerDns('127.0.0.1')
+        const redirected = path === 'redirect'
+        const url = redirected
+            ? `http://a.test:${front.port}/Canção_2.mp3`
+            : `http://a.test:${node.port}${path}`
+        const { tracks } = await search(only('a.test', 'b.test'), url)
+        return tracks[0]
+    }
+
+    it.each([
+        ['/My Song_1.mp3', 'My Song\\_1.mp3'],
+        ['/My%20Song_1.mp3', 'My Song\\_1.mp3'],
+        ['redirect', 'Canção\\_2.mp3'],
+        ['/100%_sure.mp3', '100%\\_sure.mp3'],
+    ])('titles the untagged file of %s', async (path, title) => {
+        const track = await trackOf(path)
+
+        expect(track.title).toBe(title)
+        expect(track.cleanTitle).toBe(Util.cleanTitle(title, 'arbitrary'))
+        expect(track.description).toBe(`${title} by ${track.author}`)
+    })
+
+    it('shows the host of the user link as author after a redirect', async () => {
+        withServerNames()
+
+        const track = await trackOf('redirect')
+
+        expect(track.author).toBe('a.test')
+        expect(track.description).toBe(`${track.title} by a.test`)
+    })
+
+    it('keeps the title and author a tagged file names', async () => {
+        withServerNames()
+
+        const track = await trackOf('redirect', (_req, res) => {
+            res.writeHead(200, { 'content-type': 'audio/mpeg' })
+            res.end(taggedMp3('Tagged Song', 'Tag Artist'))
+        })
+
+        expect([track.title, track.author]).toEqual([
+            'Tagged Song',
+            'Tag Artist',
+        ])
+        expect(track.description).toBe('Tagged Song by Tag Artist')
     })
 })

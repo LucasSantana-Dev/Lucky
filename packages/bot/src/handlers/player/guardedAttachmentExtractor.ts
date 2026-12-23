@@ -2,13 +2,14 @@ import type { ChildProcess } from 'node:child_process'
 import type { IncomingMessage, RequestOptions } from 'node:http'
 import { finished, PassThrough, type Readable } from 'node:stream'
 import { AttachmentExtractor } from '@discord-player/extractor'
-import { QueryType } from 'discord-player'
+import { QueryType, Util } from 'discord-player'
 import type {
     ExtractorInfo,
     ExtractorSearchContext,
     SearchQueryType,
     Track,
 } from 'discord-player'
+import { escapeMarkdown } from 'discord.js'
 import { warnLog } from '@lucky/shared/utils'
 import { safeUrlOrigin } from '../../utils/monitoring/sentry'
 import { isHost } from '../../utils/general/urlHost'
@@ -25,12 +26,12 @@ const MAX_REDIRECTS = 3
 const REDIRECT_STATUSES = [301, 302, 303, 307, 308]
 
 // The host of a link sees the address of the server the bot runs on, so only
-// hosts whose uploaders cannot read access logs belong here.
+// hosts whose uploaders cannot read access logs belong here. Their subdomains
+// are included.
 export const DIRECT_LINK_HOSTS: readonly string[] = [
     'cdn.discordapp.com',
     'media.discordapp.net',
     'archive.org',
-    'upload.wikimedia.org',
     'raw.githubusercontent.com',
 ]
 
@@ -120,16 +121,25 @@ async function getFromAllowedHost(
     }
 }
 
-/** The title the parent gives a link whose file has no tags. */
+/** The last part of a link: the parent's title for a file without tags. */
 function fileName(url: string): string | undefined {
     return url.split('/').filter(Boolean).pop()?.split('?')[0].trim()
+}
+
+/** A percent-encoded name as a person reads it, or as it is if malformed. */
+function readableName(name: string): string {
+    try {
+        return decodeURIComponent(name)
+    } catch {
+        return name
+    }
 }
 
 /**
  * discord-player's AttachmentExtractor, limited to known file hosts on
  * public addresses. The bot does the download itself and hands over the bytes:
- * given a URL, FFmpeg would resolve the name and follow redirects on its own. It keeps the parent's
- * identifier, which the play command matches on.
+ * given a URL, FFmpeg would resolve the name and follow redirects on its own.
+ * It keeps the parent's identifier, which the play command matches on.
  */
 export class GuardedAttachmentExtractor extends AttachmentExtractor {
     private get guard(): Required<GuardOptions> {
@@ -159,9 +169,11 @@ export class GuardedAttachmentExtractor extends AttachmentExtractor {
         try {
             const callerOptions = context.requestOptions as
                 RequestOptions | undefined
+            // The link as sent, cleaned: it goes into embeds and searches.
+            const link = new URL(query)
             // The parent follows no redirects, so it gets where they lead.
             const file = await getFromAllowedHost(
-                query,
+                link.href,
                 guard,
                 request.signal,
                 callerOptions?.headers,
@@ -187,12 +199,21 @@ export class GuardedAttachmentExtractor extends AttachmentExtractor {
                 const raw = track.raw as { requestOptions?: unknown }
                 if (callerOptions) raw.requestOptions = callerOptions
                 else delete raw.requestOptions
-                // The link as sent: where it leads can change before playing.
-                if (track.title === fileName(file.href)) {
-                    track.title = fileName(query) ?? track.title
+                // The parent names an untagged file and its author after
+                // where the link led. The track constructor escapes titles.
+                const named = fileName(file.href) ?? ''
+                if (track.title === escapeMarkdown(named)) {
+                    const sent = fileName(query) ?? named
+                    track.title = escapeMarkdown(readableName(sent))
+                    track.cleanTitle = Util.cleanTitle(track.title, 'arbitrary')
                 }
-                track.url = query
-                Object.assign(track.raw, { engine: query })
+                if (track.author === new URL(file.href).hostname) {
+                    track.author = link.hostname
+                }
+                track.description = `${track.title} by ${track.author}`
+                // Not where the link led: that can change before playing.
+                track.url = link.href
+                Object.assign(track.raw, { engine: link.href })
             }
             return result
         } catch (error) {
