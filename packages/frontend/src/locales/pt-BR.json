@@ -601,6 +601,9 @@
                 "duration": "Mais tempo",
                 "tracks": "Mais músicas"
             },
+            "heard": "Com ouvintes ({{count}})",
+            "unheard": "Sem ouvintes ({{count}})",
+            "unheardHint": "O Lucky está na call, mas ninguém está ouvindo: modo 24/7 com a call vazia ou só gente com o áudio desligado. Não conta em \"Tocando agora\".",
             "noMatch": "Nenhuma sessão corresponde a estes filtros."
         },
         "servers": {
@@ -953,8 +956,8 @@
                 },
                 "sessionsNow": {
                     "label": "sessões agora",
-                    "short": "Servidores tocando agora",
-                    "help": "Servidores onde o Lucky está num canal de voz agora."
+                    "short": "Servidores com alguém ouvindo agora",
+                    "help": "Servidores onde pelo menos uma pessoa está ouvindo o Lucky agora. Call vazia no modo 24/7 não conta."
                 },
                 "listenersNow": {
                     "label": "ouvintes agora",
@@ -2362,8 +2365,8 @@
         "autoplay24h": "Escolhidas pelo autoplay",
         "listenersChart": "Pessoas ouvindo, últimas 24 h",
         "listenersChartSummary": "Pessoas ouvindo nas últimas 24 horas, pico de {{max}}",
-        "sessionsChart": "Calls tocando música, últimas 24 h",
-        "sessionsChartSummary": "Calls tocando música nas últimas 24 horas, pico de {{max}}",
+        "sessionsChart": "Calls com alguém ouvindo, últimas 24 h",
+        "sessionsChartSummary": "Calls com alguém ouvindo nas últimas 24 horas, pico de {{max}}",
         "tracksChart": "Faixas por hora, últimas 24 h",
         "tracksChartSummary": "{{count}} faixas tocadas nas últimas 24 horas",
         "tracks": "Faixas",

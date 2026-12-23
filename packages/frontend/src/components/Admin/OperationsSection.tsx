@@ -106,6 +106,27 @@ function SessionRow({ session }: Readonly<{ session: OpsLiveSession }>) {
     )
 }
 
+function SessionGroup({
+    title,
+    hint,
+    sessions,
+}: Readonly<{ title: string; hint?: string; sessions: OpsLiveSession[] }>) {
+    if (sessions.length === 0) return null
+    return (
+        <section aria-label={title} className='space-y-2'>
+            <h4 className='text-xs font-semibold text-lucky-text-secondary'>
+                {title}
+            </h4>
+            {hint && <p className='text-xs text-lucky-text-tertiary'>{hint}</p>}
+            <ul className='space-y-2'>
+                {sessions.map((session) => (
+                    <SessionRow key={session.guildId} session={session} />
+                ))}
+            </ul>
+        </section>
+    )
+}
+
 const selectClass =
     'lucky-focus-visible h-8 rounded-md border border-lucky-border bg-lucky-bg-tertiary px-2 text-xs text-lucky-text-primary'
 
@@ -191,6 +212,8 @@ function LivePanel({ live }: Readonly<{ live: OpsLiveReading }>) {
     }
     const { snapshot } = live
     const shown = filterSessions(snapshot.sessions, origin, status, sort)
+    const heard = shown.filter((s) => s.listeners > 0)
+    const unheard = shown.filter((s) => s.listeners === 0)
     return (
         <div className='space-y-4'>
             <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
@@ -235,14 +258,21 @@ function LivePanel({ live }: Readonly<{ live: OpsLiveReading }>) {
                             {t('admin.live.noMatch')}
                         </p>
                     ) : (
-                        <ul className='space-y-2'>
-                            {shown.map((session) => (
-                                <SessionRow
-                                    key={session.guildId}
-                                    session={session}
-                                />
-                            ))}
-                        </ul>
+                        <>
+                            <SessionGroup
+                                title={t('admin.live.heard', {
+                                    count: heard.length,
+                                })}
+                                sessions={heard}
+                            />
+                            <SessionGroup
+                                title={t('admin.live.unheard', {
+                                    count: unheard.length,
+                                })}
+                                hint={t('admin.live.unheardHint')}
+                                sessions={unheard}
+                            />
+                        </>
                     )}
                 </>
             )}
