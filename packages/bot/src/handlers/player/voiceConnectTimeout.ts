@@ -1,6 +1,7 @@
 import { endSession } from '../../services/musicManagement/sessionEndReason'
 import type { GuildQueue } from 'discord-player'
 import { errorLog, warnLog } from '@lucky/shared/utils'
+import { botJoinBlock } from '../../utils/command/botJoinBlock'
 
 /**
  * discord-player's StreamDispatcher.playStream stores the audio resource
@@ -57,6 +58,12 @@ type StuckDispatcher = {
     }
 }
 
+/** For the log: whether Discord had a reason to ignore the join. */
+function joinBlockOf(queue: GuildQueue): string {
+    if (!queue.channel) return 'no_channel'
+    return botJoinBlock(queue.channel, queue.guild.members?.me) ?? 'none'
+}
+
 /**
  * Returns true when the error was a voice connect timeout that left the queue
  * stuck and this function took care of it.
@@ -86,6 +93,7 @@ export function recoverFromVoiceConnectTimeout(
             data: {
                 guildId,
                 connectionStatus,
+                joinBlock: joinBlockOf(queue),
                 hadTrack: Boolean(track),
                 attempts: state.attempts,
             },
@@ -117,6 +125,7 @@ export function recoverFromVoiceConnectTimeout(
         data: {
             guildId,
             connectionStatus,
+            joinBlock: joinBlockOf(queue),
             title: track.title,
             attempt: state.attempts,
             delayMs,

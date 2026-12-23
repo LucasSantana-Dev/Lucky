@@ -620,9 +620,58 @@ describe('requireVoiceChannel onboarding hint', () => {
         )
     })
 
+    it.each([
+        [
+            'full',
+            { full: true, botPerms: JOIN },
+            'music.errors.voiceFullTitle',
+            'music.errors.voiceFull|<#vc-1>',
+        ],
+        [
+            'closed to the bot',
+            { full: false, botPerms: NONE },
+            'music.station.missingPermissionsTitle',
+            'music.station.missingPermissionsDescription',
+        ],
+    ])(
+        'says why it cannot join when the channel is %s',
+        async (_name, { full, botPerms }, title, description) => {
+            const channel = { ...voiceChannel('vc-1', 2, { botPerms }), full }
+            const interaction = makeGuildInteraction([], {
+                member: { id: 'user-1', voice: { channel } },
+            })
+
+            await expect(
+                requireVoiceChannel(asCommand(interaction)),
+            ).resolves.toBe(false)
+
+            const { content } = interactionReplyMock.mock.calls[0][0]
+            expect(content.ephemeral).toBe(true)
+            expect(content.embeds[0].data).toEqual({ title, description })
+        },
+    )
+
+    it('does not judge the channel while the bot plays somewhere else', async () => {
+        const channel = { ...voiceChannel('vc-1', 2), full: true }
+        const interaction = makeGuildInteraction([], {
+            member: { id: 'user-1', voice: { channel } },
+        })
+        Object.assign(interaction.guild.members.me, {
+            voice: { channelId: 'vc-2' },
+        })
+
+        await expect(requireVoiceChannel(asCommand(interaction))).resolves.toBe(
+            true,
+        )
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+    })
+
     it('passes without replying when the member is in voice', async () => {
         const interaction = makeGuildInteraction([], {
-            member: { id: 'user-1', voice: { channel: { id: 'vc-1' } } },
+            member: {
+                id: 'user-1',
+                voice: { channel: voiceChannel('vc-1', 1) },
+            },
         })
 
         await expect(requireVoiceChannel(asCommand(interaction))).resolves.toBe(
