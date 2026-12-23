@@ -789,6 +789,11 @@ jobs:
                   from yt_dlp_plugins.extractor import getpot_bgutil_http as http
                   print('yt-dlp', yt_dlp.version.__version__, 'bgutil plugin', http.BgUtilHTTPPTP.PROVIDER_VERSION)
                   "
+                  # The player cache plugin changes yt-dlp internals, which a
+                  # version bump may move. Solve a small fake player twice.
+                  docker run --rm \
+                    -v "$PWD/packages/bot/ytdlp-plugins/check_player_cache.py:/check_player_cache.py:ro" \
+                    lucky-bot:ci sh -c "mkdir -p ~/.cache/yt-dlp && /opt/ytdlp/bin/python /check_player_cache.py /opt/ytdlp-plugins"
             # ESM load-time bugs (bare JSON imports, a missing file extension
             # add-js-extensions.js failed to patch, a circular import) pass every
             # other check and only surface when Node actually loads the built

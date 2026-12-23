@@ -331,6 +331,10 @@ RUN mkdir -p downloads logs && \
     chown -R bot:nodejs /app/downloads /app/logs /app/node_modules/@prisma && \
     chmod -R 755 /app/downloads
 
+# yt-dlp plugin that keeps YouTube's processed player script between songs. It
+# loads with the po_token plugin above (--plugin-dirs /opt/ytdlp-plugins).
+COPY packages/bot/ytdlp-plugins/player-cache /opt/ytdlp-plugins/player-cache
+
 # Late layers, kept last so a release commit (root version bump) or a new
 # COMMIT_SHA only invalidates these tiny layers, not the COPY --from layers
 # above. The real root package.json carries the version the runtime reports
