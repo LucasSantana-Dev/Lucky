@@ -37,6 +37,7 @@ import {
     searchYtDlpCandidates,
     streamViaYtDlp,
     streamViaYtDlpSearch,
+    PLAIN_BOTCHECK_SKIP_MAX_MS,
     PLAIN_BOTCHECK_SKIP_WINDOW_MS,
     YTDLP_COOKIES_STREAM_START_TIMEOUT_MS,
     YTDLP_KILL_ESCALATION_MS,
@@ -628,7 +629,7 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         expect(spawnArgs(4)).toContain('--cookies')
     })
 
-    it('does not arm the shortcut when the second bot-check is outside the window', async () => {
+    it('arms the shortcut on two bot-checks in a row, however far apart', async () => {
         readableCookies()
         jest.useFakeTimers({ doNotFake: ['setImmediate'] })
         try {
@@ -642,7 +643,66 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
             await streamViaYtDlp(validUrl)
 
             expect(mockSpawn).toHaveBeenCalledTimes(5)
-            expect(spawnArgs(4)).not.toContain('--cookies')
+            expect(spawnArgs(4)).toContain('--cookies')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('does not arm the shortcut when plain streamed between two bot-checks', async () => {
+        readableCookies()
+        script(SIGN_IN, 'ok', 'ok', SIGN_IN, 'ok', 'ok')
+        for (let play = 0; play < 4; play += 1) await streamViaYtDlp(validUrl)
+
+        expect(mockSpawn).toHaveBeenCalledTimes(6)
+        expect(spawnArgs(5)).not.toContain('--cookies')
+    })
+
+    it('waits longer after each refused re-check, up to the maximum', async () => {
+        readableCookies()
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            await armFastPath()
+            const waits = [1, 2, 4, 8, 8].map(
+                (times) => times * PLAIN_BOTCHECK_SKIP_WINDOW_MS,
+            )
+            expect(waits.at(-1)).toBe(PLAIN_BOTCHECK_SKIP_MAX_MS)
+
+            for (const wait of waits) {
+                // Just before the wait ends: still cookies only.
+                jest.advanceTimersByTime(wait - 1)
+                mockSpawn.mockClear()
+                script('ok')
+                await streamViaYtDlp(validUrl)
+                expect(spawnArgs(0)).toContain('--cookies')
+
+                // At the end: plain is tried again, and refused.
+                jest.advanceTimersByTime(1)
+                mockSpawn.mockClear()
+                script(SIGN_IN, 'ok')
+                await streamViaYtDlp(validUrl)
+                expect(spawnArgs(0)).not.toContain('--cookies')
+            }
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('counts bot-checks that ran at the same time as one refusal', async () => {
+        readableCookies()
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            script(SIGN_IN, SIGN_IN, SIGN_IN, SIGN_IN, 'ok', 'ok', 'ok', 'ok')
+            await Promise.all(
+                [1, 2, 3, 4].map(async () => streamViaYtDlp(validUrl)),
+            )
+
+            jest.advanceTimersByTime(PLAIN_BOTCHECK_SKIP_WINDOW_MS)
+            mockSpawn.mockClear()
+            script('ok')
+            await streamViaYtDlp(validUrl)
+
+            expect(spawnArgs(0)).not.toContain('--cookies')
         } finally {
             jest.useRealTimers()
         }
