@@ -19,6 +19,7 @@ import { createErrorEmbed } from '../../../../../utils/general/embeds'
 import { interactionReply } from '../../../../../utils/general/interactionReply'
 import { moveUserTrackToPriority } from '../../../../../services/musicManagement/queueManipulation'
 import { buildPlayResponseEmbed } from '../../../../../utils/music/nowPlayingEmbed'
+import { createPlayNowRow } from '../../../../../utils/music/buttonComponents'
 import {
     isNowPlayingPanelRendered,
     registerNowPlayingMessage,
@@ -107,6 +108,24 @@ function buildQueuedEmbed({
           )
 }
 
+type QueuedReply = {
+    embeds: [ReturnType<typeof buildQueuedEmbed>]
+    components: ReturnType<typeof createPlayNowRow>[]
+}
+
+/**
+ * The reply for a found song. One that has to wait its turn carries "Play
+ * now": members were sending /play and pressing skip seconds later.
+ */
+function buildQueuedReply(input: QueuedEmbedInput): QueuedReply {
+    const { searchResult, track, queuePosition, t } = input
+    const waits = queuePosition > 0 && !searchResult.playlist && track.id
+    return {
+        embeds: [buildQueuedEmbed(input)],
+        components: waits ? [createPlayNowRow(track.id, t)] : [],
+    }
+}
+
 /** The guild's language, or English when it cannot be read. */
 async function resolveTranslator(
     interaction: ChatInputCommandInteraction,
@@ -137,10 +156,10 @@ function isSameResolvedTrack(a: Track, b: Track): boolean {
  */
 async function editOriginalReply(
     interaction: ChatInputCommandInteraction,
-    embed: unknown,
+    reply: Pick<QueuedReply, 'components'> & { embeds: unknown[] },
 ): Promise<boolean> {
     try {
-        await interaction.editReply({ embeds: [embed as never] })
+        await interaction.editReply(reply as never)
         return true
     } catch (error) {
         debugLog({
@@ -160,7 +179,14 @@ async function replaceReplyWithError(
     interaction: ChatInputCommandInteraction,
     embed: unknown,
 ): Promise<void> {
-    if (await editOriginalReply(interaction, embed)) return
+    if (
+        await editOriginalReply(interaction, {
+            embeds: [embed],
+            // An error has no song to play now.
+            components: [],
+        })
+    )
+        return
     const channel = interaction.channel
     try {
         if (channel && 'send' in channel) {
@@ -358,7 +384,7 @@ function createEarlyReplier(
         const queueNow = resolveGuildQueue(client, guildId).queue
         const queuePosition =
             hadQueueBeforePlay && queueNow ? expectedQueuePosition(queueNow) : 0
-        const embed = buildQueuedEmbed({
+        const reply = buildQueuedReply({
             searchResult,
             track: found,
             interaction,
@@ -370,7 +396,7 @@ function createEarlyReplier(
             queuePosition,
             sent: interactionReply({
                 interaction,
-                content: { embeds: [embed] },
+                content: reply,
             }).catch(() => undefined),
         }
         debugLog({
@@ -459,14 +485,14 @@ function resolveQueuePosition(
 async function sendFinalReply(
     interaction: ChatInputCommandInteraction,
     earlyReply: EarlyReply | null,
-    embed: ReturnType<typeof buildQueuedEmbed>,
+    reply: QueuedReply,
     track: Track,
     queuePosition: number,
 ): Promise<void> {
     if (!earlyReply) {
         await interactionReply({
             interaction,
-            content: { embeds: [embed] },
+            content: reply,
         })
         return
     }
@@ -478,7 +504,7 @@ async function sendFinalReply(
         !isSameResolvedTrack(earlyReply.track, track) ||
         earlyReply.queuePosition !== queuePosition
     ) {
-        await editOriginalReply(interaction, embed)
+        await editOriginalReply(interaction, reply)
     }
 }
 
@@ -503,7 +529,7 @@ async function completePlay(
     }
 
     const queuePosition = resolveQueuePosition(queue, track, hadQueueBeforePlay)
-    const embed = buildQueuedEmbed({
+    const reply = buildQueuedReply({
         searchResult: result.searchResult,
         track,
         interaction,
@@ -515,7 +541,7 @@ async function completePlay(
         await sendFinalReply(
             interaction,
             early.reply,
-            embed,
+            reply,
             track,
             queuePosition,
         )

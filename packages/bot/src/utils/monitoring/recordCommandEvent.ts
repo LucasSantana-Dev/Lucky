@@ -40,16 +40,17 @@ const readSubcommand = (
 
 // The music panel's button ids are a fixed set (music_skip, music_stop...),
 // so they can go in the log without growing its cardinality; any other
-// customId stays out, since some carry ids or pages.
+// customId stays out, since some carry ids or pages. What follows a colon is
+// an id ("music_play_now:<track>") and is dropped.
 const PANEL_BUTTON_ID = /^music_[a-z_]{2,30}$/
 
 function panelButtonOf(
     interaction: RecordCommandEventParams['interaction'],
 ): string | undefined {
     const customId = (interaction as { customId?: unknown }).customId
-    return typeof customId === 'string' && PANEL_BUTTON_ID.test(customId)
-        ? customId
-        : undefined
+    if (typeof customId !== 'string') return undefined
+    const button = customId.split(':', 1)[0] ?? ''
+    return PANEL_BUTTON_ID.test(button) ? button : undefined
 }
 
 // One log line per command, so Sentry can split a slow command into Discord's

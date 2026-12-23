@@ -78,8 +78,17 @@ describe('recordCommandEvent', () => {
             known: true,
             commandName: 'queue_button',
         })
+        recordCommandEvent({
+            interaction: interaction({ customId: 'music_play_now:123456' }),
+            kind: 'component',
+            outcome: 'ok',
+            startedAt: Date.now(),
+            known: true,
+            commandName: 'music_button',
+        })
         expect(infoLogMock.mock.calls[0][0].data.button).toBe('music_stop')
         expect(infoLogMock.mock.calls[1][0].data.button).toBeUndefined()
+        expect(infoLogMock.mock.calls[2][0].data.button).toBe('music_play_now')
     })
 
     it('keeps the row and metrics when the timing log throws', () => {

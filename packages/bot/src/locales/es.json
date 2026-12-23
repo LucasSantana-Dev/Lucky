@@ -688,7 +688,9 @@
                 "autoplay": "Autoplay"
             },
             "queueCleared": "🗑️ Cola vaciada",
-            "autoplayOff": "🤖 Autoplay desactivado en esta sesión. Para dejarlo siempre desactivado, usa `/autoplay off`."
+            "autoplayOff": "🤖 Autoplay desactivado en esta sesión. Para dejarlo siempre desactivado, usa `/autoplay off`.",
+            "playNow": "Reproducir ahora",
+            "playNowGone": "Esa canción ya sonó o ya no está en la cola."
         },
         "sessionResume": {
             "button": "Continuar donde lo dejaste",

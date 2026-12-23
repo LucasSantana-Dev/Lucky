@@ -13,6 +13,8 @@ export const MUSIC_BUTTON_IDS = {
     QUEUE: 'music_queue',
 } as const
 
+/** On a "queued" /play reply; the queued track's id follows. */
+export const PLAY_NOW_BUTTON_PREFIX = 'music_play_now:'
 export const QUEUE_BUTTON_PREFIX = 'queue_page'
 export const LEADERBOARD_BUTTON_PREFIX = 'leaderboard_page'
 

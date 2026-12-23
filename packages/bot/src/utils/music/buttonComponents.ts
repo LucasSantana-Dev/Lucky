@@ -5,10 +5,25 @@ import { QueueRepeatMode } from 'discord-player'
 import type { TFunction } from 'i18next'
 import {
     MUSIC_BUTTON_IDS,
+    PLAY_NOW_BUTTON_PREFIX,
     QUEUE_BUTTON_PREFIX,
     LEADERBOARD_BUTTON_PREFIX,
 } from '../../types/musicButtons'
 import { repeatQueuePrevious } from './repeatQueuePrevious'
+
+/** "Play now" on a queued song's /play reply: jumps the queue and skips. */
+export function createPlayNowRow(
+    trackId: string,
+    t: TFunction,
+): ActionRowBuilder<ButtonBuilder> {
+    return new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+            .setCustomId(`${PLAY_NOW_BUTTON_PREFIX}${trackId}`)
+            .setEmoji('⏭️')
+            .setLabel(t('music.buttons.playNow'))
+            .setStyle(ButtonStyle.Secondary),
+    )
+}
 
 export function createMusicControlButtons(
     queue: GuildQueue,

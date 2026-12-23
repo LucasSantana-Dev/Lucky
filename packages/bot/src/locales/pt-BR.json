@@ -688,7 +688,9 @@
                 "autoplay": "Autoplay"
             },
             "queueCleared": "🗑️ Fila limpa",
-            "autoplayOff": "🤖 Autoplay desligado nesta sessão. Para deixar sempre desligado, use `/autoplay off`."
+            "autoplayOff": "🤖 Autoplay desligado nesta sessão. Para deixar sempre desligado, use `/autoplay off`.",
+            "playNow": "Tocar agora",
+            "playNowGone": "Essa música já tocou ou não está mais na fila."
         },
         "sessionResume": {
             "button": "Continuar de onde parou",

@@ -1,6 +1,6 @@
 import { partial } from '../../tests/utils/partial.js'
 import type { GuildQueue } from 'discord-player'
-import { MUSIC_BUTTON_IDS } from '../types/musicButtons'
+import { MUSIC_BUTTON_IDS, PLAY_NOW_BUTTON_PREFIX } from '../types/musicButtons'
 
 const resolveGuildQueueMock = jest.fn()
 const refreshMusicComponentsMock = jest.fn((..._args: unknown[]) => [
@@ -10,6 +10,12 @@ const setFeedbackMock = jest.fn<Promise<boolean>, unknown[]>()
 
 const markIntentionalStopMock = jest.fn()
 const scheduleFollowUpCleanupMock = jest.fn()
+jest.mock('../utils/music/nowPlayingEmbed', () => ({
+    buildPlayResponseEmbed: (context: { kind: string; track: unknown }) => ({
+        kind: context.kind,
+        track: context.track,
+    }),
+}))
 jest.mock('./player/replyCleanup', () => ({
     scheduleFollowUpCleanup: (...args: unknown[]) =>
         scheduleFollowUpCleanupMock(...args),
@@ -1042,5 +1048,64 @@ describe('handleMusicButtonInteraction - DJ role', () => {
         )
 
         expect(setFeedbackMock).toHaveBeenCalled()
+    })
+})
+
+describe('handleMusicButtonInteraction - Play now on a queued song', () => {
+    const asked = { id: 'asked', title: 'Asked', requestedBy: { tag: 'ana' } }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getGuildSettingsMock.mockResolvedValue(null)
+    })
+
+    function press(tracks: unknown[]) {
+        const node = { skip: jest.fn(), remove: jest.fn() }
+        const queue = createQueue({
+            guild: { id: 'guild-1' },
+            channel: { id: 'vc-1' },
+            currentTrack: { id: 'playing' },
+            tracks: { toArray: () => tracks, at: (i: number) => tracks[i] },
+            node,
+            insertTrack: jest.fn(),
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        const interaction = createInteraction(`${PLAY_NOW_BUTTON_PREFIX}asked`)
+        return { node, interaction }
+    }
+
+    it('plays the song and turns the reply into a now-playing one', async () => {
+        const { node, interaction } = press([asked])
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(node.skip).toHaveBeenCalledTimes(1)
+        expect(interaction.editReply).toHaveBeenCalledWith({
+            embeds: [{ kind: 'nowPlaying', track: asked }],
+            components: [],
+        })
+    })
+
+    it('says the song is gone, takes the button off and skips nothing', async () => {
+        const { node, interaction } = press([{ id: 'other' }])
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(node.skip).not.toHaveBeenCalled()
+        expect(interaction.editReply).toHaveBeenCalledWith({ components: [] })
+        expect(interaction.followUp).toHaveBeenCalledWith({
+            content: 'music.buttons.playNowGone',
+            ephemeral: true,
+        })
+    })
+
+    it('refuses a listener without the DJ role', async () => {
+        getGuildSettingsMock.mockResolvedValue({ djRoleId: 'role-dj' })
+        const { node, interaction } = press([asked])
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(node.skip).not.toHaveBeenCalled()
+        expect(interaction.editReply).not.toHaveBeenCalled()
     })
 })
