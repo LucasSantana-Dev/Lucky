@@ -131,7 +131,7 @@ describe('SearchCache', () => {
         await expect(track.requestMetadata()).resolves.toBe('extractor data')
     })
 
-    it('answers the same text search again, for an hour', async () => {
+    it('answers the same YouTube search again for six hours, and a link for one', async () => {
         await remember([song(), song('youtube', `${URL}2`)])
         const urls = async (query: string) =>
             (await ask(query)).tracks.map((t) => t.url)
@@ -139,8 +139,20 @@ describe('SearchCache', () => {
         await expect(urls('another song')).resolves.toEqual([])
 
         jest.advanceTimersByTime(HOUR_MS)
-        await expect(urls('a song')).resolves.toEqual([])
         await expect(urls(URL)).resolves.toEqual([])
+        jest.advanceTimersByTime(5 * HOUR_MS - 1)
+        await expect(urls('a song')).resolves.toHaveLength(2)
+        jest.advanceTimersByTime(1)
+        await expect(urls('a song')).resolves.toEqual([])
+    })
+
+    it('keeps a SoundCloud search for an hour', async () => {
+        await remember([song('soundcloud')], 'a', QueryType.SOUNDCLOUD_SEARCH)
+        const hits = async () =>
+            (await ask('a', QueryType.SOUNDCLOUD_SEARCH)).tracks.length
+        await expect(hits()).resolves.toBe(1)
+        jest.advanceTimersByTime(HOUR_MS)
+        await expect(hits()).resolves.toBe(0)
     })
 
     it('does not mix engines, nor keep what another extractor answered', async () => {
@@ -162,5 +174,11 @@ describe('SearchCache', () => {
         await remember(many, 'x', QueryType.YOUTUBE_PLAYLIST)
         expect((await ask(URL)).tracks).toEqual([])
         expect((await ask('https://example.com/1999')).tracks).toHaveLength(1)
+        // The links a search brings do not push searches out.
+        expect((await ask('a song')).tracks).toHaveLength(1)
+
+        for (let i = 0; i < 500; i++) await remember([song()], `other ${i}`)
+        expect((await ask('a song')).tracks).toEqual([])
+        expect((await ask('other 0')).tracks).toHaveLength(1)
     })
 })
