@@ -94,24 +94,21 @@ describe('interactionReply', () => {
                 deferred: false,
                 replied: false,
                 deferReply: jest.fn().mockResolvedValue(undefined),
+                reply: jest.fn().mockResolvedValue(undefined),
                 editReply: jest.fn().mockResolvedValue(undefined),
                 followUp: jest.fn().mockResolvedValue(undefined),
             } as unknown as ChatInputCommandInteraction
         })
 
-        it('defers reply and edits when not yet deferred or replied', async () => {
+        it('answers in one call when nothing was sent yet', async () => {
             await interactionReply({
                 interaction: mockInteraction,
                 content: { content: 'test message' },
             })
 
-            expect(mockInteraction.deferReply).toHaveBeenCalledWith({
-                flags: undefined,
-            })
-            expect(
-                (mockInteraction as unknown as { editReply: jest.Mock })
-                    .editReply,
-            ).toHaveBeenCalled()
+            expect(mockInteraction.reply).toHaveBeenCalledTimes(1)
+            expect(mockInteraction.deferReply).not.toHaveBeenCalled()
+            expect(mockInteraction.editReply).not.toHaveBeenCalled()
         })
 
         it('sets ephemeral flag when ephemeral is true', async () => {
@@ -120,9 +117,9 @@ describe('interactionReply', () => {
                 content: { content: 'secret', ephemeral: true },
             })
 
-            expect(mockInteraction.deferReply).toHaveBeenCalledWith({
-                flags: 64,
-            })
+            expect(mockInteraction.reply).toHaveBeenCalledWith(
+                expect.objectContaining({ flags: 64 }),
+            )
         })
 
         it('calls followUp when already replied', async () => {
@@ -151,8 +148,8 @@ describe('interactionReply', () => {
                 'error occurred',
             )
             const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
+                mockInteraction as unknown as { reply: jest.Mock }
+            ).reply.mock.calls[0][0]
             expect(callArgs.embeds).toBeDefined()
             expect(callArgs.embeds?.length).toBeGreaterThan(0)
         })
@@ -165,8 +162,8 @@ describe('interactionReply', () => {
 
             expect(mockInfoEmbed).toHaveBeenCalledWith('Info', 'some info')
             const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
+                mockInteraction as unknown as { reply: jest.Mock }
+            ).reply.mock.calls[0][0]
             expect(callArgs.embeds).toBeDefined()
         })
 
@@ -177,8 +174,8 @@ describe('interactionReply', () => {
             })
 
             const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
+                mockInteraction as unknown as { reply: jest.Mock }
+            ).reply.mock.calls[0][0]
             expect(callArgs.embeds?.length || 0).toBe(0)
         })
 
@@ -210,8 +207,8 @@ describe('interactionReply', () => {
             })
 
             const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
+                mockInteraction as unknown as { reply: jest.Mock }
+            ).reply.mock.calls[0][0]
             expect(callArgs.embeds?.[0]).toEqual({ title: 'Custom' })
         })
 
@@ -231,8 +228,8 @@ describe('interactionReply', () => {
             ).toHaveBeenCalled()
         })
 
-        it('handles error during deferReply gracefully', async () => {
-            mockInteraction.deferReply = jest
+        it('handles a failed first answer gracefully', async () => {
+            mockInteraction.reply = jest
                 .fn()
                 .mockRejectedValue(new Error('Defer failed'))
 
@@ -245,6 +242,7 @@ describe('interactionReply', () => {
         })
 
         it('handles error during editReply gracefully', async () => {
+            mockInteraction.deferred = true
             mockInteraction.editReply = jest
                 .fn()
                 .mockRejectedValue(new Error('Edit failed'))
@@ -257,16 +255,14 @@ describe('interactionReply', () => {
             ).resolves.toBeUndefined()
         })
 
-        it('removes flags from processed content before sending', async () => {
+        it('drops the deprecated ephemeral key, which discord.js warns about', async () => {
             await interactionReply({
                 interaction: mockInteraction,
                 content: { content: 'test', ephemeral: true },
             })
 
-            const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
-            expect(callArgs.flags).toBeUndefined()
+            const callArgs = jest.mocked(mockInteraction.reply).mock.calls[0][0]
+            expect(callArgs).not.toHaveProperty('ephemeral')
         })
     })
 
@@ -286,6 +282,7 @@ describe('interactionReply', () => {
                 deferred: false,
                 replied: false,
                 deferReply: jest.fn().mockResolvedValue(undefined),
+                reply: jest.fn().mockResolvedValue(undefined),
                 editReply: jest.fn().mockResolvedValue(undefined),
                 followUp: jest.fn().mockResolvedValue(undefined),
             } as unknown as ButtonInteraction
@@ -298,12 +295,11 @@ describe('interactionReply', () => {
             })
 
             expect(
-                (mockInteraction as unknown as { editReply: jest.Mock })
-                    .editReply,
+                (mockInteraction as unknown as { reply: jest.Mock }).reply,
             ).toHaveBeenCalled()
             const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
+                mockInteraction as unknown as { reply: jest.Mock }
+            ).reply.mock.calls[0][0]
             expect(callArgs.embeds).toBeDefined()
         })
 
@@ -313,18 +309,17 @@ describe('interactionReply', () => {
                 content: { content: 'secret', ephemeral: true },
             })
 
-            expect(mockInteraction.deferReply).toHaveBeenCalledWith({
-                flags: 64,
-            })
+            expect(mockInteraction.reply).toHaveBeenCalledWith(
+                expect.objectContaining({ flags: 64 }),
+            )
             expect(
-                (mockInteraction as unknown as { editReply: jest.Mock })
-                    .editReply,
+                (mockInteraction as unknown as { reply: jest.Mock }).reply,
             ).toHaveBeenCalled()
         })
 
-        it('wraps deferReply failure with the real error as cause', async () => {
+        it('wraps a failed first answer with the real error as cause', async () => {
             const deferError = new Error('Interaction expired')
-            mockInteraction.deferReply = jest.fn().mockRejectedValue(deferError)
+            mockInteraction.reply = jest.fn().mockRejectedValue(deferError)
 
             await interactionReply({
                 interaction: mockInteraction,
@@ -337,7 +332,7 @@ describe('interactionReply', () => {
         })
 
         it('treats an expired interaction (10062) as expected, not an error', async () => {
-            mockInteraction.deferReply = jest.fn().mockRejectedValue(
+            mockInteraction.reply = jest.fn().mockRejectedValue(
                 Object.assign(new Error('Unknown interaction'), {
                     code: 10062,
                 }),
@@ -355,6 +350,7 @@ describe('interactionReply', () => {
         })
 
         it('still reports a 10062 from editReply after a successful defer', async () => {
+            mockInteraction.deferred = true
             mockInteraction.editReply = jest.fn().mockRejectedValue(
                 Object.assign(new Error('Unknown interaction'), {
                     code: 10062,
@@ -371,6 +367,7 @@ describe('interactionReply', () => {
         })
 
         it('propagates the raw error when editReply fails', async () => {
+            mockInteraction.deferred = true
             const editError = new Error('Discord API error')
             mockInteraction.editReply = jest.fn().mockRejectedValue(editError)
 
@@ -415,6 +412,7 @@ describe('interactionReply', () => {
                 deferred: false,
                 replied: false,
                 deferReply: jest.fn().mockResolvedValue(undefined),
+                reply: jest.fn().mockResolvedValue(undefined),
                 editReply: jest.fn().mockResolvedValue(undefined),
                 followUp: jest.fn().mockResolvedValue(undefined),
             } as unknown as ModalSubmitInteraction
@@ -427,12 +425,11 @@ describe('interactionReply', () => {
             })
 
             expect(
-                (mockInteraction as unknown as { editReply: jest.Mock })
-                    .editReply,
+                (mockInteraction as unknown as { reply: jest.Mock }).reply,
             ).toHaveBeenCalled()
             const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
+                mockInteraction as unknown as { reply: jest.Mock }
+            ).reply.mock.calls[0][0]
             expect(callArgs.embeds).toBeDefined()
         })
     })
@@ -451,6 +448,7 @@ describe('interactionReply', () => {
                 deferred: false,
                 replied: false,
                 deferReply: jest.fn().mockResolvedValue(undefined),
+                reply: jest.fn().mockResolvedValue(undefined),
                 editReply: jest.fn().mockResolvedValue(undefined),
                 followUp: jest.fn().mockResolvedValue(undefined),
             } as unknown as Interaction
@@ -461,12 +459,11 @@ describe('interactionReply', () => {
             })
 
             expect(
-                (mockInteraction as unknown as { editReply: jest.Mock })
-                    .editReply,
+                (mockInteraction as unknown as { reply: jest.Mock }).reply,
             ).toHaveBeenCalled()
             const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
+                mockInteraction as unknown as { reply: jest.Mock }
+            ).reply.mock.calls[0][0]
             expect(callArgs.embeds).toBeDefined()
         })
     })
@@ -487,6 +484,7 @@ describe('interactionReply', () => {
                 deferred: false,
                 replied: false,
                 deferReply: jest.fn().mockResolvedValue(undefined),
+                reply: jest.fn().mockResolvedValue(undefined),
                 editReply: jest.fn().mockResolvedValue(undefined),
                 followUp: jest.fn().mockResolvedValue(undefined),
             } as unknown as ChatInputCommandInteraction
@@ -499,12 +497,11 @@ describe('interactionReply', () => {
             })
 
             expect(
-                (mockInteraction as unknown as { editReply: jest.Mock })
-                    .editReply,
+                (mockInteraction as unknown as { reply: jest.Mock }).reply,
             ).toHaveBeenCalled()
             const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
+                mockInteraction as unknown as { reply: jest.Mock }
+            ).reply.mock.calls[0][0]
             expect(callArgs.embeds || callArgs.content).toBeDefined()
         })
 
@@ -515,8 +512,7 @@ describe('interactionReply', () => {
             })
 
             expect(
-                (mockInteraction as unknown as { editReply: jest.Mock })
-                    .editReply,
+                (mockInteraction as unknown as { reply: jest.Mock }).reply,
             ).toHaveBeenCalled()
         })
 
@@ -532,8 +528,8 @@ describe('interactionReply', () => {
             })
 
             const callArgs = (
-                mockInteraction as unknown as { editReply: jest.Mock }
-            ).editReply.mock.calls[0][0]
+                mockInteraction as unknown as { reply: jest.Mock }
+            ).reply.mock.calls[0][0]
             expect(callArgs.embeds?.length).toBe(2)
         })
 
@@ -575,6 +571,7 @@ describe('interactionReply', () => {
                 deferred: true,
                 replied: true,
                 deferReply: jest.fn().mockResolvedValue(undefined),
+                reply: jest.fn().mockResolvedValue(undefined),
                 editReply: jest.fn().mockResolvedValue(undefined),
                 followUp: jest.fn().mockResolvedValue(undefined),
             } as unknown as ChatInputCommandInteraction
@@ -594,12 +591,10 @@ describe('interactionReply', () => {
             ).not.toHaveBeenCalled()
         })
 
-        it('handles deferReply that fails silently', async () => {
+        it('handles a first answer that fails silently', async () => {
             mockInteraction.deferred = false
             mockInteraction.replied = false
-            mockInteraction.deferReply = jest
-                .fn()
-                .mockRejectedValue(new Error())
+            mockInteraction.reply = jest.fn().mockRejectedValue(new Error())
 
             await expect(
                 interactionReply({
@@ -646,6 +641,7 @@ describe('interactionReply', () => {
                 guildId: 'guild-123',
                 user: { id: 'user-456' },
                 deferReply: jest.fn().mockResolvedValue(undefined),
+                reply: jest.fn().mockRejectedValue(new Error('Reply failed')),
                 editReply: jest
                     .fn()
                     .mockRejectedValue(new Error('Edit failed')),
@@ -671,9 +667,7 @@ describe('interactionReply', () => {
         })
 
         it('captures non-Error values by wrapping them in Error', async () => {
-            mockInteraction.editReply = jest
-                .fn()
-                .mockRejectedValue('String error')
+            mockInteraction.reply = jest.fn().mockRejectedValue('String error')
 
             await interactionReply({
                 interaction: mockInteraction,
@@ -704,6 +698,7 @@ describe('interactionReply', () => {
                 deferred: false,
                 replied: false,
                 deferReply: jest.fn().mockResolvedValue(undefined),
+                reply: jest.fn().mockRejectedValue(new Error('Reply failed')),
                 editReply: jest.fn().mockRejectedValue(new Error('Failed')),
                 followUp: jest.fn().mockResolvedValue(undefined),
             } as unknown as Interaction
@@ -736,11 +731,11 @@ describe('interactionReply', () => {
             expect(mockCaptureException).toHaveBeenCalled()
         })
 
-        it('attaches real caught error as cause when deferReply fails', async () => {
+        it('attaches the real error as cause when the first answer fails', async () => {
             const deferError = new Error('Interaction expired')
             mockInteraction.deferred = false
             mockInteraction.replied = false
-            mockInteraction.deferReply = jest.fn().mockRejectedValue(deferError)
+            mockInteraction.reply = jest.fn().mockRejectedValue(deferError)
 
             await interactionReply({
                 interaction: mockInteraction,
@@ -754,6 +749,7 @@ describe('interactionReply', () => {
         })
 
         it('propagates the raw error to Sentry when editReply fails', async () => {
+            mockInteraction.deferred = true
             const editError = new Error('Discord API error')
             mockInteraction.editReply = jest.fn().mockRejectedValue(editError)
 
