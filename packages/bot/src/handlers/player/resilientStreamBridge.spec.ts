@@ -2562,8 +2562,8 @@ describe('yt-dlp and SoundCloud race (#2871)', () => {
 // protected, and the play ended as "all stages exhausted" without ever asking
 // YouTube, where the same song streams.
 describe('a SoundCloud upload that cannot be streamed', () => {
-    const scTrack = () =>
-        makeTrack({ url: 'https://soundcloud.com/test-artist/test-track' })
+    const scUrl = 'https://soundcloud.com/test-artist/test-track'
+    const scTrack = () => makeTrack({ url: scUrl })
     const drm = new Error('ERROR: [soundcloud] 1: This video is DRM protected')
 
     beforeEach(() => {
@@ -2575,9 +2575,7 @@ describe('a SoundCloud upload that cannot be streamed', () => {
         mockIsAvailable.mockReturnValue(true)
         mockIsYtDlpBlocked.mockReturnValue(false)
         mockStreamViaYtDlp.mockImplementation((url: string) =>
-            url.includes('soundcloud.com')
-                ? Promise.reject(drm)
-                : Promise.resolve(fakeStream),
+            url === scUrl ? Promise.reject(drm) : Promise.resolve(fakeStream),
         )
     })
 
