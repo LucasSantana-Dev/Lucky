@@ -331,6 +331,22 @@ describe('createResilientStream', () => {
         )
     })
 
+    it('gives a song without a length the one yt-dlp reports', async () => {
+        const track = Object.assign(
+            makeTrack({ url: 'https://www.youtube.com/watch?v=abc123' }),
+            { duration: '00:00', durationMS: 0 },
+        )
+        const stream = new PassThrough()
+        jest.mocked(readFile).mockResolvedValueOnce('opus|128|48000|213\n')
+        await captureSourceAudioQuality(stream, 'temp')
+        mockStreamViaYtDlp.mockResolvedValueOnce(stream)
+
+        await createResilientStream(track)
+        await new Promise((resolve) => setImmediate(resolve))
+
+        expect(track.duration).toBe('03:33')
+    })
+
     describe('play stage telemetry', () => {
         const stageCalls = () =>
             mockObserve.mock.calls.map(

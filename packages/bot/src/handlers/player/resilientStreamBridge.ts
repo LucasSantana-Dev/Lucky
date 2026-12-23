@@ -1,4 +1,7 @@
-import { bindSourceAudioQuality } from './sourceAudioQuality'
+import {
+    bindSourceAudioQuality,
+    fillUnknownDuration,
+} from './sourceAudioQuality'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { streamViaYtDlpPrewarmed } from './nextTrackPrewarm'
 import { takePrewarmConsumer, type PrewarmConsumer } from './prewarmIdentity'
@@ -967,6 +970,8 @@ export function createResilientStream(
     return prewarmConsumerContext.run(fallback ? 'ambiguous' : consumer, () =>
         createResilientStreamInContext(track, passKey).then((stream) => {
             bindSourceAudioQuality(track, stream)
+            // Not awaited: the song must not wait for its length.
+            void fillUnknownDuration(track, stream)
             return stream
         }),
     )
