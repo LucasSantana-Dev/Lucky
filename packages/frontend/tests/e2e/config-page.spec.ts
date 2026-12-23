@@ -23,7 +23,11 @@ test.describe('Config Page', () => {
                 .locator('#lucky-main-content')
                 .getByText('Configuration', { exact: true }),
         ).toBeVisible()
-        await expect(page.getByText('Server: Test Server 1')).toBeVisible()
+        await expect(
+            page
+                .locator('#lucky-main-content')
+                .getByText('Server: Test Server 1'),
+        ).toBeVisible()
     })
 
     test('displays module cards with guild selected', async ({ page }) => {
