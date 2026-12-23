@@ -127,8 +127,10 @@ const LIVE_REQUEST_MARKERS = new Set([
 
 // Folds accents and case but keeps every script's letters and digits, so
 // Japanese, Korean or Cyrillic titles can still pass the title gate.
+// "\u00d7" is a symbol, not a letter: "4\u00d74\u00d7U" is uploaded as "4x4xU".
 function normalize(value: string): string {
     return value
+        .replaceAll('\u00d7', 'x')
         .normalize('NFD')
         .replace(/\p{M}/gu, '')
         .toLowerCase()
@@ -254,6 +256,9 @@ type MatchContext = {
     // Words after the last ":" of a title in "Series: Song" form ("Atlas:
     // Two" is uploaded as "Two"); empty when the title has no such part.
     subtitleTokens: string[]
+    // Words before the first " / " of a title that joins two songs ("Oitavo
+    // Anjo / Porque...", uploaded as "Oitavo Anjo"); empty without one.
+    leadTokens: string[]
     // Words of a title with masked letters ("Bull***t"), each "*" standing
     // for one letter; null when nothing is masked.
     maskedWords: string[] | null
@@ -276,6 +281,7 @@ function buildContext(target: YouTubeMatchTarget): MatchContext {
         gateTitle: coreTitle,
         gateTokens: words(coreTitle),
         subtitleTokens: subtitleWords(coreTitle),
+        leadTokens: leadWords(coreTitle),
         maskedWords: maskedTitleWords(coreTitle),
         gateCompact: hasNonLatinLetter(coreTitle)
             ? ''
@@ -299,6 +305,14 @@ function subtitleWords(coreTitle: string): string[] {
     const before = words(coreTitle.slice(0, cut))
     const after = words(coreTitle.slice(cut + 1))
     return before.length && after.length ? after : []
+}
+
+function leadWords(coreTitle: string): string[] {
+    const cut = coreTitle.indexOf(' / ')
+    if (cut <= 0) return []
+    return words(coreTitle.slice(cut + 3)).length
+        ? words(coreTitle.slice(0, cut))
+        : []
 }
 
 // Spotify censors some titles ("Bull***t", and the stored title may carry
@@ -531,6 +545,36 @@ function isSubtitleOnlyTitle(ctx: MatchContext, title: string): boolean {
     )
 }
 
+// Shortest run of opening words that counts as a cut-off title: fewer are
+// often another song of the same artist ("Love Me" / "Love Me Do").
+const CUT_TITLE_MIN_WORDS = 5
+
+// The artist's upload carries only the start of the title: cut off because it
+// is very long ("She's the Prettiest Girl at the Party and She..."), or the
+// first of two joined songs ("Oitavo Anjo / Porque..."). Only the artist's
+// own channel within 2 s passes, so another song with the same opening words
+// does not.
+function isCutTitleOnArtistChannel(
+    ctx: MatchContext,
+    candidate: YtSearchCandidate,
+): boolean {
+    const delta = durationDelta(ctx, candidate)
+    if (delta === null || delta > CROSS_SCRIPT_MAX_DELTA_SEC) return false
+    if (!isOwnArtistChannel(ctx, candidate.channel)) return false
+    const parts = TITLE_SEPARATORS.reduce(
+        (acc, sep) => acc.flatMap((p) => p.split(sep)),
+        [candidate.title.replace(TAG_RE, ' ')],
+    ).map(words)
+    return parts.some((part) => {
+        const opens = part.every((w, i) => w === ctx.gateTokens[i])
+        return (
+            opens &&
+            (part.length >= CUT_TITLE_MIN_WORDS ||
+                (part.length > 0 && part.length === ctx.leadTokens.length))
+        )
+    })
+}
+
 // Title gates beyond the plain token overlap, each for a title shape the
 // overlap cannot see (Wiggler and Palácio do Loló, 6/12):
 // - "Atlas: Two" uploaded as "Two": the part after ":" on the artist's
@@ -577,6 +621,7 @@ function passesTitleGate(
         isTranslatedTitleOnArtistChannel(ctx, candidate) ||
         (crossScript && isCrossScriptUpload(ctx, candidate)) ||
         isRespelledTitleByArtist(ctx, candidate, titleNorm) ||
+        isCutTitleOnArtistChannel(ctx, candidate) ||
         passesAltTitleGate(ctx, candidate, titleNorm)
     )
 }
