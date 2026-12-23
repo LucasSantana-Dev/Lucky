@@ -4,9 +4,15 @@ import { normalizeTrackKey } from '../../services/musicRecommendation/autoplay/s
 import { clearSessionMoodCache } from '../../services/musicRecommendation/autoplay/replenisher'
 import { isRecommendationAutoplay } from './autoplayOutcomeTracking'
 
+/**
+ * The people in the bot's call. discord-player drops the queue's channel
+ * before it emits queueDelete, so by then the call is read from the bot's own
+ * voice state, which only clears once the gateway confirms the leave.
+ */
 export function listenerIds(queue: GuildQueue): string[] {
-    return queue.channel
-        ? [...queue.channel.members.values()]
+    const channel = queue.channel ?? queue.guild.members?.me?.voice?.channel
+    return channel
+        ? [...channel.members.values()]
               .filter((member) => !member.user.bot)
               .map((member) => member.id)
         : []
