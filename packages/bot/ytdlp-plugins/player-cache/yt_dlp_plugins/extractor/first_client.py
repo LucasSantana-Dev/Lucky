@@ -24,7 +24,7 @@ def _is_direct_audio(stream):
         and not any(stream.get(key) for key in _NOT_WHOLE_FILE))
 
 
-def _is_enough(player_responses):
+def is_enough(player_responses):
     if any((pr.get('videoDetails') or {}).get('isLive') for pr in player_responses):
         return False
     return any(
@@ -42,7 +42,7 @@ def _first_client_with_audio(extract):
             responses, player_urls = extract(self, clients[:1], *args, **kwargs)
         except ExtractorError:
             return extract(self, clients[1:], *args, **kwargs)
-        if _is_enough(responses):
+        if is_enough(responses):
             return responses, player_urls
         try:
             more_responses, more_player_urls = extract(self, clients[1:], *args, **kwargs)

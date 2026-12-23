@@ -802,6 +802,10 @@ jobs:
                   docker run --rm \
                     -v "$PWD/packages/bot/ytdlp-plugins/check_first_client.py:/check_first_client.py:ro" \
                     lucky-bot:ci /opt/ytdlp/bin/python /check_first_client.py /opt/ytdlp-plugins
+                  # And for the one that skips the video page.
+                  docker run --rm \
+                    -v "$PWD/packages/bot/ytdlp-plugins/check_skip_webpage.py:/check_skip_webpage.py:ro" \
+                    lucky-bot:ci /opt/ytdlp/bin/python /check_skip_webpage.py /opt/ytdlp-plugins
             # ESM load-time bugs (bare JSON imports, a missing file extension
             # add-js-extensions.js failed to patch, a circular import) pass every
             # other check and only surface when Node actually loads the built

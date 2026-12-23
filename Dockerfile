@@ -333,8 +333,8 @@ RUN mkdir -p downloads logs && \
 
 # yt-dlp plugins that make songs start sooner: one keeps YouTube's processed
 # player script between songs, one skips manifests it does not need, one stops
-# at the first client that gives direct audio. They load with the po_token
-# plugin above (--plugin-dirs /opt/ytdlp-plugins).
+# at the first client that gives direct audio, one skips the video page. They
+# load with the po_token plugin above (--plugin-dirs /opt/ytdlp-plugins).
 COPY packages/bot/ytdlp-plugins/player-cache /opt/ytdlp-plugins/player-cache
 
 # Late layers, kept last so a release commit (root version bump) or a new
