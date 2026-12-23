@@ -1,0 +1,636 @@
+import dns from 'node:dns'
+import { EventEmitter } from 'node:events'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { PassThrough, Readable } from 'node:stream'
+import { Player, QueryType } from 'discord-player'
+import type { Track } from 'discord-player'
+import { Client } from 'discord.js'
+import { GuardedAttachmentExtractor } from './guardedAttachmentExtractor'
+import { createPublicLookup, isPublicAddress } from './publicAddress'
+
+// ESM only, and Jest cannot require it. The extractor uses it for local files.
+jest.mock('file-type', () => ({ fromFile: jest.fn() }))
+
+const warnLog = jest.fn()
+const debugLog = jest.fn()
+jest.mock('@lucky/shared/utils', () => ({
+    warnLog: (...args: unknown[]) => warnLog(...args),
+    debugLog: (...args: unknown[]) => debugLog(...args),
+}))
+
+type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => void
+
+const servers: http.Server[] = []
+
+async function serve(handler: Handler) {
+    const seen = {
+        hits: 0,
+        closed: 0,
+        headers: [] as http.IncomingHttpHeaders[],
+    }
+    const server = http.createServer((req, res) => {
+        seen.hits += 1
+        seen.headers.push(req.headers)
+        req.socket.once('close', () => (seen.closed += 1))
+        handler(req, res)
+    })
+    servers.push(server)
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    const { port } = server.address() as AddressInfo
+    return { seen, port, url: `http://127.0.0.1:${port}/song.mp3` }
+}
+
+const audio: Handler = (_req, res) => {
+    res.writeHead(200, { 'content-type': 'audio/mpeg' })
+    res.end('not really audio')
+}
+
+const endless: Handler = (_req, res) => {
+    res.writeHead(200, { 'content-type': 'audio/mpeg' })
+    res.write(Buffer.alloc(1024))
+}
+
+const allowLoopback = (address: string) => address === '127.0.0.1'
+
+let player: Player
+
+beforeAll(() => {
+    player = new Player(new Client({ intents: [] }), { probeTimeout: 200 })
+})
+
+afterEach(() => {
+    jest.restoreAllMocks()
+})
+
+afterAll(async () => {
+    for (const server of servers) {
+        server.closeAllConnections()
+        server.close()
+    }
+    await player.destroy()
+})
+
+function extractor(options: Record<string, unknown> = {}) {
+    return new GuardedAttachmentExtractor(player.extractors, options)
+}
+
+function search(
+    subject: GuardedAttachmentExtractor,
+    query: string,
+    extra: Record<string, unknown> = {},
+) {
+    return subject.handle(query, {
+        type: QueryType.ARBITRARY,
+        requestedBy: undefined as never,
+        ...extra,
+    })
+}
+
+async function tracksFor(subject: GuardedAttachmentExtractor, query: string) {
+    return (await search(subject, query)).tracks.map((track) => track.url)
+}
+
+const trackFor = (url: string) =>
+    ({ raw: { engine: url, isFile: false } }) as unknown as Track
+
+/** Answers every DNS lookup with the given addresses. */
+function answerDns(...addresses: string[]) {
+    const records = addresses.map((address) => ({
+        address,
+        family: address.includes(':') ? 6 : 4,
+    }))
+    return jest.spyOn(dns, 'lookup').mockImplementation(((
+        _host: string,
+        options: { all?: boolean },
+        callback: (...args: unknown[]) => void,
+    ) => {
+        if (options.all) return callback(null, records)
+        callback(null, records[0].address, records[0].family)
+    }) as unknown as typeof dns.lookup)
+}
+
+async function until(condition: () => boolean) {
+    for (let i = 0; i < 100 && !condition(); i++) {
+        await new Promise((done) => setTimeout(done, 10))
+    }
+}
+
+describe('isPublicAddress', () => {
+    it.each([
+        '0.0.0.0',
+        '10.1.2.3',
+        '100.64.0.1',
+        '100.127.255.255',
+        '127.0.0.1',
+        '127.255.255.254',
+        '169.254.169.254',
+        '172.16.0.1',
+        '172.31.255.255',
+        '192.0.0.8',
+        '192.0.2.1',
+        '192.88.99.1',
+        '192.168.1.1',
+        '198.18.0.1',
+        '198.19.255.255',
+        '198.51.100.1',
+        '203.0.113.1',
+        '224.0.0.1',
+        '240.0.0.1',
+        '255.255.255.255',
+        '::',
+        '::1',
+        '::127.0.0.1',
+        '::ffff:127.0.0.1',
+        '::ffff:7f00:1',
+        '::ffff:10.0.0.1',
+        '64:ff9b::7f00:1',
+        '64:ff9b:1::1',
+        '100::1',
+        '2001::1',
+        '2001:db8::1',
+        '2002:7f00:1::1',
+        '3fff::1',
+        '5f00::1',
+        'fc00::1',
+        'fd12:3456::1',
+        'fe80::1',
+        'fe80::1%en0',
+        'fec0::1',
+        'ff02::1',
+        'not-an-address',
+    ])('refuses %s', (address) => {
+        expect(isPublicAddress(address)).toBe(false)
+    })
+
+    it.each([
+        '8.8.8.8',
+        '93.184.216.34',
+        '100.128.0.1',
+        '172.32.0.1',
+        '2606:4700:4700::1111',
+        '2a00:1450:4001:81a::200e',
+    ])('allows %s', (address) => {
+        expect(isPublicAddress(address)).toBe(true)
+    })
+})
+
+describe('createPublicLookup', () => {
+    function run(all: boolean) {
+        return new Promise<unknown[]>((done) => {
+            createPublicLookup()('media.test', { all }, (...args: unknown[]) =>
+                done(args),
+            )
+        })
+    }
+
+    it('returns the list form for a public host', async () => {
+        answerDns('93.184.216.34', '2606:4700:4700::1111')
+
+        await expect(run(true)).resolves.toEqual([
+            null,
+            [
+                { address: '93.184.216.34', family: 4 },
+                { address: '2606:4700:4700::1111', family: 6 },
+            ],
+        ])
+    })
+
+    it('returns the single form for a public host', async () => {
+        answerDns('93.184.216.34')
+
+        await expect(run(false)).resolves.toEqual([null, '93.184.216.34', 4])
+    })
+
+    it.each([true, false])(
+        'refuses when any answer is not public (all: %s)',
+        async (all) => {
+            answerDns('93.184.216.34', '10.0.0.5')
+
+            const [error] = await run(all)
+
+            expect(error).toMatchObject({ code: 'EADDRNOTPUBLIC' })
+        },
+    )
+
+    it('passes a resolver failure through', async () => {
+        jest.spyOn(dns, 'lookup').mockImplementation(((
+            _host: string,
+            _options: unknown,
+            callback: (error: Error) => void,
+        ) => callback(new Error('ENOTFOUND'))) as unknown as typeof dns.lookup)
+
+        const [error] = await run(true)
+
+        expect(error).toMatchObject({ message: 'ENOTFOUND' })
+    })
+})
+
+describe('GuardedAttachmentExtractor.handle', () => {
+    it('keeps the identifier of the extractor it replaces', () => {
+        expect(GuardedAttachmentExtractor.identifier).toBe(
+            'com.discord-player.attachmentextractor',
+        )
+    })
+
+    it('returns a track for a link on an allowed address', async () => {
+        const target = await serve(audio)
+
+        const { tracks } = await search(
+            extractor({ isAddressAllowed: allowLoopback }),
+            target.url,
+        )
+
+        expect(tracks.map((t) => [t.url, t.title, t.source])).toEqual([
+            [target.url, 'song.mp3', 'arbitrary'],
+        ])
+    })
+
+    it.each([
+        '127.0.0.1',
+        '127.1',
+        '2130706433',
+        '0x7f.1',
+        '0177.0.0.1',
+        '[::ffff:127.0.0.1]',
+    ])('does not connect to %s', async (host) => {
+        const target = await serve(audio)
+
+        const tracks = await tracksFor(
+            extractor(),
+            `http://${host}:${target.port}/song.mp3`,
+        )
+
+        expect(tracks).toEqual([])
+        expect(target.seen.hits).toBe(0)
+    })
+
+    it('does not connect to a name that resolves to loopback', async () => {
+        const target = await serve(audio)
+        answerDns('127.0.0.1')
+
+        const tracks = await tracksFor(
+            extractor(),
+            `http://media.test:${target.port}/song.mp3`,
+        )
+
+        expect(tracks).toEqual([])
+        expect(target.seen.hits).toBe(0)
+    })
+
+    it('does not connect when one of several answers is not public', async () => {
+        const target = await serve(audio)
+        answerDns('127.0.0.1', '10.0.0.5')
+
+        const tracks = await tracksFor(
+            extractor({ isAddressAllowed: allowLoopback }),
+            `http://media.test:${target.port}/song.mp3`,
+        )
+
+        expect(tracks).toEqual([])
+        expect(target.seen.hits).toBe(0)
+    })
+
+    it('does not follow a redirect', async () => {
+        const internal = await serve(audio)
+        const front = await serve((_req, res) => {
+            res.writeHead(302, { location: internal.url })
+            res.end()
+        })
+
+        const tracks = await tracksFor(
+            extractor({ isAddressAllowed: allowLoopback }),
+            front.url,
+        )
+
+        expect(tracks).toEqual([])
+        expect(front.seen.hits).toBe(1)
+        expect(internal.seen.hits).toBe(0)
+    })
+
+    it.each(['ftp://127.0.0.1/song.mp3', 'file:///etc/hosts', 'not a url'])(
+        'returns nothing for %s',
+        async (query) => {
+            await expect(tracksFor(extractor(), query)).resolves.toEqual([])
+        },
+    )
+
+    it('does not read local files', async () => {
+        const subject = extractor()
+
+        await expect(
+            subject.validate(__filename, QueryType.FILE),
+        ).resolves.toBe(false)
+        const result = await subject.handle(__filename, {
+            type: QueryType.FILE,
+            requestedBy: undefined as never,
+        })
+        expect(result.tracks.map((track) => track.url)).toEqual([])
+    })
+
+    it('still claims a link', async () => {
+        await expect(
+            extractor().validate('https://a.test/x.mp3', QueryType.ARBITRARY),
+        ).resolves.toBe(true)
+    })
+
+    it('gives up on a server that never answers', async () => {
+        const target = await serve(() => {})
+
+        const tracks = await tracksFor(
+            extractor({ isAddressAllowed: allowLoopback, timeoutMs: 100 }),
+            target.url,
+        )
+
+        expect(tracks).toEqual([])
+        await until(() => target.seen.closed === 1)
+        expect(target.seen.closed).toBe(1)
+    })
+
+    it('releases the connection after probing an endless file', async () => {
+        const target = await serve(endless)
+
+        const tracks = await tracksFor(
+            extractor({ isAddressAllowed: allowLoopback }),
+            target.url,
+        )
+
+        expect(tracks).toEqual([target.url])
+        await until(() => target.seen.closed === 2)
+        expect(target.seen.closed).toBe(2)
+    })
+
+    it('sends caller headers and leaves only the caller options on the track', async () => {
+        const target = await serve(audio)
+        const subject = extractor({ isAddressAllowed: allowLoopback })
+        const requestOptions = { headers: { 'x-caller': 'yes' } }
+
+        const plain = await search(subject, target.url)
+        const custom = await search(subject, target.url, { requestOptions })
+
+        expect(
+            target.seen.headers.map((headers) => headers['x-caller']),
+        ).toEqual([undefined, undefined, 'yes', 'yes'])
+        expect(plain.tracks[0].raw).not.toHaveProperty('requestOptions')
+        expect(custom.tracks[0].raw).toMatchObject({ requestOptions })
+    })
+})
+
+describe('GuardedAttachmentExtractor MP4 layout', () => {
+    const subject = () => extractor({ isAddressAllowed: allowLoopback })
+
+    /** Box headers only: enough to tell where the index is. */
+    function boxes(...types: string[]) {
+        return Buffer.concat(
+            types.map((type) => {
+                const bytes = Buffer.alloc(16)
+                bytes.writeUInt32BE(16, 0)
+                bytes.write(type, 4, 'latin1')
+                return bytes
+            }),
+        )
+    }
+
+    const media =
+        (bytes: Buffer): Handler =>
+        (_req, res) => {
+            res.writeHead(200, { 'content-type': 'audio/mp4' })
+            res.end(bytes)
+        }
+
+    it('returns a track when the index comes first', async () => {
+        const target = await serve(media(boxes('ftyp', 'moov', 'mdat')))
+
+        await expect(tracksFor(subject(), target.url)).resolves.toEqual([
+            target.url,
+        ])
+    })
+
+    it('refuses a file whose index is at the end, and says why', async () => {
+        const target = await serve(media(boxes('ftyp', 'mdat', 'moov')))
+
+        await expect(tracksFor(subject(), target.url)).resolves.toEqual([])
+        expect(warnLog).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    error: 'MP4 index is at the end of the file',
+                }),
+            }),
+        )
+    })
+
+    it('releases the connections of a refused file', async () => {
+        const target = await serve((_req, res) => {
+            res.writeHead(200, { 'content-type': 'audio/mp4' })
+            res.write(boxes('ftyp', 'mdat'))
+        })
+
+        await expect(tracksFor(subject(), target.url)).resolves.toEqual([])
+        await until(() => target.seen.closed === 2)
+        expect(target.seen.closed).toBe(2)
+    })
+
+    it('refuses the link when the layout cannot be read', async () => {
+        let requests = 0
+        const target = await serve((req, res) => {
+            if (++requests > 1) return req.socket.destroy()
+            audio(req, res)
+        })
+
+        await expect(tracksFor(subject(), target.url)).resolves.toEqual([])
+        expect(target.seen.hits).toBe(2)
+    })
+})
+
+describe('GuardedAttachmentExtractor logging', () => {
+    it('logs a refused link without its path or query', async () => {
+        await tracksFor(extractor(), 'http://127.0.0.1:9/a.mp3?token=abc')
+
+        expect(warnLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    url: 'http://127.0.0.1:9',
+                    code: 'EADDRNOTPUBLIC',
+                }),
+            }),
+        )
+    })
+})
+
+describe('GuardedAttachmentExtractor.stream', () => {
+    const allowed = () => extractor({ isAddressAllowed: allowLoopback })
+
+    async function read(stream: Readable) {
+        const chunks: Buffer[] = []
+        for await (const chunk of stream) chunks.push(chunk as Buffer)
+        return Buffer.concat(chunks).toString()
+    }
+
+    it('returns the bytes as a Readable, not the URL', async () => {
+        const target = await serve(audio)
+
+        const stream = (await allowed().stream(
+            trackFor(target.url),
+        )) as Readable
+
+        expect(stream).toBeInstanceOf(Readable)
+        await expect(read(stream)).resolves.toBe('not really audio')
+    })
+
+    it('refuses a name whose address changed after handle', async () => {
+        const target = await serve(audio)
+        const url = `http://media.test:${target.port}/song.mp3`
+        const subject = allowed()
+        answerDns('127.0.0.1')
+        const { tracks } = await search(subject, url)
+        answerDns('10.0.0.5')
+
+        await expect(subject.stream(tracks[0])).rejects.toMatchObject({
+            code: 'EADDRNOTPUBLIC',
+        })
+        expect(target.seen.hits).toBe(2)
+    })
+
+    it('refuses an internal address literal', async () => {
+        const target = await serve(audio)
+
+        await expect(
+            extractor().stream(trackFor(target.url)),
+        ).rejects.toMatchObject({ code: 'EADDRNOTPUBLIC' })
+        expect(target.seen.hits).toBe(0)
+    })
+
+    it('does not follow a redirect', async () => {
+        const internal = await serve(audio)
+        const front = await serve((_req, res) => {
+            res.writeHead(302, { location: internal.url })
+            res.end()
+        })
+
+        await expect(allowed().stream(trackFor(front.url))).rejects.toThrow(
+            'HTTP 302',
+        )
+        expect(internal.seen.hits).toBe(0)
+    })
+
+    it('rejects an error status', async () => {
+        const target = await serve((_req, res) => {
+            res.writeHead(404)
+            res.end()
+        })
+
+        await expect(allowed().stream(trackFor(target.url))).rejects.toThrow(
+            'HTTP 404',
+        )
+    })
+
+    it('gives up on a server that never answers', async () => {
+        const target = await serve(() => {})
+        const subject = extractor({
+            isAddressAllowed: allowLoopback,
+            timeoutMs: 100,
+        })
+
+        await expect(
+            subject.stream(trackFor(target.url)),
+        ).rejects.toMatchObject({ name: 'AbortError' })
+    })
+
+    it('keeps playing past the connect timeout', async () => {
+        const target = await serve((_req, res) => {
+            res.writeHead(200)
+            res.write('first ')
+            setTimeout(() => res.end('second'), 250)
+        })
+        const subject = extractor({
+            isAddressAllowed: allowLoopback,
+            timeoutMs: 100,
+        })
+
+        const stream = (await subject.stream(trackFor(target.url))) as Readable
+
+        await expect(read(stream)).resolves.toBe('first second')
+    })
+
+    it('releases the socket when the stream is destroyed', async () => {
+        const target = await serve(endless)
+        const stream = (await allowed().stream(
+            trackFor(target.url),
+        )) as Readable
+
+        stream.destroy()
+
+        await until(() => target.seen.closed === 1)
+        expect(target.seen.closed).toBe(1)
+    })
+
+    // discord-player's FFmpeg stream never emits `close`, only its child exits.
+    it('releases the socket when the transcoder process exits', async () => {
+        const target = await serve(endless)
+        const stream = (await allowed().stream(
+            trackFor(target.url),
+        )) as Readable
+        const child = new EventEmitter()
+        const transcoder = Object.assign(
+            new PassThrough({ emitClose: false }),
+            {
+                process: child,
+            },
+        )
+        stream.pipe(transcoder)
+
+        child.emit('exit')
+
+        await until(() => target.seen.closed === 1)
+        expect(target.seen.closed).toBe(1)
+    })
+
+    it('releases the socket when a plain destination closes', async () => {
+        const target = await serve(endless)
+        const stream = (await allowed().stream(
+            trackFor(target.url),
+        )) as Readable
+        const sink = new PassThrough()
+        stream.pipe(sink)
+
+        sink.destroy()
+
+        await until(() => target.seen.closed === 1)
+        expect(target.seen.closed).toBe(1)
+    })
+
+    // A stream error would leave discord-player's FFmpeg stream unfinished, and
+    // the player waiting on a dead track.
+    it('ends the stream when the connection drops', async () => {
+        let drop = () => {}
+        const target = await serve((_req, res) => {
+            res.writeHead(200, { 'content-length': '100' })
+            res.write('part')
+            drop = () => res.socket?.destroy()
+        })
+        const stream = (await allowed().stream(
+            trackFor(target.url),
+        )) as Readable
+        stream.once('data', () => drop())
+
+        const chunks: Buffer[] = []
+        await new Promise<void>((done, fail) => {
+            stream.on('data', (chunk: Buffer) => chunks.push(chunk))
+            stream.once('end', done)
+            stream.once('error', fail)
+        })
+
+        expect(Buffer.concat(chunks).toString()).toBe('part')
+        expect(warnLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'Attachments: stream dropped',
+            }),
+        )
+    })
+
+    it('throws when the track has no link', async () => {
+        await expect(allowed().stream(trackFor(''))).rejects.toThrow(
+            'Could not find stream source',
+        )
+    })
+})

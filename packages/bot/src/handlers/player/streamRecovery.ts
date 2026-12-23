@@ -11,6 +11,7 @@ import { isSameTrack } from './errorClassification'
 import { notifyChannelStreamFailed } from './streamFailureNotifier'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
 import { settlePlayStartWatch } from './playStartWatch'
+import { isAttachmentTrack } from './attachmentExtractorId'
 import { TEXT_SEARCH_BLOCKED_EXTRACTORS } from '../../functions/music/commands/play/handlers/resolveProvider'
 
 function describeYouTubeParserErrorType(
@@ -84,6 +85,18 @@ export async function recoverFromStreamExtractionError(
         if (!watched) {
             await notifyChannelStreamFailed(queue, currentTrack.title)
         }
+    }
+
+    // A direct link's title is its file name: a search on it would play some
+    // other song.
+    if (isAttachmentTrack(currentTrack)) {
+        warnLog({
+            message:
+                'Attachment stream failed, not searching for a replacement',
+            data: { title: currentTrack.title, guildId: queue.guild.id },
+        })
+        await giveUp()
+        return null
     }
 
     const requestedByUser: User | undefined =

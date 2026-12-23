@@ -1,13 +1,14 @@
+import type { Readable } from 'node:stream'
 import { useExtractorSnapshot } from './extractorSnapshot'
 import { Player, onBeforeCreateStream } from 'discord-player'
-import type { BaseExtractor } from 'discord-player'
+import type { BaseExtractor, GuildQueue, Track } from 'discord-player'
 import {
     SoundCloudExtractor,
     AppleMusicExtractor,
     VimeoExtractor,
-    AttachmentExtractor,
 } from '@discord-player/extractor'
 import { SpotifyExtractor } from 'discord-player-spotify'
+import { GuardedAttachmentExtractor } from './guardedAttachmentExtractor'
 import type { CustomClient } from '../../types'
 import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import {
@@ -26,11 +27,26 @@ import { isHostedYoutubeEnabled } from '../../config/featureFlags'
 import { fillYoutubePlaylistDetails } from './youtubePlaylistDetails'
 import { SearchCache } from './searchCache'
 import { guardYoutubeSearch } from './youtubeSearchGuard'
+import { useSafeShortLinks } from './shortLinks'
+import {
+    ATTACHMENT_EXTRACTOR_ID,
+    isAttachmentTrack,
+} from './attachmentExtractorId'
 import {
     rememberStreamGuild,
     runInGuildLogContext,
     runInStreamLogContext,
 } from './queueLogContext'
+
+// Only the guarded extractor may stream an attachment link. Asked from the
+// hook, its refusal ends the play; asked from the extractor chain, it would
+// make discord-player search the title and play something else.
+const streamAttachment = async (track: Track, queue: GuildQueue) => {
+    const extractor = queue.player.extractors.get(ATTACHMENT_EXTRACTOR_ID)
+    if (!extractor) throw new Error('Attachment extractor is not registered')
+    // The guarded extractor always answers with a Readable.
+    return (await extractor.stream(track)) as Readable
+}
 
 type CreatePlayerParams = {
     client: CustomClient
@@ -49,9 +65,13 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
             rememberStreamGuild(track, guildId)
             rememberPrewarmConsumer(track, queue)
             return runInGuildLogContext(guildId, () =>
-                streamSpotifyTrackViaBridge(track),
+                isAttachmentTrack(track)
+                    ? streamAttachment(track, queue)
+                    : streamSpotifyTrackViaBridge(track),
             )
         })
+
+        useSafeShortLinks()
 
         const player: Player = new Player(client, {
             queryCache: new SearchCache(() => player),
@@ -169,12 +189,14 @@ export const registerSpotifyExtractor = async (
     }
 }
 
-const registerRemainingExtractors = async (player: Player): Promise<void> => {
+export const registerRemainingExtractors = async (
+    player: Player,
+): Promise<void> => {
     const extractors = [
         { extractor: SoundCloudExtractor, name: 'SoundCloud' },
         { extractor: AppleMusicExtractor, name: 'Apple Music' },
         { extractor: VimeoExtractor, name: 'Vimeo' },
-        { extractor: AttachmentExtractor, name: 'Attachments' },
+        { extractor: GuardedAttachmentExtractor, name: 'Attachments' },
     ]
 
     for (const { extractor, name } of extractors) {
