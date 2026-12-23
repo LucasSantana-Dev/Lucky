@@ -45,7 +45,7 @@ import {
 import {
     deezerSearchText,
     dressWithDeezer,
-    findDeezerMatch,
+    findDeezerMatchInBackground,
 } from '../../../functions/music/commands/play/handlers/deezerCatalogMatch'
 import type { ScoredTrack } from './diversitySelector'
 import type { AutoplayAuditCollector } from './autoplayAudit'
@@ -552,7 +552,7 @@ async function searchThroughDeezer(
     state: ArmState,
     accept?: (track: Track) => boolean,
 ): Promise<Track | null> {
-    const match = await findDeezerMatch(query)
+    const match = await findDeezerMatchInBackground(query)
     if (!match) return null
     const engine = skipsYoutube(state)
         ? QueryType.SOUNDCLOUD_SEARCH
