@@ -1,4 +1,4 @@
-import { warnLog } from '@lucky/shared/utils'
+import { infoLog, warnLog } from '@lucky/shared/utils'
 import { TimeoutError } from '@lucky/shared/utils/async'
 
 // YouTube's in-process search (youtubei) sometimes stops answering for 15 to
@@ -8,33 +8,86 @@ import { TimeoutError } from '@lucky/shared/utils/async'
 // (p95 0.9 s, Sentry spans), so an arm that is silent for 2 s is given up
 // while there is still time to ask SoundCloud, and after a few in a row
 // YouTube is not asked at all for a while.
+//
+// The silence is a block: all 25 searches given up on in 2.117.0 ended in a
+// 403 after 5 to 10 s. It outlasts one cooldown, so a check in the background
+// finds out when it is over, instead of the next person who types /play.
 export const YOUTUBE_ARM_TIMEOUT_MS = 2_000
 export const YOUTUBE_STALL_THRESHOLD = 3
 export const YOUTUBE_STALL_COOLDOWN_MS = 60_000
 
 let stallsInARow = 0
+let stalledSince = 0
 let stalledUntil = 0
+let probe: (() => Promise<unknown>) | null = null
+let probeTimer: NodeJS.Timeout | undefined
 
 /** True while the in-process YouTube search should not be asked. */
 export function isYoutubeSearchStalled(): boolean {
     return Date.now() < stalledUntil
 }
 
+/** A block answers late (seen as a timeout) or with a 403. */
+function isBlocked(error: unknown): boolean {
+    return (
+        error instanceof TimeoutError ||
+        (error instanceof Error && /status code 403\b/.test(error.message))
+    )
+}
+
+function clearStall(): void {
+    stallsInARow = 0
+    stalledUntil = 0
+    clearTimeout(probeTimer)
+}
+
+function scheduleProbe(): void {
+    clearTimeout(probeTimer)
+    probeTimer = setTimeout(() => void runProbe(), YOUTUBE_STALL_COOLDOWN_MS)
+    probeTimer.unref()
+}
+
+async function runProbe(): Promise<void> {
+    try {
+        await probe?.()
+    } catch (error) {
+        if (isBlocked(error)) {
+            if (isYoutubeSearchStalled()) scheduleProbe()
+            return
+        }
+    }
+    if (!isYoutubeSearchStalled()) return
+    clearStall()
+    infoLog({
+        message: 'YouTube search answers again',
+        data: { stalledMs: Date.now() - stalledSince },
+    })
+}
+
 /**
- * Records how a YouTube search ended. Only silence counts: an error is an
- * answer. After the cooldown one more stall reopens it, an answer clears it.
+ * Sets the search that checks whether YouTube answers again. With one, a
+ * stall lasts until it gets an answer; without one, for the cooldown.
+ */
+export function setYoutubeProbe(search: () => Promise<unknown>): void {
+    probe = search
+}
+
+/**
+ * Records how a YouTube search ended. Only a block counts: any other error is
+ * an answer, and an answer clears the count.
  */
 export function recordYoutubeSearch(error?: unknown): void {
-    if (!(error instanceof TimeoutError)) {
-        stallsInARow = 0
-        stalledUntil = 0
+    if (!isBlocked(error)) {
+        clearStall()
         return
     }
     stallsInARow++
     if (stallsInARow < YOUTUBE_STALL_THRESHOLD || isYoutubeSearchStalled()) {
         return
     }
-    stalledUntil = Date.now() + YOUTUBE_STALL_COOLDOWN_MS
+    stalledSince = Date.now()
+    stalledUntil = probe ? Infinity : stalledSince + YOUTUBE_STALL_COOLDOWN_MS
+    if (probe) scheduleProbe()
     warnLog({
         message: 'YouTube search stopped answering, not asking it for now',
         data: { stallsInARow, cooldownMs: YOUTUBE_STALL_COOLDOWN_MS },
@@ -43,6 +96,6 @@ export function recordYoutubeSearch(error?: unknown): void {
 
 /** Test hook: forgets every recorded search. */
 export function resetYoutubeSearchBreakerForTests(): void {
-    stallsInARow = 0
-    stalledUntil = 0
+    clearStall()
+    probe = null
 }
