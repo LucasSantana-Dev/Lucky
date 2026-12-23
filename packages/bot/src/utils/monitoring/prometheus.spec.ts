@@ -16,8 +16,10 @@ jest.mock('../../bot/clientStore', () => ({
 }))
 
 import {
+    GUILD_COUNT_TTL_MS,
     registry,
     renderMetrics,
+    resetGuildCountForTests,
     commandsTotal,
     commandDurationSeconds,
     commandEventsDroppedTotal,
@@ -34,6 +36,7 @@ describe('prometheus registry', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         countMock.mockReset()
+        resetGuildCountForTests()
         getStoredClientMock.mockReset()
     })
 
@@ -87,6 +90,36 @@ describe('prometheus registry', () => {
                 where: { joinedAt: { not: null } },
             })
         }
+    })
+
+    it('counts the guilds once per window and keeps the value in between', async () => {
+        const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000)
+        try {
+            countMock.mockResolvedValue(42)
+            await renderMetrics()
+            now.mockReturnValue(1_000_000 + GUILD_COUNT_TTL_MS - 1)
+            const text = await renderMetrics()
+            expect(countMock).toHaveBeenCalledTimes(2)
+            expect(text).toMatch(
+                /lucky_bot_guilds_total\{[^}]*state="active"[^}]*\}\s+42/,
+            )
+
+            now.mockReturnValue(1_000_000 + GUILD_COUNT_TTL_MS)
+            await renderMetrics()
+            expect(countMock).toHaveBeenCalledTimes(4)
+        } finally {
+            now.mockRestore()
+        }
+    })
+
+    it('counts again on the next scrape after a failure', async () => {
+        countMock.mockRejectedValueOnce(new Error('db down'))
+        countMock.mockResolvedValue(77)
+        await renderMetrics()
+        const text = await renderMetrics()
+        expect(text).toMatch(
+            /lucky_bot_guilds_total\{[^}]*state="active"[^}]*\}\s+77/,
+        )
     })
 
     it('logs but does not throw when Prisma fails', async () => {
