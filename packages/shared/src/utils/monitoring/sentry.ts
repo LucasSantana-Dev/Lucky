@@ -202,6 +202,26 @@ export function captureMessageThrottled(
 }
 
 /**
+ * Prometheus scrapes and container health checks. In 14 days they were 96% of
+ * the server traces (300k of 312k), each one recorded with its queries.
+ */
+const PROBE_PATHS = new Set(['/metrics', '/healthz', '/api/health'])
+
+function isProbeRequest(attributes?: Record<string, unknown>): boolean {
+    return (
+        attributes?.['sentry.op'] === 'http.server' &&
+        PROBE_PATHS.has(String(attributes['url.path']))
+    )
+}
+
+/** Redis spans carry the whole key, and a session key holds the session id. */
+const SESSION_KEY = /webapp:session:[^\s"',]+/g
+
+function redactSessionKeys(value: string): string {
+    return value.replace(SESSION_KEY, 'webapp:session:[redacted]')
+}
+
+/**
  * Initialize Sentry monitoring with appropriate configuration
  */
 export function initializeSentry(options: InitializeSentryOptions = {}): void {
@@ -235,7 +255,19 @@ export function initializeSentry(options: InitializeSentryOptions = {}): void {
         environment,
         release,
         serverName,
-        tracesSampleRate,
+        tracesSampler: ({ attributes, inheritOrSampleWith }) =>
+            isProbeRequest(attributes)
+                ? 0
+                : inheritOrSampleWith(tracesSampleRate),
+        beforeSendSpan(span) {
+            span.name = redactSessionKeys(span.name)
+            for (const [key, value] of Object.entries(span.attributes ?? {})) {
+                if (typeof value === 'string') {
+                    span.attributes[key] = redactSessionKeys(value)
+                }
+            }
+            return span
+        },
         integrations: [],
         // The ~1160 infoLog/warnLog/debugLog calls only became BREADCRUMBS, and a
         // breadcrumb shows up attached to an error event: with no error, none of it
