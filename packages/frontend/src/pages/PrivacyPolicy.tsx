@@ -130,7 +130,12 @@ export default function PrivacyPolicyPage() {
                 Lucky uses only strictly necessary cookies and browser storage.
                 There are no advertising or cross-site tracking cookies.
             </p>
-            <div className='overflow-x-auto'>
+            <div
+                className='overflow-x-auto'
+                role='region'
+                aria-labelledby='cookies'
+                tabIndex={0}
+            >
                 <table>
                     <thead>
                         <tr>

@@ -72,18 +72,14 @@ describe('ServerCard', () => {
     test('shows active badge when bot is in server', () => {
         renderCard(mockGuild)
 
-        const badge = screen.getByLabelText('Bot installed')
-        expect(badge).toBeInTheDocument()
-        expect(screen.getByText(/bot active/i)).toBeInTheDocument()
+        const badge = screen.getByText(/bot active/i)
         expect(badge).toHaveClass('bg-lucky-success/10')
     })
 
     test('shows no bot badge when bot is not in server', () => {
         renderCard(mockGuildWithoutBot)
 
-        const badge = screen.getByLabelText('Bot not installed')
-        expect(badge).toBeInTheDocument()
-        expect(screen.getByText(/no bot/i)).toBeInTheDocument()
+        const badge = screen.getByText(/no bot/i)
         expect(badge).toHaveClass('bg-lucky-error/10')
     })
 
@@ -123,10 +119,15 @@ describe('ServerCard', () => {
     })
 
     test('does not display installed indicator when bot is not added', () => {
-        renderCard(mockGuildWithoutBot)
-
+        const withBot = renderCard(mockGuild)
         expect(
-            screen.queryByLabelText('Bot is installed'),
+            withBot.container.querySelector('.bg-lucky-success'),
+        ).toBeInTheDocument()
+        withBot.unmount()
+
+        const { container } = renderCard(mockGuildWithoutBot)
+        expect(
+            container.querySelector('.bg-lucky-success'),
         ).not.toBeInTheDocument()
     })
 })

@@ -707,7 +707,7 @@ export default function AutoModPage() {
                 <Button
                     onClick={handleSave}
                     disabled={saving || !!settingsError}
-                    className='bg-lucky-red hover:bg-lucky-red/90 gap-2'
+                    className='gap-2'
                 >
                     {saving ? (
                         <Loader2 className='w-4 h-4 animate-spin' />
@@ -913,7 +913,7 @@ export default function AutoModPage() {
                 <Button
                     onClick={handleSave}
                     disabled={saving || !!settingsError}
-                    className='w-full bg-lucky-red hover:bg-lucky-red/90 gap-2'
+                    className='w-full gap-2'
                 >
                     {saving ? (
                         <Loader2 className='w-4 h-4 animate-spin' />
