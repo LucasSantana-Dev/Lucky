@@ -8,7 +8,7 @@ import {
 } from 'discord.js'
 import { QueueRepeatMode } from 'discord-player'
 import { debugLog, errorLog, infoLog } from '@lucky/shared/utils'
-import { createErrorEmbed } from '../utils/general/embeds'
+import { createErrorEmbed, createSuccessEmbed } from '../utils/general/embeds'
 import {
     MUSIC_BUTTON_IDS,
     QUEUE_BUTTON_PREFIX,
@@ -470,7 +470,7 @@ async function handleStop(
     const t = await translatorForInteraction(interaction)
     await interaction.editReply({
         embeds: [
-            createErrorEmbed(
+            createSuccessEmbed(
                 t('music.commands.stop.title'),
                 t('music.commands.stop.description'),
             ),
