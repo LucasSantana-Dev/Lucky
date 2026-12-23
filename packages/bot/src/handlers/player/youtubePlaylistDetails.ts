@@ -32,6 +32,7 @@ type LockupNode = {
 }
 
 type PlaylistPage = {
+    info?: { author?: object | null }
     videos: Iterable<unknown>
     getContinuation(): Promise<PlaylistPage>
 }
@@ -94,6 +95,9 @@ export function fillYoutubePlaylistDetails(extractor: BaseExtractor): void {
     const getPlaylist = innertube.getPlaylist.bind(innertube)
     innertube.getPlaylist = async (id) => {
         const page = await getPlaylist(id)
+        // An album (OLAK5uy_...) has no owner, and the extractor reads
+        // `info.author.name` without a check, so the whole link failed.
+        if (page.info) page.info.author ??= {}
         const found = loading.getStore()
         return found ? watchPages(page, found) : page
     }
