@@ -367,11 +367,19 @@ export async function handleOnboardingStationButton(
             stationStartsInFlight.delete(guildId)
     }
 
+    const client = interaction.client as CustomClient
+    // Already answered when it waited for the member to join voice.
+    const acknowledged = interaction.replied
+        ? undefined
+        : interaction.deferReply({ ephemeral: true })
+    // Searched while Discord confirms the click (~0.4 s): this is the first
+    // song a new server hears, and the two do not depend on each other.
+    const seedLookup = pickGenreSeed(client, genre, interaction)
+    // Awaited below; an expired click returns before that.
+    seedLookup.catch(() => undefined)
+
     try {
-        // Already answered when it waited for the member to join voice.
-        if (!interaction.replied) {
-            await interaction.deferReply({ ephemeral: true })
-        }
+        await acknowledged
     } catch (error) {
         releaseStart()
         if (isUnknownInteractionError(error)) {
@@ -386,12 +394,11 @@ export async function handleOnboardingStationButton(
         throw error
     }
 
-    const client = interaction.client as CustomClient
     try {
         const hadQueueBeforePlay = Boolean(
             resolveGuildQueue(client, guildId).queue,
         )
-        const { query, seed } = await pickGenreSeed(client, genre, interaction)
+        const { query, seed } = await seedLookup
         // Without a seed (search stalled or found nothing), the song query
         // itself still beats the genre's "hits mix", whose first hit is the
         // random upload this replaced.

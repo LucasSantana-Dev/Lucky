@@ -781,6 +781,33 @@ describe('station seed', () => {
         expect(player.play.mock.calls[0][1]).toEqual(original(queries[2]))
     })
 
+    it('searches while Discord confirms the click, after sending the confirmation', async () => {
+        const { interaction, player } = playButton('guild-seed-parallel')
+        let confirm: () => void = () => undefined
+        const deferReply = interaction.deferReply as jest.Mock
+        deferReply.mockReturnValueOnce(
+            new Promise<void>((resolve) => {
+                confirm = resolve
+            }),
+        )
+        player.search.mockImplementation(async (query: string) => ({
+            tracks: [original(query)],
+        }))
+
+        const click = handleOnboardingStationButton(partial(interaction))
+        await new Promise((resolve) => setImmediate(resolve))
+
+        expect(player.search).toHaveBeenCalledTimes(3)
+        expect(deferReply.mock.invocationCallOrder[0]).toBeLessThan(
+            player.search.mock.invocationCallOrder[0],
+        )
+        expect(player.play).not.toHaveBeenCalled()
+
+        confirm()
+        await click
+        expect(player.play).toHaveBeenCalledTimes(1)
+    })
+
     it('does not wait for a slow search once a clean upload is found', async () => {
         const { interaction, player } = playButton('guild-seed-fast')
         player.search
