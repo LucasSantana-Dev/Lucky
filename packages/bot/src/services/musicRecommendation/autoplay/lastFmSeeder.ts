@@ -459,8 +459,8 @@ function searchOptionsFor(engine: QueryType, requestedBy: User | null) {
         ...(requestedBy ? { requestedBy } : {}),
         searchEngine: engine,
         // SpotifyExtractor claims every plain-text query whatever the
-        // engine, so without this the YouTube and AUTO arms were
-        // Spotify searches too: when Spotify returned nothing, every
+        // engine, so without this the YouTube arm was
+        // a Spotify search too: when Spotify returned nothing, every
         // arm did, and autoplay found no candidates (2026-10-19).
         // youtubei claims any text too, so the SoundCloud arm blocks it.
         ...(engine === QueryType.SPOTIFY_SEARCH
@@ -481,7 +481,7 @@ function recordSpotifyOutcome(engine: QueryType, hadResults: boolean): void {
 }
 
 const asksYoutube = (engine: QueryType): boolean =>
-    engine === QueryType.YOUTUBE_SEARCH || engine === QueryType.AUTO
+    engine === QueryType.YOUTUBE_SEARCH
 
 /** Whether YouTube was already silent for the query at hand. */
 type ArmState = { youtubeSilent: boolean }
@@ -616,12 +616,14 @@ async function searchLastFmQueryUnbounded(
     // HOSTED_YOUTUBE_ENABLED (decisions/2026-09-27-music-first-positioning.md
     // point 3): no extractor is registered to serve YOUTUBE_SEARCH when
     // disabled, so drop it from the arm list instead of paying for a
-    // guaranteed miss. AUTO also defaults to a YouTube search for a plain-text
-    // query, so it is just as much a guaranteed
-    // miss here; swap it for SOUNDCLOUD_SEARCH instead of dropping the last
-    // arm entirely.
+    // guaranteed miss. The last arm was AUTO, which for plain text asks
+    // YouTube the same thing again and gets the same hits.
     const engines: QueryType[] = isHostedYoutubeEnabled()
-        ? [QueryType.SPOTIFY_SEARCH, QueryType.YOUTUBE_SEARCH, QueryType.AUTO]
+        ? [
+              QueryType.SPOTIFY_SEARCH,
+              QueryType.YOUTUBE_SEARCH,
+              QueryType.SOUNDCLOUD_SEARCH,
+          ]
         : [QueryType.SPOTIFY_SEARCH, QueryType.SOUNDCLOUD_SEARCH]
     const state: ArmState = { youtubeSilent: false }
     if (isHostedYoutubeEnabled()) {
@@ -667,7 +669,7 @@ async function searchLastFmQueryUnbounded(
                 engine: String(engine),
             })
         }
-        // SoundCloud stands in for every YouTube arm: once is enough.
+        // SoundCloud stood in for YouTube: asking it once is enough.
         if (useSoundcloud) break
     }
     if (hadError) {

@@ -6,16 +6,25 @@ import type {
 } from 'discord-player'
 import type { User } from 'discord.js'
 
-const TTL_MS = 60 * 60 * 1000
-const MAX_ENTRIES = 2_000
+const HOUR_MS = 60 * 60 * 1000
+const MAX_LINKS = 2_000
+// Apart from the links: a text search brings about 20 of them, so with one
+// shared limit some 95 searches (six autoplay refills) pushed each other out
+// long before their time was up.
+const MAX_TEXT_SEARCHES = 500
 
 // Text searches worth remembering, with the source every hit must come from:
 // when the engine fails, discord-player asks the other extractors and labels
 // their hits with the engine that was asked for.
-const TEXT_SOURCES: Partial<Record<SearchQueryType, string>> = {
-    youtubeSearch: 'youtube',
-    soundcloudSearch: 'soundcloud',
+// SoundCloud's hits carry an access key of their own, so they are kept less.
+const TEXT_SEARCHES: Partial<
+    Record<SearchQueryType, { source: string; ttlMs: number }>
+> = {
+    youtubeSearch: { source: 'youtube', ttlMs: 6 * HOUR_MS },
+    soundcloudSearch: { source: 'soundcloud', ttlMs: HOUR_MS },
 }
+
+type Entries = Map<string, { tracks: Track[]; expiresAt: number }>
 
 type WithMetadataRequest = { __reqMetadataFn: () => Promise<never> }
 
@@ -47,8 +56,31 @@ function textKey(
     type: SearchQueryType | `ext:${string}` | null | undefined,
     query: string,
 ): string | null {
-    if (!TEXT_SOURCES[type as SearchQueryType]) return null
+    if (!TEXT_SEARCHES[type as SearchQueryType]) return null
     return `${type}:${query.trim().toLowerCase()}`
+}
+
+function read(entries: Entries, key: string): Track[] | undefined {
+    const entry = entries.get(key)
+    if (!entry) return undefined
+    if (entry.expiresAt > Date.now()) return entry.tracks
+    entries.delete(key)
+    return undefined
+}
+
+function store(
+    entries: Entries,
+    max: number,
+    key: string,
+    tracks: Track[],
+    ttlMs: number,
+): void {
+    entries.delete(key)
+    if (entries.size >= max) {
+        const oldest = entries.keys().next().value
+        if (oldest !== undefined) entries.delete(oldest)
+    }
+    entries.set(key, { tracks, expiresAt: Date.now() + ttlMs })
 }
 
 /**
@@ -62,10 +94,8 @@ function textKey(
  * of searches with a 403.
  */
 export class SearchCache implements QueryCacheProvider<Track> {
-    private readonly entries = new Map<
-        string,
-        { tracks: Track[]; expiresAt: number }
-    >()
+    private readonly links: Entries = new Map()
+    private readonly texts: Entries = new Map()
 
     /** Read late: the player is built with the cache already in hand. */
     constructor(private readonly player: () => Player) {}
@@ -77,15 +107,18 @@ export class SearchCache implements QueryCacheProvider<Track> {
 
     async addData(result: SearchResult): Promise<void> {
         const tracks = result.tracks.map((track) => copyTrack(track, null))
-        for (const track of tracks) this.store(track.url, [track])
+        for (const track of tracks) {
+            store(this.links, MAX_LINKS, track.url, [track], HOUR_MS)
+        }
         const key = textKey(result.queryType, result.query)
-        const source = TEXT_SOURCES[result.queryType as SearchQueryType]
+        const text = TEXT_SEARCHES[result.queryType as SearchQueryType]
         if (
             key &&
+            text &&
             tracks.length > 0 &&
-            tracks.every((track) => track.source === source)
+            tracks.every((track) => track.source === text.source)
         ) {
-            this.store(key, tracks)
+            store(this.texts, MAX_TEXT_SEARCHES, key, tracks, text.ttlMs)
         }
     }
 
@@ -99,7 +132,8 @@ export class SearchCache implements QueryCacheProvider<Track> {
         const user = requestedBy ?? null
         const type = queryType as SearchQueryType
         const key = textKey(type, query)
-        const found = this.read(query) ?? (key ? this.read(key) : undefined)
+        const found =
+            read(this.links, query) ?? (key ? read(this.texts, key) : undefined)
         return new SearchResult(this.player(), {
             query,
             queryType: type,
@@ -108,22 +142,5 @@ export class SearchCache implements QueryCacheProvider<Track> {
             extractor: found?.[0]?.extractor,
             tracks: found?.map((track) => copyTrack(track, user)),
         })
-    }
-
-    private read(key: string): Track[] | undefined {
-        const entry = this.entries.get(key)
-        if (!entry) return undefined
-        if (entry.expiresAt > Date.now()) return entry.tracks
-        this.entries.delete(key)
-        return undefined
-    }
-
-    private store(key: string, tracks: Track[]): void {
-        this.entries.delete(key)
-        if (this.entries.size >= MAX_ENTRIES) {
-            const oldest = this.entries.keys().next().value
-            if (oldest !== undefined) this.entries.delete(oldest)
-        }
-        this.entries.set(key, { tracks, expiresAt: Date.now() + TTL_MS })
     }
 }

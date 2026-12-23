@@ -296,8 +296,8 @@ describe('searchLastFmQuery', () => {
             const result = await searchLastFmQuery(queue, 'test query', user)
 
             expect(result).toHaveLength(1)
-            // Only 2 arms attempted (Spotify, SoundCloud): YouTube and AUTO
-            // (which itself defaults to a YouTube search) are both skipped.
+            // Only 2 arms attempted (Spotify, SoundCloud): YouTube is
+            // skipped.
             expect(searchMock).toHaveBeenCalledTimes(2)
             expect(searchMock.mock.calls[1][1]).toMatchObject({
                 searchEngine: QueryType.SOUNDCLOUD_SEARCH,
@@ -391,6 +391,24 @@ describe('Spotify 429 block and per-replenish cap (#2972)', () => {
 
         expect(engines(queue)).not.toContain(QueryType.SPOTIFY_SEARCH)
         expect(engines(queue)).toContain(QueryType.YOUTUBE_SEARCH)
+    })
+
+    it('asks YouTube once, then SoundCloud, when no hit is accepted', async () => {
+        isSpotifyBlockedMock.mockReturnValue(true)
+        const queue = createQueue({ tracks: [createTrack()] })
+
+        await searchLastFmQuery(
+            queue,
+            'q',
+            createUser(),
+            undefined,
+            () => false,
+        )
+
+        expect(engines(queue)).toEqual([
+            QueryType.YOUTUBE_SEARCH,
+            QueryType.SOUNDCLOUD_SEARCH,
+        ])
     })
 
     it('skips Spotify once the budget is spent, other engines still run', async () => {
