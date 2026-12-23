@@ -145,3 +145,6 @@ docs/specs/
 .stryker-tmp/
 packages/*/reports/mutation/
 packages/*/reports/stryker-incremental.json
+
+# Python bytecode
+__pycache__/
