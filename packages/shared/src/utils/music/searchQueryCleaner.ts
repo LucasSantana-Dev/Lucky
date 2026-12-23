@@ -133,6 +133,11 @@ const NOISE_PATTERNS: readonly RegExp[] = [
     /\bmusic\s{0,3}video\b/gi,
     /\bvisualizer\b/gi,
 
+    // Featuring credit as the last dash segment: "Stay The Night - Featuring
+    // Hayley Williams Of Paramore". Left in, it counted as song title words
+    // and the broad search looked for the guest instead of the song.
+    /\s[-\u2013\u2014]\s{1,3}(?:feat\.?|ft\.?|featuring)\s[^()[\]\u2013\u2014-]*$/gi,
+
     // Featuring prefixes (leave the featured artist name in place; only strip the noise word)
     /\bft\.?\s+/gi,
     /\bfeat\.?\s+/gi,

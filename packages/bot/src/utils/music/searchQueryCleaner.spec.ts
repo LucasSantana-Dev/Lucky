@@ -13,6 +13,24 @@ import { firstCreditedArtist } from './artistCredits'
 describe('cleanTitle', () => {
     it.each([
         [
+            'Stay The Night - Featuring Hayley Williams Of Paramore',
+            'Stay The Night',
+        ],
+        ['Closer - feat. Halsey', 'Closer'],
+        // Only the last segment is a credit: here the song comes after it.
+        [
+            'Zedd - Featuring Foxes - Clarity',
+            'Zedd - Featuring Foxes - Clarity',
+        ],
+    ])(
+        'drops a featuring credit after the last dash: %s',
+        (input, expected) => {
+            expect(cleanTitle(input)).toBe(expected)
+        },
+    )
+
+    it.each([
+        [
             'strips (Official Video) noise',
             'Bohemian Rhapsody (Official Video)',
             'Bohemian Rhapsody',
