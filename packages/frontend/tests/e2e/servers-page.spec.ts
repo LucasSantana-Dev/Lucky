@@ -197,7 +197,7 @@ test.describe('Servers Page', () => {
             page
                 .locator('main')
                 .getByText(
-                    `${MOCK_GUILDS.length} servers — ${withBot} with Lucky installed`,
+                    `${MOCK_GUILDS.length} servers, ${withBot} with Lucky installed`,
                 ),
         ).toBeVisible()
     })
