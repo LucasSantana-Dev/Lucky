@@ -143,6 +143,18 @@ describe('autoplay search while YouTube does not answer', () => {
         expect(isYoutubeSearchStalled()).toBe(true)
     })
 
+    it('an empty result does not count as an answer from YouTube', async () => {
+        const queue = {
+            player: { search: jest.fn().mockResolvedValue({ tracks: [] }) },
+            metadata: { vcMemberIds: [] },
+            guild: { id: 'guild-1' },
+        } as unknown as GuildQueue
+        for (let i = 0; i < YOUTUBE_STALL_THRESHOLD - 1; i++) stall()
+        await searchLastFmQuery(queue, 'q', null, NO_SPOTIFY)
+        stall()
+        expect(isYoutubeSearchStalled()).toBe(true)
+    })
+
     it('an answer or an error from YouTube clears the count', () => {
         stall()
         stall()

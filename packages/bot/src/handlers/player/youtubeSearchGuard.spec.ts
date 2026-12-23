@@ -1,6 +1,7 @@
 const warnLogMock = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
     warnLog: (...args: unknown[]) => warnLogMock(...args),
+    infoLog: jest.fn(),
     debugLog: jest.fn(),
 }))
 
@@ -52,7 +53,7 @@ describe('guardYoutubeSearch', () => {
         expect(String(error)).toContain('timed out')
     })
 
-    it('stops asking after three silent searches, and asks again later', async () => {
+    it('stops asking after three silent searches until a check in the background is answered', async () => {
         const handle = jest.fn(never)
         const extractor = guarded(handle)
         for (let i = 0; i < 3; i++) await hang(extractor)
@@ -63,9 +64,36 @@ describe('guardYoutubeSearch', () => {
         )
         expect(handle).toHaveBeenCalledTimes(3)
 
+        // Still blocked on the first check: people keep skipping YouTube.
+        await jest.advanceTimersByTimeAsync(
+            YOUTUBE_STALL_COOLDOWN_MS + YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS,
+        )
+        expect(handle).toHaveBeenCalledTimes(4)
+        expect(handle).toHaveBeenLastCalledWith('song', text)
+        expect(isYoutubeSearchStalled()).toBe(true)
+
+        handle.mockResolvedValue(answer as never)
         await jest.advanceTimersByTimeAsync(YOUTUBE_STALL_COOLDOWN_MS)
-        handle.mockResolvedValueOnce(answer as never)
+        expect(handle).toHaveBeenCalledTimes(5)
+        expect(isYoutubeSearchStalled()).toBe(false)
         await expect(extractor.handle('song', text)).resolves.toBe(answer)
+
+        // Nothing left running once YouTube is back.
+        expect(jest.getTimerCount()).toBe(0)
+    })
+
+    it('counts a quick 403 as a block, and any other error as an answer', async () => {
+        const refuse = (status: number) =>
+            new Error(`Request to x failed with status code ${status}`)
+        const handle = jest.fn().mockRejectedValue(refuse(500))
+        const extractor = guarded(handle)
+        const ask = () => extractor.handle('song', text).catch(() => undefined)
+        for (let i = 0; i < 3; i++) await ask()
+        expect(isYoutubeSearchStalled()).toBe(false)
+
+        handle.mockRejectedValue(refuse(403))
+        for (let i = 0; i < 3; i++) await ask()
+        expect(isYoutubeSearchStalled()).toBe(true)
     })
 
     it('never cuts or skips a link', async () => {
