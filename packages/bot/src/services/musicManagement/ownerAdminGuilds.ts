@@ -16,6 +16,12 @@ import { getInternalGuildIds } from './internalGuilds'
 /** discord.js PermissionFlagsBits.Administrator (1 << 3). */
 const ADMINISTRATOR = BigInt(8)
 export const ADMIN_TTL_MS = 10 * 60_000
+/**
+ * "Not a member" rarely changes and the metrics scrape asks for it: at ten
+ * minutes it was ~770 of the bot's Discord requests a day, all answered 404
+ * (LUCKY-9W). Late news only means a deploy still waits for that server.
+ */
+export const NOT_A_MEMBER_TTL_MS = 6 * 60 * 60_000
 /** A fetch that failed for another reason (timeout, rate limit) retries soon. */
 export const FAILED_FETCH_TTL_MS = 30_000
 /** Discord error codes that mean the owner is not in this server. */
@@ -100,13 +106,14 @@ async function fetchAdmin(
     try {
         admin = memberIsAdmin(await guild.members?.fetch?.(userId))
     } catch (error) {
-        // Unknown Member or Unknown User: not the owner's for the full TTL.
+        // Unknown Member or Unknown User: not the owner's, kept for hours.
         // Anything else (gateway timeout, rate limit) is not an answer, so
         // it is retried after FAILED_FETCH_TTL_MS instead.
         const code = (error as { code?: unknown } | null)?.code
-        if (typeof code !== 'number' || !NOT_A_MEMBER_CODES.has(code)) {
-            ttl = FAILED_FETCH_TTL_MS
-        }
+        ttl =
+            typeof code === 'number' && NOT_A_MEMBER_CODES.has(code)
+                ? NOT_A_MEMBER_TTL_MS
+                : FAILED_FETCH_TTL_MS
     }
     fetched.set(key(guild.id, userId), { at: Date.now(), ttl, admin })
 }
@@ -135,7 +142,8 @@ export const REFRESH_WAIT_MS = 3_000
 
 /**
  * Fetches the owner's membership in each server where the cache has no
- * answer, at most once per ADMIN_TTL_MS per server and owner id. Returns
+ * answer, at most once per ADMIN_TTL_MS (NOT_A_MEMBER_TTL_MS where the owner
+ * is not a member) per server and owner id. Returns
  * after REFRESH_WAIT_MS at most, so a slow Discord never delays a deploy
  * step. Never throws.
  */

@@ -2557,3 +2557,59 @@ describe('yt-dlp and SoundCloud race (#2871)', () => {
         expect(mockStreamViaYtDlp).not.toHaveBeenCalled()
     })
 })
+
+// 2026-12-22: autoplay picked the artist's own SoundCloud upload, which is DRM
+// protected, and the play ended as "all stages exhausted" without ever asking
+// YouTube, where the same song streams.
+describe('a SoundCloud upload that cannot be streamed', () => {
+    const scUrl = 'https://soundcloud.com/test-artist/test-track'
+    const scTrack = () => makeTrack({ url: scUrl })
+    const drm = new Error('ERROR: [soundcloud] 1: This video is DRM protected')
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockCleanTitle.mockReturnValue('Test Track')
+        mockCleanAuthor.mockReturnValue('Test Artist')
+        mockCleanSearchQuery.mockReturnValue('test track test artist')
+        mockExtractSongCore.mockReturnValue(null)
+        mockIsAvailable.mockReturnValue(true)
+        mockIsYtDlpBlocked.mockReturnValue(false)
+        mockStreamViaYtDlp.mockImplementation((url: string) =>
+            url === scUrl ? Promise.reject(drm) : Promise.resolve(fakeStream),
+        )
+    })
+
+    it('plays the validated YouTube match before any SoundCloud re-upload', async () => {
+        mockSearchYtDlpCandidates.mockResolvedValue([hit()])
+        mockStreamViaSoundCloud.mockResolvedValue({ reupload: true })
+
+        await expect(createResilientStream(scTrack())).resolves.toBe(fakeStream)
+
+        expect(mockStreamViaYtDlp).toHaveBeenLastCalledWith(
+            expect.stringContaining('vid123'),
+        )
+        expect(mockStreamViaSoundCloud).not.toHaveBeenCalled()
+    })
+
+    it('still falls back to SoundCloud when YouTube has no match', async () => {
+        const reupload = { reupload: true }
+        mockSearchYtDlpCandidates.mockResolvedValue([])
+        mockStreamViaSoundCloud.mockResolvedValue(reupload)
+
+        await expect(createResilientStream(scTrack())).resolves.toBe(reupload)
+    })
+
+    it('reports the YouTube searches among the stages tried', async () => {
+        mockSearchYtDlpCandidates.mockResolvedValue([])
+        mockStreamViaSoundCloud.mockResolvedValue(null)
+
+        await expect(createResilientStream(scTrack())).rejects.toThrow(
+            'Bridge exhausted',
+        )
+        expect(mockCaptureMessage.mock.calls[0][3]).toMatchObject({
+            stages_tried: expect.stringContaining(
+                'yt-dlp-url,yt-dlp-search,yt-dlp-search-broad,soundcloud-full',
+            ),
+        })
+    })
+})

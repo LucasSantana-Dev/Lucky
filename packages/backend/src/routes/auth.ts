@@ -6,7 +6,10 @@ import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { AppError } from '../errors/AppError'
 import { authLimiter } from '../middleware/rateLimit'
-import { handleOAuthCallback } from './authCallback'
+import {
+    handleOAuthCallback,
+    RESTARTED_LOGIN_STATE_PREFIX,
+} from './authCallback'
 import { getPrimaryFrontendUrl } from '../utils/frontendOrigin'
 import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
 import {
@@ -31,7 +34,12 @@ export function setupAuthRoutes(app: Express): void {
                 req.session.oauthInitiated = true
                 req.session.oauthRedirectUri = getOAuthRedirectUri(req)
                 const stateBuffer = randomBytes(32)
-                req.session.oauthState = stateBuffer.toString('hex')
+                const statePrefix =
+                    req.query.restarted === '1'
+                        ? RESTARTED_LOGIN_STATE_PREFIX
+                        : ''
+                req.session.oauthState =
+                    statePrefix + stateBuffer.toString('hex')
 
                 const saveError = await new Promise<unknown>((resolve) => {
                     req.session.save((err) => resolve(err ?? null))

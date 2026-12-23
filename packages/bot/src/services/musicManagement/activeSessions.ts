@@ -310,9 +310,11 @@ export function buildActiveSessionsReport(
             b.minutesActive - a.minutesActive,
     )
 
-    // A 24/7 queue waiting in an empty call stays listed but is not a
-    // session: it would read as "playing now" for hours with nobody there.
-    const active = lines.filter((line) => line.status !== 'waiting')
+    // Active means at least one person hears it. A queue with no listeners
+    // (24/7 waiting in an empty call, or a track playing to nobody) stays
+    // listed but would read as "playing now" for hours with nobody there.
+    const active = lines.filter((line) => line.listeners > 0)
+    const unheard = lines.filter((line) => line.listeners === 0)
     const external = active.filter((line) => line.external)
     const sum = (items: SessionLine[]) =>
         items.reduce((total, line) => total + line.listeners, 0)
@@ -321,10 +323,15 @@ export function buildActiveSessionsReport(
     const head =
         `${active.length} active sessions (${external.length} external) ` +
         `in ${totalGuilds} guilds (${externalGuilds} external)`
-    const summary =
-        lines.length === 0
-            ? head
-            : `${head}. ${lines.map(describeLine).join(' | ')}`
+    const summary = [
+        head,
+        active.map(describeLine).join(' | '),
+        unheard.length > 0
+            ? `No listeners: ${unheard.map(describeLine).join(' | ')}`
+            : '',
+    ]
+        .filter(Boolean)
+        .join('. ')
 
     return {
         totalGuilds,

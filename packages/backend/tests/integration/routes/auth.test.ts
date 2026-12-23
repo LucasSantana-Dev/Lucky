@@ -496,7 +496,9 @@ describe('Auth Routes Integration', () => {
                 .set('Cookie', preLoginCookie)
                 .query({ code: MOCK_AUTH_CODE, state })
                 .expect(302)
-            expect(plantedReplay.headers.location).toContain('invalid_state')
+            expect(plantedReplay.headers.location).toBe(
+                '/api/auth/discord?restarted=1',
+            )
             expect(getSessionServiceMock().setSession).toHaveBeenCalledTimes(1)
         })
 
@@ -579,7 +581,7 @@ describe('Auth Routes Integration', () => {
             )
         })
 
-        test('should return error when session ID is missing', async () => {
+        test('should restart the login when the browser sends no session', async () => {
             mockSuccessfulOAuthFlow()
 
             const discordApp = express()
@@ -592,9 +594,10 @@ describe('Auth Routes Integration', () => {
                 .query({ code: MOCK_AUTH_CODE, state: MOCK_OAUTH_STATE })
                 .expect(302)
 
-            expect(response.headers.location).toContain(
-                'error=auth_failed&message=invalid_state',
+            expect(response.headers.location).toBe(
+                '/api/auth/discord?restarted=1',
             )
+            expect(getSessionServiceMock().setSession).not.toHaveBeenCalled()
         })
 
         test('should clean up state after successful validation', async () => {
