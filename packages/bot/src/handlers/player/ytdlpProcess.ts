@@ -839,12 +839,22 @@ function watchPipeDestinations(
 // pause this long goes quiet, and ending that track is cheaper than the OOM.
 export const YTDLP_STALLED_STREAM_KILL_MS = 15 * 60_000
 
+// The same pause cut the track short for whoever came back: a 24/7 call that
+// emptied for 15 minutes lost the rest of its song, then waited for the next
+// one to load (prod 2026-12-22, 09:01Z to 09:33Z). After a minute unread the
+// rest of the file moves to memory, so yt-dlp exits on its own and nothing is
+// lost. 8MB is about 8 minutes of Opus audio; a longer track keeps yt-dlp
+// waiting for the reader, and the backstop above still applies to it.
+export const YTDLP_PAUSED_STREAM_BUFFER_MS = 60_000
+export const YTDLP_PAUSED_STREAM_BUFFER_BYTES = 8 * 1024 * 1024
+
 function stopWhenStalled(
     source: Readable,
     stream: PassThrough,
     onStall: () => void,
 ): void {
     let timer: ReturnType<typeof setTimeout> | undefined
+    let bufferTimer: ReturnType<typeof setTimeout> | undefined
     const arm = () => {
         clearTimeout(timer)
         timer = setTimeout(() => {
@@ -857,12 +867,48 @@ function stopWhenStalled(
             stream.end()
         }, YTDLP_STALLED_STREAM_KILL_MS)
         timer.unref()
+        clearTimeout(bufferTimer)
+        bufferTimer = setTimeout(
+            () => bufferRest(source, stream),
+            YTDLP_PAUSED_STREAM_BUFFER_MS,
+        )
+        bufferTimer.unref()
     }
     arm()
     source.on('data', arm)
-    const disarm = () => clearTimeout(timer)
+    const disarm = () => {
+        clearTimeout(timer)
+        clearTimeout(bufferTimer)
+    }
     source.once('close', disarm)
     stream.once('close', disarm)
+}
+
+const buffering = new WeakSet<Readable>()
+
+/** Reads what is left of `source` into `stream`'s buffer, up to the cap. */
+function bufferRest(source: Readable, stream: PassThrough): void {
+    // Not a paused reader: the source itself has nothing to give.
+    if (!stream.writableNeedDrain) return
+    if (stream.writableLength >= YTDLP_PAUSED_STREAM_BUFFER_BYTES) return
+    // Already at it, and the download went quiet for a while.
+    if (buffering.has(source)) return
+    buffering.add(source)
+    const end = () => stream.end()
+    const take = (chunk: Buffer) => {
+        if (stream.destroyed) return
+        stream.write(chunk)
+        if (stream.writableLength < YTDLP_PAUSED_STREAM_BUFFER_BYTES) return
+        // Back to waiting for the reader.
+        source.off('data', take)
+        source.off('end', end)
+        buffering.delete(source)
+        source.pipe(stream)
+    }
+    source.unpipe(stream)
+    source.on('data', take)
+    source.once('end', end)
+    source.resume()
 }
 
 export function streamViaYtDlpSearch(query: string): Promise<Readable> {

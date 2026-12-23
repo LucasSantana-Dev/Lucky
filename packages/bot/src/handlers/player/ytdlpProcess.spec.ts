@@ -41,6 +41,8 @@ import {
     YTDLP_COOKIES_STREAM_START_TIMEOUT_MS,
     YTDLP_KILL_ESCALATION_MS,
     YTDLP_UNREAD_STREAM_GRACE_MS,
+    YTDLP_PAUSED_STREAM_BUFFER_BYTES,
+    YTDLP_PAUSED_STREAM_BUFFER_MS,
     YTDLP_STALLED_STREAM_KILL_MS,
     YTDLP_SEARCH_RESOLVE_TIMEOUT_MS,
     YTDLP_STREAM_START_TIMEOUT_MS,
@@ -1257,6 +1259,114 @@ describe('streamViaYtDlp – process lifecycle', () => {
             stream.resume()
             await tick()
             expect(ended).toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    // Prod 2026-12-22: a 24/7 call emptied for 15 minutes, and the song was
+    // cut for the people who came back.
+    async function pausedStream(
+        proc: ReturnType<typeof makeFakeProc>,
+        bytes: number,
+    ) {
+        const stream = await startedStream(proc)
+        const read: Buffer[] = []
+        stream.on('data', (chunk: Buffer) => read.push(chunk))
+        stream.pause()
+        const sent = Buffer.alloc(bytes, 'abcdefg')
+        for (let at = 0; at < bytes; at += 64 * 1024) {
+            proc.stdout.write(sent.subarray(at, at + 64 * 1024))
+        }
+        await tick()
+        return { stream, read, sent }
+    }
+
+    it('keeps the rest of a paused track, so it plays to its end', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const { stream, read, sent } = await pausedStream(proc, 1024 * 1024)
+            expect(proc.stdout.writableLength).toBeGreaterThan(0)
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            await tick()
+            // yt-dlp got rid of everything, so it can exit.
+            expect(proc.stdout.writableLength).toBe(0)
+            proc.stdout.end()
+            await tick()
+            jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS)
+            expect(proc.kill).not.toHaveBeenCalled()
+
+            const ended = new Promise((resolve) => stream.once('end', resolve))
+            stream.resume()
+            await ended
+            expect(Buffer.concat(read).subarray(-sent.length)).toEqual(sent)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('keeps each piece once when the download itself goes quiet', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const { stream, read, sent } = await pausedStream(proc, 256 * 1024)
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            await tick()
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            const late = Buffer.from('the last bytes')
+            proc.stdout.end(late)
+            await tick()
+
+            const ended = new Promise((resolve) => stream.once('end', resolve))
+            stream.resume()
+            await ended
+            const all = Buffer.concat([sent, late])
+            expect(Buffer.concat(read).subarray(-all.length)).toEqual(all)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('stops buffering a long paused track at the cap and loses nothing', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const { stream, read, sent } = await pausedStream(
+                proc,
+                YTDLP_PAUSED_STREAM_BUFFER_BYTES * 2,
+            )
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            await tick()
+            await tick()
+            expect(stream.writableLength).toBeGreaterThanOrEqual(
+                YTDLP_PAUSED_STREAM_BUFFER_BYTES,
+            )
+            expect(stream.writableLength).toBeLessThan(
+                YTDLP_PAUSED_STREAM_BUFFER_BYTES * 1.1,
+            )
+            expect(proc.stdout.writableLength).toBeGreaterThan(0)
+
+            const ended = new Promise((resolve) => stream.once('end', resolve))
+            proc.stdout.end()
+            stream.resume()
+            await ended
+            expect(Buffer.concat(read).subarray(-sent.length)).toEqual(sent)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('still stops a long paused track nobody comes back to', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            await pausedStream(proc, YTDLP_PAUSED_STREAM_BUFFER_BYTES * 2)
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            await tick()
+            await tick()
+            jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS)
+            expect(proc.kill).toHaveBeenCalledTimes(1)
         } finally {
             jest.useRealTimers()
         }
