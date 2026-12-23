@@ -28,6 +28,7 @@ jest.mock('@discord-player/extractor', () => ({
     AppleMusicExtractor: class MockAppleMusicExtractor {},
     VimeoExtractor: class MockVimeoExtractor {},
     AttachmentExtractor: class MockAttachmentExtractor {},
+    Internal: { AppleMusic: {} },
 }))
 
 jest.mock('discord-player-spotify', () => ({

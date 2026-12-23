@@ -61,7 +61,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     T[track to stream] --> SRC{source}
-    SRC -- spotify --> BR[onBeforeCreateStream: streamSpotifyTrackViaBridge]
+    SRC -- spotify, apple music --> BR[onBeforeCreateStream: streamSpotifyTrackViaBridge]
     SRC -- youtube --> YT[youtubei extractor, createResilientStream]
     SRC -- soundcloud and others --> EXT[their extractor]
     BR --> PW{prewarmed stream for this URL?}

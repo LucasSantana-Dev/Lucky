@@ -44,6 +44,7 @@ jest.mock('@discord-player/extractor', () => ({
     AppleMusicExtractor: FakeAppleMusicExtractor,
     VimeoExtractor: FakeVimeoExtractor,
     AttachmentExtractor: FakeAttachmentExtractor,
+    Internal: { AppleMusic: {} },
 }))
 
 class FakeYoutubeExtractor {}
