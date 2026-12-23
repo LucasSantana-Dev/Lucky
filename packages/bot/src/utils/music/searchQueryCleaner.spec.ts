@@ -46,6 +46,17 @@ describe('cleanTitle', () => {
             'GOLDEN - HUNTR/X',
         ],
         ['strips (Remastered YYYY)', 'Sunshine (Remastered 2022)', 'Sunshine'],
+        ['strips (YYYY Remaster)', 'Them Bones (2022 Remaster)', 'Them Bones'],
+        [
+            'strips (YYYY Digital Remaster)',
+            'Tribalistas (2004 Digital Remaster)',
+            'Tribalistas',
+        ],
+        [
+            'strips [YYYY Remastered Version]',
+            'Sunshine [2015 Remastered Version]',
+            'Sunshine',
+        ],
         ['strips (HD)/(4K)/(Extended)', 'Song (HD)', 'Song'],
         ['strips "ft." prefix', 'Track ft. Jay-Z', 'Track Jay-Z'],
         ['removes empty bracket pairs', 'Track () [Official Video]', 'Track'],

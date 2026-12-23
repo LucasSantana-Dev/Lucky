@@ -182,7 +182,7 @@ export function isDeezerSong(
     const foundWords = wordsOf(cleanTitle(track.title))
     const title = cleanTitle(match.title) || match.title
     if (fieldTypoCost(title, foundWords) === null) return false
-    if (hasVersionMarker(track.title) && !hasVersionMarker(match.title)) {
+    if (isOtherVersion(track.title) && !isOtherVersion(match.title)) {
         return false
     }
     if (hasExtraFeature(track.title, match)) return false
@@ -194,6 +194,14 @@ export function isDeezerSong(
         (artist) => fieldTypoCost(artist, creditWords) !== null,
     )
     return credited
+}
+
+// A remaster is the same recording, so it never tells two uploads apart.
+// "(Live, Remastered 2007)" is still a live take.
+const REMASTER_RE = /\bremaster(?:ed)?\b(?:\s\d{4}\b)?\s*/gi
+
+function isOtherVersion(title: string): boolean {
+    return hasVersionMarker(title.replaceAll(REMASTER_RE, ''))
 }
 
 const FEATURE_RE = /\b(?:feat(?:uring)?|ft)\b\.?\s*([^()[\]]+)/gi
