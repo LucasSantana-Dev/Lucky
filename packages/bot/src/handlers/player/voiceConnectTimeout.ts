@@ -65,6 +65,16 @@ function joinBlockOf(queue: GuildQueue): string {
 }
 
 /**
+ * For the log: whether Discord already shows the bot in the channel. If it
+ * does, joining the same channel again may never bring the missing voice
+ * server, and only a leave followed by a new join would.
+ */
+function isBotInChannel(queue: GuildQueue): boolean {
+    const channelId = queue.guild.members?.me?.voice?.channelId
+    return Boolean(channelId) && channelId === queue.channel?.id
+}
+
+/**
  * Returns true when the error was a voice connect timeout that left the queue
  * stuck and this function took care of it.
  */
@@ -94,6 +104,7 @@ export function recoverFromVoiceConnectTimeout(
                 guildId,
                 connectionStatus,
                 joinBlock: joinBlockOf(queue),
+                botInChannel: isBotInChannel(queue),
                 hadTrack: Boolean(track),
                 attempts: state.attempts,
             },
@@ -126,6 +137,7 @@ export function recoverFromVoiceConnectTimeout(
             guildId,
             connectionStatus,
             joinBlock: joinBlockOf(queue),
+            botInChannel: isBotInChannel(queue),
             title: track.title,
             attempt: state.attempts,
             delayMs,
@@ -136,7 +148,10 @@ export function recoverFromVoiceConnectTimeout(
         if ((queue as { deleted?: boolean }).deleted) return
         if (dispatcher.isPlaying()) return
         // The user moved on (/skip, /play, a new queue) during the wait.
-        if (queue.currentTrack !== track) return
+        // Nothing current is the normal case: currentTrack reads the resource
+        // dropped above, so comparing it alone cancelled every retry.
+        const current = queue.currentTrack
+        if (current && current !== track) return
         try {
             dispatcher.voiceConnection?.rejoin()
         } catch {
