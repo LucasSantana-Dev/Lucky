@@ -30,13 +30,13 @@ function isWebLink(query: string): boolean {
  */
 export function leaveDirectLinks(extractor: BaseExtractor): void {
     const { validate } = extractor
-    extractor.validate = async (query, type) => {
+    extractor.validate = (query, type) => {
         if (
             type === QueryType.ARBITRARY &&
             isWebLink(query) &&
             !isHost(query, ...YOUTUBE_HOSTS)
         ) {
-            return false
+            return Promise.resolve(false)
         }
         return validate.call(extractor, query, type)
     }
