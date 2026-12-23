@@ -70,11 +70,12 @@ import {
 const createQueue = () => ({
     filters: {
         ffmpeg: {
-            toggle: jest.fn(async () => undefined),
-            setFilters: jest.fn(async () => undefined),
+            filters: [] as string[],
+            setFilters: jest.fn(async (_filters: string[]) => undefined),
         },
         resampler: {
             toggleFilter: jest.fn(() => true),
+            setFilter: jest.fn(),
         },
     },
 })
@@ -186,7 +187,7 @@ describe('effects command', () => {
                     ],
                 },
             })
-            expect(queue.filters.ffmpeg.toggle).not.toHaveBeenCalled()
+            expect(queue.filters.ffmpeg.setFilters).not.toHaveBeenCalled()
         })
 
         it('rejects a level above 5', async () => {
@@ -206,20 +207,18 @@ describe('effects command', () => {
                     ],
                 },
             })
-            expect(queue.filters.ffmpeg.toggle).not.toHaveBeenCalled()
+            expect(queue.filters.ffmpeg.setFilters).not.toHaveBeenCalled()
         })
 
-        it('toggles bassboost_high twice to fully disable at level 0', async () => {
+        it('removes only the bass filters at level 0', async () => {
+            queue.filters.ffmpeg.filters = ['8D', 'bassboost']
             await execute({
                 client: {},
                 interaction: createInteraction('bassboost', 0) as any,
             })
 
-            expect(queue.filters.ffmpeg.toggle).toHaveBeenNthCalledWith(1, [
-                'bassboost_high',
-            ])
-            expect(queue.filters.ffmpeg.toggle).toHaveBeenNthCalledWith(2, [
-                'bassboost_high',
+            expect(queue.filters.ffmpeg.setFilters.mock.calls).toEqual([
+                [['8D']],
             ])
             expect(interactionReply).toHaveBeenCalledWith({
                 interaction: expect.anything(),
@@ -245,7 +244,9 @@ describe('effects command', () => {
                 interaction: createInteraction('bassboost', level) as any,
             })
 
-            expect(queue.filters.ffmpeg.toggle).toHaveBeenCalledWith([filter])
+            expect(queue.filters.ffmpeg.setFilters).toHaveBeenCalledWith([
+                filter,
+            ])
             expect(interactionReply).toHaveBeenCalledWith({
                 interaction: expect.anything(),
                 content: {
@@ -258,10 +259,45 @@ describe('effects command', () => {
             })
         })
 
-        it('reports failure when the filter toggle rejects', async () => {
-            ;(queue.filters.ffmpeg.toggle as jest.Mock).mockRejectedValueOnce(
-                new Error('ffmpeg unavailable'),
-            )
+        it('replaces the level already on instead of stacking or undoing it', async () => {
+            queue.filters.ffmpeg.filters = ['bassboost']
+            for (const level of [3, 5]) {
+                await execute({
+                    client: {},
+                    interaction: createInteraction('bassboost', level) as any,
+                })
+            }
+
+            expect(queue.filters.ffmpeg.setFilters.mock.calls).toEqual([
+                [['bassboost']],
+                [['bassboost_high']],
+            ])
+        })
+
+        // 2026-12-18: the stream restart took 3 to 10 s, so every answer
+        // came after Discord had closed the interaction.
+        it.each([
+            ['bassboost', 3],
+            ['reset', null],
+        ] as const)(
+            'acknowledges %s before the stream restarts',
+            async (subcommand, level) => {
+                const interaction = createInteraction(subcommand, level) as any
+
+                await execute({ client: {}, interaction })
+
+                expect(
+                    interaction.deferReply.mock.invocationCallOrder[0],
+                ).toBeLessThan(
+                    queue.filters.ffmpeg.setFilters.mock.invocationCallOrder[0],
+                )
+            },
+        )
+
+        it('reports failure when applying the filter rejects', async () => {
+            ;(
+                queue.filters.ffmpeg.setFilters as jest.Mock
+            ).mockRejectedValueOnce(new Error('ffmpeg unavailable'))
 
             await execute({
                 client: {},
@@ -387,9 +423,8 @@ describe('effects command', () => {
             })
 
             expect(queue.filters.ffmpeg.setFilters).toHaveBeenCalledWith([])
-            expect(queue.filters.resampler.toggleFilter).toHaveBeenCalledWith(
-                'nightcore',
-            )
+            expect(queue.filters.resampler.setFilter).toHaveBeenCalledWith(null)
+            expect(queue.filters.resampler.toggleFilter).not.toHaveBeenCalled()
             expect(interactionReply).toHaveBeenCalledWith({
                 interaction: expect.anything(),
                 content: {
