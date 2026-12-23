@@ -15,7 +15,11 @@ jest.mock('discord-player', () => {
             removeAllListeners: jest.fn(),
         }
     })
-    return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+    return {
+        Player: MockPlayer,
+        onBeforeCreateStream: jest.fn(),
+        QueryResolver: {},
+    }
 })
 
 jest.mock('@discord-player/extractor', () => ({
@@ -236,7 +240,11 @@ describe('playerFactory', () => {
                         removeAllListeners: jest.fn(),
                     }
                 })
-                return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+                return {
+                    Player: MockPlayer,
+                    onBeforeCreateStream: jest.fn(),
+                    QueryResolver: {},
+                }
             })
 
             const { createPlayer } =
@@ -290,7 +298,11 @@ describe('playerFactory', () => {
                         removeAllListeners: jest.fn(),
                     }
                 })
-                return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+                return {
+                    Player: MockPlayer,
+                    onBeforeCreateStream: jest.fn(),
+                    QueryResolver: {},
+                }
             })
 
             const { createPlayer } =
@@ -339,7 +351,11 @@ describe('playerFactory', () => {
                         removeAllListeners: jest.fn(),
                     }
                 })
-                return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+                return {
+                    Player: MockPlayer,
+                    onBeforeCreateStream: jest.fn(),
+                    QueryResolver: {},
+                }
             })
 
             const { createPlayer } =
@@ -390,7 +406,11 @@ describe('playerFactory', () => {
                         removeAllListeners: jest.fn(),
                     }
                 })
-                return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+                return {
+                    Player: MockPlayer,
+                    onBeforeCreateStream: jest.fn(),
+                    QueryResolver: {},
+                }
             })
 
             const { createPlayer } =

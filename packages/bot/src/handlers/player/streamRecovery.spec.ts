@@ -166,6 +166,84 @@ describe('streamRecovery', () => {
             expect(recordSuccessMock).toHaveBeenCalledWith('youtube')
         })
 
+        // A direct link's title is its file name: a search on it plays some
+        // other song.
+        const queueFailing = (extractorId: string) => {
+            const currentTrack = {
+                url: 'https://media.test/audio.mp3',
+                title: 'audio',
+                requestedBy: { id: 'user-1' },
+                extractor: { identifier: extractorId },
+            }
+            return {
+                guild: { id: 'guild-1', name: 'Guild 1' },
+                currentTrack,
+                player: {
+                    search: jest.fn().mockResolvedValue({
+                        tracks: [{ url: 'https://example.com/alt' }],
+                    }),
+                },
+                insertTrack: jest.fn(),
+                node: { skip: jest.fn(), play: jest.fn() },
+            }
+        }
+        const ATTACHMENT = 'com.discord-player.attachmentextractor'
+
+        it('never searches for an attachment track and tells the channel once', async () => {
+            const queue = queueFailing(ATTACHMENT)
+
+            await expect(
+                recoverFromStreamExtractionError(
+                    queue as any,
+                    queue.currentTrack as any,
+                ),
+            ).resolves.toBeNull()
+
+            expect(queue.player.search).not.toHaveBeenCalled()
+            expect(notifyChannelStreamFailedMock).toHaveBeenCalledTimes(1)
+            expect(notifyChannelStreamFailedMock).toHaveBeenCalledWith(
+                queue,
+                'audio',
+            )
+        })
+
+        it('leaves the message to a /play waiting on that attachment track', async () => {
+            const queue = queueFailing(ATTACHMENT)
+            const watch = openPlayStartWatch(
+                'guild-1',
+                queue.currentTrack as any,
+            )
+            try {
+                await recoverFromStreamExtractionError(
+                    queue as any,
+                    queue.currentTrack as any,
+                )
+
+                await expect(
+                    Promise.race([watch.settled, Promise.resolve('unsettled')]),
+                ).resolves.toBe('gave_up')
+                expect(queue.player.search).not.toHaveBeenCalled()
+                expect(notifyChannelStreamFailedMock).not.toHaveBeenCalled()
+            } finally {
+                closePlayStartWatch(watch)
+            }
+        })
+
+        it('still recovers a track from another extractor', async () => {
+            const queue = queueFailing('com.discord-player.soundcloudextractor')
+
+            await recoverFromStreamExtractionError(
+                queue as any,
+                queue.currentTrack as any,
+            )
+
+            expect(queue.player.search).toHaveBeenCalledTimes(1)
+            expect(queue.insertTrack).toHaveBeenCalledWith(
+                { url: 'https://example.com/alt' },
+                0,
+            )
+        })
+
         it('does not recover a replacement it queued, so a blocked source cannot loop', async () => {
             const songA = {
                 url: 'https://youtube.com/watch?v=a',
