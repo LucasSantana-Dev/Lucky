@@ -564,6 +564,9 @@ function startTimingOf(error: unknown): StartTiming | undefined {
     return timing ?? undefined
 }
 
+// Room for the error line yt-dlp ends with.
+const LATE_STDERR_CHARS = 4_000
+
 function spawnYtDlp(
     url: string,
     cookiesArgs: string[],
@@ -633,12 +636,22 @@ function spawnYtDlp(
         }, delayMs)
 
         let settled = false
+        // Set while the song downloads; false again once we stop it.
+        let downloading = false
+        const stop = () => {
+            downloading = false
+            kill()
+        }
         const stderrChunks: Buffer[] = []
+        let lateStderr = ''
         assertDefined(proc.stderr, 'stderr guaranteed by stdio config').on(
             'data',
             (chunk: Buffer) => {
-                // Still drained after the start, but nothing reads it then.
-                if (settled) return
+                // What it says after the start only matters if it fails.
+                if (settled) {
+                    lateStderr = (lateStderr + chunk).slice(-LATE_STDERR_CHARS)
+                    return
+                }
                 stderrChunks.push(chunk)
                 stages?.push(chunk)
             },
@@ -659,16 +672,17 @@ function spawnYtDlp(
                 if (settled) return
                 settled = true
                 clearTimeout(timeout)
+                downloading = true
                 const through = new PassThrough()
                 void captureSourceAudioQuality(through, workDir)
-                stopWhenAbandoned(through, kill)
+                stopWhenAbandoned(through, stop)
                 stopWhenStalled(
                     assertDefined(
                         proc.stdout,
                         'stdout guaranteed by stdio config',
                     ),
                     through,
-                    kill,
+                    stop,
                 )
                 through.write(firstChunk)
                 assertDefined(
@@ -688,7 +702,22 @@ function spawnYtDlp(
             reject(err)
         })
 
-        proc.once('close', (code) => {
+        proc.once('close', (code, signal) => {
+            // The listener hears the song stop and the next one start.
+            if (downloading && code !== 0) {
+                warnLog({
+                    message: 'yt-dlp: download failed after the song started',
+                    data: {
+                        url,
+                        code,
+                        signal,
+                        downloadingMs: Math.round(
+                            performance.now() - startedAt,
+                        ),
+                        reason: ytDlpFailureLine(lateStderr),
+                    },
+                })
+            }
             if (settled) return
             settled = true
             clearTimeout(timeout)

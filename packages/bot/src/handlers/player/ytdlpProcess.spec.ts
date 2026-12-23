@@ -1795,3 +1795,47 @@ describe('streamViaYtDlp: stream start budget (#2927)', () => {
         }
     })
 })
+
+describe('streamViaYtDlp: a download that fails after the song started', () => {
+    beforeEach(() => mockWarnLog.mockClear())
+
+    async function playing() {
+        const proc = makeFakeProc()
+        mockSpawn.mockReturnValue(proc)
+        setImmediate(() => proc.stdout.emit('data', Buffer.from('bytes')))
+        const stream = await streamViaYtDlp('https://youtu.be/x')
+        return { proc, stream }
+    }
+
+    it('is logged with the reason', async () => {
+        const { proc } = await playing()
+        proc.stderr.emit('data', Buffer.from('x'.repeat(5_000) + '\n'))
+        proc.stderr.emit('data', Buffer.from('ERROR: unable to download'))
+        proc.stderr.emit('data', Buffer.from(' video data: HTTP Error 403'))
+        proc.emit('close', 1, null)
+
+        expect(mockWarnLog).toHaveBeenCalledWith({
+            message: 'yt-dlp: download failed after the song started',
+            data: {
+                url: 'https://youtu.be/x',
+                code: 1,
+                signal: null,
+                downloadingMs: expect.any(Number),
+                reason: 'ERROR: unable to download video data: HTTP Error 403',
+            },
+        })
+    })
+
+    it('is not a song that ended or that we stopped', async () => {
+        const ended = await playing()
+        ended.proc.emit('close', 0, null)
+
+        const skipped = await playing()
+        skipped.stream.destroy()
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(skipped.proc.kill).toHaveBeenCalled()
+        skipped.proc.emit('close', null, 'SIGTERM')
+
+        expect(mockWarnLog).not.toHaveBeenCalled()
+    })
+})
