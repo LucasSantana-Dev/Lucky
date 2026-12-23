@@ -63,6 +63,11 @@ jest.mock('@lucky/shared/services', () => ({
     featureToggleService: { isEnabled: jest.fn(async () => true) },
 }))
 
+const followToVoiceMock = jest.fn(async (..._args: unknown[]) => false)
+jest.mock('../../../handlers/player/followToVoice', () => ({
+    followToVoice: (...args: unknown[]) => followToVoiceMock(...args),
+}))
+
 import albumCommand from './album'
 import { interactionReply } from '../../../utils/general/interactionReply'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
@@ -139,6 +144,15 @@ describe('album command album resolution', () => {
         expect(searchSpotifyAlbumsMock).toHaveBeenCalledWith('Abbey Road', 20)
         expect(search).toHaveBeenCalledTimes(1)
         expect(search.mock.calls[0][0]).toBe(ALBUM_URL)
+
+        // Called first: play() would start the song in the old channel.
+        expect(followToVoiceMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ id: 'voice-1' }),
+        )
+        expect(followToVoiceMock.mock.invocationCallOrder[0]).toBeLessThan(
+            play.mock.invocationCallOrder[0],
+        )
         expect(search.mock.calls[0][1]).toMatchObject({ searchEngine: 'AUTO' })
         expect(lastReply().content.embeds[0].title).not.toBe('No album found')
     })

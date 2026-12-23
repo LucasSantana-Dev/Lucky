@@ -58,6 +58,11 @@ jest.mock('../play/queryUtils', () => ({
     isUnknownInteractionError: jest.fn(() => false),
 }))
 
+const followToVoiceMock = jest.fn(async (..._args: unknown[]) => false)
+jest.mock('../../../../handlers/player/followToVoice', () => ({
+    followToVoice: (...args: unknown[]) => followToVoiceMock(...args),
+}))
+
 import { handleArtistDiscography } from './artistDiscography'
 import { interactionReply } from '../../../../utils/general/interactionReply'
 import { resolveGuildQueue } from '../../../../services/musicManagement/queueResolver'
@@ -214,6 +219,15 @@ describe('handleArtistDiscography', () => {
 
         expect(play).toHaveBeenCalledTimes(1)
         expect(play.mock.calls[0][1]).toContain('Bohemian%20Rhapsody')
+
+        // Called first: play() would start the song in the old channel.
+        expect(followToVoiceMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.anything(),
+        )
+        expect(followToVoiceMock.mock.invocationCallOrder[0]).toBeLessThan(
+            play.mock.invocationCallOrder[0],
+        )
         expect(addTrack).toHaveBeenCalledTimes(1)
         expect((addTrack.mock.calls[0][0] as { title: string }).title).toBe(
             'Death on Two Legs',

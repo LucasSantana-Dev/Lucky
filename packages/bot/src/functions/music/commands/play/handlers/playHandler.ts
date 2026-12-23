@@ -11,6 +11,7 @@ import type {
 } from 'discord-player'
 import type { CommandExecuteParams } from '../../../../../types/CommandData'
 import { playRequestOptions } from './playOptions'
+import { followToVoice } from '../../../../../handlers/player/followToVoice'
 import { errorLog, debugLog, warnLog } from '@lucky/shared/utils'
 import { markCommandOutcome } from '../../../../../utils/monitoring/commandOutcome'
 import { assertDefined } from '@lucky/shared/utils/guards'
@@ -549,7 +550,9 @@ async function completePlay(
 /** Searches, plays and replies. Throws on any failure; the caller reports it. */
 async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
     const { client, interaction, guildId, voiceChannel, query, provider } = ctx
-    const hadQueueBeforePlay = Boolean(resolveGuildQueue(client, guildId).queue)
+    const queueBefore = resolveGuildQueue(client, guildId).queue
+    const hadQueueBeforePlay = Boolean(queueBefore)
+    await followToVoice(queueBefore, voiceChannel)
 
     if (!hadQueueBeforePlay && interaction.channelId) {
         early.panelMessageId = await registerDeferredNowPlaying(

@@ -25,6 +25,10 @@ jest.mock('discord-player', () => ({
     },
 }))
 jest.mock('discord.js', () => ({}))
+const followToVoiceMock = jest.fn(async (..._args: unknown[]) => false)
+jest.mock('../../../../handlers/player/followToVoice', () => ({
+    followToVoice: (...args: unknown[]) => followToVoiceMock(...args),
+}))
 jest.mock('../../../../utils/command/commandValidations', () => ({
     requireVoiceChannel: (...args: unknown[]) =>
         requireVoiceChannelMock(...args),
@@ -530,6 +534,14 @@ describe('executePlayAtTop — fallback chain', () => {
             expect.objectContaining({ searchEngine: 'soundcloudSearch' }),
         )
         expect(fakeQueue.node.skip).toHaveBeenCalled()
+
+        // Called first: play() would start the song in the old channel.
+        expect(followToVoiceMock).toHaveBeenCalledWith(fakeQueue, {
+            id: 'vc-1',
+        })
+        expect(followToVoiceMock.mock.invocationCallOrder[0]).toBeLessThan(
+            play.mock.invocationCallOrder[0],
+        )
     })
 
     it.each([

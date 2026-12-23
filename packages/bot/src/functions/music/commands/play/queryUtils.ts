@@ -21,6 +21,7 @@ import {
 import { ensureTrackMetadata } from './handlers/trackMetadataHydration'
 import { resolveAlbumIntent } from './handlers/albumIntent'
 import { playRequestOptions } from './handlers/playOptions'
+import { followToVoice } from '../../../../handlers/player/followToVoice'
 import { reserveCollaborativeRequest } from './handlers/collaborativeLimit'
 import {
     classifyPlayFailure,
@@ -643,6 +644,10 @@ export async function executePlayAtTop({
     const query = await prepareQuery(rawQuery, provider)
 
     try {
+        await followToVoice(
+            resolveGuildQueue(client, interaction.guildId).queue,
+            voiceChannel,
+        )
         const result = await playWithFallbacks({
             client,
             voiceChannel,

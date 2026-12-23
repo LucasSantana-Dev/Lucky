@@ -21,6 +21,11 @@ const FAKE_BLOCKED_EXTRACTORS = [
     'fake-youtubei-id',
 ]
 
+const followToVoiceMock = jest.fn(async (..._args: unknown[]) => false)
+jest.mock('./player/followToVoice', () => ({
+    followToVoice: (...args: unknown[]) => followToVoiceMock(...args),
+}))
+
 jest.mock('discord.js', () => {
     class MockButtonBuilder {
         setCustomId = jest.fn().mockReturnThis()
@@ -472,6 +477,10 @@ describe('handleOnboardingStationButton', () => {
             ephemeral: true,
         })
         expect(client.player.play).toHaveBeenCalledTimes(1)
+        // Called first: play() would start the song in the old channel.
+        expect(followToVoiceMock.mock.invocationCallOrder[0]).toBeLessThan(
+            (client.player.play as jest.Mock).mock.invocationCallOrder[0],
+        )
         const [voiceChannel, query, playOptions] = client.player.play.mock
             .calls[0] as [unknown, string, Record<string, unknown>]
         expect(voiceChannel).toBe(

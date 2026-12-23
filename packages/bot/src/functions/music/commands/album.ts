@@ -23,6 +23,7 @@ import { featureToggleService } from '@lucky/shared/services'
 import { isUnknownInteractionError } from './play/queryUtils'
 import { reserveCollaborativeRequest } from './play/handlers/collaborativeLimit'
 import { pickAlbum } from './play/handlers/albumIntent'
+import { followToVoice } from '../../../handlers/player/followToVoice'
 import { queueLeaveOptionsFor } from '../../../services/musicManagement/queueLeaveOptions'
 import { AsmrBlockedError, isAsmrTrack } from '../../../utils/music/asmrFilter'
 
@@ -237,6 +238,10 @@ export default new Command({
                 return
             }
 
+            await followToVoice(
+                resolveGuildQueue(client, interaction.guildId).queue,
+                voiceChannel,
+            )
             const playResult = await client.player.play(
                 voiceChannel,
                 firstTrack.url,

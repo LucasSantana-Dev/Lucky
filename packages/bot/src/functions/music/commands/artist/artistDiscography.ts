@@ -20,6 +20,7 @@ import { createUserFriendlyError } from '@lucky/shared/utils/general/errorSaniti
 import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { isUnknownInteractionError } from '../play/queryUtils'
 import type { CollaborativeReservation } from '../play/handlers/collaborativeLimit'
+import { followToVoice } from '../../../../handlers/player/followToVoice'
 import { queueLeaveOptionsFor } from '../../../../services/musicManagement/queueLeaveOptions'
 import {
     AsmrBlockedError,
@@ -201,6 +202,10 @@ export async function handleArtistDiscography({
             return
         }
 
+        await followToVoice(
+            resolveGuildQueue(client, interaction.guildId as string).queue,
+            voiceChannel,
+        )
         const playResult = await client.player.play(
             voiceChannel,
             firstTrack.url,
