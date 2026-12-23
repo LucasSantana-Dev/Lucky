@@ -27,7 +27,18 @@ export interface RouteMeta {
     canonical?: string
     /** Include in sitemap.xml. Aliases set this `false` to avoid duplicate-content URLs. */
     sitemap?: boolean
+    /** Language of the page; absent means English. */
+    lang?: string
+    /** The same page in every language, this one included (hreflang links). */
+    alternates?: Array<{ hreflang: string; path: string }>
 }
+
+const LANDING_ALTERNATES: RouteMeta['alternates'] = [
+    { hreflang: 'en', path: '/' },
+    { hreflang: 'pt-BR', path: '/pt' },
+    { hreflang: 'es', path: '/es' },
+    { hreflang: 'x-default', path: '/' },
+]
 
 /**
  * The truly public, crawlable routes (verified against `App.tsx`: `PublicRoutes` +
@@ -41,6 +52,26 @@ const CORE_ROUTES: RouteMeta[] = [
         title: 'Lucky — Free Discord music bot with autoplay & dashboard',
         description:
             "Lucky learns your server's taste and keeps the call playing with autoplay, no DJ needed. Free to use.",
+        alternates: LANDING_ALTERNATES,
+    },
+    // Title and description of `/pt` and `/es` are the ones in their locale
+    // file (`landing.meta`), copied here so this module does not pull whole
+    // catalogues into the bundle; routeMeta.test.ts keeps them equal.
+    {
+        path: '/pt',
+        title: 'Lucky: bot de música grátis do Discord com autoplay e resumo semanal',
+        description:
+            'Lucky aprende o gosto musical do seu servidor e mantém a call tocando, sem precisar de DJ. Grátis para usar.',
+        lang: 'pt-BR',
+        alternates: LANDING_ALTERNATES,
+    },
+    {
+        path: '/es',
+        title: 'Lucky: bot de música gratis para Discord con autoplay y resumen semanal',
+        description:
+            'Lucky aprende el gusto de tu servidor y mantiene la música sonando con autoplay, sin necesidad de DJ. De uso gratuito.',
+        lang: 'es',
+        alternates: LANDING_ALTERNATES,
     },
     {
         path: '/docs',
