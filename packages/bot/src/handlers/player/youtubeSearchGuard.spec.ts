@@ -4,6 +4,10 @@ jest.mock('@lucky/shared/utils', () => ({
     infoLog: jest.fn(),
     debugLog: jest.fn(),
 }))
+const renewMock = jest.fn()
+jest.mock('./youtubeiSearch', () => ({
+    renewYoutubeSession: () => renewMock(),
+}))
 
 import { QueryType } from 'discord-player'
 import type { BaseExtractor } from 'discord-player'
@@ -12,6 +16,7 @@ import {
     guardYoutubeSearch,
 } from './youtubeSearchGuard'
 import {
+    YOUTUBE_FIRST_CHECK_MS,
     YOUTUBE_STALL_COOLDOWN_MS,
     isYoutubeSearchStalled,
     resetYoutubeSearchBreakerForTests,
@@ -38,6 +43,7 @@ describe('guardYoutubeSearch', () => {
     beforeEach(() => {
         jest.useFakeTimers()
         warnLogMock.mockClear()
+        renewMock.mockReset().mockResolvedValue(undefined)
         resetYoutubeSearchBreakerForTests()
     })
     afterEach(() => jest.useRealTimers())
@@ -66,7 +72,7 @@ describe('guardYoutubeSearch', () => {
 
         // Still blocked on the first check: people keep skipping YouTube.
         await jest.advanceTimersByTimeAsync(
-            YOUTUBE_STALL_COOLDOWN_MS + YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS,
+            YOUTUBE_FIRST_CHECK_MS + YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS,
         )
         expect(handle).toHaveBeenCalledTimes(4)
         expect(handle).toHaveBeenLastCalledWith('song', text)
@@ -80,6 +86,38 @@ describe('guardYoutubeSearch', () => {
 
         // Nothing left running once YouTube is back.
         expect(jest.getTimerCount()).toBe(0)
+    })
+
+    it('checks as a new visitor, and still checks when it cannot be one', async () => {
+        const order: string[] = []
+        renewMock.mockImplementation(async () => void order.push('renew'))
+        const handle = jest.fn(() => {
+            order.push('search')
+            return never()
+        })
+        const extractor = guarded(handle)
+        for (let i = 0; i < 3; i++) await hang(extractor)
+        expect(renewMock).not.toHaveBeenCalled()
+
+        order.length = 0
+        await jest.advanceTimersByTimeAsync(
+            YOUTUBE_FIRST_CHECK_MS + YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS,
+        )
+        expect(order).toEqual(['renew', 'search'])
+
+        // Refused, then silent: the search is asked either way.
+        renewMock.mockRejectedValue(new Error('403'))
+        await jest.advanceTimersByTimeAsync(
+            YOUTUBE_STALL_COOLDOWN_MS + YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS,
+        )
+        expect(handle).toHaveBeenCalledTimes(5)
+        renewMock.mockImplementation(never)
+        handle.mockResolvedValue(answer as never)
+        await jest.advanceTimersByTimeAsync(
+            YOUTUBE_STALL_COOLDOWN_MS + YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS,
+        )
+        expect(handle).toHaveBeenCalledTimes(6)
+        expect(isYoutubeSearchStalled()).toBe(false)
     })
 
     it('counts a quick 403 as a block, and any other error as an answer', async () => {
@@ -116,7 +154,8 @@ describe('guardYoutubeSearch', () => {
         await jest.advanceTimersByTimeAsync(
             YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS * 5,
         )
-        expect(handle).toHaveBeenCalledTimes(5)
+        // Three searches, two links and the first check in the background.
+        expect(handle).toHaveBeenCalledTimes(6)
         expect(settled).toBe(false)
     })
 

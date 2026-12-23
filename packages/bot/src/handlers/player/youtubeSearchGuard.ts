@@ -4,13 +4,14 @@ import type {
     ExtractorInfo,
     ExtractorSearchContext,
 } from 'discord-player'
-import { warnLog } from '@lucky/shared/utils'
+import { debugLog, warnLog } from '@lucky/shared/utils'
 import { TimeoutError, withTimeout } from '@lucky/shared/utils/async'
 import {
     isYoutubeSearchStalled,
     recordYoutubeSearch,
     setYoutubeProbe,
 } from '../../services/musicRecommendation/autoplay/youtubeSearchBreaker'
+import { renewYoutubeSession } from './youtubeiSearch'
 
 /**
  * Ceiling for a text search on the YouTube extractor. The slowest of 4,080
@@ -56,10 +57,24 @@ function logLateEnding(
     )
 }
 
+/** A block may also refuse the new session: the search is checked anyway. */
+async function tryNewSession(): Promise<void> {
+    try {
+        await withTimeout(
+            renewYoutubeSession(),
+            YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS,
+            'YouTube session',
+        )
+    } catch (error) {
+        debugLog({ message: 'YouTube search: no new session', error })
+    }
+}
+
 /**
  * Bounds the extractor's text searches and stops asking while YouTube is
  * silent (youtubeSearchBreaker), so the caller moves on to the next source.
- * The last search asked is repeated in the background to see it is back.
+ * The last search asked is repeated in the background, as a new visitor, to
+ * see it is back.
  * Links keep the extractor's own behavior: a long playlist takes many pages.
  */
 export function guardYoutubeSearch(extractor: BaseExtractor): void {
@@ -75,7 +90,10 @@ export function guardYoutubeSearch(extractor: BaseExtractor): void {
         if (isYoutubeSearchStalled()) {
             throw new Error('YouTube search is not answering, not asked')
         }
-        setYoutubeProbe(() => bounded(handle(query, context)))
+        setYoutubeProbe(async () => {
+            await tryNewSession()
+            return bounded(handle(query, context))
+        })
         const startedAt = Date.now()
         const search = handle(query, context)
         try {
