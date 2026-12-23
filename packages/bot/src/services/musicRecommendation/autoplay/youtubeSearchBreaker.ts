@@ -15,6 +15,9 @@ import { TimeoutError } from '@lucky/shared/utils/async'
 export const YOUTUBE_ARM_TIMEOUT_MS = 2_000
 export const YOUTUBE_STALL_THRESHOLD = 3
 export const YOUTUBE_STALL_COOLDOWN_MS = 60_000
+// The check starts a new session first, so it does not have to wait for the
+// block to end by itself.
+export const YOUTUBE_FIRST_CHECK_MS = 5_000
 
 let stallsInARow = 0
 let stalledSince = 0
@@ -41,9 +44,9 @@ function clearStall(): void {
     clearTimeout(probeTimer)
 }
 
-function scheduleProbe(): void {
+function scheduleProbe(delayMs: number): void {
     clearTimeout(probeTimer)
-    probeTimer = setTimeout(() => void runProbe(), YOUTUBE_STALL_COOLDOWN_MS)
+    probeTimer = setTimeout(() => void runProbe(), delayMs)
     probeTimer.unref()
 }
 
@@ -52,7 +55,9 @@ async function runProbe(): Promise<void> {
         await probe?.()
     } catch (error) {
         if (isBlocked(error)) {
-            if (isYoutubeSearchStalled()) scheduleProbe()
+            if (isYoutubeSearchStalled()) {
+                scheduleProbe(YOUTUBE_STALL_COOLDOWN_MS)
+            }
             return
         }
     }
@@ -87,7 +92,7 @@ export function recordYoutubeSearch(error?: unknown): void {
     }
     stalledSince = Date.now()
     stalledUntil = probe ? Infinity : stalledSince + YOUTUBE_STALL_COOLDOWN_MS
-    if (probe) scheduleProbe()
+    if (probe) scheduleProbe(YOUTUBE_FIRST_CHECK_MS)
     warnLog({
         message: 'YouTube search stopped answering, not asking it for now',
         data: { stallsInARow, cooldownMs: YOUTUBE_STALL_COOLDOWN_MS },

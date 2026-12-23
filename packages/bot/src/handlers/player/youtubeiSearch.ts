@@ -29,6 +29,23 @@ async function getTube() {
 }
 
 /**
+ * Makes the shared YouTube client a new visitor, to get out of a search
+ * block. The block seems to follow the visitor, not the address: on
+ * 2026-12-22, while this client's searches hung, yt-dlp searched fine from
+ * the same machine. The client itself keeps one visitor until the bot restarts.
+ */
+export async function renewYoutubeSession(): Promise<void> {
+    const tube = await getTube()
+    const { create } = tube.constructor as unknown as {
+        create(options: { retrieve_player: boolean }): Promise<typeof tube>
+    }
+    const fresh = await create({ retrieve_player: false })
+    // The browser name goes in both the body and a header: they have to match.
+    tube.session.context = fresh.session.context
+    tube.session.user_agent = fresh.session.user_agent
+}
+
+/**
  * Top YouTube video hits for a query through youtubei.js, in the shape the
  * yt-dlp search returns so pickYouTubeCandidate can validate them.
  */
