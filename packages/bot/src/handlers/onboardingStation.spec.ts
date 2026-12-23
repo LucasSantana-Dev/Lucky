@@ -99,6 +99,11 @@ jest.mock(
     }),
 )
 
+const suggestVoiceChannelIdMock = jest.fn<string | null, []>(() => null)
+jest.mock('../utils/command/commandValidations', () => ({
+    suggestVoiceChannelId: () => suggestVoiceChannelIdMock(),
+}))
+
 jest.mock('../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
 }))
@@ -115,6 +120,7 @@ import {
     pickStationSeed,
     pickCleanSeed,
 } from './onboardingStation'
+import { handlePendingPlayVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
 
 type MockVoiceChannel = {
     permissionsFor: jest.Mock
@@ -213,7 +219,7 @@ describe('handleOnboardingStationButton', () => {
         )
         expect(createWarningEmbedMock).toHaveBeenCalledWith(
             'music.station.notInVoiceTitle',
-            'music.station.notInVoiceDescription',
+            'music.errors.notInVoiceAutoStartAny',
         )
         expect(
             (interaction.client as { player: { play: jest.Mock } }).player.play,
@@ -234,6 +240,68 @@ describe('handleOnboardingStationButton', () => {
             'station_click',
             'lofi:not_in_voice',
         )
+    })
+
+    describe('when the member joins a voice channel after the click', () => {
+        async function clickThenJoin(): Promise<any> {
+            const interaction: any = createInteraction({
+                member: { voice: { channel: null } },
+            })
+            await handleOnboardingStationButton(partial(interaction))
+            // Discord accepts a single first answer: the refusal was it.
+            interaction.replied = true
+            interaction.member.voice.channel = createVoiceChannel(true)
+            interactionReplyMock.mockClear()
+            return interaction
+        }
+        const join = () =>
+            handlePendingPlayVoiceJoin(
+                { channelId: null },
+                {
+                    channelId: 'voice-1',
+                    id: 'user-1',
+                    guild: { id: 'guild-1' },
+                },
+            )
+
+        it('starts the station without a second click', async () => {
+            resolveGuildQueueMock.mockReturnValue({ queue: null })
+            const interaction = await clickThenJoin()
+
+            await expect(join()).resolves.toBe(true)
+
+            expect(interaction.client.player.play).toHaveBeenCalledTimes(1)
+            expect(interaction.deferReply).not.toHaveBeenCalled()
+            expect(createSuccessEmbedMock).toHaveBeenCalled()
+        })
+
+        it('leaves the music someone else started meanwhile alone', async () => {
+            const interaction = await clickThenJoin()
+            resolveGuildQueueMock.mockReturnValue({
+                queue: { currentTrack: { title: 'Other' } },
+            })
+
+            await join()
+
+            expect(interaction.client.player.play).not.toHaveBeenCalled()
+            expect(interactionReplyMock).not.toHaveBeenCalled()
+        })
+    })
+
+    it('points to a voice channel the member can join', async () => {
+        suggestVoiceChannelIdMock.mockReturnValueOnce('voice-9')
+        const t = jest.fn((key: string) => key)
+        translatorForInteractionMock.mockResolvedValueOnce(t)
+
+        await handleOnboardingStationButton(
+            partial(
+                createInteraction({ member: { voice: { channel: null } } }),
+            ),
+        )
+
+        expect(t).toHaveBeenCalledWith('music.errors.notInVoiceAutoStart', {
+            channel: '<#voice-9>',
+        })
     })
 
     it('replies ephemerally when Connect/Speak permissions are missing', async () => {

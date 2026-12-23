@@ -22,6 +22,8 @@ import { SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS } from '../functions/music/comma
 import { runPostPlayBackgroundOps } from '../functions/music/commands/play/handlers/postPlayBackgroundOps'
 import { resolveGuildQueue } from '../services/musicManagement/queueResolver'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
+import { registerPendingPlay } from '../services/onboarding/playOnVoiceJoin'
+import { suggestVoiceChannelId } from '../utils/command/commandValidations'
 import { queueLeaveOptionsFor } from '../services/musicManagement/queueLeaveOptions'
 import { isAlteredVersionName } from './player/soundcloudMatcher'
 
@@ -283,13 +285,22 @@ export async function handleOnboardingStationButton(
             started: false,
             reason: 'not_in_voice',
         })
+        // Like a /play sent too early: it starts once they join a channel.
+        registerPendingPlay(guildId, interaction.user.id, () =>
+            startStationAfterJoin(interaction, guildId),
+        )
+        const suggestedId = suggestVoiceChannelId(interaction)
         await interactionReply({
             interaction,
             content: {
                 embeds: [
                     createWarningEmbed(
                         t('music.station.notInVoiceTitle'),
-                        t('music.station.notInVoiceDescription'),
+                        suggestedId
+                            ? t('music.errors.notInVoiceAutoStart', {
+                                  channel: `<#${suggestedId}>`,
+                              })
+                            : t('music.errors.notInVoiceAutoStartAny'),
                     ),
                 ],
                 ephemeral: true,
@@ -357,7 +368,10 @@ export async function handleOnboardingStationButton(
     }
 
     try {
-        await interaction.deferReply({ ephemeral: true })
+        // Already answered when it waited for the member to join voice.
+        if (!interaction.replied) {
+            await interaction.deferReply({ ephemeral: true })
+        }
     } catch (error) {
         releaseStart()
         if (isUnknownInteractionError(error)) {
@@ -470,6 +484,16 @@ export async function handleOnboardingStationButton(
     } finally {
         releaseStart()
     }
+}
+
+async function startStationAfterJoin(
+    interaction: ButtonInteraction,
+    guildId: string,
+): Promise<void> {
+    const client = interaction.client as CustomClient
+    // Someone else started the music while this member was joining.
+    if (resolveGuildQueue(client, guildId).queue?.currentTrack) return
+    await handleOnboardingStationButton(interaction)
 }
 
 type StationStart = { query: string; seed: Track | null }
