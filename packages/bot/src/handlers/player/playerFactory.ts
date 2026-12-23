@@ -27,6 +27,7 @@ import { isHostedYoutubeEnabled } from '../../config/featureFlags'
 import { fillYoutubePlaylistDetails } from './youtubePlaylistDetails'
 import { SearchCache } from './searchCache'
 import { guardYoutubeSearch } from './youtubeSearchGuard'
+import { leaveDirectLinks } from './youtubeLinkGuard'
 import { useSafeShortLinks } from './shortLinks'
 import {
     ATTACHMENT_EXTRACTOR_ID,
@@ -291,6 +292,7 @@ const loadYoutubeExtractor = async (player: Player): Promise<void> => {
             if (registered) {
                 fillYoutubePlaylistDetails(registered)
                 guardYoutubeSearch(registered)
+                leaveDirectLinks(registered)
                 setExtractorDegraded('youtube', false)
                 infoLog({
                     message:

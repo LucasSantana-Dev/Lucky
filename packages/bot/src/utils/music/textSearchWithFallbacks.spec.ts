@@ -98,13 +98,14 @@ describe('searchTextWithFallbacks', () => {
         )
     })
 
-    it('does not retry a URL', async () => {
-        searchMock.mockResolvedValueOnce(empty)
+    // With a stray space, a refused link was searched as a song name.
+    it.each([
+        'https://open.spotify.com/track/x',
+        ' https://host.example/song.mp3',
+    ])('does not retry the URL "%s"', async (url) => {
+        searchMock.mockResolvedValue(empty)
 
-        const result = await searchTextWithFallbacks(
-            client,
-            'https://open.spotify.com/track/x',
-        )
+        const result = await searchTextWithFallbacks(client, url)
 
         expect(result).toEqual(empty)
         expect(searchMock).toHaveBeenCalledTimes(1)
