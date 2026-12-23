@@ -33,6 +33,7 @@ const BASS_BOOST_LEVELS: Record<number, (keyof QueueFilters)[]> = {
     4: ['bassboost'],
     5: ['bassboost_high'],
 }
+const BASS_FILTERS = new Set<string>(Object.values(BASS_BOOST_LEVELS).flat())
 
 async function replyError(
     interaction: ChatInputCommandInteraction,
@@ -63,13 +64,17 @@ async function handleBassBoost(
     }
 
     try {
-        const filters = BASS_BOOST_LEVELS[level] ?? []
-        if (filters.length > 0) {
-            await queue.filters.ffmpeg.toggle(filters)
-        } else {
-            await queue.filters.ffmpeg.toggle(['bassboost_high'])
-            await queue.filters.ffmpeg.toggle(['bassboost_high'])
-        }
+        // A filter change restarts the stream (3 to 10 s in production):
+        // acknowledge before Discord's 3 s window closes.
+        await interaction.deferReply()
+        // Set, not toggled: asking for the level already on must keep it, and
+        // a new level replaces the old one instead of stacking on it.
+        const { ffmpeg } = queue.filters
+        const others = ffmpeg.filters.filter((f) => !BASS_FILTERS.has(f))
+        await ffmpeg.setFilters([
+            ...others,
+            ...(BASS_BOOST_LEVELS[level] ?? []),
+        ])
 
         const t = await translatorForInteraction(interaction)
         const message =
@@ -119,8 +124,10 @@ async function handleReset(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
     try {
+        await interaction.deferReply()
         await queue.filters.ffmpeg.setFilters([])
-        queue.filters.resampler?.toggleFilter('nightcore')
+        // Not toggled: that turned nightcore on when it was off.
+        queue.filters.resampler?.setFilter(null)
         const t = await translatorForInteraction(interaction)
         await interactionReply({
             interaction,
