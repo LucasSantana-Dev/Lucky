@@ -86,6 +86,7 @@ async function createPlayer({
                         ? {
                               isAddressAllowed: (address: string) =>
                                   address === '127.0.0.1',
+                              allowedHosts: ['127.0.0.1'],
                           }
                         : options,
                 ),
