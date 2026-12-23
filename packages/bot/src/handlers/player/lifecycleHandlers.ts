@@ -518,14 +518,18 @@ export const setupLifecycleHandlers = (player: {
         infoLog({ message: `Channel is empty in ${queue.guild.name}` })
         // discord-player deletes the queue right before this event when
         // leaveOnEmpty is on (off in 24/7 mode): that is a leave to explain.
-        if (isEmptyLeave(queue)) void postLeaveNotice(queue, 'empty')
+        const left = isEmptyLeave(queue)
+        if (left) void postLeaveNotice(queue, 'empty')
         await voiceStatus.clearStatus(queue)
         if (!musicWatchdogService.isIntentionalStop(queue.guild.id)) {
             const snapshot =
                 await musicSessionSnapshotService.saveSnapshot(queue)
             // saveSnapshot returns null when there was nothing to save, so a
-            // snapshot here always holds at least one track.
-            if (snapshot) await offerSessionResume(queue)
+            // snapshot here always holds at least one track. In 24/7 mode the
+            // session is only paused and resumes by itself: the button would
+            // replace the controls of a live panel and answer every click
+            // with "already playing".
+            if (snapshot && left) await offerSessionResume(queue)
         }
         musicWatchdogService.clear(queue.guild.id)
     })
