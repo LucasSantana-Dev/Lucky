@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.119.3](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.2...v2.119.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **player:** say on the panel when nobody can hear the bot ([#3916](https://github.com/LucasSantana-Dev/Lucky/issues/3916)) ([39ed2dd](https://github.com/LucasSantana-Dev/Lucky/commit/39ed2dd12bb827b6424c9da21fee4b07ab6dc52b))
+
 ## [2.119.2](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.1...v2.119.2) (2026-12-23)
 
 
