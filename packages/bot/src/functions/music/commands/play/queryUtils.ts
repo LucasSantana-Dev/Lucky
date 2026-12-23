@@ -52,6 +52,7 @@ import { assertDefined } from '@lucky/shared/utils/guards'
 import { isHost } from '../../../../utils/general/urlHost'
 import { isHostedYoutubeEnabled } from '../../../../config/featureFlags'
 import { translatorForInteraction } from '../../../../i18n/translatorForInteraction'
+import { cleanMusicLink } from './musicLink'
 
 export { isHost }
 
@@ -322,8 +323,9 @@ export async function prepareQuery(
     )
     // Then normalize: SoundCloud `?in=` playlist context, and YouTube Mix
     // (`list=RD...`) context that the youtubei extractor cannot resolve.
+    // cleanMusicLink drops what makes discord-player miss the link.
     const normalizedQuery = normalizeYouTubeUrl(
-        normalizeSoundCloudUrl(expandedQuery),
+        normalizeSoundCloudUrl(cleanMusicLink(expandedQuery)),
     )
     // "album esquinas anavitória completo": queue the album's link, which
     // plays the whole album, instead of searching for a single track. A
