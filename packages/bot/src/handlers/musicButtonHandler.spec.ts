@@ -55,6 +55,11 @@ jest.mock('../utils/general/expiredInteraction', () =>
 )
 
 jest.mock('../utils/general/embeds', () => ({
+    createSuccessEmbed: (title: string, description: string) => ({
+        kind: 'success',
+        title,
+        description,
+    }),
     createErrorEmbed: (title: string, description: string) => ({
         title,
         description,
@@ -601,6 +606,17 @@ describe('handleMusicButtonInteraction - autoplay feedback prompt', () => {
         expect(fetchChannel).toHaveBeenCalledWith('np-channel')
         expect(fetchMessage).toHaveBeenCalledWith('np-1')
         expect(nowPlaying.edit).toHaveBeenCalledWith({ components: [] })
+    })
+
+    it('stop answers with a success card, like /stop', async () => {
+        const { interaction } = stopFrom('np-1')
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(interaction.editReply).toHaveBeenCalledWith({
+            embeds: [expect.objectContaining({ kind: 'success' })],
+            components: [],
+        })
     })
 
     it('stop on the now-playing message itself does not fetch it again', async () => {
