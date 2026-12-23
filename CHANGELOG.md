@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.119.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.4...v2.119.0) (2026-12-23)
+
+
+### Features
+
+* **player:** log when a song's download fails midway ([#3903](https://github.com/LucasSantana-Dev/Lucky/issues/3903)) ([72c73fe](https://github.com/LucasSantana-Dev/Lucky/commit/72c73feff36863429cc99636e1aa518e3361700a))
+
+
+### Bug Fixes
+
+* **play:** find remastered songs named with the year first ([#3906](https://github.com/LucasSantana-Dev/Lucky/issues/3906)) ([cc97915](https://github.com/LucasSantana-Dev/Lucky/commit/cc97915ede8a7cfaa9b5a2b7439b461a4908a6f7))
+* **play:** find songs when words are typed joined or split ([#3904](https://github.com/LucasSantana-Dev/Lucky/issues/3904)) ([3d9c90c](https://github.com/LucasSantana-Dev/Lucky/commit/3d9c90ce5e847397527ece8b8c81edf1e2cf75a4))
+
 ## [2.118.4](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.3...v2.118.4) (2026-12-23)
 
 
