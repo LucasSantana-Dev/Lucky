@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.119.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.0...v2.119.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **player:** wait at least 15 s to join a voice channel ([#3907](https://github.com/LucasSantana-Dev/Lucky/issues/3907)) ([0da1cbf](https://github.com/LucasSantana-Dev/Lucky/commit/0da1cbf74ed90c36c1a47e2a7121f1fc71030229))
+* **play:** open YouTube Music album links ([#3909](https://github.com/LucasSantana-Dev/Lucky/issues/3909)) ([a56aaf2](https://github.com/LucasSantana-Dev/Lucky/commit/a56aaf216046c89a661122f811375a6e33993f3e))
+* **play:** play pasted links that carry extra parameters ([#3910](https://github.com/LucasSantana-Dev/Lucky/issues/3910)) ([3eda292](https://github.com/LucasSantana-Dev/Lucky/commit/3eda2925f88baa383c21a4b07b7892caaff5dbb0))
+
 ## [2.119.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.4...v2.119.0) (2026-12-23)
 
 
