@@ -149,7 +149,7 @@ describe('skip command', () => {
         expect(clearSessionMoodCacheMock).toHaveBeenCalledWith('guild-1')
     })
 
-    it('runs the voice guard, queue checks and the DJ check before the defer (#2977, #3278)', async () => {
+    it('checks everything, skips at once and answers a single time (#2977, #3278)', async () => {
         const order: string[] = []
         const queue = createQueue('guild-1')
         queue.node.skip.mockImplementation(() => {
@@ -184,6 +184,9 @@ describe('skip command', () => {
         interaction.deferReply.mockImplementation(async () => {
             order.push('defer')
         })
+        interactionReplyMock.mockImplementation(async () => {
+            order.push('reply')
+        })
 
         await skipCommand.execute({ interaction, client: {} as any })
 
@@ -194,8 +197,8 @@ describe('skip command', () => {
             'requireCurrentTrack',
             'requireIsPlaying',
             'requireDJRole',
-            'defer',
             'skip',
+            'reply',
         ])
     })
 
@@ -209,7 +212,7 @@ describe('skip command', () => {
         const interaction = createInteraction('guild-1')
 
         const run = skipCommand.execute({ interaction, client: {} as any })
-        await jest.advanceTimersByTimeAsync(2_000)
+        await jest.advanceTimersByTimeAsync(1_000)
         expect(interaction.deferReply).toHaveBeenCalledTimes(1)
 
         allow(true)
@@ -227,18 +230,26 @@ describe('skip command', () => {
         expect(interaction.deferReply).not.toHaveBeenCalled()
     })
 
-    it('still skips when deferReply rejects (e.g. 10062 Unknown interaction)', async () => {
+    it('still skips when a late defer rejects (e.g. 10062 Unknown interaction)', async () => {
         const queue = createQueue('guild-1')
         resolveGuildQueueMock.mockReturnValue({ queue })
+        requireDJRoleMock.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    setTimeout(() => resolve(true), 1_500)
+                }),
+        )
         const interaction = createInteraction('guild-1')
         interaction.deferReply.mockRejectedValue(
-            Object.assign(new Error('Unknown interaction'), { code: 10062 }),
+            new Error('Unknown interaction'),
         )
 
-        await skipCommand.execute({ interaction, client: {} as any })
+        const run = skipCommand.execute({ interaction, client: {} as any })
+        await jest.advanceTimersByTimeAsync(1_500)
+        await run
 
-        expect(queue.node.skip).toHaveBeenCalled()
-        expect(debugLogMock).toHaveBeenCalled()
+        expect(interaction.deferReply).toHaveBeenCalledTimes(1)
+        expect(queue.node.skip).toHaveBeenCalledTimes(1)
     })
 
     it('skips the current song', async () => {
