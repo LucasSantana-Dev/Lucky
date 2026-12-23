@@ -193,6 +193,23 @@ describe('feedbackService', () => {
                 expect.objectContaining({ message: 'feedback: modal opened' }),
             )
         })
+
+        it('asks the admin only the question on the prompt button, with no bug form', async () => {
+            const source = {
+                guildId: 'guild-1',
+                showModal: jest.fn().mockResolvedValue(undefined),
+            } as any
+
+            await openFeedbackModal(source, t, { commandName: 'admin_prompt' })
+
+            const modal = source.showModal.mock.calls[0][0].toJSON()
+            expect(modal.custom_id).toBe('feedback_modal:admin_prompt:')
+            expect(modal.components).toHaveLength(1)
+            expect(modal.components[0]).toMatchObject({
+                label: 'music.adminPrompt.feedbackButton',
+                component: { custom_id: 'feedback_what_happened' },
+            })
+        })
     })
 
     describe('resolveFeedbackTranslator', () => {
@@ -519,6 +536,47 @@ describe('feedbackService', () => {
                     ephemeral: true,
                 }),
             })
+        })
+
+        // discord.js throws on every getter for a field the form does not have.
+        function oneFieldModalSubmit() {
+            return createMockModalSubmit({
+                fields: {
+                    getStringSelectValues: jest.fn(() => {
+                        throw new Error('no such field')
+                    }),
+                    getTextInputValue: jest.fn((id: string) => {
+                        if (id === 'feedback_what_happened') return 'More bass'
+                        throw new Error('no such field')
+                    }),
+                },
+            })
+        }
+
+        it('stores the one-question admin answer as an idea', async () => {
+            await submitFeedback(
+                oneFieldModalSubmit(),
+                { commandName: 'admin_prompt' },
+                t,
+            )
+
+            const [[createArgs]] = mockUserFeedbackCreate.mock.calls
+            expect(createArgs.data).toMatchObject({
+                category: 'idea',
+                text: 'More bass',
+            })
+            expect(createArgs.data).not.toHaveProperty('notifyUserId')
+        })
+
+        it('does not guess a category for any other form', async () => {
+            await expect(
+                submitFeedback(
+                    oneFieldModalSubmit(),
+                    { commandName: 'play' },
+                    t,
+                ),
+            ).rejects.toThrow('no such field')
+            expect(mockUserFeedbackCreate).not.toHaveBeenCalled()
         })
 
         it('blocks submission and replies with the rate-limit message when over the limit', async () => {

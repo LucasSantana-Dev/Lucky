@@ -12,7 +12,10 @@ import { SUPPORT_SERVER_INVITE_URL } from '@lucky/shared/constants'
 import { recordActivationEvent } from '@lucky/shared/services'
 import { errorLog, getPrismaClient, infoLog } from '@lucky/shared/utils'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
-import { buildFeedbackReportCustomId } from '../feedbackService'
+import {
+    ADMIN_PROMPT_FEEDBACK_SOURCE,
+    buildFeedbackReportCustomId,
+} from '../feedbackService'
 import { resolveGuildQueue } from '../musicManagement/queueResolver'
 import type { CustomClient } from '../../types'
 
@@ -21,8 +24,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export const ADMIN_PROMPT_COOLDOWN_MS = 30 * DAY_MS
 /** Below this many plays the guild has not used Lucky enough to have a view. */
 export const ADMIN_PROMPT_MIN_PLAYS = 5
-/** Command name the feedback form records for answers that came from here. */
-export const ADMIN_PROMPT_FEEDBACK_SOURCE = 'admin_prompt'
 
 /** Commands whose successful use means "this admin is using the music". */
 const TRIGGER_COMMANDS: ReadonlySet<string> = new Set([
