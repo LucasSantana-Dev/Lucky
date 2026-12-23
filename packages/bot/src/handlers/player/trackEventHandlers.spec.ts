@@ -2317,24 +2317,54 @@ describe('autoplay rejection feedback (#2933)', () => {
         )
     })
 
-    it('a stop early in an autoplay pick is a mild rejection', async () => {
-        const handlers = setupHandlers()
-        const track = pick('a', 'Artist A')
-        const queue = makeQueue()
-
-        await handlers.playerStart(queue, track)
-        jest.advanceTimersByTime(30_000)
+    // discord-player destroys the voice connection, and with it
+    // queue.channel, before it emits queueDelete. The bot's own voice state
+    // still has the call until the gateway confirms the leave.
+    async function endQueue(
+        handlers: ReturnType<typeof setupHandlers>,
+        queue: GuildQueue,
+        reason: Parameters<typeof markSessionEnd>[1] | null,
+    ): Promise<void> {
+        const torn = queue as any
+        torn.guild = {
+            ...torn.guild,
+            members: { me: { voice: { channel: torn.channel } } },
+        }
+        torn.channel = null
+        if (reason) markSessionEnd('guild-1', reason)
         await handlers.queueDelete(queue)
+    }
 
-        expect(recordAutoplayRejectionMock).toHaveBeenCalledWith(
-            'guild-1',
-            ['u1'],
-            track,
-            0.5,
-        )
-    })
+    const sessionEndData = () =>
+        infoLogMock.mock.calls
+            .map(([entry]) => entry)
+            .find((entry) => entry.message === 'Session ended')?.data
 
-    it('an early stop with nobody left in the channel records no rejection', async () => {
+    it.each(['stop', 'stop_web', 'leave'] as const)(
+        'a %s early in an autoplay pick is a mild rejection',
+        async (reason) => {
+            const handlers = setupHandlers()
+            const track = pick('a', 'Artist A')
+            const queue = makeQueue()
+
+            await handlers.playerStart(queue, track)
+            jest.advanceTimersByTime(30_000)
+            await endQueue(handlers, queue, reason)
+
+            expect(recordAutoplayRejectionMock).toHaveBeenCalledWith(
+                'guild-1',
+                ['u1'],
+                track,
+                0.5,
+            )
+            expect(sessionEndData()).toMatchObject({
+                endReason: reason,
+                listeners: 1,
+            })
+        },
+    )
+
+    it('an early stop from the panel with nobody in the call records no rejection', async () => {
         const handlers = setupHandlers()
         const track = pick('a', 'Artist A')
         const queue = makeQueue()
@@ -2344,9 +2374,35 @@ describe('autoplay rejection feedback (#2933)', () => {
 
         await handlers.playerStart(queue, track)
         jest.advanceTimersByTime(30_000)
-        await handlers.queueDelete(queue)
+        await endQueue(handlers, queue, 'stop_web')
 
         expect(recordAutoplayRejectionMock).not.toHaveBeenCalled()
+    })
+
+    it('a session that failed early in an autoplay pick is no rejection', async () => {
+        const handlers = setupHandlers()
+        const track = pick('a', 'Artist A')
+        const queue = makeQueue()
+
+        await handlers.playerStart(queue, track)
+        jest.advanceTimersByTime(30_000)
+        await endQueue(handlers, queue, 'recovery_failed')
+
+        expect(recordAutoplayRejectionMock).not.toHaveBeenCalled()
+    })
+
+    it('an unexplained end with people in the call is not read as an empty channel', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue()
+        ;(queue as any).options = { leaveOnEmpty: true }
+
+        await handlers.playerStart(queue, pick('a', 'Artist A'))
+        await endQueue(handlers, queue, null)
+
+        expect(sessionEndData()).toMatchObject({
+            endReason: 'unknown',
+            listeners: 1,
+        })
     })
 
     it('a late stop records no rejection', async () => {
@@ -2356,7 +2412,7 @@ describe('autoplay rejection feedback (#2933)', () => {
 
         await handlers.playerStart(queue, track)
         jest.advanceTimersByTime(100_000)
-        await handlers.queueDelete(queue)
+        await endQueue(handlers, queue, 'stop')
 
         expect(recordAutoplayRejectionMock).not.toHaveBeenCalled()
     })

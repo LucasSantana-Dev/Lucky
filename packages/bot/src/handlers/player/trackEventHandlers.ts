@@ -58,6 +58,7 @@ import {
     clearSessionEndMark,
     recordSessionEnd,
     resolveSessionEndReason,
+    type SessionEndReason,
 } from '../../services/musicManagement/sessionEndReason'
 import { clearVotes } from '../../services/musicManagement/voteSkipStore'
 import {
@@ -645,7 +646,7 @@ const handlePlayerFinish = async (
  * whether the session ran with no YouTube audio. `withoutYoutube` is only
  * present for a session that started at least one track.
  */
-function logSessionEnd(queue: GuildQueue): void {
+function logSessionEnd(queue: GuildQueue): SessionEndReason {
     const guildId = queue.guild.id
     const streak = takeSkipStreak(guildId)
     const sources = takeSessionSources(guildId)
@@ -676,7 +677,16 @@ function logSessionEnd(queue: GuildQueue): void {
                 : {}),
         },
     })
+    return endReason
 }
+
+// Ends a person asked for. The others (a failed recovery, the idle timeout)
+// say nothing about the song that was on.
+const ENDED_BY_A_PERSON: ReadonlySet<SessionEndReason> = new Set([
+    'stop',
+    'stop_web',
+    'leave',
+])
 
 /**
  * Records the play that a queue deletion cut short.
@@ -723,7 +733,7 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
         })
         return
     }
-    logSessionEnd(queue)
+    const endReason = logSessionEnd(queue)
     try {
         const lastStarted = takeGuildLastStartedTrack(queue.guild.id)
         const track = queue.currentTrack ?? lastStarted
@@ -732,9 +742,8 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
         if (!track || startTime === undefined) return
         const played = playedSeconds(startTime, queue.guild.id)
         // A stop early in an autoplay pick is a mild rejection; a late stop
-        // just ends the session. An empty channel means the empty-channel
-        // leave or a disconnect ended it, not a listener.
-        if (listenerIds(queue).length > 0) {
+        // just ends the session, and the panel can stop an empty call.
+        if (ENDED_BY_A_PERSON.has(endReason) && listenerIds(queue).length > 0) {
             recordEarlyAutoplayRejection(queue, track, startTime, 0.5)
         }
 
