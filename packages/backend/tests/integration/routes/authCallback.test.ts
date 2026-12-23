@@ -156,6 +156,7 @@ describe('OAuth Callback (handleOAuthCallback)', () => {
                 .expect(302)
 
             expect(response.headers.location).toContain('invalid_state')
+            expect(errorLog).not.toHaveBeenCalled()
             expect(
                 getDiscordOAuthMock().exchangeCodeForToken,
             ).not.toHaveBeenCalled()
@@ -164,9 +165,16 @@ describe('OAuth Callback (handleOAuthCallback)', () => {
         test('should reject callback with mismatched state (timing-safe comparison)', async () => {
             mockSuccessfulOAuthFlow()
 
-            const agent = request.agent(app)
+            const testApp = express()
+            setupSessionMiddleware(testApp)
+            testApp.use((req, _res, next) => {
+                req.session.oauthState = MOCK_OAUTH_STATE
+                next()
+            })
+            testApp.get('/api/auth/callback', handleOAuthCallback)
+            testApp.use(errorHandler)
 
-            const response = await agent
+            const response = await request(testApp)
                 .get('/api/auth/callback')
                 .query({ code: MOCK_AUTH_CODE, state: 'wrong_state_value' })
                 .expect(302)
@@ -207,7 +215,7 @@ describe('OAuth Callback (handleOAuthCallback)', () => {
             ).toHaveBeenCalled()
         })
 
-        test('should reject callback when session has no state', async () => {
+        test('should restart the login when the session has no state', async () => {
             mockSuccessfulOAuthFlow()
 
             const response = await request(app)
@@ -215,7 +223,10 @@ describe('OAuth Callback (handleOAuthCallback)', () => {
                 .query({ code: MOCK_AUTH_CODE, state: MOCK_OAUTH_STATE })
                 .expect(302)
 
-            expect(response.headers.location).toContain('invalid_state')
+            expect(response.headers.location).toBe(
+                '/api/auth/discord?restarted=1',
+            )
+            expect(errorLog).not.toHaveBeenCalled()
             expect(
                 getDiscordOAuthMock().exchangeCodeForToken,
             ).not.toHaveBeenCalled()
@@ -291,7 +302,7 @@ describe('OAuth Callback (handleOAuthCallback)', () => {
             expect(telemetryLogMock).not.toHaveBeenCalled()
         })
 
-        test('should reject a stateless callback on an unauthenticated session', async () => {
+        test('should reject a restarted login that lost its state again', async () => {
             mockSuccessfulOAuthFlow()
 
             const testApp = express()
@@ -305,7 +316,10 @@ describe('OAuth Callback (handleOAuthCallback)', () => {
 
             const response = await request(testApp)
                 .get('/api/auth/callback')
-                .query({ code: MOCK_AUTH_CODE, state: MOCK_OAUTH_STATE })
+                .query({
+                    code: MOCK_AUTH_CODE,
+                    state: `r.${MOCK_OAUTH_STATE}`,
+                })
                 .expect(302)
 
             expect(response.headers.location).toContain('invalid_state')

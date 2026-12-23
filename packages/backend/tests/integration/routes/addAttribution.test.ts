@@ -303,7 +303,7 @@ describe('landing source attribution (#2750)', () => {
         const res = await request(app)
             .get('/api/auth/callback')
             .query({ code: 'x', state: 'a'.repeat(64), guild_id: GUILD_ID })
-        expect(res.headers.location).toContain('invalid_state')
+        expect(res.headers.location).toBe('/api/auth/discord?restarted=1')
         expect(table.upsert).not.toHaveBeenCalled()
     })
 
