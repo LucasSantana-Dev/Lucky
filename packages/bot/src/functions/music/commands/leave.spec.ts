@@ -8,6 +8,11 @@ const createErrorEmbedMock = jest.fn()
 const resolveGuildQueueMock = jest.fn()
 const markIntentionalStopMock = jest.fn()
 const disarmEndLeaveNoticeMock = jest.fn()
+const clearStatusBeforeLeavingMock = jest.fn(async (_queue: unknown) => {})
+jest.mock('../../../handlers/player/voiceChannelStatusService', () => ({
+    clearStatusBeforeLeaving: (queue: unknown) =>
+        clearStatusBeforeLeavingMock(queue),
+}))
 jest.mock('../../../services/musicManagement/leaveNotice', () => ({
     disarmEndLeaveNotice: (...args: unknown[]) =>
         disarmEndLeaveNoticeMock(...args),
@@ -123,6 +128,26 @@ describe('leave command', () => {
 
         expect(markIntentionalStopMock).toHaveBeenCalledWith('guild-1')
         expect(queue.delete).toHaveBeenCalled()
+    })
+
+    it('clears the channel status while still in the call', async () => {
+        const queue = createQueue('guild-1')
+        const callOrder: string[] = []
+        clearStatusBeforeLeavingMock.mockImplementationOnce(async () => {
+            await Promise.resolve()
+            callOrder.push('status cleared')
+        })
+        queue.delete.mockImplementation(() => callOrder.push('delete'))
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        requireQueueMock.mockResolvedValue(true)
+
+        await leaveCommand.execute({
+            interaction: createInteraction('guild-1'),
+            client: {} as any,
+        })
+
+        expect(clearStatusBeforeLeavingMock).toHaveBeenCalledWith(queue)
+        expect(callOrder).toEqual(['status cleared', 'delete'])
     })
 
     it('disarms the queue-end notice before queue.delete', async () => {

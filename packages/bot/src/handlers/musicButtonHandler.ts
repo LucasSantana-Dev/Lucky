@@ -1,3 +1,4 @@
+import { clearStatusBeforeLeaving } from './player/voiceChannelStatusService'
 import { invalidatePrewarm } from './player/prewarmIdentity'
 import { endSession } from '../services/musicManagement/sessionEndReason'
 import {
@@ -507,7 +508,10 @@ async function handleStop(
     const stoppedAutoplay = captureAutoplayTrack(queue.currentTrack)
     // Same teardown as /stop: without it the watchdog finds the session's
     // snapshot and plays again 30 to 90 s later.
-    await prepareIntentionalStop(queue.guild.id)
+    await Promise.all([
+        prepareIntentionalStop(queue.guild.id),
+        clearStatusBeforeLeaving(queue),
+    ])
     endSession(queue, queue.guild.id, 'stop')
     setReplenishSuppressed(queue.guild.id, 30_000)
     const t = await translatorForInteraction(interaction)

@@ -27,6 +27,11 @@ jest.mock('../services/musicManagement/watchdog', () => ({
     },
 }))
 
+const clearStatusBeforeLeavingMock = jest.fn(async (_queue: unknown) => {})
+jest.mock('./player/voiceChannelStatusService', () => ({
+    clearStatusBeforeLeaving: (queue: unknown) =>
+        clearStatusBeforeLeavingMock(queue),
+}))
 const deleteSnapshotMock = jest.fn(async (_guildId: string) => undefined)
 jest.mock('../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
@@ -582,6 +587,21 @@ describe('handleMusicButtonInteraction - autoplay feedback prompt', () => {
 
         expect(disarmEndLeaveNoticeMock).toHaveBeenCalledWith(queue.guild.id)
         expect(callOrder).toEqual(['disarm', 'delete'])
+    })
+
+    it('stop clears the channel status while still in the call', async () => {
+        const { interaction, queue } = stopFrom('np-1')
+        const callOrder: string[] = []
+        clearStatusBeforeLeavingMock.mockImplementationOnce(async () => {
+            await Promise.resolve()
+            callOrder.push('status cleared')
+        })
+        queue.delete.mockImplementation(() => callOrder.push('delete'))
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(clearStatusBeforeLeavingMock).toHaveBeenCalledWith(queue)
+        expect(callOrder).toEqual(['status cleared', 'delete'])
     })
 
     it('stop marks the stop intentional and drops the snapshot before deleting the queue, so the watchdog does not play again', async () => {
