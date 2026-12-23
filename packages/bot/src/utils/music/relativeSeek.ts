@@ -2,7 +2,10 @@ import type { SlashCommandBuilder } from '@discordjs/builders'
 import type { GuildQueue } from 'discord-player'
 import type { ChatInputCommandInteraction } from 'discord.js'
 import type { CommandExecuteParams } from '../../types/CommandData'
-import { acknowledgeAndTranslate } from '../../i18n/acknowledgeAndTranslate'
+import {
+    acknowledgeAndTranslate,
+    deferSafely,
+} from '../../i18n/acknowledgeAndTranslate'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
 import {
     requireCurrentTrack,
@@ -86,7 +89,13 @@ export async function seekRelative(
         return
     }
 
-    await queue.node.seek(target)
+    // A seek opens the stream again, which can outlast Discord's 3 s window.
+    const acknowledged = deferSafely(interaction)
+    try {
+        await queue.node.seek(target)
+    } finally {
+        await acknowledged
+    }
 
     await interactionReply({
         interaction,
