@@ -60,15 +60,43 @@ export async function findDeezerMatch(
     query: string,
     timeoutMs = DEEZER_MATCH_TIMEOUT_MS,
 ): Promise<DeezerMatch | null> {
+    return findMatch(query, timeoutMs, false)
+}
+
+/**
+ * The same lookup for autoplay, which can wait and can do without it: it
+ * keeps to its share of Deezer's quota, so a refill in many servers at once
+ * does not shut Deezer for the people using /play. Null when no call is free
+ * soon enough.
+ */
+export async function findDeezerMatchInBackground(
+    query: string,
+): Promise<DeezerMatch | null> {
+    return findMatch(query, DEEZER_MATCH_TIMEOUT_MS, true)
+}
+
+async function findMatch(
+    query: string,
+    timeoutMs: number,
+    background: boolean,
+): Promise<DeezerMatch | null> {
     const text = query.trim()
     if (!text || /^https?:\/\//i.test(text)) return null
     const key = text.toLowerCase()
-    const cached = recallMatch(key)
-    if (cached !== undefined) return cached
-    // /play asks while Discord still acknowledges the command, then again
-    // when it searches: the second caller gets the answer on its way.
-    const running = pendingMatches.get(key)
-    if (running) return running
+    const known = knownMatch(key)
+    if (known !== undefined) return known
+    if (background) {
+        const waitMs = claimBackgroundCall()
+        if (waitMs === null) return null
+        if (waitMs > 0) {
+            await new Promise((resolve) => setTimeout(resolve, waitMs))
+            // Someone else may have asked for this song during the wait.
+            const answered = knownMatch(key)
+            if (answered !== undefined) return answered
+        }
+    } else {
+        recordCall(Date.now())
+    }
     const asked = askDeezer(text, key, timeoutMs).finally(() => {
         pendingMatches.delete(key)
     })
@@ -77,6 +105,43 @@ export async function findDeezerMatch(
 }
 
 const pendingMatches = new Map<string, Promise<DeezerMatch | null>>()
+
+/**
+ * The cached answer, or the one on its way: /play asks while Discord still
+ * acknowledges the command, then again when it searches.
+ */
+function knownMatch(
+    key: string,
+): DeezerMatch | null | Promise<DeezerMatch | null> | undefined {
+    const cached = recallMatch(key)
+    return cached !== undefined ? cached : pendingMatches.get(key)
+}
+
+// Deezer takes about 50 calls per 5 s and answers one more with a quota error
+// that pauses every call for 30 s. After a deploy (23/12, twice) seven servers
+// refilled autoplay at the same time and went over it. Autoplay stops at 35,
+// and the rest is left for /play, suggestions and artist radios.
+const QUOTA_WINDOW_MS = 5_000
+const BACKGROUND_CALLS_PER_WINDOW = 35
+const BACKGROUND_MAX_WAIT_MS = 2_000
+/** When the latest calls went out or will go out, oldest first. */
+let callTimes: number[] = []
+
+function recordCall(at: number): void {
+    callTimes.push(at)
+    callTimes.sort((a, b) => a - b)
+    callTimes = callTimes.slice(-BACKGROUND_CALLS_PER_WINDOW)
+}
+
+/** Books a call: ms to wait before making it, or null when that is too long. */
+function claimBackgroundCall(): number | null {
+    const now = Date.now()
+    const full = callTimes.length >= BACKGROUND_CALLS_PER_WINDOW
+    const at = full ? Math.max(now, callTimes[0] + QUOTA_WINDOW_MS) : now
+    if (at - now > BACKGROUND_MAX_WAIT_MS) return null
+    recordCall(at)
+    return at - now
+}
 
 async function askDeezer(
     text: string,
@@ -136,6 +201,7 @@ function rememberMatch(key: string, match: DeezerMatch | null): void {
 /** Test hook: forgets every cached Deezer answer. */
 export function clearDeezerMatchCacheForTests(): void {
     matchCache.clear()
+    callTimes = []
 }
 
 /** The text the stream sources are searched with: "Artist Title". */
