@@ -320,7 +320,9 @@ describe('GuildService', () => {
             expect(result[1].hasBot).toBe(false)
             expect(result[1].botInviteUrl).toBeDefined()
             expect(global.fetch).toHaveBeenCalledWith(
-                'https://discord.com/api/v10/users/@me/guilds',
+                new URL(
+                    'https://discord.com/api/v10/users/@me/guilds?limit=200&with_counts=true',
+                ),
                 expect.objectContaining({
                     headers: { Authorization: 'Bot test-bot-token' },
                 }),
@@ -357,11 +359,7 @@ describe('GuildService', () => {
             await guildService.enrichGuildsWithBotStatus(MOCK_DISCORD_GUILDS)
             await guildService.enrichGuildsWithBotStatus(MOCK_DISCORD_GUILDS)
 
-            const botGuildLookups = fetchMock.mock.calls.filter(
-                ([url]) =>
-                    url === 'https://discord.com/api/v10/users/@me/guilds',
-            )
-            expect(botGuildLookups).toHaveLength(1)
+            expect(fetchMock).toHaveBeenCalledTimes(1)
         })
 
         test('should set botInviteUrl when bot is not in guild', async () => {

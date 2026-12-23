@@ -82,18 +82,20 @@ export interface GuildWithBotStatus extends DiscordGuild {
 }
 
 class GuildBotStatusService {
-    private botGuildIdsCache: {
-        guildIds: Set<string>
+    private botGuildsCache: {
+        guilds: BotGuildMemberCounts
         expiresAt: number
         invalidationGeneration: number
     } | null = null
 
-    private botGuildIdsInFlight: Promise<Set<string> | null> | null = null
+    private botGuildsInFlight: Promise<BotGuildMemberCounts | null> | null =
+        null
     private botGuildListCache: {
         guilds: BotGuildSummary[]
         expiresAt: number
     } | null = null
-    private botGuildListInFlight: Promise<BotGuildSummary[]> | null = null
+    private botGuildListInFlight: Promise<BotGuildSummary[] | null> | null =
+        null
     private invalidationGeneration = 0
 
     private getBotClient(): Client | null {
@@ -101,81 +103,40 @@ class GuildBotStatusService {
     }
 
     clearBotGuildCache(): void {
-        this.botGuildIdsCache = null
-        this.botGuildIdsInFlight = null
+        this.botGuildsCache = null
+        this.botGuildsInFlight = null
         this.botGuildListCache = null
         this.invalidationGeneration++
         metricsService.clearCache()
     }
 
-    private async fetchBotGuildIds(
+    private async fetchBotGuilds(
         token: string,
         generation: number,
-    ): Promise<Set<string> | null> {
-        try {
-            const { response, body } = await fetchWithRateLimitRetry(
-                `${DISCORD_API_BASE_URL}/users/@me/guilds`,
-                {
-                    headers: {
-                        Authorization: `Bot ${token}`,
-                    },
-                },
-            )
+    ): Promise<BotGuildMemberCounts | null> {
+        const listed = await this.paginateBotGuilds(token)
+        if (!listed) return this.staleBotGuilds(generation)
 
-            if (!response.ok) {
-                const responseBody = body ?? (await response.text())
-                errorLog({
-                    message: 'Failed to fetch bot guilds from Discord API',
-                    data: {
-                        status: response.status,
-                        responseBody,
-                    },
-                })
-                return this.staleBotGuildIds(generation)
+        const guilds: BotGuildMemberCounts = new Map(
+            listed.map((guild) => [guild.id, guild.memberCount]),
+        )
+
+        // Only cache if the generation hasn't changed (no invalidation occurred
+        // while the fetch was in-flight)
+        if (generation === this.invalidationGeneration) {
+            this.botGuildsCache = {
+                guilds,
+                expiresAt: Date.now() + BOT_GUILD_CACHE_TTL_MS,
+                invalidationGeneration: generation,
             }
-
-            const payload = (await response.json()) as unknown
-            if (!Array.isArray(payload)) {
-                errorLog({
-                    message: 'Invalid bot guild payload from Discord API',
-                })
-                return this.staleBotGuildIds(generation)
-            }
-
-            const guildIds = new Set<string>()
-            for (const item of payload) {
-                if (
-                    typeof item === 'object' &&
-                    item !== null &&
-                    typeof (item as { id?: unknown }).id === 'string'
-                ) {
-                    guildIds.add((item as { id: string }).id)
-                }
-            }
-
-            // Only cache if the generation hasn't changed (no invalidation occurred
-            // while the fetch was in-flight)
-            if (generation === this.invalidationGeneration) {
-                this.botGuildIdsCache = {
-                    guildIds,
-                    expiresAt: Date.now() + BOT_GUILD_CACHE_TTL_MS,
-                    invalidationGeneration: generation,
-                }
-            }
-
-            debugLog({
-                message: 'Fetched bot guild ids from Discord API',
-                data: { guildCount: guildIds.size },
-            })
-
-            return guildIds
-        } catch (error) {
-            errorLog({
-                message: 'Error fetching bot guild ids from Discord API',
-                error,
-            })
-            return this.staleBotGuildIds(generation)
         }
+
+        debugLog({
+            message: 'Fetched bot guilds from Discord API',
+            data: { guildCount: guilds.size },
+        })
+
+        return guilds
     }
 
     /**
@@ -183,19 +144,19 @@ class GuildBotStatusService {
      * Discord does not show every server as "bot not added". Nothing when
      * the cache was invalidated since, because the old list may be wrong.
      */
-    private staleBotGuildIds(generation: number): Set<string> | null {
-        const cached = this.botGuildIdsCache
+    private staleBotGuilds(generation: number): BotGuildMemberCounts | null {
+        const cached = this.botGuildsCache
         if (
             cached &&
             generation === this.invalidationGeneration &&
             cached.invalidationGeneration === generation
         ) {
-            return cached.guildIds
+            return cached.guilds
         }
         return null
     }
 
-    private async getBotGuildIds(): Promise<Set<string> | null> {
+    private async getBotGuilds(): Promise<BotGuildMemberCounts | null> {
         const token = getBotToken()
         if (!token) {
             this.clearBotGuildCache()
@@ -204,34 +165,41 @@ class GuildBotStatusService {
 
         const now = Date.now()
         if (
-            this.botGuildIdsCache &&
-            this.botGuildIdsCache.expiresAt > now &&
-            this.botGuildIdsCache.invalidationGeneration ===
+            this.botGuildsCache &&
+            this.botGuildsCache.expiresAt > now &&
+            this.botGuildsCache.invalidationGeneration ===
                 this.invalidationGeneration
         ) {
-            return this.botGuildIdsCache.guildIds
+            return this.botGuildsCache.guilds
         }
 
-        if (this.botGuildIdsInFlight) {
-            return this.botGuildIdsInFlight
+        if (this.botGuildsInFlight) {
+            return this.botGuildsInFlight
         }
 
         const generation = this.invalidationGeneration
-        const request = this.fetchBotGuildIds(token, generation).finally(() => {
-            if (this.botGuildIdsInFlight === request) {
-                this.botGuildIdsInFlight = null
+        const request = this.fetchBotGuilds(token, generation).finally(() => {
+            if (this.botGuildsInFlight === request) {
+                this.botGuildsInFlight = null
             }
         })
-        this.botGuildIdsInFlight = request
+        this.botGuildsInFlight = request
 
-        return this.botGuildIdsInFlight
+        return this.botGuildsInFlight
+    }
+
+    /**
+     * Starts loading the bot's guild list so a caller that will need it after
+     * another slow Discord call does not wait for the two in a row.
+     */
+    prefetchBotGuilds(): void {
+        void this.getBotGuilds()
     }
 
     async hasBotInGuild(guildId: string): Promise<boolean> {
-        const botGuildIds = await this.getBotGuildIds()
+        const botGuilds = await this.getBotGuilds()
         return (
-            this.checkBotInGuild(guildId) ||
-            (botGuildIds?.has(guildId) ?? false)
+            this.checkBotInGuild(guildId) || (botGuilds?.has(guildId) ?? false)
         )
     }
 
@@ -281,19 +249,23 @@ class GuildBotStatusService {
     async enrichGuildsWithBotStatus(
         guilds: DiscordGuild[],
     ): Promise<GuildWithBotStatus[]> {
-        const botGuildIds = await this.getBotGuildIds()
+        const botGuilds = await this.getBotGuilds()
         const enrichedGuilds = await Promise.all(
             guilds.map(async (guild) => {
                 const hasBot =
                     this.checkBotInGuild(guild.id) ||
-                    (botGuildIds?.has(guild.id) ?? false)
+                    (botGuilds?.has(guild.id) ?? false)
                 const botInviteUrl = hasBot
                     ? undefined
                     : this.generateBotInviteUrl(guild.id)
-                const metrics = hasBot
+                // Without the gateway client (production), the bot's guild list
+                // already carries the member count. Channel and role counts
+                // would cost two more requests per guild and no screen shows
+                // them.
+                const metrics = this.checkBotInGuild(guild.id)
                     ? await metricsService.getGuildMetrics(guild.id)
                     : {
-                          memberCount: null,
+                          memberCount: botGuilds?.get(guild.id) ?? null,
                           categoryCount: null,
                           textChannelCount: null,
                           voiceChannelCount: null,
@@ -397,10 +369,16 @@ class GuildBotStatusService {
                 this.botGuildListInFlight = null
             },
         )
-        return this.botGuildListInFlight
+        const guilds = await this.botGuildListInFlight
+        if (!guilds) {
+            throw new Error('Could not list the bot guilds from Discord')
+        }
+        return guilds
     }
 
-    private async paginateBotGuilds(token: string): Promise<BotGuildSummary[]> {
+    private async paginateBotGuilds(
+        token: string,
+    ): Promise<BotGuildSummary[] | null> {
         const all: ApiGuild[] = []
         let after: string | undefined
         // 50 pages is 10,000 guilds: a ceiling against a runaway loop.
@@ -408,9 +386,7 @@ class GuildBotStatusService {
             const batch = await this.fetchBotGuildPage(token, after)
             // A failed page fails the whole listing: a partial list would
             // read as complete in the panel.
-            if (!batch) {
-                throw new Error('Could not list the bot guilds from Discord')
-            }
+            if (!batch) return null
             all.push(...batch)
             if (batch.length < 200) break
             after = batch[batch.length - 1].id
@@ -432,18 +408,26 @@ class GuildBotStatusService {
         url.searchParams.set('with_counts', 'true')
         if (after) url.searchParams.set('after', after)
         try {
-            const { response } = await fetchWithRateLimitRetry(url, {
+            const { response, body } = await fetchWithRateLimitRetry(url, {
                 headers: { Authorization: `Bot ${token}` },
             })
             if (!response.ok) {
                 errorLog({
                     message: 'Failed to list bot guilds from Discord API',
-                    data: { status: response.status },
+                    data: {
+                        status: response.status,
+                        responseBody: body ?? (await response.text()),
+                    },
                 })
                 return null
             }
             const payload = (await response.json()) as unknown
-            if (!Array.isArray(payload)) return null
+            if (!Array.isArray(payload)) {
+                errorLog({
+                    message: 'Invalid bot guild payload from Discord API',
+                })
+                return null
+            }
             return payload.filter(
                 (item): item is ApiGuild =>
                     typeof item === 'object' &&
@@ -459,6 +443,9 @@ class GuildBotStatusService {
         }
     }
 }
+
+/** Member count (null when unknown) of every guild the bot is in, by id. */
+type BotGuildMemberCounts = Map<string, number | null>
 
 type BotGuildSummary = {
     id: string

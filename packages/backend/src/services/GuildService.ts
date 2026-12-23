@@ -205,6 +205,10 @@ class GuildService {
         return guildBotStatusService.generateBotInviteUrl(guildId)
     }
 
+    prefetchBotGuilds(): void {
+        guildBotStatusService.prefetchBotGuilds()
+    }
+
     async enrichGuildsWithBotStatus(
         guilds: DiscordGuild[],
     ): Promise<GuildWithBotStatus[]> {

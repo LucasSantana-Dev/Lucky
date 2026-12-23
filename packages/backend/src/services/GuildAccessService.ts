@@ -321,7 +321,11 @@ class GuildAccessService {
     async listAuthorizedGuilds(
         session: SessionData,
     ): Promise<AuthorizedGuild[]> {
-        const guilds = await this.fetchUserGuilds(session)
+        const guildsRequest = this.fetchUserGuilds(session)
+        // Needed below in every case: load it while Discord answers the user's
+        // list instead of after it.
+        guildService.prefetchBotGuilds()
+        const guilds = await guildsRequest
         const contexts = await mapWithConcurrency(
             guilds,
             CONTEXT_CONCURRENCY,
