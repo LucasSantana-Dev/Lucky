@@ -111,10 +111,10 @@ const guild = (over: Record<string, unknown> = {}) =>
         ...over,
     })
 
-function cannotDm(): DiscordAPIError {
+function cannotDm(code: number): DiscordAPIError {
     return new DiscordAPIError(
-        { code: 50007, message: 'Cannot send messages to this user' },
-        50007,
+        { code, message: 'Cannot send messages to this user' },
+        code,
         403,
         'POST',
         '/channels/1/messages',
@@ -194,19 +194,25 @@ describe('sendRemovalSurvey', () => {
         )
     })
 
-    it('records undeliverable when Discord refuses the DM', async () => {
-        const { client } = makeClient(async () => {
-            throw cannotDm()
-        })
-        await expect(sendRemovalSurvey(client, guild())).resolves.toBe(
-            'undeliverable',
-        )
-        expect(recordActivationEvent).toHaveBeenCalledWith(
-            GUILD,
-            'removal_survey_sent',
-            'undeliverable',
-        )
-    })
+    it.each([
+        ['DMs closed', 50007],
+        ['no shared server', 50278],
+    ])(
+        'records undeliverable when Discord refuses the DM (%s)',
+        async (_, code) => {
+            const { client } = makeClient(async () => {
+                throw cannotDm(code)
+            })
+            await expect(sendRemovalSurvey(client, guild())).resolves.toBe(
+                'undeliverable',
+            )
+            expect(recordActivationEvent).toHaveBeenCalledWith(
+                GUILD,
+                'removal_survey_sent',
+                'undeliverable',
+            )
+        },
+    )
 
     it('records failed on any other error and does not throw', async () => {
         const { client } = makeClient(async () => {
