@@ -602,7 +602,7 @@
                 "skipped": "First autoplay track removed and queue replenished.",
                 "clearReplenishFailed": "Autoplay tracks cleared but the queue could not be replenished. Use `/play` to add tracks manually.",
                 "clearedTitle": "🗑️ Autoplay tracks cleared",
-                "cleared": "Removed {{count}} autoplay tracks and replenished the queue.",
+                "cleared": "Removed {{count}} autoplay tracks and replenished the queue. To stop autoplay, use `/autoplay off`.",
                 "statusField": "🎵 Status",
                 "enabled": "Enabled",
                 "disabled": "Disabled",
@@ -614,7 +614,15 @@
                 "noQueueTitle": "No Active Queue",
                 "noQueue": "No music is currently playing.",
                 "unknownSubcommand": "Please use skip, clear, status, analytics, or mode.",
-                "failed": "An error occurred while processing your request."
+                "failed": "An error occurred while processing your request.",
+                "turnedOnTitle": "Autoplay is on",
+                "turnedOn": "When the queue runs out, Lucky keeps picking songs. This stays on for the next sessions too.",
+                "turnedOffTitle": "Autoplay is off",
+                "turnedOff": "Lucky now plays only what you ask for, and stops when the queue ends. This stays off for the next sessions too. `/autoplay on` brings it back.",
+                "picksRemoved_one": "Removed {{count}} autoplay song from the queue.",
+                "picksRemoved_other": "Removed {{count}} autoplay songs from the queue.",
+                "toggleSessionOnly": "It worked for this session, but the choice could not be saved for the next ones. Try again in a bit.",
+                "toggleFailed": "The choice could not be saved. Try again in a bit."
             },
             "taste": {
                 "openPanel": "Open in the dashboard",
@@ -681,7 +689,7 @@
                 "autoplay": "Autoplay"
             },
             "queueCleared": "🗑️ Queue cleared",
-            "autoplayOff": "🤖 Autoplay turned off"
+            "autoplayOff": "🤖 Autoplay turned off for this session. To keep it off, use `/autoplay off`."
         },
         "sessionResume": {
             "button": "Continue where you left off",

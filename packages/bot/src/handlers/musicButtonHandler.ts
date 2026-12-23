@@ -37,6 +37,7 @@ import type { CustomClient } from '../types'
 import { buildListPageEmbed } from '../utils/general/responseEmbeds'
 import { levelService } from '@lucky/shared/services'
 import { setReplenishSuppressed } from '../services/musicManagement/replenishSuppressionStore'
+import { turnAutoplayOff } from './player/autoplayToggle'
 import { resumeAutoplay } from './player/autoplayFailureStreak'
 import { scheduleFollowUpCleanup } from './player/replyCleanup'
 import { buildTasteArtistRow } from '../services/musicTaste/tasteArtistButtons'
@@ -531,7 +532,7 @@ async function handleClearAutoplay(
     interaction: ButtonInteraction,
     queue: NonNullQueue,
 ): Promise<void> {
-    queue.setRepeatMode(QueueRepeatMode.OFF)
+    turnAutoplayOff(queue)
     await redrawAfterChange(interaction, queue)
     const t = await translatorForInteraction(interaction)
     await interaction.followUp({

@@ -572,6 +572,22 @@ describe('trackHandlers autoplay replenishment', () => {
         expect(order).toEqual(['handlePlayerStart', 'prefetch'])
     })
 
+    it('lets a running refill add nothing once autoplay is turned off', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.AUTOPLAY)
+
+        await handlers.playerStart(queue, createTrack())
+        await handlers.playerFinish(queue, createTrack())
+
+        const checks = replenishQueueMock.mock.calls.map(
+            (call) => (call as unknown[])[3] as { shouldEnqueue(): boolean },
+        )
+        expect(checks).toHaveLength(2)
+        expect(checks.map((c) => c.shouldEnqueue())).toEqual([true, true])
+        Object.assign(queue, { repeatMode: QueueRepeatMode.OFF })
+        expect(checks.map((c) => c.shouldEnqueue())).toEqual([false, false])
+    })
+
     it('retries the refill after 5s when the first one reports a failure', async () => {
         jest.useFakeTimers()
         const handlers = setupHandlers()

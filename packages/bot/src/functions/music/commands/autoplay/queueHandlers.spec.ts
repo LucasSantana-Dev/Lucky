@@ -113,7 +113,7 @@ describe('handleAutoplayStatus', () => {
         const queue = makeQueue(
             [makeTrack(true), makeTrack(false), makeTrack(true)],
             { vcMemberIds: [] },
-            2,
+            3,
         )
         mockCreateEmbed.mockReturnValueOnce({ title: 'status-embed' })
 
@@ -136,7 +136,7 @@ describe('handleAutoplayStatus', () => {
         )
     })
 
-    it('shows disabled status when repeatMode is not 2', async () => {
+    it('shows disabled status when autoplay is off', async () => {
         const queue = makeQueue([makeTrack(false)], { vcMemberIds: [] }, 0)
 
         await handleAutoplayStatus(interaction, queue)
@@ -153,8 +153,19 @@ describe('handleAutoplayStatus', () => {
         )
     })
 
+    it('does not call a looping queue autoplay', async () => {
+        const queue = makeQueue([makeTrack(false)], { vcMemberIds: [] }, 2)
+
+        await handleAutoplayStatus(interaction, queue)
+
+        const call = mockCreateEmbed.mock.calls[0][0] as {
+            fields: Array<{ value: string }>
+        }
+        expect(call.fields[0].value).toBe('Disabled')
+    })
+
     it('shows zero autoplay tracks on empty queue', async () => {
-        const queue = makeQueue([], { vcMemberIds: [] }, 2)
+        const queue = makeQueue([], { vcMemberIds: [] }, 3)
 
         await handleAutoplayStatus(interaction, queue)
 
@@ -174,7 +185,7 @@ describe('handleAutoplayStatus', () => {
         const queue = makeQueue(
             [makeTrack(true)],
             { vcMemberIds: ['user-1'] },
-            2,
+            3,
         )
 
         await handleAutoplayStatus(interaction, queue)
@@ -190,7 +201,7 @@ describe('handleAutoplayStatus', () => {
         const queue = makeQueue(
             [makeTrack(true)],
             { vcMemberIds: ['user-1', 'user-2'] },
-            2,
+            3,
         )
         mockGetByDiscordId
             .mockResolvedValueOnce({ lastFmUsername: 'alice' })
@@ -214,7 +225,7 @@ describe('handleAutoplayStatus', () => {
         const queue = makeQueue(
             [makeTrack(true)],
             { vcMemberIds: ['user-1', 'user-2'] },
-            2,
+            3,
         )
         mockGetByDiscordId
             .mockResolvedValueOnce(null)
@@ -230,7 +241,7 @@ describe('handleAutoplayStatus', () => {
     })
 
     it('handles null metadata without throwing', async () => {
-        const queue = makeQueue([makeTrack(true)], null as never, 2)
+        const queue = makeQueue([makeTrack(true)], null as never, 3)
 
         await expect(
             handleAutoplayStatus(interaction, queue),

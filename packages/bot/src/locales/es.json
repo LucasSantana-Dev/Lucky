@@ -601,7 +601,7 @@
                 "skipped": "Se quitó la primera canción del autoplay y se rellenó la cola.",
                 "clearReplenishFailed": "Se quitaron las canciones del autoplay, pero no se pudo rellenar la cola. Usa `/play` para añadir canciones.",
                 "clearedTitle": "🗑️ Canciones del autoplay quitadas",
-                "cleared": "Se quitaron {{count}} canciones del autoplay y se rellenó la cola.",
+                "cleared": "Se quitaron {{count}} canciones del autoplay y se rellenó la cola. Para desactivar el autoplay, usa `/autoplay off`.",
                 "statusField": "🎵 Estado",
                 "enabled": "Activado",
                 "disabled": "Desactivado",
@@ -613,7 +613,15 @@
                 "noQueueTitle": "Ninguna cola activa",
                 "noQueue": "No está sonando nada ahora.",
                 "unknownSubcommand": "Usa skip, clear, status, analytics o mode.",
-                "failed": "Ocurrió un error al procesar tu solicitud."
+                "failed": "Ocurrió un error al procesar tu solicitud.",
+                "turnedOnTitle": "Autoplay activado",
+                "turnedOn": "Cuando se acabe la cola, Lucky sigue eligiendo canciones. También queda activado en las próximas sesiones.",
+                "turnedOffTitle": "Autoplay desactivado",
+                "turnedOff": "Ahora Lucky solo pone lo que ustedes pidan y para cuando se acaba la cola. También queda desactivado en las próximas sesiones. `/autoplay on` lo vuelve a activar.",
+                "picksRemoved_one": "Se quitó {{count}} canción del autoplay de la cola.",
+                "picksRemoved_other": "Se quitaron {{count}} canciones del autoplay de la cola.",
+                "toggleSessionOnly": "Funcionó en esta sesión, pero no se pudo guardar para las próximas. Inténtalo de nuevo en un rato.",
+                "toggleFailed": "No se pudo guardar la elección. Inténtalo de nuevo en un rato."
             },
             "taste": {
                 "openPanel": "Abrir en el panel",
@@ -680,7 +688,7 @@
                 "autoplay": "Autoplay"
             },
             "queueCleared": "🗑️ Cola vaciada",
-            "autoplayOff": "🤖 Autoplay desactivado"
+            "autoplayOff": "🤖 Autoplay desactivado en esta sesión. Para dejarlo siempre desactivado, usa `/autoplay off`."
         },
         "sessionResume": {
             "button": "Continuar donde lo dejaste",

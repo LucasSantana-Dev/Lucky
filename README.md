@@ -211,7 +211,7 @@ SENTRY_DSN=...
 | `/forward [seconds]` / `/rewind [seconds]` | Jump ahead or back in the current song (1 to 600 seconds, 10 by default) |
 | `/repeat` | Toggle repeat modes (off / track / queue) |
 | `/lyrics` | Show lyrics for current track |
-| `/autoplay` | Toggle smart recommendations |
+| `/autoplay` | Turn smart recommendations on or off and tune them |
 | `/songinfo` | Details on current track |
 | `/history` | Your recently played tracks |
 | `/like` | Save the playing song to your liked songs |
