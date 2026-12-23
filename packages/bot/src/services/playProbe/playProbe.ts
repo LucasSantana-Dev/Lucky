@@ -118,9 +118,11 @@ function withTimeout<T>(
 function searchOptions(probeCase: ProbeCase) {
     // Same arms /play uses: a URL goes to auto-detection, plain text to the
     // SoundCloud fallback with the extractors that would steal it blocked.
+    // Never from the search cache: the probe checks the real providers.
     return probeCase.kind === 'url'
-        ? { searchEngine: QueryType.AUTO }
+        ? { searchEngine: QueryType.AUTO, ignoreCache: true }
         : {
+              ignoreCache: true,
               searchEngine: QueryType.SOUNDCLOUD_SEARCH,
               blockExtractors: SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS,
           }
