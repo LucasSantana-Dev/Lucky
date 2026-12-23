@@ -195,6 +195,8 @@ describe('cleanTitle: director and producer credits (#3337)', () => {
         ['UGOVHB - CARRIE ( PROD.EF)', 'UGOVHB - CARRIE'],
         ['yung lixo - tomodachi [prod biffe]', 'yung lixo - tomodachi'],
         ['Artist - Song prod. by Someone', 'Artist - Song'],
+        ['Artist - Song - Prod by Someone', 'Artist - Song'],
+        ['Artist - Song prod by Someone', 'Artist - Song'],
     ])('strips the credit from %s', (input, expected) => {
         expect(cleanTitle(input)).toBe(expected)
     })
@@ -203,6 +205,7 @@ describe('cleanTitle: director and producer credits (#3337)', () => {
         'Dirty Diana',
         'Dir En Grey Tribute Song',
         'Productivity',
+        'Cattle Prod Bypass',
         'The Director',
         'Produced Silence',
     ])('keeps %s', (title) => {

@@ -32,6 +32,10 @@ import {
     withSentryRequestScope,
     searchSpotifyAlbums,
 } from '@lucky/shared/utils'
+import {
+    isExpiredInteractionError,
+    recordExpiredInteraction,
+} from '../utils/general/expiredInteraction'
 import { interactionReply } from '../utils/general/interactionReply'
 import { translatedUserFriendlyError } from '../utils/general/friendlyError'
 import { mintCorrelationId } from '@lucky/shared/utils/support/correlationId'
@@ -556,6 +560,15 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
 
         await interaction.respond([])
     } catch (error) {
+        // Discord drops suggestions after 3 seconds and the person just keeps
+        // typing, so an expired answer is counted, not reported as an error.
+        if (interaction.isAutocomplete() && isExpiredInteractionError(error)) {
+            recordExpiredInteraction(
+                `${interaction.commandName}:autocomplete`,
+                interaction.guildId,
+            )
+            return
+        }
         errorLog({ message: 'Error handling autocomplete:', error })
     }
 }
