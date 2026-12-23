@@ -93,7 +93,7 @@ test.describe('Server Logs Page', () => {
         await page.goto('/logs')
         await page.waitForLoadState('domcontentloaded')
 
-        const searchInput = page.locator('input[placeholder*="Search"]')
+        const searchInput = page.getByPlaceholder('Search logs')
         await expect(searchInput).toBeVisible({ timeout: 5000 })
     })
 
