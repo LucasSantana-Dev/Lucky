@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.118.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.0...v2.118.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **frontend:** make the site readable on phones and for screen readers ([#3889](https://github.com/LucasSantana-Dev/Lucky/issues/3889)) ([cd0a7e8](https://github.com/LucasSantana-Dev/Lucky/commit/cd0a7e83f14ca6971e424d94a70d62d6415b0a18))
+* **music:** bring a session left alone to the member who asks for a song ([#3885](https://github.com/LucasSantana-Dev/Lucky/issues/3885)) ([ce09468](https://github.com/LucasSantana-Dev/Lucky/commit/ce09468b2976ac09b8be311238dde38fd8aacb66))
+* **music:** play a link pasted inside brackets or a sentence ([#3887](https://github.com/LucasSantana-Dev/Lucky/issues/3887)) ([71a45b4](https://github.com/LucasSantana-Dev/Lucky/commit/71a45b4a0806f9dc2ef05006179368250cd3c680))
+
+
+### Performance Improvements
+
+* **backend:** stop the web player from waiting for Discord on each click ([#3888](https://github.com/LucasSantana-Dev/Lucky/issues/3888)) ([e59d309](https://github.com/LucasSantana-Dev/Lucky/commit/e59d3091cd34f7dacb0e14e1030741a81f21e021))
+* **music:** log how long each yt-dlp step takes before a song starts ([#3890](https://github.com/LucasSantana-Dev/Lucky/issues/3890)) ([4dd2ed4](https://github.com/LucasSantana-Dev/Lucky/commit/4dd2ed474af604c722a52a8104961f03feb46100))
+
 ## [2.118.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.117.0...v2.118.0) (2026-12-23)
 
 
