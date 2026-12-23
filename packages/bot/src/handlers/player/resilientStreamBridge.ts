@@ -1311,6 +1311,21 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
         const stream = await attemptYtDlpUrl(track, cleanedTitle)
         if (stream) return stream
         youtubeStages = ['yt-dlp-url']
+        // A SoundCloud upload that cannot be streamed (DRM protected) is
+        // usually the artist's own, so SoundCloud has only re-uploads left:
+        // the validated YouTube search finds the original first.
+        if (cleanedTitle && isHost(track.url, 'soundcloud.com')) {
+            const found = await attemptYtDlpSearch(
+                cleanedTitle,
+                cleanedAuthor,
+                track,
+            )
+            if (found) return found
+            youtubeStages.push(
+                'yt-dlp-search',
+                ...(broadSearchTried.has(track) ? ['yt-dlp-search-broad'] : []),
+            )
+        }
     }
 
     let spotifyCache: SpotifyCacheRead = { cached: null, staleCache: false }
