@@ -22,6 +22,7 @@ import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
 import { featureToggleService } from '@lucky/shared/services'
 import { isUnknownInteractionError } from './play/queryUtils'
 import { reserveCollaborativeRequest } from './play/handlers/collaborativeLimit'
+import { extractPastedLink } from './play/queryDetector'
 import { pickAlbum } from './play/handlers/albumIntent'
 import { followToVoice } from '../../../handlers/player/followToVoice'
 import { queueLeaveOptionsFor } from '../../../services/musicManagement/queueLeaveOptions'
@@ -118,7 +119,9 @@ export default new Command({
             member.voice.channel,
             'voice channel present after requireVoiceChannel guard',
         )
-        const query = interaction.options.getString('query', true)
+        const query = extractPastedLink(
+            interaction.options.getString('query', true),
+        )
         const artistFilter = interaction.options.getString('artist')
         const shuffle = interaction.options.getBoolean('shuffle') ?? false
         const playNext = interaction.options.getBoolean('next') ?? false

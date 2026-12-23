@@ -38,6 +38,24 @@ export type YoutubeLink =
 const YOUTUBE_VIDEO_ID = /^[\w-]{6,}$/
 
 /**
+ * The link inside pasted text: "(https://...)", "<https://...>", a Markdown
+ * "[title](https://...)" or "play https://...". Sent whole, such text is
+ * searched as a song name and finds nothing. Text with no link, or with more
+ * than one, is returned as it came.
+ */
+export function extractPastedLink(input: string): string {
+    const text = input.trim()
+    if (/^https?:\/\/\S+$/i.test(text)) return text
+
+    const links = text.match(/https?:\/\/[^\s<>"|]+/gi) ?? []
+    if (links.length !== 1) return text
+
+    // A closing bracket belongs to the link only when the link opens it.
+    const [link] = links
+    return link.includes('(') ? link : link.replace(/[)\]'`.,;!]+$/, '')
+}
+
+/**
  * Classifies a pasted YouTube link (youtube.com, music.youtube.com, m.,
  * youtu.be) as a single video or a playlist-only link. A watch link that
  * also carries `&list=` counts as the video: that is the song the user was

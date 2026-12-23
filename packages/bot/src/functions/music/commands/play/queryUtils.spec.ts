@@ -509,6 +509,26 @@ describe('executePlayAtTop — fallback chain', () => {
         createErrorEmbedMock.mockReturnValue({ title: 'error' })
     })
 
+    it('plays the link of a query pasted inside brackets', async () => {
+        const play = jest.fn((..._args: unknown[]) =>
+            Promise.resolve({ track: fakeTrack }),
+        )
+        const interaction = makeInteraction()
+        const link = 'https://soundcloud.com/artist/song'
+        ;(interaction.options.getString as jest.Mock).mockImplementation(
+            (name: string) => (name === 'query' ? `(${link})` : null),
+        )
+
+        await executePlayAtTop({
+            client: makeClient(play),
+            interaction,
+            skipCurrent: true,
+            commandName: 'play',
+        })
+
+        expect(play.mock.calls[0][1]).toBe(link)
+    })
+
     it('searches the provider picked on /play now:true', async () => {
         const play = jest.fn(() => Promise.resolve({ track: fakeTrack }))
         const interaction = makeInteraction()

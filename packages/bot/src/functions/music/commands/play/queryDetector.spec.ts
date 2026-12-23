@@ -1,4 +1,40 @@
-import { detectQueryType, parseYoutubeLink } from './queryDetector'
+import {
+    detectQueryType,
+    extractPastedLink,
+    parseYoutubeLink,
+} from './queryDetector'
+
+describe('extractPastedLink', () => {
+    const LINK = 'https://www.youtube.com/watch?v=dQw4w9WgXc_&list=PL1-'
+
+    it.each([
+        ['parentheses', `(${LINK})`],
+        ['angle brackets', `<${LINK}>`],
+        ['quotes', `"${LINK}"`],
+        ['a spoiler', `||${LINK}||`],
+        ['a Markdown link', `[my song](${LINK})`],
+        ['words before', `play ${LINK}`],
+        ['words after', `${LINK} please`],
+        ['a sentence', `listen to ${LINK}.`],
+        ['spaces', `  ${LINK} `],
+    ])('takes the link out of %s', (_name, input) => {
+        expect(extractPastedLink(input)).toBe(LINK)
+    })
+
+    it.each([
+        ['a song name', 'Bohemian Rhapsody (Live)'],
+        ['a plain link', 'https://soundcloud.com/a/song-(live)'],
+        ['two links', 'https://a.example/1 https://a.example/2'],
+    ])('keeps %s as it came', (_name, input) => {
+        expect(extractPastedLink(input)).toBe(input)
+    })
+
+    it('keeps a bracket that the link itself opens', () => {
+        expect(
+            extractPastedLink('play https://soundcloud.com/a/song-(live)'),
+        ).toBe('https://soundcloud.com/a/song-(live)')
+    })
+})
 
 describe('detectQueryType', () => {
     describe('youtube detection', () => {

@@ -33,7 +33,7 @@ import {
     replyYoutubeDisabledIfNeeded,
     stampPlaylistTracks,
 } from '../queryUtils'
-import { parseYoutubeLink } from '../queryDetector'
+import { extractPastedLink, parseYoutubeLink } from '../queryDetector'
 import { translatorForInteraction } from '../../../../../i18n/translatorForInteraction'
 import { translatorFor } from '../../../../../i18n'
 import {
@@ -692,7 +692,9 @@ export async function executePlayHandler({
         'Voice channel guaranteed by requireVoiceChannel check',
     )
 
-    const rawQuery = interaction.options.getString('query', true)
+    const rawQuery = extractPastedLink(
+        interaction.options.getString('query', true),
+    )
     const provider = interaction.options.getString('provider')
 
     // Checked on the raw query, before deferring, so the "YouTube is

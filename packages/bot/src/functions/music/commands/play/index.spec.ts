@@ -415,6 +415,22 @@ describe('play command', () => {
         )
     })
 
+    it('plays the link of a query pasted inside brackets', async () => {
+        const interaction = createInteraction('guild-1')
+        const link = 'https://soundcloud.com/artist/song'
+        interaction.options.getString.mockImplementation((name: string) =>
+            name === 'query' ? `(${link})` : null,
+        )
+        const client = createClient(async () => ({
+            track: { title: 'Song A', author: 'Artist A' },
+            searchResult: { playlist: null, tracks: [] },
+        }))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect((client.player.play as jest.Mock).mock.calls[0][1]).toBe(link)
+    })
+
     it('plays track and records contribution', async () => {
         const interaction = createInteraction('guild-1')
         const result = {
