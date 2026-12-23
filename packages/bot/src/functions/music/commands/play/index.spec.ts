@@ -110,6 +110,11 @@ jest.mock('../../../../services/musicManagement/queueResolver', () => ({
         resolveGuildQueueMock(client, guildId),
 }))
 
+const followToVoiceMock = jest.fn(async (..._args: unknown[]) => false)
+jest.mock('../../../../handlers/player/followToVoice', () => ({
+    followToVoice: (...args: unknown[]) => followToVoiceMock(...args),
+}))
+
 const executePlayAtTopMock = jest.fn<Promise<void>, [options: unknown]>()
 jest.mock('./queryUtils', () => ({
     ...jest.requireActual('./queryUtils'),
@@ -427,6 +432,14 @@ describe('play command', () => {
         } as any)
 
         expect(interaction.deferReply).toHaveBeenCalled()
+        // Called first: play() would start the song in the old channel.
+        expect(followToVoiceMock).toHaveBeenCalledWith(
+            null,
+            interaction.member.voice.channel,
+        )
+        expect(followToVoiceMock.mock.invocationCallOrder[0]).toBeLessThan(
+            (client.player.play as jest.Mock).mock.invocationCallOrder[0],
+        )
         expect(recordContributionMock).toHaveBeenCalledWith(
             'guild-1',
             'user-1',

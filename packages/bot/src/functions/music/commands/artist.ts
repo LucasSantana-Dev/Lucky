@@ -41,6 +41,7 @@ import {
 } from './play/handlers/resolveProvider'
 import { isHostedYoutubeEnabled } from '../../../config/featureFlags'
 import type { CustomClient } from '../../../types/CustomClient'
+import { followToVoice } from '../../../handlers/player/followToVoice'
 import { queueLeaveOptionsFor } from '../../../services/musicManagement/queueLeaveOptions'
 import { AsmrBlockedError, isAsmrTrack } from '../../../utils/music/asmrFilter'
 import {
@@ -379,6 +380,10 @@ export async function queueArtistTopTracks({
             return
         }
 
+        await followToVoice(
+            resolveGuildQueue(client, guildId).queue,
+            voiceChannel,
+        )
         const playResult = await client.player.play(
             voiceChannel,
             firstTrack.url,

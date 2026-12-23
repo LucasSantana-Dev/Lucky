@@ -63,6 +63,11 @@ jest.mock('@lucky/shared/services', () => ({
     featureToggleService: { isEnabled: jest.fn(async () => true) },
 }))
 
+const followToVoiceMock = jest.fn(async (..._args: unknown[]) => false)
+jest.mock('../../../handlers/player/followToVoice', () => ({
+    followToVoice: (...args: unknown[]) => followToVoiceMock(...args),
+}))
+
 import artistCommand from './artist'
 import { interactionReply } from '../../../utils/general/interactionReply'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
@@ -127,6 +132,15 @@ describe('artist command search fallback', () => {
         )
 
         expect(search).toHaveBeenCalledTimes(2)
+
+        // Called first: play() would start the song in the old channel.
+        expect(followToVoiceMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ id: 'voice-1' }),
+        )
+        expect(followToVoiceMock.mock.invocationCallOrder[0]).toBeLessThan(
+            play.mock.invocationCallOrder[0],
+        )
         expect(search.mock.calls[0][1]).toMatchObject({
             searchEngine: 'SPOTIFY_SEARCH',
         })

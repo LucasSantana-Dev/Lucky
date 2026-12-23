@@ -25,6 +25,7 @@ import { registerPendingPlay } from '../services/onboarding/playOnVoiceJoin'
 import { suggestVoiceChannelId } from '../utils/command/commandValidations'
 import { botJoinBlock } from '../utils/command/botJoinBlock'
 import { queueLeaveOptionsFor } from '../services/musicManagement/queueLeaveOptions'
+import { followToVoice } from './player/followToVoice'
 import { isAlteredVersionName } from './player/soundcloudMatcher'
 
 /**
@@ -396,9 +397,9 @@ export async function handleOnboardingStationButton(
     }
 
     try {
-        const hadQueueBeforePlay = Boolean(
-            resolveGuildQueue(client, guildId).queue,
-        )
+        const queueBefore = resolveGuildQueue(client, guildId).queue
+        const hadQueueBeforePlay = Boolean(queueBefore)
+        await followToVoice(queueBefore, voiceChannel)
         const { query, seed } = await seedLookup
         // Without a seed (search stalled or found nothing), the song query
         // itself still beats the genre's "hits mix", whose first hit is the
