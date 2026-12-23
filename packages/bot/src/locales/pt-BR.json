@@ -698,7 +698,8 @@
         },
         "leaveNotice": {
             "empty": "👋 Saí do canal de voz porque ninguém estava ouvindo. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call.",
-            "end": "👋 Saí do canal de voz porque a fila acabou. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call."
+            "end": "👋 Saí do canal de voz porque a fila acabou. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call.",
+            "inactivity": "👋 Saí do canal de voz por inatividade. Use `/play` para me chamar de volta."
         },
         "whyPlayed": {
             "preferredArtist": "🎧 Porque alguém na call pediu mais de {{artist}}",
@@ -754,6 +755,21 @@
         "dj": {
             "onlyTitle": "Só DJ",
             "only": "Aqui só quem tem o cargo de DJ ou gerencia o servidor pode fazer isso. Você ainda pode votar para pular com `/voteskip`."
+        },
+        "voiceNotice": {
+            "noSpeakTitle": "🔇 Ninguém me ouve neste canal",
+            "noSpeak": "Entrei, mas este canal de voz não me dá a permissão **Falar**, então a música toca e ninguém ouve. Libere **Falar** para o Lucky nas configurações do canal e use `/play` de novo.",
+            "noSpeakMuted": "Este canal de voz não me dá a permissão **Falar**, e um moderador também me silenciou no servidor. Libere **Falar** para o Lucky nas configurações do canal. Clique com o botão direito no Lucky no canal de voz e desligue **Silenciar no servidor**. Depois use `/play` de novo.",
+            "serverMutedTitle": "🔇 Fui silenciado no servidor",
+            "serverMuted": "Um moderador me silenciou na call, então ninguém ouve a música. Clique com o botão direito no Lucky no canal de voz e desligue **Silenciar no servidor** se quiser a música de volta."
+        },
+        "stageNotice": {
+            "requestedTitle": "🙋 Esperando liberação no palco",
+            "requested": "Entrei no palco, mas o Discord deixa os bots na plateia, então ninguém me ouve ainda. Já levantei a mão: um moderador precisa me convidar para falar.",
+            "blockedTitle": "🔇 Não consigo falar neste palco",
+            "blocked": "Preciso de **Pedir para falar** (ou **Silenciar membros**) neste canal de palco. Libere uma das duas e comece a música de novo, ou use um canal de voz normal.",
+            "failedTitle": "🔇 Não consegui subir no palco",
+            "failed": "O Discord recusou meu pedido para falar neste palco. Tente me convidar para falar manualmente, ou use um canal de voz normal."
         }
     },
     "helpDesk": {

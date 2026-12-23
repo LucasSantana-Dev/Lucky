@@ -310,6 +310,21 @@ function buildPlayOptions(
 }
 
 /**
+ * Where a request made now will land: ahead of the autoplay picks
+ * (moveUserTrackToPriority runs after the add), otherwise at the end.
+ * Counting the picks announced "#9" and then corrected it to "#1" with a
+ * second edit on nearly every /play over a running autoplay queue.
+ */
+function expectedQueuePosition(queue: NonNullable<GuildQueue>): number {
+    const firstPick = (queue.tracks.toArray?.() ?? []).findIndex(
+        (queued) =>
+            (queued.metadata as { isAutoplay?: boolean } | null)?.isAutoplay ===
+            true,
+    )
+    return (firstPick >= 0 ? firstPick : queue.tracks.size) + 1
+}
+
+/**
  * Answers as soon as the search found something, so the user is not waiting
  * out the voice connect and the stream bridge (about 6 s on a cold Spotify
  * play). Not awaited: the edit runs while discord-player connects. The
@@ -334,7 +349,7 @@ function createEarlyReplier(
         if (replyBecamePanel(guildId, early)) return
         const queueNow = resolveGuildQueue(client, guildId).queue
         const queuePosition =
-            hadQueueBeforePlay && queueNow ? queueNow.tracks.size + 1 : 0
+            hadQueueBeforePlay && queueNow ? expectedQueuePosition(queueNow) : 0
         const embed = buildQueuedEmbed({
             searchResult,
             track: found,

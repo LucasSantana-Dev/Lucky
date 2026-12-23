@@ -26,6 +26,13 @@ jest.mock('../musicRecommendation/collaborativePlaylist', () => ({
     },
 }))
 
+const translatorForInteractionMock = jest.fn()
+jest.mock('../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: (...args: unknown[]) =>
+        translatorForInteractionMock(...args),
+}))
+
+import { translatorFor } from '../../i18n'
 import {
     scheduleIdleDisconnect,
     clearIdleTimer,
@@ -49,6 +56,7 @@ function makeQueue(overrides: Record<string, unknown> = {}) {
 describe('idleDisconnect', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        translatorForInteractionMock.mockResolvedValue(translatorFor('pt-BR'))
         jest.useFakeTimers()
     })
 
@@ -100,7 +108,7 @@ describe('idleDisconnect', () => {
         expect(mockMarkIntentionalStop).not.toHaveBeenCalled()
     })
 
-    it('disconnects the queue after the idle timeout elapses', async () => {
+    it('says goodbye in the language of the server and disconnects the queue after the idle timeout elapses', async () => {
         mockGetGuildSettings.mockResolvedValueOnce({ idleTimeoutMinutes: 5 })
         const send = jest.fn().mockResolvedValue(undefined)
         const queue = makeQueue({ metadata: { channel: { send } } })
@@ -112,7 +120,7 @@ describe('idleDisconnect', () => {
         expect(queue.delete).toHaveBeenCalled()
         expect(mockClearGuildState).toHaveBeenCalledWith('guild-1')
         expect(send).toHaveBeenCalledWith(
-            '👋 Left the voice channel due to inactivity.',
+            '👋 Saí do canal de voz por inatividade. Use `/play` para me chamar de volta.',
         )
     })
 
