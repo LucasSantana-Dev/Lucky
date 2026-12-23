@@ -601,6 +601,9 @@
                 "duration": "Longest",
                 "tracks": "Most songs"
             },
+            "heard": "With listeners ({{count}})",
+            "unheard": "No listeners ({{count}})",
+            "unheardHint": "Lucky is in the call but nobody is listening: 24/7 mode in an empty call, or only deafened people. Not counted as playing now.",
             "noMatch": "No session matches these filters."
         },
         "servers": {
@@ -953,8 +956,8 @@
                 },
                 "sessionsNow": {
                     "label": "sessions now",
-                    "short": "Servers playing right now",
-                    "help": "Servers where Lucky is in a voice channel right now."
+                    "short": "Servers with someone listening right now",
+                    "help": "Servers where at least one person is listening to Lucky right now. An empty call in 24/7 mode does not count."
                 },
                 "listenersNow": {
                     "label": "listeners now",
@@ -2362,8 +2365,8 @@
         "autoplay24h": "Picked by autoplay",
         "listenersChart": "People listening, last 24 h",
         "listenersChartSummary": "People listening over the last 24 hours, peak {{max}}",
-        "sessionsChart": "Calls playing music, last 24 h",
-        "sessionsChartSummary": "Calls playing music over the last 24 hours, peak {{max}}",
+        "sessionsChart": "Calls with someone listening, last 24 h",
+        "sessionsChartSummary": "Calls with someone listening over the last 24 hours, peak {{max}}",
         "tracksChart": "Tracks per hour, last 24 h",
         "tracksChartSummary": "{{count}} tracks played in the last 24 hours",
         "tracks": "Tracks",
