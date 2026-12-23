@@ -62,6 +62,14 @@ nginx answers those requests with a 301 to `https://` on the same host
 that path: the tunnel reaches nginx as `http://nginx:8080` on `lucky-network`.
 HSTS and "Always Use HTTPS" are Cloudflare zone settings, outside the repo.
 
+Client IP: when the peer is in `172.16.0.0/12`, where Docker takes bridge
+subnets from first (a network that lands on `192.168.x` keeps the peer
+address), nginx takes the visitor address from the last `X-Forwarded-For` item,
+which Cloudflare appends, and passes it on in `X-Real-IP` and as the last
+`X-Forwarded-For` item, which the backend reads as `req.ip` for rate limiting
+(tested by `scripts/ci/nginx-client-ip.sh`). A different proxy in front must
+reach nginx from that range and append or overwrite `X-Forwarded-For`.
+
 ## Delivery pipeline
 
 ```mermaid

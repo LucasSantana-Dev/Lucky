@@ -513,8 +513,9 @@ jobs:
                   #     image. nginx/frontend.conf is COPY'd into
                   #     production-frontend instead (Dockerfile, production-
                   #     frontend stage), so it affects frontend, not nginx.
-                  #     scripts/ci/nginx-plain-http-redirect.sh is not in the
-                  #     image, but its smoke step only runs on the nginx leg.
+                  #     scripts/ci/nginx-plain-http-redirect.sh and
+                  #     nginx-client-ip.sh are not in the image, but their
+                  #     smoke steps only run on the nginx leg.
                   #   - CHANGELOG.md is baked into the frontend image only
                   #     (Dockerfile:152, the /changelog page's raw import).
                   #   - .dockerignore shapes the build context for every
@@ -544,7 +545,7 @@ jobs:
                           echo "$CHANGED" | grep -qE '^packages/bot/' && bot=true
                           echo "$CHANGED" | grep -qE '^packages/backend/' && backend=true
                           echo "$CHANGED" | grep -qE '^(packages/frontend/|CHANGELOG\.md$|nginx/frontend\.conf$)' && frontend=true
-                          echo "$CHANGED" | grep -qE '^(nginx/nginx\.conf$|nginx/upstream-active\.conf$|nginx/Dockerfile$|scripts/ci/nginx-plain-http-redirect\.sh$)' && nginx=true
+                          echo "$CHANGED" | grep -qE '^(nginx/nginx\.conf$|nginx/upstream-active\.conf$|nginx/Dockerfile$|scripts/ci/nginx-plain-http-redirect\.sh$|scripts/ci/nginx-client-ip\.sh$)' && nginx=true
                           echo "$CHANGED" | grep -qE '^packages/render/' && render=true
                       fi
                   else
@@ -847,6 +848,13 @@ jobs:
             - name: Smoke test nginx plain-HTTP redirect
               if: matrix.service == 'nginx'
               run: bash scripts/ci/nginx-plain-http-redirect.sh lucky-nginx:ci
+            # The backend rate limits by the last X-Forwarded-For item. Runs
+            # the real image and asserts it is the visitor the tunnel wrote,
+            # not the tunnel container, and only when the peer is on a Docker
+            # bridge.
+            - name: Smoke test nginx client IP
+              if: matrix.service == 'nginx'
+              run: bash scripts/ci/nginx-client-ip.sh lucky-nginx:ci
             # A built image is not a working image: run the real render image
             # under the production limits, wait for its own healthcheck, then
             # render one fixture and assert a JPEG comes back.
