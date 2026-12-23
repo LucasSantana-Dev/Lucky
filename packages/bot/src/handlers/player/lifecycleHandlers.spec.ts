@@ -671,6 +671,7 @@ describe('setupLifecycleHandlers', () => {
 
         it('offers the resume button after saving a non-empty snapshot', async () => {
             watchdogIsIntentionalStopMock.mockReturnValue(false)
+            isEmptyLeaveMock.mockReturnValueOnce(true)
             saveSnapshotMock.mockResolvedValueOnce({ guildId: 'guild-offer' })
             const { handlers, queue } = setup()
 
@@ -679,8 +680,21 @@ describe('setupLifecycleHandlers', () => {
             expect(offerSessionResumeMock).toHaveBeenCalledWith(queue)
         })
 
+        it('keeps the panel controls when the bot stays in the call (24/7)', async () => {
+            watchdogIsIntentionalStopMock.mockReturnValue(false)
+            isEmptyLeaveMock.mockReturnValueOnce(false)
+            saveSnapshotMock.mockResolvedValueOnce({ guildId: 'guild-offer' })
+            const { handlers, queue } = setup()
+
+            await handlers.emptyChannel(queue)
+
+            expect(saveSnapshotMock).toHaveBeenCalledWith(queue)
+            expect(offerSessionResumeMock).not.toHaveBeenCalled()
+        })
+
         it('does not offer it when there was nothing to save', async () => {
             watchdogIsIntentionalStopMock.mockReturnValue(false)
+            isEmptyLeaveMock.mockReturnValueOnce(true)
             saveSnapshotMock.mockResolvedValueOnce(null)
             const { handlers, queue } = setup()
 
