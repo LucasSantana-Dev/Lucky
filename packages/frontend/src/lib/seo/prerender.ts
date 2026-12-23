@@ -64,13 +64,42 @@ export function setCanonical(html: string, url: string): string {
     return html.replace('</head>', () => `    ${tag}\n  </head>`)
 }
 
+function setLanguage(html: string, r: RouteMeta): string {
+    let out = html
+    if (r.lang) {
+        const lang = escAttr(r.lang)
+        out = out.replace(/<html\b[^>]*>/i, () => `<html lang="${lang}">`)
+    }
+    if (!r.alternates) return out
+    const links = r.alternates
+        .map(
+            (a) =>
+                `    <link rel="alternate" hreflang="${escAttr(a.hreflang)}" href="${escAttr(SITE_ORIGIN + a.path)}" />\n`,
+        )
+        .join('')
+    return out.replace('</head>', () => `${links}  </head>`)
+}
+
+/**
+ * The text a crawler without JavaScript reads. Every page used to carry the
+ * landing's, so they all looked the same; each now says what it is about.
+ */
+function setNoscript(html: string, r: RouteMeta): string {
+    if (r.path === '/') return html
+    return html.replace(
+        /(<noscript>\s*)<h1>[^<]*<\/h1>(\s*)<p>[^<]*<\/p>/i,
+        (_match, open: string, gap: string) =>
+            `${open}<h1>${escText(r.title)}</h1>${gap}<p>${escText(r.description)}</p>`,
+    )
+}
+
 /**
  * Produce a route's served HTML by swapping the `<head>` of the built template.
  *
  * For alias routes (e.g. `/terms`), `og:url` intentionally reflects the REQUESTED
  * path while `<link rel="canonical">` points at the primary (`/terms-of-service`):
  * social shares of either URL preview correctly, while search engines dedupe to the
- * canonical. The body is left untouched (the SPA `<div id="root">` shell).
+ * canonical. The body keeps the SPA `<div id="root">` shell; only its `<noscript>` text changes.
  */
 export function renderRouteHtml(template: string, r: RouteMeta): string {
     const pageUrl = SITE_ORIGIN + r.path
@@ -89,7 +118,8 @@ export function renderRouteHtml(template: string, r: RouteMeta): string {
     html = setMeta(html, 'name', 'twitter:description', r.description)
     html = setMeta(html, 'name', 'twitter:image', OG_IMAGE_URL)
     html = setCanonical(html, canonicalUrl)
-    return html
+    html = setLanguage(html, r)
+    return setNoscript(html, r)
 }
 
 export function buildSitemap(routes: RouteMeta[]): string {

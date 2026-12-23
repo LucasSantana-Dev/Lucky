@@ -1,5 +1,12 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react'
+import i18n from '@/lib/i18n'
 import Landing from './Landing'
 import { useAuthStore } from '@/stores/authStore'
 import { usePageMetadata } from '@/hooks/usePageMetadata'
@@ -170,6 +177,25 @@ describe('Landing', () => {
         const button = header.querySelector('button')
         expect(button).not.toBeNull()
         expect(button?.className).not.toMatch(/(^|\s)hidden(\s|$)/)
+    })
+
+    test('footer links the page in each language and switches on click', async () => {
+        setupMocks()
+        render(<Landing />)
+        const nav = screen.getByRole('navigation', { name: 'Language' })
+        const links = within(nav).getAllByRole('link')
+        expect(links.map((a) => a.getAttribute('href'))).toEqual([
+            '/',
+            '/pt',
+            '/es',
+        ])
+        expect(links[0]).toHaveAttribute('aria-current', 'true')
+
+        // Not prevented: the browser opens the link in a new tab.
+        expect(fireEvent.click(links[2]!, { ctrlKey: true })).toBe(true)
+        fireEvent.click(links[2]!)
+        await waitFor(() => expect(i18n.language).toBe('es'))
+        await i18n.changeLanguage('en')
     })
 
     test('footer links to the dashboard', () => {

@@ -2,6 +2,7 @@ import i18n, { type BackendModule, type ResourceKey } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import en from '@/locales/en.json'
+import { landingLanguage } from './localizedLanding'
 
 export const SUPPORTED_LANGUAGES = ['en', 'pt-BR', 'es'] as const
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]
@@ -42,9 +43,16 @@ export const lazyLocaleBackend: BackendModule = {
     },
 }
 
+// `/pt` and `/es` are Portuguese and Spanish pages whatever the browser says.
+const languageDetector = new LanguageDetector()
+languageDetector.addDetector({
+    name: 'landingPath',
+    lookup: () => landingLanguage(window.location.pathname),
+})
+
 export const i18nReady = i18n
     .use(lazyLocaleBackend)
-    .use(LanguageDetector)
+    .use(languageDetector)
     .use(initReactI18next)
     .init({
         resources: {
@@ -59,7 +67,7 @@ export const i18nReady = i18n
         supportedLngs: SUPPORTED_LANGUAGES,
         interpolation: { escapeValue: false },
         detection: {
-            order: ['localStorage', 'navigator'],
+            order: ['landingPath', 'localStorage', 'navigator'],
             lookupLocalStorage: 'lucky-language',
             caches: ['localStorage'],
             // Any regional variant maps to the one we ship: pt-PT reads

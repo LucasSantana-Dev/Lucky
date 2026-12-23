@@ -1,3 +1,5 @@
+import pt from '@/locales/pt-BR.json'
+import es from '@/locales/es.json'
 import { describe, expect, it } from 'vitest'
 import { PAGES } from '@/data/docsContent'
 import {
@@ -27,6 +29,8 @@ describe('routeMeta', () => {
                 '/',
                 '/changelog',
                 '/docs',
+                '/es',
+                '/pt',
                 '/privacy',
                 '/privacy-policy',
                 '/stats',
@@ -61,6 +65,8 @@ describe('routeMeta', () => {
                 '/',
                 '/changelog',
                 '/docs',
+                '/es',
+                '/pt',
                 '/privacy-policy',
                 '/stats',
                 '/support',
@@ -129,5 +135,12 @@ describe('routeMeta', () => {
         expect(docsCanonicalUrl('music')).toBe(`${SITE_ORIGIN}/docs/music`)
         expect(docsCanonicalUrl('overview')).toBe(`${SITE_ORIGIN}/docs`)
         expect(docsMetaFor('nope').title).toBe('Documentation — Lucky')
+    })
+
+    it.each([
+        ['/pt', pt.landing.meta],
+        ['/es', es.landing.meta],
+    ])('%s has the title and description of its locale file', (path, meta) => {
+        expect(metaFor(path)).toEqual(meta)
     })
 })

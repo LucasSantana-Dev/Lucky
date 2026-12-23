@@ -47,6 +47,7 @@ function PageLoader() {
 // Signed-in shell only: kept out of the entry so public pages skip its code.
 const Layout = lazy(() => import('./components/Layout/Layout'))
 const LandingPage = lazy(() => import('./pages/Landing'))
+const LocalizedLandingPage = lazy(() => import('./pages/LocalizedLanding'))
 const StatsPage = lazy(() => import('./pages/Stats'))
 const LoginPage = lazy(() => import('./pages/Login'))
 const ServersPage = lazy(() => import('./pages/ServersPage'))
@@ -109,6 +110,8 @@ const PUBLIC_PATH_PREFIXES = [
     '/stats',
     '/add',
     '/l',
+    '/pt',
+    '/es',
 ]
 
 function isPublicPath(pathname: string) {
@@ -474,6 +477,8 @@ function PublicRoutes() {
             <Route path='/changelog' element={<ChangelogPage />} />
             <Route path='/support' element={<SupportPage />} />
             <Route path='/stats' element={<StatsPage />} />
+            <Route path='/pt' element={<LocalizedLandingPage />} />
+            <Route path='/es' element={<LocalizedLandingPage />} />
             <Route path='/add' element={<AddLandingPage />} />
             <Route path='/l/:source' element={<AddLandingPage />} />
             <Route path='*' element={<NotFoundPage />} />

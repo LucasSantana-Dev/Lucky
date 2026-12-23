@@ -128,3 +128,14 @@ index (verify both in the pilot).
   to data loaders (RR7 framework mode).
 - og-image generation (if Satori dynamic images are added later) pushes build time
   past ~60s, or hits a CVE/major-version break → defer images to a CDN/SaaS.
+
+## Amendment 2026-12-23: one landing address per language
+
+`/` follows the visitor's browser, and crawlers render it in English, so the
+Portuguese and Spanish landing could not be indexed. `/pt` and `/es` now render
+the same landing in a fixed language, with their own title, description,
+`<html lang>` and canonical, linked to each other by `hreflang` (`x-default` is
+`/`). The address wins over the saved language (`landingPath` detector in
+`src/lib/i18n.ts`), and the footer links all three. The `<noscript>` text also
+became per route instead of repeating the landing's on every page. Docs,
+changelog and legal pages stay English only.
