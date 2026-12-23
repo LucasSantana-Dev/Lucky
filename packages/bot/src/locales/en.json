@@ -699,7 +699,8 @@
         },
         "leaveNotice": {
             "empty": "👋 I left the voice channel because nobody was listening. Use `/play` to bring me back, or `/247` to keep me in the call.",
-            "end": "👋 I left the voice channel because the queue ended. Use `/play` to bring me back, or `/247` to keep me in the call."
+            "end": "👋 I left the voice channel because the queue ended. Use `/play` to bring me back, or `/247` to keep me in the call.",
+            "inactivity": "👋 Left the voice channel due to inactivity. Use `/play` to call me back."
         },
         "whyPlayed": {
             "preferredArtist": "🎧 Because someone in the call wants more {{artist}}",
@@ -755,6 +756,21 @@
         "dj": {
             "onlyTitle": "DJ only",
             "only": "Here only the DJ role and server managers can do this. You can still vote to skip with `/voteskip`."
+        },
+        "voiceNotice": {
+            "noSpeakTitle": "🔇 I can't be heard in this channel",
+            "noSpeak": "I joined, but this voice channel doesn't give me the **Speak** permission, so the music plays and nobody hears it. Allow **Speak** for Lucky in the channel settings, then use `/play` again.",
+            "noSpeakMuted": "This voice channel doesn't give me the **Speak** permission, and a moderator also server-muted me. Allow **Speak** for Lucky in the channel settings. Right-click Lucky in the voice channel and turn off **Server Mute**. Then use `/play` again.",
+            "serverMutedTitle": "🔇 I'm server-muted",
+            "serverMuted": "A moderator muted me in voice, so nobody can hear the music. Right-click Lucky in the voice channel and turn off **Server Mute** if you want the music back."
+        },
+        "stageNotice": {
+            "requestedTitle": "🙋 Waiting for stage approval",
+            "requested": "I joined the stage but Discord keeps bots in the audience, so nobody can hear me yet. I've raised my hand: a moderator needs to invite me to speak.",
+            "blockedTitle": "🔇 I can't speak on this stage",
+            "blocked": "I need **Request to Speak** (or **Mute Members**) on this stage channel. Grant either one and start playback again, or use a normal voice channel instead.",
+            "failedTitle": "🔇 I couldn't get on stage",
+            "failed": "Discord rejected my request to speak on this stage. Try inviting me to speak manually, or use a normal voice channel instead."
         }
     },
     "helpDesk": {

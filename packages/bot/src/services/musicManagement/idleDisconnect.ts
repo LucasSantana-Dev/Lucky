@@ -5,6 +5,7 @@ import { debugLog, errorLog, warnLog } from '@lucky/shared/utils'
 import { musicWatchdogService } from './watchdog'
 import { disarmEndLeaveNotice } from './leaveNotice'
 import { collaborativePlaylistService } from '../musicRecommendation/collaborativePlaylist'
+import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 
 const idleTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -124,9 +125,11 @@ async function disconnectIdle(queue: GuildQueue): Promise<void> {
 
         if (metadata?.channel) {
             try {
-                await metadata.channel.send(
-                    '👋 Left the voice channel due to inactivity.',
-                )
+                const t = await translatorForInteraction({
+                    guildId,
+                    guild: queue.guild,
+                })
+                await metadata.channel.send(t('music.leaveNotice.inactivity'))
             } catch (error) {
                 // Farewell message failures are cosmetic, so keep them at
                 // debug: they can't mask a real teardown failure above.

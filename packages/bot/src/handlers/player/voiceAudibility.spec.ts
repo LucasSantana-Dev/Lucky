@@ -14,6 +14,13 @@ jest.mock('../../utils/general/embeds', () => ({
     createWarningEmbed: (title: string, body: string) => ({ title, body }),
 }))
 
+const translatorForInteractionMock = jest.fn()
+jest.mock('../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: (...args: unknown[]) =>
+        translatorForInteractionMock(...args),
+}))
+
+import { translatorFor } from '../../i18n'
 import { ensureAudible, setupVoiceAudibilityCheck } from './voiceAudibility'
 import {
     markGuildHandedOut,
@@ -131,7 +138,10 @@ describe('setupVoiceAudibilityCheck', () => {
         return { listeners, send }
     }
 
-    beforeEach(() => jest.clearAllMocks())
+    beforeEach(() => {
+        jest.clearAllMocks()
+        translatorForInteractionMock.mockResolvedValue(translatorFor('en'))
+    })
 
     it('ignores other members', async () => {
         const { listeners, send } = buildClient()
@@ -202,6 +212,49 @@ describe('setupVoiceAudibilityCheck', () => {
             ],
         })
     })
+
+    it.each([
+        [
+            'no-speak',
+            { permissions: [] },
+            'Ninguém me ouve',
+            'Libere **Falar**',
+        ],
+        [
+            'no-speak-muted',
+            { permissions: [], serverMute: true },
+            'Ninguém me ouve',
+            '**Silenciar no servidor**',
+        ],
+        [
+            'server-muted',
+            { serverMute: true },
+            'Fui silenciado',
+            '**Silenciar no servidor**',
+        ],
+    ])(
+        'explains %s in the language of the server',
+        async (_outcome, options, title, body) => {
+            translatorForInteractionMock.mockResolvedValue(
+                translatorFor('pt-BR'),
+            )
+            const { listeners, send } = buildClient()
+            const { state } = buildState(options)
+            await listeners[0]({ channelId: null, serverMute: false }, state)
+            expect(translatorForInteractionMock).toHaveBeenCalledWith({
+                guildId: 'guild-1',
+                guild: { id: 'guild-1' },
+            })
+            expect(send).toHaveBeenCalledWith({
+                embeds: [
+                    {
+                        title: expect.stringContaining(title),
+                        body: expect.stringContaining(body),
+                    },
+                ],
+            })
+        },
+    )
 
     it('checks the new channel when moved between voice channels', async () => {
         const { listeners, send } = buildClient()

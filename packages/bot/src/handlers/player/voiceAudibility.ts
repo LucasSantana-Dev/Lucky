@@ -5,6 +5,7 @@ import { debugLog, warnLog } from '@lucky/shared/utils'
 import { createWarningEmbed } from '../../utils/general/embeds'
 import type { CustomClient } from '../../types'
 import type { QueueMetadata } from '../../types/QueueMetadata'
+import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { scopeVoiceStateLogs } from './queueLogContext'
 import { ownsGuild } from '../../services/handover/guildHandoverState'
 
@@ -50,23 +51,20 @@ export function ensureAudible(voice: VoiceState): AudibilityOutcome {
     return muted ? 'server-muted' : 'audible'
 }
 
-const UNMUTE_BY_HAND =
-    'Right-click Lucky in the voice channel and turn off **Server Mute**'
-
 const AUDIBILITY_NOTICES: Partial<
     Record<AudibilityOutcome, { title: string; body: string }>
 > = {
     'no-speak': {
-        title: "🔇 I can't be heard in this channel",
-        body: "I joined, but this voice channel doesn't give me the **Speak** permission, so the music plays and nobody hears it. Allow **Speak** for Lucky in the channel settings, then use /play again.",
+        title: 'music.voiceNotice.noSpeakTitle',
+        body: 'music.voiceNotice.noSpeak',
     },
     'no-speak-muted': {
-        title: "🔇 I can't be heard in this channel",
-        body: `This voice channel doesn't give me the **Speak** permission, and a moderator also server-muted me. Allow **Speak** for Lucky in the channel settings. ${UNMUTE_BY_HAND}. Then use /play again.`,
+        title: 'music.voiceNotice.noSpeakTitle',
+        body: 'music.voiceNotice.noSpeakMuted',
     },
     'server-muted': {
-        title: "🔇 I'm server-muted",
-        body: `A moderator muted me in voice, so nobody can hear the music. ${UNMUTE_BY_HAND} if you want the music back.`,
+        title: 'music.voiceNotice.serverMutedTitle',
+        body: 'music.voiceNotice.serverMuted',
     },
 }
 
@@ -78,17 +76,21 @@ async function notifyAudibilityOutcome(
     if (!notice) return
 
     const channel = (queue?.metadata as QueueMetadata | undefined)?.channel
-    if (!channel) return
+    if (!queue || !channel) return
 
     try {
+        const t = await translatorForInteraction({
+            guildId: queue.guild.id,
+            guild: queue.guild,
+        })
         await channel.send({
-            embeds: [createWarningEmbed(notice.title, notice.body)],
+            embeds: [createWarningEmbed(t(notice.title), t(notice.body))],
         })
     } catch (error) {
         debugLog({
             message: 'Failed to notify channel about audibility outcome',
             error,
-            data: { guildId: queue?.guild.id, outcome },
+            data: { guildId: queue.guild.id, outcome },
         })
     }
 }
