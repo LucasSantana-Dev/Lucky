@@ -192,7 +192,33 @@ describe('Guild Access Middleware', () => {
             expect(next).toHaveBeenCalledWith()
             expect(
                 mockGuildAccessService.resolveGuildContext,
-            ).toHaveBeenCalledWith(MOCK_SESSION_DATA, '111111111111111111')
+            ).toHaveBeenCalledWith(MOCK_SESSION_DATA, '111111111111111111', {
+                allowStaleGuildList: false,
+            })
+        })
+
+        test('lets only the music module act on a stale guild list', async () => {
+            const resolve = jest.mocked(guildAccessService.resolveGuildContext)
+            jest.mocked(sessionService.getSession).mockResolvedValue(
+                MOCK_SESSION_DATA,
+            )
+            resolve.mockResolvedValue(MOCK_GUILD_CONTEXT)
+            jest.mocked(guildAccessService.hasAccess).mockReturnValue(true)
+
+            await requireGuildModuleAccess('music', 'manage')(
+                createMockRequest({
+                    sessionID: MOCK_SESSION_ID,
+                    params: { guildId: '111111111111111111' },
+                }),
+                createMockResponse(),
+                createMockNext(),
+            )
+
+            expect(resolve).toHaveBeenLastCalledWith(
+                MOCK_SESSION_DATA,
+                '111111111111111111',
+                { allowStaleGuildList: true },
+            )
         })
 
         test('should auto-resolve mode to "view" for GET requests', async () => {

@@ -98,7 +98,10 @@ jest.mock('@lucky/shared/services', () => ({
     },
 }))
 
-import { guildAccessService } from '../../../src/services/GuildAccessService'
+import {
+    guildAccessService,
+    STALE_GUILD_LIST_MS,
+} from '../../../src/services/GuildAccessService'
 
 const EMPTY_ACCESS: EffectiveAccessMap = {
     overview: 'none',
@@ -340,6 +343,79 @@ describe('GuildAccessService', () => {
         expect(second[0]).toMatchObject({
             id: cachedGuild.id,
             canManageRbac: true,
+        })
+    })
+
+    describe('with a guild list older than 30 s', () => {
+        const guild = makeGuild('616', { owner: true })
+        const STALE = { allowStaleGuildList: true }
+        const resolve = (options?: { allowStaleGuildList: boolean }) =>
+            guildAccessService.resolveGuildContext(SESSION, guild.id, options)
+        const flush = () => new Promise((done) => setImmediate(done))
+        let now: number
+
+        beforeEach(async () => {
+            now = Date.now()
+            jest.spyOn(Date, 'now').mockImplementation(() => now)
+            mockResolveEffectiveAccess.mockResolvedValue(MANAGE_ALL_ACCESS)
+            mockGetUserGuilds.mockResolvedValueOnce([guild])
+            await resolve()
+            now += 31_000
+        })
+
+        afterEach(() => {
+            jest.mocked(Date.now).mockRestore()
+        })
+
+        test('answers the player at once and uses the new list next', async () => {
+            let answer: (guilds: DiscordGuild[]) => void = () => undefined
+            mockGetUserGuilds.mockReturnValueOnce(
+                new Promise((done) => {
+                    answer = done
+                }),
+            )
+
+            await expect(resolve(STALE)).resolves.toMatchObject({
+                guildId: guild.id,
+            })
+            expect(mockGetUserGuilds).toHaveBeenCalledTimes(2)
+
+            // The member was removed: only that one answer was stale.
+            answer([])
+            await flush()
+            await expect(resolve(STALE)).resolves.toBeNull()
+            expect(mockGetUserGuilds).toHaveBeenCalledTimes(2)
+        })
+
+        test('waits for Discord everywhere else', async () => {
+            mockGetUserGuilds.mockResolvedValueOnce([])
+
+            await expect(resolve()).resolves.toBeNull()
+        })
+
+        test('waits for Discord after 5 minutes', async () => {
+            now += STALE_GUILD_LIST_MS
+            mockGetUserGuilds.mockResolvedValueOnce([])
+
+            await expect(resolve(STALE)).resolves.toBeNull()
+        })
+
+        test('keeps the player working while Discord is down', async () => {
+            mockGetUserGuilds.mockRejectedValue({ status: 503 })
+
+            await expect(resolve(STALE)).resolves.not.toBeNull()
+            await flush()
+            await expect(resolve(STALE)).resolves.not.toBeNull()
+        })
+
+        test('forgets the list when Discord refuses the login', async () => {
+            mockGetUserGuilds.mockRejectedValue({ status: 401 })
+
+            await resolve(STALE)
+            await flush()
+            await expect(resolve(STALE)).rejects.toMatchObject({
+                statusCode: 401,
+            })
         })
     })
 

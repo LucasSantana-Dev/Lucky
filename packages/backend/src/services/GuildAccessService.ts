@@ -51,10 +51,22 @@ export interface AuthorizedGuild extends GuildWithBotStatus {
  * does not fan out one Discord member lookup per guild simultaneously. */
 const CONTEXT_CONCURRENCY = 5
 
+/** Oldest guild list the music player may act on while a new one loads. */
+export const STALE_GUILD_LIST_MS = 5 * 60_000
+
 class GuildAccessService {
     private readonly userGuildCacheTtlSeconds = 30
     private readonly userGuildCache = new TtlCache<DiscordGuild[]>({
         ttlMs: this.userGuildCacheTtlSeconds * 1000,
+        maxEntries: 1000,
+    })
+    /**
+     * The same list, kept longer for callers that accept a stale answer (the
+     * music player). Asking Discord takes about 1 s (up to 3.4 s, prod
+     * 2026-12-16) and every click made after 30 s of quiet waited for it.
+     */
+    private readonly staleUserGuildCache = new TtlCache<DiscordGuild[]>({
+        ttlMs: STALE_GUILD_LIST_MS,
         maxEntries: 1000,
     })
     private readonly userGuildsInFlight = new Map<
@@ -94,7 +106,9 @@ class GuildAccessService {
         session: SessionData,
         guilds: DiscordGuild[],
     ): void {
-        this.userGuildCache.set(this.getCacheKey(session), guilds)
+        const cacheKey = this.getCacheKey(session)
+        this.userGuildCache.set(cacheKey, guilds)
+        this.staleUserGuildCache.set(cacheKey, guilds)
     }
 
     private extractStatusCode(error: unknown): number | null {
@@ -120,22 +134,47 @@ class GuildAccessService {
         return null
     }
 
+    /**
+     * The user's Discord guild list, at most 30 s old. With `allowStale`, a
+     * list up to 5 min old is answered at once and a new one is loaded for
+     * the next request, so a removed member gets one last answer, not five
+     * more minutes.
+     */
     private async fetchUserGuilds(
         session: SessionData,
-        options?: { allowCachedFallback?: boolean },
+        allowStale = false,
     ): Promise<DiscordGuild[]> {
-        const allowCachedFallback = options?.allowCachedFallback ?? true
         const cached = this.getCachedGuilds(session)
         if (cached) {
             return cached
         }
 
         const cacheKey = this.getCacheKey(session)
-        const inFlight = this.userGuildsInFlight.get(cacheKey)
-        if (inFlight) {
-            return inFlight
+        const request =
+            this.userGuildsInFlight.get(cacheKey) ??
+            this.requestUserGuilds(session, cacheKey)
+        const stale = allowStale && this.staleUserGuildCache.get(cacheKey)
+        if (!stale) {
+            return request
         }
 
+        request.catch((error: unknown) => {
+            warnLog({
+                message: 'Guild list refresh failed, the player used the last',
+                data: {
+                    userId: session.user.id,
+                    error:
+                        error instanceof Error ? error.message : String(error),
+                },
+            })
+        })
+        return stale
+    }
+
+    private requestUserGuilds(
+        session: SessionData,
+        cacheKey: string,
+    ): Promise<DiscordGuild[]> {
         const request = (async () => {
             try {
                 const guilds = await discordOAuthService.getUserGuilds(
@@ -145,24 +184,11 @@ class GuildAccessService {
                 return guilds
             } catch (error) {
                 const statusCode = this.extractStatusCode(error)
-                const cachedGuilds = this.getCachedGuilds(session)
 
-                if (
-                    allowCachedFallback &&
-                    cachedGuilds &&
-                    (statusCode === 429 ||
-                        (statusCode !== null && statusCode >= 500))
-                ) {
-                    warnLog({
-                        message:
-                            'Using cached guild list after Discord guild fetch failure',
-                        data: {
-                            userId: session.user.id,
-                            statusCode,
-                            guildCount: cachedGuilds.length,
-                        },
-                    })
-                    return cachedGuilds
+                if (statusCode === 401 || statusCode === 403) {
+                    // Discord refused this login: nothing it said before
+                    // counts any more.
+                    this.staleUserGuildCache.delete(cacheKey)
                 }
 
                 if (statusCode === 401) {
@@ -200,6 +226,7 @@ class GuildAccessService {
     resetCachesForTests(): void {
         this.userGuildsInFlight.clear()
         this.userGuildCache.clear()
+        this.staleUserGuildCache.clear()
         this.memberContextInFlight.clear()
         this.memberContextCache.clear()
         this.memberContextGeneration += 1
@@ -391,8 +418,12 @@ class GuildAccessService {
     async resolveGuildContext(
         session: SessionData,
         guildId: string,
+        options?: { allowStaleGuildList?: boolean },
     ): Promise<GuildAccessContext | null> {
-        const guilds = await this.fetchUserGuilds(session)
+        const guilds = await this.fetchUserGuilds(
+            session,
+            options?.allowStaleGuildList,
+        )
         const guild = guilds.find((item) => item.id === guildId)
 
         if (!guild) {
