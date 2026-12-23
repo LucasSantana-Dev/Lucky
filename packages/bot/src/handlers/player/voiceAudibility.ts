@@ -1,75 +1,21 @@
 import type { GuildQueue } from 'discord-player'
 import type { Client, VoiceState } from 'discord.js'
-import { ChannelType, PermissionFlagsBits } from 'discord.js'
 import { debugLog, warnLog } from '@lucky/shared/utils'
 import { createWarningEmbed } from '../../utils/general/embeds'
 import type { CustomClient } from '../../types'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import { scopeVoiceStateLogs } from './queueLogContext'
+import {
+    AUDIBILITY_NOTICES,
+    ensureAudible,
+    type AudibilityOutcome,
+} from '../../utils/music/audibility'
+import { scheduleNowPlayingRefresh } from './nowPlayingDisplay'
 import { ownsGuild } from '../../services/handover/guildHandoverState'
 
-/**
- * Whether the bot can be heard in the normal voice channel it is in.
- *
- * `not-applicable` covers stage channels (setupStageSpeaker owns those, where
- * the silent failure is the audience suppress flag) and states with no
- * channel or no cached bot member.
- */
-export type AudibilityOutcome =
-    | 'not-applicable'
-    | 'audible'
-    | 'server-muted'
-    | 'no-speak'
-    | 'no-speak-muted'
-
-/**
- * Two ways the bot plays into a normal voice channel and nobody hears it,
- * with no error anywhere: the channel denies it **Speak**, or a moderator
- * server-muted it. In both, discord-player logs "Started playing" and the
- * queue drains into silence. A new server reported exactly this through the
- * admin feedback prompt on 2026-11-26 ("I was not able to hear the music"),
- * after restarting the same track five times in eleven minutes.
- *
- * Neither is changed from here. A server mute is a moderator's decision, so
- * the bot never lifts it even when it holds **Mute Members**; the caller
- * tells the channel what to change instead.
- */
-export function ensureAudible(voice: VoiceState): AudibilityOutcome {
-    const channel = voice.channel
-    if (!channel || channel.type !== ChannelType.GuildVoice) {
-        return 'not-applicable'
-    }
-
-    const me = voice.guild.members.me
-    if (!me) return 'not-applicable'
-
-    const muted = voice.serverMute === true
-    if (!me.permissionsIn(channel).has(PermissionFlagsBits.Speak)) {
-        return muted ? 'no-speak-muted' : 'no-speak'
-    }
-    return muted ? 'server-muted' : 'audible'
-}
-
-const AUDIBILITY_NOTICES: Partial<
-    Record<AudibilityOutcome, { title: string; body: string }>
-> = {
-    'no-speak': {
-        title: 'music.voiceNotice.noSpeakTitle',
-        body: 'music.voiceNotice.noSpeak',
-    },
-    'no-speak-muted': {
-        title: 'music.voiceNotice.noSpeakTitle',
-        body: 'music.voiceNotice.noSpeakMuted',
-    },
-    'server-muted': {
-        title: 'music.voiceNotice.serverMutedTitle',
-        body: 'music.voiceNotice.serverMuted',
-    },
-}
-
 async function notifyAudibilityOutcome(
-    queue: GuildQueue | undefined,
+    queue: GuildQueue | null | undefined,
     outcome: AudibilityOutcome,
 ): Promise<void> {
     const notice = AUDIBILITY_NOTICES[outcome]
@@ -111,6 +57,20 @@ export const setupVoiceAudibilityCheck = (client: Client): void => {
                 // The other bot plays this guild (per-guild deploy handover).
                 if (!ownsGuild(newState.guild?.id)) return
 
+                const guildId = newState.guild.id
+                const queue = (client as CustomClient).player?.nodes.get(
+                    guildId,
+                )
+                // The panel says so while the bot is muted, and stops saying
+                // so once it is not.
+                if (
+                    queue &&
+                    Boolean(oldState.serverMute) !==
+                        Boolean(newState.serverMute)
+                ) {
+                    scheduleNowPlayingRefresh(queue)
+                }
+
                 const movedChannel = oldState.channelId !== newState.channelId
                 const mutedNow = !oldState.serverMute && newState.serverMute
                 if (!movedChannel && !mutedNow) return
@@ -119,14 +79,10 @@ export const setupVoiceAudibilityCheck = (client: Client): void => {
                 if (outcome === 'not-applicable' || outcome === 'audible')
                     return
 
-                const guildId = newState.guild.id
                 warnLog({
                     message: `voice: bot cannot be heard (${outcome})`,
                     data: { guildId, channelId: newState.channelId },
                 })
-                const queue =
-                    (client as CustomClient).player?.nodes.get(guildId) ??
-                    undefined
                 await notifyAudibilityOutcome(queue, outcome)
             },
         ),

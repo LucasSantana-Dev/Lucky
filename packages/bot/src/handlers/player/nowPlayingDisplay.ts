@@ -15,6 +15,7 @@ import {
     escapeTrackText,
     hasKnownDuration,
 } from '../../utils/music/nowPlayingEmbed'
+import { inaudibleLine } from '../../utils/music/audibility'
 import { MUSIC_ACTION_STYLE } from '../../utils/music/musicActionStyle'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import type { QueueMetadata } from '../../types/QueueMetadata'
@@ -544,7 +545,7 @@ async function buildNowPlayingEmbed(
         .setAuthor({ name: heading, iconURL: botAvatarOf(queue) })
         .setTitle(title)
         .setDescription(
-            `${artistLine(queue, track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}\n\n⏭️ ${nextUpLine(queue, t)}`,
+            `${artistLine(queue, track, t)}${isAutoplay ? whyPlayedLine(track, t) : ''}\n\n⏭️ ${nextUpLine(queue, t)}${inaudibleLine(queue, t)}`,
         )
     if (typeof track.url === 'string' && /^https?:\/\//.test(track.url)) {
         embed.setURL(track.url)

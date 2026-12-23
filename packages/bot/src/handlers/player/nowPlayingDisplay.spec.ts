@@ -52,7 +52,13 @@ jest.mock('./lastfmScrobbler', () => ({
 }))
 
 import type { Track, GuildQueue } from 'discord-player'
-import type { TextChannel, Guild, Message, EmbedBuilder } from 'discord.js'
+import {
+    ChannelType,
+    type TextChannel,
+    type Guild,
+    type Message,
+    type EmbedBuilder,
+} from 'discord.js'
 import {
     sendNowPlayingEmbed,
     cleanupGuildState,
@@ -163,6 +169,49 @@ describe('nowPlayingDisplay', () => {
             expect(sentPayload().embeds[0].data.description).toContain(
                 '⏭️ Up next: Next \\[Song\\] (+2 in queue)',
             )
+        })
+
+        const voiceIn = (serverMute: boolean, speak = true) => {
+            const me = { permissionsIn: () => ({ has: () => speak }) }
+            return {
+                me: {
+                    ...me,
+                    voice: {
+                        channel: { type: ChannelType.GuildVoice },
+                        serverMute,
+                        guild: { members: { me } },
+                    },
+                },
+            }
+        }
+
+        it.each([
+            ['server-muted', voiceIn(true), 'turn off **Server Mute**'],
+            ['refused Speak', voiceIn(false, false), 'Allow **Speak**'],
+        ])('says nobody hears the song while %s', async (_n, members, how) => {
+            ;(mockGuild as { members: unknown }).members = members
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            const { description } = sentPayload().embeds[0].data
+            expect(description).toMatch(/⏭️ .+\n\n🔇 .+/)
+            expect(description).toContain(how)
+        })
+
+        it('says nothing about sound while it can be heard', async () => {
+            ;(mockGuild as { members: unknown }).members = voiceIn(false)
+
+            await sendNowPlayingEmbed(
+                mockQueue as GuildQueue,
+                mockTrack as Track,
+                false,
+            )
+
+            expect(sentPayload().embeds[0].data.description).not.toContain('🔇')
         })
 
         it('says autoplay picks the next one when the queue is empty', async () => {

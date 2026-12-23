@@ -20,8 +20,15 @@ jest.mock('../../i18n/translatorForInteraction', () => ({
         translatorForInteractionMock(...args),
 }))
 
+const scheduleRefreshMock = jest.fn()
+jest.mock('./nowPlayingDisplay', () => ({
+    scheduleNowPlayingRefresh: (...args: unknown[]) =>
+        scheduleRefreshMock(...args),
+}))
+
 import { translatorFor } from '../../i18n'
-import { ensureAudible, setupVoiceAudibilityCheck } from './voiceAudibility'
+import { ensureAudible } from '../../utils/music/audibility'
+import { setupVoiceAudibilityCheck } from './voiceAudibility'
 import {
     markGuildHandedOut,
     markGuildReceived,
@@ -273,6 +280,26 @@ describe('setupVoiceAudibilityCheck', () => {
         const { state } = buildState({ permissions: [] })
         await listeners[0]({ channelId: 'voice-1', serverMute: false }, state)
         expect(send).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['muted', false, true],
+        ['unmuted', true, false],
+    ])('redraws the panel once it is %s', async (_name, before, after) => {
+        const { listeners } = buildClient()
+        const { state } = buildState({ serverMute: after })
+        await listeners[0]({ channelId: 'voice-1', serverMute: before }, state)
+        expect(scheduleRefreshMock).toHaveBeenCalledTimes(1)
+        expect(scheduleRefreshMock).toHaveBeenCalledWith(
+            expect.objectContaining({ guild: { id: 'guild-1' } }),
+        )
+    })
+
+    it('leaves the panel alone when the mute did not change', async () => {
+        const { listeners } = buildClient()
+        const { state } = buildState({ serverMute: true })
+        await listeners[0]({ channelId: 'voice-1', serverMute: true }, state)
+        expect(scheduleRefreshMock).not.toHaveBeenCalled()
     })
 
     it('ignores a disconnect', async () => {
