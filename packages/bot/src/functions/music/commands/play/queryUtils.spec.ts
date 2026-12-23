@@ -454,6 +454,15 @@ describe('expandSpotifyShortUrl (#3274)', () => {
         expect(fetchMock).not.toHaveBeenCalled()
     })
 
+    it('cleans a pasted link before it is searched', async () => {
+        await expect(
+            prepareQuery(
+                ' https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b?utm_source=x ',
+                null,
+            ),
+        ).resolves.toBe('https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b')
+    })
+
     it('is part of the shared prepare step', async () => {
         fetchMock.mockResolvedValueOnce(
             redirectTo('https://open.spotify.com/album/1A2GTWGtFfWp7KSQTwWOyo'),
