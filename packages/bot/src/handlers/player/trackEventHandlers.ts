@@ -743,10 +743,7 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
         const played = playedSeconds(startTime, queue.guild.id)
         // A stop early in an autoplay pick is a mild rejection; a late stop
         // just ends the session, and the panel can stop an empty call.
-        if (
-            ENDED_BY_A_PERSON.has(endReason) &&
-            listenerIds(queue).length > 0
-        ) {
+        if (ENDED_BY_A_PERSON.has(endReason) && listenerIds(queue).length > 0) {
             recordEarlyAutoplayRejection(queue, track, startTime, 0.5)
         }
 
