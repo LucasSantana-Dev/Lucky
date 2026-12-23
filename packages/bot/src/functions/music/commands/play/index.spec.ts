@@ -649,6 +649,7 @@ describe('play command', () => {
         interaction.options.getBoolean = jest.fn(
             (name: string) => name === 'now',
         )
+        resolveGuildQueueMock.mockReturnValue({ queue: { id: 'guild-1' } })
         const client = createClient(async () => ({}))
 
         await playCommand.execute({ client, interaction } as any)
@@ -660,6 +661,23 @@ describe('play command', () => {
             commandName: 'play',
         })
         expect(client.player.play).not.toHaveBeenCalled()
+    })
+
+    it('is a plain /play when now is true and nothing is open yet', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.options.getBoolean = jest.fn(
+            (name: string) => name === 'now',
+        )
+        resolveGuildQueueMock.mockReturnValue({ queue: null })
+        const client = createClient(async () => ({
+            track: { title: 'Song A', author: 'Artist A' },
+            searchResult: { playlist: null, tracks: [] },
+        }))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect(executePlayAtTopMock).not.toHaveBeenCalled()
+        expect(client.player.play).toHaveBeenCalled()
     })
 
     it('queues as usual when now is false', async () => {

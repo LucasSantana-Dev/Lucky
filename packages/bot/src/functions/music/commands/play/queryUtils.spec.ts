@@ -58,6 +58,9 @@ jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
     createUserFriendlyError: (...args: unknown[]) =>
         createUserFriendlyErrorMock(...args),
 }))
+jest.mock('@lucky/shared/services', () => ({
+    guildSettingsService: { getGuildSettings: async () => null },
+}))
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: (...args: unknown[]) => errorLogMock(...args),
     debugLog: (...args: unknown[]) => debugLogMock(...args),
@@ -528,6 +531,47 @@ describe('executePlayAtTop — fallback chain', () => {
         )
         expect(fakeQueue.node.skip).toHaveBeenCalled()
     })
+
+    it.each([
+        ['the primary search', 0],
+        ['YouTube', 1],
+        ['SoundCloud', 2],
+    ])(
+        'opens the session like /play does when %s finds the song',
+        async (_arm, failures) => {
+            let calls = 0
+            const play = jest.fn((..._args: unknown[]) =>
+                calls++ < failures
+                    ? Promise.reject(new Error('no result'))
+                    : Promise.resolve({ track: fakeTrack }),
+            )
+            const interaction = makeInteraction()
+            Object.assign(interaction, { channel: { id: 'text-1' } })
+
+            await executePlayAtTop({
+                client: makeClient(play),
+                interaction,
+                skipCurrent: true,
+                commandName: 'play',
+            })
+
+            expect(play).toHaveBeenCalledTimes(failures + 1)
+            expect(play).toHaveBeenLastCalledWith(
+                expect.anything(),
+                'test song',
+                expect.objectContaining({
+                    requestedBy: { id: 'user-1' },
+                    nodeOptions: expect.objectContaining({
+                        metadata: expect.objectContaining({
+                            channel: { id: 'text-1' },
+                        }),
+                        leaveOnEmptyCooldown: 30_000,
+                        leaveOnEndCooldown: 300_000,
+                    }),
+                }),
+            )
+        },
+    )
 
     it('falls back to YouTube when Spotify search throws', async () => {
         const successResult = { track: fakeTrack }
@@ -1174,6 +1218,7 @@ describe('playWithFallbacks', () => {
                 voiceChannel: partial({}),
                 query: 'q',
                 searchEngine: 'auto' as never,
+                requestOptions: partial({}),
                 afterSearch: jest.fn(),
             }),
         ).rejects.toBe(boom)
