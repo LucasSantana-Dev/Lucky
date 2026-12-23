@@ -117,6 +117,9 @@
             "youtubePlaylistUnavailable": "Playlists do YouTube não estão disponíveis no momento. Cole o link de uma música só, ou digite o nome dela.",
             "youtubeVideoUnavailable": "Não deu para tocar este link do YouTube agora. Tente digitar o nome da música e do artista.",
             "asmrBlocked": "ASMR não é permitido neste bot. Escolha uma música.",
+            "noResults": "Não encontrei essa música. Confira a escrita ou digite o nome da música e do artista.",
+            "spotifyPlaylistUnavailable": "Não consegui abrir essa playlist do Spotify. Ela pode ser privada ou feita só para você, como as Descobertas da Semana. Copie as músicas para uma playlist pública e mande o link dela.",
+            "spotifyLinkUnavailable": "Não consegui abrir esse link do Spotify agora. Tente digitar o nome da música e do artista.",
             "unsupportedLink": "Esse link não é suportado. O Lucky toca músicas, álbuns e playlists do Spotify, links do SoundCloud, Apple Music e Vimeo, ou arquivos de áudio diretos. Você também pode digitar o nome da música.",
             "nothingPlayingTitle": "Nada tocando",
             "sourcesUnreachable": "As fontes de música estão fora do ar agora. Tente de novo em alguns minutos."

@@ -20,18 +20,55 @@ type Translate = (key: string) => string
 // finds nothing. "No results" plus its extractor id hides the real problem:
 // this kind of link is not supported.
 function isUnsupportedLinkFailure(
-    isNoResultsError: boolean,
     error: unknown,
     query: string | undefined,
 ): boolean {
     return (
-        isNoResultsError &&
         query !== undefined &&
         /^https?:\/\//i.test(query.trim()) &&
         /\(Extractor: com\.discord-player\.attachmentextractor\)\s*$/i.test(
             (error as Error).message,
         )
     )
+}
+
+type SpotifyLinkKind = 'playlist' | 'music'
+
+// A Spotify link the bot does support but could not open. A private playlist,
+// or one Spotify makes for a single person (Discover Weekly, daily mixes), is
+// hidden from everyone else, so retrying the same link never helps.
+function spotifyLinkKind(query: string | undefined): SpotifyLinkKind | null {
+    if (query === undefined || detectQueryType(query.trim()) !== 'spotify') {
+        return null
+    }
+    if (/[/:]playlist[/:]/i.test(query)) return 'playlist'
+    return /[/:](album|track)[/:]/i.test(query) ? 'music' : null
+}
+
+function noResultsMessage(
+    error: unknown,
+    query: string | undefined,
+    t: Translate | undefined,
+): string {
+    const kind = spotifyLinkKind(query)
+    if (kind === 'playlist') {
+        return t
+            ? t('music.errors.spotifyPlaylistUnavailable')
+            : "Couldn't open this Spotify playlist. It may be private or made only for you, like Discover Weekly. Copy the songs to a public playlist and send its link."
+    }
+    if (kind === 'music') {
+        return t
+            ? t('music.errors.spotifyLinkUnavailable')
+            : "Couldn't open this Spotify link right now. Try typing the song and artist name instead."
+    }
+    if (isUnsupportedLinkFailure(error, query)) {
+        return t
+            ? t('music.errors.unsupportedLink')
+            : "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name."
+    }
+    return t
+        ? t('music.errors.noResults')
+        : "Couldn't find that song. Check the spelling, or type the song and artist name."
 }
 
 // Without a query we cannot tell an outage from a real no-match, so the
@@ -87,11 +124,7 @@ export function resolvePlayErrorMessage(
             ? t('music.errors.sourcesUnreachable')
             : 'Music sources are currently unreachable. Please try again in a few minutes.'
     }
-    if (isUnsupportedLinkFailure(isNoResultsError, error, query)) {
-        return t
-            ? t('music.errors.unsupportedLink')
-            : "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name."
-    }
+    if (isNoResultsError) return noResultsMessage(error, query, t)
 
     return t
         ? translatedUserFriendlyError(error, t)
