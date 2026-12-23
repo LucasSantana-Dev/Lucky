@@ -23,6 +23,7 @@ import { trackExtractorRegistration } from './extractorReadiness'
 import { logSpotifyApiFailures } from './spotifyApiFailureLog'
 import { useSpotifyApiForIsrc } from './spotifyIsrc'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
+import { guardYoutubeSearch } from './youtubeSearchGuard'
 import {
     rememberStreamGuild,
     runInGuildLogContext,
@@ -262,6 +263,7 @@ const loadYoutubeExtractor = async (player: Player): Promise<void> => {
             }
 
             if (registered) {
+                guardYoutubeSearch(registered)
                 setExtractorDegraded('youtube', false)
                 infoLog({
                     message:
