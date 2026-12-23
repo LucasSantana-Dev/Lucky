@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.119.4](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.3...v2.119.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **backend:** answer 4xx when a request body cannot be parsed ([#3919](https://github.com/LucasSantana-Dev/Lucky/issues/3919)) ([5c731c4](https://github.com/LucasSantana-Dev/Lucky/commit/5c731c409d447039501f5f81c29713edc8e3b83f))
+* **bot:** open direct audio links only on public hosts ([#3921](https://github.com/LucasSantana-Dev/Lucky/issues/3921)) ([3f01e47](https://github.com/LucasSantana-Dev/Lucky/commit/3f01e472821ead5bc0ff7775fad1b0f638f69479))
+* **nginx:** pass the visitor address to the rate limiters ([#3920](https://github.com/LucasSantana-Dev/Lucky/issues/3920)) ([07791d5](https://github.com/LucasSantana-Dev/Lucky/commit/07791d55a3efe4a2ad0639dcc50948d91224314d))
+
 ## [2.119.3](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.2...v2.119.3) (2026-12-23)
 
 
