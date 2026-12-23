@@ -220,3 +220,30 @@ describe('dressWithDeezer', () => {
         expect(dressWithDeezer(undefined, hit('Vampira', 'Matuê'))).toBe(false)
     })
 })
+
+describe('remastered songs', () => {
+    const genesis = hit('Jesus He Knows Me (2007 Remaster)', 'Genesis')
+
+    it('are found by the song name alone', () => {
+        expect(matchesQuery(genesis, 'genesis jesus he knows me')).toBe(true)
+    })
+
+    // The official video was thrown away in production (19/12).
+    it.each([
+        'Genesis - Jesus He Knows Me (Official Music Video)',
+        'Jesus He Knows Me (2007 Remaster)',
+        'Jesus He Knows Me (Remastered 2007)',
+        'Jesus He Knows Me - Remastered 2007',
+    ])('take the upload "%s"', (title) => {
+        expect(dressWithDeezer(track(title, 'Genesis'), genesis)).toBe(true)
+    })
+
+    it.each([
+        'Jesus He Knows Me (Live)',
+        'Jesus He Knows Me (Remastered Live 2007)',
+    ])('do not take the live take "%s"', (title) => {
+        expect(dressWithDeezer(track(title, 'Genesis'), genesis)).toBe(false)
+        const remastered = hit('Jesus He Knows Me (Remastered 2007)', 'Genesis')
+        expect(dressWithDeezer(track(title, 'Genesis'), remastered)).toBe(false)
+    })
+})
