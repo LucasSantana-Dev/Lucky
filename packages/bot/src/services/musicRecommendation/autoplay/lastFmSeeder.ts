@@ -1,4 +1,9 @@
-import { QueryType, type Track, type GuildQueue } from 'discord-player'
+import {
+    QueryType,
+    type GuildQueue,
+    type SearchResult,
+    type Track,
+} from 'discord-player'
 import type { User } from 'discord.js'
 import { lastFmLinkService } from '@lucky/shared/services'
 import { logAndSwallow, logAndWarn } from '@lucky/shared/utils/error'
@@ -45,12 +50,18 @@ import {
 import type { ScoredTrack } from './diversitySelector'
 import type { AutoplayAuditCollector } from './autoplayAudit'
 import { isByArtist, withoutAutoplayEchoes } from './lastFmHits'
+import {
+    YOUTUBE_ARM_TIMEOUT_MS,
+    isYoutubeSearchStalled,
+    recordYoutubeSearch,
+} from './youtubeSearchBreaker'
 
 const LASTFM_SCORE_BOOST = 0.2
 const LOVED_SEED_EXTRA_BOOST = 0.1
 const MAX_SIMILAR_LOOKUPS = 15
 const SEARCH_RESULTS_LIMIT = 8
 const MAX_AUTOPLAY_DURATION_MS = 10 * 60 * 1000
+const SOUNDCLOUD_PREVIEW_MS = 31_000
 const AUTOPLAY_BUFFER_SIZE = 8
 // A YouTube hit this far from Deezer's length is another cut of the song
 // (extended, intro, a mix with a skit), not the one Deezer named.
@@ -469,6 +480,53 @@ function recordSpotifyOutcome(engine: QueryType, hadResults: boolean): void {
     }
 }
 
+const asksYoutube = (engine: QueryType): boolean =>
+    engine === QueryType.YOUTUBE_SEARCH || engine === QueryType.AUTO
+
+/** Whether YouTube was already silent for the query at hand. */
+type ArmState = { youtubeSilent: boolean }
+
+const skipsYoutube = (state: ArmState): boolean =>
+    state.youtubeSilent || isYoutubeSearchStalled()
+
+/** One engine's search; a YouTube one gives up early and is recorded. */
+async function searchEngineArm(
+    queue: GuildQueue,
+    query: string,
+    engine: QueryType,
+    requestedBy: User | null,
+    state: ArmState,
+): Promise<SearchResult> {
+    const search = queue.player.search(
+        query,
+        searchOptionsFor(engine, requestedBy),
+    )
+    if (!asksYoutube(engine)) return search
+    try {
+        const result = await withTimeout(
+            search,
+            YOUTUBE_ARM_TIMEOUT_MS,
+            'autoplay YouTube search',
+        )
+        recordYoutubeSearch()
+        return result
+    } catch (error) {
+        recordYoutubeSearch(error)
+        if (error instanceof TimeoutError) state.youtubeSilent = true
+        throw error
+    }
+}
+
+/** Not over the autoplay cap, and not one of SoundCloud's 30 s previews. */
+function hasPlayableLength(track: Track, engine: QueryType): boolean {
+    if (!track.durationMS) return true
+    if (track.durationMS > MAX_AUTOPLAY_DURATION_MS) return false
+    return (
+        engine !== QueryType.SOUNDCLOUD_SEARCH ||
+        track.durationMS > SOUNDCLOUD_PREVIEW_MS
+    )
+}
+
 function nearDeezerLength(track: Track, deezerMs: number | null): boolean {
     if (!deezerMs || !track.durationMS) return true
     return Math.abs(track.durationMS - deezerMs) <= DEEZER_DURATION_TOLERANCE_MS
@@ -481,25 +539,33 @@ function nearDeezerLength(track: Track, deezerMs: number | null): boolean {
  * re-upload by an unrelated channel still fails it), has Deezer's length and
  * is the same song is shown under Deezer's title, artist and cover. Spotify
  * is not asked, which keeps its development-mode quota for the reserve.
- * Null when Deezer has no match or YouTube has no such upload; the engine
- * list then runs as before.
+ * While YouTube does not answer, the same song is looked up on SoundCloud.
+ * Null when Deezer has no match or no such upload exists; the engine list
+ * then runs as before.
  */
 async function searchThroughDeezer(
     queue: GuildQueue,
     query: string,
     requestedBy: User | null,
+    state: ArmState,
     accept?: (track: Track) => boolean,
 ): Promise<Track | null> {
     const match = await findDeezerMatch(query)
     if (!match) return null
+    const engine = skipsYoutube(state)
+        ? QueryType.SOUNDCLOUD_SEARCH
+        : QueryType.YOUTUBE_SEARCH
     try {
-        const result = await queue.player.search(
+        const result = await searchEngineArm(
+            queue,
             deezerSearchText(match),
-            searchOptionsFor(QueryType.YOUTUBE_SEARCH, requestedBy),
+            engine,
+            requestedBy,
+            state,
         )
         const found = result.tracks.find(
             (t) =>
-                (!t.durationMS || t.durationMS <= MAX_AUTOPLAY_DURATION_MS) &&
+                hasPlayableLength(t, engine) &&
                 (!accept || accept(t)) &&
                 nearDeezerLength(t, match.durationMs) &&
                 dressWithDeezer(t, match),
@@ -555,22 +621,29 @@ async function searchLastFmQueryUnbounded(
     const engines: QueryType[] = isHostedYoutubeEnabled()
         ? [QueryType.SPOTIFY_SEARCH, QueryType.YOUTUBE_SEARCH, QueryType.AUTO]
         : [QueryType.SPOTIFY_SEARCH, QueryType.SOUNDCLOUD_SEARCH]
+    const state: ArmState = { youtubeSilent: false }
     if (isHostedYoutubeEnabled()) {
         const named = await searchThroughDeezer(
             queue,
             query,
             requestedBy,
+            state,
             accept,
         )
         if (named) return [named]
     }
     let hadError = false
-    for (const engine of engines) {
+    for (const listed of engines) {
+        const useSoundcloud = asksYoutube(listed) && skipsYoutube(state)
+        const engine = useSoundcloud ? QueryType.SOUNDCLOUD_SEARCH : listed
         if (!mayUseEngine(engine, spotifyBudget)) continue
         try {
-            const result = await queue.player.search(
+            const result = await searchEngineArm(
+                queue,
                 query,
-                searchOptionsFor(engine, requestedBy),
+                engine,
+                requestedBy,
+                state,
             )
             // Raw API count, same meaning as in candidateFallback: a hit
             // whose tracks all exceed the duration cap is not an outage.
@@ -578,9 +651,7 @@ async function searchLastFmQueryUnbounded(
             const tracks = result.tracks
                 .filter(
                     (t) =>
-                        (!t.durationMS ||
-                            t.durationMS <= MAX_AUTOPLAY_DURATION_MS) &&
-                        (!accept || accept(t)),
+                        hasPlayableLength(t, engine) && (!accept || accept(t)),
                 )
                 .slice(0, SEARCH_RESULTS_LIMIT)
             if (tracks.length > 0) return tracks
@@ -594,6 +665,8 @@ async function searchLastFmQueryUnbounded(
                 engine: String(engine),
             })
         }
+        // SoundCloud stands in for every YouTube arm: once is enough.
+        if (useSoundcloud) break
     }
     if (hadError) {
         // Warn once engines are exhausted with no result AND at least one
