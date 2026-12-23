@@ -19,6 +19,14 @@ jest.mock('@lucky/shared/utils', () => ({
 jest.mock('./ytdlpProcess', () => ({
     streamViaYtDlp: (...a: unknown[]) => streamViaYtDlpMock(...a),
 }))
+const prefetchSpotifyTrackMock = jest.fn()
+jest.mock('./spotifyPrefetch', () => ({
+    prefetchSpotifyTrack: (...a: unknown[]) => prefetchSpotifyTrackMock(...a),
+}))
+jest.mock('./spotifyIsrc', () => ({
+    trackIsrc: (t: { metadata?: { isrc?: string } }) =>
+        t.metadata?.isrc ?? null,
+}))
 jest.mock('./spotifySourceCache', () => ({
     getSpotifySource: (...a: unknown[]) => getSpotifySourceMock(...a),
     isNegativeEntry: (e: unknown) => e === '__neg__',
@@ -210,6 +218,89 @@ describe('nextTrackPrewarm', () => {
         await flush()
         expect(streamViaYtDlpMock).toHaveBeenCalledTimes(1)
         expect(streamViaYtDlpMock.mock.calls[0][0]).toContain('vid1')
+    })
+
+    describe('a Spotify track with no match at the lead time', () => {
+        const spotify = {
+            url: 'https://open.spotify.com/track/1',
+            source: 'spotify',
+            metadata: { isrc: 'BRABC2400001' },
+        }
+
+        // Fake timers leave promises alone; a few more turns than flush().
+        const settle = async () => {
+            await flush()
+            await flush()
+        }
+
+        afterEach(() => {
+            prefetchSpotifyTrackMock.mockReset()
+            getSpotifySourceMock.mockReset()
+        })
+
+        it('is searched for and then started', async () => {
+            streamViaYtDlpMock.mockResolvedValueOnce(new PassThrough())
+            getSpotifySourceMock
+                .mockResolvedValueOnce(null)
+                .mockResolvedValueOnce({ source: 'youtube', id: 'vid1' })
+            scheduleNextTrackPrewarm(queue(spotify), { durationMS: 20_000 })
+
+            jest.advanceTimersByTime(20_000)
+            await settle()
+
+            expect(prefetchSpotifyTrackMock).toHaveBeenCalledWith(spotify)
+            expect(streamViaYtDlpMock.mock.calls[0][0]).toContain('vid1')
+        })
+
+        it('is not searched for when the match is stored under its ISRC', async () => {
+            streamViaYtDlpMock.mockResolvedValueOnce(new PassThrough())
+            getSpotifySourceMock.mockImplementation(
+                async (_url: string, isrc: string | null) =>
+                    isrc === 'BRABC2400001'
+                        ? { source: 'youtube', id: 'vid1' }
+                        : null,
+            )
+            scheduleNextTrackPrewarm(queue(spotify), { durationMS: 20_000 })
+
+            jest.advanceTimersByTime(20_000)
+            await settle()
+
+            expect(streamViaYtDlpMock).toHaveBeenCalledTimes(1)
+            expect(prefetchSpotifyTrackMock).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['another track is next', 'next-track-changed', {}],
+            ['the queue is gone', 'queue-deleted', { deleted: true }],
+        ])(
+            'starts nothing when %s by the time the search ends',
+            async (_case, reason, change) => {
+                getSpotifySourceMock
+                    .mockResolvedValueOnce(null)
+                    .mockResolvedValueOnce({ source: 'youtube', id: 'vid1' })
+                let next: { url: string; source?: string } = spotify
+                const q = {
+                    guild: { id: 'g1' },
+                    tracks: { at: () => next },
+                    deleted: false,
+                }
+                prefetchSpotifyTrackMock.mockImplementationOnce(async () => {
+                    if (reason === 'next-track-changed') next = { url: YT }
+                    Object.assign(q, change)
+                })
+                scheduleNextTrackPrewarm(q, { durationMS: 20_000 })
+
+                jest.advanceTimersByTime(20_000)
+                await settle()
+
+                expect(streamViaYtDlpMock).not.toHaveBeenCalled()
+                expect(infoLogMock).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        data: expect.objectContaining({ reason }),
+                    }),
+                )
+            },
+        )
     })
 
     describe('why a prewarm did not help', () => {

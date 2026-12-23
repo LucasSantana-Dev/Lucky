@@ -236,6 +236,26 @@ describe('prefetchNextSpotifyTrack', () => {
         expect(mockWarnLog).not.toHaveBeenCalled()
     })
 
+    it('does not repeat a search that answered with no match', async () => {
+        mockPickYouTubeCandidate.mockReturnValue({ pick: null, rejected: [] })
+        const track = makeTrack()
+
+        await prefetchNextSpotifyTrack(makeQueue(track))
+        await prefetchNextSpotifyTrack(makeQueue(track))
+
+        expect(mockSearchYtDlpCandidates).toHaveBeenCalledTimes(1)
+    })
+
+    it('searches again after a search that failed', async () => {
+        mockSearchYtDlpCandidates.mockRejectedValueOnce(new Error('timeout'))
+        const track = makeTrack()
+
+        await prefetchNextSpotifyTrack(makeQueue(track))
+        await prefetchNextSpotifyTrack(makeQueue(track))
+
+        expect(mockSearchYtDlpCandidates).toHaveBeenCalledTimes(2)
+    })
+
     it('never writes a negative entry and logs a warning when the search fails', async () => {
         mockSearchYtDlpCandidates.mockRejectedValueOnce(new Error('timeout'))
 
