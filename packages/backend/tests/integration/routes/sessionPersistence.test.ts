@@ -87,7 +87,7 @@ describe('Session persistence across requests (express-session mock)', () => {
             .expect(302)
         expect(first.headers.location).toContain('authenticated=true')
 
-        // Browser retries the same callback (nginx 499 on the first one).
+        // The user reloads or goes back to the callback, new cookie in hand.
         const replay = await agent
             .get('/api/auth/callback')
             .query({ code: MOCK_AUTH_CODE, state })
@@ -100,7 +100,7 @@ describe('Session persistence across requests (express-session mock)', () => {
         )
     })
 
-    test('a replay carrying the pre-login cookie is rejected', async () => {
+    test('a replay carrying the pre-login cookie restarts the login, once (LUCKY-7E)', async () => {
         jest.mocked(discordOAuthService.exchangeCodeForToken).mockResolvedValue(
             MOCK_TOKEN_RESPONSE,
         )
@@ -119,15 +119,39 @@ describe('Session persistence across requests (express-session mock)', () => {
             .query({ code: MOCK_AUTH_CODE, state })
             .expect(302)
 
+        // The browser dropped the first response (nginx 499), so it never got
+        // the new cookie and retries with the old one.
         const replay = await request(app)
             .get('/api/auth/callback')
             .set('Cookie', preLoginCookie)
             .query({ code: MOCK_AUTH_CODE, state })
             .expect(302)
-
-        expect(replay.headers.location).toContain('invalid_state')
+        expect(replay.headers.location).toBe('/api/auth/discord?restarted=1')
         expect(discordOAuthService.exchangeCodeForToken).toHaveBeenCalledTimes(
             1,
         )
+
+        const restart = await request(app)
+            .get(replay.headers.location)
+            .expect(302)
+        const newState = new URL(restart.headers.location).searchParams.get(
+            'state',
+        )
+        expect(newState).not.toBe(state)
+
+        // The new login works with its own cookie.
+        const done = await request(app)
+            .get('/api/auth/callback')
+            .set('Cookie', restart.headers['set-cookie'][0].split(';')[0])
+            .query({ code: MOCK_AUTH_CODE, state: newState })
+            .expect(302)
+        expect(done.headers.location).toContain('authenticated=true')
+
+        // Losing the state again shows the error instead of looping.
+        const lostAgain = await request(app)
+            .get('/api/auth/callback')
+            .query({ code: MOCK_AUTH_CODE, state: newState })
+            .expect(302)
+        expect(lostAgain.headers.location).toContain('invalid_state')
     })
 })
