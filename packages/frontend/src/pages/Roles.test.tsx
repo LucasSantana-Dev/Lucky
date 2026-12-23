@@ -235,6 +235,28 @@ describe('RolesPage', () => {
         })
     })
 
+    test('asks for a name instead of saving a role without one', async () => {
+        const user = userEvent.setup()
+        const { api } = await import('@/services/api')
+        const { toast } = await import('sonner')
+        vi.mocked(api.rolesManage.list).mockResolvedValue([])
+        vi.mocked(api.rolesManage.create).mockClear()
+
+        render(
+            <MemoryRouter>
+                <RolesPage />
+            </MemoryRouter>,
+        )
+        await screen.findByText('No roles found')
+        await user.click(
+            screen.getAllByRole('button', { name: /Create Role/i })[0],
+        )
+        await user.click(screen.getByRole('button', { name: /Save/i }))
+
+        expect(vi.mocked(toast).error).toHaveBeenCalledWith('Enter a role name')
+        expect(vi.mocked(api.rolesManage.create)).not.toHaveBeenCalled()
+    })
+
     test('shows error toast when create fails', async () => {
         const user = userEvent.setup()
         const { api } = await import('@/services/api')

@@ -30,11 +30,15 @@ const clickAddBot = async () => {
 describe.each([
     {
         language: 'en',
+        label: 'Add bot to Server Without Bot',
+        text: 'Add Bot',
         opened: 'Invite URL opened in new tab',
         failed: 'Failed to generate invite URL',
     },
     {
         language: 'pt-BR',
+        label: 'Adicionar o bot em Server Without Bot',
+        text: 'Adicionar bot',
         opened: 'Link de convite aberto em uma nova aba',
         failed: 'Falha ao gerar o link de convite',
     },
@@ -48,6 +52,13 @@ describe.each([
     afterEach(async () => {
         vi.restoreAllMocks()
         await i18n.changeLanguage('en')
+    })
+
+    test('names the button in the language of the page', () => {
+        render(<AddBotButton guild={guild} />)
+        expect(
+            screen.getByRole('button', { name: copy.label }),
+        ).toHaveTextContent(copy.text)
     })
 
     test('opens the invite and shows the localized success toast', async () => {

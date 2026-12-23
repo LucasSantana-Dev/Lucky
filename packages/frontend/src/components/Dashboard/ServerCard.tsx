@@ -43,7 +43,7 @@ function ServerCard({ guild }: ServerCardProps) {
                                     ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128`
                                     : undefined
                             }
-                            alt={`${guild.name} icon`}
+                            alt=''
                         />
                         <AvatarFallback className='type-h2 bg-lucky-bg-active text-lucky-text-secondary'>
                             {guild.name.charAt(0).toUpperCase()}

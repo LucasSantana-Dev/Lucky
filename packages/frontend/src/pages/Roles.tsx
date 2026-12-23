@@ -89,7 +89,7 @@ function RoleDialog({
 
     const handleSave = async () => {
         if (!formData.name.trim()) {
-            toast.error(t('common.error') || 'Please enter a role name')
+            toast.error(t('roles.nameRequired'))
             return
         }
         await onSave(formData)
@@ -101,17 +101,13 @@ function RoleDialog({
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>
-                        {role
-                            ? t('roles.editRole') || 'Edit role'
-                            : t('roles.createRole') || 'Create a new role'}
+                        {role ? t('roles.editRole') : t('roles.createRole')}
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className='space-y-4'>
                     <div>
-                        <Label htmlFor='role-name'>
-                            {t('common.name') || 'Name'}
-                        </Label>
+                        <Label htmlFor='role-name'>{t('common.name')}</Label>
                         <Input
                             id='role-name'
                             value={formData.name}
@@ -126,9 +122,7 @@ function RoleDialog({
                     </div>
 
                     <div>
-                        <Label htmlFor='role-color'>
-                            {t('common.color') || 'Color'}
-                        </Label>
+                        <Label htmlFor='role-color'>{t('common.color')}</Label>
                         <input
                             id='role-color'
                             type='color'
@@ -144,9 +138,7 @@ function RoleDialog({
                     </div>
 
                     <div className='flex items-center justify-between'>
-                        <Label htmlFor='role-hoist'>
-                            {t('roles.hoist') || 'Hoist'}
-                        </Label>
+                        <Label htmlFor='role-hoist'>{t('roles.hoist')}</Label>
                         <Switch
                             id='role-hoist'
                             checked={formData.hoist}
@@ -161,7 +153,7 @@ function RoleDialog({
 
                     <div className='flex items-center justify-between'>
                         <Label htmlFor='role-mentionable'>
-                            {t('roles.mentionable') || 'Mentionable'}
+                            {t('roles.mentionable')}
                         </Label>
                         <Switch
                             id='role-mentionable'
@@ -181,12 +173,10 @@ function RoleDialog({
                         variant='secondary'
                         onClick={() => onOpenChange(false)}
                     >
-                        {t('common.cancel') || 'Cancel'}
+                        {t('common.cancel')}
                     </Button>
                     <Button onClick={handleSave} disabled={isSaving}>
-                        {isSaving
-                            ? t('common.loading') || 'Saving...'
-                            : t('common.save') || 'Save'}
+                        {isSaving ? t('common.loading') : t('common.save')}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -219,16 +209,14 @@ function ConfirmDialog({
                 </DialogHeader>
                 <DialogFooter>
                     <Button variant='secondary' onClick={onCancel}>
-                        {t('common.cancel') || 'Cancel'}
+                        {t('common.cancel')}
                     </Button>
                     <Button
                         variant='destructive'
                         onClick={onConfirm}
                         disabled={isLoading}
                     >
-                        {isLoading
-                            ? t('common.loading') || 'Deleting...'
-                            : t('common.delete') || 'Delete'}
+                        {isLoading ? t('common.loading') : t('common.delete')}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -275,7 +263,7 @@ export default function RolesPage() {
                     action: 'loadRoles',
                 })
             }
-            toast.error(t('roles.failedToLoad') || 'Failed to load roles')
+            toast.error(t('roles.failedToLoad'))
         } finally {
             setLoading(false)
         }
@@ -302,12 +290,10 @@ export default function RolesPage() {
                 setRoles((prev) =>
                     [...prev, newRole].sort((a, b) => b.position - a.position),
                 )
-                toast.success(t('roles.created') || 'Role created')
+                toast.success(t('roles.created'))
                 setShowCreateDialog(false)
             } else {
-                toast.error(
-                    t('roles.failedToCreate') || 'Failed to create role',
-                )
+                toast.error(t('roles.failedToCreate'))
             }
         } catch (error) {
             if (error instanceof Error) {
@@ -316,12 +302,7 @@ export default function RolesPage() {
                     action: 'createRole',
                 })
             }
-            toast.error(
-                getApiErrorMessage(
-                    error,
-                    t('roles.failedToCreate') || 'Failed to create role',
-                ),
-            )
+            toast.error(getApiErrorMessage(error, t('roles.failedToCreate')))
         } finally {
             setIsSaving(false)
         }
@@ -348,13 +329,11 @@ export default function RolesPage() {
                 setRoles((prev) =>
                     prev.map((r) => (r.id === editingRole.id ? updated : r)),
                 )
-                toast.success(t('roles.updated') || 'Role updated')
+                toast.success(t('roles.updated'))
                 setShowEditDialog(false)
                 setEditingRole(null)
             } else {
-                toast.error(
-                    t('roles.failedToUpdate') || 'Failed to update role',
-                )
+                toast.error(t('roles.failedToUpdate'))
             }
         } catch (error) {
             if (error instanceof Error) {
@@ -363,12 +342,7 @@ export default function RolesPage() {
                     action: 'updateRole',
                 })
             }
-            toast.error(
-                getApiErrorMessage(
-                    error,
-                    t('roles.failedToUpdate') || 'Failed to update role',
-                ),
-            )
+            toast.error(getApiErrorMessage(error, t('roles.failedToUpdate')))
         } finally {
             setIsSaving(false)
         }
@@ -385,13 +359,11 @@ export default function RolesPage() {
             )
             if (success) {
                 setRoles((prev) => prev.filter((r) => r.id !== deletingRole.id))
-                toast.success(t('roles.deleted') || 'Role deleted')
+                toast.success(t('roles.deleted'))
                 setShowDeleteDialog(false)
                 setDeletingRole(null)
             } else {
-                toast.error(
-                    t('roles.failedToDelete') || 'Failed to delete role',
-                )
+                toast.error(t('roles.failedToDelete'))
             }
         } catch (error) {
             if (error instanceof Error) {
@@ -400,12 +372,7 @@ export default function RolesPage() {
                     action: 'deleteRole',
                 })
             }
-            toast.error(
-                getApiErrorMessage(
-                    error,
-                    t('roles.failedToDelete') || 'Failed to delete role',
-                ),
-            )
+            toast.error(getApiErrorMessage(error, t('roles.failedToDelete')))
         } finally {
             setIsSaving(false)
         }
@@ -422,11 +389,9 @@ export default function RolesPage() {
                         (a, b) => b.position - a.position,
                     ),
                 )
-                toast.success(t('roles.duplicated') || 'Role duplicated')
+                toast.success(t('roles.duplicated'))
             } else {
-                toast.error(
-                    t('roles.failedToDuplicate') || 'Failed to duplicate role',
-                )
+                toast.error(t('roles.failedToDuplicate'))
             }
         } catch (error) {
             if (error instanceof Error) {
@@ -435,12 +400,7 @@ export default function RolesPage() {
                     action: 'duplicateRole',
                 })
             }
-            toast.error(
-                getApiErrorMessage(
-                    error,
-                    t('roles.failedToDuplicate') || 'Failed to duplicate role',
-                ),
-            )
+            toast.error(getApiErrorMessage(error, t('roles.failedToDuplicate')))
         }
     }
 
@@ -459,21 +419,18 @@ export default function RolesPage() {
                 )
                 setSelectedRoleIds(new Set())
                 toast.success(
-                    t('roles.bulkDeleted', { count: result.deleted.length }) ||
-                        `${result.deleted.length} roles deleted`,
+                    t('roles.bulkDeleted', { count: result.deleted.length }),
                 )
                 setShowBulkDeleteDialog(false)
                 if (result.failed.length > 0) {
                     toast.error(
                         t('roles.bulkDeleteFailed', {
                             count: result.failed.length,
-                        }) || `Failed to delete ${result.failed.length} roles`,
+                        }),
                     )
                 }
             } else {
-                toast.error(
-                    t('roles.failedToDelete') || 'Failed to delete role',
-                )
+                toast.error(t('roles.failedToDelete'))
             }
         } catch (error) {
             if (error instanceof Error) {
@@ -482,12 +439,7 @@ export default function RolesPage() {
                     action: 'bulkDeleteRoles',
                 })
             }
-            toast.error(
-                getApiErrorMessage(
-                    error,
-                    t('roles.failedToDelete') || 'Failed to delete role',
-                ),
-            )
+            toast.error(getApiErrorMessage(error, t('roles.failedToDelete')))
         } finally {
             setIsSaving(false)
         }
@@ -510,10 +462,8 @@ export default function RolesPage() {
         return (
             <div className='space-y-6'>
                 <SectionHeader
-                    title={t('roles.title') || 'Roles'}
-                    description={
-                        t('roles.subtitle') || 'Manage your server roles'
-                    }
+                    title={t('roles.title')}
+                    description={t('roles.subtitle')}
                 />
                 <div className='grid gap-4'>
                     {SKELETON_KEYS.map((key) => (
@@ -529,11 +479,8 @@ export default function RolesPage() {
             <EmptyState
                 headingLevel='h1'
                 icon={<Users className='h-10 w-10' />}
-                title={t('common.selectServer') || 'Select a server'}
-                description={
-                    t('common.selectServerDesc') ||
-                    'Please select a server to manage roles'
-                }
+                title={t('common.selectServer')}
+                description={t('common.selectServerDesc')}
             />
         )
     }
@@ -542,29 +489,24 @@ export default function RolesPage() {
         return (
             <div className='space-y-6'>
                 <SectionHeader
-                    title={t('roles.title') || 'Roles'}
-                    description={
-                        t('roles.subtitle') || 'Manage your server roles'
-                    }
+                    title={t('roles.title')}
+                    description={t('roles.subtitle')}
                 />
                 <EmptyState
                     icon={<Users className='h-10 w-10' />}
-                    title={t('roles.noRoles') || 'No roles found'}
-                    description={
-                        t('roles.noRolesDesc') ||
-                        'Create your first role to get started'
-                    }
+                    title={t('roles.noRoles')}
+                    description={t('roles.noRolesDesc')}
                 />
                 <div className='flex justify-center'>
                     <Button onClick={() => setShowCreateDialog(true)}>
                         <Plus className='mr-2 h-4 w-4' />
-                        {t('roles.createRole') || 'Create Role'}
+                        {t('roles.createRole')}
                     </Button>
                 </div>
 
                 <RoleDialog
                     open={showCreateDialog}
-                    title={t('roles.createRole') || 'Create Role'}
+                    title={t('roles.createRole')}
                     onOpenChange={setShowCreateDialog}
                     onSave={handleCreateRole}
                     isSaving={isSaving}
@@ -577,17 +519,15 @@ export default function RolesPage() {
         <div className='space-y-6'>
             <div className='flex items-center justify-between'>
                 <SectionHeader
-                    title={t('roles.title') || 'Roles'}
-                    description={
-                        t('roles.subtitle') || 'Manage your server roles'
-                    }
+                    title={t('roles.title')}
+                    description={t('roles.subtitle')}
                 />
                 <Button
                     onClick={() => setShowCreateDialog(true)}
                     className='shrink-0'
                 >
                     <Plus className='mr-2 h-4 w-4' />
-                    {t('roles.createRole') || 'Create Role'}
+                    {t('roles.createRole')}
                 </Button>
             </div>
 
@@ -602,7 +542,7 @@ export default function RolesPage() {
                         <span className='text-sm font-medium'>
                             {t('roles.selectedCount', {
                                 count: selectedRoleIds.size,
-                            }) || `${selectedRoleIds.size} roles selected`}
+                            })}
                         </span>
                         <Button
                             variant='destructive'
@@ -610,7 +550,7 @@ export default function RolesPage() {
                             onClick={() => setShowBulkDeleteDialog(true)}
                         >
                             <Trash2 className='mr-2 h-4 w-4' />
-                            {t('roles.delete') || 'Delete'}
+                            {t('roles.delete')}
                         </Button>
                     </motion.div>
                 )}
@@ -661,13 +601,12 @@ export default function RolesPage() {
                                     <div className='flex items-center gap-2'>
                                         {role.hoist && (
                                             <Badge variant='secondary'>
-                                                {t('roles.hoist') || 'Hoist'}
+                                                {t('roles.hoist')}
                                             </Badge>
                                         )}
                                         {role.mentionable && (
                                             <Badge variant='secondary'>
-                                                {t('roles.mentionable') ||
-                                                    'Mentionable'}
+                                                {t('roles.mentionable')}
                                             </Badge>
                                         )}
                                         {role.managed && (
@@ -675,8 +614,7 @@ export default function RolesPage() {
                                                 variant='secondary'
                                                 className='bg-amber-500/10 text-amber-400 border-amber-500/30'
                                             >
-                                                {t('roles.managed') ||
-                                                    'Managed'}
+                                                {t('roles.managed')}
                                             </Badge>
                                         )}
                                     </div>
@@ -723,7 +661,7 @@ export default function RolesPage() {
 
             <RoleDialog
                 open={showCreateDialog}
-                title={t('roles.createRole') || 'Create Role'}
+                title={t('roles.createRole')}
                 role={null}
                 onOpenChange={setShowCreateDialog}
                 onSave={handleCreateRole}
@@ -732,7 +670,7 @@ export default function RolesPage() {
 
             <RoleDialog
                 open={showEditDialog}
-                title={t('roles.editRole') || 'Edit Role'}
+                title={t('roles.editRole')}
                 role={editingRole}
                 onOpenChange={setShowEditDialog}
                 onSave={handleUpdateRole}
@@ -741,10 +679,10 @@ export default function RolesPage() {
 
             <ConfirmDialog
                 open={showDeleteDialog}
-                title={t('roles.deleteConfirm') || 'Delete role?'}
+                title={t('roles.deleteConfirm')}
                 description={
                     deletingRole
-                        ? `${t('roles.deleteConfirmDesc') || 'Are you sure you want to delete'} "${deletingRole.name}"?`
+                        ? `${t('roles.deleteConfirmDesc')} "${deletingRole.name}"?`
                         : ''
                 }
                 onConfirm={handleDeleteRole}
@@ -760,7 +698,7 @@ export default function RolesPage() {
                 title={t('roles.bulkDeleteConfirm', {
                     count: selectedRoleIds.size,
                 })}
-                description={`${t('roles.bulkDeleteConfirmDesc') || 'Delete'} ${selectedRoleIds.size} ${t('roles.roles') || 'roles'}?`}
+                description={`${t('roles.bulkDeleteConfirmDesc')} ${selectedRoleIds.size} ${t('roles.roles')}?`}
                 onConfirm={handleBulkDelete}
                 onCancel={() => setShowBulkDeleteDialog(false)}
                 isLoading={isSaving}

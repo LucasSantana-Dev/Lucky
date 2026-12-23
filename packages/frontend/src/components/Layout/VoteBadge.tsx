@@ -43,7 +43,10 @@ export function VoteBadge() {
             target='_blank'
             rel='noreferrer'
             className={`lucky-focus-visible hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 type-body-sm transition-colors hover:brightness-110 ${style}`}
-            title={`${status.tier.label} — ${status.streak}-vote streak. Click to vote again.`}
+            title={t('ui.vote.streak', {
+                tier: status.tier.label,
+                count: status.streak,
+            })}
         >
             <Heart aria-hidden='true' className='h-3.5 w-3.5 shrink-0' />
             <span className='truncate max-w-[140px]'>{status.tier.label}</span>

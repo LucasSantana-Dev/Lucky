@@ -336,7 +336,7 @@
         },
         "brand": "Discord Bot Dashboard",
         "headline": "Manage your Discord servers",
-        "description": "Configure music, autoplay preferences, and bot settings — all in one place.",
+        "description": "Configure music, autoplay preferences, and bot settings, all in one place.",
         "modules": "Modules",
         "commands": "Commands",
         "uptime": "Uptime",
@@ -369,7 +369,7 @@
     },
     "support": {
         "title": "Report a problem",
-        "subtitle": "Tell us what happened — add a screenshot if you can.",
+        "subtitle": "Tell us what happened. Add a screenshot if you can.",
         "referenceId": "Reference ID",
         "form": {
             "contextLabel": "What happened?",
@@ -435,7 +435,8 @@
         "bulkDeleteFailed": "Failed to delete {{count}} roles",
         "selectedCount": "{{count}} roles selected",
         "delete": "Delete",
-        "roles": "roles"
+        "roles": "roles",
+        "nameRequired": "Enter a role name"
     },
     "admin": {
         "adminPanel": "Admin Panel",
@@ -1648,7 +1649,9 @@
         "createRoleGroupTitle": "Create a role group to manage styled roles",
         "addStyledRole": "Add styled role",
         "defaultRoleGroupName": "Role Group {{timestamp}}",
-        "createRoleGroupError": "Failed to create role group."
+        "createRoleGroupError": "Failed to create role group.",
+        "roleCount_one": "{{count}} role",
+        "roleCount_other": "{{count}} roles"
     },
     "serverLogs": {
         "title": "Server Logs",
@@ -1722,7 +1725,7 @@
         "totalServers": "Total Servers",
         "serversLabel": "Servers",
         "yourServers": "Your Servers",
-        "serversWithBot": "{{count}} servers — {{count2}} with Lucky installed",
+        "serversWithBot": "{{count}} servers, {{count2}} with Lucky installed",
         "navServers": "Servers",
         "navPremium": "Premium",
         "navSettings": "Settings",
@@ -1735,7 +1738,9 @@
         "noServersTitle": "No servers yet",
         "noServersDescription": "Join a Discord server and Lucky will appear here.",
         "loadErrorTitle": "Unable to load your servers",
-        "retry": "Retry"
+        "retry": "Retry",
+        "addBot": "Add Bot",
+        "addBotTo": "Add bot to {{server}}"
     },
     "spotify": {
         "eyebrow": "Music personalization",
@@ -2060,7 +2065,8 @@
             "add": "Add Genre",
             "placeholder": "e.g., rock, pop, jazz...",
             "addButton": "Add",
-            "suggested": "Suggested Genres"
+            "suggested": "Suggested Genres",
+            "remove": "Remove {{genre}} genre"
         },
         "musicConfig": {
             "saved": "Music configuration saved successfully!",
@@ -2209,7 +2215,8 @@
         },
         "vote": {
             "title": "Vote for Lucky on top.gg to unlock perks",
-            "label": "Vote"
+            "label": "Vote",
+            "streak": "{{tier}}: voted {{count}} times in a row. Click to vote again."
         },
         "error": {
             "title": "Something went wrong",
@@ -2227,7 +2234,10 @@
             "adminPanel": "Admin Panel",
             "admin": "Admin",
             "skipToContent": "Skip to content",
-            "moduleStatus": "Module status"
+            "moduleStatus": "Module status",
+            "closeMenu": "Close navigation menu",
+            "notifications_one": "{{count}} notification",
+            "notifications_other": "{{count}} notifications"
         },
         "emoji": {
             "noCustom": "No custom emojis found",
