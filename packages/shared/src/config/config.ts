@@ -179,7 +179,12 @@ export const ENVIRONMENT_CONFIG = {
             'PLAYER_LEAVE_ON_END_COOLDOWN',
             300000,
         ),
-        CONNECTION_TIMEOUT: parseIntEnv('PLAYER_CONNECTION_TIMEOUT', 15000),
+        // The old .env.example shipped 5000, which drops voice joins that are
+        // only slow, so a lower value from a copied .env does not apply.
+        CONNECTION_TIMEOUT: Math.max(
+            parseIntEnv('PLAYER_CONNECTION_TIMEOUT', 15000),
+            15000,
+        ),
     },
     SEARCH: {
         TIMEOUT: parseIntEnv('SEARCH_TIMEOUT', 15000),
