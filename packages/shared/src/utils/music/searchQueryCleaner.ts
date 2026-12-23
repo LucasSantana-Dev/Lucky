@@ -166,7 +166,7 @@ const NOISE_PATTERNS: readonly RegExp[] = [
     // The same credits trailing outside brackets: "... Dir. Thiago Veiga",
     // with the dash before them ("Song - Dir. X"). The dot or colon keeps
     // words like "Dirty" or "Productivity".
-    /\s(?:[-–—]\s+)?(?:dir[.:]|directed\s+by\b|prod[.:]|produced\s+by\b).*$/gi,
+    /\s(?:[-–—]\s+)?(?:dir[.:]|directed\s+by\b|prod[.:]|prod(?:uced)?\s+by\b).*$/gi,
 
     // Brazilian/Portuguese YouTube title noise
     /#\S+/g,

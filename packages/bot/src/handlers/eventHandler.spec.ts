@@ -31,6 +31,7 @@ const executeCommandMock = jest.fn()
 const executeContextMenuMock = jest.fn()
 const handleHelpCategorySelectMock = jest.fn()
 const errorLogMock = jest.fn()
+const recordExpiredInteractionMock = jest.fn()
 const infoLogMock = jest.fn()
 const debugLogMock = jest.fn()
 const telemetryLogMock = jest.fn()
@@ -251,6 +252,13 @@ jest.mock('../services/guildMembershipService', () => ({
     syncGuildsOnReady: async (
         ...args: Parameters<typeof syncGuildsOnReadyMock>
     ) => syncGuildsOnReadyMock(...args),
+}))
+
+jest.mock('../utils/general/expiredInteraction', () => ({
+    isExpiredInteractionError: (error: { code?: unknown }) =>
+        error.code === 10062,
+    recordExpiredInteraction: (...args: unknown[]) =>
+        recordExpiredInteractionMock(...args),
 }))
 
 jest.mock('../utils/monitoring/prometheus', () => ({
@@ -1013,7 +1021,27 @@ describe('eventHandler', () => {
             }
         })
 
+        it('counts suggestions that reached Discord too late instead of logging an error', async () => {
+            namedSessionListMock.mockResolvedValue([])
+            const interaction = createAutocompleteInteraction({
+                respondMock: jest.fn().mockRejectedValue(
+                    Object.assign(new Error('Unknown interaction'), {
+                        code: 10062,
+                    }),
+                ),
+            })
+
+            await dispatchAutocomplete(interaction)
+
+            expect(recordExpiredInteractionMock).toHaveBeenCalledWith(
+                'session:autocomplete',
+                'guild-1',
+            )
+            expect(errorLogMock).not.toHaveBeenCalled()
+        })
+
         it('logs and swallows errors raised by the session service', async () => {
+            recordExpiredInteractionMock.mockClear()
             namedSessionListMock.mockRejectedValue(new Error('redis down'))
             const respondMock = jest.fn()
             const interaction = createAutocompleteInteraction({
@@ -1028,6 +1056,7 @@ describe('eventHandler', () => {
                     error: expect.any(Error),
                 }),
             )
+            expect(recordExpiredInteractionMock).not.toHaveBeenCalled()
         })
     })
 
