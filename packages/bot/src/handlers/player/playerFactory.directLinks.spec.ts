@@ -5,8 +5,12 @@ import {
     SoundCloudExtractor,
     VimeoExtractor,
 } from '@discord-player/extractor'
-import { Player, QueryType } from 'discord-player'
-import type { BaseExtractor, SearchOptions } from 'discord-player'
+import { Player, QueryResolver, QueryType } from 'discord-player'
+import type {
+    BaseExtractor,
+    SearchOptions,
+    SearchQueryType,
+} from 'discord-player'
 import { SpotifyExtractor } from 'discord-player-spotify'
 import { YoutubeExtractor } from 'discord-player-youtubei'
 import { Client } from 'discord.js'
@@ -99,6 +103,7 @@ async function createPlayer({
 async function whoIsAsked(
     query: string,
     options: SearchOptions,
+    youtube = true,
 ): Promise<string[]> {
     const asked: string[] = []
     for (const [name, extractor] of Object.entries(EXTRACTORS)) {
@@ -110,9 +115,31 @@ async function whoIsAsked(
             return { playlist: null, tracks: [] }
         })
     }
-    const player = await createPlayer({ youtube: true })
+    const player = await createPlayer({ youtube })
     await player.search(query, { ...options, ignoreCache: true })
     return asked
+}
+
+/**
+ * Names the extractor that streams a track with YouTube on. To play a track,
+ * discord-player asks `validate` again, inside a context of its own.
+ */
+async function whoStreams(url: string, type: string): Promise<string[]> {
+    const player = await createPlayer({ youtube: true })
+    const picked = await player.extractors.context.provide(
+        {
+            id: 'play',
+            attemptedExtractors: new Set(),
+            bridgeAttemptedExtractors: new Set(),
+        },
+        () =>
+            player.extractors.run((extractor) =>
+                extractor.validate(url, type as SearchQueryType),
+            ),
+    )
+    return Object.entries(EXTRACTORS)
+        .filter(([, extractor]) => picked?.extractor instanceof extractor)
+        .map(([name]) => name)
 }
 
 beforeAll(async () => {
@@ -187,6 +214,46 @@ describe('direct audio links', () => {
                 ),
             ).toEqual(['attachment'])
         })
+    })
+})
+
+describe('links of sites with an extractor of their own', () => {
+    describe.each([
+        ['on', true],
+        ['off', false],
+    ])('with YouTube %s', (_label, youtube) => {
+        it.each([
+            ['soundcloud', 'https://soundcloud.com/some-artist/some-track'],
+            ['soundcloud', 'https://soundcloud.com/some-artist/sets/some-set'],
+            ['appleMusic', 'https://music.apple.com/us/album/name/1?i=2'],
+            ['appleMusic', 'https://music.apple.com/us/album/name/1'],
+            ['appleMusic', 'https://music.apple.com/us/playlist/name/pl.1'],
+            ['vimeo', 'https://vimeo.com/76979871'],
+            ['vimeo', 'https://player.vimeo.com/video/76979871'],
+        ])('only %s is asked for %s', async (name, link) => {
+            await expect(
+                whoIsAsked(link, { searchEngine: QueryType.AUTO }, youtube),
+            ).resolves.toEqual([name])
+        })
+    })
+
+    // The YouTube extractor carries our own stream code (yt-dlp and its
+    // fallbacks), and SoundCloud tracks have always played through it.
+    it.each([QueryType.SOUNDCLOUD_TRACK, QueryType.SOUNDCLOUD_PLAYLIST])(
+        'a track found as %s still plays through our stream code',
+        async (type) => {
+            await expect(
+                whoStreams('https://soundcloud.com/some-artist/a-track', type),
+            ).resolves.toEqual(['youtube'])
+        },
+    )
+
+    it.each([
+        ['appleMusic', 'https://music.apple.com/us/album/name/1?i=2'],
+        ['vimeo', 'https://vimeo.com/76979871'],
+    ])('%s plays its own track', async (name, url) => {
+        const { type } = QueryResolver.resolve(url)
+        await expect(whoStreams(url, type)).resolves.toEqual([name])
     })
 })
 
