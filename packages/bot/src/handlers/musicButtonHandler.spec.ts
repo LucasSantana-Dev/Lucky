@@ -1129,3 +1129,147 @@ describe('handleMusicButtonInteraction - Play now on a queued song', () => {
         expect(interaction.editReply).not.toHaveBeenCalled()
     })
 })
+
+describe('handleMusicButtonInteraction - acts before Discord confirms the press', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getGuildSettingsMock.mockResolvedValue(null)
+    })
+
+    const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+    /** Presses a button whose confirmation is still on its way. */
+    function press(customId: string, queue: unknown) {
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        let confirm: () => void = () => {}
+        let refuse: (error: Error) => void = () => {}
+        const interaction = createInteraction(customId)
+        interaction.deferUpdate.mockReturnValue(
+            new Promise<void>((resolve, reject) => {
+                confirm = resolve
+                refuse = reject
+            }),
+        )
+        const done = handleMusicButtonInteraction(
+            asButtonInteraction(interaction),
+        )
+        return {
+            interaction,
+            done,
+            confirm: () => confirm(),
+            refuse: (error: Error) => refuse(error),
+        }
+    }
+
+    function playing() {
+        return createQueue({
+            guild: { id: 'guild-1' },
+            channel: { id: 'vc-1' },
+            currentTrack: { title: 'Song' },
+            node: {
+                isPaused: jest.fn().mockReturnValue(false),
+                pause: jest.fn(),
+                resume: jest.fn(),
+                skip: jest.fn(),
+            },
+            delete: jest.fn(),
+        }) as any
+    }
+
+    function expectSilent(interaction: ReturnType<typeof createInteraction>) {
+        expect(interaction.editReply).not.toHaveBeenCalled()
+        expect(interaction.followUp).not.toHaveBeenCalled()
+        expect(maybePromptMock).not.toHaveBeenCalled()
+        expect(refreshNowPlayingPanelMock).not.toHaveBeenCalled()
+    }
+
+    it.each([
+        ['skip', MUSIC_BUTTON_IDS.SKIP, (q: any) => q.node.skip],
+        ['pause', MUSIC_BUTTON_IDS.PAUSE_RESUME, (q: any) => q.node.pause],
+        ['stop', MUSIC_BUTTON_IDS.STOP, (q: any) => q.delete],
+    ])(
+        '%s takes effect at once and writes to Discord only after it',
+        async (_name, customId, action) => {
+            const queue = playing()
+            const { interaction, done, confirm } = press(customId, queue)
+
+            await settle()
+            expect(action(queue)).toHaveBeenCalledTimes(1)
+            expectSilent(interaction)
+
+            confirm()
+            await done
+            expect(maybePromptMock).toHaveBeenCalledTimes(1)
+        },
+    )
+
+    it('leaves the other buttons waiting for the confirmation', async () => {
+        const queue = createQueue()
+        queue.history.previousTrack = partial({ id: 't1' })
+        const { done, confirm } = press(MUSIC_BUTTON_IDS.PREVIOUS, queue)
+
+        await settle()
+        expect(queue.history.back).not.toHaveBeenCalled()
+
+        confirm()
+        await done
+        expect(queue.history.back).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        [
+            'another voice channel',
+            () => ({ ...playing(), channel: { id: 'x' } }),
+        ],
+        ['no queue', () => null],
+        [
+            'no DJ role',
+            () => {
+                getGuildSettingsMock.mockResolvedValue({ djRoleId: 'role-dj' })
+                return playing()
+            },
+        ],
+    ])('refuses only after the confirmation: %s', async (_name, queueOf) => {
+        const { interaction, done, confirm } = press(
+            MUSIC_BUTTON_IDS.SKIP,
+            queueOf(),
+        )
+
+        await settle()
+        expectSilent(interaction)
+
+        confirm()
+        await done
+        expect(interaction.followUp).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a failed action after the confirmation', async () => {
+        const queue = playing()
+        queue.node.skip.mockImplementation(() => {
+            throw new Error('boom')
+        })
+        const { interaction, done, confirm } = press(
+            MUSIC_BUTTON_IDS.SKIP,
+            queue,
+        )
+
+        await settle()
+        expectSilent(interaction)
+
+        confirm()
+        await done
+        expect(interaction.editReply).toHaveBeenCalledTimes(1)
+    })
+
+    it('counts a press Discord had already expired', async () => {
+        const { interaction, done, refuse } = press(
+            MUSIC_BUTTON_IDS.SKIP,
+            playing(),
+        )
+
+        refuse(Object.assign(new Error('Unknown interaction'), { code: 10062 }))
+        await done
+        expect(expiredMock).toHaveBeenCalledTimes(1)
+        expectSilent(interaction)
+    })
+})

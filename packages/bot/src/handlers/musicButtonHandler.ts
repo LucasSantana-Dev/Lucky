@@ -81,11 +81,25 @@ const DJ_BUTTONS: ReadonlySet<string> = new Set([
     MUSIC_BUTTON_IDS.CLEAR_AUTOPLAY,
 ])
 
+/**
+ * Buttons that act before Discord confirms the press: waiting for it held
+ * back the sound for ~0.3 s (p50) on every skip, pause and stop. Their
+ * handlers await the acknowledgement before writing anything to Discord.
+ */
+const INSTANT_BUTTONS: ReadonlySet<string> = new Set([
+    MUSIC_BUTTON_IDS.PAUSE_RESUME,
+    MUSIC_BUTTON_IDS.SKIP,
+    MUSIC_BUTTON_IDS.STOP,
+])
+
 export async function handleMusicButtonInteraction(
     interaction: ButtonInteraction,
 ): Promise<void> {
+    const acknowledged = interaction.deferUpdate()
+    // Awaited below; this only keeps an early failure from being unhandled.
+    acknowledged.catch(() => {})
     try {
-        await interaction.deferUpdate()
+        if (!INSTANT_BUTTONS.has(interaction.customId)) await acknowledged
 
         // XP leaderboard pages are not music controls: no voice or queue needed.
         if (interaction.customId.startsWith(LEADERBOARD_BUTTON_PREFIX)) {
@@ -106,6 +120,7 @@ export async function handleMusicButtonInteraction(
             allowManagers: !isRating,
         })
         if (refusal) {
+            await acknowledged
             const t = await translatorForInteraction(interaction)
             await interaction.followUp({
                 embeds: [voiceChannelRefusalEmbed(t, refusal)],
@@ -123,6 +138,7 @@ export async function handleMusicButtonInteraction(
                     diagnostics,
                 },
             })
+            await acknowledged
             const t = await translatorForInteraction(interaction)
             await interaction.followUp({
                 embeds: [
@@ -144,6 +160,7 @@ export async function handleMusicButtonInteraction(
                 interaction.guildId ?? '',
             ))
         ) {
+            await acknowledged
             const t = await translatorForInteraction(interaction)
             await interaction.followUp({
                 embeds: [djOnlyEmbed(t)],
@@ -152,7 +169,7 @@ export async function handleMusicButtonInteraction(
             return
         }
 
-        await routeButtonAction(interaction, queue)
+        await routeButtonAction(interaction, queue, acknowledged)
     } catch (error) {
         if (isExpiredInteractionError(error)) {
             recordExpiredInteraction('music_button', interaction.guildId)
@@ -162,6 +179,8 @@ export async function handleMusicButtonInteraction(
             message: 'Music button interaction error',
             error,
         })
+        // An instant button can fail before the press was confirmed.
+        await acknowledged.catch(() => {})
         const errorEmbed = await genericErrorEmbed(interaction)
         if (interaction.deferred) {
             await interaction
@@ -189,6 +208,7 @@ async function genericErrorEmbed(interaction: ButtonInteraction) {
 async function routeButtonAction(
     interaction: ButtonInteraction,
     queue: NonNullQueue,
+    acknowledged: Promise<unknown>,
 ): Promise<void> {
     const { customId } = interaction
 
@@ -196,15 +216,15 @@ async function routeButtonAction(
         case MUSIC_BUTTON_IDS.PREVIOUS:
             return handlePrevious(interaction, queue)
         case MUSIC_BUTTON_IDS.PAUSE_RESUME:
-            return handlePauseResume(interaction, queue)
+            return handlePauseResume(interaction, queue, acknowledged)
         case MUSIC_BUTTON_IDS.SKIP:
-            return handleSkip(interaction, queue)
+            return handleSkip(interaction, queue, acknowledged)
         case MUSIC_BUTTON_IDS.SHUFFLE:
             return handleShuffle(interaction, queue)
         case MUSIC_BUTTON_IDS.LOOP:
             return handleLoop(interaction, queue)
         case MUSIC_BUTTON_IDS.STOP:
-            return handleStop(interaction, queue)
+            return handleStop(interaction, queue, acknowledged)
         case MUSIC_BUTTON_IDS.CLEAR_QUEUE:
             return handleClearQueue(interaction, queue)
         case MUSIC_BUTTON_IDS.CLEAR_AUTOPLAY:
@@ -384,6 +404,7 @@ async function handlePrevious(
 async function handlePauseResume(
     interaction: ButtonInteraction,
     queue: NonNullQueue,
+    acknowledged: Promise<unknown>,
 ): Promise<void> {
     const wasPaused = queue.node.isPaused()
     // Only a pause asks; resuming means the song was fine.
@@ -404,6 +425,7 @@ async function handlePauseResume(
         data: { guildId: queue.guild.id },
     })
 
+    await acknowledged
     await redrawAfterChange(interaction, queue)
     await maybePromptAutoplayFeedback(interaction, pausedAutoplay)
 }
@@ -411,11 +433,13 @@ async function handlePauseResume(
 async function handleSkip(
     interaction: ButtonInteraction,
     queue: NonNullQueue,
+    acknowledged: Promise<unknown>,
 ): Promise<void> {
     // Before the skip: afterwards currentTrack is the next song.
     const skippedAutoplay = captureAutoplayTrack(queue.currentTrack)
     queue.node.skip()
     debugLog({ message: 'Track skipped via button' })
+    await acknowledged
     await maybePromptAutoplayFeedback(interaction, skippedAutoplay)
 }
 
@@ -503,6 +527,7 @@ async function handleLoop(
 async function handleStop(
     interaction: ButtonInteraction,
     queue: NonNullQueue,
+    acknowledged: Promise<unknown>,
 ): Promise<void> {
     // Before queue.delete(): the track is gone afterwards.
     const stoppedAutoplay = captureAutoplayTrack(queue.currentTrack)
@@ -514,6 +539,7 @@ async function handleStop(
     ])
     endSession(queue, queue.guild.id, 'stop')
     setReplenishSuppressed(queue.guild.id, 30_000)
+    await acknowledged
     const t = await translatorForInteraction(interaction)
     await interaction.editReply({
         embeds: [
