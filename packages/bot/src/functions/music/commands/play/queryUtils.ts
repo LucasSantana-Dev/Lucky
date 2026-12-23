@@ -19,6 +19,7 @@ import {
     TEXT_SEARCH_BLOCKED_EXTRACTORS,
 } from './handlers/resolveProvider'
 import { ensureTrackMetadata } from './handlers/trackMetadataHydration'
+import { extractPastedLink } from './queryDetector'
 import { resolveAlbumIntent } from './handlers/albumIntent'
 import { playRequestOptions } from './handlers/playOptions'
 import { followToVoice } from '../../../../handlers/player/followToVoice'
@@ -622,7 +623,9 @@ export async function executePlayAtTop({
         'voice channel present after requireVoiceChannel guard',
     )
 
-    const rawQuery = interaction.options.getString('query', true)
+    const rawQuery = extractPastedLink(
+        interaction.options.getString('query', true),
+    )
     // Only `/play now:true` has a provider option; `/playskip` reads null.
     const provider = interaction.options.getString('provider') ?? null
 
