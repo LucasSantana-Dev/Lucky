@@ -1,6 +1,6 @@
 jest.mock('discord-player', () => {
     const loadMulti = jest.fn().mockResolvedValue(undefined)
-    const register = jest.fn().mockResolvedValue(true)
+    const register = jest.fn(async () => ({ handle: jest.fn() }))
     const MockPlayer = jest.fn().mockImplementation(function (this: any) {
         this.extractors = {
             store: new Map(),
@@ -215,7 +215,7 @@ describe('playerFactory', () => {
                     if (ext === SpotifyExtractor) {
                         throw new Error('Spotify registration failed')
                     }
-                    return Promise.resolve(true)
+                    return Promise.resolve({ handle: jest.fn() })
                 })
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
@@ -269,7 +269,7 @@ describe('playerFactory', () => {
                     if (ext === SoundCloudExtractor) {
                         throw new Error('SoundCloud registration failed')
                     }
-                    return Promise.resolve(true)
+                    return Promise.resolve({ handle: jest.fn() })
                 })
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
@@ -318,7 +318,7 @@ describe('playerFactory', () => {
             jest.doMock('discord-player', () => {
                 const register = jest.fn().mockImplementation((ext) => {
                     if (ext === SpotifyExtractor) return Promise.resolve(null)
-                    return Promise.resolve(true)
+                    return Promise.resolve({ handle: jest.fn() })
                 })
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
@@ -369,7 +369,7 @@ describe('playerFactory', () => {
                 const register = jest.fn().mockImplementation((ext) => {
                     if (ext === SoundCloudExtractor)
                         return Promise.resolve(null)
-                    return Promise.resolve(true)
+                    return Promise.resolve({ handle: jest.fn() })
                 })
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,

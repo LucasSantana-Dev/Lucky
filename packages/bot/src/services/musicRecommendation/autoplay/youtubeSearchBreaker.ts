@@ -15,7 +15,7 @@ export const YOUTUBE_STALL_COOLDOWN_MS = 60_000
 let stallsInARow = 0
 let stalledUntil = 0
 
-/** True while autoplay should search SoundCloud instead of YouTube. */
+/** True while the in-process YouTube search should not be asked. */
 export function isYoutubeSearchStalled(): boolean {
     return Date.now() < stalledUntil
 }
@@ -36,8 +36,7 @@ export function recordYoutubeSearch(error?: unknown): void {
     }
     stalledUntil = Date.now() + YOUTUBE_STALL_COOLDOWN_MS
     warnLog({
-        message:
-            'Autoplay: YouTube search stopped answering, using SoundCloud for now',
+        message: 'YouTube search stopped answering, not asking it for now',
         data: { stallsInARow, cooldownMs: YOUTUBE_STALL_COOLDOWN_MS },
     })
 }

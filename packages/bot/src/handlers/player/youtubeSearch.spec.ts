@@ -9,6 +9,11 @@ jest.mock('./ytdlpProcess', () => ({
     searchYtDlpCandidates: (...args: unknown[]) => mockSearchYtDlp(...args),
 }))
 jest.mock('@lucky/shared/utils', () => ({ debugLog: jest.fn() }))
+const mockStalled = jest.fn(() => false)
+jest.mock(
+    '../../services/musicRecommendation/autoplay/youtubeSearchBreaker',
+    () => ({ isYoutubeSearchStalled: () => mockStalled() }),
+)
 
 import {
     YOUTUBEI_FAST_SEARCH_TIMEOUT_MS,
@@ -34,6 +39,17 @@ describe('searchYouTubeCandidates', () => {
             YOUTUBEI_FAST_SEARCH_TIMEOUT_MS,
         )
         expect(mockSearchYtDlp).not.toHaveBeenCalled()
+    })
+
+    it('goes straight to yt-dlp while the in-process search is stalled', async () => {
+        mockStalled.mockReturnValueOnce(true)
+        mockSearchYtDlp.mockResolvedValue([hit])
+
+        await expect(searchYouTubeCandidates('song artist')).resolves.toEqual({
+            candidates: [hit],
+            via: 'yt-dlp',
+        })
+        expect(mockSearchYoutubei).not.toHaveBeenCalled()
     })
 
     it('falls back to yt-dlp when youtubei fails', async () => {

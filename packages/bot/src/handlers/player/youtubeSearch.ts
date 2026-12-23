@@ -2,6 +2,7 @@ import { debugLog } from '@lucky/shared/utils'
 import { searchYoutubeiCandidates } from './youtubeiSearch'
 import { searchYtDlpCandidates } from './ytdlpProcess'
 import type { YtSearchCandidate } from './ytdlpProcess'
+import { isYoutubeSearchStalled } from '../../services/musicRecommendation/autoplay/youtubeSearchBreaker'
 
 /**
  * Budget for the in-process search before falling back to yt-dlp. Innertube
@@ -72,6 +73,8 @@ function mentionsAgeGatedWord(candidate: YtSearchCandidate): boolean {
 async function searchYoutubeiFast(
     query: string,
 ): Promise<YtSearchCandidate[] | null> {
+    // yt-dlp still answers while the in-process search hangs.
+    if (isYoutubeSearchStalled()) return null
     try {
         const candidates = await searchYoutubeiCandidates(
             query,
