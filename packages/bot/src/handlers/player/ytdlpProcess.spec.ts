@@ -328,12 +328,12 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         expect(mockSpawn).toHaveBeenCalledTimes(2)
     })
 
-    it('does not retry a 403 on the cookies attempt (no chained retries)', async () => {
+    it('gives up when both logged-in client sets get a 403 (no chained retries)', async () => {
         readableCookies()
-        script(SIGN_IN, FORBIDDEN, 'ok')
+        script(SIGN_IN, FORBIDDEN, FORBIDDEN, 'ok')
 
         await expect(streamViaYtDlp(validUrl)).rejects.toThrow('HTTP Error 403')
-        expect(mockSpawn).toHaveBeenCalledTimes(2)
+        expect(mockSpawn).toHaveBeenCalledTimes(3)
     })
 
     const cookiesRejectedWarns = () =>
@@ -391,7 +391,7 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         readableCookies()
         // Plays 1-2 arm the shortcut; play 3 uses fast-path → 403 (not a sign-in, no warn).
         await armFastPath()
-        script(FORBIDDEN)
+        script(FORBIDDEN, FORBIDDEN)
 
         await expect(streamViaYtDlp(validUrl)).rejects.toThrow('HTTP Error 403')
 
@@ -532,10 +532,11 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
     it('logs one timing line per YouTube attempt, with its kind and outcome', async () => {
         readableCookies()
         // Plays 1-2: plain:botcheck → cookies:ok (arms the fast-path shortcut).
-        // Play 3: fast-path cookies:forbidden (clears shortcut).
+        // Play 3: fast-path cookies:forbidden → cookies_default:forbidden
+        // (clears shortcut).
         // Play 4: plain:forbidden → forbidden_retry:forbidden.
         await armFastPath()
-        script(FORBIDDEN, FORBIDDEN, FORBIDDEN)
+        script(FORBIDDEN, FORBIDDEN, FORBIDDEN, FORBIDDEN)
 
         await expect(streamViaYtDlp(validUrl)).rejects.toThrow('HTTP Error 403')
         await expect(streamViaYtDlp(validUrl)).rejects.toThrow('HTTP Error 403')
@@ -563,6 +564,13 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
                 outcome: 'forbidden',
                 ms,
                 timeoutMs: YTDLP_COOKIES_STREAM_START_TIMEOUT_MS,
+            },
+            // What the first run left of the shared budget.
+            {
+                attempt: 'cookies_default',
+                outcome: 'forbidden',
+                ms,
+                timeoutMs: ms,
             },
             {
                 attempt: 'plain',
@@ -642,22 +650,22 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         readableCookies()
         await armFastPath()
 
-        // Play 3: fast-path → cookies → 403 (clears shortcut).
-        script(FORBIDDEN)
+        // Play 3: fast-path → cookies → 403 on both client sets (clears shortcut).
+        script(FORBIDDEN, FORBIDDEN)
         await expect(streamViaYtDlp(validUrl)).rejects.toThrow('HTTP Error 403')
 
         // Play 4: shortcut cleared → tries plain again (no --cookies on first spawn).
         script('ok')
         await streamViaYtDlp(validUrl)
 
-        expect(mockSpawn).toHaveBeenCalledTimes(6)
-        expect(spawnArgs(5)).not.toContain('--cookies')
+        expect(mockSpawn).toHaveBeenCalledTimes(7)
+        expect(spawnArgs(6)).not.toContain('--cookies')
     })
 
     it('a 403 from the fast-path cookies also forgets the earlier bot-checks', async () => {
         readableCookies()
         await armFastPath()
-        script(FORBIDDEN)
+        script(FORBIDDEN, FORBIDDEN)
         await expect(streamViaYtDlp(validUrl)).rejects.toThrow('HTTP Error 403')
 
         // One more bot-check right after the reset must not re-arm the shortcut.
@@ -665,15 +673,15 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         await streamViaYtDlp(validUrl)
         await streamViaYtDlp(validUrl)
 
-        expect(mockSpawn).toHaveBeenCalledTimes(8)
-        expect(spawnArgs(7)).not.toContain('--cookies')
+        expect(mockSpawn).toHaveBeenCalledTimes(9)
+        expect(spawnArgs(8)).not.toContain('--cookies')
     })
 
     it('a 403 from the cookies retry also clears the shortcut it just armed', async () => {
         readableCookies()
         // Play 1: plain → bot-check → cookies → ok.
-        // Play 2: plain → bot-check (arms the shortcut) → cookies → 403 (clears it).
-        script(SIGN_IN, 'ok', SIGN_IN, FORBIDDEN)
+        // Play 2: plain → bot-check (arms the shortcut) → cookies → 403 twice (clears it).
+        script(SIGN_IN, 'ok', SIGN_IN, FORBIDDEN, FORBIDDEN)
         await streamViaYtDlp(validUrl)
         await expect(streamViaYtDlp(validUrl)).rejects.toThrow('HTTP Error 403')
 
@@ -681,8 +689,8 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         script('ok')
         await streamViaYtDlp(validUrl)
 
-        expect(mockSpawn).toHaveBeenCalledTimes(5)
-        expect(spawnArgs(4)).not.toContain('--cookies')
+        expect(mockSpawn).toHaveBeenCalledTimes(6)
+        expect(spawnArgs(5)).not.toContain('--cookies')
     })
 
     it('reverts to plain after the bot-check window expires', async () => {
@@ -943,6 +951,7 @@ describe('streamViaYtDlp: po_token provider', () => {
             'Requested format is not available. Use --list-formats',
             'The following content is not available on this app.',
             'This video is DRM protected',
+            'unable to download video data: HTTP Error 403: Forbidden',
         ])('tries the default clients after "%s"', async (reason) => {
             script(SIGN_IN, `ERROR: [youtube] abc123: ${reason}\n`, 'ok')
 

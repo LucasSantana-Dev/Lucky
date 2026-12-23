@@ -324,7 +324,7 @@ function ytdlpPotProviderArgs(url: string): string[] {
 // 2026-12-17 YouTube refuses almost every cookie-less attempt, so nearly every
 // play pays for it: 14 days to 2026-12-23, p50 5.1 s with cookies (n=6381)
 // against 2.3 s without (n=3765). tv_downgraded needs no PO token, so it runs
-// alone first; the default pair only runs when it offers nothing to play.
+// alone first; the default pair only runs when it is refused or has no format.
 type YtDlpAttempt = 'plain' | 'forbidden_retry' | 'cookies' | 'cookies_default'
 
 const YOUTUBE_CLIENTS: Record<YtDlpAttempt, string> = {
@@ -334,8 +334,8 @@ const YOUTUBE_CLIENTS: Record<YtDlpAttempt, string> = {
     cookies_default: 'default',
 }
 
-const NOTHING_TO_PLAY =
-    /Requested format is not available|No video formats found|not available on this app|DRM protected/
+const CLIENT_REFUSED =
+    /HTTP Error 403|Requested format is not available|No video formats found|not available on this app|DRM protected/
 
 function ytdlpYoutubeClientArgs(url: string, attempt: YtDlpAttempt): string[] {
     if (!isYoutubeYtDlpTarget(url)) return []
@@ -493,7 +493,7 @@ async function spawnWithCookies(
         return await spawnTimed(url, 'cookies', cookiesArgs, budgetMs)
     } catch (error) {
         if (!isYoutubeYtDlpTarget(url)) throw error
-        if (!(error instanceof Error) || !NOTHING_TO_PLAY.test(error.message))
+        if (!(error instanceof Error) || !CLIENT_REFUSED.test(error.message))
             throw error
         const leftMs = budgetMs - Math.round(performance.now() - startedAt)
         return spawnTimed(url, 'cookies_default', cookiesArgs, leftMs)
