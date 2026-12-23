@@ -1,4 +1,5 @@
 import { partial } from '../../../tests/utils/partial.js'
+import { Collection } from 'discord.js'
 import { type GuildQueue, type Track } from 'discord-player'
 import { setupTrackHandlers } from './trackEventHandlers'
 import {
@@ -24,6 +25,7 @@ import {
     __resetTrackHandlerCachesForTests,
 } from './autoplayOutcomeTracking'
 import { isReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
+import { isPausedOnEmpty } from '../../services/musicManagement/pausedOnEmpty'
 import { clearChosenVolumes, rememberChosenVolume } from './chosenVolume'
 
 const QueueRepeatMode = {
@@ -254,6 +256,7 @@ function createQueue(repeatMode: number): GuildQueue {
         node: {
             volume: 20,
             setVolume: jest.fn(),
+            isPlaying: () => false,
         },
         tracks: {
             size: 1,
@@ -375,6 +378,76 @@ describe('trackHandlers autoplay replenishment', () => {
 
         expect(queue.node.setVolume).toHaveBeenCalledWith(35)
         clearChosenVolumes()
+    })
+
+    describe('track start in an empty 24/7 channel', () => {
+        function stayQueue(people: number, stayConnected = true) {
+            const queue = createQueue(QueueRepeatMode.OFF)
+            let paused = false
+            const setPaused = jest.fn((value: boolean) => {
+                paused = value
+                return true
+            })
+            Object.assign(queue, {
+                options: {
+                    pauseOnEmpty: true,
+                    leaveOnEmpty: !stayConnected,
+                    leaveOnEnd: !stayConnected,
+                },
+                channel: {
+                    members: new Collection([
+                        ['bot-1', { user: { bot: true } }],
+                        ...Array.from(
+                            { length: people },
+                            (_, i) =>
+                                [`p${i}`, { user: { bot: false } }] as const,
+                        ),
+                    ]),
+                },
+            })
+            Object.assign(queue.node, {
+                isPlaying: () => !paused,
+                isPaused: () => paused,
+                setPaused,
+            })
+            return { queue, setPaused }
+        }
+
+        it('holds the track paused, marked to resume on the next join', async () => {
+            const handlers = setupHandlers()
+            const { queue, setPaused } = stayQueue(0)
+
+            const started = handlers.playerStart(queue, createTrack())
+            // Never inside the audio player's own state change.
+            expect(setPaused).not.toHaveBeenCalled()
+            await started
+
+            expect(setPaused).toHaveBeenCalledTimes(1)
+            expect(setPaused).toHaveBeenCalledWith(true)
+            expect(isPausedOnEmpty(queue)).toBe(true)
+        })
+
+        it.each([
+            ['someone is in the call', 1, true],
+            ['24/7 is off', 0, false],
+        ])('plays on when %s', async (_reason, people, stayConnected) => {
+            const handlers = setupHandlers()
+            const { queue, setPaused } = stayQueue(people, stayConnected)
+
+            await handlers.playerStart(queue, createTrack())
+
+            expect(setPaused).not.toHaveBeenCalled()
+        })
+
+        it('leaves a pause made by a person as theirs', async () => {
+            const handlers = setupHandlers()
+            const { queue } = stayQueue(0)
+            queue.node.setPaused(true)
+
+            await handlers.playerStart(queue, createTrack())
+
+            expect(isPausedOnEmpty(queue)).toBe(false)
+        })
     })
 
     describe('restart between songs', () => {

@@ -13,6 +13,7 @@ import {
     takeSession,
 } from '../../services/musicManagement/activeSessions'
 import { holdAtTrackStart } from '../../services/musicManagement/restartDrain'
+import { pauseInEmptyChannel } from '../../services/musicManagement/queueLeaveOptions'
 import { handOverAtTrackStart } from '../../services/handover/guildHandover'
 import { isGuildHandedOut } from '../../services/handover/guildHandoverState'
 import { postRestartNotice } from '../../services/musicManagement/restartNotice'
@@ -163,7 +164,9 @@ export const setupTrackHandlers = ({
         clearLeaveNotice(queue.guild.id)
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
-        await handlePlayerStart(queue, track, client, resume)
+        const started = handlePlayerStart(queue, track, client, resume)
+        holdForEmptyChannel(queue)
+        await started
         // A deploy asked for a restart between songs: hold this session at
         // the start of its new track and save it, so the next bot plays the
         // song from the top (restartDrain.ts).
@@ -335,6 +338,27 @@ async function handleQueueReplenishment(
             message: 'Autoplay feature disabled, skipping queue replenishment',
         })
     }
+}
+
+/**
+ * A 24/7 queue must not start a track for an empty channel. After a restart
+ * the sweep holds the restored track, but when that one fails to stream the
+ * next one starts later with nobody there, and no voice event pauses it: one
+ * guild played about 130 tracks to an empty call (2026-12-22).
+ *
+ * In a microtask: this event fires inside the audio player's own state
+ * change, which has to finish before the state changes again.
+ */
+function holdForEmptyChannel(queue: GuildQueue): void {
+    queueMicrotask(() => {
+        // A pause someone made meanwhile stays theirs.
+        if (!queue.node.isPlaying() || !pauseInEmptyChannel(queue)) return
+        infoLog({
+            message:
+                'Track started in an empty 24/7 channel, holding it paused',
+            data: { guildId: queue.guild.id },
+        })
+    })
 }
 
 const handlePlayerStart = async (
