@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.119.2](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.1...v2.119.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **autoplay:** keep autoplay within its share of Deezer's quota ([#3911](https://github.com/LucasSantana-Dev/Lucky/issues/3911)) ([f66012d](https://github.com/LucasSantana-Dev/Lucky/commit/f66012d138dc371d9c3746e57dee0533216f24a6))
+* keep /forward, /rewind and /previous inside Discord's 3 s window ([#3915](https://github.com/LucasSantana-Dev/Lucky/issues/3915)) ([bcef9ee](https://github.com/LucasSantana-Dev/Lucky/commit/bcef9eeee06e21c614e8b54200ff5202e25c7600))
+
+
+### Performance Improvements
+
+* **music:** skip the song at once instead of after Discord's answer ([#3913](https://github.com/LucasSantana-Dev/Lucky/issues/3913)) ([e95ca31](https://github.com/LucasSantana-Dev/Lucky/commit/e95ca311f09c355d59b4d248d69d05e867055311))
+* **player:** make the skip, pause and stop buttons act at once ([#3914](https://github.com/LucasSantana-Dev/Lucky/issues/3914)) ([aa68473](https://github.com/LucasSantana-Dev/Lucky/commit/aa68473f52db0d9709b2dc6f83c4ef8da809235a))
+
 ## [2.119.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.0...v2.119.1) (2026-12-23)
 
 
