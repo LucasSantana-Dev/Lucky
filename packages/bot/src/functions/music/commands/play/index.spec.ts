@@ -1450,6 +1450,45 @@ describe('play command: early reply and start failure (#2741)', () => {
         expect(interaction.editReply).toHaveBeenCalledTimes(1)
     })
 
+    it('announces the place ahead of the autoplay picks, with no second edit', async () => {
+        const interaction = createInteraction('guild-1')
+        const requested = { id: 'requested', title: 'Asked', metadata: null }
+        const pick = (id: string) => ({
+            id,
+            title: id,
+            metadata: { isAutoplay: true },
+        })
+        const upcoming: unknown[] = [requested, pick('p1'), pick('p2')]
+        resolveGuildQueueMock.mockReturnValue({
+            queue: {
+                repeatMode: 0,
+                tracks: {
+                    get size() {
+                        return upcoming.length
+                    },
+                    toArray: () => [...upcoming],
+                },
+            },
+        })
+        const client = createClient(
+            async (_channel: unknown, _query: unknown, opts: unknown) => {
+                await afterSearchOf(opts)(searchResult)
+                // What the add plus moveUserTrackToPriority leave behind.
+                upcoming.splice(1, 0, track)
+                return { track, searchResult }
+            },
+        )
+
+        await playCommand.execute({ client, interaction } as any)
+        await flushPromises()
+
+        expect(buildPlayResponseEmbedMock.mock.calls[0]?.[0]).toMatchObject({
+            kind: 'addedToQueue',
+            queuePosition: 2,
+        })
+        expect(interaction.editReply).not.toHaveBeenCalled()
+    })
+
     it('says queued, not now playing, when a concurrent /play created the queue first', async () => {
         const interaction = createInteraction('guild-1')
         // No queue when this /play started; another one made it meanwhile
