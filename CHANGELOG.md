@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.118.4](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.3...v2.118.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **player:** get out of a YouTube search block as a new visitor ([#3901](https://github.com/LucasSantana-Dev/Lucky/issues/3901)) ([670f742](https://github.com/LucasSantana-Dev/Lucky/commit/670f7421ea819df9ba477fe74ed51a975b9d6f58))
+
+
+### Performance Improvements
+
+* **autoplay:** ask YouTube for fewer searches ([#3902](https://github.com/LucasSantana-Dev/Lucky/issues/3902)) ([ceba8df](https://github.com/LucasSantana-Dev/Lucky/commit/ceba8dfdf82d80f8b539da87520e0c4643b0ef12))
+* **music:** skip the YouTube page when the player API is enough ([#3899](https://github.com/LucasSantana-Dev/Lucky/issues/3899)) ([3b12394](https://github.com/LucasSantana-Dev/Lucky/commit/3b123947ae9a0e2099412f66382752f54bef568c))
+
 ## [2.118.3](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.2...v2.118.3) (2026-12-23)
 
 
