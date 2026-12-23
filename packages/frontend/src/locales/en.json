@@ -2077,9 +2077,6 @@
             "noBotServers": "No servers found. The bot may not be connected."
         },
         "servers": {
-            "botIsInstalled": "Bot is installed",
-            "botInstalled": "Bot installed",
-            "botNotInstalled": "Bot not installed",
             "botActive": "Bot Active",
             "noBot": "No Bot",
             "loading": "Loading servers",

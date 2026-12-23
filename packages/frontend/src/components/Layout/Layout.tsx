@@ -101,12 +101,14 @@ function GuildChip() {
             type='button'
             onClick={() => navigate('/servers')}
             className='lucky-focus-visible flex min-w-0 items-center gap-2 rounded-full bg-lucky-bg-active px-2.5 py-1.5 text-left sm:px-3 transition-colors hover:bg-lucky-surface-highlight'
-            aria-label={t('common.activeServerAriaLabel', {
-                name: selectedGuild.name,
-            })}
             title={t('sidebar.switchServer')}
         >
-            <Avatar className='h-5 w-5 shrink-0'>
+            <span className='sr-only'>
+                {t('common.activeServerAriaLabel', {
+                    name: selectedGuild.name,
+                })}
+            </span>
+            <Avatar className='h-5 w-5 shrink-0' aria-hidden='true'>
                 <AvatarImage
                     src={
                         selectedGuild.icon
@@ -119,7 +121,10 @@ function GuildChip() {
                     {selectedGuild.name.substring(0, 2).toUpperCase()}
                 </AvatarFallback>
             </Avatar>
-            <p className='type-body-sm truncate max-w-[72px] text-lucky-text-primary sm:max-w-[140px]'>
+            <p
+                className='type-body-sm truncate max-w-[72px] text-lucky-text-primary sm:max-w-[140px]'
+                aria-hidden='true'
+            >
                 {selectedGuild.name}
             </p>
             <ChevronDown className='h-3.5 w-3.5 shrink-0 text-lucky-text-subtle' />

@@ -52,7 +52,7 @@ function ServerCard({ guild }: ServerCardProps) {
                     {guild.botAdded && (
                         <div
                             className='absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-lucky-bg-secondary bg-lucky-success'
-                            aria-label={t('ui.servers.botIsInstalled')}
+                            aria-hidden='true'
                         >
                             <CheckCircle2
                                 className='h-3 w-3 text-white'
@@ -78,11 +78,6 @@ function ServerCard({ guild }: ServerCardProps) {
                                     ? 'bg-lucky-success/10 text-lucky-success border-lucky-success/30'
                                     : 'bg-lucky-error/10 text-lucky-error-text border-lucky-error/30',
                             )}
-                            aria-label={
-                                guild.botAdded
-                                    ? t('ui.servers.botInstalled')
-                                    : t('ui.servers.botNotInstalled')
-                            }
                         >
                             {guild.botAdded ? (
                                 <>
@@ -120,7 +115,7 @@ function ServerCard({ guild }: ServerCardProps) {
                     <Button
                         onClick={handleManage}
                         className='flex-1 gap-1.5'
-                        aria-label={`Manage ${guild.name}`}
+                        aria-label={`${t('ui.servers.manage')} ${guild.name}`}
                     >
                         <ExternalLink
                             className='h-3.5 w-3.5'

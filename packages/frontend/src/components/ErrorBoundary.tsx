@@ -67,7 +67,6 @@ class ErrorBoundary extends Component<Props, State> {
                                     })
                                     window.location.reload()
                                 }}
-                                className='bg-lucky-red hover:bg-lucky-red/90'
                             >
                                 {i18n.t('ui.error.reload')}
                             </Button>

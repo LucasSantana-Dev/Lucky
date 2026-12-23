@@ -241,7 +241,7 @@ export default function StatsPage() {
                     </p>
                     <Link
                         to='/add'
-                        className='inline-flex items-center rounded-md bg-lucky-brand px-4 py-2 text-sm font-semibold text-white hover:bg-lucky-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus'
+                        className='inline-flex items-center rounded-md bg-lucky-brand-strong px-4 py-2 text-sm font-semibold text-white hover:bg-lucky-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus'
                     >
                         {t('stats.cta')}
                     </Link>
