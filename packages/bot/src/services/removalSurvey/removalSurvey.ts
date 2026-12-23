@@ -124,8 +124,8 @@ export function buildRemovalSurvey(
     }
 }
 
-/** Discord's "Cannot send messages to this user" (DMs closed or no shared server). */
-const CANNOT_DM = 50007
+/** Discord refusing the DM: DMs closed (50007), no shared server (50278). */
+const CANNOT_DM: ReadonlySet<unknown> = new Set([50007, 50278])
 
 export type RemovalSurveyOutcome =
     'sent' | 'undeliverable' | 'failed' | 'skipped' | 'claimed'
@@ -229,15 +229,13 @@ async function claimAndSend(
             allowedMentions: { parse: [] },
         })
     } catch (error) {
-        status =
-            error instanceof DiscordAPIError && error.code === CANNOT_DM
-                ? 'undeliverable'
-                : 'failed'
+        const code = error instanceof DiscordAPIError ? error.code : undefined
+        status = CANNOT_DM.has(code) ? 'undeliverable' : 'failed'
         if (status === 'failed') {
             warnLog({
                 message: 'removal survey: send failed',
                 error,
-                data: { guildId: guild.id },
+                data: { guildId: guild.id, discordCode: code },
             })
         }
     }
