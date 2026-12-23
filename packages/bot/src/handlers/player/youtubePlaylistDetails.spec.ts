@@ -117,6 +117,41 @@ describe('fillYoutubePlaylistDetails', () => {
         expect(track.author).toBe('')
     })
 
+    it.each([undefined, null])(
+        'opens an album link, which has no owner (%s)',
+        async (author) => {
+            const album = Object.assign(page([]), { info: { author } })
+            const innertube = { getPlaylist: async (_id: string) => album }
+            const extractor = {
+                innertube,
+                // Reads the owner the way discord-player-youtubei does.
+                handle: async () => {
+                    const { info } = await innertube.getPlaylist('OLAK5uy_1')
+                    const { name } = info.author as unknown as { name?: string }
+                    return { playlist: name ?? 'UNKNOWN AUTHOR', tracks: [] }
+                },
+            } as unknown as BaseExtractor
+            fillYoutubePlaylistDetails(extractor)
+
+            const result = await extractor.handle('link', context)
+
+            expect(result.playlist).toBe('UNKNOWN AUTHOR')
+        },
+    )
+
+    it('keeps the owner of a playlist that has one', async () => {
+        const owner = { name: 'Owner' }
+        const owned = Object.assign(page([]), { info: { author: owner } })
+        const innertube = { getPlaylist: async (_id: string) => owned }
+        const extractor = {
+            innertube,
+            handle: jest.fn(),
+        } as unknown as BaseExtractor
+        fillYoutubePlaylistDetails(extractor)
+
+        expect((await innertube.getPlaylist('PL1')).info.author).toBe(owner)
+    })
+
     it('does nothing to an extractor without a YouTube session', async () => {
         const handle = jest.fn()
         const extractor = { handle } as unknown as BaseExtractor
