@@ -142,6 +142,7 @@ describe('createPlayer Spotify bridge hook', () => {
 describe('createPlayer setup', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        delete mockQueryResolver.preResolve
         mockMaxListeners.length = 0
         mockPlayerThrows = null
     })
@@ -173,7 +174,6 @@ describe('createPlayer setup', () => {
     })
 
     it('replaces the short link expansion before constructing the player', async () => {
-        delete mockQueryResolver.preResolve
         createPlayer({ client: partial({}) })
 
         await expect(

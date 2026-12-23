@@ -471,7 +471,7 @@ describe('GuardedAttachmentExtractor.stream', () => {
 
         const stream = (await allowed().stream(
             trackFor(target.url),
-        )) as Readable
+        )) as unknown as Readable
 
         expect(stream).toBeInstanceOf(Readable)
         await expect(read(stream)).resolves.toBe('not really audio')
@@ -547,7 +547,9 @@ describe('GuardedAttachmentExtractor.stream', () => {
             timeoutMs: 100,
         })
 
-        const stream = (await subject.stream(trackFor(target.url))) as Readable
+        const stream = (await subject.stream(
+            trackFor(target.url),
+        )) as unknown as Readable
 
         await expect(read(stream)).resolves.toBe('first second')
     })
@@ -556,7 +558,7 @@ describe('GuardedAttachmentExtractor.stream', () => {
         const target = await serve(endless)
         const stream = (await allowed().stream(
             trackFor(target.url),
-        )) as Readable
+        )) as unknown as Readable
 
         stream.destroy()
 
@@ -569,7 +571,7 @@ describe('GuardedAttachmentExtractor.stream', () => {
         const target = await serve(endless)
         const stream = (await allowed().stream(
             trackFor(target.url),
-        )) as Readable
+        )) as unknown as Readable
         const child = new EventEmitter()
         const transcoder = Object.assign(
             new PassThrough({ emitClose: false }),
@@ -589,7 +591,7 @@ describe('GuardedAttachmentExtractor.stream', () => {
         const target = await serve(endless)
         const stream = (await allowed().stream(
             trackFor(target.url),
-        )) as Readable
+        )) as unknown as Readable
         const sink = new PassThrough()
         stream.pipe(sink)
 
@@ -610,7 +612,7 @@ describe('GuardedAttachmentExtractor.stream', () => {
         })
         const stream = (await allowed().stream(
             trackFor(target.url),
-        )) as Readable
+        )) as unknown as Readable
         stream.once('data', () => drop())
 
         const chunks: Buffer[] = []
