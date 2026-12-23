@@ -917,16 +917,49 @@ describe('streamViaYtDlp: po_token provider', () => {
         expect(spawnArgs(1).join(' ')).not.toContain('visionos,default')
     })
 
-    it('keeps the visionos client on the cookies retry', async () => {
-        process.env.YTDLP_COOKIES_FILE = '/app/secrets/youtube-cookies.txt'
-        mockStatSync.mockReturnValue({ isFile: () => true })
-        mockAccessSync.mockReturnValue(undefined)
-        script(SIGN_IN, 'ok')
+    describe('logged-in clients', () => {
+        beforeEach(() => {
+            process.env.YTDLP_COOKIES_FILE = '/app/secrets/youtube-cookies.txt'
+            mockStatSync.mockReturnValue({ isFile: () => true })
+            mockAccessSync.mockReturnValue(undefined)
+        })
 
-        await streamViaYtDlp(youtubeUrl)
+        afterEach(() => {
+            delete process.env.YTDLP_COOKIES_FILE
+        })
 
-        expect(spawnArgs(1)).toContain('youtube:player_client=visionos,default')
-        delete process.env.YTDLP_COOKIES_FILE
+        it('asks only for tv_downgraded on the cookies retry', async () => {
+            script(SIGN_IN, 'ok')
+
+            await streamViaYtDlp(youtubeUrl)
+
+            expect(spawnArgs(1)).toContain(
+                'youtube:player_client=tv_downgraded',
+            )
+            expect(mockSpawn).toHaveBeenCalledTimes(2)
+        })
+
+        it.each([
+            'Requested format is not available. Use --list-formats',
+            'The following content is not available on this app.',
+            'This video is DRM protected',
+        ])('tries the default clients after "%s"', async (reason) => {
+            script(SIGN_IN, `ERROR: [youtube] abc123: ${reason}\n`, 'ok')
+
+            await streamViaYtDlp(youtubeUrl)
+
+            expect(spawnArgs(2)).toContain('youtube:player_client=default')
+            expect(spawnArgs(2)).toContain('--cookies')
+        })
+
+        it('gives up at once on a video no client can play', async () => {
+            script(SIGN_IN, 'ERROR: [youtube] abc123: Private video\n')
+
+            await expect(streamViaYtDlp(youtubeUrl)).rejects.toThrow(
+                'Private video',
+            )
+            expect(mockSpawn).toHaveBeenCalledTimes(2)
+        })
     })
 
     it('loads the plugin and passes the provider URL on a YouTube target', async () => {

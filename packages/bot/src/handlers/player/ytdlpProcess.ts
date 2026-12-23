@@ -316,13 +316,33 @@ function ytdlpPotProviderArgs(url: string): string[] {
 // 2026-11-20, same video, 3 runs each: first byte 5.3 to 5.9 s against 2.0 to
 // 2.4 s with visionos alone, so loaded starts crossed the 8 s budget. When
 // visionos is refused, tv_samsung was refused too (LOGIN_REQUIRED on both),
-// and that sign-in failure goes to the cookies retry, which keeps default:
-// visionos takes no cookies, so the logged-in session needs the default
-// clients.
-function ytdlpYoutubeClientArgs(url: string, withCookies: boolean): string[] {
+// and that sign-in failure goes to the cookies retry (visionos takes no
+// cookies, so the logged-in session needs other clients).
+//
+// Logged in, yt-dlp's default is tv_downgraded plus web, and it queries both on
+// every run: web adds its own PO token, player script and JS challenge. Since
+// 2026-12-17 YouTube refuses almost every cookie-less attempt, so nearly every
+// play pays for it: 14 days to 2026-12-23, p50 5.1 s with cookies (n=6381)
+// against 2.3 s without (n=3765). tv_downgraded needs no PO token, so it runs
+// alone first; the default pair only runs when it offers nothing to play.
+type YtDlpAttempt = 'plain' | 'forbidden_retry' | 'cookies' | 'cookies_default'
+
+const YOUTUBE_CLIENTS: Record<YtDlpAttempt, string> = {
+    plain: 'visionos',
+    forbidden_retry: 'visionos',
+    cookies: 'tv_downgraded',
+    cookies_default: 'default',
+}
+
+const NOTHING_TO_PLAY =
+    /Requested format is not available|No video formats found|not available on this app|DRM protected/
+
+function ytdlpYoutubeClientArgs(url: string, attempt: YtDlpAttempt): string[] {
     if (!isYoutubeYtDlpTarget(url)) return []
-    const clients = withCookies ? 'visionos,default' : 'visionos'
-    return ['--extractor-args', `youtube:player_client=${clients}`]
+    return [
+        '--extractor-args',
+        `youtube:player_client=${YOUTUBE_CLIENTS[attempt]}`,
+    ]
 }
 
 // #2141: the prior 6s budget (set by #2044) sat inside the normal latency
@@ -353,8 +373,6 @@ export const YTDLP_COOKIES_STREAM_START_TIMEOUT_MS = 12_000
 // YTDLP_STREAM_START_TIMEOUT_MS, not this (#2742).
 export const YTDLP_SEARCH_STREAM_TIMEOUT_MS = 7_000
 
-type YtDlpAttempt = 'plain' | 'forbidden_retry' | 'cookies'
-
 // The bridge's durationMs spans the search and every attempt, so on its own
 // it cannot tell a slow stream start from a slow search, or from a fast
 // sign-in failure followed by the cookies retry. One line per YouTube attempt
@@ -367,7 +385,7 @@ function spawnTimed(
     timeoutMs: number,
 ): Promise<Readable> {
     if (!isYoutubeYtDlpTarget(url)) {
-        return spawnYtDlp(url, cookiesArgs, timeoutMs)
+        return spawnYtDlp(url, attempt, cookiesArgs, timeoutMs)
     }
     const startedAt = Date.now()
     const report = (outcome: string, timing?: StartTiming) =>
@@ -381,7 +399,7 @@ function spawnTimed(
                 ...timing,
             },
         })
-    return spawnYtDlp(url, cookiesArgs, timeoutMs).then(
+    return spawnYtDlp(url, attempt, cookiesArgs, timeoutMs).then(
         (stream) => {
             report('ok')
             return stream
@@ -430,19 +448,16 @@ export function streamViaYtDlp(
     if (isYoutubeYtDlpTarget(url) && Date.now() < plainBotCheckSkipUntil) {
         const cookiesArgs = ytdlpCookiesArgs()
         if (cookiesArgs.length > 0) {
-            return spawnTimed(
-                url,
-                'cookies',
-                cookiesArgs,
-                Math.max(timeoutMs, YTDLP_COOKIES_STREAM_START_TIMEOUT_MS),
-            ).catch((retryError: unknown) => {
-                warnIfCookiesUnusable(retryError)
-                if (classifyYtDlpFailure(retryError) === 'timeout')
-                    markYtDlpBudgetMiss(retryError)
-                if (classifyYtDlpFailure(retryError) === 'forbidden')
-                    resetPlainBotCheckState()
-                throw retryError
-            })
+            return spawnWithCookies(url, cookiesArgs, timeoutMs).catch(
+                (retryError: unknown) => {
+                    warnIfCookiesUnusable(retryError)
+                    if (classifyYtDlpFailure(retryError) === 'timeout')
+                        markYtDlpBudgetMiss(retryError)
+                    if (classifyYtDlpFailure(retryError) === 'forbidden')
+                        resetPlainBotCheckState()
+                    throw retryError
+                },
+            )
         }
     }
 
@@ -464,6 +479,25 @@ export function streamViaYtDlp(
     return spawnTimed(url, 'plain', [], timeoutMs).catch((error: unknown) =>
         retryOnce(url, error, timeoutMs),
     )
+}
+
+// Both runs share one budget, never less than the caller asked for.
+async function spawnWithCookies(
+    url: string,
+    cookiesArgs: string[],
+    timeoutMs: number,
+): Promise<Readable> {
+    const budgetMs = Math.max(timeoutMs, YTDLP_COOKIES_STREAM_START_TIMEOUT_MS)
+    const startedAt = performance.now()
+    try {
+        return await spawnTimed(url, 'cookies', cookiesArgs, budgetMs)
+    } catch (error) {
+        if (!isYoutubeYtDlpTarget(url)) throw error
+        if (!(error instanceof Error) || !NOTHING_TO_PLAY.test(error.message))
+            throw error
+        const leftMs = budgetMs - Math.round(performance.now() - startedAt)
+        return spawnTimed(url, 'cookies_default', cookiesArgs, leftMs)
+    }
 }
 
 async function retryOnce(
@@ -493,13 +527,7 @@ async function retryOnce(
     if (isYoutubeYtDlpTarget(url) && classifyYtDlpFailure(error) === 'botcheck')
         recordPlainBotCheck(Date.now())
     try {
-        // Never less than the caller asked for.
-        return await spawnTimed(
-            url,
-            'cookies',
-            cookiesArgs,
-            Math.max(timeoutMs, YTDLP_COOKIES_STREAM_START_TIMEOUT_MS),
-        )
+        return await spawnWithCookies(url, cookiesArgs, timeoutMs)
     } catch (retryError) {
         warnIfCookiesUnusable(retryError)
         // A slow logged-in start must not open the block breaker; see
@@ -540,6 +568,7 @@ function startTimingOf(error: unknown): StartTiming | undefined {
 
 function spawnYtDlp(
     url: string,
+    attempt: YtDlpAttempt,
     cookiesArgs: string[],
     timeoutMs = YTDLP_STREAM_START_TIMEOUT_MS,
 ): Promise<Readable> {
@@ -569,7 +598,7 @@ function spawnYtDlp(
                 '--no-progress',
                 '--js-runtimes',
                 `node:${process.execPath}`,
-                ...ytdlpYoutubeClientArgs(url, cookiesArgs.length > 0),
+                ...ytdlpYoutubeClientArgs(url, attempt),
                 ...ytdlpPotProviderArgs(url),
                 ...privateCookiesArgs(cookiesArgs, workDir),
                 url,
