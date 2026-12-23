@@ -13,6 +13,7 @@ jest.mock('@lucky/shared/utils', () => ({
 import {
     setTrackStatus,
     clearStatus,
+    clearStatusBeforeLeaving,
     resetWarnedGuilds,
 } from './voiceChannelStatusService'
 
@@ -342,6 +343,81 @@ describe('VoiceChannelStatusService', () => {
                     message: 'Failed to clear voice channel status',
                 }),
             )
+        })
+
+        it('does not ask Discord for a deleted queue the cache still shows as connected', async () => {
+            const queue = makeQueue({ deleted: true })
+            await clearStatus(partial<GuildQueue>(queue))
+
+            expect(putOf(queue)).not.toHaveBeenCalled()
+        })
+
+        it('a refused clear neither warns nor silences the next session', async () => {
+            const put = jest.fn<Promise<unknown>, unknown[]>()
+            put.mockRejectedValueOnce(
+                Object.assign(new Error('Missing Permissions'), {
+                    code: 50013,
+                }),
+            )
+            put.mockResolvedValue(undefined)
+            const queue = makeQueue({ channel: makeChannel({ put }) })
+            await clearStatus(partial<GuildQueue>(queue))
+            await setTrackStatus(partial<GuildQueue>(queue))
+
+            expect(warnLogMock).not.toHaveBeenCalled()
+            expect(put).toHaveBeenLastCalledWith(
+                '/channels/channel-1/voice-status',
+                { body: { status: '▶ My Song - Artist' } },
+            )
+        })
+    })
+
+    describe('clearStatusBeforeLeaving', () => {
+        it('clears the status', async () => {
+            const queue = makeQueue()
+            await clearStatusBeforeLeaving(partial<GuildQueue>(queue))
+
+            expect(putOf(queue)).toHaveBeenCalledWith(
+                '/channels/channel-1/voice-status',
+                { body: { status: '' } },
+            )
+        })
+
+        it('lets the stop go on after a second when Discord does not answer', async () => {
+            jest.useFakeTimers()
+            try {
+                const put = jest.fn<Promise<unknown>, unknown[]>()
+                put.mockReturnValue(new Promise(() => {}))
+                const queue = makeQueue({ channel: makeChannel({ put }) })
+                let done = false
+                const waiting = clearStatusBeforeLeaving(
+                    partial<GuildQueue>(queue),
+                ).then(() => {
+                    done = true
+                })
+                await jest.advanceTimersByTimeAsync(900)
+                expect(done).toBe(false)
+                await jest.advanceTimersByTimeAsync(200)
+                expect(done).toBe(true)
+                await waiting
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('never throws, so a failure cannot block the stop', async () => {
+            const channel = {
+                ...makeChannel(),
+                permissionsFor: () => {
+                    throw new Error('no cache')
+                },
+            }
+            await expect(
+                clearStatusBeforeLeaving(
+                    partial<GuildQueue>(makeQueue({ channel })),
+                ),
+            ).resolves.toBeUndefined()
+            expect(errorLogMock).toHaveBeenCalledTimes(1)
         })
     })
 })

@@ -51,15 +51,20 @@ function warnMissingPermission(guildId: string, channelId: string): void {
 type StatusAccess = 'allowed' | 'missing-permission' | 'not-connected'
 
 // Discord requires Set Voice Channel Status, plus Manage Channels when the
-// bot is not connected to that channel (the clear after a disconnect).
-function checkAccess(channel: VoiceBasedChannel): StatusAccess {
+// bot is not connected to that channel (the clear after a disconnect). A
+// deleted queue has already asked to leave, but the cached voice state still
+// says connected for a moment: trusting it got every such clear refused.
+function checkAccess(
+    channel: VoiceBasedChannel,
+    leaving: boolean,
+): StatusAccess {
     const me = channel.guild.members.me
     if (!me) return 'allowed' // unknown: let the API decide
     const permissions = channel.permissionsFor(me)
     if (!permissions?.has(PermissionFlagsBits.SetVoiceChannelStatus))
         return 'missing-permission'
     if (
-        me.voice?.channelId !== channel.id &&
+        (leaving || me.voice?.channelId !== channel.id) &&
         !permissions.has(PermissionFlagsBits.ManageChannels)
     )
         return 'not-connected'
@@ -77,7 +82,7 @@ async function putStatus(
     if (!channel) return
 
     const guildId = queue.guild.id
-    const access = checkAccess(channel)
+    const access = checkAccess(channel, queue.deleted)
     if (access === 'missing-permission') {
         warnMissingPermission(guildId, channel.id)
         return
@@ -114,6 +119,15 @@ async function putStatus(
     } catch (error) {
         const code = (error as { code?: unknown })?.code
         if (typeof code === 'number' && MISSING_ACCESS_CODES.has(code)) {
+            if (action === 'clear') {
+                // The bot was on its way out. That says nothing about the
+                // next session, which must still be able to set its status.
+                debugLog({
+                    message: 'Voice channel status clear refused by Discord',
+                    data: { guildId, channelId: channel.id },
+                })
+                return
+            }
             blockedChannels.set(
                 blockedKey(guildId, channel.id),
                 Date.now() + BLOCKED_CHANNEL_MEMORY_MS,
@@ -137,6 +151,30 @@ export async function setTrackStatus(queue: GuildQueue): Promise<void> {
 
 export async function clearStatus(queue: GuildQueue): Promise<void> {
     await putStatus(queue, '', 'clear')
+}
+
+const LEAVE_CLEAR_TIMEOUT_MS = 1_000
+
+/**
+ * Clears the status while the bot is still in the call. Await it before a
+ * stop on purpose deletes the queue: once the bot is out, Discord refuses the
+ * clear and the last song stays on the channel for whoever is still there.
+ * Never throws, and never holds the stop for more than a second.
+ */
+export async function clearStatusBeforeLeaving(
+    queue: GuildQueue,
+): Promise<void> {
+    let timer: NodeJS.Timeout | undefined
+    const timeout = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, LEAVE_CLEAR_TIMEOUT_MS)
+    })
+    try {
+        await Promise.race([clearStatus(queue), timeout])
+    } catch (error) {
+        errorLog({ message: 'Failed to clear voice channel status', error })
+    } finally {
+        clearTimeout(timer)
+    }
 }
 
 /** Test hook: forget warned guilds and remembered refused channels. */

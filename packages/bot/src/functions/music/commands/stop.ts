@@ -1,3 +1,4 @@
+import { clearStatusBeforeLeaving } from '../../../handlers/player/voiceChannelStatusService'
 import { invalidatePrewarm } from '../../../handlers/player/prewarmIdentity'
 import { markSessionEnd } from '../../../services/musicManagement/sessionEndReason'
 import { SlashCommandBuilder } from '@discordjs/builders'
@@ -37,7 +38,10 @@ export default new Command({
         const stoppedAutoplay = captureAutoplayTrack(queue?.currentTrack)
 
         if (queue) {
-            await prepareIntentionalStop(queue.guild.id)
+            await Promise.all([
+                prepareIntentionalStop(queue.guild.id),
+                clearStatusBeforeLeaving(queue),
+            ])
             markSessionEnd(queue.guild.id, 'stop')
         }
         // delete() swallows the playerFinish this stop would cause, so the

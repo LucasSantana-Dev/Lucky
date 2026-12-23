@@ -100,6 +100,11 @@ jest.mock('../../services/musicManagement/watchdog', () => ({
     },
 }))
 
+const clearStatusBeforeLeavingMock = jest.fn(async (_queue: unknown) => {})
+jest.mock('../player/voiceChannelStatusService', () => ({
+    clearStatusBeforeLeaving: (queue: unknown) =>
+        clearStatusBeforeLeavingMock(queue),
+}))
 const deleteSnapshotMock = jest.fn(async (_guildId: string) => undefined)
 jest.mock('../../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
@@ -239,6 +244,28 @@ describe('handleStop', () => {
 
         expect(disarmEndLeaveNoticeMock).toHaveBeenCalledWith('guild-1')
         expect(callOrder).toEqual(['disarm', 'delete'])
+    })
+
+    it('clears the channel status while still in the call', async () => {
+        const callOrder: string[] = []
+        clearStatusBeforeLeavingMock.mockImplementationOnce(async () => {
+            await Promise.resolve()
+            callOrder.push('status cleared')
+        })
+        const queue = {
+            node: { stop: jest.fn() },
+            clear: jest.fn(),
+            delete: jest.fn(() => callOrder.push('delete')),
+        }
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        await handleStop(
+            {} as any,
+            { id: 'cmd-1', guildId: 'guild-1', data: {} } as any,
+        )
+
+        expect(clearStatusBeforeLeavingMock).toHaveBeenCalledWith(queue)
+        expect(callOrder).toEqual(['status cleared', 'delete'])
     })
 
     it('marks the stop intentional and drops the snapshot before deleting the queue, so the watchdog does not play again', async () => {

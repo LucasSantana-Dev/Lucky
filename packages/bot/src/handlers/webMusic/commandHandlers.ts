@@ -1,3 +1,4 @@
+import { clearStatusBeforeLeaving } from '../player/voiceChannelStatusService'
 import {
     invalidatePrewarm,
     recheckPrewarmHead,
@@ -178,7 +179,10 @@ export async function handleStop(
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
     // Same teardown as /stop: without it the watchdog finds the session's
     // snapshot and plays again 30 to 90 s later.
-    await prepareIntentionalStop(cmd.guildId)
+    await Promise.all([
+        prepareIntentionalStop(cmd.guildId),
+        clearStatusBeforeLeaving(queue),
+    ])
     markSessionEnd(cmd.guildId, 'stop_web')
     invalidatePrewarm(queue)
     queue.node.stop()

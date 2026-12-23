@@ -1,3 +1,4 @@
+import { clearStatusBeforeLeaving } from '../../../handlers/player/voiceChannelStatusService'
 import { markSessionEnd } from '../../../services/musicManagement/sessionEndReason'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import { debugLog, errorLog, infoLog } from '@lucky/shared/utils'
@@ -51,6 +52,7 @@ export default new Command({
                 collaborativePlaylistService.clearGuildState(queue.guild.id)
                 // A leave on purpose: never read this as the queue-end leave.
                 disarmEndLeaveNotice(queue.guild.id)
+                await clearStatusBeforeLeaving(queue)
             }
             queue?.delete()
             await interactionReply({
