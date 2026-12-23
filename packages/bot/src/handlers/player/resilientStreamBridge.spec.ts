@@ -2089,6 +2089,78 @@ describe('streamSpotifyTrackViaBridge', () => {
         )
     })
 
+    describe('Apple Music tracks', () => {
+        const url = 'https://music.apple.com/us/song/hello/1544494722'
+        const appleMusic = () => ({
+            ...makeTrack({ url }),
+            source: 'apple_music' as const,
+        })
+
+        it('streams the validated hit, not the first one', async () => {
+            mockSearchYtDlpCandidates.mockResolvedValueOnce([
+                hit({ id: 'other', title: 'Another Song', channel: 'Someone' }),
+                hit({ id: 'right' }),
+            ])
+            mockStreamViaYtDlp.mockResolvedValue(fakeStream)
+
+            await expect(
+                streamSpotifyTrackViaBridge(appleMusic()),
+            ).resolves.toBe(fakeStream)
+
+            expect(
+                mockStreamViaYtDlp.mock.calls.map(([asked]) => asked),
+            ).toEqual(['https://www.youtube.com/watch?v=right'])
+        })
+
+        // cleanTitle drops "(Acoustic)". Without it the first search returned a
+        // live take within the length limit, and the broad search never ran.
+        it('asks the first search for the version in the title', async () => {
+            mockCleanTitle.mockReturnValue('Creep')
+            mockCleanAuthor.mockReturnValue('Radiohead')
+            mockCleanSearchQuery.mockReturnValue('Creep Radiohead')
+            mockSearchYtDlpCandidates.mockResolvedValueOnce([
+                hit({ title: 'Creep (Acoustic)', channel: 'Radiohead' }),
+            ])
+            mockStreamViaYtDlp.mockResolvedValueOnce(fakeStream)
+
+            await streamSpotifyTrackViaBridge({
+                ...appleMusic(),
+                title: 'Creep (Acoustic)',
+                author: 'Radiohead',
+            })
+
+            expect(
+                mockSearchYtDlpCandidates.mock.calls.map(([query]) => query),
+            ).toEqual(['Creep Radiohead acoustic official audio'])
+        })
+
+        it('remembers where the track was found', async () => {
+            mockSearchYtDlpCandidates.mockResolvedValueOnce([hit()])
+            mockStreamViaYtDlp.mockResolvedValueOnce(fakeStream)
+
+            await streamSpotifyTrackViaBridge(appleMusic())
+
+            expect(mockSetSpotifySource).toHaveBeenCalledWith(
+                url,
+                expect.objectContaining({ source: 'youtube', id: 'vid123' }),
+                null,
+            )
+        })
+
+        it('rejects when nothing passes validation', async () => {
+            mockSearchYtDlpCandidates.mockResolvedValue([
+                hit({ title: 'Another Song', channel: 'Someone' }),
+            ])
+            mockStreamViaSoundCloud.mockRejectedValue(new Error('sc fail'))
+
+            await expect(
+                streamSpotifyTrackViaBridge(appleMusic()),
+            ).rejects.toThrow('Bridge exhausted')
+
+            expect(mockStreamViaYtDlp).not.toHaveBeenCalled()
+        })
+    })
+
     it.each(['youtube', 'soundcloud', 'arbitrary'] as const)(
         'leaves %s tracks to the normal extractor chain',
         async (source) => {

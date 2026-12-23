@@ -29,6 +29,7 @@ import { SearchCache } from './searchCache'
 import { guardYoutubeSearch } from './youtubeSearchGuard'
 import { leaveLinksOfOtherSites } from './youtubeLinkGuard'
 import { useSafeShortLinks } from './shortLinks'
+import { useAppleMusicPages } from './appleMusicPages'
 import {
     ATTACHMENT_EXTRACTOR_ID,
     isAttachmentTrack,
@@ -57,8 +58,9 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
     try {
         infoLog({ message: 'Creating player...' })
 
-        // Global hook, read when a queue is created: Spotify tracks go
-        // straight to the bridge, once (#2740). Must run before any queue.
+        // Global hook, read when a queue is created: Spotify and Apple Music
+        // tracks go straight to the bridge, once (#2740). Must run before any
+        // queue.
         // Each stream is logged under the guild that asked for it, not the
         // context that happened to start the player (queueLogContext.ts).
         onBeforeCreateStream((track, _queryType, queue) => {
@@ -193,6 +195,8 @@ export const registerSpotifyExtractor = async (
 export const registerRemainingExtractors = async (
     player: Player,
 ): Promise<void> => {
+    useAppleMusicPages()
+
     const extractors = [
         { extractor: SoundCloudExtractor, name: 'SoundCloud' },
         { extractor: AppleMusicExtractor, name: 'Apple Music' },
