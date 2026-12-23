@@ -109,7 +109,7 @@ describe('streamViaYtDlp – URL validation', () => {
             expect.any(String),
             expect.arrayContaining([
                 '--print-to-file',
-                'before_dl:%(acodec).32s|%(abr).16s|%(asr).16s',
+                'before_dl:%(acodec).32s|%(abr).16s|%(asr).16s|%(duration).16s',
                 'source-audio.txt',
             ]),
             expect.any(Object),
