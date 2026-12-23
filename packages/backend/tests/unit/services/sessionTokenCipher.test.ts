@@ -25,6 +25,9 @@ function tamperCiphertext(sealed: string): string {
     return `enc:v1:${iv}.${tag}.${bytes.toString('base64')}`
 }
 
+// Node 24 says the first, Node 26 the second.
+const AUTH_FAILURE = /unable to authenticate data|bad decrypt/
+
 describe('sessionTokenCipher', () => {
     beforeEach(() => {
         jest.clearAllMocks()
@@ -50,7 +53,7 @@ describe('sessionTokenCipher', () => {
 
             expect(() =>
                 decryptToken(tamperCiphertext(sealed), KEY, AAD),
-            ).toThrow('unable to authenticate data')
+            ).toThrow(AUTH_FAILURE)
         })
 
         test('rejects a tampered auth tag', () => {
@@ -60,13 +63,15 @@ describe('sessionTokenCipher', () => {
             badTag[0] ^= 0xff
             const tampered = `enc:v1:${iv}.${badTag.toString('base64')}.${data}`
 
-            expect(() => decryptToken(tampered, KEY, AAD)).toThrow('unable to authenticate data')
+            expect(() => decryptToken(tampered, KEY, AAD)).toThrow(AUTH_FAILURE)
         })
 
         test('rejects a value sealed with another key', () => {
             const sealed = encryptToken('discord-access-token', KEY, AAD)
 
-            expect(() => decryptToken(sealed, randomBytes(32), AAD)).toThrow('unable to authenticate data')
+            expect(() => decryptToken(sealed, randomBytes(32), AAD)).toThrow(
+                AUTH_FAILURE,
+            )
         })
 
         test('rejects a token moved to another session or field', () => {
@@ -74,10 +79,10 @@ describe('sessionTokenCipher', () => {
 
             expect(() =>
                 decryptToken(sealed, KEY, 'webapp:session:xyz:accessToken'),
-            ).toThrow('unable to authenticate data')
+            ).toThrow(AUTH_FAILURE)
             expect(() =>
                 decryptToken(sealed, KEY, 'webapp:session:abc:refreshToken'),
-            ).toThrow('unable to authenticate data')
+            ).toThrow(AUTH_FAILURE)
         })
 
         test('returns legacy plaintext tokens unchanged', () => {
