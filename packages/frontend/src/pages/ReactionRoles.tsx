@@ -186,8 +186,9 @@ function MessageCard({
                 </div>
                 <div className='flex shrink-0 items-center gap-2'>
                     <Badge variant='secondary'>
-                        {message.mappings.length}{' '}
-                        {message.mappings.length === 1 ? 'role' : 'roles'}
+                        {t('reactionRoles.roleCount', {
+                            count: message.mappings.length,
+                        })}
                     </Badge>
                     {!message.groupId && (
                         <Button

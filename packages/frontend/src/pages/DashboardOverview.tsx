@@ -140,6 +140,7 @@ function CompactStat({
 
 function CaseRow({ case: c, index }: { case: ModerationCase; index: number }) {
     const ActionIcon = ACTION_ICONS[c.type] || Shield
+    const { t } = useTranslation()
     const prefersReducedMotion = useReducedMotion()
 
     return (
@@ -160,7 +161,7 @@ function CaseRow({ case: c, index }: { case: ModerationCase; index: number }) {
                     {c.username || c.userId}
                 </p>
                 <p className='type-body-sm truncate text-lucky-text-tertiary'>
-                    {c.reason || 'No reason provided'}
+                    {c.reason || t('moderation.noReasonProvided')}
                 </p>
             </div>
             <div className='flex items-center gap-2'>

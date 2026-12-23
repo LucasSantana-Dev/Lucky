@@ -32,9 +32,11 @@ export default function AddBotButton({ guild }: AddBotButtonProps) {
             disabled={isLoading}
             variant='secondary'
             className='flex-1'
-            aria-label={`Add bot to ${guild.name}`}
+            aria-label={t('addBotTo', { server: guild.name })}
         >
-            {isLoading ? 'Loading...' : 'Add Bot'}
+            {isLoading
+                ? t('common.loading', { ns: 'translation' })
+                : t('addBot')}
         </Button>
     )
 }

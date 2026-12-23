@@ -435,7 +435,8 @@
         "bulkDeleteFailed": "No se pudieron eliminar {{count}} roles",
         "selectedCount": "{{count}} roles seleccionados",
         "delete": "Eliminar",
-        "roles": "roles"
+        "roles": "roles",
+        "nameRequired": "Escribe el nombre del rol"
     },
     "admin": {
         "adminPanel": "Panel de administración",
@@ -1648,7 +1649,9 @@
         "createRoleGroupTitle": "Crea un grupo de roles para gestionar roles con estilo",
         "addStyledRole": "Añadir rol con estilo",
         "defaultRoleGroupName": "Grupo de roles {{timestamp}}",
-        "createRoleGroupError": "No se pudo crear el grupo de roles."
+        "createRoleGroupError": "No se pudo crear el grupo de roles.",
+        "roleCount_one": "{{count}} rol",
+        "roleCount_other": "{{count}} roles"
     },
     "serverLogs": {
         "title": "Registros del servidor",
@@ -1735,7 +1738,9 @@
         "noServersTitle": "Aún no hay servidores",
         "noServersDescription": "Únete a un servidor de Discord y Lucky aparecerá aquí.",
         "loadErrorTitle": "No se pudieron cargar tus servidores",
-        "retry": "Reintentar"
+        "retry": "Reintentar",
+        "addBot": "Añadir bot",
+        "addBotTo": "Añadir el bot a {{server}}"
     },
     "spotify": {
         "eyebrow": "Música personalizada",
@@ -2060,7 +2065,8 @@
             "add": "Añadir género",
             "placeholder": "p. ej., rock, pop, jazz...",
             "addButton": "Añadir",
-            "suggested": "Géneros sugeridos"
+            "suggested": "Géneros sugeridos",
+            "remove": "Quitar el género {{genre}}"
         },
         "musicConfig": {
             "saved": "¡Configuración de música guardada!",
@@ -2209,7 +2215,8 @@
         },
         "vote": {
             "title": "Vota por Lucky en top.gg para desbloquear ventajas",
-            "label": "Votar"
+            "label": "Votar",
+            "streak": "{{tier}}: {{count}} votos seguidos. Haz clic para votar de nuevo."
         },
         "error": {
             "title": "Algo salió mal",
@@ -2227,7 +2234,10 @@
             "adminPanel": "Panel de administración",
             "admin": "Administración",
             "skipToContent": "Saltar al contenido",
-            "moduleStatus": "Estado del módulo"
+            "moduleStatus": "Estado del módulo",
+            "closeMenu": "Cerrar el menú",
+            "notifications_one": "{{count}} notificación",
+            "notifications_other": "{{count}} notificaciones"
         },
         "emoji": {
             "noCustom": "No hay emojis personalizados",

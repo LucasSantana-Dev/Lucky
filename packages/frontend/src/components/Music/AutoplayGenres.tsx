@@ -140,7 +140,9 @@ export default function AutoplayGenres({ guildId }: AutoplayGenresProps) {
                                 onClick={() => removeGenre(genre)}
                                 disabled={isLoading}
                                 className='flex items-center gap-2 px-3 py-1 bg-primary/20 rounded-full text-primary hover:bg-primary/30 transition-colors disabled:opacity-50'
-                                aria-label={`Remove ${titleCaseWords(genre)} genre`}
+                                aria-label={t('ui.genres.remove', {
+                                    genre: titleCaseWords(genre),
+                                })}
                             >
                                 <span>{titleCaseWords(genre)}</span>
                                 <X className='h-4 w-4' />
