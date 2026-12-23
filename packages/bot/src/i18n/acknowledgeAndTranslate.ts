@@ -6,9 +6,14 @@ import { translatorForInteraction } from './translatorForInteraction'
 /** Longest a lookup may take before Discord is told to wait. */
 export const TRANSLATOR_BUDGET_MS = 1_000
 
-async function deferSafely(
+/**
+ * Tells Discord to wait, never throwing. For a command whose work can outlast
+ * the 3 s window: start the work, and await this before replying.
+ */
+export async function deferSafely(
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
+    if (interaction.deferred || interaction.replied) return
     try {
         await interaction.deferReply()
     } catch (error) {

@@ -8,7 +8,10 @@ import {
     createSuccessEmbed,
 } from '../../../utils/general/embeds'
 import { buildCommandTrackEmbed } from '../../../utils/general/responseEmbeds'
-import { acknowledgeAndTranslate } from '../../../i18n/acknowledgeAndTranslate'
+import {
+    acknowledgeAndTranslate,
+    deferSafely,
+} from '../../../i18n/acknowledgeAndTranslate'
 import {
     requireGuild,
     requireDJRoleInGuild,
@@ -151,13 +154,17 @@ export default new Command({
             return
         }
 
+        // Opening the previous song's stream can outlast Discord's 3 s window.
+        const acknowledged = deferSafely(interaction)
         try {
             const historyWasEmpty = await playPreviousTrack(
                 queue,
                 interaction.guildId ?? '',
             )
+            await acknowledged
             await sendPreviousSuccess(interaction, queue, historyWasEmpty)
         } catch (error) {
+            await acknowledged
             await handlePreviousError(error, interaction)
         }
     },

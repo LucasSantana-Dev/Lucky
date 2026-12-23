@@ -5,6 +5,7 @@ jest.mock('../../i18n/acknowledgeAndTranslate', () => ({
             .requireActual<typeof import('../../i18n')>('../../i18n')
             .translatorFor('en'),
     ),
+    deferSafely: jest.fn(async () => undefined),
 }))
 
 jest.mock('../general/interactionReply', () => ({
@@ -30,6 +31,7 @@ jest.mock('../general/responseEmbeds', () => ({
 }))
 
 import { seekRelative } from './relativeSeek'
+import { deferSafely } from '../../i18n/acknowledgeAndTranslate'
 import { interactionReply } from '../general/interactionReply'
 import {
     requireCurrentTrack,
@@ -83,6 +85,45 @@ describe('seekRelative', () => {
 
         expect(seek).toHaveBeenCalledWith(MINUTE + 10_000)
         expect(replied().embeds[0].status).toBe('⏩ Jumped ahead to 1:10')
+    })
+
+    it('tells Discord to wait while the stream opens again', async () => {
+        const { seek, params } = setup()
+        let finishSeek = () => {}
+        seek.mockReturnValue(
+            new Promise<void>((resolve) => {
+                finishSeek = resolve
+            }),
+        )
+
+        const done = seekRelative(params, 'forward')
+        await new Promise(setImmediate)
+        expect(seek).toHaveBeenCalled()
+        expect(deferSafely).toHaveBeenCalledTimes(1)
+        expect(interactionReply).not.toHaveBeenCalled()
+
+        finishSeek()
+        await done
+        expect(interactionReply).toHaveBeenCalledTimes(1)
+    })
+
+    it('replies only after Discord took the wait', async () => {
+        const { seek, params } = setup()
+        let finishDefer = () => {}
+        ;(deferSafely as jest.Mock).mockReturnValueOnce(
+            new Promise<void>((resolve) => {
+                finishDefer = resolve
+            }),
+        )
+
+        const done = seekRelative(params, 'forward')
+        await new Promise(setImmediate)
+        expect(seek).toHaveBeenCalled()
+        expect(interactionReply).not.toHaveBeenCalled()
+
+        finishDefer()
+        await done
+        expect(interactionReply).toHaveBeenCalledTimes(1)
     })
 
     it('goes back by the amount given', async () => {

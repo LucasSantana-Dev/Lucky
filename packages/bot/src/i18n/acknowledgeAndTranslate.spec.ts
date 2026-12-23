@@ -1,6 +1,7 @@
 import type { ChatInputCommandInteraction } from 'discord.js'
 import {
     acknowledgeAndTranslate,
+    deferSafely,
     TRANSLATOR_BUDGET_MS,
 } from './acknowledgeAndTranslate'
 
@@ -71,5 +72,26 @@ describe('acknowledgeAndTranslate', () => {
         await jest.advanceTimersByTimeAsync(TRANSLATOR_BUDGET_MS + 500)
         await expect(t).resolves.toBe('T')
         expect(i.deferReply).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('deferSafely', () => {
+    it('tells Discord to wait', async () => {
+        const i = make()
+        await deferSafely(i)
+        expect(i.deferReply).toHaveBeenCalledTimes(1)
+    })
+
+    it.each(['deferred', 'replied'])('does nothing once %s', async (state) => {
+        const i = make({ [state]: true })
+        await deferSafely(i)
+        expect(i.deferReply).not.toHaveBeenCalled()
+    })
+
+    it('never throws', async () => {
+        const i = make({
+            deferReply: jest.fn().mockRejectedValue(new Error('10062')),
+        })
+        await expect(deferSafely(i)).resolves.toBeUndefined()
     })
 })
