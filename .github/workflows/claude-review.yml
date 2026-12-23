@@ -9,8 +9,10 @@ name: Claude Review
 # Claude subscription usage, and many PRs come from automated loops, so an
 # automatic trigger burned through the plan (about 9 runs a day in 2026-12).
 # At most 3 reviews per PR: the cap step counts earlier top-level
-# `Claude review:` comments and skips the review at 3 or more, or when the
-# count cannot be read.
+# `Claude review:` comments posted by the review app and skips the review at 3
+# or more, or when the count cannot be read. PRs from forks are never reviewed:
+# their code would be checked out next to the subscription token. Every skip
+# posts a comment saying why.
 #
 # Read-only by design: contents:read, and Claude only gets the tools to read
 # the diff and post comments, so it can never push a commit.
@@ -50,14 +52,9 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 20
         steps:
-            - name: Checkout PR head
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-              with:
-                  ref: ${{ format('refs/pull/{0}/head', github.event.issue.number) }}
-                  fetch-depth: 1
-                  persist-credentials: false
-
-            - name: Check review cap (3 per PR)
+            # Runs before the checkout: a PR from a fork is refused, so its code
+            # never sits next to the subscription token of the review step.
+            - name: Check fork and review cap (3 per PR)
               id: cap
               env:
                   GH_TOKEN: ${{ github.token }}
@@ -66,21 +63,34 @@ jobs:
               run: |
                   set -euo pipefail
                   max=3
-                  run=false
-                  if ids=$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments" \
-                      --jq '.[] | select(.body | startswith("Claude review:")) | .id'); then
-                    count=$(printf '%s\n' "$ids" | grep -c . || true)
-                    if [ "$count" -lt "$max" ]; then
-                      run=true
-                    else
-                      echo "Cap reached: ${count} of ${max} reviews already posted, skipping."
-                      gh pr comment "$PR_NUMBER" --repo "$REPO" \
-                        --body "Review cap reached (${max} per PR). No new review was run." || true
-                    fi
-                  else
-                    echo "::warning::Could not count earlier reviews, skipping the review."
+                  skip() {
+                    echo "$1"
+                    gh pr comment "$PR_NUMBER" --repo "$REPO" --body "$1" || true
+                    echo "run=false" >> "$GITHUB_OUTPUT"
+                    exit 0
+                  }
+                  head_repo=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" \
+                      --jq '.head.repo.full_name // ""') \
+                    || skip "Could not read this PR. No review was run, please try again."
+                  if [ "$head_repo" != "$REPO" ]; then
+                    skip "This PR comes from a fork, so no review was run."
                   fi
-                  echo "run=${run}" >> "$GITHUB_OUTPUT"
+                  ids=$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+                      --jq '.[] | select(.user.login == "claude[bot]" and (.body | startswith("Claude review:"))) | .id') \
+                    || skip "Could not count earlier reviews. No review was run, please try again."
+                  count=$(printf '%s\n' "$ids" | grep -c . || true)
+                  if [ "$count" -ge "$max" ]; then
+                    skip "Review cap reached (${max} per PR). No new review was run."
+                  fi
+                  echo "run=true" >> "$GITHUB_OUTPUT"
+
+            - name: Checkout PR head
+              if: steps.cap.outputs.run == 'true'
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+              with:
+                  ref: ${{ format('refs/pull/{0}/head', github.event.issue.number) }}
+                  fetch-depth: 1
+                  persist-credentials: false
 
             - name: Review
               if: steps.cap.outputs.run == 'true'
