@@ -5,7 +5,10 @@ import { createErrorEmbed } from '../../../utils/general/embeds'
 import { errorLog } from '@lucky/shared/utils'
 import type { CommandExecuteParams } from '../../../types/CommandData'
 import { resolveGuildQueue } from '../../../services/musicManagement/queueResolver'
-import { requireSameVoiceChannel } from '../../../utils/command/commandValidations'
+import {
+    requireDJRoleHere,
+    requireSameVoiceChannel,
+} from '../../../utils/command/commandValidations'
 import {
     handleSkipAutoplayTrack,
     handleClearAutoplayTracks,
@@ -17,6 +20,7 @@ import {
     handleAutoplayAnalytics,
     handleAutoplaySertanejo,
 } from './autoplay/settingsHandlers'
+import { handleAutoplayToggle } from './autoplay/toggleHandlers'
 import { handleAutoplayArtist } from './autoplay/artistHandlers'
 import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
 
@@ -24,6 +28,18 @@ export default new Command({
     data: new SlashCommandBuilder()
         .setName('autoplay')
         .setDescription('🔄 Manage autoplay tracks in the queue')
+        .addSubcommand((subcommand) =>
+            subcommand
+                .setName('on')
+                .setDescription('Turn autoplay on in this server'),
+        )
+        .addSubcommand((subcommand) =>
+            subcommand
+                .setName('off')
+                .setDescription(
+                    'Turn autoplay off in this server and drop its queued songs',
+                ),
+        )
         .addSubcommand((subcommand) =>
             subcommand
                 .setName('skip')
@@ -206,6 +222,18 @@ export default new Command({
             }
 
             switch (subcommand) {
+                case 'on':
+                case 'off':
+                    if (!(await requireSameVoiceChannel(queue, interaction)))
+                        return
+                    if (!(await requireDJRoleHere(interaction))) return
+                    await handleAutoplayToggle(
+                        interaction,
+                        queue,
+                        guildId,
+                        subcommand === 'on',
+                    )
+                    break
                 case 'skip':
                 case 'clear':
                 case 'status':

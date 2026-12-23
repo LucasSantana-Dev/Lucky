@@ -601,7 +601,7 @@
                 "skipped": "A primeira faixa do autoplay foi removida e a fila foi completada.",
                 "clearReplenishFailed": "As faixas do autoplay foram removidas, mas não deu pra completar a fila. Use `/play` para adicionar faixas.",
                 "clearedTitle": "🗑️ Faixas do autoplay removidas",
-                "cleared": "{{count}} faixas do autoplay removidas e fila completada.",
+                "cleared": "{{count}} faixas do autoplay removidas e fila completada. Para desligar o autoplay, use `/autoplay off`.",
                 "statusField": "🎵 Estado",
                 "enabled": "Ligado",
                 "disabled": "Desligado",
@@ -613,7 +613,15 @@
                 "noQueueTitle": "Nenhuma fila ativa",
                 "noQueue": "Nada está tocando agora.",
                 "unknownSubcommand": "Use skip, clear, status, analytics ou mode.",
-                "failed": "Deu um erro ao processar o seu pedido."
+                "failed": "Deu um erro ao processar o seu pedido.",
+                "turnedOnTitle": "Autoplay ligado",
+                "turnedOn": "Quando a fila acabar, o Lucky continua escolhendo músicas. Fica ligado nas próximas sessões também.",
+                "turnedOffTitle": "Autoplay desligado",
+                "turnedOff": "Agora o Lucky toca só o que vocês pedirem e para quando a fila acabar. Fica desligado nas próximas sessões também. `/autoplay on` liga de novo.",
+                "picksRemoved_one": "{{count}} música do autoplay saiu da fila.",
+                "picksRemoved_other": "{{count}} músicas do autoplay saíram da fila.",
+                "toggleSessionOnly": "Valeu para esta sessão, mas não deu pra salvar a escolha para as próximas. Tente de novo daqui a pouco.",
+                "toggleFailed": "Não deu pra salvar a escolha. Tente de novo daqui a pouco."
             },
             "taste": {
                 "openPanel": "Abrir no painel",
@@ -680,7 +688,7 @@
                 "autoplay": "Autoplay"
             },
             "queueCleared": "🗑️ Fila limpa",
-            "autoplayOff": "🤖 Autoplay desligado"
+            "autoplayOff": "🤖 Autoplay desligado nesta sessão. Para deixar sempre desligado, use `/autoplay off`."
         },
         "sessionResume": {
             "button": "Continuar de onde parou",
