@@ -123,11 +123,17 @@ export function __resetYtdlpCookiesLogStateForTests(): void {
 // another), while the cookies path is slower (p50 7.4 s vs 2.3 s, plain p99
 // 4.4 s) and timed out on 4 of 41 attempts. 33 of those 41 were plays the
 // shortcut diverted after a single bot-check (#3333). The shortcut now arms
-// on a second plain bot-check within the window, i.e. when the bot-check is
-// sticky again. A 403 on the cookies attempt signals that cookies are also degraded;
+// on a second plain bot-check in a row, i.e. when the bot-check is sticky
+// again. A 403 on the cookies attempt signals that cookies are also degraded;
 // clear the shortcut and the bot-check history so plain runs on the next call.
+//
+// While it stays sticky, each re-check that is refused doubles the wait, up to
+// the maximum: 2026-12-19 to 12-23, plays in servers paid for 409 refused plain
+// attempts (p50 1.7 s each) and 24 that streamed. A plain attempt that streams
+// starts over.
 export const PLAIN_BOTCHECK_SKIP_WINDOW_MS = 15 * 60_000
-let lastPlainBotCheckAt = 0
+export const PLAIN_BOTCHECK_SKIP_MAX_MS = 2 * 60 * 60_000
+let plainBotChecksInARow = 0
 let plainBotCheckSkipUntil = 0
 
 export function __resetPlainBotCheckStateForTests(): void {
@@ -135,17 +141,22 @@ export function __resetPlainBotCheckStateForTests(): void {
 }
 
 function resetPlainBotCheckState(): void {
-    lastPlainBotCheckAt = 0
+    plainBotChecksInARow = 0
     plainBotCheckSkipUntil = 0
 }
 
 function recordPlainBotCheck(now: number): void {
-    if (
-        lastPlainBotCheckAt > 0 &&
-        now - lastPlainBotCheckAt < PLAIN_BOTCHECK_SKIP_WINDOW_MS
-    )
-        plainBotCheckSkipUntil = now + PLAIN_BOTCHECK_SKIP_WINDOW_MS
-    lastPlainBotCheckAt = now
+    // Attempts already running when the shortcut armed are the same refusal,
+    // not another one.
+    if (now < plainBotCheckSkipUntil) return
+    plainBotChecksInARow += 1
+    if (plainBotChecksInARow < 2) return
+    plainBotCheckSkipUntil =
+        now +
+        Math.min(
+            PLAIN_BOTCHECK_SKIP_WINDOW_MS * 2 ** (plainBotChecksInARow - 2),
+            PLAIN_BOTCHECK_SKIP_MAX_MS,
+        )
 }
 
 function warnCookiesRejected(cookiesFile: string | undefined): void {
@@ -427,8 +438,8 @@ export function streamViaYtDlp(
     } catch (err) {
         return Promise.reject(err)
     }
-    // Fast-path: while the plain attempt keeps hitting the bot-check (two
-    // within the window, #3333), skip it and go straight to cookies, saving
+    // Fast-path: while the plain attempt keeps hitting the bot-check (two in a
+    // row, #3333), skip it and go straight to cookies, saving
     // the ~1.6 s of wasted budget (#2921). A 403 on the cookies path means
     // cookies are also blocked; clear the shortcut so plain runs again on the
     // next call.
@@ -466,8 +477,12 @@ export function streamViaYtDlp(
     // throw. A failure of the retry itself propagates as is. The retry runs
     // inside this function, so the block breaker (recordYtDlpFailure in the
     // bridge) only sees a 403 that also failed the retry.
-    return spawnTimed(url, 'plain', [], timeoutMs).catch((error: unknown) =>
-        retryOnce(url, error, timeoutMs),
+    return spawnTimed(url, 'plain', [], timeoutMs).then(
+        (stream) => {
+            if (isYoutubeYtDlpTarget(url)) resetPlainBotCheckState()
+            return stream
+        },
+        (error: unknown) => retryOnce(url, error, timeoutMs),
     )
 }
 
@@ -493,8 +508,8 @@ async function retryOnce(
     // Count the first sign-in challenge too: the cookies retry may
     // recover it, and the breaker only sees a failed retry (#2864).
     if (isYoutubeYtDlpTarget(url)) countYtDlpFailure(error)
-    // Bot-check on the plain attempt: the second one within the window arms
-    // the fast-path skip (#2921, #3333).
+    // Bot-check on the plain attempt: the second one in a row arms the
+    // fast-path skip (#2921, #3333).
     if (isYoutubeYtDlpTarget(url) && classifyYtDlpFailure(error) === 'botcheck')
         recordPlainBotCheck(Date.now())
     try {
