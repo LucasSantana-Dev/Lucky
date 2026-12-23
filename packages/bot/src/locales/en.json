@@ -117,6 +117,9 @@
             "youtubePlaylistUnavailable": "YouTube playlists aren't available right now. Paste the link of a single song, or just type its name.",
             "youtubeVideoUnavailable": "Couldn't play this YouTube link right now. Try typing the song and artist name instead.",
             "asmrBlocked": "ASMR isn't allowed on this bot. Pick a song instead.",
+            "noResults": "Couldn't find that song. Check the spelling, or type the song and artist name.",
+            "spotifyPlaylistUnavailable": "Couldn't open this Spotify playlist. It may be private or made only for you, like Discover Weekly. Copy the songs to a public playlist and send its link.",
+            "spotifyLinkUnavailable": "Couldn't open this Spotify link right now. Try typing the song and artist name instead.",
             "unsupportedLink": "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name.",
             "nothingPlayingTitle": "No music",
             "sourcesUnreachable": "Music sources can't be reached right now. Try again in a few minutes."

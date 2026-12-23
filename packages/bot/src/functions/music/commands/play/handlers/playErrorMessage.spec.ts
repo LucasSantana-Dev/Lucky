@@ -80,14 +80,18 @@ describe('resolvePlayErrorMessage', () => {
         isExtractorDegradedMock.mockReturnValue(true)
         const error = new Error('No results found for "some song"')
 
-        expect(resolvePlayErrorMessage(error)).toContain('No results found')
+        expect(resolvePlayErrorMessage(error)).toMatch(
+            /^Couldn't find that song/,
+        )
     })
 
-    it('falls back to the sanitized message for a no-results error when youtube is healthy', () => {
+    it('says the song was not found, without the raw error, when youtube is healthy', () => {
         isExtractorDegradedMock.mockReturnValue(false)
         const error = new Error('No results found for "some song"')
 
-        expect(resolvePlayErrorMessage(error)).toContain('No results found')
+        expect(resolvePlayErrorMessage(error)).toMatch(
+            /^Couldn't find that song/,
+        )
     })
 
     it('does not override an unrelated error even while youtube is degraded', () => {
@@ -181,13 +185,38 @@ describe('resolvePlayErrorMessage for YouTube links', () => {
         expect(fallback).not.toContain('attachmentextractor')
     })
 
-    it('keeps the no-results message for a text search', () => {
+    it('answers a text search in the reader language, without the extractor id', () => {
         const error = new Error(
             'No results found for "some song" (Extractor: com.discord-player.attachmentextractor)',
         )
 
-        expect(resolvePlayErrorMessage(error, 'some song', t)).toMatch(
-            /^No results found for "some song"/,
+        expect(resolvePlayErrorMessage(error, 'some song', t)).toBe(
+            't:music.errors.noResults',
+        )
+        expect(resolvePlayErrorMessage(error, 'some song')).not.toMatch(
+            /extractor/i,
+        )
+    })
+
+    it.each([
+        [
+            'https://open.spotify.com/playlist/37i9dQZEVXgCqUlvx6uBAK',
+            'spotifyPlaylistUnavailable',
+        ],
+        [
+            'https://open.spotify.com/intl-pt/playlist/6bbFU9cDaCD2jHHL6t2Akw',
+            'spotifyPlaylistUnavailable',
+        ],
+        ['https://open.spotify.com/album/abc', 'spotifyLinkUnavailable'],
+        ['https://open.spotify.com/track/abc', 'spotifyLinkUnavailable'],
+        ['https://open.spotify.com/episode/abc', 'unsupportedLink'],
+    ])('explains why %s did not open', (query, key) => {
+        const error = new Error(
+            `No results found for "${query}" (Extractor: com.discord-player.attachmentextractor)`,
+        )
+
+        expect(resolvePlayErrorMessage(error, query, t)).toBe(
+            `t:music.errors.${key}`,
         )
     })
 
