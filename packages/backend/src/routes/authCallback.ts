@@ -54,6 +54,7 @@ export async function handleOAuthCallback(
         const addState = parseAddStateDetails(state)
         if (addState !== null) {
             const addSource = addState.source
+            let joinedGuildId: string | null = null
             try {
                 if (!code || typeof code !== 'string') {
                     warnLog({
@@ -96,7 +97,8 @@ export async function handleOAuthCallback(
                             guildId,
                             addSource,
                         )
-                        if (!recorded) {
+                        if (recorded) joinedGuildId = guildId
+                        else {
                             warnLog({
                                 message:
                                     'Landing add callback: invalid guild id from Discord',
@@ -142,7 +144,10 @@ export async function handleOAuthCallback(
                     error: e,
                 })
             }
-            res.redirect(`${frontendUrl}/?added=1`)
+            // The landing page confirms the join and links to that server.
+            res.redirect(
+                `${frontendUrl}/?added=1${joinedGuildId ? `&guild=${joinedGuildId}` : ''}`,
+            )
             return
         }
 

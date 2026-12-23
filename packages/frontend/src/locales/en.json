@@ -230,6 +230,14 @@
             "ctaDashboard": "Open the dashboard",
             "dashboardHint": "Already have Lucky in your server? Sign in with Discord to control the music, link Last.fm and see your week from the browser."
         },
+        "joined": {
+            "headlineLine1": "Lucky is in your server.",
+            "headlineLine2": "Now play the first song.",
+            "stepVoice": "Join a voice channel.",
+            "stepPlay": "Type /play and a song name, or press a station in Lucky's welcome message.",
+            "ctaServer": "Open your server",
+            "ctaDiscord": "Open Discord"
+        },
         "commands": {
             "heading": "Music commands, right where you need them",
             "rows": {

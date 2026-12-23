@@ -1,5 +1,7 @@
 import { reportError } from '@/lib/sentry'
 import { getLandingAddUrl } from '@/lib/discord'
+import { readJoin } from '@/lib/joinedServer'
+import { JoinedIntro } from '@/components/Landing/JoinedIntro'
 import { BrandIcon } from '@/components/ui/BrandIcon'
 import { SUPPORT_SERVER_INVITE_URL } from '@lucky/shared/constants'
 import { useEffect, useState } from 'react'
@@ -158,6 +160,7 @@ type HeroProps = {
 function Hero({ stats, prefersReducedMotion, onOpenDashboard }: HeroProps) {
     const { t, i18n } = useTranslation()
     const locale = i18n.resolvedLanguage ?? i18n.language
+    const [join] = useState(() => readJoin(window.location.search))
 
     const animProps = prefersReducedMotion
         ? {}
@@ -186,24 +189,32 @@ function Hero({ stats, prefersReducedMotion, onOpenDashboard }: HeroProps) {
                             {t('landing.hero.eyebrow')}
                         </p>
                     </div>
-                    <h1 className='mb-6 max-w-[16ch] text-[clamp(2rem,8vw,4.4rem)] font-extrabold leading-[1.05] tracking-[-0.02em] [word-spacing:0.05em] text-balance text-lucky-text-strong break-words'>
-                        <span className='block'>
-                            {t('landing.hero.headlineLine1')}
-                        </span>
-                        <span className='block text-lucky-brand-text'>
-                            {t('landing.hero.headlineLine2')}
-                        </span>
-                    </h1>
-                    <p className='mb-8 max-w-[52ch] text-base text-lucky-text-body leading-relaxed md:text-lg'>
-                        {t('landing.hero.subtitle')}
-                    </p>
-                    <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
-                        <AddToDiscordButton />
-                        <OpenDashboardButton onClick={onOpenDashboard} />
-                    </div>
-                    <p className='mt-3 max-w-[52ch] text-sm text-lucky-text-muted'>
-                        {t('landing.hero.dashboardHint')}
-                    </p>
+                    {join ? (
+                        <JoinedIntro guildId={join.guildId} />
+                    ) : (
+                        <>
+                            <h1 className='mb-6 max-w-[16ch] text-[clamp(2rem,8vw,4.4rem)] font-extrabold leading-[1.05] tracking-[-0.02em] [word-spacing:0.05em] text-balance text-lucky-text-strong break-words'>
+                                <span className='block'>
+                                    {t('landing.hero.headlineLine1')}
+                                </span>
+                                <span className='block text-lucky-brand-text'>
+                                    {t('landing.hero.headlineLine2')}
+                                </span>
+                            </h1>
+                            <p className='mb-8 max-w-[52ch] text-base text-lucky-text-body leading-relaxed md:text-lg'>
+                                {t('landing.hero.subtitle')}
+                            </p>
+                            <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
+                                <AddToDiscordButton />
+                                <OpenDashboardButton
+                                    onClick={onOpenDashboard}
+                                />
+                            </div>
+                            <p className='mt-3 max-w-[52ch] text-sm text-lucky-text-muted'>
+                                {t('landing.hero.dashboardHint')}
+                            </p>
+                        </>
+                    )}
                     <div className='mt-6'>
                         <HeroStats stats={stats} locale={locale} />
                     </div>

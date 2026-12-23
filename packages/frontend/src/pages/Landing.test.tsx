@@ -1,4 +1,4 @@
-import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import Landing from './Landing'
 import { useAuthStore } from '@/stores/authStore'
@@ -330,4 +330,50 @@ describe('Landing', () => {
             expect(screen.queryByText('servers')).not.toBeInTheDocument(),
         )
     })
+})
+
+describe('Landing after adding the bot', () => {
+    beforeEach(() => {
+        vi.clearAllMocks()
+        setupMocks()
+    })
+    afterEach(() => {
+        window.history.replaceState(null, '', '/')
+    })
+
+    const open = async (search: string) => {
+        window.history.replaceState(null, '', `/${search}`)
+        render(<Landing />)
+        await waitFor(() => expect(api.stats.getPublic).toHaveBeenCalled())
+        return screen.getByRole('heading', { level: 1 })
+    }
+
+    test('confirms the join and links to the server', async () => {
+        const heading = await open('?added=1&guild=123456789012345678')
+        expect(heading).toHaveTextContent('Lucky is in your server')
+        expect(
+            screen.getByRole('link', { name: 'Open your server' }),
+        ).toHaveAttribute(
+            'href',
+            'https://discord.com/channels/123456789012345678',
+        )
+    })
+
+    test.each(['?added=1', '?added=1&guild=../../evil'])(
+        'opens Discord itself without a valid server id (%s)',
+        async (search) => {
+            await open(search)
+            expect(
+                screen.getByRole('link', { name: 'Open Discord' }),
+            ).toHaveAttribute('href', 'https://discord.com/channels/@me')
+        },
+    )
+
+    test.each(['', '?guild=123456789012345678'])(
+        'keeps the normal hero on other visits (%s)',
+        async (search) => {
+            const heading = await open(search)
+            expect(heading).not.toHaveTextContent('Lucky is in your server')
+        },
+    )
 })

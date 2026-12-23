@@ -207,6 +207,7 @@ describe('landing source attribution (#2750)', () => {
             .get('/api/auth/callback')
             .query({ code: 'x', state: 'src.landing' })
         expect(res.status).toBe(302)
+        expect(res.headers.location).toMatch(/\/\?added=1$/)
         expect(table.upsert).not.toHaveBeenCalled()
     })
 
@@ -250,12 +251,15 @@ describe('landing source attribution (#2750)', () => {
             scope: 'bot',
             guild: { id: real },
         })
-        await request(app)
+        const res = await request(app)
             .get('/api/auth/callback')
             .query({ code: 'x', state: 'src.topgg', guild_id: GUILD_ID })
             .expect(302)
         expect(table.rows.get(real)?.source).toBe('topgg')
         expect(table.rows.has(GUILD_ID)).toBe(false)
+        expect(res.headers.location).toMatch(
+            new RegExp(`/\\?added=1&guild=${real}$`),
+        )
     })
 
     test('a token response without a guild writes nothing', async () => {
