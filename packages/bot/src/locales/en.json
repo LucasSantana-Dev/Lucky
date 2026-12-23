@@ -141,7 +141,6 @@
                 "play": "Popular Mix"
             },
             "notInVoiceTitle": "Join a voice channel",
-            "notInVoiceDescription": "Join a voice channel first, then click a station again.",
             "missingPermissionsTitle": "Missing permissions",
             "missingPermissionsDescription": "I need permission to connect and speak in your voice channel.",
             "startedTitle": "Station started",

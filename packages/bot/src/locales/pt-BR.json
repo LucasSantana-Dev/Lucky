@@ -141,7 +141,6 @@
                 "play": "Mix Popular"
             },
             "notInVoiceTitle": "Entre em um canal de voz",
-            "notInVoiceDescription": "Entre em um canal de voz primeiro e clique na estação de novo.",
             "missingPermissionsTitle": "Permissões faltando",
             "missingPermissionsDescription": "Preciso de permissão para conectar e falar no seu canal de voz.",
             "startedTitle": "Estação iniciada",
