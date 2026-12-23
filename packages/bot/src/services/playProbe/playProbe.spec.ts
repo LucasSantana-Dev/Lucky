@@ -191,6 +191,7 @@ describe('runProbeCase', () => {
         )
         await runProbeCase(player, TEXT_CASE, 1_000)
         expect(player.search).toHaveBeenCalledWith('lofi hip hop', {
+            ignoreCache: true,
             searchEngine: 'soundcloudSearch',
             blockExtractors: ['blocked-extractor'],
         })

@@ -90,7 +90,11 @@ describe('playerFactory', () => {
 
             const player = createPlayer({ client: mockClient })
             expect(player).toBeDefined()
-            expect(Player).toHaveBeenCalledWith(mockClient)
+            expect(Player).toHaveBeenCalledWith(mockClient, {
+                queryCache: expect.objectContaining({
+                    resolve: expect.any(Function),
+                }),
+            })
             const store = player.extractors.store
             expect(store.values).not.toBe(Map.prototype.values)
         })

@@ -24,6 +24,7 @@ import { logSpotifyApiFailures } from './spotifyApiFailureLog'
 import { useSpotifyApiForIsrc } from './spotifyIsrc'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
 import { fillYoutubePlaylistDetails } from './youtubePlaylistDetails'
+import { SearchCache } from './searchCache'
 import { guardYoutubeSearch } from './youtubeSearchGuard'
 import {
     rememberStreamGuild,
@@ -52,7 +53,9 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
             )
         })
 
-        const player = new Player(client)
+        const player: Player = new Player(client, {
+            queryCache: new SearchCache(() => player),
+        })
         useExtractorSnapshot(player.extractors)
         registerExtractors(player)
 
