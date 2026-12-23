@@ -9,6 +9,7 @@ import { TimeoutError, withTimeout } from '@lucky/shared/utils/async'
 import {
     isYoutubeSearchStalled,
     recordYoutubeSearch,
+    setYoutubeProbe,
 } from '../../services/musicRecommendation/autoplay/youtubeSearchBreaker'
 
 /**
@@ -58,23 +59,27 @@ function logLateEnding(
 /**
  * Bounds the extractor's text searches and stops asking while YouTube is
  * silent (youtubeSearchBreaker), so the caller moves on to the next source.
+ * The last search asked is repeated in the background to see it is back.
  * Links keep the extractor's own behavior: a long playlist takes many pages.
  */
 export function guardYoutubeSearch(extractor: BaseExtractor): void {
     const handle = extractor.handle.bind(extractor)
+    const bounded = (search: Promise<ExtractorInfo>): Promise<ExtractorInfo> =>
+        withTimeout(
+            search,
+            YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS,
+            'YouTube search',
+        )
     extractor.handle = async (query, context) => {
         if (!isTextSearch(query, context)) return handle(query, context)
         if (isYoutubeSearchStalled()) {
             throw new Error('YouTube search is not answering, not asked')
         }
+        setYoutubeProbe(() => bounded(handle(query, context)))
         const startedAt = Date.now()
         const search = handle(query, context)
         try {
-            const result = await withTimeout(
-                search,
-                YOUTUBE_EXTRACTOR_SEARCH_TIMEOUT_MS,
-                'YouTube search',
-            )
+            const result = await bounded(search)
             recordYoutubeSearch()
             return result
         } catch (error) {

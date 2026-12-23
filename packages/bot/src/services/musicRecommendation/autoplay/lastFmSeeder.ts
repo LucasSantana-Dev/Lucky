@@ -503,16 +503,18 @@ async function searchEngineArm(
     )
     if (!asksYoutube(engine)) return search
     try {
-        const result = await withTimeout(
+        // Only silence is recorded here: the player turns a refused search
+        // into an empty result, and youtubeSearchGuard sees the real answer.
+        return await withTimeout(
             search,
             YOUTUBE_ARM_TIMEOUT_MS,
             'autoplay YouTube search',
         )
-        recordYoutubeSearch()
-        return result
     } catch (error) {
-        recordYoutubeSearch(error)
-        if (error instanceof TimeoutError) state.youtubeSilent = true
+        if (error instanceof TimeoutError) {
+            recordYoutubeSearch(error)
+            state.youtubeSilent = true
+        }
         throw error
     }
 }
