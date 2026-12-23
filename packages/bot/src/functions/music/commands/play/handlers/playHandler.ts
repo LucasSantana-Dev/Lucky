@@ -38,6 +38,7 @@ import { translatorFor } from '../../../../../i18n'
 import {
     resolveQueryWithFallbacks,
     emitPlayResolutionTelemetry,
+    startDeezerMatch,
     type ResolveQueryParams,
 } from './resolveProvider'
 import { runPostPlayBackgroundOps } from './postPlayBackgroundOps'
@@ -188,6 +189,8 @@ type PlayContext = {
     query: string
     provider: string | null
     t: TFunction
+    /** The deferred reply's message, when Discord sent it with the defer. */
+    replyId: string | undefined
     commandStartedAt: number
     reservation: CollaborativeReservation
 }
@@ -231,13 +234,17 @@ async function replyNotInGuild(
     })
 }
 
-/** Defers the reply. False when the interaction already expired. */
+/**
+ * Defers the reply and gives the id of its message, when Discord sent it
+ * along. False when the interaction already expired.
+ */
 async function deferPlayReply(
     interaction: ChatInputCommandInteraction,
-): Promise<boolean> {
+): Promise<{ replyId?: string } | false> {
     try {
-        await interaction.deferReply()
-        return true
+        const response = await interaction.deferReply({ withResponse: true })
+        // The /play resumed on voice join answers with a plain follow-up.
+        return { replyId: response?.resource?.message?.id }
     } catch (error) {
         if (isUnknownInteractionError(error)) {
             markCommandOutcome(interaction, {
@@ -254,18 +261,19 @@ async function registerDeferredNowPlaying(
     interaction: ChatInputCommandInteraction,
     guildId: string,
     channelId: string,
+    replyId: string | undefined,
 ): Promise<string | undefined> {
     try {
-        const deferredMsg = await interaction.fetchReply()
+        const messageId = replyId ?? (await interaction.fetchReply()).id
         registerNowPlayingMessage(
             guildId,
-            deferredMsg.id,
+            messageId,
             channelId,
             undefined,
             undefined,
             true,
         )
-        return deferredMsg.id
+        return messageId
     } catch (error) {
         // Non-fatal: playerStart sends its own message if this fails.
         // Logged because an empty catch made the double failure
@@ -553,6 +561,7 @@ async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
             interaction,
             guildId,
             interaction.channelId,
+            ctx.replyId,
         )
     }
 
@@ -700,7 +709,9 @@ export async function executePlayHandler({
         return
     }
 
-    if (!(await deferPlayReply(interaction))) return
+    startDeezerMatch(rawQuery, provider ?? 'default')
+    const deferral = await deferPlayReply(interaction)
+    if (!deferral) return
 
     const t = await resolveTranslator(interaction)
     const reservation = await reserveCollaborativeRequest(interaction, guildId)
@@ -733,6 +744,7 @@ export async function executePlayHandler({
         query,
         provider,
         t,
+        replyId: deferral.replyId,
         commandStartedAt,
         reservation,
     }

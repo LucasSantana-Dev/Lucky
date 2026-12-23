@@ -67,6 +67,14 @@ const registerNowPlayingMessageMock = jest.fn<
     [guildId: string, messageId: string, channelId: string]
 >()
 
+const findDeezerMatchMock = jest.fn<Promise<null>, [query: string]>(
+    async () => null,
+)
+jest.mock('./handlers/deezerCatalogMatch', () => ({
+    ...jest.requireActual('./handlers/deezerCatalogMatch'),
+    findDeezerMatch: (query: string) => findDeezerMatchMock(query),
+}))
+
 const isNowPlayingPanelRenderedMock = jest.fn(
     (_guildId: string, _messageId: string) => false,
 )
@@ -1001,6 +1009,55 @@ describe('play command', () => {
             'msg-123',
             'channel-1',
         )
+    })
+
+    it('takes the reply message from the defer instead of fetching it', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.deferReply.mockResolvedValue({
+            resource: { message: { id: 'msg-from-defer' } },
+        })
+        resolveGuildQueueMock
+            .mockReturnValueOnce({ queue: null })
+            .mockReturnValueOnce({ queue: null })
+
+        await playCommand.execute({
+            client: createClient(async () => ({
+                track: { title: 'Song A', author: 'Artist A' },
+                searchResult: { playlist: null, tracks: [] },
+            })),
+            interaction,
+        } as any)
+
+        expect(interaction.deferReply).toHaveBeenCalledWith({
+            withResponse: true,
+        })
+        expect(interaction.fetchReply).not.toHaveBeenCalled()
+        expect(registerNowPlayingMessageMock.mock.calls[0]?.[1]).toBe(
+            'msg-from-defer',
+        )
+    })
+
+    it('asks Deezer for the song before Discord acknowledged the command', async () => {
+        const interaction = createInteraction('guild-1')
+        let acknowledge = () => {}
+        interaction.deferReply.mockReturnValue(
+            new Promise<void>((resolve) => {
+                acknowledge = resolve
+            }),
+        )
+
+        const running = playCommand.execute({
+            client: createClient(async () => ({
+                track: { title: 'Song A', author: 'Artist A' },
+                searchResult: { playlist: null, tracks: [] },
+            })),
+            interaction,
+        } as any)
+        await flushPromises()
+        expect(findDeezerMatchMock).toHaveBeenCalledWith('test query')
+
+        acknowledge()
+        await running
     })
 
     it('skips now-playing pre-registration when queue was already active', async () => {
