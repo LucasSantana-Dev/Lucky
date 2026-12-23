@@ -331,8 +331,9 @@ RUN mkdir -p downloads logs && \
     chown -R bot:nodejs /app/downloads /app/logs /app/node_modules/@prisma && \
     chmod -R 755 /app/downloads
 
-# yt-dlp plugin that keeps YouTube's processed player script between songs. It
-# loads with the po_token plugin above (--plugin-dirs /opt/ytdlp-plugins).
+# yt-dlp plugins that make songs start sooner: one keeps YouTube's processed
+# player script between songs, one skips manifests it does not need. They load
+# with the po_token plugin above (--plugin-dirs /opt/ytdlp-plugins).
 COPY packages/bot/ytdlp-plugins/player-cache /opt/ytdlp-plugins/player-cache
 
 # Late layers, kept last so a release commit (root version bump) or a new
