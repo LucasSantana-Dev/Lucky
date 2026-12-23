@@ -5,6 +5,7 @@ jest.mock('./internalGuilds', () => ({
 import {
     ADMIN_TTL_MS,
     FAILED_FETCH_TTL_MS,
+    NOT_A_MEMBER_TTL_MS,
     getDeveloperUserIds,
     isOwnerAdminGuild,
     refreshOwnerAdminGuilds,
@@ -111,7 +112,7 @@ describe('ownerAdminGuilds', () => {
         expect(isOwnerAdminGuild(g, Date.now() + ADMIN_TTL_MS)).toBe(false)
     })
 
-    it('keeps "not a member" (Unknown Member) for the full TTL', async () => {
+    it('keeps "not a member" (Unknown Member) for hours, then asks again', async () => {
         const fetch = jest
             .fn()
             .mockRejectedValue(
@@ -121,8 +122,10 @@ describe('ownerAdminGuilds', () => {
         const now = Date.now()
         await expect(refreshOwnerAdminGuilds([g], now)).resolves.toBeUndefined()
         expect(isOwnerAdminGuild(g, now)).toBe(false)
-        await refreshOwnerAdminGuilds([g], now + FAILED_FETCH_TTL_MS + 1)
+        await refreshOwnerAdminGuilds([g], now + ADMIN_TTL_MS * 2)
         expect(fetch).toHaveBeenCalledTimes(1)
+        await refreshOwnerAdminGuilds([g], Date.now() + NOT_A_MEMBER_TTL_MS)
+        expect(fetch).toHaveBeenCalledTimes(2)
     })
 
     it('retries soon after a fetch that failed for another reason', async () => {
