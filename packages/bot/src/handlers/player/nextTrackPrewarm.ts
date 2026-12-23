@@ -2,6 +2,8 @@ import type { Readable } from 'node:stream'
 import { infoLog } from '@lucky/shared/utils'
 import { isHost } from '../../utils/general/urlHost'
 import { streamViaYtDlp } from './ytdlpProcess'
+import { trackIsrc } from './spotifyIsrc'
+import { prefetchSpotifyTrack, type PrefetchTrack } from './spotifyPrefetch'
 import { getSpotifySource, isNegativeEntry } from './spotifySourceCache'
 import { youtubeWatchUrl } from './youtubeSearchMatcher'
 import {
@@ -57,7 +59,12 @@ type Entry = {
 const prewarmed = new Map<string, Entry>()
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
-type PrewarmTrack = { url?: string; source?: string; durationMS?: number }
+type PrewarmTrack = {
+    url?: string
+    source?: string
+    durationMS?: number
+    metadata?: unknown
+}
 type PrewarmQueue = {
     guild: { id: string }
     tracks: { at(index: number): PrewarmTrack | undefined }
@@ -69,7 +76,11 @@ async function streamUrlFor(track: PrewarmTrack): Promise<string | null> {
     if (!url) return null
     if (isHost(url, 'youtube.com', 'youtu.be')) return url
     if (track.source === 'spotify' && isHost(url, 'open.spotify.com')) {
-        const cached = await getSpotifySource(url).catch(() => null)
+        // The match may be stored under the ISRC only, when it was found
+        // through another release of the same recording.
+        const cached = await getSpotifySource(url, trackIsrc(track)).catch(
+            () => null,
+        )
         if (cached && !isNegativeEntry(cached) && cached.source === 'youtube')
             return youtubeWatchUrl(cached.id)
     }
@@ -122,7 +133,20 @@ async function prewarmNext(
     const next = queue.tracks.at(0)
     if (!next) return logPrewarmSkipped(guildId, 'no-next-track')
     const occurrence = generation && capturePrewarmTarget(generation, next)
-    const url = await streamUrlFor(next)
+    let url = await streamUrlFor(next)
+    if (!url && next.source === 'spotify') {
+        // No match yet: search now, while the current song still plays. The
+        // prefetch only looks once, 15 s into a song, at the track that is
+        // next at that moment. 81 Spotify tracks reached this point without a
+        // match in the week to 2026-12-23, against 404 with one.
+        await prefetchSpotifyTrack(next as PrefetchTrack)
+        // The search can take seconds: the queue may have moved on.
+        if (queue.deleted) return logPrewarmSkipped(guildId, 'queue-deleted')
+        if (queue.tracks.at(0) !== next) {
+            return logPrewarmSkipped(guildId, 'next-track-changed')
+        }
+        url = await streamUrlFor(next)
+    }
     if (occurrence) revalidatePrewarmTarget(occurrence)
     if (!url) {
         return logPrewarmSkipped(guildId, 'no-youtube-url', {
