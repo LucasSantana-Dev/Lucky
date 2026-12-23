@@ -6,12 +6,11 @@ import type {
 import type { TFunction } from 'i18next'
 import type {
     PlayerNodeInitializationResult,
-    QueryType,
     SearchResult,
     Track,
 } from 'discord-player'
 import type { CommandExecuteParams } from '../../../../../types/CommandData'
-import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
+import { playRequestOptions } from './playOptions'
 import { errorLog, debugLog, warnLog } from '@lucky/shared/utils'
 import { markCommandOutcome } from '../../../../../utils/monitoring/commandOutcome'
 import { assertDefined } from '@lucky/shared/utils/guards'
@@ -54,10 +53,6 @@ import {
     resolvePlayErrorMessage,
 } from './playErrorMessage'
 import { watchStreamStartFailures } from './streamStartWatcher'
-import {
-    queueLeaveOptionsFor,
-    type QueueLeaveOptions,
-} from '../../../../../services/musicManagement/queueLeaveOptions'
 import {
     closePlayStartWatch,
     openPlayStartWatch,
@@ -317,32 +312,6 @@ async function registerDeferredNowPlaying(
     }
 }
 
-function buildPlayOptions(
-    ctx: PlayContext,
-    searchEngine: QueryType,
-    leaveOptions: QueueLeaveOptions,
-) {
-    const { client, interaction, voiceChannel } = ctx
-    const vcMemberIds = voiceChannel.members
-        ? Array.from(voiceChannel.members.values())
-              .filter((m) => m.id !== client.user?.id)
-              .map((m) => m.id)
-        : []
-    return {
-        nodeOptions: {
-            metadata: {
-                channel: interaction.channel,
-                requestedBy: interaction.user,
-                vcMemberIds,
-            },
-            connectionTimeout: ENVIRONMENT_CONFIG.PLAYER.CONNECTION_TIMEOUT,
-            ...leaveOptions,
-        },
-        requestedBy: interaction.user,
-        searchEngine,
-    }
-}
-
 /**
  * Where a request made now will land: ahead of the autoplay picks
  * (moveUserTrackToPriority runs after the add), otherwise at the end.
@@ -592,11 +561,15 @@ async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
     }
 
     const searchEngine = resolveSearchEngine(query, provider)
-    // nodeOptions only matter when play() creates the queue, but the queue
-    // seen above can be deleted while the search runs, so always read the
-    // guild's 24/7 setting rather than trusting that snapshot.
-    const leaveOptions = await queueLeaveOptionsFor(guildId)
-    const playOptions = buildPlayOptions(ctx, searchEngine, leaveOptions)
+    const playOptions = {
+        ...(await playRequestOptions(
+            client,
+            interaction,
+            guildId,
+            voiceChannel,
+        )),
+        searchEngine,
+    }
     const startWatcher = watchStreamStartFailures(client.player, guildId)
     const replyOnceSearched = createEarlyReplier(ctx, early, hadQueueBeforePlay)
 

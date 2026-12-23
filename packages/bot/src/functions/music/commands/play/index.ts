@@ -7,6 +7,7 @@ import type { CommandExecuteParams } from '../../../../types/CommandData'
 import Command from '../../../../models/Command'
 import { executePlayHandler } from './handlers/playHandler'
 import { executePlayAtTop } from './queryUtils'
+import { resolveGuildQueue } from '../../../../services/musicManagement/queueResolver'
 import type { GuildMember } from 'discord.js'
 import { translatorForInteraction } from '../../../../i18n/translatorForInteraction'
 import { asReplayInteraction } from '../../../../services/onboarding/playOnVoiceJoin'
@@ -91,7 +92,14 @@ async function runPlay(params: CommandExecuteParams): Promise<void> {
         await playServerPlaylistFromCommand(params.client, params.interaction)
         return
     }
-    if (params.interaction.options.getBoolean('now') === true) {
+    // With no session there is nothing to skip: that is a plain /play, which
+    // answers sooner and searches the better catalog first.
+    const guildId = params.interaction.guildId
+    if (
+        params.interaction.options.getBoolean('now') === true &&
+        guildId &&
+        resolveGuildQueue(params.client, guildId).queue
+    ) {
         await executePlayAtTop({
             client: params.client,
             interaction: params.interaction,

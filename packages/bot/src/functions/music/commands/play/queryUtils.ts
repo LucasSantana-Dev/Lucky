@@ -20,6 +20,7 @@ import {
 } from './handlers/resolveProvider'
 import { ensureTrackMetadata } from './handlers/trackMetadataHydration'
 import { resolveAlbumIntent } from './handlers/albumIntent'
+import { playRequestOptions } from './handlers/playOptions'
 import { reserveCollaborativeRequest } from './handlers/collaborativeLimit'
 import {
     classifyPlayFailure,
@@ -424,11 +425,14 @@ export function stampPlaylistTracks(
     return true
 }
 
+type RequestOptions = Awaited<ReturnType<typeof playRequestOptions>>
+
 type PlayAtTopArms = {
     client: CustomClient
     voiceChannel: VoiceBasedChannel
     query: string
     searchEngine: QueryType
+    requestOptions: RequestOptions
     afterSearch: NonNullable<
         PlayerNodeInitializerOptions<unknown>['afterSearch']
     >
@@ -444,12 +448,14 @@ export async function playWithFallbacks({
     voiceChannel,
     query,
     searchEngine,
+    requestOptions,
     afterSearch,
 }: PlayAtTopArms): Promise<PlayerNodeInitializationResult<unknown>> {
+    const options = { ...requestOptions, afterSearch }
     try {
         return await client.player.play(voiceChannel, query, {
+            ...options,
             searchEngine,
-            afterSearch,
         })
     } catch (primaryError) {
         if (primaryError instanceof AsmrBlockedError) throw primaryError
@@ -465,7 +471,7 @@ export async function playWithFallbacks({
                     error: String(primaryError),
                 },
             })
-            return playSoundCloudArm(client, voiceChannel, query, afterSearch)
+            return playSoundCloudArm(client, voiceChannel, query, options)
         }
 
         warnLog({
@@ -478,9 +484,9 @@ export async function playWithFallbacks({
         })
         try {
             return await client.player.play(voiceChannel, query, {
+                ...options,
                 searchEngine: QueryType.YOUTUBE_SEARCH,
                 blockExtractors: TEXT_SEARCH_BLOCKED_EXTRACTORS,
-                afterSearch,
             })
         } catch (youtubeError) {
             if (youtubeError instanceof AsmrBlockedError) throw youtubeError
@@ -488,7 +494,7 @@ export async function playWithFallbacks({
                 message: 'YouTube search failed, falling back to SoundCloud',
                 data: { query, error: String(youtubeError) },
             })
-            return playSoundCloudArm(client, voiceChannel, query, afterSearch)
+            return playSoundCloudArm(client, voiceChannel, query, options)
         }
     }
 }
@@ -497,12 +503,12 @@ function playSoundCloudArm(
     client: CustomClient,
     voiceChannel: VoiceBasedChannel,
     query: string,
-    afterSearch: PlayAtTopArms['afterSearch'],
+    options: PlayerNodeInitializerOptions<unknown>,
 ): Promise<PlayerNodeInitializationResult<unknown>> {
     return client.player.play(voiceChannel, query, {
+        ...options,
         searchEngine: QueryType.SOUNDCLOUD_SEARCH,
         blockExtractors: SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS,
-        afterSearch,
     })
 }
 
@@ -642,6 +648,12 @@ export async function executePlayAtTop({
             voiceChannel,
             query,
             searchEngine: resolveSearchEngine(query, provider),
+            requestOptions: await playRequestOptions(
+                client,
+                interaction,
+                interaction.guildId,
+                voiceChannel,
+            ),
             afterSearch: buildAfterSearch(query),
         })
         const track = result.track
