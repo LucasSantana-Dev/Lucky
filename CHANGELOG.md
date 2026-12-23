@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.118.2](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.1...v2.118.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **frontend:** translate the remaining English text on the site ([#3894](https://github.com/LucasSantana-Dev/Lucky/issues/3894)) ([090b3e8](https://github.com/LucasSantana-Dev/Lucky/commit/090b3e809deb7e7c73f2b2d57cd22b67e8437acf))
+
+
+### Performance Improvements
+
+* **music:** keep YouTube's processed player script between songs ([#3892](https://github.com/LucasSantana-Dev/Lucky/issues/3892)) ([e982c4c](https://github.com/LucasSantana-Dev/Lucky/commit/e982c4c039e77db3eb5b866b5d576c716ec1926e))
+* **music:** skip stream manifests when YouTube offers direct audio ([#3895](https://github.com/LucasSantana-Dev/Lucky/issues/3895)) ([3f63012](https://github.com/LucasSantana-Dev/Lucky/commit/3f63012c05d2ad421db90e4aeab5460e02a1f1a6))
+
 ## [2.118.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.118.0...v2.118.1) (2026-12-23)
 
 
