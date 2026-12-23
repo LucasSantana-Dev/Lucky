@@ -84,6 +84,24 @@ jest.mock('../../../services/musicRecommendation/feedbackService', () => ({
     },
 }))
 
+const requireSameVoiceChannelMock = jest.fn()
+const requireDJRoleHereMock = jest.fn()
+jest.mock('../../../utils/command/commandValidations', () => ({
+    requireSameVoiceChannel: (...args: unknown[]) =>
+        requireSameVoiceChannelMock(...args),
+    requireDJRoleHere: (...args: unknown[]) => requireDJRoleHereMock(...args),
+}))
+
+const turnAutoplayOffMock = jest.fn()
+const turnAutoplayOnMock = jest.fn()
+jest.mock('../../../handlers/player/autoplayToggle', () => ({
+    turnAutoplayOff: (...args: unknown[]) => turnAutoplayOffMock(...args),
+    turnAutoplayOn: (...args: unknown[]) => turnAutoplayOnMock(...args),
+}))
+jest.mock('../../../handlers/player/nowPlayingDisplay', () => ({
+    scheduleNowPlayingRefresh: jest.fn(),
+}))
+
 function createInteraction(
     subcommand = 'skip',
     subcommandGroup: string | null = null,
@@ -143,6 +161,9 @@ describe('autoplay command', () => {
         jest.clearAllMocks()
         getGuildSettingsMock.mockResolvedValue({ autoplayMode: 'similar' })
         updateGuildSettingsMock.mockResolvedValue(true)
+        requireSameVoiceChannelMock.mockResolvedValue(true)
+        requireDJRoleHereMock.mockResolvedValue(true)
+        turnAutoplayOffMock.mockReturnValue(0)
         getLastFmLinkMock.mockResolvedValue(null)
     })
 
@@ -196,6 +217,80 @@ describe('autoplay command', () => {
                 (f) => f.name === '🎭 Blend',
             )
             expect(blendField).toBeUndefined()
+        })
+    })
+
+    describe('on and off subcommands', () => {
+        const run = (subcommand: string) =>
+            autoplayCommand.execute({
+                client: createClient(),
+                interaction: createInteraction(subcommand),
+            } as any)
+
+        it('off drops the picks and stays off for the next sessions', async () => {
+            const queue = createQueue()
+            resolveGuildQueueMock.mockReturnValue({ queue })
+            turnAutoplayOffMock.mockReturnValue(3)
+
+            await run('off')
+
+            expect(turnAutoplayOffMock).toHaveBeenCalledWith(queue)
+            expect(updateGuildSettingsMock).toHaveBeenCalledWith('guild-1', {
+                autoPlayEnabled: false,
+            })
+            const embed = createEmbedMock.mock.calls[0][0]
+            expect(embed.title).toBe('Autoplay is off')
+            expect(embed.description).toContain('Removed 3 autoplay songs')
+        })
+
+        it('on applies to the session and is saved', async () => {
+            const queue = createQueue()
+            resolveGuildQueueMock.mockReturnValue({ queue })
+
+            await run('on')
+
+            expect(turnAutoplayOnMock).toHaveBeenCalledWith(queue)
+            expect(updateGuildSettingsMock).toHaveBeenCalledWith('guild-1', {
+                autoPlayEnabled: true,
+            })
+        })
+
+        it('saves the choice with nothing playing', async () => {
+            resolveGuildQueueMock.mockReturnValue({ queue: null })
+
+            await run('off')
+
+            expect(turnAutoplayOffMock).not.toHaveBeenCalled()
+            expect(updateGuildSettingsMock).toHaveBeenCalledWith('guild-1', {
+                autoPlayEnabled: false,
+            })
+            expect(createEmbedMock.mock.calls[0][0].title).toBe(
+                'Autoplay is off',
+            )
+        })
+
+        it('says when only this session changed', async () => {
+            resolveGuildQueueMock.mockReturnValue({ queue: createQueue() })
+            updateGuildSettingsMock.mockResolvedValue(false)
+
+            await run('off')
+
+            expect(createErrorEmbedMock.mock.calls[0][1]).toContain(
+                'It worked for this session',
+            )
+        })
+
+        it.each([
+            ['another voice channel', requireSameVoiceChannelMock],
+            ['no DJ role', requireDJRoleHereMock],
+        ])('changes nothing for a member with %s', async (_why, guard) => {
+            resolveGuildQueueMock.mockReturnValue({ queue: createQueue() })
+            guard.mockResolvedValue(false)
+
+            await run('off')
+
+            expect(turnAutoplayOffMock).not.toHaveBeenCalled()
+            expect(updateGuildSettingsMock).not.toHaveBeenCalled()
         })
     })
 

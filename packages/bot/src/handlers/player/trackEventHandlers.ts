@@ -1,3 +1,4 @@
+import { autoplayWantsTracks } from './autoplayToggle'
 import { observeVoiceAudio } from './voiceAudioQuality'
 import type { Track, GuildQueue, PlayerTriggeredReason } from 'discord-player'
 import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
@@ -289,8 +290,11 @@ async function handleQueueReplenishment(
 ): Promise<void> {
     if (queue.repeatMode === QueueRepeatMode.AUTOPLAY) {
         const refill = () =>
-            replenishQueue(queue, undefined, () =>
-                getRecentSkipCount(queue.guild.id),
+            replenishQueue(
+                queue,
+                undefined,
+                () => getRecentSkipCount(queue.guild.id),
+                { shouldEnqueue: () => autoplayWantsTracks(queue) },
             )
         if (await refill()) {
             debugLog({
@@ -456,8 +460,11 @@ async function replenishIfAutoplay(
         return
     }
     if (queue.repeatMode === QueueRepeatMode.AUTOPLAY) {
-        await replenishQueue(queue, finishedTrack, () =>
-            getRecentSkipCount(queue.guild.id),
+        await replenishQueue(
+            queue,
+            finishedTrack,
+            () => getRecentSkipCount(queue.guild.id),
+            { shouldEnqueue: () => autoplayWantsTracks(queue) },
         )
     }
 }

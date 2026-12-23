@@ -28,6 +28,14 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
         pt: '🔄 Gerencia as faixas do autoplay na fila',
         es: '🔄 Gestiona las canciones del autoplay en la cola',
     },
+    'autoplay.on': {
+        pt: 'Liga o autoplay neste servidor',
+        es: 'Activa el autoplay en este servidor',
+    },
+    'autoplay.off': {
+        pt: 'Desliga o autoplay neste servidor e tira as músicas dele da fila',
+        es: 'Desactiva el autoplay en este servidor y quita sus canciones de la cola',
+    },
     'autoplay.skip': {
         pt: 'Pula a primeira faixa do autoplay e completa a fila',
         es: 'Salta la primera canción del autoplay y rellena la cola',

@@ -798,8 +798,13 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
     })
 
     it('clear autoplay keeps the layout of the message it was clicked on', async () => {
+        const asked = { metadata: {} }
+        const pick = { metadata: { isAutoplay: true } }
         const queue = createQueue({
             guild: { id: 'guild-1' },
+            repeatMode: 3,
+            tracks: { toArray: () => [asked, pick] },
+            removeTrack: jest.fn(),
             setRepeatMode: jest.fn(),
         })
         resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
@@ -815,6 +820,7 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
         await handleMusicButtonInteraction(asButtonInteraction(interaction))
 
         expect(queue.setRepeatMode).toHaveBeenCalledWith(0)
+        expect((queue.removeTrack as jest.Mock).mock.calls).toEqual([[pick]])
         expect(refreshMusicComponentsMock).toHaveBeenCalledWith(
             rows,
             queue,
