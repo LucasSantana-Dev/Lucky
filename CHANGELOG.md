@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.117.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.116.0...v2.117.0) (2026-12-23)
+
+
+### Features
+
+* **player:** bound session restores and diagnose audio pressure ([#3835](https://github.com/LucasSantana-Dev/Lucky/issues/3835)) ([04707a8](https://github.com/LucasSantana-Dev/Lucky/commit/04707a814134e5a227530305ce0a26d631887f7a))
+
+
+### Bug Fixes
+
+* **admin:** count a live session as active only when someone is listening ([#3837](https://github.com/LucasSantana-Dev/Lucky/issues/3837)) ([a276717](https://github.com/LucasSantana-Dev/Lucky/commit/a276717cb98e43eb107b3960f94ca54a10751c5a))
+* **auth:** restart the login once when its state is lost ([#3846](https://github.com/LucasSantana-Dev/Lucky/issues/3846)) ([b53e012](https://github.com/LucasSantana-Dev/Lucky/commit/b53e012651d29e818d26a7e32e48326266c8c15d))
+* **autoplay:** search SoundCloud when YouTube search stops answering ([#3839](https://github.com/LucasSantana-Dev/Lucky/issues/3839)) ([61a5710](https://github.com/LucasSantana-Dev/Lucky/commit/61a571056d71421287f6648d8213b5e6f60b0f31))
+* **bot:** answer the Stop button with a success card ([#3848](https://github.com/LucasSantana-Dev/Lucky/issues/3848)) ([b088005](https://github.com/LucasSantana-Dev/Lucky/commit/b08800568e177434cf076ac10be1803c11f3bdbd))
+* **ci:** refuse fork PRs in the review workflow and count only its own reviews ([#3847](https://github.com/LucasSantana-Dev/Lucky/issues/3847)) ([e29e4fa](https://github.com/LucasSantana-Dev/Lucky/commit/e29e4fa7b3942008ca6ab29feabae8a36ea29d70))
+* **music:** answer /effects in time and set filters instead of toggling ([#3842](https://github.com/LucasSantana-Dev/Lucky/issues/3842)) ([31cf523](https://github.com/LucasSantana-Dev/Lucky/commit/31cf5230004fc9d32ff2e317eb085817872420af))
+* **player:** find uploads with cut, joined or symbol titles ([#3840](https://github.com/LucasSantana-Dev/Lucky/issues/3840)) ([ec5b62d](https://github.com/LucasSantana-Dev/Lucky/commit/ec5b62d254ce34dc6dfea35c3ccda4826dcb95f9))
+* **player:** hold a track that starts in an empty 24/7 call ([#3838](https://github.com/LucasSantana-Dev/Lucky/issues/3838)) ([783e38b](https://github.com/LucasSantana-Dev/Lucky/commit/783e38b4d0e3b716c9955806bd1e60d1d86fd413))
+* **player:** search YouTube when a SoundCloud upload cannot be streamed ([#3841](https://github.com/LucasSantana-Dev/Lucky/issues/3841)) ([0bd11fe](https://github.com/LucasSantana-Dev/Lucky/commit/0bd11fe76d7f830760510c69340ab6995f2b6054))
+* **player:** stop /play from waiting on a silent YouTube search ([#3844](https://github.com/LucasSantana-Dev/Lucky/issues/3844)) ([4f1ff6c](https://github.com/LucasSantana-Dev/Lucky/commit/4f1ff6cd540740da73db386f116abe0b58e8836f))
+
+
+### Performance Improvements
+
+* **bot:** ask Discord less often about servers the owner is not in ([#3845](https://github.com/LucasSantana-Dev/Lucky/issues/3845)) ([b37319f](https://github.com/LucasSantana-Dev/Lucky/commit/b37319fb67c745fb4b6cba6ddb9e035482f07873))
+* **player:** ask YouTube for one logged-in client instead of two ([#3843](https://github.com/LucasSantana-Dev/Lucky/issues/3843)) ([ee3766f](https://github.com/LucasSantana-Dev/Lucky/commit/ee3766fd512fe42e765ffd63fd3d677eeda6baf9))
+* **web:** load the signed-in shell only after sign-in ([#3849](https://github.com/LucasSantana-Dev/Lucky/issues/3849)) ([240053b](https://github.com/LucasSantana-Dev/Lucky/commit/240053b0e9b4fbb91a215a9a5209c6c764d7b786))
+
 ## [2.116.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.115.0...v2.116.0) (2026-12-21)
 
 
