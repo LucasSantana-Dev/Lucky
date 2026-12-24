@@ -122,7 +122,7 @@
             "noResults": "No encontré esa canción. Revisa cómo está escrita o escribe el nombre de la canción y del artista.",
             "spotifyPlaylistUnavailable": "No pude abrir esta playlist de Spotify. Puede ser privada o hecha solo para ti, como Descubrimiento Semanal. Copia las canciones a una playlist pública y envía su enlace.",
             "spotifyLinkUnavailable": "No pude abrir este enlace de Spotify ahora. Prueba a escribir el nombre de la canción y del artista.",
-            "unsupportedLink": "Ese enlace no es compatible. Lucky reproduce canciones, álbumes y playlists de Spotify, enlaces de SoundCloud, Apple Music y Vimeo, o archivos de audio directos. También puedes escribir el nombre de la canción.",
+            "unsupportedLink": "Ese enlace no es compatible. Lucky reproduce canciones, álbumes y playlists de Spotify, enlaces de SoundCloud, Apple Music y Vimeo, o enlaces a archivos de audio de Discord, archive.org y raw.githubusercontent.com. También puedes escribir el nombre de la canción.",
             "nothingPlayingTitle": "Nada sonando",
             "sourcesUnreachable": "Las fuentes de música no responden ahora. Inténtalo de nuevo en unos minutos."
         },
