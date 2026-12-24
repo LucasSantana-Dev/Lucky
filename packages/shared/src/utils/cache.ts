@@ -41,11 +41,12 @@ export class TtlCache<V> {
         return entry.value
     }
 
-    set(key: string, value: V): void {
+    /** Stores a value, optionally overriding the cache's default TTL for this entry. */
+    set(key: string, value: V, ttlMs = this.ttlMs): void {
         // Delete-then-set moves the key to the end of insertion order, so the
         // oldest-written key is always first for eviction.
         this.store.delete(key)
-        this.store.set(key, { value, expiresAt: Date.now() + this.ttlMs })
+        this.store.set(key, { value, expiresAt: Date.now() + ttlMs })
 
         const keysIter = this.store.keys()
         while (this.store.size > this.maxEntries) {
