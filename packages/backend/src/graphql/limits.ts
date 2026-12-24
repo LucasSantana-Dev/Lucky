@@ -15,6 +15,8 @@ export const QUERY_LIMITS = {
     maxAliases: 10,
     maxDepth: 6,
     maxCost: 30,
+    // Selections visited per document, with fragments expanded at each spread.
+    maxNodes: 500,
 } as const
 
 // Fields that reach the database. Each costs 1, or LIST_WEIGHT under `guilds`
@@ -23,7 +25,12 @@ const COSTLY_FIELDS = new Set(['stats', 'trackHistory', 'leaderboard'])
 const LIST_FIELDS = new Set(['guilds'])
 const LIST_WEIGHT = 10
 
-type Totals = { aliases: number; depth: number; cost: number }
+type Totals = {
+    aliases: number
+    depth: number
+    cost: number
+    nodes: number
+}
 
 function measure(
     context: ValidationContext,
@@ -34,6 +41,8 @@ function measure(
     seenFragments: Set<string>,
 ): void {
     for (const selection of selectionSet.selections) {
+        if (totals.nodes > QUERY_LIMITS.maxNodes) return
+        totals.nodes += 1
         if (selection.kind === Kind.FIELD) {
             if (selection.alias) totals.aliases += 1
             if (COSTLY_FIELDS.has(selection.name.value)) totals.cost += weight
@@ -81,10 +90,13 @@ function measure(
 }
 
 export function queryLimitsRule(context: ValidationContext): ASTVisitor {
+    // Kept across operations so the whole document shares one node budget.
+    let nodes = 0
     return {
         OperationDefinition(node) {
-            const totals: Totals = { aliases: 0, depth: 0, cost: 0 }
+            const totals: Totals = { aliases: 0, depth: 0, cost: 0, nodes }
             measure(context, node.selectionSet, 0, 1, totals, new Set())
+            nodes = totals.nodes
             const over: string[] = []
             if (totals.aliases > QUERY_LIMITS.maxAliases)
                 over.push(
@@ -94,6 +106,8 @@ export function queryLimitsRule(context: ValidationContext): ASTVisitor {
                 over.push(`depth ${totals.depth}/${QUERY_LIMITS.maxDepth}`)
             if (totals.cost > QUERY_LIMITS.maxCost)
                 over.push(`cost ${totals.cost}/${QUERY_LIMITS.maxCost}`)
+            if (totals.nodes > QUERY_LIMITS.maxNodes)
+                over.push(`nodes ${totals.nodes}/${QUERY_LIMITS.maxNodes}`)
             if (over.length > 0) {
                 context.reportError(
                     new GraphQLError(
