@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.119.6](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.5...v2.119.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deploy:** tighten the limits on the deploy hook ([#3938](https://github.com/LucasSantana-Dev/Lucky/issues/3938)) ([061662e](https://github.com/LucasSantana-Dev/Lucky/commit/061662e24211139501fe6769670afd38a534c86c))
+
 ## [2.119.5](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.4...v2.119.5) (2026-12-24)
 
 
