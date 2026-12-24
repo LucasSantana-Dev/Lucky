@@ -1,4 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it, jest } from '@jest/globals'
+import {
+    afterAll,
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    jest,
+} from '@jest/globals'
 
 const captureExceptionMock = jest.fn()
 const captureMessageMock = jest.fn()
@@ -466,6 +474,68 @@ describe('sentry monitoring', () => {
             )
             expect(captured).toBe(true)
             expect(captureMessageMock).toHaveBeenCalledTimes(1)
+        })
+
+        // Whether an entry is still stored shows when the same key is asked
+        // again with a wider window: only a stored entry can throttle it.
+        describe('past the key cap', () => {
+            const start = 1_000_000
+
+            const fill = (prefix: string) => {
+                for (let i = 0; i < 100; i++) {
+                    captureMessageThrottled(`${prefix}:${i}`, 'x')
+                }
+            }
+
+            afterEach(() => {
+                jest.restoreAllMocks()
+            })
+
+            it('drops keys whose window has passed', () => {
+                const now = jest.spyOn(Date, 'now').mockReturnValue(start)
+                captureMessageThrottled(
+                    'cap:expired',
+                    'x',
+                    'warning',
+                    undefined,
+                    1000,
+                )
+                now.mockReturnValue(start + 2000)
+                fill('cap:a')
+
+                expect(
+                    captureMessageThrottled(
+                        'cap:expired',
+                        'x',
+                        'warning',
+                        undefined,
+                        10_000,
+                    ),
+                ).toBe(true)
+            })
+
+            it('keeps keys that are still inside their own window', () => {
+                const now = jest.spyOn(Date, 'now').mockReturnValue(start)
+                captureMessageThrottled(
+                    'cap:live',
+                    'x',
+                    'warning',
+                    undefined,
+                    3_600_000,
+                )
+                now.mockReturnValue(start + 120_000)
+                fill('cap:b')
+
+                expect(
+                    captureMessageThrottled(
+                        'cap:live',
+                        'x',
+                        'warning',
+                        undefined,
+                        3_600_000,
+                    ),
+                ).toBe(false)
+            })
         })
     })
 })

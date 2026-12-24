@@ -151,6 +151,48 @@ describe('POST /api/security/csp-report (#1283)', () => {
         expect(captureMock).not.toHaveBeenCalled()
     })
 
+    describe('Sentry throttle key', () => {
+        const post = (directive: string) =>
+            request(app)
+                .post('/api/security/csp-report')
+                .set('Content-Type', 'application/csp-report')
+                .send(
+                    JSON.stringify({
+                        'csp-report': {
+                            'violated-directive': directive,
+                            'blocked-uri': 'inline',
+                        },
+                    }),
+                )
+                .expect(204)
+
+        test('uses the directive name and keeps the raw text in the extras', async () => {
+            await post("script-src 'self' https://cdn.example")
+
+            expect(captureMock).toHaveBeenCalledWith(
+                'csp:script-src',
+                'CSP violation: script-src blocked inline',
+                'warning',
+                expect.objectContaining({
+                    violatedDirective: "script-src 'self' https://cdn.example",
+                }),
+            )
+        })
+
+        test('groups an unrecognised directive under other', async () => {
+            await post('custom-directive-123')
+
+            expect(captureMock).toHaveBeenCalledWith(
+                'csp:other',
+                'CSP violation: other blocked inline',
+                'warning',
+                expect.objectContaining({
+                    violatedDirective: 'custom-directive-123',
+                }),
+            )
+        })
+    })
+
     describe('third-party noise (#3087)', () => {
         const post = (report: Record<string, string>) =>
             request(app)

@@ -191,14 +191,14 @@ export function setupSecurityRoutes(app: Express): void {
                     const directive = (fields.violatedDirective ?? '').split(
                         ' ',
                     )[0]
+                    // Bounded set of names for metric labels and Sentry keys.
+                    // The raw directive text stays in the logged fields.
+                    const name = KNOWN_DIRECTIVES.has(directive)
+                        ? directive
+                        : 'other'
                     const own = isOwnOrigin(fields)
                     cspViolationsTotal
-                        .labels(
-                            KNOWN_DIRECTIVES.has(directive)
-                                ? directive
-                                : 'other',
-                            own ? 'own' : 'third_party',
-                        )
+                        .labels(name, own ? 'own' : 'third_party')
                         .inc()
                     warnLog({ message: 'csp-violation', data: fields })
                     if (!own && !ALWAYS_REPORT_DIRECTIVES.has(directive)) {
@@ -206,10 +206,8 @@ export function setupSecurityRoutes(app: Express): void {
                     }
                     if (own && isFaviconProbe(directive, fields)) continue
                     captureMessageThrottled(
-                        `csp:${fields.violatedDirective ?? 'unknown'}`,
-                        `CSP violation: ${
-                            fields.violatedDirective ?? 'unknown'
-                        } blocked ${fields.blockedUri ?? 'unknown'}`,
+                        `csp:${name}`,
+                        `CSP violation: ${name} blocked ${fields.blockedUri ?? 'unknown'}`,
                         'warning',
                         fields,
                     )
