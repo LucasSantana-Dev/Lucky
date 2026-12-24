@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.119.5](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.4...v2.119.5) (2026-12-24)
+
+
+### Bug Fixes
+
+* **backend:** pause member lookups after a discord 429 ([#3928](https://github.com/LucasSantana-Dev/Lucky/issues/3928)) ([f324daf](https://github.com/LucasSantana-Dev/Lucky/commit/f324daf0a4bc318a311ec22ff2425dc9ee77a7e8))
+* **backend:** retry transient member lookups and evict oldest cache ([#3802](https://github.com/LucasSantana-Dev/Lucky/issues/3802)) ([eeab78b](https://github.com/LucasSantana-Dev/Lucky/commit/eeab78bc708dfe953fd1f5a3ef3159be656a6bf4)), closes [#3756](https://github.com/LucasSantana-Dev/Lucky/issues/3756)
+* **backend:** tighten input limits on support and csp report routes ([#3933](https://github.com/LucasSantana-Dev/Lucky/issues/3933)) ([9717570](https://github.com/LucasSantana-Dev/Lucky/commit/9717570d7d18e34e84e9d7c2e5b090591da0d1b8))
+* **backend:** tighten the limits on graphql requests ([#3934](https://github.com/LucasSantana-Dev/Lucky/issues/3934)) ([3f503c2](https://github.com/LucasSantana-Dev/Lucky/commit/3f503c2983b0221b0cf287471a8a46e88a77629b))
+* **play:** open direct audio links with YouTube on ([#3923](https://github.com/LucasSantana-Dev/Lucky/issues/3923)) ([a2b7a3f](https://github.com/LucasSantana-Dev/Lucky/commit/a2b7a3f6ba31187d596557b7a32792d611ad14b0))
+* **play:** open direct links only on known file hosts ([#3926](https://github.com/LucasSantana-Dev/Lucky/issues/3926)) ([b14abfc](https://github.com/LucasSantana-Dev/Lucky/commit/b14abfc10e9b4fee9e30d6b743ea998287dcb0f9))
+* **play:** open SoundCloud, Apple Music and Vimeo links with YouTube on ([#3925](https://github.com/LucasSantana-Dev/Lucky/issues/3925)) ([8fa16f3](https://github.com/LucasSantana-Dev/Lucky/commit/8fa16f39af91442865b74b1b6ac8dab3190be566))
+* **play:** read Apple Music links and play the right recording ([#3927](https://github.com/LucasSantana-Dev/Lucky/issues/3927)) ([588520c](https://github.com/LucasSantana-Dev/Lucky/commit/588520cec8562497fd4526685d0b3b4d8467d197))
+
 ## [2.119.4](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.3...v2.119.4) (2026-12-23)
 
 
