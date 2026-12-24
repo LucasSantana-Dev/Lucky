@@ -221,6 +221,8 @@ export function setupSecurityRoutes(app: Express): void {
                     warnLog({
                         message: 'csp-violation',
                         data: {
+                            // Repeated flat: Sentry drops arrays of objects.
+                            ...violations[0],
                             count: violations.length,
                             reports: violations.slice(0, MAX_LOGGED_REPORTS),
                         },

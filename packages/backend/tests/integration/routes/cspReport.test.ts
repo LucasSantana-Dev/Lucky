@@ -51,7 +51,9 @@ describe('POST /api/security/csp-report (#1283)', () => {
         expect(warnLogMock).toHaveBeenCalledTimes(1)
         expect(warnLogMock).toHaveBeenCalledWith({
             message: 'csp-violation',
-            data: {
+            data: expect.objectContaining({
+                violatedDirective: 'script-src',
+                blockedUri: 'https://evil.example/x.js',
                 count: 1,
                 reports: [
                     expect.objectContaining({
@@ -59,7 +61,7 @@ describe('POST /api/security/csp-report (#1283)', () => {
                         blockedUri: 'https://evil.example/x.js',
                     }),
                 ],
-            },
+            }),
         })
         expect(captureMock).toHaveBeenCalledTimes(1)
     })
@@ -84,7 +86,9 @@ describe('POST /api/security/csp-report (#1283)', () => {
         expect(response.status).toBe(204)
         expect(warnLogMock).toHaveBeenCalledWith({
             message: 'csp-violation',
-            data: {
+            data: expect.objectContaining({
+                violatedDirective: 'img-src',
+                blockedUri: 'https://app.example/p.png',
                 count: 1,
                 reports: [
                     expect.objectContaining({
@@ -92,7 +96,7 @@ describe('POST /api/security/csp-report (#1283)', () => {
                         blockedUri: 'https://app.example/p.png',
                     }),
                 ],
-            },
+            }),
         })
         expect(captureMock).toHaveBeenCalledTimes(1)
     })
@@ -126,14 +130,15 @@ describe('POST /api/security/csp-report (#1283)', () => {
 
         expect(warnLogMock).toHaveBeenCalledWith({
             message: 'csp-violation',
-            data: {
+            data: expect.objectContaining({
+                documentUri: 'https://app.example/dashboard',
                 count: 1,
                 reports: [
                     expect.objectContaining({
                         documentUri: 'https://app.example/dashboard',
                     }),
                 ],
-            },
+            }),
         })
     })
 
@@ -164,6 +169,8 @@ describe('POST /api/security/csp-report (#1283)', () => {
         expect(warnLogMock).toHaveBeenCalledWith({
             message: 'csp-violation',
             data: {
+                violatedDirective: 'img-src',
+                blockedUri: 'https://other.example/0.png',
                 count: 20,
                 reports: [0, 1, 2, 3, 4].map((i) =>
                     expect.objectContaining({
