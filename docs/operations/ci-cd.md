@@ -74,7 +74,8 @@ behavior can be tested locally with bash/shellcheck. It:
 1. Validates `DEPLOY_WEBHOOK_SECRET` and `DEPLOY_WEBHOOK_URL`.
 2. Normalizes deploy webhook candidates from `DEPLOY_WEBHOOK_URL` (URL-parse +
    canonical `/webhook/deploy`) and de-duplicates retries.
-3. Sends a signed POST request with retry/backoff across normalized candidates.
+3. Sends a POST request with the shared secret in a header, with retry/backoff
+   across normalized candidates.
 4. Verifies OAuth auth-config contract health with retry and classifies failures
    as `upstream unavailable (5xx)` vs `contract invalid/unready (200 + bad body)`.
 5. Verifies OAuth redirect contract (`/api/auth/discord` 302 redirect shape).
@@ -157,11 +158,11 @@ standby.
 
 Add these repository secrets in **Settings → Secrets and variables → Actions**:
 
-| Secret                   | Description                                                          |
-| ------------------------ | -------------------------------------------------------------------- |
-| `DEPLOY_WEBHOOK_SECRET`  | Shared secret validated by `scripts/deploy.sh`                       |
-| `DEPLOY_WEBHOOK_URL`     | Public deploy endpoint (`https://<domain>/webhook/deploy`)           |
-| `DISCORD_DEPLOY_WEBHOOK` | Optional Discord webhook URL for deploy start/success/failure embeds |
+| Secret                   | Description                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `DEPLOY_WEBHOOK_SECRET`  | Shared secret validated by `scripts/deploy-wrapper.sh` and `scripts/deploy.sh` |
+| `DEPLOY_WEBHOOK_URL`     | Public deploy endpoint (`https://<domain>/webhook/deploy`)                     |
+| `DISCORD_DEPLOY_WEBHOOK` | Optional Discord webhook URL for deploy start/success/failure embeds           |
 
 #### One-time setup via GitHub CLI
 
@@ -215,6 +216,11 @@ If `Deploy to Homelab` fails with `405 Not Allowed`:
 3. Run one bootstrap deploy on the homelab host to update nginx/webhook services:
    `docker compose up -d --remove-orphans nginx webhook`
 4. Re-run `npm run deploy:homelab`.
+
+A manual `POST` without the secret that answers `500` with `request refused`
+means the tunnel, nginx and the hook are all reachable. A `GET` answers `405` by
+design. If the same `500` shows up in the workflow, the secret in GitHub differs
+from the one in the webhook container, or the container has none.
 
 After this bootstrap, future deploys run without SSH through GitHub Actions.
 

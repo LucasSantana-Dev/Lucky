@@ -513,9 +513,10 @@ jobs:
                   #     image. nginx/frontend.conf is COPY'd into
                   #     production-frontend instead (Dockerfile, production-
                   #     frontend stage), so it affects frontend, not nginx.
-                  #     scripts/ci/nginx-plain-http-redirect.sh and
-                  #     nginx-client-ip.sh are not in the image, but their
-                  #     smoke steps only run on the nginx leg.
+                  #     scripts/ci/nginx-plain-http-redirect.sh,
+                  #     nginx-client-ip.sh and nginx-webhook-limits.sh are not
+                  #     in the image, but their smoke steps only run on the
+                  #     nginx leg.
                   #   - CHANGELOG.md is baked into the frontend image only
                   #     (Dockerfile:152, the /changelog page's raw import).
                   #   - .dockerignore shapes the build context for every
@@ -545,7 +546,7 @@ jobs:
                           echo "$CHANGED" | grep -qE '^packages/bot/' && bot=true
                           echo "$CHANGED" | grep -qE '^packages/backend/' && backend=true
                           echo "$CHANGED" | grep -qE '^(packages/frontend/|CHANGELOG\.md$|nginx/frontend\.conf$)' && frontend=true
-                          echo "$CHANGED" | grep -qE '^(nginx/nginx\.conf$|nginx/upstream-active\.conf$|nginx/Dockerfile$|scripts/ci/nginx-plain-http-redirect\.sh$|scripts/ci/nginx-client-ip\.sh$)' && nginx=true
+                          echo "$CHANGED" | grep -qE '^(nginx/nginx\.conf$|nginx/upstream-active\.conf$|nginx/Dockerfile$|scripts/ci/nginx-plain-http-redirect\.sh$|scripts/ci/nginx-client-ip\.sh$|scripts/ci/nginx-webhook-limits\.sh$)' && nginx=true
                           echo "$CHANGED" | grep -qE '^packages/render/' && render=true
                       fi
                   else
@@ -855,6 +856,11 @@ jobs:
             - name: Smoke test nginx client IP
               if: matrix.service == 'nginx'
               run: bash scripts/ci/nginx-client-ip.sh lucky-nginx:ci
+            # Runs the real image and asserts the deploy hook takes only a
+            # small POST at a limited rate, with room for the CI retries.
+            - name: Smoke test nginx deploy hook limits
+              if: matrix.service == 'nginx'
+              run: bash scripts/ci/nginx-webhook-limits.sh lucky-nginx:ci
             # A built image is not a working image: run the real render image
             # under the production limits, wait for its own healthcheck, then
             # render one fixture and assert a JPEG comes back.
