@@ -143,6 +143,7 @@ recreates the bot. Guide: [database-migrations.md](../guides/database-migrations
 | `spotify:blockedUntil`, `spotify:resp:v1:<digest>`               | Spotify gate (both)           | both             |
 | `lucky:spotify_src:*`, `lucky:spotify_isrc:*`                    | bot                           | bot              |
 | `server_playlist_offer:<guild>`                                  | bot                           | bot              |
+| `christmas_mix_offer:2026:<guild>`                               | bot                           | bot              |
 | `job:<id>:progress`, BullMQ `batch-jobs`                         | bot                           | bot, backend     |
 | `webapp:session:*`                                               | backend                       | backend          |
 | `lucky:bot:active:<CLIENT_ID>`                                   | deploy handover lease (#3579) | bot              |

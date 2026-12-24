@@ -86,6 +86,8 @@ import {
     setupServerPlaylistOffer,
 } from '../services/serverPlaylist/serverPlaylistOffer'
 import { handleServerPlaylistButton } from '../functions/music/serverPlaylistButton'
+import { handleChristmasMixButton } from '../functions/music/christmasMixButton'
+import { CHRISTMAS_MIX_BUTTON_PREFIX } from '../services/christmasMix/christmasMix'
 import { serverPlaylistChoice } from '../functions/music/commands/play/serverPlaylistPlay'
 import { executeCommand, executeContextMenu } from './commandsHandler'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
@@ -655,6 +657,9 @@ function buttonFamily(id: string): string | null {
     ) {
         return 'server_playlist_button'
     }
+    if (id.startsWith(CHRISTMAS_MIX_BUTTON_PREFIX)) {
+        return 'christmas_mix_button'
+    }
     if (id === RECAP_YEAR_MIX_BUTTON_ID) return 'recap_year_mix_button'
     if (id === RECAP_YEAR_HOW_BUTTON_ID) return 'recap_year_how_button'
     if (id === RECAP_YEAR_MINE_BUTTON_ID) return 'recap_year_mine_button'
@@ -825,6 +830,11 @@ async function routeButtonInteraction(
         id === SERVER_PLAYLIST_SHUFFLE_BUTTON_ID
     ) {
         await handleServerPlaylistButton(interaction)
+        return
+    }
+    // "Play the mix" on the Christmas card.
+    if (id.startsWith(CHRISTMAS_MIX_BUTTON_PREFIX)) {
+        await handleChristmasMixButton(interaction)
         return
     }
     // "Play the year's mix" on the yearly retrospective.

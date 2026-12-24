@@ -48,6 +48,11 @@ jest.mock('../functions/music/commands/play/serverPlaylistPlay', () => ({
     serverPlaylistChoice: (...args: unknown[]) =>
         serverPlaylistChoiceMock(...(args as [])),
 }))
+const handleChristmasMixButtonMock = jest.fn()
+jest.mock('../functions/music/christmasMixButton', () => ({
+    handleChristmasMixButton: (...args: unknown[]) =>
+        handleChristmasMixButtonMock(...args),
+}))
 const cleanupGuildStateMock = jest.fn()
 const recordGuildJoinMock = jest.fn(async () => undefined)
 const recordGuildLeaveMock = jest.fn(async () => undefined)
@@ -1297,6 +1302,11 @@ describe('eventHandler', () => {
                 'remind_stop:abc',
                 handleReminderStopButtonMock,
                 'reminder_stop_button',
+            ],
+            [
+                'christmas_mix:pt-BR',
+                handleChristmasMixButtonMock,
+                'christmas_mix_button',
             ],
         ])(
             'labels %s with its family and invokes its handler',

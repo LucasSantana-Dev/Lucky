@@ -723,6 +723,16 @@
             "genre": "🏷️ Do gênero {{genre}} escolhido no servidor",
             "autoplay": "🔄 Escolhida pelo autoplay"
         },
+        "christmasMix": {
+            "title": "🎄 Mix de Natal do Lucky",
+            "body": "10 clássicos para a call de hoje:",
+            "button": "Tocar o mix",
+            "footer": "Aparece uma vez só, neste Natal. Administradores desligam os avisos com /recap off",
+            "noTracks": "Não encontrei as músicas do mix agora. Tente `/play` com o que der vontade.",
+            "failed": "❌ Não consegui iniciar o mix. Tente de novo daqui a pouco.",
+            "queued_one": "▶️ {{count}} música do mix de Natal foi adicionada à fila.",
+            "queued_other": "▶️ {{count}} músicas do mix de Natal foram adicionadas à fila."
+        },
         "serverPlaylist": {
             "title": "🎶 Playlist do servidor",
             "body": "As mais pedidas e mais curtidas (👍) aqui nos últimos 30 dias, na ordem da lista. Comece a call com ela:",

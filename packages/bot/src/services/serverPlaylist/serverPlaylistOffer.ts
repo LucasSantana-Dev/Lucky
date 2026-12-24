@@ -13,20 +13,33 @@ import {
 import { EmbedBuilder } from '@discordjs/builders'
 import type { TFunction } from 'i18next'
 import { COLOR } from '@lucky/shared/constants'
-import { redisClient } from '@lucky/shared/services'
-import { errorLog, getPrismaClient, telemetryLog } from '@lucky/shared/utils'
+import { errorLog, telemetryLog } from '@lucky/shared/utils'
 import { translatorForInteraction } from '../../i18n/translatorForInteraction'
-import { resolveGuildQueue } from '../musicManagement/queueResolver'
-import { musicSessionSnapshotService } from '../musicRecommendation/sessionSnapshots'
-import { hasPendingPlayInGuild } from '../onboarding/playOnVoiceJoin'
 import { sanitizeCardText } from '@lucky/shared/services/render/recapCovers'
-import type { CustomClient } from '../../types'
+import {
+    isChristmasMixOpen,
+    offerChristmasMix,
+    wasChristmasMixOffered,
+} from '../christmasMix/christmasMix'
+import {
+    OFFER_TTL_MS,
+    botIsIdle,
+    claimCappedOffer,
+    offerChannelId,
+    recentlyIn,
+    releaseCappedOffer,
+    voiceBlocker,
+    type OfferCap,
+    type OfferOutcome,
+} from './offerGates'
 import { getServerPlaylist, type ServerPlaylistTrack } from './serverPlaylist'
 import {
     renderServerPlaylistCard,
     SERVER_PLAYLIST_FILE_NAME,
     unescapeMarkdown,
 } from './serverPlaylistCard'
+
+export { OFFER_TTL_MS, type OfferOutcome }
 
 /** Plays the playlist in its ranked order, the one the card lists. */
 export const SERVER_PLAYLIST_BUTTON_ID = 'server_playlist'
@@ -45,12 +58,6 @@ export const OFFER_COOLDOWN_MS = 30 * DAY_MS
  * /play in this time, and the offer would only be in the way.
  */
 export const OFFER_DELAY_MS = 20 * 1000
-/**
- * An unclicked offer loses its button after this, so a stale offer cannot
- * start a playlist hours later. Edited, never deleted: deleting messages is a
- * gated destructive interaction here.
- */
-export const OFFER_TTL_MS = 15 * MINUTE_MS
 /** Fewer favorites than this is not a playlist yet. */
 export const MIN_PLAYLIST_TRACKS = 5
 /** A guild without enough favorites is not queried again for this long. */
@@ -58,24 +65,14 @@ const NOT_ENOUGH_RECHECK_MS = 60 * MINUTE_MS
 const REDIS_PREFIX = 'server_playlist_offer:'
 const NAME_LIMIT = 60
 
-export type OfferOutcome =
-    | 'sent'
-    | 'not_a_join'
-    | 'bot_busy'
-    | 'left_voice'
-    | 'pending_play'
-    | 'resume_offered'
-    | 'recap_off'
-    | 'not_enough_tracks'
-    | 'already_offered'
-    | 'no_channel'
-    | 'failed'
-
-// Memory side of the offer cap: the only one when Redis is down, and a cheap
-// first check when it is up. A restart forgets it; Redis does not.
 const offeredAt = new Map<string, number>()
 const notEnoughAt = new Map<string, number>()
 const scheduled = new Set<string>()
+const cap: OfferCap = {
+    claimed: offeredAt,
+    prefix: REDIS_PREFIX,
+    ttlMs: OFFER_COOLDOWN_MS,
+}
 
 /** Test hook: forget every guild. */
 export function resetServerPlaylistOfferState(): void {
@@ -89,31 +86,7 @@ export async function claimOffer(
     guildId: string,
     now = Date.now(),
 ): Promise<boolean> {
-    const last = offeredAt.get(guildId)
-    if (last !== undefined && now - last < OFFER_COOLDOWN_MS) return false
-    if (redisClient.isHealthy()) {
-        const claimed = await redisClient.setNxPx(
-            `${REDIS_PREFIX}${guildId}`,
-            String(now),
-            OFFER_COOLDOWN_MS,
-        )
-        // setNxPx is false both for "already claimed" and for a failed
-        // command. Only a key that is really there means the offer is used.
-        if (!claimed && (await redisClient.get(`${REDIS_PREFIX}${guildId}`))) {
-            offeredAt.set(guildId, now)
-            return false
-        }
-    }
-    offeredAt.set(guildId, now)
-    return true
-}
-
-/** Gives the offer back when it could not be posted. */
-async function releaseOffer(guildId: string): Promise<void> {
-    offeredAt.delete(guildId)
-    if (redisClient.isHealthy()) {
-        await redisClient.del(`${REDIS_PREFIX}${guildId}`)
-    }
+    return claimCappedOffer(cap, guildId, now)
 }
 
 /**
@@ -239,30 +212,6 @@ export async function sendWithCardFallback<T>(
     }
 }
 
-function botIsIdle(client: Client, guild: Guild): boolean {
-    if (guild.members.me?.voice?.channelId) return false
-    const { queue } = resolveGuildQueue(client as CustomClient, guild.id)
-    return !queue || queue.deleted || (!queue.currentTrack && queue.isEmpty())
-}
-
-async function recapChannelOf(guildId: string): Promise<string | null> {
-    const settings = await getPrismaClient().guildSettings.findUnique({
-        where: { guildId },
-        select: { recapChannelId: true },
-    })
-    return settings?.recapChannelId ?? null
-}
-
-function recentlyIn(
-    map: Map<string, number>,
-    guildId: string,
-    now: number,
-    windowMs: number,
-): boolean {
-    const at = map.get(guildId)
-    return at !== undefined && now - at < windowMs
-}
-
 type ReadyOffer = {
     channel: SendableChannels
     tracks: ServerPlaylistTrack[]
@@ -276,22 +225,16 @@ async function readyToOffer(
     now: number,
 ): Promise<ReadyOffer | OfferOutcome> {
     const guildId = guild.id
-    if (!guild.members.cache.get(memberId)?.voice?.channelId) {
-        return 'left_voice'
-    }
-    if (!botIsIdle(client, guild)) return 'bot_busy'
-    if (hasPendingPlayInGuild(guildId)) return 'pending_play'
+    const blocker = voiceBlocker(client, guild, memberId)
+    if (blocker) return blocker
     if (recentlyIn(offeredAt, guildId, now, OFFER_COOLDOWN_MS))
         return 'already_offered'
     if (recentlyIn(notEnoughAt, guildId, now, NOT_ENOUGH_RECHECK_MS)) {
         return 'not_enough_tracks'
     }
 
-    const channelId = await recapChannelOf(guildId)
-    if (!channelId) return 'recap_off'
-    if (await musicSessionSnapshotService.getSnapshot(guildId)) {
-        return 'resume_offered'
-    }
+    const target = await offerChannelId(guildId)
+    if (typeof target === 'string') return target
 
     const tracks = await getServerPlaylist(guildId, new Date(now))
     if (tracks.length < MIN_PLAYLIST_TRACKS) {
@@ -299,7 +242,7 @@ async function readyToOffer(
         return 'not_enough_tracks'
     }
 
-    const channel = guild.channels.cache.get(channelId)
+    const channel = guild.channels.cache.get(target.channelId)
     if (!channel?.isSendable()) return 'no_channel'
     return { channel, tracks }
 }
@@ -338,7 +281,7 @@ export async function offerServerPlaylist(
                 }),
             )
         } catch (error) {
-            await releaseOffer(guildId)
+            await releaseCappedOffer(cap, guildId)
             throw error
         }
         const cleanup = setTimeout(() => {
@@ -375,14 +318,22 @@ export function handleServerPlaylistVoiceJoin(
     if (newState.member?.user?.bot) return 'not_a_join'
     const guild = newState.guild
     if (scheduled.has(guild.id)) return 'already_offered'
-    if (recentlyIn(offeredAt, guild.id, Date.now(), OFFER_COOLDOWN_MS)) {
-        return 'already_offered'
-    }
+    // During the Christmas window the join offers only that mix, and the
+    // playlist's own monthly cap must not block it.
+    const now = Date.now()
+    const used = isChristmasMixOpen(now)
+        ? wasChristmasMixOffered(guild.id, now)
+        : recentlyIn(offeredAt, guild.id, now, OFFER_COOLDOWN_MS)
+    if (used) return 'already_offered'
     if (!botIsIdle(client, guild)) return 'bot_busy'
     scheduled.add(guild.id)
     const timer = setTimeout(() => {
         scheduled.delete(guild.id)
-        void offerServerPlaylist(client, guild, newState.id)
+        // Decided again when the wait ends: the window may have closed.
+        const offer = isChristmasMixOpen(Date.now())
+            ? offerChristmasMix
+            : offerServerPlaylist
+        void offer(client, guild, newState.id)
     }, delayMs)
     timer.unref?.()
     return 'scheduled'
