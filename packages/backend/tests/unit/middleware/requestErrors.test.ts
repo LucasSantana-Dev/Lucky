@@ -5,10 +5,11 @@ import express, {
     type Response,
 } from 'express'
 import request from 'supertest'
-import { captureException, errorLog } from '@lucky/shared/utils'
+import { captureException, errorLog, warnLog } from '@lucky/shared/utils'
 import { setupMiddleware } from '../../../src/middleware'
 import { errorHandler } from '../../../src/middleware/errorHandler'
 import { apiLimiter } from '../../../src/middleware/rateLimit'
+import { setupSecurityRoutes } from '../../../src/routes/security'
 
 jest.unmock('../../../src/middleware/rateLimit')
 
@@ -186,5 +187,51 @@ describe('rate limit on client request errors', () => {
         expect(first.status).toBe(status)
         expect(first.headers.ratelimit).toContain('remaining=99')
         expect(second.headers.ratelimit).toContain('remaining=98')
+    })
+})
+
+describe('CSP report body cap', () => {
+    const report = (padding: number) =>
+        JSON.stringify({
+            'csp-report': {
+                'violated-directive': 'img-src',
+                'blocked-uri': 'inline',
+                padding: 'a'.repeat(padding),
+            },
+        })
+
+    const post = (path: string, body: string) => {
+        const app = express()
+        setupMiddleware(app)
+        setupSecurityRoutes(app)
+        return request(app)
+            .post(path)
+            .set('Content-Type', 'application/json')
+            .send(body)
+    }
+
+    test.each(['/api/security/csp-report', '/API/Security/CSP-Report/'])(
+        'records nothing for JSON over 16 KB on %s',
+        async (path) => {
+            jest.mocked(warnLog).mockClear()
+
+            await post(path, report(17 * 1024)).expect(204)
+
+            expect(warnLog).not.toHaveBeenCalled()
+        },
+    )
+
+    test('records a small JSON report', async () => {
+        jest.mocked(warnLog).mockClear()
+
+        await post('/api/security/csp-report', report(1)).expect(204)
+
+        expect(warnLog).toHaveBeenCalledTimes(1)
+    })
+
+    test('keeps the larger limit on other routes', async () => {
+        const res = await postJson(createApp(), '10.9.9.9', report(17 * 1024))
+
+        expect(res.status).toBe(200)
     })
 })

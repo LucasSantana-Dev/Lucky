@@ -40,6 +40,9 @@ const FIRST_PARTY_DASHBOARD_HOSTS = new Set([
     'lucky-api.lucassantana.tech',
 ])
 
+// Same matching as the router: any case, optional trailing slash.
+const CSP_REPORT_PATH = /^\/api\/security\/csp-report\/?$/i
+
 export function setupMiddleware(app: Express): void {
     const configuredOrigins = getFrontendOrigins()
     const isProduction = process.env.NODE_ENV === 'production'
@@ -183,26 +186,30 @@ export function setupMiddleware(app: Express): void {
     // re-serialising req.body would not reproduce those bytes (key order,
     // whitespace, unicode escapes). Capture is scoped to the one path that
     // needs it so no other request retains a second copy of its body.
-    app.use(
-        express.json({
-            verify: (req, _res, buf) => {
-                // Exact pathname, not a prefix: a public URL that merely
-                // starts with this path has no route behind it and should not
-                // retain a second copy of its body. The optional trailing
-                // slash is included because Express (non-strict routing)
-                // routes it to the same handler, and capturing nothing there
-                // would fail verification on a delivery that did arrive.
-                const requestPath = (
-                    req as { originalUrl?: string }
-                ).originalUrl
-                    ?.split('?')[0]
-                    ?.replace(/\/+$/, '')
-                if (requestPath === TOPGG_WEBHOOK_PATH) {
-                    ;(req as { rawBody?: Buffer }).rawBody = Buffer.from(buf)
-                }
-            },
-        }),
-    )
+    const parseJson = express.json({
+        verify: (req, _res, buf) => {
+            // Exact pathname, not a prefix: a public URL that merely
+            // starts with this path has no route behind it and should not
+            // retain a second copy of its body. The optional trailing
+            // slash is included because Express (non-strict routing)
+            // routes it to the same handler, and capturing nothing there
+            // would fail verification on a delivery that did arrive.
+            const requestPath = (req as { originalUrl?: string }).originalUrl
+                ?.split('?')[0]
+                ?.replace(/\/+$/, '')
+            if (requestPath === TOPGG_WEBHOOK_PATH) {
+                ;(req as { rawBody?: Buffer }).rawBody = Buffer.from(buf)
+            }
+        },
+    })
+    app.use((req: Request, res: Response, next: NextFunction): void => {
+        // The CSP report route parses its own body under a smaller cap.
+        if (CSP_REPORT_PATH.test(req.path)) {
+            next()
+            return
+        }
+        parseJson(req, res, next)
+    })
     // A rejected body skips every route and its limiter, so count it here.
     app.use(
         (err: Error, req: Request, res: Response, next: NextFunction): void => {
