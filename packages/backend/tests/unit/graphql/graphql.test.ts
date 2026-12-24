@@ -1,5 +1,7 @@
 import { describe, test, expect, jest, beforeEach } from '@jest/globals'
 import { readFileSync } from 'node:fs'
+import { request as httpRequest } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import express from 'express'
 import request from 'supertest'
@@ -470,5 +472,129 @@ describe('GraphQL query limits', () => {
 
         expect(res.body.errors).toBeUndefined()
         expect(res.body.data.guild.trackHistory.total).toBe(0)
+    })
+})
+
+describe('GraphQL body limit', () => {
+    const LIMIT = 102_400
+    const query = '{ guilds { id } }'
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        session.mockResolvedValue({ userId: 'u1' })
+        listGuilds.mockResolvedValue([guild])
+    })
+
+    const padding = 'x'.repeat(LIMIT)
+
+    // A short query, so only the size of the body can reject it.
+    const form = (variables: string) =>
+        new URLSearchParams({
+            query,
+            variables: JSON.stringify({ unused: variables }),
+        }).toString()
+
+    const post = () =>
+        request(buildApp()).post('/api/graphql').set('x-session', 'valid')
+
+    const oversized: Array<[string, () => request.Test]> = [
+        [
+            'application/graphql',
+            () =>
+                post()
+                    .set('content-type', 'application/graphql')
+                    .send(`${query} #${padding}`),
+        ],
+        [
+            'urlencoded variables',
+            () =>
+                post()
+                    .set('content-type', 'application/x-www-form-urlencoded')
+                    .send(form(padding)),
+        ],
+        [
+            'urlencoded extensions',
+            () =>
+                post()
+                    .set('content-type', 'application/x-www-form-urlencoded')
+                    .send(
+                        new URLSearchParams({
+                            query,
+                            extensions: JSON.stringify({ unused: padding }),
+                        }).toString(),
+                    ),
+        ],
+        [
+            'multipart operations',
+            () =>
+                post().field(
+                    'operations',
+                    JSON.stringify({ query, variables: { unused: padding } }),
+                ),
+        ],
+        [
+            'multipart map',
+            () =>
+                post()
+                    .field('operations', JSON.stringify({ query }))
+                    .field('map', JSON.stringify({ [padding]: [] })),
+        ],
+    ]
+
+    test.each(oversized)(
+        'answers 413 to an oversized %s body',
+        async (_name, send) => {
+            const res = await send()
+
+            expect(res.status).toBe(413)
+            expect(session).not.toHaveBeenCalled()
+            expect(listGuilds).not.toHaveBeenCalled()
+        },
+    )
+
+    test('stops at the limit when the body has no declared length', async () => {
+        const server = buildApp().listen(0)
+        const { port } = server.address() as AddressInfo
+        const client = httpRequest({
+            port,
+            method: 'POST',
+            path: '/api/graphql',
+            headers: {
+                'content-type': 'application/x-www-form-urlencoded',
+                'x-session': 'valid',
+            },
+        })
+        try {
+            const outcome = new Promise((resolve) => {
+                client.on('response', (res) => resolve(res.statusCode))
+                client.on('error', (error: NodeJS.ErrnoException) =>
+                    resolve(error.code),
+                )
+            })
+            // Chunked and never ended, so the server cannot be waiting for
+            // the rest of the body. Without a declared length it drops the
+            // connection instead of answering 413.
+            client.write(form(padding))
+
+            expect(await outcome).toBe('ECONNRESET')
+            expect(session).not.toHaveBeenCalled()
+            expect(listGuilds).not.toHaveBeenCalled()
+        } finally {
+            client.destroy()
+            server.closeAllConnections()
+            server.close()
+        }
+    })
+
+    test('accepts a body of exactly the maximum size', async () => {
+        const body = form('x'.repeat(LIMIT - form('').length))
+        expect(body).toHaveLength(LIMIT)
+
+        const res = await post()
+            .set('content-type', 'application/x-www-form-urlencoded')
+            .send(body)
+
+        expect(res.body.errors).toBeUndefined()
+        expect(listGuilds).toHaveBeenCalled()
     })
 })

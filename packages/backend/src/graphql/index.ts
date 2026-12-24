@@ -39,6 +39,7 @@ export function createGraphqlHandler() {
         graphiql: false,
         maskedErrors: process.env.NODE_ENV === 'production',
         plugins: [queryLimitsPlugin],
+        maxRequestBodySize: QUERY_LIMITS.maxBodyBytes,
         // Node's server adapter exposes the Express request as `req`.
         context: (initial) =>
             createContext((initial as unknown as { req: Request }).req),

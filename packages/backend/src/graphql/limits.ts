@@ -19,6 +19,9 @@ export const QUERY_LIMITS = {
     maxNodes: 500,
     // Characters in the query string. The dashboard's query is about 1,000.
     maxQueryLength: 8000,
+    // Request body in bytes. Same as the express.json() default (100 KB),
+    // which does not read the other content types.
+    maxBodyBytes: 102_400,
 } as const
 
 // Fields that reach the database. Each costs 1, or LIST_WEIGHT under `guilds`
