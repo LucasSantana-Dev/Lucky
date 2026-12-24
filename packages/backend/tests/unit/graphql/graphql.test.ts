@@ -323,6 +323,17 @@ describe('GraphQL query limits', () => {
         expect(getHistory).not.toHaveBeenCalled()
     })
 
+    test('reports only the limits when a query is over them', async () => {
+        const res = await gql(
+            `{ guild(id: "${GUILD_ID}") { ${aliased(11)} unknownField } }`,
+            'valid',
+        )
+
+        expect(
+            res.body.errors.map((e: { message: string }) => e.message),
+        ).toEqual(['Query exceeds limits: aliases 11/10'])
+    })
+
     test('counts aliases hidden in fragments', async () => {
         const res = await gql(
             `query { guild(id: "${GUILD_ID}") { ...F } }

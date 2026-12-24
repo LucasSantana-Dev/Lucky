@@ -1,5 +1,5 @@
 import type { Express, Request } from 'express'
-import { GraphQLError } from 'graphql'
+import { GraphQLError, validate } from 'graphql'
 import { createSchema, createYoga, type Plugin } from 'graphql-yoga'
 import { createContext } from './context'
 import { QUERY_LIMITS, queryLimitsRule } from './limits'
@@ -18,8 +18,13 @@ const queryLimitsPlugin: Plugin = {
             )
         }
     },
-    onValidate({ addValidationRule }) {
-        addValidationRule(queryLimitsRule)
+    // The limits run on their own first. Setting a result skips the standard
+    // rules, so a query over the limits does not pay for them.
+    onValidate({ params, setResult }) {
+        const errors = validate(params.schema, params.documentAST, [
+            queryLimitsRule,
+        ])
+        if (errors.length > 0) setResult(errors)
     },
 }
 
