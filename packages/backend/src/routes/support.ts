@@ -1,5 +1,6 @@
 import type { Express, Response, Request, NextFunction } from 'express'
 import { createHash } from 'crypto'
+import type { Readable, Writable } from 'stream'
 import multer, { type Multer } from 'multer'
 import { z } from 'zod'
 import { supportLimiter } from '../middleware/rateLimit'
@@ -30,10 +31,30 @@ const uploadLimits = {
     parts: 9,
     fieldNestingDepth: 0,
 }
-const upload: Multer = multer({
+
+// Errors raised while reading the multipart body are the client's. They are
+// recorded at their source so storage failures still reach the 500 handler.
+const bodyReadStarted = new WeakSet<Request>()
+const bodyReadErrors = new WeakSet<Error>()
+
+function readBody(req: Request, parser: Writable): void {
+    const record = (err: Error) => bodyReadErrors.add(err)
+    bodyReadStarted.add(req)
+    // Prepended: multer's own listeners may answer before later ones run.
+    parser.prependListener('error', record)
+    parser.on('file', (_name: string, file: Readable) => {
+        file.prependListener('error', record)
+    })
+    req.pipe(parser)
+}
+
+// A runtime multer option that @types/multer does not list yet.
+const uploadOptions = {
     storage: multer.memoryStorage(),
     limits: uploadLimits,
-})
+    streamHandler: readBody,
+}
+const upload: Multer = multer(uploadOptions)
 
 /**
  * Wraps multer's single-image parse so upload errors map to AppError statuses
@@ -53,6 +74,14 @@ function uploadSingleImage(
                 return
             }
             next(AppError.badRequest(`Upload error: ${err.message}`))
+            return
+        }
+        // Before the body is read, the only failure is an unusable header.
+        if (
+            err &&
+            (!bodyReadStarted.has(req) || bodyReadErrors.has(err as Error))
+        ) {
+            next(AppError.badRequest('Invalid upload'))
             return
         }
         if (err) {

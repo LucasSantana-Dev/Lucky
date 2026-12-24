@@ -7,6 +7,7 @@ import {
     jest,
 } from '@jest/globals'
 import express from 'express'
+import multer from 'multer'
 import request from 'supertest'
 
 // --- Service mock ------------------------------------------------------------
@@ -400,6 +401,47 @@ describe('POST /api/support unreadable multipart bodies', () => {
 
         expect(res.status).toBe(400)
         expect(res.body.error).toBe('Upload error: Too many parts')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['a form cut off after a field', CONTEXT_PART, undefined],
+        ['a form cut off inside a file', `${FILE_HEAD}abc`, undefined],
+        ['a malformed part header', '--b\r\nbad header\r\n\r\nx', undefined],
+        [
+            'an oversized part header',
+            `--b\r\nX-Long: ${'a'.repeat(17 * 1024)}\r\n\r\nx\r\n--b--\r\n`,
+            undefined,
+        ],
+        ['a missing boundary', CONTEXT_PART, 'multipart/form-data'],
+    ])('answers 400 for %s', async (_name, body, type) => {
+        const res = await send(body, type)
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Invalid upload')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it('still answers 500 when storing the upload fails', async () => {
+        const storage = Object.getPrototypeOf(multer.memoryStorage())
+        jest.spyOn(storage, '_handleFile').mockImplementation(((
+            _req: unknown,
+            file: { stream: NodeJS.ReadableStream },
+            done: (err: Error) => void,
+        ) => {
+            file.stream.resume()
+            done(new Error('storage unavailable'))
+        }) as never)
+
+        const res = await request(app)
+            .post('/api/support')
+            .field('context', 'ctx')
+            .attach('image', PNG_BYTES, {
+                filename: 'shot.png',
+                contentType: 'image/png',
+            })
+
+        expect(res.status).toBe(500)
         expect(createMock).not.toHaveBeenCalled()
     })
 })
