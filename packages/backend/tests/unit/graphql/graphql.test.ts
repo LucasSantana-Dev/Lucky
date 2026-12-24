@@ -5,6 +5,17 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import express from 'express'
 import request from 'supertest'
+import { parse, validate } from 'graphql'
+
+// Real graphql, with parse and validate observable.
+jest.mock('graphql', () => {
+    const actual = jest.requireActual<typeof import('graphql')>('graphql')
+    return {
+        ...actual,
+        parse: jest.fn(actual.parse),
+        validate: jest.fn(actual.validate),
+    }
+})
 
 jest.mock('../../../src/services/SessionService', () => ({
     sessionService: { getSession: jest.fn() },
@@ -596,5 +607,35 @@ describe('GraphQL body limit', () => {
 
         expect(res.body.errors).toBeUndefined()
         expect(listGuilds).toHaveBeenCalled()
+    })
+})
+
+describe('GraphQL document handling', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        session.mockResolvedValue({ userId: 'u1' })
+    })
+
+    test('parses and validates the same query again on every request', async () => {
+        const app = buildApp()
+        const query = '{ guilds { unknownField } }'
+        const send = () =>
+            request(app)
+                .post('/api/graphql')
+                .set('x-session', 'valid')
+                .send({ query })
+
+        await send()
+        await send()
+
+        const parsed = jest
+            .mocked(parse)
+            .mock.calls.filter(([source]) => source === query)
+        // The standard rules are the call with more than one rule.
+        const validated = jest
+            .mocked(validate)
+            .mock.calls.filter(([, , rules]) => (rules?.length ?? 0) > 1)
+        expect(parsed).toHaveLength(2)
+        expect(validated).toHaveLength(2)
     })
 })

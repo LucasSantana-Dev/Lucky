@@ -39,6 +39,9 @@ export function createGraphqlHandler() {
         graphiql: false,
         maskedErrors: process.env.NODE_ENV === 'production',
         plugins: [queryLimitsPlugin],
+        // Keep nothing between requests: a cached validation error holds its
+        // whole validation context, and a cached document its syntax tree.
+        parserAndValidationCache: false,
         maxRequestBodySize: QUERY_LIMITS.maxBodyBytes,
         // Node's server adapter exposes the Express request as `req`.
         context: (initial) =>
