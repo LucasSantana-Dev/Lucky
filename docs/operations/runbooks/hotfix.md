@@ -110,8 +110,12 @@ gh run list --repo LucasSantana-Dev/Lucky --workflow=deploy.yml -L 1 \
   --json databaseId,status,conclusion --jq '.[]'
 
 # Box rollout (the deploy runs inside the webhook container)
-ssh homelab 'docker exec lucky-webhook tail -40 /tmp/lucky-deploy.log'
+ssh homelab 'docker exec lucky-webhook cat /tmp/lucky-deploy.log' \
+  | awk '/^===== deploy run /{h=$0; n=0; next} {l[++n]=$0}
+      END{if (h) print h; for (i=(n>40?n-40:0)+1; i<=n; i++) print l[i]}'
 ```
+
+The first line shows the run's time and SHA. Check that it is yours.
 
 Wait for `Deploy complete!` (success), `Rolled Back` (auto-rollback fired — fix
 did not become healthy; the original breakage may persist), or a failure. The
