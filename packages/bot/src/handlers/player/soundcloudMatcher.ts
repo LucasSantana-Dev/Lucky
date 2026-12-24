@@ -886,7 +886,7 @@ export function parseDurationString(duration?: string): number | null {
     if (!duration) return null
     const parts = duration.split(':').map(Number)
     if (parts.some(Number.isNaN)) return null
-    if (parts.length === 2) return parts[0] * 60 + parts[1]
-    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]
-    return null
+    if (parts.length < 2 || parts.length > 3) return null
+    // 0:00 is how a Track says that its length is unknown.
+    return parts.reduce((sum, part) => sum * 60 + part, 0) || null
 }

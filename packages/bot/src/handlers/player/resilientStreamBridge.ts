@@ -173,15 +173,21 @@ function observeStage(
     return durationMs
 }
 
-// Remembers where a Spotify track resolved, keyed by its ISRC when known
-// (every release of the recording shares it) and by the Spotify URL.
+// Links that give a title and an artist but no audio: the bridge has to find
+// the recording somewhere else.
+function hasMetadataOnly(url: string): boolean {
+    return isHost(url, 'open.spotify.com', 'music.apple.com')
+}
+
+// Remembers where a Spotify or Apple Music track resolved, keyed by its ISRC
+// when known (every release of the recording shares it) and by its URL.
 // Tracks from other sources are never cached here.
 function cacheResolution(
     track: BridgeTrack,
     resolution: SourceResolution | null,
 ): void {
     if (!resolution) return
-    if (!track.url || !isHost(track.url, 'open.spotify.com')) return
+    if (!track.url || !hasMetadataOnly(track.url)) return
     if (isPlayProbe()) return
     if (keepCachedEntry.has(track)) return
     // A race loser must not record itself as the source that played.
@@ -379,12 +385,22 @@ function noteNoValidatedHit(
     }
 }
 
+// A version the title asks for ("Duvet - Acoustic", "Creep (Acoustic)") goes
+// back into the query: cleanTitle dropped it, and without it the search finds
+// other takes of the song (#3276).
+function withRequestedVersion(query: string, sourceTitle: string): string {
+    return [query, ...missingVersionMarkers(sourceTitle, query)].join(' ')
+}
+
 async function attemptYtDlpSearch(
     cleanedTitle: string,
     cleanedAuthor: string,
     track: BridgeTrack,
 ): Promise<Readable | null> {
-    const ytQuery = `${cleanSearchQuery(cleanedTitle, cleanedAuthor)} official audio`
+    const ytQuery = `${withRequestedVersion(
+        cleanSearchQuery(cleanedTitle, cleanedAuthor),
+        track.title,
+    )} official audio`
     const startedAt = Date.now()
     try {
         const outcome = await streamValidatedSearchHit(
@@ -470,10 +486,7 @@ async function attemptYtDlpSearch(
 
 // Broader YouTube query: no " official audio" suffix, title cut at its first
 // parenthetical (or reduced to the song core), and only the lead artist when
-// the author field is a credit list. A version the Spotify title asks for
-// ("Duvet - Acoustic") goes back in: cleanTitle dropped it, and without it
-// the search only finds the original, which the duration check rejects
-// (#3276).
+// the author field is a credit list.
 function buildBroadYtQuery(
     cleanedTitle: string,
     cleanedAuthor: string,
@@ -486,8 +499,7 @@ function buildBroadYtQuery(
         computeCoreTitleCandidate(cleanedTitle, cleanedAuthor),
         leadArtist,
     )
-    if (!query) return query
-    return [query, ...missingVersionMarkers(sourceTitle, query)].join(' ')
+    return query ? withRequestedVersion(query, sourceTitle) : query
 }
 
 async function attemptBroadYtDlpSearch(
@@ -1052,17 +1064,20 @@ async function retryExhaustedPass(
 }
 
 /**
- * `onBeforeCreateStream` hook: Spotify has metadata only, so every Spotify
- * track is resolved by the bridge. Running it from this hook skips
+ * `onBeforeCreateStream` hook: Spotify and Apple Music have metadata only, so
+ * their tracks are resolved by the bridge. Running it from this hook skips
  * discord-player's own pre-bridge work (SpotifyExtractor.stream ->
  * requestBridge -> SoundCloudExtractor.bridge does a SoundCloud search and
  * stream resolve before our bridge ever starts) and its generic/fallback
- * second pass. Other sources return null and keep the normal extractor chain.
+ * second pass, which also take the first search hit without checking that it is
+ * the same song. Other sources return null and keep the normal extractor chain.
  */
 export async function streamSpotifyTrackViaBridge(
     track: Pick<Track, 'source'> & BridgeTrack,
 ): Promise<Readable | null> {
-    if (track.source !== 'spotify') return null
+    if (track.source !== 'spotify' && track.source !== 'apple_music') {
+        return null
+    }
     // Two plays of the same Track at once (#3064) ran every stage twice in
     // parallel. The second waits and replays the first one's cached match;
     // the stack names the caller that asked for it.
@@ -1223,7 +1238,7 @@ function raceYtDlpAndSoundCloud(
     track: BridgeTrack,
     cleanedTitle: string,
     cleanedAuthor: string,
-    isSpotifyUrl: boolean,
+    metadataOnly: boolean,
     spotifyCache: SpotifyCacheRead,
     expectedArtists: readonly string[],
 ): Promise<Readable | null> {
@@ -1231,7 +1246,7 @@ function raceYtDlpAndSoundCloud(
         {
             name: 'yt-dlp',
             run: () =>
-                isSpotifyUrl
+                metadataOnly
                     ? attemptSpotifyViaYtDlp(
                           track,
                           cleanedTitle,
@@ -1257,9 +1272,7 @@ function raceYtDlpAndSoundCloud(
 async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
     const cleanedTitle = cleanTitle(track.title)
     const cleanedAuthor = cleanAuthor(track.author)
-    const isSpotifyUrl = track.url
-        ? isHost(track.url, 'open.spotify.com')
-        : false
+    const metadataOnly = track.url ? hasMetadataOnly(track.url) : false
 
     debugLog({
         message: 'Bridge: resolving stream',
@@ -1269,7 +1282,7 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
             cleanedTitle,
             cleanedAuthor,
             hasUrl: Boolean(track.url),
-            isSpotifyUrl,
+            metadataOnly,
         },
     })
 
@@ -1312,7 +1325,7 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
         providerHealthService.isAvailable('soundcloud')
     const expectedArtists = soundCloudArtists(cleanedTitle, cleanedAuthor)
 
-    if (!ytDlpBlocked && track.url && !isSpotifyUrl && !raceSoundCloud) {
+    if (!ytDlpBlocked && track.url && !metadataOnly && !raceSoundCloud) {
         const stream = await attemptYtDlpUrl(track, cleanedTitle)
         if (stream) return stream
         youtubeStages = ['yt-dlp-url']
@@ -1334,7 +1347,7 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
     }
 
     let spotifyCache: SpotifyCacheRead = { cached: null, staleCache: false }
-    if (isSpotifyUrl) {
+    if (metadataOnly) {
         const read = await readSpotifyCache(track, cleanedTitle, ytDlpBlocked)
         if (read.stream) return read.stream
         spotifyCache = read
@@ -1345,17 +1358,17 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
             track,
             cleanedTitle,
             cleanedAuthor,
-            isSpotifyUrl,
+            metadataOnly,
             spotifyCache,
             expectedArtists,
         )
         if (stream) return stream
-        youtubeStages = isSpotifyUrl
+        youtubeStages = metadataOnly
             ? broadSearchTried.has(track)
                 ? ['yt-dlp-search', 'yt-dlp-search-broad']
                 : ['yt-dlp-search']
             : ['yt-dlp-url']
-    } else if (!ytDlpBlocked && isSpotifyUrl) {
+    } else if (!ytDlpBlocked && metadataOnly) {
         const stream = await attemptSpotifyViaYtDlp(
             track,
             cleanedTitle,

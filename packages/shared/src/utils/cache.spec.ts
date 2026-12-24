@@ -27,6 +27,17 @@ describe('TtlCache', () => {
         expect(cache.get('k')).toBeUndefined()
     })
 
+    it('allows a per-entry TTL without changing the default TTL', () => {
+        jest.useFakeTimers()
+        const cache = new TtlCache<string>({ ttlMs: 1000, maxEntries: 10 })
+        cache.set('default', 'default-value')
+        cache.set('short', 'short-value', 100)
+
+        jest.advanceTimersByTime(101)
+        expect(cache.get('short')).toBeUndefined()
+        expect(cache.get('default')).toBe('default-value')
+    })
+
     it('evicts the oldest-written key when over capacity', () => {
         const cache = new TtlCache<number>({ ttlMs: 10_000, maxEntries: 2 })
         cache.set('a', 1)

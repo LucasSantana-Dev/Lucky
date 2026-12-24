@@ -17,22 +17,43 @@ function isWebLink(query: string): boolean {
     }
 }
 
+function isTypeOfOtherSite(extractor: BaseExtractor, type: unknown): boolean {
+    switch (type) {
+        // No site known for the host: a direct audio link.
+        case QueryType.ARBITRARY:
+        case QueryType.APPLE_MUSIC_SONG:
+        case QueryType.APPLE_MUSIC_ALBUM:
+        case QueryType.APPLE_MUSIC_PLAYLIST:
+        case QueryType.VIMEO:
+            return true
+        case QueryType.SOUNDCLOUD_TRACK:
+        case QueryType.SOUNDCLOUD_PLAYLIST:
+            // Searching, not about to play.
+            return extractor.context.getContext() === null
+        default:
+            return false
+    }
+}
+
 /**
- * The YouTube extractor accepts every string and is asked before the
- * attachment extractor, so it took direct audio links ("https://host/a.mp3")
- * and failed on them. This leaves those links to the extractors after it.
+ * The YouTube extractor accepts every string and is asked before SoundCloud,
+ * Apple Music, Vimeo and the attachment extractor, so it took their links and
+ * failed on them. This leaves those links to the extractors after it.
  *
- * discord-player types a link as ARBITRARY when it knows no site for the host.
- * That covers YouTube hosts it does not list ("www.youtu.be") and text that
- * parses as a URL ("Artist: Song"): YouTube still takes both. Links of other
- * types stay with YouTube too: the next extractor, SoundCloud, would search an
- * artist page address as if it were a song name.
+ * YouTube still takes:
+ * - its own hosts that discord-player does not list ("www.youtu.be") and text
+ *   that parses as a URL ("Artist: Song"), both typed ARBITRARY;
+ * - links typed AUTO_SEARCH (an artist page, a SoundCloud profile): the next
+ *   extractor, SoundCloud, would search the address as if it were a song name;
+ * - SoundCloud tracks about to play. discord-player asks again before it
+ *   streams, inside a context that a search does not have, and this extractor
+ *   is what carries them to `createResilientStream`.
  */
-export function leaveDirectLinks(extractor: BaseExtractor): void {
+export function leaveLinksOfOtherSites(extractor: BaseExtractor): void {
     const { validate } = extractor
     extractor.validate = (query, type) => {
         if (
-            type === QueryType.ARBITRARY &&
+            isTypeOfOtherSite(extractor, type) &&
             isWebLink(query) &&
             !isHost(query, ...YOUTUBE_HOSTS)
         ) {
