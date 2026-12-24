@@ -724,6 +724,16 @@
             "genre": "🏷️ From the {{genre}} genre this server picked",
             "autoplay": "🔄 Picked by autoplay"
         },
+        "christmasMix": {
+            "title": "🎄 Lucky's Christmas mix",
+            "body": "10 classics for today's call:",
+            "button": "Play the mix",
+            "footer": "Shows up only once, this Christmas. Admins turn these messages off with /recap off",
+            "noTracks": "I couldn't find the mix songs right now. Try `/play` with whatever you feel like.",
+            "failed": "❌ I couldn't start the mix. Try again in a moment.",
+            "queued_one": "▶️ {{count}} song from the Christmas mix was added to the queue.",
+            "queued_other": "▶️ {{count}} songs from the Christmas mix were added to the queue."
+        },
         "serverPlaylist": {
             "title": "🎶 Server playlist",
             "body": "The most requested and most liked (👍) songs here in the last 30 days, in the listed order. Start the call with it:",

@@ -63,6 +63,37 @@ export async function startServerPlaylist(
     const tracks = await load(guildId)
     const ordered = order === 'shuffled' ? shuffled(tracks) : tracks
 
+    const result = await startTracks(
+        client,
+        starter,
+        voiceChannel,
+        ordered,
+        'server playlist',
+    )
+    if (!result.ok) return result
+    telemetryLog('server_playlist', {
+        guildId,
+        kind: 'played',
+        order,
+        queued: String(result.queued),
+    })
+    return { ...result, tracks: ordered }
+}
+
+type TracksStart =
+    | { ok: true; queued: number; started: boolean }
+    | { ok: false; reason: 'no_tracks' | 'failed' }
+
+/** Plays a fixed list: the first hit at once, the rest queued behind it. */
+export async function startTracks(
+    client: CustomClient,
+    starter: PlaylistStarter,
+    voiceChannel: VoiceBasedChannel,
+    ordered: { title: string; author: string }[],
+    label: string,
+): Promise<TracksStart> {
+    const guildId = starter.guildId as string
+
     let first: Track | null = null
     let next = 0
     while (!first && next < ordered.length) {
@@ -78,7 +109,7 @@ export async function startServerPlaylist(
         await playMix(client, starter, voiceChannel, [first])
     } catch (error) {
         errorLog({
-            message: 'server playlist: play failed',
+            message: `${label}: play failed`,
             error,
             data: { guildId },
         })
@@ -99,13 +130,7 @@ export async function startServerPlaylist(
         }
         queued += found.length
     }
-    telemetryLog('server_playlist', {
-        guildId,
-        kind: 'played',
-        order,
-        queued: String(queued),
-    })
-    return { ok: true, queued, tracks: ordered, started }
+    return { ok: true, queued, started }
 }
 
 /**
@@ -116,10 +141,26 @@ export async function startServerPlaylist(
 export async function handleServerPlaylistButton(
     interaction: ButtonInteraction,
 ): Promise<void> {
-    const guildId = interaction.guildId
-    if (!guildId) return
+    if (!interaction.guildId) return
+    const order: PlaylistOrder =
+        interaction.customId === SERVER_PLAYLIST_SHUFFLE_BUTTON_ID
+            ? 'shuffled'
+            : 'ranked'
+    await oncePerMessage(interaction, () =>
+        playFromButton(
+            interaction,
+            'music.serverPlaylist',
+            (client, voiceChannel) =>
+                startServerPlaylist(client, interaction, voiceChannel, order),
+        ),
+    )
+}
 
-    // Claimed before the first await: a double click queues the list once.
+/** Claimed before the first await: a double click queues the list once. */
+export async function oncePerMessage(
+    interaction: ButtonInteraction,
+    play: () => Promise<void>,
+): Promise<void> {
     const messageId = interaction.message.id
     if (clicked.has(messageId)) {
         await interaction.deferUpdate()
@@ -127,19 +168,23 @@ export async function handleServerPlaylistButton(
     }
     clicked.add(messageId)
     try {
-        const order: PlaylistOrder =
-            interaction.customId === SERVER_PLAYLIST_SHUFFLE_BUTTON_ID
-                ? 'shuffled'
-                : 'ranked'
-        await playFromButton(interaction, order)
+        await play()
     } finally {
         clicked.delete(messageId)
     }
 }
 
-async function playFromButton(
+/** The click rules every offer card shares, around its own way of playing. */
+export async function playFromButton(
     interaction: ButtonInteraction,
-    order: PlaylistOrder,
+    keys: 'music.serverPlaylist' | 'music.christmasMix',
+    start: (
+        client: CustomClient,
+        voiceChannel: VoiceBasedChannel,
+    ) => Promise<
+        | { ok: true; queued: number }
+        | { ok: false; reason: 'no_tracks' | 'failed' }
+    >,
 ): Promise<void> {
     await interaction.deferUpdate()
 
@@ -169,23 +214,18 @@ async function playFromButton(
     }
 
     const client = interaction.client as unknown as CustomClient
-    const result = await startServerPlaylist(
-        client,
-        interaction,
-        voiceChannel,
-        order,
-    )
+    const result = await start(client, voiceChannel)
     if (!result.ok) {
         await reply(
             t(
                 result.reason === 'failed'
-                    ? 'music.serverPlaylist.failed'
-                    : 'music.serverPlaylist.noTracks',
+                    ? `${keys}.failed`
+                    : `${keys}.noTracks`,
             ),
         )
         return
     }
 
     await interaction.message.edit({ components: [] }).catch(() => undefined)
-    await reply(t('music.serverPlaylist.queued', { count: result.queued }))
+    await reply(t(`${keys}.queued`, { count: result.queued }))
 }
