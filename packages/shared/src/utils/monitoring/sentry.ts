@@ -165,7 +165,15 @@ export function captureMessage(
     })
 }
 
-const lastThrottledCaptureAt = new Map<string, number>()
+// Above this many keys, entries whose window has passed are dropped.
+const MAX_THROTTLE_KEYS = 100
+const throttledCaptures = new Map<string, { at: number; windowMs: number }>()
+
+function dropExpiredThrottleKeys(now: number): void {
+    for (const [key, { at, windowMs }] of throttledCaptures) {
+        if (now - at >= windowMs) throttledCaptures.delete(key)
+    }
+}
 
 /**
  * Capture a message in Sentry at most once per `windowMs` for a given `key`,
@@ -192,11 +200,12 @@ export function captureMessageThrottled(
         return false
     }
     const now = Date.now()
-    const last = lastThrottledCaptureAt.get(key)
+    const last = throttledCaptures.get(key)?.at
     if (last !== undefined && now - last < windowMs) {
         return false
     }
-    lastThrottledCaptureAt.set(key, now)
+    throttledCaptures.set(key, { at: now, windowMs })
+    if (throttledCaptures.size > MAX_THROTTLE_KEYS) dropExpiredThrottleKeys(now)
     captureMessage(message, level, extras)
     return true
 }

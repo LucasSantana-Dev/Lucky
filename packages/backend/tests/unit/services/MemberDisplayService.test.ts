@@ -18,6 +18,9 @@ import { memberDisplayService } from '../../../src/services/MemberDisplayService
 
 const GUILD = '111111111111111111'
 const USER = '222222222222222222'
+const OTHER_GUILD = '333333333333333333'
+const OTHER_USER = '444444444444444444'
+const MEMBER = { user: { id: USER, username: 'luk' } }
 
 function fetchReturns(
     body: unknown,
@@ -32,6 +35,7 @@ function fetchReturns(
                 name.toLowerCase() === 'retry-after' ? retryAfter : null,
         },
         json: async () => body,
+        text: async () => JSON.stringify(body),
     }))
     global.fetch = fn as unknown as typeof fetch
     return fn
@@ -109,7 +113,7 @@ describe('memberDisplayService', () => {
         expect(retryFn).toHaveBeenCalledTimes(1)
     })
 
-    test.each([403, 429, 500, 503])(
+    test.each([403, 500, 503])(
         'temporarily caches HTTP %i failures for 30 seconds',
         async (status) => {
             jest.useFakeTimers()
@@ -129,38 +133,96 @@ describe('memberDisplayService', () => {
         },
     )
 
-    test('honors the Retry-After header for HTTP 429', async () => {
+    test.each([
+        ['the body over the header', { retry_after: 5 }, '45', 5_000],
+        ['a fractional body value', { retry_after: 2.5 }, null, 2_500],
+        ['the header without a body value', {}, '45', 45_000],
+        [
+            'at most 60 seconds from the body',
+            { retry_after: 3600 },
+            null,
+            60_000,
+        ],
+        ['at most 60 seconds from the header', {}, '3600', 60_000],
+        [
+            '1 second for a negative body value',
+            { retry_after: -5 },
+            null,
+            1_000,
+        ],
+        ['1 second for a negative header', {}, '-5', 1_000],
+        ['1 second for a malformed header', {}, 'soon', 1_000],
+    ])('pauses for %s after a 429', async (_, body, header, pauseMs) => {
         jest.useFakeTimers()
-        const fn = fetchReturns({}, 429, '45')
-        expect(await memberDisplayService.get(GUILD, USER)).toBeNull()
-        expect(await memberDisplayService.get(GUILD, USER)).toBeNull()
-        expect(fn).toHaveBeenCalledTimes(1)
-
-        jest.advanceTimersByTime(30_000)
+        fetchReturns(body, 429, header)
         await memberDisplayService.get(GUILD, USER)
-        expect(fn).toHaveBeenCalledTimes(1)
 
-        jest.advanceTimersByTime(15_001)
-        const retryFn = fetchReturns({ user: { id: USER, username: 'luk' } })
-        expect(await memberDisplayService.get(GUILD, USER)).toMatchObject({
-            name: 'luk',
-        })
-        expect(retryFn).toHaveBeenCalledTimes(1)
+        const fn = fetchReturns(MEMBER)
+        jest.advanceTimersByTime(pauseMs - 1)
+        await memberDisplayService.get(OTHER_GUILD, USER)
+        expect(fn).not.toHaveBeenCalled()
+
+        jest.advanceTimersByTime(1)
+        await memberDisplayService.get(OTHER_GUILD, USER)
+        expect(fn).toHaveBeenCalledTimes(1)
     })
 
-    test('accepts an HTTP-date Retry-After header', async () => {
-        jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00.000Z') })
-        const retryAt = new Date('2026-01-01T00:00:45.000Z').toUTCString()
-        const fn = fetchReturns({}, 429, retryAt)
-        await memberDisplayService.get(GUILD, USER)
+    test('pauses every guild for 1 second after a 429 with no delay', async () => {
+        jest.useFakeTimers()
+        fetchReturns({}, 429)
+        expect(await memberDisplayService.get(GUILD, USER)).toBeNull()
 
-        jest.advanceTimersByTime(45_001)
-        const retryFn = fetchReturns({ user: { id: USER, username: 'luk' } })
+        const fn = fetchReturns(MEMBER)
+        jest.advanceTimersByTime(999)
+        expect(
+            await memberDisplayService.get(OTHER_GUILD, OTHER_USER),
+        ).toBeNull()
+        expect(fn).not.toHaveBeenCalled()
+
+        jest.advanceTimersByTime(1)
         expect(await memberDisplayService.get(GUILD, USER)).toMatchObject({
             name: 'luk',
         })
         expect(fn).toHaveBeenCalledTimes(1)
-        expect(retryFn).toHaveBeenCalledTimes(1)
+    })
+
+    test('keeps the longer pause when an in-flight lookup gets a shorter 429', async () => {
+        jest.useFakeTimers()
+        const limited = (seconds: number) => ({
+            status: 429,
+            headers: { get: () => null },
+            text: async () => JSON.stringify({ retry_after: seconds }),
+        })
+        global.fetch = jest
+            .fn<() => Promise<unknown>>()
+            .mockResolvedValueOnce(limited(30))
+            .mockResolvedValueOnce(limited(2)) as unknown as typeof fetch
+        await Promise.all([
+            memberDisplayService.get(GUILD, USER),
+            memberDisplayService.get(OTHER_GUILD, OTHER_USER),
+        ])
+
+        const fn = fetchReturns(MEMBER)
+        jest.advanceTimersByTime(29_999)
+        await memberDisplayService.get(OTHER_GUILD, USER)
+        expect(fn).not.toHaveBeenCalled()
+    })
+
+    test('pauses by the header when the 429 body cannot be read', async () => {
+        jest.useFakeTimers()
+        global.fetch = jest.fn(async () => ({
+            status: 429,
+            headers: { get: () => '45' },
+            text: async () => {
+                throw new Error('aborted')
+            },
+        })) as unknown as typeof fetch
+        await memberDisplayService.get(GUILD, USER)
+
+        const fn = fetchReturns(MEMBER)
+        jest.advanceTimersByTime(44_999)
+        await memberDisplayService.get(OTHER_GUILD, USER)
+        expect(fn).not.toHaveBeenCalled()
     })
 
     test('retries after a network error or incomplete response', async () => {

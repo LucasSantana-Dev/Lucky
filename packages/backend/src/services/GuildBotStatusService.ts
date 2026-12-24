@@ -21,7 +21,15 @@ const BOT_GUILD_CACHE_TTL_MS = 60_000
 const RATE_LIMIT_RETRIES = 2
 const MAX_RATE_LIMIT_WAIT_MS = 5_000
 
-function retryAfterMs(response: Response, body: string): number | null {
+/**
+ * The wait a Discord 429 asks for: body `retry_after`, else the header. Null
+ * when neither gives one, or when it is longer than `maxMs`.
+ */
+export function retryAfterMs(
+    response: Response,
+    body: string,
+    maxMs: number = MAX_RATE_LIMIT_WAIT_MS,
+): number | null {
     let seconds: number | null = null
     try {
         const parsed = JSON.parse(body) as { retry_after?: unknown }
@@ -37,7 +45,7 @@ function retryAfterMs(response: Response, body: string): number | null {
     }
     if (seconds === null || seconds < 0) return null
     const ms = Math.ceil(seconds * 1000)
-    return ms <= MAX_RATE_LIMIT_WAIT_MS ? ms : null
+    return ms <= maxMs ? ms : null
 }
 
 /**

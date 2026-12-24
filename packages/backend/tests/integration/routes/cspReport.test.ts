@@ -54,6 +54,13 @@ describe('POST /api/security/csp-report (#1283)', () => {
             data: expect.objectContaining({
                 violatedDirective: 'script-src',
                 blockedUri: 'https://evil.example/x.js',
+                count: 1,
+                reports: [
+                    expect.objectContaining({
+                        violatedDirective: 'script-src',
+                        blockedUri: 'https://evil.example/x.js',
+                    }),
+                ],
             }),
         })
         expect(captureMock).toHaveBeenCalledTimes(1)
@@ -82,6 +89,13 @@ describe('POST /api/security/csp-report (#1283)', () => {
             data: expect.objectContaining({
                 violatedDirective: 'img-src',
                 blockedUri: 'https://app.example/p.png',
+                count: 1,
+                reports: [
+                    expect.objectContaining({
+                        violatedDirective: 'img-src',
+                        blockedUri: 'https://app.example/p.png',
+                    }),
+                ],
             }),
         })
         expect(captureMock).toHaveBeenCalledTimes(1)
@@ -118,16 +132,30 @@ describe('POST /api/security/csp-report (#1283)', () => {
             message: 'csp-violation',
             data: expect.objectContaining({
                 documentUri: 'https://app.example/dashboard',
+                count: 1,
+                reports: [
+                    expect.objectContaining({
+                        documentUri: 'https://app.example/dashboard',
+                    }),
+                ],
             }),
         })
     })
 
-    test('caps the number of reports processed per request', async () => {
-        const reports = Array.from({ length: 50 }, () => ({
+    test('writes one log record per request, with a count and the first reports', async () => {
+        const { cspViolationsTotal } =
+            await import('../../../src/utils/prometheus')
+        const total = async () =>
+            (await cspViolationsTotal.get()).values.reduce(
+                (sum: number, { value }: { value: number }) => sum + value,
+                0,
+            )
+        const before = await total()
+        const reports = Array.from({ length: 50 }, (_, i) => ({
             type: 'csp-violation',
             body: {
                 effectiveDirective: 'img-src',
-                blockedURL: 'https://evil.example/p.png',
+                blockedURL: `https://other.example/${i}.png`,
             },
         }))
 
@@ -137,7 +165,21 @@ describe('POST /api/security/csp-report (#1283)', () => {
             .send(JSON.stringify(reports))
             .expect(204)
 
-        expect(warnLogMock.mock.calls.length).toBeLessThanOrEqual(20)
+        expect(warnLogMock).toHaveBeenCalledTimes(1)
+        expect(warnLogMock).toHaveBeenCalledWith({
+            message: 'csp-violation',
+            data: {
+                violatedDirective: 'img-src',
+                blockedUri: 'https://other.example/0.png',
+                count: 20,
+                reports: [0, 1, 2, 3, 4].map((i) =>
+                    expect.objectContaining({
+                        blockedUri: `https://other.example/${i}.png`,
+                    }),
+                ),
+            },
+        })
+        expect(await total()).toBe(before + 20)
     })
 
     test('ignores an empty/garbage payload without logging and returns 204', async () => {
@@ -149,6 +191,48 @@ describe('POST /api/security/csp-report (#1283)', () => {
         expect(response.status).toBe(204)
         expect(warnLogMock).not.toHaveBeenCalled()
         expect(captureMock).not.toHaveBeenCalled()
+    })
+
+    describe('Sentry throttle key', () => {
+        const post = (directive: string) =>
+            request(app)
+                .post('/api/security/csp-report')
+                .set('Content-Type', 'application/csp-report')
+                .send(
+                    JSON.stringify({
+                        'csp-report': {
+                            'violated-directive': directive,
+                            'blocked-uri': 'inline',
+                        },
+                    }),
+                )
+                .expect(204)
+
+        test('uses the directive name and keeps the raw text in the extras', async () => {
+            await post("script-src 'self' https://cdn.example")
+
+            expect(captureMock).toHaveBeenCalledWith(
+                'csp:script-src',
+                'CSP violation: script-src blocked inline',
+                'warning',
+                expect.objectContaining({
+                    violatedDirective: "script-src 'self' https://cdn.example",
+                }),
+            )
+        })
+
+        test('groups an unrecognised directive under other', async () => {
+            await post('custom-directive-123')
+
+            expect(captureMock).toHaveBeenCalledWith(
+                'csp:other',
+                'CSP violation: other blocked inline',
+                'warning',
+                expect.objectContaining({
+                    violatedDirective: 'custom-directive-123',
+                }),
+            )
+        })
     })
 
     describe('third-party noise (#3087)', () => {

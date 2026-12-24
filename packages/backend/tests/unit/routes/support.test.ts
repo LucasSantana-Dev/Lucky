@@ -7,6 +7,7 @@ import {
     jest,
 } from '@jest/globals'
 import express from 'express'
+import multer from 'multer'
 import request from 'supertest'
 
 // --- Service mock ------------------------------------------------------------
@@ -324,6 +325,124 @@ describe('POST /api/support', () => {
             .post('/api/support')
             .field('context', 'ctx')
         expect(res.status).toBe(201)
+    })
+})
+
+describe('POST /api/support multipart limits', () => {
+    const submit = () =>
+        request(app).post('/api/support').field('context', 'ctx')
+
+    it('accepts every form field with the longest multi-byte context and an image', async () => {
+        const context = '\u20ac'.repeat(4000) // 3 bytes each in UTF-8
+        const res = await request(app)
+            .post('/api/support')
+            .field('context', context)
+            .field('cid', 'c'.repeat(64))
+            .field('guildId', '123456789012345678')
+            .field('category', '\u20ac'.repeat(64))
+            .field('sid', 's'.repeat(64))
+            .attach('image', PNG_BYTES, {
+                filename: 'shot.png',
+                contentType: 'image/png',
+            })
+
+        expect(res.status).toBe(201)
+        expect(createMock).toHaveBeenCalledWith(
+            expect.objectContaining({ context }),
+        )
+    })
+
+    it('accepts 8 fields plus one file', async () => {
+        const req = submit()
+        for (let i = 0; i < 7; i++) req.field(`extra${i}`, 'x')
+        const res = await req.attach('image', PNG_BYTES, {
+            filename: 'shot.png',
+            contentType: 'image/png',
+        })
+
+        expect(res.status).toBe(201)
+    })
+
+    it('rejects more than 8 fields with 400', async () => {
+        const req = submit()
+        for (let i = 0; i < 8; i++) req.field(`extra${i}`, 'x')
+        const res = await req
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Upload error: Too many fields')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it('rejects a field value over 16 KB with 400', async () => {
+        const res = await submit().field('extra', 'x'.repeat(16 * 1024 + 1))
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Upload error: Field value too long')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('POST /api/support unreadable multipart bodies', () => {
+    const CONTEXT_PART =
+        '--b\r\nContent-Disposition: form-data; name="context"\r\n\r\nctx\r\n'
+    const FILE_HEAD =
+        '--b\r\nContent-Disposition: form-data; name="image"; filename="a.png"\r\n' +
+        'Content-Type: image/png\r\n\r\n'
+
+    const send = (body: string, type = 'multipart/form-data; boundary=b') =>
+        request(app).post('/api/support').set('Content-Type', type).send(body)
+
+    it('counts parts without a disposition against the part limit', async () => {
+        const res = await send(
+            CONTEXT_PART +
+                '--b\r\nX-Part: 1\r\n\r\nx\r\n'.repeat(9) +
+                '--b--\r\n',
+        )
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Upload error: Too many parts')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['a form cut off after a field', CONTEXT_PART, undefined],
+        ['a form cut off inside a file', `${FILE_HEAD}abc`, undefined],
+        ['a malformed part header', '--b\r\nbad header\r\n\r\nx', undefined],
+        [
+            'an oversized part header',
+            `--b\r\nX-Long: ${'a'.repeat(17 * 1024)}\r\n\r\nx\r\n--b--\r\n`,
+            undefined,
+        ],
+        ['a missing boundary', CONTEXT_PART, 'multipart/form-data'],
+    ])('answers 400 for %s', async (_name, body, type) => {
+        const res = await send(body, type)
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Invalid upload')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it('still answers 500 when storing the upload fails', async () => {
+        const storage = Object.getPrototypeOf(multer.memoryStorage())
+        jest.spyOn(storage, '_handleFile').mockImplementation(((
+            _req: unknown,
+            file: { stream: NodeJS.ReadableStream },
+            done: (err: Error) => void,
+        ) => {
+            file.stream.resume()
+            done(new Error('storage unavailable'))
+        }) as never)
+
+        const res = await request(app)
+            .post('/api/support')
+            .field('context', 'ctx')
+            .attach('image', PNG_BYTES, {
+                filename: 'shot.png',
+                contentType: 'image/png',
+            })
+
+        expect(res.status).toBe(500)
+        expect(createMock).not.toHaveBeenCalled()
     })
 })
 
