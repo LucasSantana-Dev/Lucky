@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.120.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.6...v2.120.0) (2026-12-24)
+
+
+### Features
+
+* **bot:** offer a christmas mix when someone joins voice ([#3939](https://github.com/LucasSantana-Dev/Lucky/issues/3939)) ([51cbc8e](https://github.com/LucasSantana-Dev/Lucky/commit/51cbc8ed51992d78bdf98d3b0f05da9d16c84e9d))
+
 ## [2.119.6](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.5...v2.119.6) (2026-12-24)
 
 
