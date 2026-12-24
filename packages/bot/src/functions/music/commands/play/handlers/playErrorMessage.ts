@@ -64,7 +64,7 @@ function noResultsMessage(
     if (isUnsupportedLinkFailure(error, query)) {
         return t
             ? t('music.errors.unsupportedLink')
-            : "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name."
+            : "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or audio file links from Discord, archive.org and raw.githubusercontent.com. You can also type the song name."
     }
     return t
         ? t('music.errors.noResults')

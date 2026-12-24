@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 const isExtractorDegradedMock = jest.fn(() => false)
 
 const errorLogMock = jest.fn()
@@ -182,6 +184,9 @@ describe('resolvePlayErrorMessage for YouTube links', () => {
             'https://example.com/song',
         )
         expect(fallback).toMatch(/link isn't supported/i)
+        expect(fallback).toContain(
+            'audio file links from Discord, archive.org and raw.githubusercontent.com',
+        )
         expect(fallback).not.toContain('attachmentextractor')
     })
 
@@ -347,4 +352,26 @@ describe('logPlayFailure', () => {
             data: { query: 'q', guildId: 'g1' },
         })
     })
+})
+
+describe('unsupported link text', () => {
+    it.each(['en', 'es', 'pt-BR'])(
+        'names the accepted file hosts in %s',
+        (locale) => {
+            const { music } = JSON.parse(
+                readFileSync(
+                    join(__dirname, `../../../../../locales/${locale}.json`),
+                    'utf8',
+                ),
+            )
+
+            for (const host of [
+                'Discord',
+                'archive.org',
+                'raw.githubusercontent.com',
+            ]) {
+                expect(music.errors.unsupportedLink).toContain(host)
+            }
+        },
+    )
 })
