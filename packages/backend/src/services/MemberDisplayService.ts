@@ -2,11 +2,14 @@ import { getClient, getBotToken } from '../utils/discordClientAccessor'
 import { TtlCache } from '@lucky/shared/utils/cache'
 import { debugLog } from '@lucky/shared/utils'
 import { isSnowflakeId } from '../schemas/common'
+import { retryAfterMs } from './GuildBotStatusService'
 
 const DISCORD_API_BASE_URL = 'https://discord.com/api/v10'
 const CACHE_TTL_MS = 10 * 60 * 1000
 const TRANSIENT_CACHE_TTL_MS = 30 * 1000
 const MAX_CACHE_ENTRIES = 2000
+const DEFAULT_PAUSE_MS = 1_000
+const MAX_PAUSE_MS = 60_000
 
 export interface MemberDisplay {
     name: string
@@ -26,7 +29,7 @@ interface DiscordMemberPayload {
 
 type FetchResult =
     | { type: 'cache'; value: MemberDisplay | null }
-    | { type: 'transient'; ttlMs: number }
+    | { type: 'transient' }
     | { type: 'retry' }
 
 function fromPayload(
@@ -46,17 +49,6 @@ function fromPayload(
     }
 }
 
-function getRetryAfterMs(value: string | null): number | undefined {
-    if (!value?.trim()) return undefined
-
-    const seconds = Number(value)
-    if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000)
-
-    const retryAt = Date.parse(value)
-    if (Number.isNaN(retryAt)) return undefined
-    return Math.max(0, retryAt - Date.now())
-}
-
 /**
  * Display name and avatar of a guild member, for lists like "who queued the
  * most". Reads the bot's cache first, then Discord's API, and keeps results
@@ -71,6 +63,8 @@ class MemberDisplayService {
         ttlMs: TRANSIENT_CACHE_TTL_MS,
         maxEntries: MAX_CACHE_ENTRIES,
     })
+    /** Set by a 429: no member lookup reaches Discord before this time. */
+    private pausedUntil = 0
 
     async get(guildId: string, userId: string): Promise<MemberDisplay | null> {
         if (!isSnowflakeId(guildId) || !isSnowflakeId(userId)) return null
@@ -82,7 +76,7 @@ class MemberDisplayService {
         const result = await this.fetch(guildId, userId)
         if (result.type === 'retry') return null
         if (result.type === 'transient') {
-            this.transientCache.set(key, null, result.ttlMs)
+            this.transientCache.set(key, null)
             return null
         }
 
@@ -107,7 +101,7 @@ class MemberDisplayService {
         }
 
         const token = getBotToken()
-        if (!token) return { type: 'retry' }
+        if (!token || Date.now() < this.pausedUntil) return { type: 'retry' }
 
         try {
             const response = await fetch(
@@ -122,19 +116,24 @@ class MemberDisplayService {
                 return { type: 'cache', value: null }
             }
 
+            if (response.status === 429) {
+                const body = await response.text().catch(() => '')
+                // No cap in the parser: a longer wait is clamped, not dropped.
+                const waitMs =
+                    retryAfterMs(response, body, Infinity) ?? DEFAULT_PAUSE_MS
+                // Lookups already in flight can each get a 429: keep the latest end.
+                this.pausedUntil = Math.max(
+                    this.pausedUntil,
+                    Date.now() + Math.min(waitMs, MAX_PAUSE_MS),
+                )
+                return { type: 'retry' }
+            }
+
             if (
                 response.status === 403 ||
-                response.status === 429 ||
                 (response.status >= 500 && response.status <= 599)
             ) {
-                const retryAfterMs =
-                    response.status === 429
-                        ? getRetryAfterMs(response.headers.get('retry-after'))
-                        : undefined
-                return {
-                    type: 'transient',
-                    ttlMs: retryAfterMs ?? TRANSIENT_CACHE_TTL_MS,
-                }
+                return { type: 'transient' }
             }
 
             if (!response.ok) return { type: 'retry' }
@@ -143,9 +142,7 @@ class MemberDisplayService {
                 guildId,
                 (await response.json()) as DiscordMemberPayload,
             )
-            return member
-                ? { type: 'cache', value: member }
-                : { type: 'retry' }
+            return member ? { type: 'cache', value: member } : { type: 'retry' }
         } catch (error) {
             debugLog({ message: 'Failed to fetch member display', error })
             return { type: 'retry' }
@@ -156,6 +153,7 @@ class MemberDisplayService {
     clear(): void {
         this.cache.clear()
         this.transientCache.clear()
+        this.pausedUntil = 0
     }
 }
 
