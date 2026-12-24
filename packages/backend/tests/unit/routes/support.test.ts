@@ -381,6 +381,29 @@ describe('POST /api/support multipart limits', () => {
     })
 })
 
+describe('POST /api/support unreadable multipart bodies', () => {
+    const CONTEXT_PART =
+        '--b\r\nContent-Disposition: form-data; name="context"\r\n\r\nctx\r\n'
+    const FILE_HEAD =
+        '--b\r\nContent-Disposition: form-data; name="image"; filename="a.png"\r\n' +
+        'Content-Type: image/png\r\n\r\n'
+
+    const send = (body: string, type = 'multipart/form-data; boundary=b') =>
+        request(app).post('/api/support').set('Content-Type', type).send(body)
+
+    it('counts parts without a disposition against the part limit', async () => {
+        const res = await send(
+            CONTEXT_PART +
+                '--b\r\nX-Part: 1\r\n\r\nx\r\n'.repeat(9) +
+                '--b--\r\n',
+        )
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Upload error: Too many parts')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+})
+
 describe('POST /api/support — staff notification', () => {
     const fetchMock = jest.fn<typeof fetch>()
     const realFetch = global.fetch
