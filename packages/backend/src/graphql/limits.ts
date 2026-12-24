@@ -17,6 +17,8 @@ export const QUERY_LIMITS = {
     maxCost: 30,
     // Selections visited per document, with fragments expanded at each spread.
     maxNodes: 500,
+    // Characters in the query string. The dashboard's query is about 1,000.
+    maxQueryLength: 8000,
 } as const
 
 // Fields that reach the database. Each costs 1, or LIST_WEIGHT under `guilds`

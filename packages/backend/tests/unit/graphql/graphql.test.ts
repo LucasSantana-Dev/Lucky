@@ -1,4 +1,6 @@
 import { describe, test, expect, jest, beforeEach } from '@jest/globals'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import express from 'express'
 import request from 'supertest'
 
@@ -297,12 +299,12 @@ describe('GraphQL query limits', () => {
 
     test('rejects an aliased flood before any resolver runs', async () => {
         const res = await gql(
-            `{ guild(id: "${GUILD_ID}") { ${aliased(200)} } }`,
+            `{ guild(id: "${GUILD_ID}") { ${aliased(150)} } }`,
             'valid',
         )
 
         expect(res.body.errors[0].extensions.code).toBe('QUERY_TOO_COMPLEX')
-        expect(res.body.errors[0].message).toContain('aliases 200/10')
+        expect(res.body.errors[0].message).toContain('aliases 150/10')
         expect(res.body.data).toBeUndefined()
         expect(session).not.toHaveBeenCalled()
         expect(getHistory).not.toHaveBeenCalled()
@@ -371,5 +373,102 @@ describe('GraphQL query limits', () => {
 
         expect(first.body.errors).toBeUndefined()
         expect(generateStats).toHaveBeenCalledTimes(1)
+    })
+
+    // A valid query padded with a comment up to the wanted length.
+    const ofLength = (length: number) =>
+        '{ guilds { id } } #'.padEnd(length, 'x')
+
+    const post = (contentType: string, body: string) =>
+        request(buildApp())
+            .post('/api/graphql')
+            .set('x-session', 'valid')
+            .set('content-type', contentType)
+            .send(body)
+
+    const transports: Array<[string, (query: string) => request.Test]> = [
+        ['application/json', (query) => gql(query, 'valid')],
+        [
+            'application/graphql+json',
+            (query) =>
+                post('application/graphql+json', JSON.stringify({ query })),
+        ],
+        ['application/graphql', (query) => post('application/graphql', query)],
+        [
+            'application/x-www-form-urlencoded',
+            (query) =>
+                post(
+                    'application/x-www-form-urlencoded',
+                    new URLSearchParams({ query }).toString(),
+                ),
+        ],
+        [
+            'multipart/form-data',
+            (query) =>
+                request(buildApp())
+                    .post('/api/graphql')
+                    .set('x-session', 'valid')
+                    .field('operations', JSON.stringify({ query })),
+        ],
+        [
+            'GET',
+            (query) =>
+                request(buildApp())
+                    .get('/api/graphql')
+                    .query({ query })
+                    .set('x-session', 'valid'),
+        ],
+    ]
+
+    test.each(transports)(
+        'rejects a query over the length limit sent as %s',
+        async (_name, send) => {
+            const res = await send(ofLength(8001))
+
+            expect(res.body.errors[0].extensions.code).toBe('QUERY_TOO_COMPLEX')
+            expect(res.body.errors[0].message).toBe(
+                'Query exceeds limits: length 8001/8000',
+            )
+            expect(session).not.toHaveBeenCalled()
+            expect(listGuilds).not.toHaveBeenCalled()
+        },
+    )
+
+    test('accepts a query of exactly the maximum length', async () => {
+        const res = await gql(ofLength(8000), 'valid')
+
+        expect(res.body.errors).toBeUndefined()
+        expect(listGuilds).toHaveBeenCalled()
+    })
+
+    test('answers a body with no parameters as a bad request', async () => {
+        const res = await request(buildApp())
+            .post('/api/graphql')
+            .field('operations', 'null')
+
+        expect(res.body.errors[0].extensions.code).toBe('BAD_REQUEST')
+    })
+
+    test('accepts the query the dashboard sends', async () => {
+        const source = readFileSync(
+            join(
+                __dirname,
+                '../../../../frontend/src/services/trackHistoryGraphql.ts',
+            ),
+            'utf8',
+        )
+        const query = /TRACK_HISTORY_PAGE_QUERY = [^`]*`([^`]*)`/.exec(source)
+        expect(query).not.toBeNull()
+        generateStats.mockResolvedValue(null)
+
+        const res = await gql(query![1], 'valid', {
+            guildId: GUILD_ID,
+            limit: 50,
+            offset: 0,
+            withStats: true,
+        })
+
+        expect(res.body.errors).toBeUndefined()
+        expect(res.body.data.guild.trackHistory.total).toBe(0)
     })
 })

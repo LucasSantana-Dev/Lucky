@@ -1,11 +1,23 @@
 import type { Express, Request } from 'express'
+import { GraphQLError } from 'graphql'
 import { createSchema, createYoga, type Plugin } from 'graphql-yoga'
 import { createContext } from './context'
-import { queryLimitsRule } from './limits'
+import { QUERY_LIMITS, queryLimitsRule } from './limits'
 import { resolvers } from './resolvers'
 import { typeDefs } from './schema'
 
 const queryLimitsPlugin: Plugin = {
+    // Runs before parse and for every content type, including those that
+    // express.json() does not read. `params` is not checked yet at this point.
+    onParams({ params }) {
+        const length = params?.query?.length ?? 0
+        if (length > QUERY_LIMITS.maxQueryLength) {
+            throw new GraphQLError(
+                `Query exceeds limits: length ${length}/${QUERY_LIMITS.maxQueryLength}`,
+                { extensions: { code: 'QUERY_TOO_COMPLEX' } },
+            )
+        }
+    },
     onValidate({ addValidationRule }) {
         addValidationRule(queryLimitsRule)
     },
