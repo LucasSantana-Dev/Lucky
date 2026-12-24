@@ -48,6 +48,8 @@ const MAX_FIELD_LENGTH = 512
 // crafted multi-report payload that fits under the body limit can't fan out into
 // hundreds of log/Sentry writes in a single request.
 const MAX_REPORTS_PER_REQUEST = 20
+// How many of a request's reports are written out in its log record.
+const MAX_LOGGED_REPORTS = 5
 
 const str = (value: unknown): string | undefined =>
     typeof value === 'string' ? value.slice(0, MAX_FIELD_LENGTH) : undefined
@@ -182,6 +184,8 @@ export function setupSecurityRoutes(app: Express): void {
         cspBodyParser,
         (req: Request, res: Response) => {
             try {
+                const violations: Array<ReturnType<typeof pickReportFields>> =
+                    []
                 for (const raw of extractReports(req.body)) {
                     const fields = pickReportFields(raw)
                     // Ignore empty/garbage payloads — only act on a real violation.
@@ -191,28 +195,38 @@ export function setupSecurityRoutes(app: Express): void {
                     const directive = (fields.violatedDirective ?? '').split(
                         ' ',
                     )[0]
+                    // Bounded set of names for metric labels and Sentry keys.
+                    // The raw directive text stays in the logged fields.
+                    const name = KNOWN_DIRECTIVES.has(directive)
+                        ? directive
+                        : 'other'
                     const own = isOwnOrigin(fields)
                     cspViolationsTotal
-                        .labels(
-                            KNOWN_DIRECTIVES.has(directive)
-                                ? directive
-                                : 'other',
-                            own ? 'own' : 'third_party',
-                        )
+                        .labels(name, own ? 'own' : 'third_party')
                         .inc()
-                    warnLog({ message: 'csp-violation', data: fields })
+                    violations.push(fields)
                     if (!own && !ALWAYS_REPORT_DIRECTIVES.has(directive)) {
                         continue
                     }
                     if (own && isFaviconProbe(directive, fields)) continue
                     captureMessageThrottled(
-                        `csp:${fields.violatedDirective ?? 'unknown'}`,
-                        `CSP violation: ${
-                            fields.violatedDirective ?? 'unknown'
-                        } blocked ${fields.blockedUri ?? 'unknown'}`,
+                        `csp:${name}`,
+                        `CSP violation: ${name} blocked ${fields.blockedUri ?? 'unknown'}`,
                         'warning',
                         fields,
                     )
+                }
+                // One record per request, whatever the size of the batch.
+                if (violations.length > 0) {
+                    warnLog({
+                        message: 'csp-violation',
+                        data: {
+                            // Repeated flat: Sentry drops arrays of objects.
+                            ...violations[0],
+                            count: violations.length,
+                            reports: violations.slice(0, MAX_LOGGED_REPORTS),
+                        },
+                    })
                 }
             } catch {
                 // A malformed report must never surface an error to the browser.
