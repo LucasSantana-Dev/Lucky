@@ -10,10 +10,14 @@ const queryLimitsPlugin: Plugin = {
     // Runs before parse and for every content type, including those that
     // express.json() does not read. `params` is not checked yet at this point.
     onParams({ params }) {
-        const length = params?.query?.length ?? 0
-        if (length > QUERY_LIMITS.maxQueryLength) {
+        // Yoga rejects a query that is not a string with its own 400.
+        const query: unknown = params?.query
+        if (
+            typeof query === 'string' &&
+            query.length > QUERY_LIMITS.maxQueryLength
+        ) {
             throw new GraphQLError(
-                `Query exceeds limits: length ${length}/${QUERY_LIMITS.maxQueryLength}`,
+                `Query exceeds limits: length ${query.length}/${QUERY_LIMITS.maxQueryLength}`,
                 { extensions: { code: 'QUERY_TOO_COMPLEX' } },
             )
         }

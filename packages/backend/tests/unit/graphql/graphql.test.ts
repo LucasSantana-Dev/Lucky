@@ -650,3 +650,21 @@ describe('GraphQL document handling', () => {
         expect(validated).toHaveLength(2)
     })
 })
+
+describe('GraphQL query parameter', () => {
+    test.each([
+        ['a long array', Array.from({ length: 9000 }, () => 0)],
+        ['an object with a large length', { length: 9999 }],
+        [
+            'an object whose length cannot be compared',
+            { length: { valueOf: 1, toString: 1 } },
+        ],
+    ])('answers %s as a bad request', async (_name, query) => {
+        const res = await request(buildApp())
+            .post('/api/graphql')
+            .send({ query })
+
+        expect(res.status).toBe(400)
+        expect(res.body.errors[0].extensions.code).toBe('BAD_REQUEST')
+    })
+})
