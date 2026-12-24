@@ -18,6 +18,8 @@ const RADIO_CACHE_TTL_MS = 60 * 60_000
 const CACHE_MAX = 500
 const RADIO_MAX = 50
 const QUOTA_ERROR_CODE = 4
+// DATA_NOT_FOUND: e.g. the radio of a small artist that has none.
+const NO_DATA_ERROR_CODE = 800
 
 export interface DeezerTrack {
     artist: string
@@ -64,6 +66,25 @@ function recall<K, T>(cache: Map<K, CacheEntry<T>>, key: K): T | undefined {
     return undefined
 }
 
+/**
+ * What an error answer means to the caller. "No data" is an answer, not a
+ * failure: it comes back as an empty body.
+ */
+function onDeezerError<T>(
+    error: NonNullable<DeezerError['error']>,
+    path: string,
+): T | null {
+    if (error.code === NO_DATA_ERROR_CODE) return {} as T
+    if (error.code === QUOTA_ERROR_CODE) {
+        pausedUntil = Date.now() + QUOTA_PAUSE_MS
+    }
+    warnLog({
+        message: 'Deezer API answered an error',
+        data: { code: error.code, type: error.type, path: path.split('?')[0] },
+    })
+    return null
+}
+
 /** GET a Deezer path; null on any failure, timeout or quota answer. */
 async function deezerGet<T>(
     path: string,
@@ -84,20 +105,7 @@ async function deezerGet<T>(
             return null
         }
         const body = (await response.json()) as T & DeezerError
-        if (body?.error) {
-            if (body.error.code === QUOTA_ERROR_CODE) {
-                pausedUntil = Date.now() + QUOTA_PAUSE_MS
-            }
-            warnLog({
-                message: 'Deezer API answered an error',
-                data: {
-                    code: body.error.code,
-                    type: body.error.type,
-                    path: path.split('?')[0],
-                },
-            })
-            return null
-        }
+        if (body?.error) return onDeezerError<T>(body.error, path)
         return body
     } catch (error) {
         // The caller gave up (its own deadline): not a Deezer failure.

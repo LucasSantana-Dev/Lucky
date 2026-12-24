@@ -1,15 +1,25 @@
 jest.mock('discord-player', () => {
     const loadMulti = jest.fn().mockResolvedValue(undefined)
-    const register = jest.fn().mockResolvedValue(true)
+    const register = jest.fn(async () => ({ handle: jest.fn() }))
     const MockPlayer = jest.fn().mockImplementation(function (this: any) {
-        this.extractors = { loadMulti, register, on: jest.fn(), off: jest.fn() }
+        this.extractors = {
+            store: new Map(),
+            loadMulti,
+            register,
+            on: jest.fn(),
+            off: jest.fn(),
+        }
         this.setMaxListeners = jest.fn()
         this.events = {
             on: jest.fn(),
             removeAllListeners: jest.fn(),
         }
     })
-    return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+    return {
+        Player: MockPlayer,
+        onBeforeCreateStream: jest.fn(),
+        QueryResolver: {},
+    }
 })
 
 jest.mock('@discord-player/extractor', () => ({
@@ -18,6 +28,7 @@ jest.mock('@discord-player/extractor', () => ({
     AppleMusicExtractor: class MockAppleMusicExtractor {},
     VimeoExtractor: class MockVimeoExtractor {},
     AttachmentExtractor: class MockAttachmentExtractor {},
+    Internal: { AppleMusic: {} },
 }))
 
 jest.mock('discord-player-spotify', () => ({
@@ -84,7 +95,13 @@ describe('playerFactory', () => {
 
             const player = createPlayer({ client: mockClient })
             expect(player).toBeDefined()
-            expect(Player).toHaveBeenCalledWith(mockClient)
+            expect(Player).toHaveBeenCalledWith(mockClient, {
+                queryCache: expect.objectContaining({
+                    resolve: expect.any(Function),
+                }),
+            })
+            const store = player.extractors.store
+            expect(store.values).not.toBe(Map.prototype.values)
         })
     })
 
@@ -207,12 +224,13 @@ describe('playerFactory', () => {
                     if (ext === SpotifyExtractor) {
                         throw new Error('Spotify registration failed')
                     }
-                    return Promise.resolve(true)
+                    return Promise.resolve({ handle: jest.fn() })
                 })
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
                 ) {
                     this.extractors = {
+                        store: new Map(),
                         register,
                         on: jest.fn(),
                         off: jest.fn(),
@@ -223,7 +241,11 @@ describe('playerFactory', () => {
                         removeAllListeners: jest.fn(),
                     }
                 })
-                return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+                return {
+                    Player: MockPlayer,
+                    onBeforeCreateStream: jest.fn(),
+                    QueryResolver: {},
+                }
             })
 
             const { createPlayer } =
@@ -260,12 +282,13 @@ describe('playerFactory', () => {
                     if (ext === SoundCloudExtractor) {
                         throw new Error('SoundCloud registration failed')
                     }
-                    return Promise.resolve(true)
+                    return Promise.resolve({ handle: jest.fn() })
                 })
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
                 ) {
                     this.extractors = {
+                        store: new Map(),
                         register,
                         on: jest.fn(),
                         off: jest.fn(),
@@ -276,7 +299,11 @@ describe('playerFactory', () => {
                         removeAllListeners: jest.fn(),
                     }
                 })
-                return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+                return {
+                    Player: MockPlayer,
+                    onBeforeCreateStream: jest.fn(),
+                    QueryResolver: {},
+                }
             })
 
             const { createPlayer } =
@@ -308,12 +335,13 @@ describe('playerFactory', () => {
             jest.doMock('discord-player', () => {
                 const register = jest.fn().mockImplementation((ext) => {
                     if (ext === SpotifyExtractor) return Promise.resolve(null)
-                    return Promise.resolve(true)
+                    return Promise.resolve({ handle: jest.fn() })
                 })
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
                 ) {
                     this.extractors = {
+                        store: new Map(),
                         register,
                         on: jest.fn(),
                         off: jest.fn(),
@@ -324,7 +352,11 @@ describe('playerFactory', () => {
                         removeAllListeners: jest.fn(),
                     }
                 })
-                return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+                return {
+                    Player: MockPlayer,
+                    onBeforeCreateStream: jest.fn(),
+                    QueryResolver: {},
+                }
             })
 
             const { createPlayer } =
@@ -358,12 +390,13 @@ describe('playerFactory', () => {
                 const register = jest.fn().mockImplementation((ext) => {
                     if (ext === SoundCloudExtractor)
                         return Promise.resolve(null)
-                    return Promise.resolve(true)
+                    return Promise.resolve({ handle: jest.fn() })
                 })
                 const MockPlayer = jest.fn().mockImplementation(function (
                     this: any,
                 ) {
                     this.extractors = {
+                        store: new Map(),
                         register,
                         on: jest.fn(),
                         off: jest.fn(),
@@ -374,7 +407,11 @@ describe('playerFactory', () => {
                         removeAllListeners: jest.fn(),
                     }
                 })
-                return { Player: MockPlayer, onBeforeCreateStream: jest.fn() }
+                return {
+                    Player: MockPlayer,
+                    onBeforeCreateStream: jest.fn(),
+                    QueryResolver: {},
+                }
             })
 
             const { createPlayer } =

@@ -2,7 +2,6 @@ import {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
-    PermissionFlagsBits,
     type ButtonInteraction,
     type GuildMember,
 } from 'discord.js'
@@ -22,7 +21,11 @@ import { SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS } from '../functions/music/comma
 import { runPostPlayBackgroundOps } from '../functions/music/commands/play/handlers/postPlayBackgroundOps'
 import { resolveGuildQueue } from '../services/musicManagement/queueResolver'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
+import { registerPendingPlay } from '../services/onboarding/playOnVoiceJoin'
+import { suggestVoiceChannelId } from '../utils/command/commandValidations'
+import { botJoinBlock } from '../utils/command/botJoinBlock'
 import { queueLeaveOptionsFor } from '../services/musicManagement/queueLeaveOptions'
+import { followToVoice } from './player/followToVoice'
 import { isAlteredVersionName } from './player/soundcloudMatcher'
 
 /**
@@ -51,12 +54,14 @@ function isStationStarting(guildId: string): boolean {
     return false
 }
 
+type SeedSong = { title: string; artist: string }
+
 type StationGenre = {
     id: string
     query: string
     emoji: string
     // Well-known songs to start with; one is picked per click.
-    seeds?: readonly { title: string; artist: string }[]
+    seeds?: readonly SeedSong[]
 }
 
 // SoundCloud search queries. Deliberately never routed through
@@ -87,14 +92,21 @@ const STATION_GENRES: readonly StationGenre[] = [
 // (Miami 2023, Hits...)"): 5 of 22 new guilds stopped or replaced it within a
 // minute and one left 31 s later (5/12). The first song a server hears is a
 // hit everyone knows instead, and autoplay takes it from there.
-export function pickStationQuery(
-    genre: Pick<StationGenre, 'query' | 'seeds'>,
-    random: () => number = Math.random,
-): { query: string; artist?: string } {
-    const seeds = genre.seeds ?? []
-    if (seeds.length === 0) return { query: genre.query }
-    const seed = seeds[Math.floor(random() * seeds.length) % seeds.length]
-    return { query: `${seed.title} ${seed.artist}`, artist: seed.artist }
+// Several are searched at once and the first clean upload wins: SoundCloud
+// has no clean one for some of these hits, and asking one by one would make
+// the person wait for each miss.
+const SEEDS_PER_ROUND = 3
+const SEED_ROUNDS = 2
+
+const seedQuery = (seed: SeedSong): string => `${seed.title} ${seed.artist}`
+
+function shuffled<T>(items: readonly T[]): T[] {
+    const copy = [...items]
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    }
+    return copy
 }
 
 // Most station queries end in "mix", and SoundCloud's top hit for those is
@@ -147,6 +159,55 @@ export function pickStationSeed(
         ? songs.find((track) => isArtist(track.author ?? ''))
         : undefined
     return byArtist ?? songs[0] ?? null
+}
+
+// Words an upload of the original adds to its title.
+const PLAIN_UPLOAD_WORDS = new Set(
+    'official original music audio video lyric lyrics visualizer explicit hd hq by'.split(
+        ' ',
+    ),
+)
+const FEATURED_CREDIT = /[([]?\s?\b(?:feat|ft|featuring)\b[^()[\]|-]*[)\]]?/gi
+
+const titleWords = (value: string): string[] =>
+    value
+        .normalize('NFKD')
+        .replaceAll(/\p{M}/gu, '')
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean)
+
+/**
+ * First upload that is the seed song itself: the title says the song, the
+ * artist (there or in the account name) and nothing else. Any other word
+ * marks another recording, and no word list covers them all: "Ed Sheeran &
+ * Sia - Shape of You / The Greatest / Cheap Thrills", "Levitating (Fixed
+ * Version)" and "Blinding Lights (Fideles Edit)" were the first song of 11
+ * station starts between 11 and 23/12.
+ */
+export function pickCleanSeed(
+    tracks: readonly Track[],
+    seed: SeedSong,
+): Track | null {
+    const song = titleWords(seed.title)
+    const artist = titleWords(seed.artist)
+    const known = new Set([...song, ...artist, ...PLAIN_UPLOAD_WORDS])
+    const isClean = (track: Track): boolean => {
+        if (track.durationMS < SEED_MIN_MS || track.durationMS > SEED_MAX_MS)
+            return false
+        const words = titleWords(
+            (track.title ?? '').replaceAll(FEATURED_CREDIT, ' '),
+        )
+        const namesArtist =
+            artist.every((word) => words.includes(word)) ||
+            compactName(track.author ?? '').includes(compactName(seed.artist))
+        return (
+            namesArtist &&
+            song.every((word) => words.includes(word)) &&
+            words.every((word) => known.has(word))
+        )
+    }
+    return tracks.find(isClean) ?? null
 }
 
 type GuildLike = {
@@ -225,13 +286,22 @@ export async function handleOnboardingStationButton(
             started: false,
             reason: 'not_in_voice',
         })
+        // Like a /play sent too early: it starts once they join a channel.
+        registerPendingPlay(guildId, interaction.user.id, () =>
+            startStationAfterJoin(interaction, guildId),
+        )
+        const suggestedId = suggestVoiceChannelId(interaction)
         await interactionReply({
             interaction,
             content: {
                 embeds: [
                     createWarningEmbed(
                         t('music.station.notInVoiceTitle'),
-                        t('music.station.notInVoiceDescription'),
+                        suggestedId
+                            ? t('music.errors.notInVoiceAutoStart', {
+                                  channel: `<#${suggestedId}>`,
+                              })
+                            : t('music.errors.notInVoiceAutoStartAny'),
                     ),
                 ],
                 ephemeral: true,
@@ -240,28 +310,29 @@ export async function handleOnboardingStationButton(
         return
     }
 
-    const me = interaction.guild.members.me
-    const hasVoicePermissions = Boolean(
-        me &&
-        voiceChannel
-            .permissionsFor(me)
-            ?.has([PermissionFlagsBits.Connect, PermissionFlagsBits.Speak]),
-    )
-    if (!hasVoicePermissions) {
+    const block = botJoinBlock(voiceChannel, interaction.guild.members.me)
+    if (block) {
         logStationClick({
             guildId,
             genre: genre.id,
             started: false,
-            reason: 'missing_permissions',
+            reason: block,
         })
         await interactionReply({
             interaction,
             content: {
                 embeds: [
-                    createWarningEmbed(
-                        t('music.station.missingPermissionsTitle'),
-                        t('music.station.missingPermissionsDescription'),
-                    ),
+                    block === 'full'
+                        ? createWarningEmbed(
+                              t('music.errors.voiceFullTitle'),
+                              t('music.errors.voiceFull', {
+                                  channel: `<#${voiceChannel.id}>`,
+                              }),
+                          )
+                        : createWarningEmbed(
+                              t('music.station.missingPermissionsTitle'),
+                              t('music.station.missingPermissionsDescription'),
+                          ),
                 ],
                 ephemeral: true,
             },
@@ -298,8 +369,19 @@ export async function handleOnboardingStationButton(
             stationStartsInFlight.delete(guildId)
     }
 
+    const client = interaction.client as CustomClient
+    // Already answered when it waited for the member to join voice.
+    const acknowledged = interaction.replied
+        ? undefined
+        : interaction.deferReply({ ephemeral: true })
+    // Searched while Discord confirms the click (~0.4 s): this is the first
+    // song a new server hears, and the two do not depend on each other.
+    const seedLookup = pickGenreSeed(client, genre, interaction)
+    // Awaited below; an expired click returns before that.
+    seedLookup.catch(() => undefined)
+
     try {
-        await interaction.deferReply({ ephemeral: true })
+        await acknowledged
     } catch (error) {
         releaseStart()
         if (isUnknownInteractionError(error)) {
@@ -314,37 +396,27 @@ export async function handleOnboardingStationButton(
         throw error
     }
 
-    const client = interaction.client as CustomClient
     try {
-        const hadQueueBeforePlay = Boolean(
-            resolveGuildQueue(client, guildId).queue,
-        )
-        const { station, seed } = await pickGenreSeed(
-            client,
-            genre,
-            interaction,
-        )
+        const queueBefore = resolveGuildQueue(client, guildId).queue
+        const hadQueueBeforePlay = Boolean(queueBefore)
+        await followToVoice(queueBefore, voiceChannel)
+        const { query, seed } = await seedLookup
         // Without a seed (search stalled or found nothing), the song query
         // itself still beats the genre's "hits mix", whose first hit is the
         // random upload this replaced.
-        const result = await client.player.play(
-            voiceChannel,
-            seed ?? station.query,
-            {
-                searchEngine: QueryType.SOUNDCLOUD_SEARCH,
-                blockExtractors: SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS,
-                requestedBy: interaction.user,
-                nodeOptions: {
-                    metadata: {
-                        channel: interaction.channel,
-                        requestedBy: interaction.user,
-                    },
-                    connectionTimeout:
-                        ENVIRONMENT_CONFIG.PLAYER.CONNECTION_TIMEOUT,
-                    ...(await queueLeaveOptionsFor(guildId)),
+        const result = await client.player.play(voiceChannel, seed ?? query, {
+            searchEngine: QueryType.SOUNDCLOUD_SEARCH,
+            blockExtractors: SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS,
+            requestedBy: interaction.user,
+            nodeOptions: {
+                metadata: {
+                    channel: interaction.channel,
+                    requestedBy: interaction.user,
                 },
+                connectionTimeout: ENVIRONMENT_CONFIG.PLAYER.CONNECTION_TIMEOUT,
+                ...(await queueLeaveOptionsFor(guildId)),
             },
-        )
+        })
 
         // Without this, the seed track plays once and stops: trackEventHandlers
         // only replenishes the queue in QueueRepeatMode.AUTOPLAY, and a fresh
@@ -423,48 +495,72 @@ export async function handleOnboardingStationButton(
     }
 }
 
-// Only covers or edits for the first hit: one more try with another hit
-// before falling back to the raw query, whose first result is the same kind
-// of upload.
+async function startStationAfterJoin(
+    interaction: ButtonInteraction,
+    guildId: string,
+): Promise<void> {
+    const client = interaction.client as CustomClient
+    // Someone else started the music while this member was joining.
+    if (resolveGuildQueue(client, guildId).queue?.currentTrack) return
+    await handleOnboardingStationButton(interaction)
+}
+
+type StationStart = { query: string; seed: Track | null }
+
 async function pickGenreSeed(
     client: CustomClient,
     genre: StationGenre,
     interaction: ButtonInteraction,
-): Promise<{
-    station: { query: string; artist?: string }
-    seed: Track | null
-}> {
-    const first = pickStationQuery(genre)
-    const { seed, searched } = await findStationSeed(
-        client,
-        first.query,
-        interaction,
-        first.artist,
-    )
-    const otherSeeds = (genre.seeds ?? []).filter(
-        (other) => `${other.title} ${other.artist}` !== first.query,
-    )
-    // A stalled or failed search is not retried: the 5 s timeout bounds the
-    // wait, and a second one would double it.
-    if (seed || !searched || !first.artist || otherSeeds.length === 0) {
-        return { station: first, seed }
+): Promise<StationStart> {
+    if (genre.seeds && genre.seeds.length > 0) {
+        return pickHitSeed(client, genre.seeds, interaction)
     }
-    const retry = pickStationQuery({ ...genre, seeds: otherSeeds })
-    const second = await findStationSeed(
-        client,
-        retry.query,
-        interaction,
-        retry.artist,
-    )
-    return { station: retry, seed: second.seed }
+    const tracks = await searchSeedTracks(client, genre.query, interaction)
+    return {
+        query: genre.query,
+        seed: tracks && pickStationSeed(tracks, undefined, genre.query),
+    }
 }
 
-async function findStationSeed(
+async function pickHitSeed(
+    client: CustomClient,
+    seeds: readonly SeedSong[],
+    interaction: ButtonInteraction,
+): Promise<StationStart> {
+    const order = shuffled(seeds)
+    // Kept for when no hit has a clean upload.
+    let nextBest: StationStart | null = null
+    for (let round = 0; round < SEED_ROUNDS; round++) {
+        const start = round * SEEDS_PER_ROUND
+        const batch = order.slice(start, start + SEEDS_PER_ROUND)
+        let answered = false
+        const lookups = batch.map(async (song): Promise<StationStart> => {
+            const query = seedQuery(song)
+            const tracks = await searchSeedTracks(client, query, interaction)
+            answered ||= tracks !== null
+            const clean = tracks && pickCleanSeed(tracks, song)
+            if (clean) return { query, seed: clean }
+            const other = tracks && pickStationSeed(tracks, song.artist, query)
+            if (other) nextBest ??= { query, seed: other }
+            throw new Error('no clean upload')
+        })
+        try {
+            return await Promise.any(lookups)
+        } catch {
+            // A stalled or failed round is not repeated: the 5 s timeout
+            // bounds the wait, and a second one would double it.
+            if (!answered) break
+        }
+    }
+    return nextBest ?? { query: seedQuery(order[0]), seed: null }
+}
+
+/** The search's tracks, or null when it failed or stalled. */
+async function searchSeedTracks(
     client: CustomClient,
     query: string,
     interaction: ButtonInteraction,
-    artist?: string,
-): Promise<{ seed: Track | null; searched: boolean }> {
+): Promise<readonly Track[] | null> {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
         const timeout = new Promise<null>((resolve) => {
@@ -478,17 +574,13 @@ async function findStationSeed(
             }),
             timeout,
         ])
-        if (!result) return { seed: null, searched: false }
-        return {
-            seed: pickStationSeed(result.tracks, artist, query),
-            searched: true,
-        }
+        return result?.tracks ?? null
     } catch (error) {
         warnLog({
             message: 'Onboarding station seed search failed, using the query',
             error,
         })
-        return { seed: null, searched: false }
+        return null
     } finally {
         clearTimeout(timer)
     }

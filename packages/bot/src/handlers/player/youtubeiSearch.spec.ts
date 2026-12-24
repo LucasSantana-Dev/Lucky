@@ -11,7 +11,7 @@ jest.mock('discord-player-youtubei', () => ({
     getInnertube: (...args: unknown[]) => mockGetInnertube(...args),
 }))
 
-import { searchYoutubeiCandidates } from './youtubeiSearch'
+import { renewYoutubeSession, searchYoutubeiCandidates } from './youtubeiSearch'
 
 const tube = { search: (...args: unknown[]) => mockSearch(...args) }
 const text = (value: string) => ({ toString: () => value })
@@ -83,5 +83,33 @@ describe('youtubeiSearch', () => {
             'HOSTED_YOUTUBE_ENABLED',
         )
         expect(mockGetInnertube).not.toHaveBeenCalled()
+    })
+
+    it('becomes a new visitor and keeps the same client', async () => {
+        class Tube {
+            static readonly create = jest.fn(async () => {
+                const fresh = new Tube()
+                fresh.session = {
+                    context: { visitor: 'new' },
+                    user_agent: 'new browser',
+                }
+                return fresh
+            })
+            session = {
+                context: { visitor: 'blocked' },
+                user_agent: 'old browser',
+            }
+        }
+        const shared = new Tube()
+        mockGetInnertube.mockResolvedValue(shared)
+
+        await renewYoutubeSession()
+
+        expect(shared.session).toEqual({
+            context: { visitor: 'new' },
+            user_agent: 'new browser',
+        })
+        // The player script is 2 MB and a search does not use it.
+        expect(Tube.create).toHaveBeenCalledWith({ retrieve_player: false })
     })
 })

@@ -1,30 +1,54 @@
+import type { Readable } from 'node:stream'
+import { useExtractorSnapshot } from './extractorSnapshot'
 import { Player, onBeforeCreateStream } from 'discord-player'
-import type { BaseExtractor } from 'discord-player'
+import type { BaseExtractor, GuildQueue, Track } from 'discord-player'
 import {
     SoundCloudExtractor,
     AppleMusicExtractor,
     VimeoExtractor,
-    AttachmentExtractor,
 } from '@discord-player/extractor'
 import { SpotifyExtractor } from 'discord-player-spotify'
+import { GuardedAttachmentExtractor } from './guardedAttachmentExtractor'
 import type { CustomClient } from '../../types'
 import { errorLog, infoLog, warnLog } from '@lucky/shared/utils'
 import {
     createResilientStream,
     streamSpotifyTrackViaBridge,
 } from './resilientStreamBridge'
+import { rememberPrewarmConsumer } from './prewarmIdentity'
 import { refreshSoundCloudClientId } from './soundcloudMatcher'
 import { setExtractorDegraded } from './extractorHealth'
 import { capSessionHistory } from './sessionHistoryCap'
+import { respectDisabledEffects } from './disabledEffects'
 import { trackExtractorRegistration } from './extractorReadiness'
 import { logSpotifyApiFailures } from './spotifyApiFailureLog'
 import { useSpotifyApiForIsrc } from './spotifyIsrc'
 import { isHostedYoutubeEnabled } from '../../config/featureFlags'
+import { fillYoutubePlaylistDetails } from './youtubePlaylistDetails'
+import { SearchCache } from './searchCache'
+import { guardYoutubeSearch } from './youtubeSearchGuard'
+import { leaveLinksOfOtherSites } from './youtubeLinkGuard'
+import { useSafeShortLinks } from './shortLinks'
+import { useAppleMusicPages } from './appleMusicPages'
+import {
+    ATTACHMENT_EXTRACTOR_ID,
+    isAttachmentTrack,
+} from './attachmentExtractorId'
 import {
     rememberStreamGuild,
     runInGuildLogContext,
     runInStreamLogContext,
 } from './queueLogContext'
+
+// Only the guarded extractor may stream an attachment link. Asked from the
+// hook, its refusal ends the play; asked from the extractor chain, it would
+// make discord-player search the title and play something else.
+const streamAttachment = async (track: Track, queue: GuildQueue) => {
+    const extractor = queue.player.extractors.get(ATTACHMENT_EXTRACTOR_ID)
+    if (!extractor) throw new Error('Attachment extractor is not registered')
+    // The guarded extractor always answers with a Readable.
+    return (await extractor.stream(track)) as Readable
+}
 
 type CreatePlayerParams = {
     client: CustomClient
@@ -34,23 +58,33 @@ export const createPlayer = ({ client }: CreatePlayerParams): Player => {
     try {
         infoLog({ message: 'Creating player...' })
 
-        // Global hook, read when a queue is created: Spotify tracks go
-        // straight to the bridge, once (#2740). Must run before any queue.
+        // Global hook, read when a queue is created: Spotify and Apple Music
+        // tracks go straight to the bridge, once (#2740). Must run before any
+        // queue.
         // Each stream is logged under the guild that asked for it, not the
         // context that happened to start the player (queueLogContext.ts).
         onBeforeCreateStream((track, _queryType, queue) => {
             const guildId = queue?.guild?.id
             rememberStreamGuild(track, guildId)
+            rememberPrewarmConsumer(track, queue)
             return runInGuildLogContext(guildId, () =>
-                streamSpotifyTrackViaBridge(track),
+                isAttachmentTrack(track)
+                    ? streamAttachment(track, queue)
+                    : streamSpotifyTrackViaBridge(track),
             )
         })
 
-        const player = new Player(client)
+        useSafeShortLinks()
+
+        const player: Player = new Player(client, {
+            queryCache: new SearchCache(() => player),
+        })
+        useExtractorSnapshot(player.extractors)
         registerExtractors(player)
 
         player.setMaxListeners(20)
         player.events.on('queueCreate', capSessionHistory)
+        player.events.on('willPlayTrack', respectDisabledEffects)
 
         infoLog({ message: 'Player created successfully' })
         return player
@@ -158,12 +192,16 @@ export const registerSpotifyExtractor = async (
     }
 }
 
-const registerRemainingExtractors = async (player: Player): Promise<void> => {
+export const registerRemainingExtractors = async (
+    player: Player,
+): Promise<void> => {
+    useAppleMusicPages()
+
     const extractors = [
         { extractor: SoundCloudExtractor, name: 'SoundCloud' },
         { extractor: AppleMusicExtractor, name: 'Apple Music' },
         { extractor: VimeoExtractor, name: 'Vimeo' },
-        { extractor: AttachmentExtractor, name: 'Attachments' },
+        { extractor: GuardedAttachmentExtractor, name: 'Attachments' },
     ]
 
     for (const { extractor, name } of extractors) {
@@ -256,6 +294,9 @@ const loadYoutubeExtractor = async (player: Player): Promise<void> => {
             }
 
             if (registered) {
+                fillYoutubePlaylistDetails(registered)
+                guardYoutubeSearch(registered)
+                leaveLinksOfOtherSites(registered)
                 setExtractorDegraded('youtube', false)
                 infoLog({
                     message:

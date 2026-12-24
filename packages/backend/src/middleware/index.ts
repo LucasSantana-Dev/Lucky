@@ -1,4 +1,9 @@
-import express, { type Express } from 'express'
+import express, {
+    type Express,
+    type NextFunction,
+    type Request,
+    type Response,
+} from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import helmet from 'helmet'
@@ -8,6 +13,8 @@ import { setupSessionMiddleware } from './session'
 import { requestId } from './requestId'
 import { requestLogger } from './requestLogger'
 import { metricsMiddleware } from './metrics'
+import { apiLimiter } from './rateLimit'
+import { isBodyParserError } from './errorHandler'
 import { getFrontendOrigins } from '../utils/frontendOrigin'
 import { TOPGG_WEBHOOK_PATH } from '../utils/topggSignature'
 import { AppError } from '../errors/AppError'
@@ -195,6 +202,18 @@ export function setupMiddleware(app: Express): void {
                 }
             },
         }),
+    )
+    // A rejected body skips every route and its limiter, so count it here.
+    app.use(
+        (err: Error, req: Request, res: Response, next: NextFunction): void => {
+            if (!isBodyParserError(err)) {
+                next(err)
+                return
+            }
+            void apiLimiter(req, res, (limiterError?: unknown) =>
+                next(limiterError ?? err),
+            )
+        },
     )
     // No global urlencoded parser: no route reads form-encoded bodies, so a
     // forged urlencoded form post arrives with no fields even if it got past

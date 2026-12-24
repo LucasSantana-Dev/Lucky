@@ -126,6 +126,8 @@ describe('buildSitemap', () => {
             [
                 'https://lucky.lucassantana.tech/',
                 'https://lucky.lucassantana.tech/docs',
+                'https://lucky.lucassantana.tech/pt',
+                'https://lucky.lucassantana.tech/es',
                 'https://lucky.lucassantana.tech/changelog',
                 'https://lucky.lucassantana.tech/terms-of-service',
                 'https://lucky.lucassantana.tech/privacy-policy',
@@ -149,5 +151,45 @@ describe('buildRobots', () => {
         expect(txt).toContain(
             'Sitemap: https://lucky.lucassantana.tech/sitemap.xml',
         )
+    })
+})
+
+describe('localized landing pages', () => {
+    const SHELL = TEMPLATE.replace(
+        '<div id="root"></div>',
+        '<div id="root"></div><noscript>\n<h1>Lucky</h1>\n<p>English text</p>\n<p><a href="/docs">Docs</a></p></noscript>',
+    )
+
+    it('serves /pt in Portuguese, linked to the other languages', () => {
+        const html = renderRouteHtml(SHELL, ROUTE_META_BY_PATH['/pt']!)
+        expect(html).toContain('<html lang="pt-BR">')
+        expect(getCanonical(html)).toBe('https://lucky.lucassantana.tech/pt')
+        const links = [
+            ...html.matchAll(
+                /rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g,
+            ),
+        ].map((m) => [m[1], m[2]])
+        expect(links).toEqual([
+            ['en', 'https://lucky.lucassantana.tech/'],
+            ['pt-BR', 'https://lucky.lucassantana.tech/pt'],
+            ['es', 'https://lucky.lucassantana.tech/es'],
+            ['x-default', 'https://lucky.lucassantana.tech/'],
+        ])
+        expect(html).toContain('<h1>Lucky: bot de música grátis')
+        expect(html).not.toContain('English text')
+        expect(html).toContain('<a href="/docs">Docs</a>')
+    })
+
+    it('keeps the English landing text on / and links it back', () => {
+        const html = renderRouteHtml(SHELL, ROUTE_META_BY_PATH['/']!)
+        expect(html).toContain('<html lang="en">')
+        expect(html).toContain('English text')
+        expect(html).toContain('hreflang="es"')
+    })
+
+    it('adds no language links to pages that exist only in English', () => {
+        const html = renderRouteHtml(SHELL, ROUTE_META_BY_PATH['/docs']!)
+        expect(html).not.toContain('hreflang')
+        expect(html).toContain('<h1>Documentation')
     })
 })

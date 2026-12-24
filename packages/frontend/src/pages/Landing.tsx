@@ -1,5 +1,9 @@
 import { reportError } from '@/lib/sentry'
 import { getLandingAddUrl } from '@/lib/discord'
+import { SUPPORTED_LANGUAGES } from '@/lib/i18n'
+import { readJoin } from '@/lib/joinedServer'
+import { LANDING_PATHS } from '@/lib/localizedLanding'
+import { JoinedIntro } from '@/components/Landing/JoinedIntro'
 import { BrandIcon } from '@/components/ui/BrandIcon'
 import { SUPPORT_SERVER_INVITE_URL } from '@lucky/shared/constants'
 import { useEffect, useState } from 'react'
@@ -158,6 +162,7 @@ type HeroProps = {
 function Hero({ stats, prefersReducedMotion, onOpenDashboard }: HeroProps) {
     const { t, i18n } = useTranslation()
     const locale = i18n.resolvedLanguage ?? i18n.language
+    const [join] = useState(() => readJoin(window.location.search))
 
     const animProps = prefersReducedMotion
         ? {}
@@ -186,24 +191,32 @@ function Hero({ stats, prefersReducedMotion, onOpenDashboard }: HeroProps) {
                             {t('landing.hero.eyebrow')}
                         </p>
                     </div>
-                    <h1 className='mb-6 max-w-[16ch] text-[clamp(2rem,8vw,4.4rem)] font-extrabold leading-[1.05] tracking-[-0.02em] [word-spacing:0.05em] text-balance text-lucky-text-strong break-words'>
-                        <span className='block'>
-                            {t('landing.hero.headlineLine1')}
-                        </span>
-                        <span className='block text-lucky-brand-text'>
-                            {t('landing.hero.headlineLine2')}
-                        </span>
-                    </h1>
-                    <p className='mb-8 max-w-[52ch] text-base text-lucky-text-body leading-relaxed md:text-lg'>
-                        {t('landing.hero.subtitle')}
-                    </p>
-                    <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
-                        <AddToDiscordButton />
-                        <OpenDashboardButton onClick={onOpenDashboard} />
-                    </div>
-                    <p className='mt-3 max-w-[52ch] text-sm text-lucky-text-muted'>
-                        {t('landing.hero.dashboardHint')}
-                    </p>
+                    {join ? (
+                        <JoinedIntro guildId={join.guildId} />
+                    ) : (
+                        <>
+                            <h1 className='mb-6 max-w-[16ch] text-[clamp(2rem,8vw,4.4rem)] font-extrabold leading-[1.05] tracking-[-0.02em] [word-spacing:0.05em] text-balance text-lucky-text-strong break-words'>
+                                <span className='block'>
+                                    {t('landing.hero.headlineLine1')}
+                                </span>
+                                <span className='block text-lucky-brand-text'>
+                                    {t('landing.hero.headlineLine2')}
+                                </span>
+                            </h1>
+                            <p className='mb-8 max-w-[52ch] text-base text-lucky-text-body leading-relaxed md:text-lg'>
+                                {t('landing.hero.subtitle')}
+                            </p>
+                            <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
+                                <AddToDiscordButton />
+                                <OpenDashboardButton
+                                    onClick={onOpenDashboard}
+                                />
+                            </div>
+                            <p className='mt-3 max-w-[52ch] text-sm text-lucky-text-muted'>
+                                {t('landing.hero.dashboardHint')}
+                            </p>
+                        </>
+                    )}
                     <div className='mt-6'>
                         <HeroStats stats={stats} locale={locale} />
                     </div>
@@ -577,7 +590,8 @@ function FooterSection() {
                         ]}
                     />
                 </div>
-                <div className='mt-10 flex flex-col items-start justify-between gap-3 border-t border-lucky-border-soft pt-6 md:flex-row md:items-center'>
+                <LanguageLinks />
+                <div className='mt-6 flex flex-col items-start justify-between gap-3 border-t border-lucky-border-soft pt-6 md:flex-row md:items-center'>
                     <p className='text-xs text-lucky-text-muted'>
                         {t('landing.footer.copyright')}
                     </p>
@@ -587,6 +601,41 @@ function FooterSection() {
                 </div>
             </div>
         </footer>
+    )
+}
+
+/**
+ * The landing in each language. Real links, so search engines find `/pt` and
+ * `/es`; a plain click changes the language in place.
+ */
+function LanguageLinks() {
+    const { t, i18n } = useTranslation()
+    const active = i18n.resolvedLanguage ?? i18n.language
+    return (
+        <nav
+            aria-label={t('common.language')}
+            className='mt-10 flex flex-wrap gap-x-5 gap-y-2'
+        >
+            {SUPPORTED_LANGUAGES.map((lng) => (
+                <a
+                    key={lng}
+                    href={LANDING_PATHS[lng]}
+                    lang={lng}
+                    hrefLang={lng}
+                    aria-current={lng === active ? 'true' : undefined}
+                    onClick={(event) => {
+                        // A new tab or window follows the link itself.
+                        if (event.ctrlKey || event.metaKey || event.shiftKey)
+                            return
+                        event.preventDefault()
+                        void i18n.changeLanguage(lng)
+                    }}
+                    className='rounded text-sm text-lucky-text-muted transition-colors hover:text-lucky-text-strong aria-[current]:font-bold aria-[current]:text-lucky-text-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus'
+                >
+                    {t(`languages.${lng}`)}
+                </a>
+            ))}
+        </nav>
     )
 }
 

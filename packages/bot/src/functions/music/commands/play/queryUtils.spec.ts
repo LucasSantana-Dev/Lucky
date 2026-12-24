@@ -25,6 +25,10 @@ jest.mock('discord-player', () => ({
     },
 }))
 jest.mock('discord.js', () => ({}))
+const followToVoiceMock = jest.fn(async (..._args: unknown[]) => false)
+jest.mock('../../../../handlers/player/followToVoice', () => ({
+    followToVoice: (...args: unknown[]) => followToVoiceMock(...args),
+}))
 jest.mock('../../../../utils/command/commandValidations', () => ({
     requireVoiceChannel: (...args: unknown[]) =>
         requireVoiceChannelMock(...args),
@@ -57,6 +61,9 @@ jest.mock('../../../../i18n/translatorForInteraction', () => ({
 jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
     createUserFriendlyError: (...args: unknown[]) =>
         createUserFriendlyErrorMock(...args),
+}))
+jest.mock('@lucky/shared/services', () => ({
+    guildSettingsService: { getGuildSettings: async () => null },
 }))
 jest.mock('@lucky/shared/utils', () => ({
     errorLog: (...args: unknown[]) => errorLogMock(...args),
@@ -447,6 +454,15 @@ describe('expandSpotifyShortUrl (#3274)', () => {
         expect(fetchMock).not.toHaveBeenCalled()
     })
 
+    it('cleans a pasted link before it is searched', async () => {
+        await expect(
+            prepareQuery(
+                ' https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b?utm_source=x ',
+                null,
+            ),
+        ).resolves.toBe('https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b')
+    })
+
     it('is part of the shared prepare step', async () => {
         fetchMock.mockResolvedValueOnce(
             redirectTo('https://open.spotify.com/album/1A2GTWGtFfWp7KSQTwWOyo'),
@@ -502,6 +518,26 @@ describe('executePlayAtTop — fallback chain', () => {
         createErrorEmbedMock.mockReturnValue({ title: 'error' })
     })
 
+    it('plays the link of a query pasted inside brackets', async () => {
+        const play = jest.fn((..._args: unknown[]) =>
+            Promise.resolve({ track: fakeTrack }),
+        )
+        const interaction = makeInteraction()
+        const link = 'https://soundcloud.com/artist/song'
+        ;(interaction.options.getString as jest.Mock).mockImplementation(
+            (name: string) => (name === 'query' ? `(${link})` : null),
+        )
+
+        await executePlayAtTop({
+            client: makeClient(play),
+            interaction,
+            skipCurrent: true,
+            commandName: 'play',
+        })
+
+        expect(play.mock.calls[0][1]).toBe(link)
+    })
+
     it('searches the provider picked on /play now:true', async () => {
         const play = jest.fn(() => Promise.resolve({ track: fakeTrack }))
         const interaction = makeInteraction()
@@ -527,7 +563,56 @@ describe('executePlayAtTop — fallback chain', () => {
             expect.objectContaining({ searchEngine: 'soundcloudSearch' }),
         )
         expect(fakeQueue.node.skip).toHaveBeenCalled()
+
+        // Called first: play() would start the song in the old channel.
+        expect(followToVoiceMock).toHaveBeenCalledWith(fakeQueue, {
+            id: 'vc-1',
+        })
+        expect(followToVoiceMock.mock.invocationCallOrder[0]).toBeLessThan(
+            play.mock.invocationCallOrder[0],
+        )
     })
+
+    it.each([
+        ['the primary search', 0],
+        ['YouTube', 1],
+        ['SoundCloud', 2],
+    ])(
+        'opens the session like /play does when %s finds the song',
+        async (_arm, failures) => {
+            let calls = 0
+            const play = jest.fn((..._args: unknown[]) =>
+                calls++ < failures
+                    ? Promise.reject(new Error('no result'))
+                    : Promise.resolve({ track: fakeTrack }),
+            )
+            const interaction = makeInteraction()
+            Object.assign(interaction, { channel: { id: 'text-1' } })
+
+            await executePlayAtTop({
+                client: makeClient(play),
+                interaction,
+                skipCurrent: true,
+                commandName: 'play',
+            })
+
+            expect(play).toHaveBeenCalledTimes(failures + 1)
+            expect(play).toHaveBeenLastCalledWith(
+                expect.anything(),
+                'test song',
+                expect.objectContaining({
+                    requestedBy: { id: 'user-1' },
+                    nodeOptions: expect.objectContaining({
+                        metadata: expect.objectContaining({
+                            channel: { id: 'text-1' },
+                        }),
+                        leaveOnEmptyCooldown: 30_000,
+                        leaveOnEndCooldown: 300_000,
+                    }),
+                }),
+            )
+        },
+    )
 
     it('falls back to YouTube when Spotify search throws', async () => {
         const successResult = { track: fakeTrack }
@@ -1174,6 +1259,7 @@ describe('playWithFallbacks', () => {
                 voiceChannel: partial({}),
                 query: 'q',
                 searchEngine: 'auto' as never,
+                requestOptions: partial({}),
                 afterSearch: jest.fn(),
             }),
         ).rejects.toBe(boom)

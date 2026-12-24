@@ -1,3 +1,9 @@
+import { readFile } from 'node:fs/promises'
+import {
+    bindSourceAudioQuality,
+    takeSourceAudioQuality,
+} from './sourceAudioQuality'
+jest.mock('node:fs/promises', () => ({ readFile: jest.fn() }))
 import { EventEmitter } from 'events'
 import { PassThrough, Writable } from 'stream'
 
@@ -31,10 +37,13 @@ import {
     searchYtDlpCandidates,
     streamViaYtDlp,
     streamViaYtDlpSearch,
+    PLAIN_BOTCHECK_SKIP_MAX_MS,
     PLAIN_BOTCHECK_SKIP_WINDOW_MS,
     YTDLP_COOKIES_STREAM_START_TIMEOUT_MS,
     YTDLP_KILL_ESCALATION_MS,
     YTDLP_UNREAD_STREAM_GRACE_MS,
+    YTDLP_PAUSED_STREAM_BUFFER_BYTES,
+    YTDLP_PAUSED_STREAM_BUFFER_MS,
     YTDLP_STALLED_STREAM_KILL_MS,
     YTDLP_SEARCH_RESOLVE_TIMEOUT_MS,
     YTDLP_STREAM_START_TIMEOUT_MS,
@@ -83,6 +92,29 @@ function makeFakeProc(): FakeProc {
 // ---------------------------------------------------------------------------
 
 describe('streamViaYtDlp – URL validation', () => {
+    it('keeps the selected audio format off stdout', async () => {
+        const proc = makeFakeProc()
+        mockSpawn.mockReturnValue(proc)
+        setImmediate(() => proc.stdout.emit('data', Buffer.from('bytes')))
+        jest.mocked(readFile).mockResolvedValueOnce('mp4a.40.2|NA|44100')
+        const stream = await streamViaYtDlp('https://youtu.be/x')
+        const track = {}
+        bindSourceAudioQuality(track, stream)
+        expect(takeSourceAudioQuality(track)).toEqual({
+            sourceCodec: 'mp4a.40.2',
+            sourceBitrateKbps: null,
+            sourceSampleRateHz: 44100,
+        })
+        expect(mockSpawn).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.arrayContaining([
+                '--print-to-file',
+                'before_dl:%(acodec).32s|%(abr).16s|%(asr).16s|%(duration).16s',
+                'source-audio.txt',
+            ]),
+            expect.any(Object),
+        )
+    })
     it.each([
         ['not-a-url', 'yt-dlp: invalid URL'],
         [
@@ -500,6 +532,57 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
             .filter((entry) => entry.message === 'Bridge: yt-dlp attempt')
             .map((entry) => entry.data)
 
+    it('logs when each yt-dlp step began, for a start that worked', async () => {
+        mockSpawn.mockImplementationOnce(() => {
+            const proc = makeFakeProc()
+            setImmediate(() => {
+                proc.stderr.emit(
+                    'data',
+                    Buffer.from(
+                        '[youtube] Extracting URL: x\n[youtube] abc: Downloading webpage\n',
+                    ),
+                )
+                proc.stderr.emit(
+                    'data',
+                    Buffer.from(
+                        '[info] abc: Downloading 1 format(s): 251\n[download] Destination: -\n',
+                    ),
+                )
+                proc.stdout.emit('data', Buffer.from('bytes'))
+            })
+            return proc
+        })
+
+        await streamViaYtDlp(validUrl)
+
+        expect(attemptLogs()).toEqual([
+            expect.objectContaining({
+                outcome: 'ok',
+                extractAtMs: expect.any(Number),
+                webpageAtMs: expect.any(Number),
+                formatAtMs: expect.any(Number),
+                downloadAtMs: expect.any(Number),
+                formatId: '251',
+            }),
+        ])
+        expect(mockSpawn.mock.calls[0][1]).not.toContain('--quiet')
+    })
+
+    it('still retries with cookies when progress lines come before the sign-in error', async () => {
+        readableCookies()
+        script(`[youtube] abc123: Downloading webpage\n${SIGN_IN}`, 'ok')
+
+        await expect(streamViaYtDlp(validUrl)).resolves.toBeDefined()
+
+        expect(mockSpawn).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps SoundCloud downloads quiet', async () => {
+        script('ok')
+        await streamViaYtDlp('https://soundcloud.com/artist/song')
+        expect(mockSpawn.mock.calls[0][1]).toContain('--quiet')
+    })
+
     it('logs one timing line per YouTube attempt, with its kind and outcome', async () => {
         readableCookies()
         // Plays 1-2: plain:botcheck → cookies:ok (arms the fast-path shortcut).
@@ -589,7 +672,7 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
         expect(spawnArgs(4)).toContain('--cookies')
     })
 
-    it('does not arm the shortcut when the second bot-check is outside the window', async () => {
+    it('arms the shortcut on two bot-checks in a row, however far apart', async () => {
         readableCookies()
         jest.useFakeTimers({ doNotFake: ['setImmediate'] })
         try {
@@ -603,7 +686,66 @@ describe('streamViaYtDlp – cookies only on a sign-in challenge (#2653)', () =>
             await streamViaYtDlp(validUrl)
 
             expect(mockSpawn).toHaveBeenCalledTimes(5)
-            expect(spawnArgs(4)).not.toContain('--cookies')
+            expect(spawnArgs(4)).toContain('--cookies')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('does not arm the shortcut when plain streamed between two bot-checks', async () => {
+        readableCookies()
+        script(SIGN_IN, 'ok', 'ok', SIGN_IN, 'ok', 'ok')
+        for (let play = 0; play < 4; play += 1) await streamViaYtDlp(validUrl)
+
+        expect(mockSpawn).toHaveBeenCalledTimes(6)
+        expect(spawnArgs(5)).not.toContain('--cookies')
+    })
+
+    it('waits longer after each refused re-check, up to the maximum', async () => {
+        readableCookies()
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            await armFastPath()
+            const waits = [1, 2, 4, 8, 8].map(
+                (times) => times * PLAIN_BOTCHECK_SKIP_WINDOW_MS,
+            )
+            expect(waits.at(-1)).toBe(PLAIN_BOTCHECK_SKIP_MAX_MS)
+
+            for (const wait of waits) {
+                // Just before the wait ends: still cookies only.
+                jest.advanceTimersByTime(wait - 1)
+                mockSpawn.mockClear()
+                script('ok')
+                await streamViaYtDlp(validUrl)
+                expect(spawnArgs(0)).toContain('--cookies')
+
+                // At the end: plain is tried again, and refused.
+                jest.advanceTimersByTime(1)
+                mockSpawn.mockClear()
+                script(SIGN_IN, 'ok')
+                await streamViaYtDlp(validUrl)
+                expect(spawnArgs(0)).not.toContain('--cookies')
+            }
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('counts bot-checks that ran at the same time as one refusal', async () => {
+        readableCookies()
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            script(SIGN_IN, SIGN_IN, SIGN_IN, SIGN_IN, 'ok', 'ok', 'ok', 'ok')
+            await Promise.all(
+                [1, 2, 3, 4].map(async () => streamViaYtDlp(validUrl)),
+            )
+
+            jest.advanceTimersByTime(PLAIN_BOTCHECK_SKIP_WINDOW_MS)
+            mockSpawn.mockClear()
+            script('ok')
+            await streamViaYtDlp(validUrl)
+
+            expect(spawnArgs(0)).not.toContain('--cookies')
         } finally {
             jest.useRealTimers()
         }
@@ -1191,6 +1333,114 @@ describe('streamViaYtDlp – process lifecycle', () => {
         }
     })
 
+    // Prod 2026-12-22: a 24/7 call emptied for 15 minutes, and the song was
+    // cut for the people who came back.
+    async function pausedStream(
+        proc: ReturnType<typeof makeFakeProc>,
+        bytes: number,
+    ) {
+        const stream = await startedStream(proc)
+        const read: Buffer[] = []
+        stream.on('data', (chunk: Buffer) => read.push(chunk))
+        stream.pause()
+        const sent = Buffer.alloc(bytes, 'abcdefg')
+        for (let at = 0; at < bytes; at += 64 * 1024) {
+            proc.stdout.write(sent.subarray(at, at + 64 * 1024))
+        }
+        await tick()
+        return { stream, read, sent }
+    }
+
+    it('keeps the rest of a paused track, so it plays to its end', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const { stream, read, sent } = await pausedStream(proc, 1024 * 1024)
+            expect(proc.stdout.writableLength).toBeGreaterThan(0)
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            await tick()
+            // yt-dlp got rid of everything, so it can exit.
+            expect(proc.stdout.writableLength).toBe(0)
+            proc.stdout.end()
+            await tick()
+            jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS)
+            expect(proc.kill).not.toHaveBeenCalled()
+
+            const ended = new Promise((resolve) => stream.once('end', resolve))
+            stream.resume()
+            await ended
+            expect(Buffer.concat(read).subarray(-sent.length)).toEqual(sent)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('keeps each piece once when the download itself goes quiet', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const { stream, read, sent } = await pausedStream(proc, 256 * 1024)
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            await tick()
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            const late = Buffer.from('the last bytes')
+            proc.stdout.end(late)
+            await tick()
+
+            const ended = new Promise((resolve) => stream.once('end', resolve))
+            stream.resume()
+            await ended
+            const all = Buffer.concat([sent, late])
+            expect(Buffer.concat(read).subarray(-all.length)).toEqual(all)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('stops buffering a long paused track at the cap and loses nothing', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            const { stream, read, sent } = await pausedStream(
+                proc,
+                YTDLP_PAUSED_STREAM_BUFFER_BYTES * 2,
+            )
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            await tick()
+            await tick()
+            expect(stream.writableLength).toBeGreaterThanOrEqual(
+                YTDLP_PAUSED_STREAM_BUFFER_BYTES,
+            )
+            expect(stream.writableLength).toBeLessThan(
+                YTDLP_PAUSED_STREAM_BUFFER_BYTES * 1.1,
+            )
+            expect(proc.stdout.writableLength).toBeGreaterThan(0)
+
+            const ended = new Promise((resolve) => stream.once('end', resolve))
+            proc.stdout.end()
+            stream.resume()
+            await ended
+            expect(Buffer.concat(read).subarray(-sent.length)).toEqual(sent)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('still stops a long paused track nobody comes back to', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        try {
+            const proc = makeFakeProc()
+            await pausedStream(proc, YTDLP_PAUSED_STREAM_BUFFER_BYTES * 2)
+            jest.advanceTimersByTime(YTDLP_PAUSED_STREAM_BUFFER_MS)
+            await tick()
+            await tick()
+            jest.advanceTimersByTime(YTDLP_STALLED_STREAM_KILL_MS)
+            expect(proc.kill).toHaveBeenCalledTimes(1)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
     it('keeps yt-dlp alive while its output keeps flowing', async () => {
         jest.useFakeTimers({ doNotFake: ['setImmediate'] })
         try {
@@ -1543,5 +1793,49 @@ describe('streamViaYtDlp: stream start budget (#2927)', () => {
         } finally {
             jest.useRealTimers()
         }
+    })
+})
+
+describe('streamViaYtDlp: a download that fails after the song started', () => {
+    beforeEach(() => mockWarnLog.mockClear())
+
+    async function playing() {
+        const proc = makeFakeProc()
+        mockSpawn.mockReturnValue(proc)
+        setImmediate(() => proc.stdout.emit('data', Buffer.from('bytes')))
+        const stream = await streamViaYtDlp('https://youtu.be/x')
+        return { proc, stream }
+    }
+
+    it('is logged with the reason', async () => {
+        const { proc } = await playing()
+        proc.stderr.emit('data', Buffer.from('x'.repeat(5_000) + '\n'))
+        proc.stderr.emit('data', Buffer.from('ERROR: unable to download'))
+        proc.stderr.emit('data', Buffer.from(' video data: HTTP Error 403'))
+        proc.emit('close', 1, null)
+
+        expect(mockWarnLog).toHaveBeenCalledWith({
+            message: 'yt-dlp: download failed after the song started',
+            data: {
+                url: 'https://youtu.be/x',
+                code: 1,
+                signal: null,
+                downloadingMs: expect.any(Number),
+                reason: 'ERROR: unable to download video data: HTTP Error 403',
+            },
+        })
+    })
+
+    it('is not a song that ended or that we stopped', async () => {
+        const ended = await playing()
+        ended.proc.emit('close', 0, null)
+
+        const skipped = await playing()
+        skipped.stream.destroy()
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(skipped.proc.kill).toHaveBeenCalled()
+        skipped.proc.emit('close', null, 'SIGTERM')
+
+        expect(mockWarnLog).not.toHaveBeenCalled()
     })
 })

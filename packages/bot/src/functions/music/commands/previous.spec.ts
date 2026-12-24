@@ -4,7 +4,10 @@ jest.mock('../../../i18n/acknowledgeAndTranslate', () => ({
             .requireActual<typeof import('../../../i18n')>('../../../i18n')
             .translatorFor('en'),
     ),
+    deferSafely: (...args: unknown[]) => deferSafelyMock(...args),
 }))
+
+const deferSafelyMock = jest.fn()
 
 const requireGuildMock = jest.fn()
 const requireDJRoleMock = jest.fn()
@@ -110,6 +113,7 @@ describe('previous command', () => {
         resolveGuildQueueMock.mockReturnValue({
             queue: makeQueue(),
         })
+        deferSafelyMock.mockResolvedValue(undefined)
         buildCommandTrackEmbedMock.mockReturnValue({ title: 'Track Embed' })
         createSuccessEmbedMock.mockReturnValue({ title: 'Success' })
         createErrorEmbedMock.mockReturnValue({ title: 'Error' })
@@ -150,6 +154,53 @@ describe('previous command', () => {
 
         expect(queue.history.previous).toHaveBeenCalledWith(true)
         expect(queue.node.seek).not.toHaveBeenCalled()
+    })
+
+    it('tells Discord to wait while the previous song opens', async () => {
+        const queue = makeQueue()
+        let finishOpening = () => {}
+        queue.history.previous.mockReturnValue(
+            new Promise<void>((resolve) => {
+                finishOpening = resolve
+            }),
+        )
+        resolveGuildQueueMock.mockReturnValue({ queue })
+
+        const interaction = makeInteraction()
+        const done = previousCommand.execute({ client: {} as any, interaction })
+        await jest.advanceTimersByTimeAsync(0)
+        expect(queue.history.previous).toHaveBeenCalled()
+        expect(deferSafelyMock).toHaveBeenCalledTimes(1)
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+
+        finishOpening()
+        await done
+        expect(interactionReplyMock).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        ['success', () => Promise.resolve()],
+        ['failure', () => Promise.reject(new Error('no stream'))],
+    ])('answers a %s only after Discord took the wait', async (_n, open) => {
+        const queue = makeQueue()
+        queue.history.previous.mockImplementation(open)
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        let finishDefer = () => {}
+        deferSafelyMock.mockReturnValueOnce(
+            new Promise<void>((resolve) => {
+                finishDefer = resolve
+            }),
+        )
+
+        const interaction = makeInteraction()
+        const done = previousCommand.execute({ client: {} as any, interaction })
+        await jest.advanceTimersByTimeAsync(0)
+        expect(queue.history.previous).toHaveBeenCalled()
+        expect(interactionReplyMock).not.toHaveBeenCalled()
+
+        finishDefer()
+        await done
+        expect(interactionReplyMock).toHaveBeenCalledTimes(1)
     })
 
     it('calls node.seek(0) when history is empty', async () => {

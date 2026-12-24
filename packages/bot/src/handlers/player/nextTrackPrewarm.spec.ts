@@ -3,6 +3,14 @@ import { PassThrough } from 'node:stream'
 const streamViaYtDlpMock = jest.fn()
 const getSpotifySourceMock = jest.fn()
 
+const recordPrewarmSimulationMock = jest.fn()
+jest.mock('./prewarmSimulation', () => ({
+    PREWARM_LEAD_MS: 15_000,
+    PREWARM_MAX_AGE_MS: 25_000,
+    recordPrewarmSimulation: (...args: unknown[]) =>
+        recordPrewarmSimulationMock(...args),
+}))
+
 const infoLogMock = jest.fn()
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
@@ -10,6 +18,14 @@ jest.mock('@lucky/shared/utils', () => ({
 }))
 jest.mock('./ytdlpProcess', () => ({
     streamViaYtDlp: (...a: unknown[]) => streamViaYtDlpMock(...a),
+}))
+const prefetchSpotifyTrackMock = jest.fn()
+jest.mock('./spotifyPrefetch', () => ({
+    prefetchSpotifyTrack: (...a: unknown[]) => prefetchSpotifyTrackMock(...a),
+}))
+jest.mock('./spotifyIsrc', () => ({
+    trackIsrc: (t: { metadata?: { isrc?: string } }) =>
+        t.metadata?.isrc ?? null,
 }))
 jest.mock('./spotifySourceCache', () => ({
     getSpotifySource: (...a: unknown[]) => getSpotifySourceMock(...a),
@@ -23,7 +39,15 @@ import {
     resetPrewarmForTests,
     scheduleNextTrackPrewarm,
     streamViaYtDlpPrewarmed,
+    takePrewarmedStream,
 } from './nextTrackPrewarm'
+import {
+    beginPrewarmGeneration,
+    invalidatePrewarm,
+    recheckPrewarmHead,
+    rememberPrewarmConsumer,
+    takePrewarmConsumer,
+} from './prewarmIdentity'
 
 const YT = 'https://www.youtube.com/watch?v=abc'
 
@@ -196,6 +220,89 @@ describe('nextTrackPrewarm', () => {
         expect(streamViaYtDlpMock.mock.calls[0][0]).toContain('vid1')
     })
 
+    describe('a Spotify track with no match at the lead time', () => {
+        const spotify = {
+            url: 'https://open.spotify.com/track/1',
+            source: 'spotify',
+            metadata: { isrc: 'BRABC2400001' },
+        }
+
+        // Fake timers leave promises alone; a few more turns than flush().
+        const settle = async () => {
+            await flush()
+            await flush()
+        }
+
+        afterEach(() => {
+            prefetchSpotifyTrackMock.mockReset()
+            getSpotifySourceMock.mockReset()
+        })
+
+        it('is searched for and then started', async () => {
+            streamViaYtDlpMock.mockResolvedValueOnce(new PassThrough())
+            getSpotifySourceMock
+                .mockResolvedValueOnce(null)
+                .mockResolvedValueOnce({ source: 'youtube', id: 'vid1' })
+            scheduleNextTrackPrewarm(queue(spotify), { durationMS: 20_000 })
+
+            jest.advanceTimersByTime(20_000)
+            await settle()
+
+            expect(prefetchSpotifyTrackMock).toHaveBeenCalledWith(spotify)
+            expect(streamViaYtDlpMock.mock.calls[0][0]).toContain('vid1')
+        })
+
+        it('is not searched for when the match is stored under its ISRC', async () => {
+            streamViaYtDlpMock.mockResolvedValueOnce(new PassThrough())
+            getSpotifySourceMock.mockImplementation(
+                async (_url: string, isrc: string | null) =>
+                    isrc === 'BRABC2400001'
+                        ? { source: 'youtube', id: 'vid1' }
+                        : null,
+            )
+            scheduleNextTrackPrewarm(queue(spotify), { durationMS: 20_000 })
+
+            jest.advanceTimersByTime(20_000)
+            await settle()
+
+            expect(streamViaYtDlpMock).toHaveBeenCalledTimes(1)
+            expect(prefetchSpotifyTrackMock).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['another track is next', 'next-track-changed', {}],
+            ['the queue is gone', 'queue-deleted', { deleted: true }],
+        ])(
+            'starts nothing when %s by the time the search ends',
+            async (_case, reason, change) => {
+                getSpotifySourceMock
+                    .mockResolvedValueOnce(null)
+                    .mockResolvedValueOnce({ source: 'youtube', id: 'vid1' })
+                let next: { url: string; source?: string } = spotify
+                const q = {
+                    guild: { id: 'g1' },
+                    tracks: { at: () => next },
+                    deleted: false,
+                }
+                prefetchSpotifyTrackMock.mockImplementationOnce(async () => {
+                    if (reason === 'next-track-changed') next = { url: YT }
+                    Object.assign(q, change)
+                })
+                scheduleNextTrackPrewarm(q, { durationMS: 20_000 })
+
+                jest.advanceTimersByTime(20_000)
+                await settle()
+
+                expect(streamViaYtDlpMock).not.toHaveBeenCalled()
+                expect(infoLogMock).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        data: expect.objectContaining({ reason }),
+                    }),
+                )
+            },
+        )
+    })
+
     describe('why a prewarm did not help', () => {
         const reasons = () =>
             infoLogMock.mock.calls
@@ -268,5 +375,219 @@ describe('nextTrackPrewarm', () => {
                 ),
             ).toBe(false)
         })
+    })
+})
+
+describe('prewarm shadow occurrence identity', () => {
+    const target = { url: YT, source: 'youtube' }
+    const track = { durationMS: 20_000 }
+    let head: typeof target | undefined
+    let tail: (typeof target)[]
+    let q: ReturnType<typeof makeQueue>
+    function makeQueue() {
+        return {
+            guild: { id: 'shadow-guild' },
+            tracks: {
+                at: () => head,
+                toArray: () => (head ? [head, ...tail] : tail),
+            },
+            deleted: false,
+        }
+    }
+    async function prepare() {
+        const generation = beginPrewarmGeneration(q)
+        jest.advanceTimersByTime(300)
+        scheduleNextTrackPrewarm(q, track, generation)
+        jest.advanceTimersByTime(5_000)
+        await flush()
+    }
+    function consume(actual: typeof target, queue = q) {
+        rememberPrewarmConsumer(actual, queue)
+        return takePrewarmedStream(YT, Date.now(), takePrewarmConsumer(actual))
+    }
+    function sample(identity: string) {
+        expect(recordPrewarmSimulationMock).toHaveBeenCalledTimes(1)
+        expect(recordPrewarmSimulationMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                identity,
+                delayMs: 300,
+                durationMs: 20_000,
+            }),
+        )
+    }
+    beforeEach(() => {
+        jest.useFakeTimers()
+        jest.clearAllMocks()
+        resetPrewarmForTests()
+        head = target
+        tail = []
+        q = makeQueue()
+        streamViaYtDlpMock.mockResolvedValue(new PassThrough())
+    })
+    afterEach(() => {
+        resetPrewarmForTests()
+        jest.useRealTimers()
+    })
+    it('classifies another Track instance with the same URL', async () => {
+        await prepare()
+        await consume({ ...target })
+        sample('occurrence_mismatch')
+    })
+    it('classifies another queue with the same URL even with the same guild', async () => {
+        await prepare()
+        await consume(target, makeQueue())
+        sample('queue_mismatch')
+    })
+    it('takes the entry exactly once when two takes start concurrently', async () => {
+        await prepare()
+        rememberPrewarmConsumer(target, q)
+        const consumer = takePrewarmConsumer(target)
+        const first = takePrewarmedStream(YT, Date.now(), consumer)
+        expect(takePrewarmedStream(YT, Date.now(), consumer)).toBeNull()
+        await first
+        sample('matched')
+    })
+    it('does not credit time before the target was added to the head', async () => {
+        head = undefined
+        const generation = beginPrewarmGeneration(q)
+        jest.advanceTimersByTime(300)
+        scheduleNextTrackPrewarm(q, track, generation)
+        jest.advanceTimersByTime(4_900)
+        head = target
+        recheckPrewarmHead(q)
+        jest.advanceTimersByTime(100)
+        await flush()
+        await consume(target)
+        sample('matched')
+        expect(recordPrewarmSimulationMock).toHaveBeenCalledWith(
+            expect.objectContaining({ headStableMs: 100 }),
+        )
+    })
+    it('resets stable time when the head changes away and back before the timer', async () => {
+        const generation = beginPrewarmGeneration(q)
+        jest.advanceTimersByTime(300)
+        scheduleNextTrackPrewarm(q, track, generation)
+        jest.advanceTimersByTime(4_800)
+        head = { ...target }
+        recheckPrewarmHead(q)
+        jest.advanceTimersByTime(150)
+        head = target
+        recheckPrewarmHead(q)
+        jest.advanceTimersByTime(50)
+        await flush()
+        await consume(target)
+        sample('matched')
+        expect(recordPrewarmSimulationMock).toHaveBeenCalledWith(
+            expect.objectContaining({ headStableMs: 50 }),
+        )
+    })
+    it('marks a still-pending first take ambiguous when another hook arrives', async () => {
+        let resolve!: (value: PassThrough) => void
+        streamViaYtDlpMock.mockReturnValueOnce(
+            new Promise((done) => {
+                resolve = done
+            }),
+        )
+        await prepare()
+        const pending = consume(target)
+        rememberPrewarmConsumer(target, q)
+        takePrewarmConsumer(target)
+        resolve(new PassThrough())
+        await pending
+        sample('ambiguous')
+    })
+    it('marks duplicate stream hooks for one occurrence ambiguous', async () => {
+        await prepare()
+        rememberPrewarmConsumer(target, q)
+        await consume(target)
+        sample('ambiguous')
+    })
+    it('marks repeated occurrences of the same Track instance ambiguous after removal of the first', async () => {
+        tail = [target, { ...target }]
+        await prepare()
+        tail.shift()
+        recheckPrewarmHead(q)
+        head = tail.shift()
+        await consume(target)
+        sample('ambiguous')
+    })
+    it('remembers ambiguity when a duplicate is added and then removed', async () => {
+        await prepare()
+        tail = [target]
+        recheckPrewarmHead(q)
+        tail = []
+        recheckPrewarmHead(q)
+        head = undefined
+        await consume(target)
+        sample('ambiguous')
+    })
+    it('allows normal dispatch before onBeforeCreateStream observes the Track', async () => {
+        await prepare()
+        head = undefined
+        await consume(target)
+        sample('matched')
+    })
+    it('invalidates a target whose head moved away and then back', async () => {
+        await prepare()
+        head = { ...target }
+        recheckPrewarmHead(q)
+        head = target
+        recheckPrewarmHead(q)
+        await consume(target)
+        sample('stale_generation')
+    })
+    it('revalidates the target after an asynchronous Spotify cache lookup', async () => {
+        const spotify = {
+            url: 'https://open.spotify.com/track/id',
+            source: 'spotify',
+        }
+        head = spotify
+        let resolve!: (value: unknown) => void
+        getSpotifySourceMock.mockReturnValueOnce(
+            new Promise((done) => {
+                resolve = done
+            }),
+        )
+        await prepare()
+        head = target
+        resolve({ source: 'youtube', id: 'abc' })
+        await flush()
+        head = spotify
+        await consume(spotify)
+        sample('stale_generation')
+    })
+    it('marks an earlier generation stale upon cancellation', async () => {
+        await prepare()
+        invalidatePrewarm(q)
+        await consume(target)
+        sample('stale_generation')
+    })
+    it('marks a stream stale if a cancellation arrives while the take waits', async () => {
+        let resolve!: (value: PassThrough) => void
+        streamViaYtDlpMock.mockReturnValueOnce(
+            new Promise((done) => {
+                resolve = done
+            }),
+        )
+        await prepare()
+        const pending = consume(target)
+        invalidatePrewarm(q)
+        resolve(new PassThrough())
+        await pending
+        sample('stale_generation')
+    })
+    it('marks an earlier play stale when another starts', async () => {
+        await prepare()
+        beginPrewarmGeneration(q)
+        await consume(target)
+        sample('stale_generation')
+    })
+    it('does not emit a sample if the taken stream has closed', async () => {
+        const closed = new PassThrough()
+        closed.destroy()
+        streamViaYtDlpMock.mockResolvedValueOnce(closed)
+        await prepare()
+        await expect(consume(target)).rejects.toThrow('prewarmed stream closed')
+        expect(recordPrewarmSimulationMock).not.toHaveBeenCalled()
     })
 })

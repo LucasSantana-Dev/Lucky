@@ -109,6 +109,8 @@
             "notInVoiceAutoStart": "Join {{channel}} (or any voice channel) in the next 3 minutes and your song starts by itself.",
             "notInVoiceAutoStartAny": "Join a voice channel in the next 3 minutes and your song starts by itself.",
             "notInVoiceStarting": "🎧 You joined {{channel}}, starting your song.",
+            "voiceFullTitle": "Voice channel is full",
+            "voiceFull": "{{channel}} has no room for me. Raise its user limit by one, or use another channel.",
             "notSameVoiceTitle": "Wrong voice channel",
             "notSameVoice": "Join {{channel}} to control the music.",
             "nothingPlaying": "Nothing is playing right now.",
@@ -117,6 +119,9 @@
             "youtubePlaylistUnavailable": "YouTube playlists aren't available right now. Paste the link of a single song, or just type its name.",
             "youtubeVideoUnavailable": "Couldn't play this YouTube link right now. Try typing the song and artist name instead.",
             "asmrBlocked": "ASMR isn't allowed on this bot. Pick a song instead.",
+            "noResults": "Couldn't find that song. Check the spelling, or type the song and artist name.",
+            "spotifyPlaylistUnavailable": "Couldn't open this Spotify playlist. It may be private or made only for you, like Discover Weekly. Copy the songs to a public playlist and send its link.",
+            "spotifyLinkUnavailable": "Couldn't open this Spotify link right now. Try typing the song and artist name instead.",
             "unsupportedLink": "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or direct audio files. You can also type the song name.",
             "nothingPlayingTitle": "No music",
             "sourcesUnreachable": "Music sources can't be reached right now. Try again in a few minutes."
@@ -138,7 +143,6 @@
                 "play": "Popular Mix"
             },
             "notInVoiceTitle": "Join a voice channel",
-            "notInVoiceDescription": "Join a voice channel first, then click a station again.",
             "missingPermissionsTitle": "Missing permissions",
             "missingPermissionsDescription": "I need permission to connect and speak in your voice channel.",
             "startedTitle": "Station started",
@@ -600,7 +604,7 @@
                 "skipped": "First autoplay track removed and queue replenished.",
                 "clearReplenishFailed": "Autoplay tracks cleared but the queue could not be replenished. Use `/play` to add tracks manually.",
                 "clearedTitle": "🗑️ Autoplay tracks cleared",
-                "cleared": "Removed {{count}} autoplay tracks and replenished the queue.",
+                "cleared": "Removed {{count}} autoplay tracks and replenished the queue. To stop autoplay, use `/autoplay off`.",
                 "statusField": "🎵 Status",
                 "enabled": "Enabled",
                 "disabled": "Disabled",
@@ -612,7 +616,15 @@
                 "noQueueTitle": "No Active Queue",
                 "noQueue": "No music is currently playing.",
                 "unknownSubcommand": "Please use skip, clear, status, analytics, or mode.",
-                "failed": "An error occurred while processing your request."
+                "failed": "An error occurred while processing your request.",
+                "turnedOnTitle": "Autoplay is on",
+                "turnedOn": "When the queue runs out, Lucky keeps picking songs. This stays on for the next sessions too.",
+                "turnedOffTitle": "Autoplay is off",
+                "turnedOff": "Lucky now plays only what you ask for, and stops when the queue ends. This stays off for the next sessions too. `/autoplay on` brings it back.",
+                "picksRemoved_one": "Removed {{count}} autoplay song from the queue.",
+                "picksRemoved_other": "Removed {{count}} autoplay songs from the queue.",
+                "toggleSessionOnly": "It worked for this session, but the choice could not be saved for the next ones. Try again in a bit.",
+                "toggleFailed": "The choice could not be saved. Try again in a bit."
             },
             "taste": {
                 "openPanel": "Open in the dashboard",
@@ -679,7 +691,9 @@
                 "autoplay": "Autoplay"
             },
             "queueCleared": "🗑️ Queue cleared",
-            "autoplayOff": "🤖 Autoplay turned off"
+            "autoplayOff": "🤖 Autoplay turned off for this session. To keep it off, use `/autoplay off`.",
+            "playNow": "Play now",
+            "playNowGone": "That song already played or is no longer in the queue."
         },
         "sessionResume": {
             "button": "Continue where you left off",
@@ -696,7 +710,8 @@
         },
         "leaveNotice": {
             "empty": "👋 I left the voice channel because nobody was listening. Use `/play` to bring me back, or `/247` to keep me in the call.",
-            "end": "👋 I left the voice channel because the queue ended. Use `/play` to bring me back, or `/247` to keep me in the call."
+            "end": "👋 I left the voice channel because the queue ended. Use `/play` to bring me back, or `/247` to keep me in the call.",
+            "inactivity": "👋 Left the voice channel due to inactivity. Use `/play` to call me back."
         },
         "whyPlayed": {
             "preferredArtist": "🎧 Because someone in the call wants more {{artist}}",
@@ -752,6 +767,21 @@
         "dj": {
             "onlyTitle": "DJ only",
             "only": "Here only the DJ role and server managers can do this. You can still vote to skip with `/voteskip`."
+        },
+        "voiceNotice": {
+            "noSpeakTitle": "🔇 I can't be heard in this channel",
+            "noSpeak": "I joined, but this voice channel doesn't give me the **Speak** permission, so the music plays and nobody hears it. Allow **Speak** for Lucky in the channel settings, then use `/play` again.",
+            "noSpeakMuted": "This voice channel doesn't give me the **Speak** permission, and a moderator also server-muted me. Allow **Speak** for Lucky in the channel settings. Right-click Lucky in the voice channel and turn off **Server Mute**. Then use `/play` again.",
+            "serverMutedTitle": "🔇 I'm server-muted",
+            "serverMuted": "A moderator muted me in voice, so nobody can hear the music. Right-click Lucky in the voice channel and turn off **Server Mute** if you want the music back."
+        },
+        "stageNotice": {
+            "requestedTitle": "🙋 Waiting for stage approval",
+            "requested": "I joined the stage but Discord keeps bots in the audience, so nobody can hear me yet. I've raised my hand: a moderator needs to invite me to speak.",
+            "blockedTitle": "🔇 I can't speak on this stage",
+            "blocked": "I need **Request to Speak** (or **Mute Members**) on this stage channel. Grant either one and start playback again, or use a normal voice channel instead.",
+            "failedTitle": "🔇 I couldn't get on stage",
+            "failed": "Discord rejected my request to speak on this stage. Try inviting me to speak manually, or use a normal voice channel instead."
         }
     },
     "helpDesk": {

@@ -1,5 +1,12 @@
-import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
+import {
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react'
+import i18n from '@/lib/i18n'
 import Landing from './Landing'
 import { useAuthStore } from '@/stores/authStore'
 import { usePageMetadata } from '@/hooks/usePageMetadata'
@@ -172,6 +179,25 @@ describe('Landing', () => {
         expect(button?.className).not.toMatch(/(^|\s)hidden(\s|$)/)
     })
 
+    test('footer links the page in each language and switches on click', async () => {
+        setupMocks()
+        render(<Landing />)
+        const nav = screen.getByRole('navigation', { name: 'Language' })
+        const links = within(nav).getAllByRole('link')
+        expect(links.map((a) => a.getAttribute('href'))).toEqual([
+            '/',
+            '/pt',
+            '/es',
+        ])
+        expect(links[0]).toHaveAttribute('aria-current', 'true')
+
+        // Not prevented: the browser opens the link in a new tab.
+        expect(fireEvent.click(links[2]!, { ctrlKey: true })).toBe(true)
+        fireEvent.click(links[2]!)
+        await waitFor(() => expect(i18n.language).toBe('es'))
+        await i18n.changeLanguage('en')
+    })
+
     test('footer links to the dashboard', () => {
         render(<Landing />)
         expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
@@ -330,4 +356,50 @@ describe('Landing', () => {
             expect(screen.queryByText('servers')).not.toBeInTheDocument(),
         )
     })
+})
+
+describe('Landing after adding the bot', () => {
+    beforeEach(() => {
+        vi.clearAllMocks()
+        setupMocks()
+    })
+    afterEach(() => {
+        window.history.replaceState(null, '', '/')
+    })
+
+    const open = async (search: string) => {
+        window.history.replaceState(null, '', `/${search}`)
+        render(<Landing />)
+        await waitFor(() => expect(api.stats.getPublic).toHaveBeenCalled())
+        return screen.getByRole('heading', { level: 1 })
+    }
+
+    test('confirms the join and links to the server', async () => {
+        const heading = await open('?added=1&guild=123456789012345678')
+        expect(heading).toHaveTextContent('Lucky is in your server')
+        expect(
+            screen.getByRole('link', { name: 'Open your server' }),
+        ).toHaveAttribute(
+            'href',
+            'https://discord.com/channels/123456789012345678',
+        )
+    })
+
+    test.each(['?added=1', '?added=1&guild=../../evil'])(
+        'opens Discord itself without a valid server id (%s)',
+        async (search) => {
+            await open(search)
+            expect(
+                screen.getByRole('link', { name: 'Open Discord' }),
+            ).toHaveAttribute('href', 'https://discord.com/channels/@me')
+        },
+    )
+
+    test.each(['', '?guild=123456789012345678'])(
+        'keeps the normal hero on other visits (%s)',
+        async (search) => {
+            const heading = await open(search)
+            expect(heading).not.toHaveTextContent('Lucky is in your server')
+        },
+    )
 })

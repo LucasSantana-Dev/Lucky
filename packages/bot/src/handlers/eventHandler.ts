@@ -32,6 +32,10 @@ import {
     withSentryRequestScope,
     searchSpotifyAlbums,
 } from '@lucky/shared/utils'
+import {
+    isExpiredInteractionError,
+    recordExpiredInteraction,
+} from '../utils/general/expiredInteraction'
 import { interactionReply } from '../utils/general/interactionReply'
 import { translatedUserFriendlyError } from '../utils/general/friendlyError'
 import { mintCorrelationId } from '@lucky/shared/utils/support/correlationId'
@@ -167,6 +171,7 @@ import {
     RECAP_YEAR_MIX_BUTTON_ID,
 } from '../services/recap/recapYear'
 import { noteReplyActivity } from './player/replyCleanup'
+import { startYtDlpBreakerGrace } from './player/ytdlpBlockBreaker'
 
 function handleClientReady(client: Client): void {
     // A standby bot registers its events only when it takes over, after
@@ -181,6 +186,8 @@ function handleClientReady(client: Client): void {
 
 function runReadyTasks(client: Client): void {
     infoLog({ message: `Logged in as ${client.user?.tag}!` })
+    // Startup restores make the first stream starts slow for host reasons.
+    startYtDlpBreakerGrace()
     debugLog({
         message: `Bot is ready with ${(client as CustomClient).commands.size} commands loaded`,
     })
@@ -553,6 +560,15 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
 
         await interaction.respond([])
     } catch (error) {
+        // Discord drops suggestions after 3 seconds and the person just keeps
+        // typing, so an expired answer is counted, not reported as an error.
+        if (interaction.isAutocomplete() && isExpiredInteractionError(error)) {
+            recordExpiredInteraction(
+                `${interaction.commandName}:autocomplete`,
+                interaction.guildId,
+            )
+            return
+        }
         errorLog({ message: 'Error handling autocomplete:', error })
     }
 }

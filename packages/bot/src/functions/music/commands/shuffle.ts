@@ -1,3 +1,7 @@
+import {
+    invalidatePrewarm,
+    recheckPrewarmHead,
+} from '../../../handlers/player/prewarmIdentity'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import Command from '../../../models/Command'
 import { interactionReply } from '../../../utils/general/interactionReply'
@@ -70,6 +74,7 @@ export default new Command({
                 'queue present after requireQueue guard',
             ).tracks.toArray()
             const shuffled = smartShuffle(tracks, { streakLimit: STREAK_LIMIT })
+            if (queue) invalidatePrewarm(queue)
             assertDefined(
                 queue,
                 'queue present after requireQueue guard',
@@ -93,6 +98,7 @@ export default new Command({
             })
         } else {
             queue?.tracks.shuffle()
+            if (queue) recheckPrewarmHead(queue)
             await interactionReply({
                 interaction,
                 content: {

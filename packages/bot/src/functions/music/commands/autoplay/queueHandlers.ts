@@ -13,7 +13,7 @@ import {
 import { debugLog } from '@lucky/shared/utils'
 import { lastFmLinkService } from '@lucky/shared/services'
 import type { ChatInputCommandInteraction, ColorResolvable } from 'discord.js'
-import type { GuildQueue, Track } from 'discord-player'
+import { QueueRepeatMode, type GuildQueue, type Track } from 'discord-player'
 import type { QueueMetadata } from '../../../../types/QueueMetadata'
 import { translatorForInteraction } from '../../../../i18n/translatorForInteraction'
 
@@ -194,7 +194,7 @@ async function handleAutoplayStatus(
 ): Promise<void> {
     const t = await translatorForInteraction(interaction)
     const metadata = (queue.metadata as QueueMetadata) || {}
-    const autoplayEnabled = queue.repeatMode === 2
+    const autoplayEnabled = queue.repeatMode === QueueRepeatMode.AUTOPLAY
 
     let autoplayCount = 0
     for (let i = 0; i < queue.tracks.size; i++) {

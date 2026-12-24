@@ -112,7 +112,7 @@ export default function LyricsPage() {
                 <button
                     type='submit'
                     disabled={isLoading || !title.trim()}
-                    className='w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-lucky-red hover:bg-lucky-red/90 disabled:bg-lucky-red/50 disabled:cursor-not-allowed text-white font-medium transition-colors'
+                    className='w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-lucky-brand-strong hover:bg-lucky-brand-deep disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium transition-colors'
                 >
                     <Search className='w-4 h-4' />
                     {isLoading ? t('searching') : t('search')}

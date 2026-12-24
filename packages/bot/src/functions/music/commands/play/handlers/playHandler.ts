@@ -6,12 +6,12 @@ import type {
 import type { TFunction } from 'i18next'
 import type {
     PlayerNodeInitializationResult,
-    QueryType,
     SearchResult,
     Track,
 } from 'discord-player'
 import type { CommandExecuteParams } from '../../../../../types/CommandData'
-import { ENVIRONMENT_CONFIG } from '@lucky/shared/config'
+import { playRequestOptions } from './playOptions'
+import { followToVoice } from '../../../../../handlers/player/followToVoice'
 import { errorLog, debugLog, warnLog } from '@lucky/shared/utils'
 import { markCommandOutcome } from '../../../../../utils/monitoring/commandOutcome'
 import { assertDefined } from '@lucky/shared/utils/guards'
@@ -19,6 +19,7 @@ import { createErrorEmbed } from '../../../../../utils/general/embeds'
 import { interactionReply } from '../../../../../utils/general/interactionReply'
 import { moveUserTrackToPriority } from '../../../../../services/musicManagement/queueManipulation'
 import { buildPlayResponseEmbed } from '../../../../../utils/music/nowPlayingEmbed'
+import { createPlayNowRow } from '../../../../../utils/music/buttonComponents'
 import {
     isNowPlayingPanelRendered,
     registerNowPlayingMessage,
@@ -32,12 +33,13 @@ import {
     replyYoutubeDisabledIfNeeded,
     stampPlaylistTracks,
 } from '../queryUtils'
-import { parseYoutubeLink } from '../queryDetector'
+import { extractPastedLink, parseYoutubeLink } from '../queryDetector'
 import { translatorForInteraction } from '../../../../../i18n/translatorForInteraction'
 import { translatorFor } from '../../../../../i18n'
 import {
     resolveQueryWithFallbacks,
     emitPlayResolutionTelemetry,
+    startDeezerMatch,
     type ResolveQueryParams,
 } from './resolveProvider'
 import { runPostPlayBackgroundOps } from './postPlayBackgroundOps'
@@ -52,10 +54,6 @@ import {
     resolvePlayErrorMessage,
 } from './playErrorMessage'
 import { watchStreamStartFailures } from './streamStartWatcher'
-import {
-    queueLeaveOptionsFor,
-    type QueueLeaveOptions,
-} from '../../../../../services/musicManagement/queueLeaveOptions'
 import {
     closePlayStartWatch,
     openPlayStartWatch,
@@ -106,6 +104,24 @@ function buildQueuedEmbed({
           )
 }
 
+type QueuedReply = {
+    embeds: [ReturnType<typeof buildQueuedEmbed>]
+    components: ReturnType<typeof createPlayNowRow>[]
+}
+
+/**
+ * The reply for a found song. One that has to wait its turn carries "Play
+ * now": members were sending /play and pressing skip seconds later.
+ */
+function buildQueuedReply(input: QueuedEmbedInput): QueuedReply {
+    const { searchResult, track, queuePosition, t } = input
+    const waits = queuePosition > 0 && !searchResult.playlist && track.id
+    return {
+        embeds: [buildQueuedEmbed(input)],
+        components: waits ? [createPlayNowRow(track.id, t)] : [],
+    }
+}
+
 /** The guild's language, or English when it cannot be read. */
 async function resolveTranslator(
     interaction: ChatInputCommandInteraction,
@@ -136,10 +152,10 @@ function isSameResolvedTrack(a: Track, b: Track): boolean {
  */
 async function editOriginalReply(
     interaction: ChatInputCommandInteraction,
-    embed: unknown,
+    reply: Pick<QueuedReply, 'components'> & { embeds: unknown[] },
 ): Promise<boolean> {
     try {
-        await interaction.editReply({ embeds: [embed as never] })
+        await interaction.editReply(reply as never)
         return true
     } catch (error) {
         debugLog({
@@ -159,7 +175,14 @@ async function replaceReplyWithError(
     interaction: ChatInputCommandInteraction,
     embed: unknown,
 ): Promise<void> {
-    if (await editOriginalReply(interaction, embed)) return
+    if (
+        await editOriginalReply(interaction, {
+            embeds: [embed],
+            // An error has no song to play now.
+            components: [],
+        })
+    )
+        return
     const channel = interaction.channel
     try {
         if (channel && 'send' in channel) {
@@ -188,6 +211,8 @@ type PlayContext = {
     query: string
     provider: string | null
     t: TFunction
+    /** The deferred reply's message, when Discord sent it with the defer. */
+    replyId: string | undefined
     commandStartedAt: number
     reservation: CollaborativeReservation
 }
@@ -231,13 +256,17 @@ async function replyNotInGuild(
     })
 }
 
-/** Defers the reply. False when the interaction already expired. */
+/**
+ * Defers the reply and gives the id of its message, when Discord sent it
+ * along. False when the interaction already expired.
+ */
 async function deferPlayReply(
     interaction: ChatInputCommandInteraction,
-): Promise<boolean> {
+): Promise<{ replyId?: string } | false> {
     try {
-        await interaction.deferReply()
-        return true
+        const response = await interaction.deferReply({ withResponse: true })
+        // The /play resumed on voice join answers with a plain follow-up.
+        return { replyId: response?.resource?.message?.id }
     } catch (error) {
         if (isUnknownInteractionError(error)) {
             markCommandOutcome(interaction, {
@@ -254,18 +283,19 @@ async function registerDeferredNowPlaying(
     interaction: ChatInputCommandInteraction,
     guildId: string,
     channelId: string,
+    replyId: string | undefined,
 ): Promise<string | undefined> {
     try {
-        const deferredMsg = await interaction.fetchReply()
+        const messageId = replyId ?? (await interaction.fetchReply()).id
         registerNowPlayingMessage(
             guildId,
-            deferredMsg.id,
+            messageId,
             channelId,
             undefined,
             undefined,
             true,
         )
-        return deferredMsg.id
+        return messageId
     } catch (error) {
         // Non-fatal: playerStart sends its own message if this fails.
         // Logged because an empty catch made the double failure
@@ -283,30 +313,19 @@ async function registerDeferredNowPlaying(
     }
 }
 
-function buildPlayOptions(
-    ctx: PlayContext,
-    searchEngine: QueryType,
-    leaveOptions: QueueLeaveOptions,
-) {
-    const { client, interaction, voiceChannel } = ctx
-    const vcMemberIds = voiceChannel.members
-        ? Array.from(voiceChannel.members.values())
-              .filter((m) => m.id !== client.user?.id)
-              .map((m) => m.id)
-        : []
-    return {
-        nodeOptions: {
-            metadata: {
-                channel: interaction.channel,
-                requestedBy: interaction.user,
-                vcMemberIds,
-            },
-            connectionTimeout: ENVIRONMENT_CONFIG.PLAYER.CONNECTION_TIMEOUT,
-            ...leaveOptions,
-        },
-        requestedBy: interaction.user,
-        searchEngine,
-    }
+/**
+ * Where a request made now will land: ahead of the autoplay picks
+ * (moveUserTrackToPriority runs after the add), otherwise at the end.
+ * Counting the picks announced "#9" and then corrected it to "#1" with a
+ * second edit on nearly every /play over a running autoplay queue.
+ */
+function expectedQueuePosition(queue: NonNullable<GuildQueue>): number {
+    const firstPick = (queue.tracks.toArray?.() ?? []).findIndex(
+        (queued) =>
+            (queued.metadata as { isAutoplay?: boolean } | null)?.isAutoplay ===
+            true,
+    )
+    return (firstPick >= 0 ? firstPick : queue.tracks.size) + 1
 }
 
 /**
@@ -334,8 +353,8 @@ function createEarlyReplier(
         if (replyBecamePanel(guildId, early)) return
         const queueNow = resolveGuildQueue(client, guildId).queue
         const queuePosition =
-            hadQueueBeforePlay && queueNow ? queueNow.tracks.size + 1 : 0
-        const embed = buildQueuedEmbed({
+            hadQueueBeforePlay && queueNow ? expectedQueuePosition(queueNow) : 0
+        const reply = buildQueuedReply({
             searchResult,
             track: found,
             interaction,
@@ -347,7 +366,7 @@ function createEarlyReplier(
             queuePosition,
             sent: interactionReply({
                 interaction,
-                content: { embeds: [embed] },
+                content: reply,
             }).catch(() => undefined),
         }
         debugLog({
@@ -436,14 +455,14 @@ function resolveQueuePosition(
 async function sendFinalReply(
     interaction: ChatInputCommandInteraction,
     earlyReply: EarlyReply | null,
-    embed: ReturnType<typeof buildQueuedEmbed>,
+    reply: QueuedReply,
     track: Track,
     queuePosition: number,
 ): Promise<void> {
     if (!earlyReply) {
         await interactionReply({
             interaction,
-            content: { embeds: [embed] },
+            content: reply,
         })
         return
     }
@@ -455,7 +474,7 @@ async function sendFinalReply(
         !isSameResolvedTrack(earlyReply.track, track) ||
         earlyReply.queuePosition !== queuePosition
     ) {
-        await editOriginalReply(interaction, embed)
+        await editOriginalReply(interaction, reply)
     }
 }
 
@@ -480,7 +499,7 @@ async function completePlay(
     }
 
     const queuePosition = resolveQueuePosition(queue, track, hadQueueBeforePlay)
-    const embed = buildQueuedEmbed({
+    const reply = buildQueuedReply({
         searchResult: result.searchResult,
         track,
         interaction,
@@ -492,7 +511,7 @@ async function completePlay(
         await sendFinalReply(
             interaction,
             early.reply,
-            embed,
+            reply,
             track,
             queuePosition,
         )
@@ -531,22 +550,29 @@ async function completePlay(
 /** Searches, plays and replies. Throws on any failure; the caller reports it. */
 async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
     const { client, interaction, guildId, voiceChannel, query, provider } = ctx
-    const hadQueueBeforePlay = Boolean(resolveGuildQueue(client, guildId).queue)
+    const queueBefore = resolveGuildQueue(client, guildId).queue
+    const hadQueueBeforePlay = Boolean(queueBefore)
+    await followToVoice(queueBefore, voiceChannel)
 
     if (!hadQueueBeforePlay && interaction.channelId) {
         early.panelMessageId = await registerDeferredNowPlaying(
             interaction,
             guildId,
             interaction.channelId,
+            ctx.replyId,
         )
     }
 
     const searchEngine = resolveSearchEngine(query, provider)
-    // nodeOptions only matter when play() creates the queue, but the queue
-    // seen above can be deleted while the search runs, so always read the
-    // guild's 24/7 setting rather than trusting that snapshot.
-    const leaveOptions = await queueLeaveOptionsFor(guildId)
-    const playOptions = buildPlayOptions(ctx, searchEngine, leaveOptions)
+    const playOptions = {
+        ...(await playRequestOptions(
+            client,
+            interaction,
+            guildId,
+            voiceChannel,
+        )),
+        searchEngine,
+    }
     const startWatcher = watchStreamStartFailures(client.player, guildId)
     const replyOnceSearched = createEarlyReplier(ctx, early, hadQueueBeforePlay)
 
@@ -666,7 +692,9 @@ export async function executePlayHandler({
         'Voice channel guaranteed by requireVoiceChannel check',
     )
 
-    const rawQuery = interaction.options.getString('query', true)
+    const rawQuery = extractPastedLink(
+        interaction.options.getString('query', true),
+    )
     const provider = interaction.options.getString('provider')
 
     // Checked on the raw query, before deferring, so the "YouTube is
@@ -685,7 +713,9 @@ export async function executePlayHandler({
         return
     }
 
-    if (!(await deferPlayReply(interaction))) return
+    startDeezerMatch(rawQuery, provider ?? 'default')
+    const deferral = await deferPlayReply(interaction)
+    if (!deferral) return
 
     const t = await resolveTranslator(interaction)
     const reservation = await reserveCollaborativeRequest(interaction, guildId)
@@ -718,6 +748,7 @@ export async function executePlayHandler({
         query,
         provider,
         t,
+        replyId: deferral.replyId,
         commandStartedAt,
         reservation,
     }

@@ -44,6 +44,7 @@ jest.mock('@discord-player/extractor', () => ({
     AppleMusicExtractor: FakeAppleMusicExtractor,
     VimeoExtractor: FakeVimeoExtractor,
     AttachmentExtractor: FakeAttachmentExtractor,
+    Internal: { AppleMusic: {} },
 }))
 
 class FakeYoutubeExtractor {}
@@ -66,7 +67,7 @@ describe('registerExtractorsInOrder: HOSTED_YOUTUBE_ENABLED', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
-        registerMock.mockResolvedValue(true)
+        registerMock.mockImplementation(async () => ({ handle: jest.fn() }))
         refreshSoundCloudClientIdMock.mockResolvedValue(undefined)
     })
 
@@ -113,6 +114,31 @@ describe('registerExtractorsInOrder: HOSTED_YOUTUBE_ENABLED', () => {
 
         const registeredCtors = registerMock.mock.calls.map((call) => call[0])
         expect(registeredCtors).toContain(FakeYoutubeExtractor)
+    })
+
+    it('bounds the searches of the registered YouTube extractor', async () => {
+        const handle = jest.fn()
+        const youtube = { handle }
+        registerMock.mockImplementation(async (ctor: unknown) =>
+            ctor === FakeYoutubeExtractor ? youtube : { handle: jest.fn() },
+        )
+
+        await registerExtractorsInOrder(makeMockPlayer())
+
+        expect(youtube.handle).not.toBe(handle)
+    })
+
+    it('fills in playlist durations on the registered YouTube extractor', async () => {
+        const getPlaylist = jest.fn()
+        const innertube = { getPlaylist }
+        registerMock.mockImplementation(async () => ({
+            handle: jest.fn(),
+            innertube,
+        }))
+
+        await registerExtractorsInOrder(makeMockPlayer())
+
+        expect(innertube.getPlaylist).not.toBe(getPlaylist)
     })
 
     it('registers the YouTube extractor when the flag is explicitly "true"', async () => {

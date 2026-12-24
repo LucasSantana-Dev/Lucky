@@ -36,6 +36,7 @@ import {
     buildLiveSessionsSnapshot,
     publishLiveSessionsSnapshot,
 } from './liveSessionsPublisher'
+import { markPausedOnEmpty } from './pausedOnEmpty'
 
 const INTERNAL = '1091067952599674980'
 const EXTERNAL = '1288739680602427445'
@@ -202,6 +203,45 @@ describe('activeSessions', () => {
             'paused',
         ])
         expect(report.lines[0]).toMatchObject({ tracks: 0, autoplayPct: 0 })
+    })
+
+    it('counts only sessions with listeners and lists the rest apart', () => {
+        const waiting = makeQueue(EXTERNAL, 'Friends', {
+            playing: false,
+            paused: true,
+            humans: 0,
+        })
+        markPausedOnEmpty(waiting)
+        const report = buildActiveSessionsReport(
+            sources(
+                [
+                    waiting,
+                    // Still playing, but nobody or only deafened people there.
+                    makeQueue('3', 'Empty', { humans: 0 }),
+                    makeQueue('4', 'Deaf', { humans: 0, deaf: 2 }),
+                    makeQueue('2', 'B', { playing: false, paused: true }),
+                ],
+                [EXTERNAL, '2', '3', '4'],
+            ),
+            new Set(),
+            T0,
+        )
+        expect(report.lines.map((line) => line.status).sort()).toEqual([
+            'paused',
+            'playing',
+            'playing',
+            'waiting',
+        ])
+        expect(report).toMatchObject({
+            activeSessions: 1,
+            externalSessions: 1,
+            internalSessions: 0,
+            listeners: 2,
+            externalGuildNames: 'B',
+        })
+        expect(report.summary).toMatch(
+            /^1 active sessions .*\. B, paused, .*\. No listeners: .*Friends, waiting/,
+        )
     })
 
     it('counts a connected session between tracks and sees listeners who joined mid-track', () => {

@@ -13,6 +13,7 @@ import {
     dressWithDeezer,
     clearDeezerMatchCacheForTests,
     findDeezerMatch,
+    findDeezerMatchInBackground,
     matchesQuery,
     type DeezerMatch,
 } from './deezerCatalogMatch'
@@ -123,6 +124,17 @@ describe('findDeezerMatch', () => {
         expect(searchMock).toHaveBeenCalledTimes(2)
     })
 
+    it('shares one request between callers waiting for the same text', async () => {
+        searchMock.mockResolvedValue([hit('Vampira', 'Matuê')])
+        const [first, second] = await Promise.all([
+            findDeezerMatch('vampira matue'),
+            findDeezerMatch(' Vampira Matue'),
+        ])
+        expect(first?.artist).toBe('Matuê')
+        expect(second).toBe(first)
+        expect(searchMock).toHaveBeenCalledTimes(1)
+    })
+
     it('asks again after a failed call instead of caching it', async () => {
         searchMock.mockRejectedValueOnce(new Error('down'))
         expect(await findDeezerMatch('vampira matue')).toBeNull()
@@ -207,5 +219,102 @@ describe('dressWithDeezer', () => {
 
     it('does nothing without a track', () => {
         expect(dressWithDeezer(undefined, hit('Vampira', 'Matuê'))).toBe(false)
+    })
+})
+
+describe('remastered songs', () => {
+    const genesis = hit('Jesus He Knows Me (2007 Remaster)', 'Genesis')
+
+    it('are found by the song name alone', () => {
+        expect(matchesQuery(genesis, 'genesis jesus he knows me')).toBe(true)
+    })
+
+    // The official video was thrown away in production (19/12).
+    it.each([
+        'Genesis - Jesus He Knows Me (Official Music Video)',
+        'Jesus He Knows Me (2007 Remaster)',
+        'Jesus He Knows Me (Remastered 2007)',
+        'Jesus He Knows Me - Remastered 2007',
+    ])('take the upload "%s"', (title) => {
+        expect(dressWithDeezer(track(title, 'Genesis'), genesis)).toBe(true)
+    })
+
+    it.each([
+        'Jesus He Knows Me (Live)',
+        'Jesus He Knows Me (Remastered Live 2007)',
+    ])('do not take the live take "%s"', (title) => {
+        expect(dressWithDeezer(track(title, 'Genesis'), genesis)).toBe(false)
+        const remastered = hit('Jesus He Knows Me (Remastered 2007)', 'Genesis')
+        expect(dressWithDeezer(track(title, 'Genesis'), remastered)).toBe(false)
+    })
+})
+
+describe('findDeezerMatchInBackground', () => {
+    beforeEach(() => {
+        jest.useFakeTimers()
+        searchMock.mockReset()
+        searchMock.mockResolvedValue([hit('Other', 'Someone')])
+        clearDeezerMatchCacheForTests()
+    })
+
+    afterEach(() => {
+        jest.useRealTimers()
+    })
+
+    const askMany = (count: number, prefix = 'song') =>
+        Array.from({ length: count }, (_, i) =>
+            findDeezerMatchInBackground(`${prefix} ${i}`),
+        )
+
+    it('stops at its share of the quota and gives up on the rest', async () => {
+        const all = askMany(60)
+        await jest.advanceTimersByTimeAsync(0)
+        expect(searchMock).toHaveBeenCalledTimes(35)
+
+        await expect(Promise.all(all)).resolves.toHaveLength(60)
+        expect(searchMock).toHaveBeenCalledTimes(35)
+    })
+
+    it('never holds back someone using /play', async () => {
+        void askMany(60)
+        await jest.advanceTimersByTimeAsync(0)
+        await findDeezerMatch('vampira')
+        expect(searchMock).toHaveBeenCalledTimes(36)
+    })
+
+    it('counts the calls /play makes', async () => {
+        for (let i = 0; i < 30; i++) await findDeezerMatch(`typed ${i}`)
+        void askMany(10)
+        await jest.advanceTimersByTimeAsync(0)
+        expect(searchMock).toHaveBeenCalledTimes(35)
+    })
+
+    it('waits when a call is free within 2 s', async () => {
+        void askMany(35)
+        await jest.advanceTimersByTimeAsync(3_500)
+        void findDeezerMatchInBackground('late song')
+        await jest.advanceTimersByTimeAsync(1_499)
+        expect(searchMock).toHaveBeenCalledTimes(35)
+        await jest.advanceTimersByTimeAsync(1)
+        expect(searchMock).toHaveBeenCalledTimes(36)
+    })
+
+    it('uses an answer that came in during the wait', async () => {
+        void askMany(35)
+        await jest.advanceTimersByTimeAsync(3_500)
+        const waiting = findDeezerMatchInBackground('vampira')
+        searchMock.mockResolvedValue([hit('Vampira', 'Matuê')])
+        await findDeezerMatch('vampira')
+        await jest.advanceTimersByTimeAsync(2_000)
+        await expect(waiting).resolves.toMatchObject({ title: 'Vampira' })
+        expect(searchMock).toHaveBeenCalledTimes(36)
+    })
+
+    it('is free again once the window has passed', async () => {
+        void askMany(35)
+        await jest.advanceTimersByTimeAsync(5_000)
+        void askMany(35, 'next')
+        await jest.advanceTimersByTimeAsync(0)
+        expect(searchMock).toHaveBeenCalledTimes(70)
     })
 })

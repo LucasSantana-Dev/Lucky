@@ -26,7 +26,7 @@ jest.mock('./deezerCatalogMatch', () => ({
     findDeezerMatch: (...args: unknown[]) => findDeezerMatchMock(...args),
 }))
 
-import { resolveQueryWithFallbacks } from './resolveProvider'
+import { resolveQueryWithFallbacks, startDeezerMatch } from './resolveProvider'
 
 const vampira = {
     title: 'Vampira',
@@ -302,6 +302,25 @@ describe('resolveQueryWithFallbacks with the Deezer catalog', () => {
             requestedProvider: 'default',
         })
 
+        expect(findDeezerMatchMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('startDeezerMatch', () => {
+    beforeEach(() => {
+        findDeezerMatchMock.mockReset().mockResolvedValue(null)
+    })
+
+    it('asks Deezer for a plain text', () => {
+        startDeezerMatch('vampira matue', 'default')
+        expect(findDeezerMatchMock).toHaveBeenCalledWith('vampira matue')
+    })
+
+    it.each([
+        ['a link', 'https://youtu.be/abc', 'default'],
+        ['a chosen provider', 'vampira matue', 'youtube'],
+    ])('does not ask for %s', (_case, query, provider) => {
+        startDeezerMatch(query, provider)
         expect(findDeezerMatchMock).not.toHaveBeenCalled()
     })
 })

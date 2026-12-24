@@ -109,6 +109,8 @@
             "notInVoiceAutoStart": "Entre em {{channel}} (ou em qualquer canal de voz) nos próximos 3 minutos e a sua música começa sozinha.",
             "notInVoiceAutoStartAny": "Entre em um canal de voz nos próximos 3 minutos e a sua música começa sozinha.",
             "notInVoiceStarting": "🎧 Você entrou em {{channel}}, começando a sua música.",
+            "voiceFullTitle": "Canal de voz cheio",
+            "voiceFull": "{{channel}} não tem vaga pra mim. Aumente o limite de pessoas em um, ou use outro canal.",
             "notSameVoiceTitle": "Canal de voz errado",
             "notSameVoice": "Entre em {{channel}} para controlar a música.",
             "nothingPlaying": "Nada está tocando no momento.",
@@ -117,6 +119,9 @@
             "youtubePlaylistUnavailable": "Playlists do YouTube não estão disponíveis no momento. Cole o link de uma música só, ou digite o nome dela.",
             "youtubeVideoUnavailable": "Não deu para tocar este link do YouTube agora. Tente digitar o nome da música e do artista.",
             "asmrBlocked": "ASMR não é permitido neste bot. Escolha uma música.",
+            "noResults": "Não encontrei essa música. Confira a escrita ou digite o nome da música e do artista.",
+            "spotifyPlaylistUnavailable": "Não consegui abrir essa playlist do Spotify. Ela pode ser privada ou feita só para você, como as Descobertas da Semana. Copie as músicas para uma playlist pública e mande o link dela.",
+            "spotifyLinkUnavailable": "Não consegui abrir esse link do Spotify agora. Tente digitar o nome da música e do artista.",
             "unsupportedLink": "Esse link não é suportado. O Lucky toca músicas, álbuns e playlists do Spotify, links do SoundCloud, Apple Music e Vimeo, ou arquivos de áudio diretos. Você também pode digitar o nome da música.",
             "nothingPlayingTitle": "Nada tocando",
             "sourcesUnreachable": "As fontes de música estão fora do ar agora. Tente de novo em alguns minutos."
@@ -138,7 +143,6 @@
                 "play": "Mix Popular"
             },
             "notInVoiceTitle": "Entre em um canal de voz",
-            "notInVoiceDescription": "Entre em um canal de voz primeiro e clique na estação de novo.",
             "missingPermissionsTitle": "Permissões faltando",
             "missingPermissionsDescription": "Preciso de permissão para conectar e falar no seu canal de voz.",
             "startedTitle": "Estação iniciada",
@@ -599,7 +603,7 @@
                 "skipped": "A primeira faixa do autoplay foi removida e a fila foi completada.",
                 "clearReplenishFailed": "As faixas do autoplay foram removidas, mas não deu pra completar a fila. Use `/play` para adicionar faixas.",
                 "clearedTitle": "🗑️ Faixas do autoplay removidas",
-                "cleared": "{{count}} faixas do autoplay removidas e fila completada.",
+                "cleared": "{{count}} faixas do autoplay removidas e fila completada. Para desligar o autoplay, use `/autoplay off`.",
                 "statusField": "🎵 Estado",
                 "enabled": "Ligado",
                 "disabled": "Desligado",
@@ -611,7 +615,15 @@
                 "noQueueTitle": "Nenhuma fila ativa",
                 "noQueue": "Nada está tocando agora.",
                 "unknownSubcommand": "Use skip, clear, status, analytics ou mode.",
-                "failed": "Deu um erro ao processar o seu pedido."
+                "failed": "Deu um erro ao processar o seu pedido.",
+                "turnedOnTitle": "Autoplay ligado",
+                "turnedOn": "Quando a fila acabar, o Lucky continua escolhendo músicas. Fica ligado nas próximas sessões também.",
+                "turnedOffTitle": "Autoplay desligado",
+                "turnedOff": "Agora o Lucky toca só o que vocês pedirem e para quando a fila acabar. Fica desligado nas próximas sessões também. `/autoplay on` liga de novo.",
+                "picksRemoved_one": "{{count}} música do autoplay saiu da fila.",
+                "picksRemoved_other": "{{count}} músicas do autoplay saíram da fila.",
+                "toggleSessionOnly": "Valeu para esta sessão, mas não deu pra salvar a escolha para as próximas. Tente de novo daqui a pouco.",
+                "toggleFailed": "Não deu pra salvar a escolha. Tente de novo daqui a pouco."
             },
             "taste": {
                 "openPanel": "Abrir no painel",
@@ -678,7 +690,9 @@
                 "autoplay": "Autoplay"
             },
             "queueCleared": "🗑️ Fila limpa",
-            "autoplayOff": "🤖 Autoplay desligado"
+            "autoplayOff": "🤖 Autoplay desligado nesta sessão. Para deixar sempre desligado, use `/autoplay off`.",
+            "playNow": "Tocar agora",
+            "playNowGone": "Essa música já tocou ou não está mais na fila."
         },
         "sessionResume": {
             "button": "Continuar de onde parou",
@@ -695,7 +709,8 @@
         },
         "leaveNotice": {
             "empty": "👋 Saí do canal de voz porque ninguém estava ouvindo. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call.",
-            "end": "👋 Saí do canal de voz porque a fila acabou. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call."
+            "end": "👋 Saí do canal de voz porque a fila acabou. Use `/play` para me chamar de volta, ou `/247` para eu ficar na call.",
+            "inactivity": "👋 Saí do canal de voz por inatividade. Use `/play` para me chamar de volta."
         },
         "whyPlayed": {
             "preferredArtist": "🎧 Porque alguém na call pediu mais de {{artist}}",
@@ -751,6 +766,21 @@
         "dj": {
             "onlyTitle": "Só DJ",
             "only": "Aqui só quem tem o cargo de DJ ou gerencia o servidor pode fazer isso. Você ainda pode votar para pular com `/voteskip`."
+        },
+        "voiceNotice": {
+            "noSpeakTitle": "🔇 Ninguém me ouve neste canal",
+            "noSpeak": "Entrei, mas este canal de voz não me dá a permissão **Falar**, então a música toca e ninguém ouve. Libere **Falar** para o Lucky nas configurações do canal e use `/play` de novo.",
+            "noSpeakMuted": "Este canal de voz não me dá a permissão **Falar**, e um moderador também me silenciou no servidor. Libere **Falar** para o Lucky nas configurações do canal. Clique com o botão direito no Lucky no canal de voz e desligue **Silenciar no servidor**. Depois use `/play` de novo.",
+            "serverMutedTitle": "🔇 Fui silenciado no servidor",
+            "serverMuted": "Um moderador me silenciou na call, então ninguém ouve a música. Clique com o botão direito no Lucky no canal de voz e desligue **Silenciar no servidor** se quiser a música de volta."
+        },
+        "stageNotice": {
+            "requestedTitle": "🙋 Esperando liberação no palco",
+            "requested": "Entrei no palco, mas o Discord deixa os bots na plateia, então ninguém me ouve ainda. Já levantei a mão: um moderador precisa me convidar para falar.",
+            "blockedTitle": "🔇 Não consigo falar neste palco",
+            "blocked": "Preciso de **Pedir para falar** (ou **Silenciar membros**) neste canal de palco. Libere uma das duas e comece a música de novo, ou use um canal de voz normal.",
+            "failedTitle": "🔇 Não consegui subir no palco",
+            "failed": "O Discord recusou meu pedido para falar neste palco. Tente me convidar para falar manualmente, ou use um canal de voz normal."
         }
     },
     "helpDesk": {

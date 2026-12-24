@@ -43,10 +43,23 @@ collectDefaultMetrics({ register: registry })
  * Rows with no `joinedAt` were created by the dashboard or integrations for
  * guilds the bot never joined, so they count as neither. Same definition as
  * the `analytics.guilds` view the business dashboard reads.
- * Updated lazily on each scrape via collect(); no in-memory drift.
+ * Counted again on the first scrape after GUILD_COUNT_TTL_MS: a scrape comes
+ * every few seconds and a guild joins or leaves a few times a day, yet these
+ * two counts were the heaviest queries of the database. In between, the gauge
+ * keeps its last value.
  */
+export const GUILD_COUNT_TTL_MS = 5 * 60_000
+let guildsCountedAt = Number.NEGATIVE_INFINITY
+
+/** Test seam: count again on the next scrape. */
+export function resetGuildCountForTests(): void {
+    guildsCountedAt = Number.NEGATIVE_INFINITY
+}
+
 const guildsGaugeCollect: CollectFunction<Gauge<'state'>> =
     async function collectGuilds(this: Gauge<'state'>) {
+        const now = Date.now()
+        if (now - guildsCountedAt < GUILD_COUNT_TTL_MS) return
         try {
             const prisma = getPrismaClient()
             const [active, left] = await Promise.all([
@@ -59,6 +72,7 @@ const guildsGaugeCollect: CollectFunction<Gauge<'state'>> =
             ])
             this.set({ state: 'active' }, active)
             this.set({ state: 'left' }, left)
+            guildsCountedAt = now
         } catch (error) {
             errorLog({
                 message: 'prometheus: failed to collect lucky_bot_guilds_total',
@@ -410,6 +424,48 @@ export const playRescuedTotal = new Counter({
     registers: [registry],
 })
 playRescuedTotal.inc(0)
+
+export const prewarmIdentityResults = [
+    'matched',
+    'queue_mismatch',
+    'occurrence_mismatch',
+    'stale_generation',
+    'missing_context',
+    'ambiguous',
+] as const
+
+export type PrewarmIdentity = (typeof prewarmIdentityResults)[number]
+
+export const prewarmIdentityTotal = new Counter<'result'>({
+    name: 'lucky_bot_prewarm_identity_total',
+    help: 'Prewarmed stream takes by queue and occurrence identity result.',
+    labelNames: ['result'],
+    registers: [registry],
+})
+for (const result of prewarmIdentityResults) {
+    prewarmIdentityTotal.labels(result).inc(0)
+}
+
+export const prewarmSimulationTotal = new Counter<'scenario' | 'outcome'>({
+    name: 'lucky_bot_prewarm_simulation_total',
+    help: 'Observed and projected prewarm take outcomes for hypothetical earlier scheduling.',
+    labelNames: ['scenario', 'outcome'],
+    registers: [registry],
+})
+for (const outcome of ['fast', 'slow']) {
+    prewarmSimulationTotal.labels('observed', outcome).inc(0)
+}
+for (const scenario of ['half', 'full']) {
+    for (const outcome of [
+        'fast',
+        'saved',
+        'slow',
+        'unknown_fast',
+        'unknown_slow',
+    ]) {
+        prewarmSimulationTotal.labels(scenario, outcome).inc(0)
+    }
+}
 
 /**
  * Gauge: yt-dlp child processes spawned by the bot that have not exited yet.

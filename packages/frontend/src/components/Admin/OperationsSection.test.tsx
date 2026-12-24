@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import OperationsSection from './OperationsSection'
 import { api } from '@/services/api'
 
@@ -114,6 +114,32 @@ describe('OperationsSection', () => {
         expect(
             screen.getByText(/^17 times · 1 user · last at/),
         ).toBeInTheDocument()
+    })
+
+    test('lists sessions with no listeners in their own group', async () => {
+        const base = reading()
+        base.data.live.snapshot!.sessions.push(
+            session({
+                guildId: '3',
+                guildName: 'Night Owls',
+                status: 'waiting',
+                listeners: 0,
+            }),
+            session({ guildId: '4', guildName: 'Quiet Place', listeners: 0 }),
+        )
+        vi.mocked(api.admin.getOperations).mockResolvedValue(base as any)
+        render(<OperationsSection />)
+
+        const heard = within(
+            await screen.findByRole('region', { name: 'With listeners (2)' }),
+        )
+        const unheard = within(
+            screen.getByRole('region', { name: 'No listeners (2)' }),
+        )
+        expect(heard.getByText('Game Room')).toBeInTheDocument()
+        expect(heard.queryByText('Quiet Place')).not.toBeInTheDocument()
+        expect(unheard.getByText('Night Owls')).toBeInTheDocument()
+        expect(unheard.getByText('Quiet Place')).toBeInTheDocument()
     })
 
     test('says when the bot reading is missing and no error source is set', async () => {

@@ -1,4 +1,5 @@
 import { partial } from '../../../tests/utils/partial.js'
+import { Collection } from 'discord.js'
 import { type GuildQueue, type Track } from 'discord-player'
 import { setupTrackHandlers } from './trackEventHandlers'
 import {
@@ -24,6 +25,7 @@ import {
     __resetTrackHandlerCachesForTests,
 } from './autoplayOutcomeTracking'
 import { isReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
+import { isPausedOnEmpty } from '../../services/musicManagement/pausedOnEmpty'
 import { clearChosenVolumes, rememberChosenVolume } from './chosenVolume'
 
 const QueueRepeatMode = {
@@ -254,6 +256,7 @@ function createQueue(repeatMode: number): GuildQueue {
         node: {
             volume: 20,
             setVolume: jest.fn(),
+            isPlaying: () => false,
         },
         tracks: {
             size: 1,
@@ -311,6 +314,27 @@ describe('trackHandlers autoplay replenishment', () => {
         jest.useRealTimers()
     })
 
+    it('observes only filter replacements on playerTrigger without replaying start bookkeeping', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+        const track = createTrack()
+        await handlers.playerTrigger(queue, track, 'normal')
+        expect(telemetryLogMock).not.toHaveBeenCalled()
+        resolveActualStreamSourceMock.mockReturnValueOnce('youtube')
+        await handlers.playerTrigger(queue, track, 'filters')
+        expect(telemetryLogMock).toHaveBeenCalledTimes(1)
+        expect(telemetryLogMock).toHaveBeenCalledWith(
+            'audio_quality_start',
+            expect.objectContaining({
+                guildId: 'guild-1',
+                trackId: 'track-1',
+                source: 'youtube',
+                trigger: 'filters',
+            }),
+        )
+        expect(queue.node.setVolume).not.toHaveBeenCalled()
+    })
+
     it('logs track_stream_source telemetry on playerStart with guildId and resolved source', async () => {
         const handlers = setupHandlers()
         const queue = createQueue(QueueRepeatMode.OFF)
@@ -319,6 +343,15 @@ describe('trackHandlers autoplay replenishment', () => {
 
         await handlers.playerStart(queue, track)
 
+        expect(telemetryLogMock).toHaveBeenCalledWith(
+            'audio_quality_start',
+            expect.objectContaining({
+                guildId: 'guild-1',
+                source: 'soundcloud-bridge',
+                channelBitrateBps: 'unknown',
+                sourceCodec: 'unknown',
+            }),
+        )
         expect(resolveActualStreamSourceMock).toHaveBeenCalledWith(track)
         expect(telemetryLogMock).toHaveBeenCalledWith('track_stream_source', {
             guildId: 'guild-1',
@@ -345,6 +378,76 @@ describe('trackHandlers autoplay replenishment', () => {
 
         expect(queue.node.setVolume).toHaveBeenCalledWith(35)
         clearChosenVolumes()
+    })
+
+    describe('track start in an empty 24/7 channel', () => {
+        function stayQueue(people: number, stayConnected = true) {
+            const queue = createQueue(QueueRepeatMode.OFF)
+            let paused = false
+            const setPaused = jest.fn((value: boolean) => {
+                paused = value
+                return true
+            })
+            Object.assign(queue, {
+                options: {
+                    pauseOnEmpty: true,
+                    leaveOnEmpty: !stayConnected,
+                    leaveOnEnd: !stayConnected,
+                },
+                channel: {
+                    members: new Collection([
+                        ['bot-1', { user: { bot: true } }],
+                        ...Array.from(
+                            { length: people },
+                            (_, i) =>
+                                [`p${i}`, { user: { bot: false } }] as const,
+                        ),
+                    ]),
+                },
+            })
+            Object.assign(queue.node, {
+                isPlaying: () => !paused,
+                isPaused: () => paused,
+                setPaused,
+            })
+            return { queue, setPaused }
+        }
+
+        it('holds the track paused, marked to resume on the next join', async () => {
+            const handlers = setupHandlers()
+            const { queue, setPaused } = stayQueue(0)
+
+            const started = handlers.playerStart(queue, createTrack())
+            // Never inside the audio player's own state change.
+            expect(setPaused).not.toHaveBeenCalled()
+            await started
+
+            expect(setPaused).toHaveBeenCalledTimes(1)
+            expect(setPaused).toHaveBeenCalledWith(true)
+            expect(isPausedOnEmpty(queue)).toBe(true)
+        })
+
+        it.each([
+            ['someone is in the call', 1, true],
+            ['24/7 is off', 0, false],
+        ])('plays on when %s', async (_reason, people, stayConnected) => {
+            const handlers = setupHandlers()
+            const { queue, setPaused } = stayQueue(people, stayConnected)
+
+            await handlers.playerStart(queue, createTrack())
+
+            expect(setPaused).not.toHaveBeenCalled()
+        })
+
+        it('leaves a pause made by a person as theirs', async () => {
+            const handlers = setupHandlers()
+            const { queue } = stayQueue(0)
+            queue.node.setPaused(true)
+
+            await handlers.playerStart(queue, createTrack())
+
+            expect(isPausedOnEmpty(queue)).toBe(false)
+        })
     })
 
     describe('restart between songs', () => {
@@ -467,6 +570,22 @@ describe('trackHandlers autoplay replenishment', () => {
             track,
         )
         expect(order).toEqual(['handlePlayerStart', 'prefetch'])
+    })
+
+    it('lets a running refill add nothing once autoplay is turned off', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.AUTOPLAY)
+
+        await handlers.playerStart(queue, createTrack())
+        await handlers.playerFinish(queue, createTrack())
+
+        const checks = replenishQueueMock.mock.calls.map(
+            (call) => (call as unknown[])[3] as { shouldEnqueue(): boolean },
+        )
+        expect(checks).toHaveLength(2)
+        expect(checks.map((c) => c.shouldEnqueue())).toEqual([true, true])
+        Object.assign(queue, { repeatMode: QueueRepeatMode.OFF })
+        expect(checks.map((c) => c.shouldEnqueue())).toEqual([false, false])
     })
 
     it('retries the refill after 5s when the first one reports a failure', async () => {
@@ -2198,24 +2317,54 @@ describe('autoplay rejection feedback (#2933)', () => {
         )
     })
 
-    it('a stop early in an autoplay pick is a mild rejection', async () => {
-        const handlers = setupHandlers()
-        const track = pick('a', 'Artist A')
-        const queue = makeQueue()
-
-        await handlers.playerStart(queue, track)
-        jest.advanceTimersByTime(30_000)
+    // discord-player destroys the voice connection, and with it
+    // queue.channel, before it emits queueDelete. The bot's own voice state
+    // still has the call until the gateway confirms the leave.
+    async function endQueue(
+        handlers: ReturnType<typeof setupHandlers>,
+        queue: GuildQueue,
+        reason: Parameters<typeof markSessionEnd>[1] | null,
+    ): Promise<void> {
+        const torn = queue as any
+        torn.guild = {
+            ...torn.guild,
+            members: { me: { voice: { channel: torn.channel } } },
+        }
+        torn.channel = null
+        if (reason) markSessionEnd('guild-1', reason)
         await handlers.queueDelete(queue)
+    }
 
-        expect(recordAutoplayRejectionMock).toHaveBeenCalledWith(
-            'guild-1',
-            ['u1'],
-            track,
-            0.5,
-        )
-    })
+    const sessionEndData = () =>
+        infoLogMock.mock.calls
+            .map(([entry]) => entry)
+            .find((entry) => entry.message === 'Session ended')?.data
 
-    it('an early stop with nobody left in the channel records no rejection', async () => {
+    it.each(['stop', 'stop_web', 'leave'] as const)(
+        'a %s early in an autoplay pick is a mild rejection',
+        async (reason) => {
+            const handlers = setupHandlers()
+            const track = pick('a', 'Artist A')
+            const queue = makeQueue()
+
+            await handlers.playerStart(queue, track)
+            jest.advanceTimersByTime(30_000)
+            await endQueue(handlers, queue, reason)
+
+            expect(recordAutoplayRejectionMock).toHaveBeenCalledWith(
+                'guild-1',
+                ['u1'],
+                track,
+                0.5,
+            )
+            expect(sessionEndData()).toMatchObject({
+                endReason: reason,
+                listeners: 1,
+            })
+        },
+    )
+
+    it('an early stop from the panel with nobody in the call records no rejection', async () => {
         const handlers = setupHandlers()
         const track = pick('a', 'Artist A')
         const queue = makeQueue()
@@ -2225,9 +2374,35 @@ describe('autoplay rejection feedback (#2933)', () => {
 
         await handlers.playerStart(queue, track)
         jest.advanceTimersByTime(30_000)
-        await handlers.queueDelete(queue)
+        await endQueue(handlers, queue, 'stop_web')
 
         expect(recordAutoplayRejectionMock).not.toHaveBeenCalled()
+    })
+
+    it('a session that failed early in an autoplay pick is no rejection', async () => {
+        const handlers = setupHandlers()
+        const track = pick('a', 'Artist A')
+        const queue = makeQueue()
+
+        await handlers.playerStart(queue, track)
+        jest.advanceTimersByTime(30_000)
+        await endQueue(handlers, queue, 'recovery_failed')
+
+        expect(recordAutoplayRejectionMock).not.toHaveBeenCalled()
+    })
+
+    it('an unexplained end with people in the call is not read as an empty channel', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue()
+        ;(queue as any).options = { leaveOnEmpty: true }
+
+        await handlers.playerStart(queue, pick('a', 'Artist A'))
+        await endQueue(handlers, queue, null)
+
+        expect(sessionEndData()).toMatchObject({
+            endReason: 'unknown',
+            listeners: 1,
+        })
     })
 
     it('a late stop records no rejection', async () => {
@@ -2237,7 +2412,7 @@ describe('autoplay rejection feedback (#2933)', () => {
 
         await handlers.playerStart(queue, track)
         jest.advanceTimersByTime(100_000)
-        await handlers.queueDelete(queue)
+        await endQueue(handlers, queue, 'stop')
 
         expect(recordAutoplayRejectionMock).not.toHaveBeenCalled()
     })

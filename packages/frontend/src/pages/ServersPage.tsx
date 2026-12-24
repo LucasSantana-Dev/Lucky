@@ -81,7 +81,7 @@ export default function ServersPage() {
                                 ? getUserAvatarUrl(user.id, user.avatar)
                                 : undefined
                         }
-                        alt={user?.username || 'User avatar'}
+                        alt=''
                     />
                     <AvatarFallback className='bg-lucky-brand/20 font-semibold text-lucky-brand-text'>
                         {user?.username?.substring(0, 2).toUpperCase()}

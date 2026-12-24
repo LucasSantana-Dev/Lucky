@@ -24,6 +24,7 @@ import {
     waitForReplenish,
 } from '../../services/musicManagement/queueOperations'
 import { isReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
+import { translatorForInteraction } from '../../i18n/translatorForInteraction'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import { sessionRestoreTotal } from '../../utils/monitoring/prometheus'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
@@ -123,16 +124,16 @@ const STAGE_NOTICES: Partial<
     Record<StageSpeakerOutcome, { title: string; body: string }>
 > = {
     requested: {
-        title: '🙋 Waiting for stage approval',
-        body: "I joined the stage but Discord keeps bots in the audience, so nobody can hear me yet. I've raised my hand — a moderator needs to invite me to speak.",
+        title: 'music.stageNotice.requestedTitle',
+        body: 'music.stageNotice.requested',
     },
     blocked: {
-        title: "🔇 I can't speak on this stage",
-        body: 'I need **Request to Speak** (or **Mute Members**) on this stage channel. Grant either one and start playback again, or use a normal voice channel instead.',
+        title: 'music.stageNotice.blockedTitle',
+        body: 'music.stageNotice.blocked',
     },
     failed: {
-        title: "🔇 I couldn't get on stage",
-        body: 'Discord rejected my request to speak on this stage. Try inviting me to speak manually, or use a normal voice channel instead.',
+        title: 'music.stageNotice.failedTitle',
+        body: 'music.stageNotice.failed',
     },
 }
 
@@ -144,7 +145,7 @@ async function notifyStageOutcome(
     if (!notice) return
 
     const channel = (queue?.metadata as QueueMetadata | undefined)?.channel
-    if (!channel) {
+    if (!queue || !channel) {
         // Session restore builds queues with `metadata: { channel: null }`, so
         // there is nobody to tell. Log it rather than drop it: silent is the
         // exact failure mode this whole handler exists to end.
@@ -155,12 +156,15 @@ async function notifyStageOutcome(
         return
     }
 
-    const embed =
-        outcome === 'requested'
-            ? createWarningEmbed(notice.title, notice.body)
-            : createErrorEmbed(notice.title, notice.body)
-
     try {
+        const t = await translatorForInteraction({
+            guildId: queue.guild.id,
+            guild: queue.guild,
+        })
+        const embed =
+            outcome === 'requested'
+                ? createWarningEmbed(t(notice.title), t(notice.body))
+                : createErrorEmbed(t(notice.title), t(notice.body))
         await channel.send({ embeds: [embed] })
     } catch (error) {
         debugLog({
@@ -518,14 +522,18 @@ export const setupLifecycleHandlers = (player: {
         infoLog({ message: `Channel is empty in ${queue.guild.name}` })
         // discord-player deletes the queue right before this event when
         // leaveOnEmpty is on (off in 24/7 mode): that is a leave to explain.
-        if (isEmptyLeave(queue)) void postLeaveNotice(queue, 'empty')
+        const left = isEmptyLeave(queue)
+        if (left) void postLeaveNotice(queue, 'empty')
         await voiceStatus.clearStatus(queue)
         if (!musicWatchdogService.isIntentionalStop(queue.guild.id)) {
             const snapshot =
                 await musicSessionSnapshotService.saveSnapshot(queue)
             // saveSnapshot returns null when there was nothing to save, so a
-            // snapshot here always holds at least one track.
-            if (snapshot) await offerSessionResume(queue)
+            // snapshot here always holds at least one track. In 24/7 mode the
+            // session is only paused and resumes by itself: the button would
+            // replace the controls of a live panel and answer every click
+            // with "already playing".
+            if (snapshot && left) await offerSessionResume(queue)
         }
         musicWatchdogService.clear(queue.guild.id)
     })

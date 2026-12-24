@@ -106,6 +106,13 @@ jest.mock('../../utils/general/embeds', () => ({
     }),
 }))
 
+const translatorForInteractionMock = jest.fn()
+jest.mock('../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: (...args: unknown[]) =>
+        translatorForInteractionMock(...args),
+}))
+
+import { translatorFor } from '../../i18n'
 import { setReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
 import {
     EMPTY_QUEUE_REFILL_RETRY_MS,
@@ -671,6 +678,7 @@ describe('setupLifecycleHandlers', () => {
 
         it('offers the resume button after saving a non-empty snapshot', async () => {
             watchdogIsIntentionalStopMock.mockReturnValue(false)
+            isEmptyLeaveMock.mockReturnValueOnce(true)
             saveSnapshotMock.mockResolvedValueOnce({ guildId: 'guild-offer' })
             const { handlers, queue } = setup()
 
@@ -679,8 +687,21 @@ describe('setupLifecycleHandlers', () => {
             expect(offerSessionResumeMock).toHaveBeenCalledWith(queue)
         })
 
+        it('keeps the panel controls when the bot stays in the call (24/7)', async () => {
+            watchdogIsIntentionalStopMock.mockReturnValue(false)
+            isEmptyLeaveMock.mockReturnValueOnce(false)
+            saveSnapshotMock.mockResolvedValueOnce({ guildId: 'guild-offer' })
+            const { handlers, queue } = setup()
+
+            await handlers.emptyChannel(queue)
+
+            expect(saveSnapshotMock).toHaveBeenCalledWith(queue)
+            expect(offerSessionResumeMock).not.toHaveBeenCalled()
+        })
+
         it('does not offer it when there was nothing to save', async () => {
             watchdogIsIntentionalStopMock.mockReturnValue(false)
+            isEmptyLeaveMock.mockReturnValueOnce(true)
             saveSnapshotMock.mockResolvedValueOnce(null)
             const { handlers, queue } = setup()
 
@@ -1384,6 +1405,7 @@ describe('setupStageSpeaker', () => {
     })
 
     beforeEach(() => {
+        translatorForInteractionMock.mockResolvedValue(translatorFor('en'))
         jest.clearAllMocks()
         // Module state: without this the pause recorded by one test leaks into
         // the next and makes a resume assertion pass for the wrong reason.
@@ -1486,6 +1508,35 @@ describe('setupStageSpeaker', () => {
             ],
         })
     })
+
+    it.each([
+        ['requested', 'Esperando permiso', 'invitarme a hablar'],
+        ['blocked', 'No puedo hablar', '**Solicitar hablar**'],
+        ['failed', 'No pude subir', 'canal de voz normal'],
+    ])(
+        'explains a stage outcome (%s) in the language of the server',
+        async (outcome, title, body) => {
+            translatorForInteractionMock.mockResolvedValue(translatorFor('es'))
+            ensureStageSpeakerMock.mockResolvedValue(outcome)
+            const send = jest.fn<Promise<void>, []>()
+            const { client, listeners } = buildClient(buildQueue({ send }))
+            setupStageSpeaker(client as any)
+
+            await listeners[0](
+                { channelId: null, suppress: false },
+                stageState(),
+            )
+
+            expect(send).toHaveBeenCalledWith({
+                embeds: [
+                    expect.objectContaining({
+                        title: expect.stringContaining(title),
+                        body: expect.stringContaining(body),
+                    }),
+                ],
+            })
+        },
+    )
 
     it('reports an error embed when it cannot speak at all', async () => {
         ensureStageSpeakerMock.mockResolvedValue('blocked')

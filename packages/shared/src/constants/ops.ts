@@ -13,7 +13,11 @@ export type OpsLiveSession = {
     guildId: string
     guildName: string
     external: boolean
-    status: 'playing' | 'paused' | 'idle'
+    /**
+     * `waiting`: a 24/7 queue paused because its call emptied. It resumes
+     * when someone joins.
+     */
+    status: 'playing' | 'paused' | 'idle' | 'waiting'
     minutesActive: number
     listeners: number
     peakListeners: number
@@ -29,6 +33,7 @@ export type OpsLiveSessionsSnapshot = {
     generatedAt: string
     totalGuilds: number
     externalGuilds: number
+    /** Sessions with at least one listener; `sessions` lists the rest too. */
     activeSessions: number
     externalSessions: number
     internalSessions: number
@@ -39,7 +44,7 @@ export type OpsLiveSessionsSnapshot = {
 
 /**
  * Redis list of the public live samples behind the /stats page: one entry
- * every 5 minutes with the sessions playing and the people listening, newest
+ * every 5 minutes with the sessions somebody hears and the people listening, newest
  * first, trimmed to 24 hours. Counts only, never a server name or id.
  */
 export const PUBLIC_LIVE_HISTORY_KEY = 'bot:public:liveHistory'

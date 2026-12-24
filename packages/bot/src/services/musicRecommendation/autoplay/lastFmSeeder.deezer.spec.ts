@@ -19,7 +19,8 @@ jest.mock(
         ...jest.requireActual(
             '../../../functions/music/commands/play/handlers/deezerCatalogMatch',
         ),
-        findDeezerMatch: (...args: unknown[]) => findDeezerMatchMock(...args),
+        findDeezerMatchInBackground: (...args: unknown[]) =>
+            findDeezerMatchMock(...args),
     }),
 )
 

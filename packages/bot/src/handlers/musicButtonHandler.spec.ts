@@ -1,6 +1,6 @@
 import { partial } from '../../tests/utils/partial.js'
 import type { GuildQueue } from 'discord-player'
-import { MUSIC_BUTTON_IDS } from '../types/musicButtons'
+import { MUSIC_BUTTON_IDS, PLAY_NOW_BUTTON_PREFIX } from '../types/musicButtons'
 
 const resolveGuildQueueMock = jest.fn()
 const refreshMusicComponentsMock = jest.fn((..._args: unknown[]) => [
@@ -10,6 +10,12 @@ const setFeedbackMock = jest.fn<Promise<boolean>, unknown[]>()
 
 const markIntentionalStopMock = jest.fn()
 const scheduleFollowUpCleanupMock = jest.fn()
+jest.mock('../utils/music/nowPlayingEmbed', () => ({
+    buildPlayResponseEmbed: (context: { kind: string; track: unknown }) => ({
+        kind: context.kind,
+        track: context.track,
+    }),
+}))
 jest.mock('./player/replyCleanup', () => ({
     scheduleFollowUpCleanup: (...args: unknown[]) =>
         scheduleFollowUpCleanupMock(...args),
@@ -21,6 +27,11 @@ jest.mock('../services/musicManagement/watchdog', () => ({
     },
 }))
 
+const clearStatusBeforeLeavingMock = jest.fn(async (_queue: unknown) => {})
+jest.mock('./player/voiceChannelStatusService', () => ({
+    clearStatusBeforeLeaving: (queue: unknown) =>
+        clearStatusBeforeLeavingMock(queue),
+}))
 const deleteSnapshotMock = jest.fn(async (_guildId: string) => undefined)
 jest.mock('../services/musicRecommendation/sessionSnapshots', () => ({
     musicSessionSnapshotService: {
@@ -55,6 +66,11 @@ jest.mock('../utils/general/expiredInteraction', () =>
 )
 
 jest.mock('../utils/general/embeds', () => ({
+    createSuccessEmbed: (title: string, description: string) => ({
+        kind: 'success',
+        title,
+        description,
+    }),
     createErrorEmbed: (title: string, description: string) => ({
         title,
         description,
@@ -573,6 +589,21 @@ describe('handleMusicButtonInteraction - autoplay feedback prompt', () => {
         expect(callOrder).toEqual(['disarm', 'delete'])
     })
 
+    it('stop clears the channel status while still in the call', async () => {
+        const { interaction, queue } = stopFrom('np-1')
+        const callOrder: string[] = []
+        clearStatusBeforeLeavingMock.mockImplementationOnce(async () => {
+            await Promise.resolve()
+            callOrder.push('status cleared')
+        })
+        queue.delete.mockImplementation(() => callOrder.push('delete'))
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(clearStatusBeforeLeavingMock).toHaveBeenCalledWith(queue)
+        expect(callOrder).toEqual(['status cleared', 'delete'])
+    })
+
     it('stop marks the stop intentional and drops the snapshot before deleting the queue, so the watchdog does not play again', async () => {
         const { interaction, queue } = stopFrom('np-1')
         const callOrder: string[] = []
@@ -601,6 +632,17 @@ describe('handleMusicButtonInteraction - autoplay feedback prompt', () => {
         expect(fetchChannel).toHaveBeenCalledWith('np-channel')
         expect(fetchMessage).toHaveBeenCalledWith('np-1')
         expect(nowPlaying.edit).toHaveBeenCalledWith({ components: [] })
+    })
+
+    it('stop answers with a success card, like /stop', async () => {
+        const { interaction } = stopFrom('np-1')
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(interaction.editReply).toHaveBeenCalledWith({
+            embeds: [expect.objectContaining({ kind: 'success' })],
+            components: [],
+        })
     })
 
     it('stop on the now-playing message itself does not fetch it again', async () => {
@@ -782,8 +824,13 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
     })
 
     it('clear autoplay keeps the layout of the message it was clicked on', async () => {
+        const asked = { metadata: {} }
+        const pick = { metadata: { isAutoplay: true } }
         const queue = createQueue({
             guild: { id: 'guild-1' },
+            repeatMode: 3,
+            tracks: { toArray: () => [asked, pick] },
+            removeTrack: jest.fn(),
             setRepeatMode: jest.fn(),
         })
         resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
@@ -799,6 +846,7 @@ describe('handleMusicButtonInteraction - compact now-playing row', () => {
         await handleMusicButtonInteraction(asButtonInteraction(interaction))
 
         expect(queue.setRepeatMode).toHaveBeenCalledWith(0)
+        expect((queue.removeTrack as jest.Mock).mock.calls).toEqual([[pick]])
         expect(refreshMusicComponentsMock).toHaveBeenCalledWith(
             rows,
             queue,
@@ -1020,5 +1068,208 @@ describe('handleMusicButtonInteraction - DJ role', () => {
         )
 
         expect(setFeedbackMock).toHaveBeenCalled()
+    })
+})
+
+describe('handleMusicButtonInteraction - Play now on a queued song', () => {
+    const asked = { id: 'asked', title: 'Asked', requestedBy: { tag: 'ana' } }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getGuildSettingsMock.mockResolvedValue(null)
+    })
+
+    function press(tracks: unknown[]) {
+        const node = { skip: jest.fn(), remove: jest.fn() }
+        const queue = createQueue({
+            guild: { id: 'guild-1' },
+            channel: { id: 'vc-1' },
+            currentTrack: { id: 'playing' },
+            tracks: { toArray: () => tracks, at: (i: number) => tracks[i] },
+            node,
+            insertTrack: jest.fn(),
+        })
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        const interaction = createInteraction(`${PLAY_NOW_BUTTON_PREFIX}asked`)
+        return { node, interaction }
+    }
+
+    it('plays the song and turns the reply into a now-playing one', async () => {
+        const { node, interaction } = press([asked])
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(node.skip).toHaveBeenCalledTimes(1)
+        expect(interaction.editReply).toHaveBeenCalledWith({
+            embeds: [{ kind: 'nowPlaying', track: asked }],
+            components: [],
+        })
+    })
+
+    it('says the song is gone, takes the button off and skips nothing', async () => {
+        const { node, interaction } = press([{ id: 'other' }])
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(node.skip).not.toHaveBeenCalled()
+        expect(interaction.editReply).toHaveBeenCalledWith({ components: [] })
+        expect(interaction.followUp).toHaveBeenCalledWith({
+            content: 'music.buttons.playNowGone',
+            ephemeral: true,
+        })
+    })
+
+    it('refuses a listener without the DJ role', async () => {
+        getGuildSettingsMock.mockResolvedValue({ djRoleId: 'role-dj' })
+        const { node, interaction } = press([asked])
+
+        await handleMusicButtonInteraction(asButtonInteraction(interaction))
+
+        expect(node.skip).not.toHaveBeenCalled()
+        expect(interaction.editReply).not.toHaveBeenCalled()
+    })
+})
+
+describe('handleMusicButtonInteraction - acts before Discord confirms the press', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        getGuildSettingsMock.mockResolvedValue(null)
+    })
+
+    const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+    /** Presses a button whose confirmation is still on its way. */
+    function press(customId: string, queue: unknown) {
+        resolveGuildQueueMock.mockReturnValue({ queue, source: 'player' })
+        let confirm: () => void = () => {}
+        let refuse: (error: Error) => void = () => {}
+        const interaction = createInteraction(customId)
+        interaction.deferUpdate.mockReturnValue(
+            new Promise<void>((resolve, reject) => {
+                confirm = resolve
+                refuse = reject
+            }),
+        )
+        const done = handleMusicButtonInteraction(
+            asButtonInteraction(interaction),
+        )
+        return {
+            interaction,
+            done,
+            confirm: () => confirm(),
+            refuse: (error: Error) => refuse(error),
+        }
+    }
+
+    function playing() {
+        return createQueue({
+            guild: { id: 'guild-1' },
+            channel: { id: 'vc-1' },
+            currentTrack: { title: 'Song' },
+            node: {
+                isPaused: jest.fn().mockReturnValue(false),
+                pause: jest.fn(),
+                resume: jest.fn(),
+                skip: jest.fn(),
+            },
+            delete: jest.fn(),
+        }) as any
+    }
+
+    function expectSilent(interaction: ReturnType<typeof createInteraction>) {
+        expect(interaction.editReply).not.toHaveBeenCalled()
+        expect(interaction.followUp).not.toHaveBeenCalled()
+        expect(maybePromptMock).not.toHaveBeenCalled()
+        expect(refreshNowPlayingPanelMock).not.toHaveBeenCalled()
+    }
+
+    it.each([
+        ['skip', MUSIC_BUTTON_IDS.SKIP, (q: any) => q.node.skip],
+        ['pause', MUSIC_BUTTON_IDS.PAUSE_RESUME, (q: any) => q.node.pause],
+        ['stop', MUSIC_BUTTON_IDS.STOP, (q: any) => q.delete],
+    ])(
+        '%s takes effect at once and writes to Discord only after it',
+        async (_name, customId, action) => {
+            const queue = playing()
+            const { interaction, done, confirm } = press(customId, queue)
+
+            await settle()
+            expect(action(queue)).toHaveBeenCalledTimes(1)
+            expectSilent(interaction)
+
+            confirm()
+            await done
+            expect(maybePromptMock).toHaveBeenCalledTimes(1)
+        },
+    )
+
+    it('leaves the other buttons waiting for the confirmation', async () => {
+        const queue = createQueue()
+        queue.history.previousTrack = partial({ id: 't1' })
+        const { done, confirm } = press(MUSIC_BUTTON_IDS.PREVIOUS, queue)
+
+        await settle()
+        expect(queue.history.back).not.toHaveBeenCalled()
+
+        confirm()
+        await done
+        expect(queue.history.back).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        [
+            'another voice channel',
+            () => ({ ...playing(), channel: { id: 'x' } }),
+        ],
+        ['no queue', () => null],
+        [
+            'no DJ role',
+            () => {
+                getGuildSettingsMock.mockResolvedValue({ djRoleId: 'role-dj' })
+                return playing()
+            },
+        ],
+    ])('refuses only after the confirmation: %s', async (_name, queueOf) => {
+        const { interaction, done, confirm } = press(
+            MUSIC_BUTTON_IDS.SKIP,
+            queueOf(),
+        )
+
+        await settle()
+        expectSilent(interaction)
+
+        confirm()
+        await done
+        expect(interaction.followUp).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a failed action after the confirmation', async () => {
+        const queue = playing()
+        queue.node.skip.mockImplementation(() => {
+            throw new Error('boom')
+        })
+        const { interaction, done, confirm } = press(
+            MUSIC_BUTTON_IDS.SKIP,
+            queue,
+        )
+
+        await settle()
+        expectSilent(interaction)
+
+        confirm()
+        await done
+        expect(interaction.editReply).toHaveBeenCalledTimes(1)
+    })
+
+    it('counts a press Discord had already expired', async () => {
+        const { interaction, done, refuse } = press(
+            MUSIC_BUTTON_IDS.SKIP,
+            playing(),
+        )
+
+        refuse(Object.assign(new Error('Unknown interaction'), { code: 10062 }))
+        await done
+        expect(expiredMock).toHaveBeenCalledTimes(1)
+        expectSilent(interaction)
     })
 })

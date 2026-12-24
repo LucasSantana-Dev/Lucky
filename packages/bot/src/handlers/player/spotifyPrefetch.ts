@@ -41,6 +41,15 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
 type PrefetchQueue = GuildQueue & { deleted?: boolean }
 
+export type PrefetchTrack = Pick<
+    Track,
+    'title' | 'author' | 'duration' | 'url' | 'metadata' | 'setMetadata'
+>
+
+// Tracks whose search answered with no match. The prewarm asks again shortly
+// before the track plays, and the same search would get the same answer.
+const noMatch = new WeakSet<object>()
+
 /**
  * Called when a track starts: prefetches the next Spotify track once the
  * start is over. A new start for the guild replaces the pending one, and a
@@ -99,10 +108,22 @@ export async function prefetchNextSpotifyTrack(
     queue: GuildQueue,
 ): Promise<void> {
     try {
-        if (isYtDlpBlocked()) return
-
         const nextTrack = queue.tracks.at(0)
-        if (!nextTrack) return
+        if (nextTrack) await prefetchSpotifyTrack(nextTrack)
+    } catch (error) {
+        warnLog({
+            message: 'Prefetch: unexpected failure',
+            data: { error: (error as Error).message },
+        })
+    }
+}
+
+/** Resolves one queued Spotify track to its YouTube match. Never throws. */
+export async function prefetchSpotifyTrack(
+    nextTrack: PrefetchTrack,
+): Promise<void> {
+    try {
+        if (isYtDlpBlocked() || noMatch.has(nextTrack)) return
 
         const spotifyUrl = nextTrack.url
         if (!spotifyUrl || !isHost(spotifyUrl, 'open.spotify.com')) return
@@ -130,10 +151,7 @@ export async function prefetchNextSpotifyTrack(
 
 async function resolveAndCache(
     spotifyUrl: string,
-    nextTrack: Pick<
-        Track,
-        'title' | 'author' | 'duration' | 'url' | 'metadata' | 'setMetadata'
-    >,
+    nextTrack: PrefetchTrack,
 ): Promise<void> {
     // Also leaves the ISRC on the queued track, so its play skips the lookup.
     const isrc = await ensureSpotifyIsrc(nextTrack)
@@ -156,6 +174,7 @@ async function resolveAndCache(
             candidates,
         )
         if (!pick) {
+            noMatch.add(nextTrack)
             debugLog({
                 message: 'Prefetch: no validated YouTube hit for next track',
                 data: { title: nextTrack.title, cleanedTitle },

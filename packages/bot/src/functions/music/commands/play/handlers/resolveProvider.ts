@@ -505,6 +505,28 @@ type ChainRunner = (
     deezer?: DeezerMatch,
 ) => Promise<Resolution>
 
+function asksDeezer(query: string, requestedProvider: string): boolean {
+    // 'default' is the plain /play: resolveSearchEngine gives it
+    // SPOTIFY_SEARCH, so the engine says nothing here. A provider the person
+    // chose ('spotify', 'youtube', 'soundcloud') keeps its own engine.
+    if (requestedProvider !== 'default' || !isHostedYoutubeEnabled()) {
+        return false
+    }
+    return !/^https?:\/\//i.test(query.trim())
+}
+
+/**
+ * Asks Deezer for the song before the command is acknowledged (~0.4 s at
+ * Discord), so the search that follows finds the answer ready or on its way.
+ */
+export function startDeezerMatch(
+    query: string,
+    requestedProvider: string,
+): void {
+    if (!asksDeezer(query, requestedProvider)) return
+    void findDeezerMatch(query).catch(() => undefined)
+}
+
 /**
  * Deezer is the catalog of record (Luk, 2026-12-06). A plain /play text with
  * no provider is named on Deezer first; when Deezer has the song, the stream
@@ -519,13 +541,7 @@ async function resolveViaDeezer(
     requestedProvider: string,
     chain: ChainRunner,
 ): Promise<Resolution | null> {
-    // 'default' is the plain /play: resolveSearchEngine gives it
-    // SPOTIFY_SEARCH, so the engine says nothing here. A provider the person
-    // chose ('spotify', 'youtube', 'soundcloud') keeps its own engine.
-    if (requestedProvider !== 'default' || !isHostedYoutubeEnabled()) {
-        return null
-    }
-    if (/^https?:\/\//i.test(query.trim())) return null
+    if (!asksDeezer(query, requestedProvider)) return null
     const match = await findDeezerMatch(query)
     if (!match) return null
     try {

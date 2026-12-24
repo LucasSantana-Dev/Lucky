@@ -14,7 +14,21 @@ jest.mock('../../utils/general/embeds', () => ({
     createWarningEmbed: (title: string, body: string) => ({ title, body }),
 }))
 
-import { ensureAudible, setupVoiceAudibilityCheck } from './voiceAudibility'
+const translatorForInteractionMock = jest.fn()
+jest.mock('../../i18n/translatorForInteraction', () => ({
+    translatorForInteraction: (...args: unknown[]) =>
+        translatorForInteractionMock(...args),
+}))
+
+const scheduleRefreshMock = jest.fn()
+jest.mock('./nowPlayingDisplay', () => ({
+    scheduleNowPlayingRefresh: (...args: unknown[]) =>
+        scheduleRefreshMock(...args),
+}))
+
+import { translatorFor } from '../../i18n'
+import { ensureAudible } from '../../utils/music/audibility'
+import { setupVoiceAudibilityCheck } from './voiceAudibility'
 import {
     markGuildHandedOut,
     markGuildReceived,
@@ -131,7 +145,10 @@ describe('setupVoiceAudibilityCheck', () => {
         return { listeners, send }
     }
 
-    beforeEach(() => jest.clearAllMocks())
+    beforeEach(() => {
+        jest.clearAllMocks()
+        translatorForInteractionMock.mockResolvedValue(translatorFor('en'))
+    })
 
     it('ignores other members', async () => {
         const { listeners, send } = buildClient()
@@ -203,6 +220,49 @@ describe('setupVoiceAudibilityCheck', () => {
         })
     })
 
+    it.each([
+        [
+            'no-speak',
+            { permissions: [] },
+            'Ninguém me ouve',
+            'Libere **Falar**',
+        ],
+        [
+            'no-speak-muted',
+            { permissions: [], serverMute: true },
+            'Ninguém me ouve',
+            '**Silenciar no servidor**',
+        ],
+        [
+            'server-muted',
+            { serverMute: true },
+            'Fui silenciado',
+            '**Silenciar no servidor**',
+        ],
+    ])(
+        'explains %s in the language of the server',
+        async (_outcome, options, title, body) => {
+            translatorForInteractionMock.mockResolvedValue(
+                translatorFor('pt-BR'),
+            )
+            const { listeners, send } = buildClient()
+            const { state } = buildState(options)
+            await listeners[0]({ channelId: null, serverMute: false }, state)
+            expect(translatorForInteractionMock).toHaveBeenCalledWith({
+                guildId: 'guild-1',
+                guild: { id: 'guild-1' },
+            })
+            expect(send).toHaveBeenCalledWith({
+                embeds: [
+                    {
+                        title: expect.stringContaining(title),
+                        body: expect.stringContaining(body),
+                    },
+                ],
+            })
+        },
+    )
+
     it('checks the new channel when moved between voice channels', async () => {
         const { listeners, send } = buildClient()
         const { state } = buildState({ channelId: 'voice-2', permissions: [] })
@@ -220,6 +280,26 @@ describe('setupVoiceAudibilityCheck', () => {
         const { state } = buildState({ permissions: [] })
         await listeners[0]({ channelId: 'voice-1', serverMute: false }, state)
         expect(send).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['muted', false, true],
+        ['unmuted', true, false],
+    ])('redraws the panel once it is %s', async (_name, before, after) => {
+        const { listeners } = buildClient()
+        const { state } = buildState({ serverMute: after })
+        await listeners[0]({ channelId: 'voice-1', serverMute: before }, state)
+        expect(scheduleRefreshMock).toHaveBeenCalledTimes(1)
+        expect(scheduleRefreshMock).toHaveBeenCalledWith(
+            expect.objectContaining({ guild: { id: 'guild-1' } }),
+        )
+    })
+
+    it('leaves the panel alone when the mute did not change', async () => {
+        const { listeners } = buildClient()
+        const { state } = buildState({ serverMute: true })
+        await listeners[0]({ channelId: 'voice-1', serverMute: true }, state)
+        expect(scheduleRefreshMock).not.toHaveBeenCalled()
     })
 
     it('ignores a disconnect', async () => {

@@ -1,5 +1,9 @@
 import type { ChatInputCommandInteraction } from 'discord.js'
-import { acknowledgeAndTranslate } from './acknowledgeAndTranslate'
+import {
+    acknowledgeAndTranslate,
+    deferSafely,
+    TRANSLATOR_BUDGET_MS,
+} from './acknowledgeAndTranslate'
 
 jest.mock('@lucky/shared/utils', () => ({ debugLog: jest.fn() }))
 const translatorMock = jest.fn()
@@ -17,31 +21,77 @@ const make = (over: Record<string, unknown> = {}) =>
     }) as unknown as ChatInputCommandInteraction
 
 describe('acknowledgeAndTranslate', () => {
-    beforeEach(() => translatorMock.mockReset().mockResolvedValue('T'))
+    beforeEach(() => {
+        jest.useFakeTimers()
+        translatorMock.mockReset().mockResolvedValue('T')
+    })
+    afterEach(() => jest.useRealTimers())
 
-    it('defers before resolving the translator', async () => {
-        const order: string[] = []
-        const i = make({
-            deferReply: jest.fn(async () => void order.push('defer')),
-        })
-        translatorMock.mockImplementation(async () => {
-            order.push('translate')
-            return 'T'
-        })
+    const slowly = (ms: number) =>
+        translatorMock.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    setTimeout(() => resolve('T'), ms)
+                }),
+        )
+
+    it('leaves the first answer to the reply when the language is at hand', async () => {
+        const i = make()
         await expect(acknowledgeAndTranslate(i)).resolves.toBe('T')
-        expect(order).toEqual(['defer', 'translate'])
+        expect(i.deferReply).not.toHaveBeenCalled()
+        expect(jest.getTimerCount()).toBe(0)
+    })
+
+    it('defers when the lookup is slow', async () => {
+        slowly(TRANSLATOR_BUDGET_MS + 500)
+        const i = make()
+        const t = acknowledgeAndTranslate(i)
+        await jest.advanceTimersByTimeAsync(TRANSLATOR_BUDGET_MS - 1)
+        expect(i.deferReply).not.toHaveBeenCalled()
+        await jest.advanceTimersByTimeAsync(1)
+        expect(i.deferReply).toHaveBeenCalledTimes(1)
+        await jest.advanceTimersByTimeAsync(500)
+        await expect(t).resolves.toBe('T')
     })
 
     it('does not defer twice', async () => {
+        slowly(TRANSLATOR_BUDGET_MS + 500)
         const i = make({ deferred: true })
-        await acknowledgeAndTranslate(i)
+        const t = acknowledgeAndTranslate(i)
+        await jest.advanceTimersByTimeAsync(TRANSLATOR_BUDGET_MS + 500)
+        await expect(t).resolves.toBe('T')
         expect(i.deferReply).not.toHaveBeenCalled()
     })
 
     it('still translates when the defer fails', async () => {
+        slowly(TRANSLATOR_BUDGET_MS + 500)
         const i = make({
             deferReply: jest.fn().mockRejectedValue(new Error('10062')),
         })
-        await expect(acknowledgeAndTranslate(i)).resolves.toBe('T')
+        const t = acknowledgeAndTranslate(i)
+        await jest.advanceTimersByTimeAsync(TRANSLATOR_BUDGET_MS + 500)
+        await expect(t).resolves.toBe('T')
+        expect(i.deferReply).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('deferSafely', () => {
+    it('tells Discord to wait', async () => {
+        const i = make()
+        await deferSafely(i)
+        expect(i.deferReply).toHaveBeenCalledTimes(1)
+    })
+
+    it.each(['deferred', 'replied'])('does nothing once %s', async (state) => {
+        const i = make({ [state]: true })
+        await deferSafely(i)
+        expect(i.deferReply).not.toHaveBeenCalled()
+    })
+
+    it('never throws', async () => {
+        const i = make({
+            deferReply: jest.fn().mockRejectedValue(new Error('10062')),
+        })
+        await expect(deferSafely(i)).resolves.toBeUndefined()
     })
 })

@@ -171,6 +171,60 @@ describe('sentry monitoring', () => {
     })
 
     describe('initializeSentry edge cases', () => {
+        type InitOptions = {
+            tracesSampler: (context: unknown) => number
+            beforeSendSpan: (span: unknown) => unknown
+        }
+        const initOptions = () =>
+            (initMock.mock.calls.at(-1) as unknown[])[0] as InitOptions
+        const sampledRate = (path: string, op = 'http.server') =>
+            initOptions().tracesSampler({
+                attributes: { 'sentry.op': op, 'url.path': path },
+                inheritOrSampleWith: (rate: number) => rate,
+            })
+
+        it.each(['/metrics', '/healthz', '/api/health'])(
+            'does not trace the %s probe',
+            (path) => {
+                initializeSentry({ tracesSampleRate: 0.5 })
+                expect(sampledRate(path)).toBe(0)
+            },
+        )
+
+        it('still traces a request the bot itself makes to such a path', () => {
+            initializeSentry({ tracesSampleRate: 0.5 })
+            expect(sampledRate('/metrics', 'http.client')).toBe(0.5)
+        })
+
+        it('keeps the decision of the trace a request belongs to', () => {
+            initializeSentry({ tracesSampleRate: 0.5 })
+            expect(
+                initOptions().tracesSampler({
+                    attributes: undefined,
+                    inheritOrSampleWith: () => 1,
+                }),
+            ).toBe(1)
+        })
+
+        it('removes the session id from spans', () => {
+            initializeSentry({})
+            expect(
+                initOptions().beforeSendSpan({
+                    name: 'get webapp:session:abc-DEF_1',
+                    attributes: {
+                        'db.query.text': 'setex webapp:session:abc-DEF_1 ? ?',
+                        'server.port': 6379,
+                    },
+                }),
+            ).toEqual({
+                name: 'get webapp:session:[redacted]',
+                attributes: {
+                    'db.query.text': 'setex webapp:session:[redacted] ? ?',
+                    'server.port': 6379,
+                },
+            })
+        })
+
         it('skips init and logs when no DSN in production', () => {
             const { infoLog } = require('../general/log') as {
                 infoLog: jest.Mock
@@ -223,47 +277,31 @@ describe('sentry monitoring', () => {
         it('uses env-based sample rates when options not provided', () => {
             process.env.SENTRY_TRACES_SAMPLE_RATE = '0.5'
             initializeSentry({})
-            expect(initMock).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    tracesSampleRate: 0.5,
-                }),
-            )
+            expect(sampledRate('/api/guilds')).toBe(0.5)
         })
 
         it('falls back to default sample rate when env value is NaN', () => {
             process.env.SENTRY_TRACES_SAMPLE_RATE = 'not-a-number'
             initializeSentry({})
-            expect(initMock).toHaveBeenCalledWith(
-                expect.objectContaining({ tracesSampleRate: 0.1 }),
-            )
+            expect(sampledRate('/api/guilds')).toBe(0.1)
         })
 
         it('defaults sample rates to 0.1 when env vars are unset', () => {
             delete process.env.SENTRY_TRACES_SAMPLE_RATE
             initializeSentry({})
-            expect(initMock).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    tracesSampleRate: 0.1,
-                }),
-            )
+            expect(sampledRate('/api/guilds')).toBe(0.1)
         })
 
         it('defaults sample rates to 0.1 when env vars are empty strings', () => {
             process.env.SENTRY_TRACES_SAMPLE_RATE = ''
             initializeSentry({})
-            expect(initMock).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    tracesSampleRate: 0.1,
-                }),
-            )
+            expect(sampledRate('/api/guilds')).toBe(0.1)
         })
 
         it('uses explicit option sample rate over env value', () => {
             process.env.SENTRY_TRACES_SAMPLE_RATE = '0.5'
             initializeSentry({ tracesSampleRate: 0.1 })
-            expect(initMock).toHaveBeenCalledWith(
-                expect.objectContaining({ tracesSampleRate: 0.1 }),
-            )
+            expect(sampledRate('/api/guilds')).toBe(0.1)
         })
 
         it('uses env metadata when not provided in options', () => {

@@ -48,9 +48,12 @@ jest.mock('@discord-player/extractor', () => ({
     AttachmentExtractor: class {},
 }))
 jest.mock('discord-player-youtubei', () => ({ YoutubeExtractor: class {} }))
+const mockQueryResolver: { preResolve?: (query: string) => unknown } = {}
 jest.mock('discord-player', () => ({
+    QueryResolver: mockQueryResolver,
     Player: class {
         extractors = {
+            store: new Map(),
             register: jest.fn(async () => true),
             on: jest.fn(),
             off: jest.fn(),
@@ -74,10 +77,27 @@ jest.mock('discord-player', () => ({
     },
 }))
 
-import { createPlayer } from './playerFactory'
+import { createPlayer as createRealPlayer } from './playerFactory'
+import { whenExtractorsReady } from './extractorReadiness'
 import { streamSpotifyTrackViaBridge } from './resilientStreamBridge'
 import { capSessionHistory } from './sessionHistoryCap'
+import { respectDisabledEffects } from './disabledEffects'
 import { errorLog } from '@lucky/shared/utils'
+
+// createPlayer() registers the extractors in the background. Ending the file
+// before that is over makes Jest fail the run with every test green.
+const players: Array<ReturnType<typeof createRealPlayer>> = []
+const createPlayer: typeof createRealPlayer = (params) => {
+    const player = createRealPlayer(params)
+    players.push(player)
+    return player
+}
+
+afterEach(async () => {
+    await Promise.all(
+        players.splice(0).map((player) => whenExtractorsReady(player, 4_000)),
+    )
+})
 
 describe('createPlayer Spotify bridge hook', () => {
     beforeEach(() => {
@@ -122,6 +142,7 @@ describe('createPlayer Spotify bridge hook', () => {
 describe('createPlayer setup', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        delete mockQueryResolver.preResolve
         mockMaxListeners.length = 0
         mockPlayerThrows = null
     })
@@ -142,6 +163,24 @@ describe('createPlayer setup', () => {
         ])
     })
 
+    it('respects disabled effects before each track starts', () => {
+        mockEventListeners.length = 0
+        createPlayer({ client: partial({}) })
+
+        expect(mockEventListeners).toContainEqual([
+            'willPlayTrack',
+            respectDisabledEffects,
+        ])
+    })
+
+    it('replaces the short link expansion before constructing the player', async () => {
+        createPlayer({ client: partial({}) })
+
+        await expect(
+            mockQueryResolver.preResolve?.('lofi beats'),
+        ).resolves.toBe('lofi beats')
+    })
+
     it('logs and rethrows when the player cannot be constructed', () => {
         mockPlayerThrows = new Error('no gateway')
 
@@ -150,6 +189,58 @@ describe('createPlayer setup', () => {
         )
         expect(errorLog).toHaveBeenCalledWith(
             expect.objectContaining({ message: 'Error creating player:' }),
+        )
+    })
+})
+
+// discord-player searches the title on other sources when the extractors fail
+// to stream, and plays the first hit. A rejection from this hook skips that.
+describe('createPlayer attachment link hook', () => {
+    const ID = 'com.discord-player.attachmentextractor'
+    const track = { source: 'arbitrary', extractor: { identifier: ID } }
+
+    const play = (get: jest.Mock) => {
+        createPlayer({ client: partial({}) })
+        const hook = onBeforeCreateStreamMock.mock.calls[0][0] as (
+            track: unknown,
+            queryType: string,
+            queue: unknown,
+        ) => Promise<unknown>
+        return hook(track, 'arbitrary', {
+            guild: { id: 'g1' },
+            player: { extractors: { get } },
+        })
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockPlayerThrows = null
+    })
+
+    it('streams from the registered attachment extractor', async () => {
+        const stream = jest.fn(async () => 'guarded stream')
+        const get = jest.fn(() => ({ stream }))
+
+        await expect(play(get)).resolves.toBe('guarded stream')
+
+        expect(get).toHaveBeenCalledWith(ID)
+        expect(stream).toHaveBeenCalledWith(track)
+        expect(streamSpotifyTrackViaBridge).not.toHaveBeenCalled()
+    })
+
+    it('rejects when that extractor refuses the stream', async () => {
+        const stream = jest.fn(async () => {
+            throw new Error('Attachment stream refused: HTTP 404')
+        })
+
+        await expect(play(jest.fn(() => ({ stream })))).rejects.toThrow(
+            'Attachment stream refused: HTTP 404',
+        )
+    })
+
+    it('rejects when no attachment extractor is registered', async () => {
+        await expect(play(jest.fn(() => undefined))).rejects.toThrow(
+            'Attachment extractor is not registered',
         )
     })
 })

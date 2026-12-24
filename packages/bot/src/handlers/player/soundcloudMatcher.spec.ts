@@ -74,6 +74,13 @@ describe('parseDurationString', () => {
         expect(parseDurationString('0:05')).toBe(5)
     })
 
+    it.each(['0:00', '00:00', '0:00:00'])(
+        'returns null for %s, which means the length is unknown',
+        (duration) => {
+            expect(parseDurationString(duration)).toBeNull()
+        },
+    )
+
     it('returns null for non-numeric parts', () => {
         expect(parseDurationString('3:xx')).toBeNull()
     })

@@ -1,3 +1,7 @@
+import {
+    audioFormatArgs,
+    captureSourceAudioQuality,
+} from './sourceAudioQuality'
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import {
@@ -27,6 +31,7 @@ import {
     onRaceLost,
     raceLostByThisArm,
 } from './bridgeRace'
+import { YtDlpStageClock, ytDlpFailureLine } from './ytdlpStages'
 
 // Absolute path, not a bare "yt-dlp" resolved via PATH lookup (CWE-426):
 // the Dockerfile symlinks the venv binary to this fixed location. Override
@@ -119,11 +124,17 @@ export function __resetYtdlpCookiesLogStateForTests(): void {
 // another), while the cookies path is slower (p50 7.4 s vs 2.3 s, plain p99
 // 4.4 s) and timed out on 4 of 41 attempts. 33 of those 41 were plays the
 // shortcut diverted after a single bot-check (#3333). The shortcut now arms
-// on a second plain bot-check within the window, i.e. when the bot-check is
-// sticky again. A 403 on the cookies attempt signals that cookies are also degraded;
+// on a second plain bot-check in a row, i.e. when the bot-check is sticky
+// again. A 403 on the cookies attempt signals that cookies are also degraded;
 // clear the shortcut and the bot-check history so plain runs on the next call.
+//
+// While it stays sticky, each re-check that is refused doubles the wait, up to
+// the maximum: 2026-12-19 to 12-23, plays in servers paid for 409 refused plain
+// attempts (p50 1.7 s each) and 24 that streamed. A plain attempt that streams
+// starts over.
 export const PLAIN_BOTCHECK_SKIP_WINDOW_MS = 15 * 60_000
-let lastPlainBotCheckAt = 0
+export const PLAIN_BOTCHECK_SKIP_MAX_MS = 2 * 60 * 60_000
+let plainBotChecksInARow = 0
 let plainBotCheckSkipUntil = 0
 
 export function __resetPlainBotCheckStateForTests(): void {
@@ -131,17 +142,22 @@ export function __resetPlainBotCheckStateForTests(): void {
 }
 
 function resetPlainBotCheckState(): void {
-    lastPlainBotCheckAt = 0
+    plainBotChecksInARow = 0
     plainBotCheckSkipUntil = 0
 }
 
 function recordPlainBotCheck(now: number): void {
-    if (
-        lastPlainBotCheckAt > 0 &&
-        now - lastPlainBotCheckAt < PLAIN_BOTCHECK_SKIP_WINDOW_MS
-    )
-        plainBotCheckSkipUntil = now + PLAIN_BOTCHECK_SKIP_WINDOW_MS
-    lastPlainBotCheckAt = now
+    // Attempts already running when the shortcut armed are the same refusal,
+    // not another one.
+    if (now < plainBotCheckSkipUntil) return
+    plainBotChecksInARow += 1
+    if (plainBotChecksInARow < 2) return
+    plainBotCheckSkipUntil =
+        now +
+        Math.min(
+            PLAIN_BOTCHECK_SKIP_WINDOW_MS * 2 ** (plainBotChecksInARow - 2),
+            PLAIN_BOTCHECK_SKIP_MAX_MS,
+        )
 }
 
 function warnCookiesRejected(cookiesFile: string | undefined): void {
@@ -315,6 +331,14 @@ function ytdlpPotProviderArgs(url: string): string[] {
 // and that sign-in failure goes to the cookies retry, which keeps default:
 // visionos takes no cookies, so the logged-in session needs the default
 // clients.
+//
+// Do not narrow the logged-in list to tv_downgraded alone to save a request
+// (#3843, reverted): real plays then started in about 8 s instead of 5 s (prod
+// 2026-12-23). The gap matches the pre-roll wait yt-dlp applies per client. The
+// play probe did not show it: its videos started in 3.4 to 3.8 s.
+//
+// With cookies the default clients are only asked when visionos gives no direct
+// audio (ytdlp-plugins, first_client.py), so keep visionos first in the list.
 function ytdlpYoutubeClientArgs(url: string, withCookies: boolean): string[] {
     if (!isYoutubeYtDlpTarget(url)) return []
     const clients = withCookies ? 'visionos,default' : 'visionos'
@@ -366,6 +390,7 @@ function spawnTimed(
         return spawnYtDlp(url, cookiesArgs, timeoutMs)
     }
     const startedAt = Date.now()
+    const stages = new YtDlpStageClock()
     const report = (outcome: string, timing?: StartTiming) =>
         infoLog({
             message: 'Bridge: yt-dlp attempt',
@@ -375,9 +400,10 @@ function spawnTimed(
                 ms: Date.now() - startedAt,
                 timeoutMs,
                 ...timing,
+                ...stages.snapshot(),
             },
         })
-    return spawnYtDlp(url, cookiesArgs, timeoutMs).then(
+    return spawnYtDlp(url, cookiesArgs, timeoutMs, stages).then(
         (stream) => {
             report('ok')
             return stream
@@ -418,8 +444,8 @@ export function streamViaYtDlp(
     } catch (err) {
         return Promise.reject(err)
     }
-    // Fast-path: while the plain attempt keeps hitting the bot-check (two
-    // within the window, #3333), skip it and go straight to cookies, saving
+    // Fast-path: while the plain attempt keeps hitting the bot-check (two in a
+    // row, #3333), skip it and go straight to cookies, saving
     // the ~1.6 s of wasted budget (#2921). A 403 on the cookies path means
     // cookies are also blocked; clear the shortcut so plain runs again on the
     // next call.
@@ -457,8 +483,12 @@ export function streamViaYtDlp(
     // throw. A failure of the retry itself propagates as is. The retry runs
     // inside this function, so the block breaker (recordYtDlpFailure in the
     // bridge) only sees a 403 that also failed the retry.
-    return spawnTimed(url, 'plain', [], timeoutMs).catch((error: unknown) =>
-        retryOnce(url, error, timeoutMs),
+    return spawnTimed(url, 'plain', [], timeoutMs).then(
+        (stream) => {
+            if (isYoutubeYtDlpTarget(url)) resetPlainBotCheckState()
+            return stream
+        },
+        (error: unknown) => retryOnce(url, error, timeoutMs),
     )
 }
 
@@ -484,8 +514,8 @@ async function retryOnce(
     // Count the first sign-in challenge too: the cookies retry may
     // recover it, and the breaker only sees a failed retry (#2864).
     if (isYoutubeYtDlpTarget(url)) countYtDlpFailure(error)
-    // Bot-check on the plain attempt: the second one within the window arms
-    // the fast-path skip (#2921, #3333).
+    // Bot-check on the plain attempt: the second one in a row arms the
+    // fast-path skip (#2921, #3333).
     if (isYoutubeYtDlpTarget(url) && classifyYtDlpFailure(error) === 'botcheck')
         recordPlainBotCheck(Date.now())
     try {
@@ -534,10 +564,14 @@ function startTimingOf(error: unknown): StartTiming | undefined {
     return timing ?? undefined
 }
 
+// Room for the error line yt-dlp ends with.
+const LATE_STDERR_CHARS = 4_000
+
 function spawnYtDlp(
     url: string,
     cookiesArgs: string[],
     timeoutMs = YTDLP_STREAM_START_TIMEOUT_MS,
+    stages?: YtDlpStageClock,
 ): Promise<Readable> {
     // Another source already won this play: spawning would only burn CPU.
     if (raceLostByThisArm()) return Promise.reject(new RaceLostError())
@@ -557,9 +591,12 @@ function spawnYtDlp(
                 '--no-playlist',
                 '-f',
                 'bestaudio/best',
+                ...audioFormatArgs,
                 '-o',
                 '-',
-                '--quiet',
+                // With `-o -` yt-dlp prints its steps to stderr, never into
+                // the audio on stdout.
+                ...(stages ? [] : ['--quiet']),
                 '--no-warnings',
                 '--no-progress',
                 '--js-runtimes',
@@ -598,13 +635,27 @@ function spawnYtDlp(
             )
         }, delayMs)
 
+        let settled = false
+        // Set while the song downloads; false again once we stop it.
+        let downloading = false
+        const stop = () => {
+            downloading = false
+            kill()
+        }
         const stderrChunks: Buffer[] = []
+        let lateStderr = ''
         assertDefined(proc.stderr, 'stderr guaranteed by stdio config').on(
             'data',
-            (chunk: Buffer) => stderrChunks.push(chunk),
+            (chunk: Buffer) => {
+                // What it says after the start only matters if it fails.
+                if (settled) {
+                    lateStderr = (lateStderr + chunk).slice(-LATE_STDERR_CHARS)
+                    return
+                }
+                stderrChunks.push(chunk)
+                stages?.push(chunk)
+            },
         )
-
-        let settled = false
 
         // Losing a bridge race: stop now instead of running to the budget.
         onRaceLost(() => {
@@ -621,15 +672,17 @@ function spawnYtDlp(
                 if (settled) return
                 settled = true
                 clearTimeout(timeout)
+                downloading = true
                 const through = new PassThrough()
-                stopWhenAbandoned(through, kill)
+                void captureSourceAudioQuality(through, workDir)
+                stopWhenAbandoned(through, stop)
                 stopWhenStalled(
                     assertDefined(
                         proc.stdout,
                         'stdout guaranteed by stdio config',
                     ),
                     through,
-                    kill,
+                    stop,
                 )
                 through.write(firstChunk)
                 assertDefined(
@@ -649,12 +702,29 @@ function spawnYtDlp(
             reject(err)
         })
 
-        proc.once('close', (code) => {
+        proc.once('close', (code, signal) => {
+            // The listener hears the song stop and the next one start.
+            if (downloading && code !== 0) {
+                warnLog({
+                    message: 'yt-dlp: download failed after the song started',
+                    data: {
+                        url,
+                        code,
+                        signal,
+                        downloadingMs: Math.round(
+                            performance.now() - startedAt,
+                        ),
+                        reason: ytDlpFailureLine(lateStderr),
+                    },
+                })
+            }
             if (settled) return
             settled = true
             clearTimeout(timeout)
-            const stderr = Buffer.concat(stderrChunks).toString().trim()
-            const reason = stderr ? ` - ${stderr.split('\n')[0]}` : ''
+            const failure = ytDlpFailureLine(
+                Buffer.concat(stderrChunks).toString(),
+            )
+            const reason = failure ? ` - ${failure}` : ''
             if (code && code !== 0) {
                 reject(new Error(`yt-dlp exited with code ${code}${reason}`))
             } else {
@@ -804,12 +874,22 @@ function watchPipeDestinations(
 // pause this long goes quiet, and ending that track is cheaper than the OOM.
 export const YTDLP_STALLED_STREAM_KILL_MS = 15 * 60_000
 
+// The same pause cut the track short for whoever came back: a 24/7 call that
+// emptied for 15 minutes lost the rest of its song, then waited for the next
+// one to load (prod 2026-12-22, 09:01Z to 09:33Z). After a minute unread the
+// rest of the file moves to memory, so yt-dlp exits on its own and nothing is
+// lost. 8MB is about 8 minutes of Opus audio; a longer track keeps yt-dlp
+// waiting for the reader, and the backstop above still applies to it.
+export const YTDLP_PAUSED_STREAM_BUFFER_MS = 60_000
+export const YTDLP_PAUSED_STREAM_BUFFER_BYTES = 8 * 1024 * 1024
+
 function stopWhenStalled(
     source: Readable,
     stream: PassThrough,
     onStall: () => void,
 ): void {
     let timer: ReturnType<typeof setTimeout> | undefined
+    let bufferTimer: ReturnType<typeof setTimeout> | undefined
     const arm = () => {
         clearTimeout(timer)
         timer = setTimeout(() => {
@@ -822,12 +902,48 @@ function stopWhenStalled(
             stream.end()
         }, YTDLP_STALLED_STREAM_KILL_MS)
         timer.unref()
+        clearTimeout(bufferTimer)
+        bufferTimer = setTimeout(
+            () => bufferRest(source, stream),
+            YTDLP_PAUSED_STREAM_BUFFER_MS,
+        )
+        bufferTimer.unref()
     }
     arm()
     source.on('data', arm)
-    const disarm = () => clearTimeout(timer)
+    const disarm = () => {
+        clearTimeout(timer)
+        clearTimeout(bufferTimer)
+    }
     source.once('close', disarm)
     stream.once('close', disarm)
+}
+
+const buffering = new WeakSet<Readable>()
+
+/** Reads what is left of `source` into `stream`'s buffer, up to the cap. */
+function bufferRest(source: Readable, stream: PassThrough): void {
+    // Not a paused reader: the source itself has nothing to give.
+    if (!stream.writableNeedDrain) return
+    if (stream.writableLength >= YTDLP_PAUSED_STREAM_BUFFER_BYTES) return
+    // Already at it, and the download went quiet for a while.
+    if (buffering.has(source)) return
+    buffering.add(source)
+    const end = () => stream.end()
+    const take = (chunk: Buffer) => {
+        if (stream.destroyed) return
+        stream.write(chunk)
+        if (stream.writableLength < YTDLP_PAUSED_STREAM_BUFFER_BYTES) return
+        // Back to waiting for the reader.
+        source.off('data', take)
+        source.off('end', end)
+        buffering.delete(source)
+        source.pipe(stream)
+    }
+    source.unpipe(stream)
+    source.on('data', take)
+    source.once('end', end)
+    source.resume()
 }
 
 export function streamViaYtDlpSearch(query: string): Promise<Readable> {

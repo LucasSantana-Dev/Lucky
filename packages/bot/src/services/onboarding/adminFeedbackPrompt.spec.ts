@@ -29,6 +29,7 @@ jest.mock('../musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...a: unknown[]) => resolveGuildQueueMock(...a),
 }))
 jest.mock('../feedbackService', () => ({
+    ADMIN_PROMPT_FEEDBACK_SOURCE: 'admin_prompt',
     buildFeedbackReportCustomId: (name: string) => `feedback_report:${name}:`,
 }))
 

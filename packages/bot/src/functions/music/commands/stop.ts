@@ -1,3 +1,5 @@
+import { clearStatusBeforeLeaving } from '../../../handlers/player/voiceChannelStatusService'
+import { invalidatePrewarm } from '../../../handlers/player/prewarmIdentity'
 import { markSessionEnd } from '../../../services/musicManagement/sessionEndReason'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import Command from '../../../models/Command'
@@ -36,12 +38,16 @@ export default new Command({
         const stoppedAutoplay = captureAutoplayTrack(queue?.currentTrack)
 
         if (queue) {
-            await prepareIntentionalStop(queue.guild.id)
+            await Promise.all([
+                prepareIntentionalStop(queue.guild.id),
+                clearStatusBeforeLeaving(queue),
+            ])
             markSessionEnd(queue.guild.id, 'stop')
         }
         // delete() swallows the playerFinish this stop would cause, so the
         // interrupted play is written to track_history by the queueDelete
         // handler in trackEventHandlers, not here.
+        if (queue) invalidatePrewarm(queue)
         queue?.node.stop()
         queue?.clear()
         queue?.delete()

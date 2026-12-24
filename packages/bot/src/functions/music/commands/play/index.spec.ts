@@ -67,6 +67,14 @@ const registerNowPlayingMessageMock = jest.fn<
     [guildId: string, messageId: string, channelId: string]
 >()
 
+const findDeezerMatchMock = jest.fn<Promise<null>, [query: string]>(
+    async () => null,
+)
+jest.mock('./handlers/deezerCatalogMatch', () => ({
+    ...jest.requireActual('./handlers/deezerCatalogMatch'),
+    findDeezerMatch: (query: string) => findDeezerMatchMock(query),
+}))
+
 const isNowPlayingPanelRenderedMock = jest.fn(
     (_guildId: string, _messageId: string) => false,
 )
@@ -100,6 +108,11 @@ jest.mock('../../../../services/musicManagement/queueManipulation', () => ({
 jest.mock('../../../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (client: unknown, guildId: string) =>
         resolveGuildQueueMock(client, guildId),
+}))
+
+const followToVoiceMock = jest.fn(async (..._args: unknown[]) => false)
+jest.mock('../../../../handlers/player/followToVoice', () => ({
+    followToVoice: (...args: unknown[]) => followToVoiceMock(...args),
 }))
 
 const executePlayAtTopMock = jest.fn<Promise<void>, [options: unknown]>()
@@ -191,6 +204,7 @@ jest.mock('../../../../utils/music/nowPlayingEmbed', () => ({
 jest.mock('../../../../utils/music/buttonComponents', () => ({
     createMusicControlButtons: (queue: unknown) =>
         createMusicControlButtonsMock(queue),
+    createPlayNowRow: (trackId: string) => ({ playNow: trackId }),
 }))
 
 jest.mock('@lucky/shared/utils/general/errorSanitizer', () => ({
@@ -401,6 +415,22 @@ describe('play command', () => {
         )
     })
 
+    it('plays the link of a query pasted inside brackets', async () => {
+        const interaction = createInteraction('guild-1')
+        const link = 'https://soundcloud.com/artist/song'
+        interaction.options.getString.mockImplementation((name: string) =>
+            name === 'query' ? `(${link})` : null,
+        )
+        const client = createClient(async () => ({
+            track: { title: 'Song A', author: 'Artist A' },
+            searchResult: { playlist: null, tracks: [] },
+        }))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect((client.player.play as jest.Mock).mock.calls[0][1]).toBe(link)
+    })
+
     it('plays track and records contribution', async () => {
         const interaction = createInteraction('guild-1')
         const result = {
@@ -418,6 +448,14 @@ describe('play command', () => {
         } as any)
 
         expect(interaction.deferReply).toHaveBeenCalled()
+        // Called first: play() would start the song in the old channel.
+        expect(followToVoiceMock).toHaveBeenCalledWith(
+            null,
+            interaction.member.voice.channel,
+        )
+        expect(followToVoiceMock.mock.invocationCallOrder[0]).toBeLessThan(
+            (client.player.play as jest.Mock).mock.invocationCallOrder[0],
+        )
         expect(recordContributionMock).toHaveBeenCalledWith(
             'guild-1',
             'user-1',
@@ -640,6 +678,7 @@ describe('play command', () => {
         interaction.options.getBoolean = jest.fn(
             (name: string) => name === 'now',
         )
+        resolveGuildQueueMock.mockReturnValue({ queue: { id: 'guild-1' } })
         const client = createClient(async () => ({}))
 
         await playCommand.execute({ client, interaction } as any)
@@ -651,6 +690,23 @@ describe('play command', () => {
             commandName: 'play',
         })
         expect(client.player.play).not.toHaveBeenCalled()
+    })
+
+    it('is a plain /play when now is true and nothing is open yet', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.options.getBoolean = jest.fn(
+            (name: string) => name === 'now',
+        )
+        resolveGuildQueueMock.mockReturnValue({ queue: null })
+        const client = createClient(async () => ({
+            track: { title: 'Song A', author: 'Artist A' },
+            searchResult: { playlist: null, tracks: [] },
+        }))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect(executePlayAtTopMock).not.toHaveBeenCalled()
+        expect(client.player.play).toHaveBeenCalled()
     })
 
     it('queues as usual when now is false', async () => {
@@ -1001,6 +1057,55 @@ describe('play command', () => {
             'msg-123',
             'channel-1',
         )
+    })
+
+    it('takes the reply message from the defer instead of fetching it', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.deferReply.mockResolvedValue({
+            resource: { message: { id: 'msg-from-defer' } },
+        })
+        resolveGuildQueueMock
+            .mockReturnValueOnce({ queue: null })
+            .mockReturnValueOnce({ queue: null })
+
+        await playCommand.execute({
+            client: createClient(async () => ({
+                track: { title: 'Song A', author: 'Artist A' },
+                searchResult: { playlist: null, tracks: [] },
+            })),
+            interaction,
+        } as any)
+
+        expect(interaction.deferReply).toHaveBeenCalledWith({
+            withResponse: true,
+        })
+        expect(interaction.fetchReply).not.toHaveBeenCalled()
+        expect(registerNowPlayingMessageMock.mock.calls[0]?.[1]).toBe(
+            'msg-from-defer',
+        )
+    })
+
+    it('asks Deezer for the song before Discord acknowledged the command', async () => {
+        const interaction = createInteraction('guild-1')
+        let acknowledge = () => {}
+        interaction.deferReply.mockReturnValue(
+            new Promise<void>((resolve) => {
+                acknowledge = resolve
+            }),
+        )
+
+        const running = playCommand.execute({
+            client: createClient(async () => ({
+                track: { title: 'Song A', author: 'Artist A' },
+                searchResult: { playlist: null, tracks: [] },
+            })),
+            interaction,
+        } as any)
+        await flushPromises()
+        expect(findDeezerMatchMock).toHaveBeenCalledWith('test query')
+
+        acknowledge()
+        await running
     })
 
     it('skips now-playing pre-registration when queue was already active', async () => {
@@ -1396,6 +1501,7 @@ describe('play command: early reply and start failure (#2741)', () => {
 
         expect(interaction.editReply).toHaveBeenCalledWith({
             embeds: [expect.objectContaining({ type: 'error' })],
+            components: [],
         })
         // Not a second (ephemeral) reply on top of the early one.
         expect(interactionReplyMock).toHaveBeenCalledTimes(1)
@@ -1448,6 +1554,81 @@ describe('play command: early reply and start failure (#2741)', () => {
             expect.objectContaining({ queuePosition: 1 }),
         )
         expect(interaction.editReply).toHaveBeenCalledTimes(1)
+        // A song that waits its turn can be pulled to the front, in both the
+        // early reply and the corrected one.
+        const row = { components: [{ playNow: track.id }] }
+        expect(interactionReplyMock).toHaveBeenCalledWith(
+            expect.objectContaining({ content: expect.objectContaining(row) }),
+        )
+        expect(interaction.editReply).toHaveBeenCalledWith(
+            expect.objectContaining(row),
+        )
+    })
+
+    it.each([
+        ['a song that starts right away', null, searchResult],
+        [
+            'a playlist',
+            { repeatMode: 0, tracks: { size: 1, toArray: () => [track] } },
+            { ...searchResult, playlist: { title: 'Mix', url: 'https://x' } },
+        ],
+    ])('offers no Play now for %s', async (_name, queue, found) => {
+        const interaction = createInteraction('guild-1')
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        const client = createClient(
+            async (_channel: unknown, _query: unknown, opts: unknown) => {
+                await afterSearchOf(opts)(found)
+                return { track, searchResult: found }
+            },
+        )
+
+        await playCommand.execute({ client, interaction } as any)
+        await flushPromises()
+
+        expect(interactionReplyMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: expect.objectContaining({ components: [] }),
+            }),
+        )
+    })
+
+    it('announces the place ahead of the autoplay picks, with no second edit', async () => {
+        const interaction = createInteraction('guild-1')
+        const requested = { id: 'requested', title: 'Asked', metadata: null }
+        const pick = (id: string) => ({
+            id,
+            title: id,
+            metadata: { isAutoplay: true },
+        })
+        const upcoming: unknown[] = [requested, pick('p1'), pick('p2')]
+        resolveGuildQueueMock.mockReturnValue({
+            queue: {
+                repeatMode: 0,
+                tracks: {
+                    get size() {
+                        return upcoming.length
+                    },
+                    toArray: () => [...upcoming],
+                },
+            },
+        })
+        const client = createClient(
+            async (_channel: unknown, _query: unknown, opts: unknown) => {
+                await afterSearchOf(opts)(searchResult)
+                // What the add plus moveUserTrackToPriority leave behind.
+                upcoming.splice(1, 0, track)
+                return { track, searchResult }
+            },
+        )
+
+        await playCommand.execute({ client, interaction } as any)
+        await flushPromises()
+
+        expect(buildPlayResponseEmbedMock.mock.calls[0]?.[0]).toMatchObject({
+            kind: 'addedToQueue',
+            queuePosition: 2,
+        })
+        expect(interaction.editReply).not.toHaveBeenCalled()
     })
 
     it('says queued, not now playing, when a concurrent /play created the queue first', async () => {

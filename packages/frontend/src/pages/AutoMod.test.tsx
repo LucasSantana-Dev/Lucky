@@ -929,7 +929,7 @@ describe('AutoModPage in pt-BR', () => {
         expect(screen.getByText('Filtros de Conteúdo')).toBeInTheDocument()
         expect(screen.getByText('Isenções')).toBeInTheDocument()
         expect(screen.getByText('Canais Isentos')).toBeInTheDocument()
-        expect(screen.getByText('Funções Isentas')).toBeInTheDocument()
+        expect(screen.getByText('Cargos isentos')).toBeInTheDocument()
         expect(
             screen.getByText(
                 'Canais indisponíveis, insira IDs manualmente abaixo',
@@ -937,14 +937,14 @@ describe('AutoModPage in pt-BR', () => {
         ).toBeInTheDocument()
         expect(
             screen.getByText(
-                'Funções indisponíveis, insira IDs manualmente abaixo',
+                'Cargos indisponíveis, insira IDs manualmente abaixo',
             ),
         ).toBeInTheDocument()
         expect(
             screen.getByPlaceholderText('ID do canal...'),
         ).toBeInTheDocument()
         expect(
-            screen.getByPlaceholderText('ID da função...'),
+            screen.getByPlaceholderText('ID do cargo...'),
         ).toBeInTheDocument()
         expect(
             screen.getAllByRole('button', { name: /Salvar Alterações/ }).length,
@@ -966,7 +966,7 @@ describe('AutoModPage in pt-BR', () => {
             await screen.findByText('Falha ao carregar os canais do Discord'),
         ).toBeInTheDocument()
         expect(
-            await screen.findByText('Falha ao carregar as funções do Discord'),
+            await screen.findByText('Falha ao carregar os cargos do Discord'),
         ).toBeInTheDocument()
     })
 

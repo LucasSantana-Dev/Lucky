@@ -13,6 +13,24 @@ import { firstCreditedArtist } from './artistCredits'
 describe('cleanTitle', () => {
     it.each([
         [
+            'Stay The Night - Featuring Hayley Williams Of Paramore',
+            'Stay The Night',
+        ],
+        ['Closer - feat. Halsey', 'Closer'],
+        // Only the last segment is a credit: here the song comes after it.
+        [
+            'Zedd - Featuring Foxes - Clarity',
+            'Zedd - Featuring Foxes - Clarity',
+        ],
+    ])(
+        'drops a featuring credit after the last dash: %s',
+        (input, expected) => {
+            expect(cleanTitle(input)).toBe(expected)
+        },
+    )
+
+    it.each([
+        [
             'strips (Official Video) noise',
             'Bohemian Rhapsody (Official Video)',
             'Bohemian Rhapsody',
@@ -28,6 +46,17 @@ describe('cleanTitle', () => {
             'GOLDEN - HUNTR/X',
         ],
         ['strips (Remastered YYYY)', 'Sunshine (Remastered 2022)', 'Sunshine'],
+        ['strips (YYYY Remaster)', 'Them Bones (2022 Remaster)', 'Them Bones'],
+        [
+            'strips (YYYY Digital Remaster)',
+            'Tribalistas (2004 Digital Remaster)',
+            'Tribalistas',
+        ],
+        [
+            'strips [YYYY Remastered Version]',
+            'Sunshine [2015 Remastered Version]',
+            'Sunshine',
+        ],
         ['strips (HD)/(4K)/(Extended)', 'Song (HD)', 'Song'],
         ['strips "ft." prefix', 'Track ft. Jay-Z', 'Track Jay-Z'],
         ['removes empty bracket pairs', 'Track () [Official Video]', 'Track'],
@@ -177,6 +206,8 @@ describe('cleanTitle: director and producer credits (#3337)', () => {
         ['UGOVHB - CARRIE ( PROD.EF)', 'UGOVHB - CARRIE'],
         ['yung lixo - tomodachi [prod biffe]', 'yung lixo - tomodachi'],
         ['Artist - Song prod. by Someone', 'Artist - Song'],
+        ['Artist - Song - Prod by Someone', 'Artist - Song'],
+        ['Artist - Song prod by Someone', 'Artist - Song'],
     ])('strips the credit from %s', (input, expected) => {
         expect(cleanTitle(input)).toBe(expected)
     })
@@ -185,6 +216,7 @@ describe('cleanTitle: director and producer credits (#3337)', () => {
         'Dirty Diana',
         'Dir En Grey Tribute Song',
         'Productivity',
+        'Cattle Prod Bypass',
         'The Director',
         'Produced Silence',
     ])('keeps %s', (title) => {

@@ -48,6 +48,7 @@ function NavLinkItem({
     active,
     badge,
 }: NavLinkItemProps) {
+    const { t } = useTranslation()
     return (
         <li>
             <Link
@@ -70,13 +71,11 @@ function NavLinkItem({
                     )}
                     aria-hidden='true'
                 />
-                <span className='type-body-sm truncate font-bold'>
-                    {label}
-                </span>
+                <span className='type-body-sm truncate font-bold'>{label}</span>
                 {badge !== undefined && badge > 0 && (
                     <span
                         className='ml-auto inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-lucky-brand-strong px-1 text-[11px] font-semibold text-white'
-                        aria-label={`${badge} notifications`}
+                        aria-label={t('ui.nav.notifications', { count: badge })}
                     >
                         {badge > 99 ? '99+' : badge}
                     </span>

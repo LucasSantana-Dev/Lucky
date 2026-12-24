@@ -108,7 +108,7 @@
             "config": "Configuração",
             "batchJobs": "Tarefas em lote",
             "supportReports": "Relatórios de suporte",
-            "roles": "Funções",
+            "roles": "Cargos",
             "roleGroups": "Grupos de cargos",
             "nowPlaying": "Tocando agora",
             "spotify": "Spotify",
@@ -230,6 +230,14 @@
             "ctaDashboard": "Abrir o painel",
             "dashboardHint": "Já tem o Lucky no servidor? Entre com o Discord para controlar a música, vincular o Last.fm e ver a sua semana pelo navegador."
         },
+        "joined": {
+            "headlineLine1": "O Lucky já está no seu servidor.",
+            "headlineLine2": "Agora toque a primeira música.",
+            "stepVoice": "Entre em um canal de voz.",
+            "stepPlay": "Digite /play e o nome de uma música, ou aperte uma estação na mensagem de boas-vindas do Lucky.",
+            "ctaServer": "Abrir o servidor",
+            "ctaDiscord": "Abrir o Discord"
+        },
         "commands": {
             "heading": "Comandos de música, onde você precisa deles",
             "rows": {
@@ -328,7 +336,7 @@
         },
         "brand": "Painel do Bot do Discord",
         "headline": "Gerencie seus servidores do Discord",
-        "description": "Configure música, preferências de autoplay e configurações do bot — tudo em um só lugar.",
+        "description": "Configure música, preferências de autoplay e configurações do bot, tudo em um só lugar.",
         "modules": "Módulos",
         "commands": "Comandos",
         "uptime": "Tempo online",
@@ -361,7 +369,7 @@
     },
     "support": {
         "title": "Relatar um problema",
-        "subtitle": "Conte o que aconteceu — anexe uma captura de tela se puder.",
+        "subtitle": "Conte o que aconteceu. Anexe uma captura de tela se puder.",
         "referenceId": "ID de referência",
         "form": {
             "contextLabel": "O que aconteceu?",
@@ -401,33 +409,34 @@
         }
     },
     "roles": {
-        "title": "Funções",
-        "subtitle": "Gerencie as funções do Discord do seu servidor",
-        "createRole": "Criar Função",
-        "noRoles": "Nenhuma função encontrada",
-        "noRolesDesc": "Crie sua primeira função para começar",
-        "deleteConfirm": "Tem certeza de que deseja deletar esta função?",
-        "deleteConfirmDesc": "Tem certeza de que deseja deletar",
-        "bulkDeleteConfirm": "Deletar {{count}} funções?",
-        "bulkDeleteConfirmDesc": "Isso irá deletar permanentemente",
-        "managed": "Gerenciada",
+        "title": "Cargos",
+        "subtitle": "Gerencie os cargos do Discord do seu servidor",
+        "createRole": "Criar cargo",
+        "noRoles": "Nenhum cargo encontrado",
+        "noRolesDesc": "Crie seu primeiro cargo para começar",
+        "deleteConfirm": "Tem certeza de que deseja excluir este cargo?",
+        "deleteConfirmDesc": "Tem certeza de que deseja excluir",
+        "bulkDeleteConfirm": "Excluir {{count}} cargos?",
+        "bulkDeleteConfirmDesc": "Isso vai excluir para sempre",
+        "managed": "Gerenciado",
         "hoist": "Destacada",
         "mentionable": "Mencionável",
-        "editRole": "Editar Função",
-        "duplicated": "Função duplicada",
-        "deleted": "Função deletada",
-        "bulkDeleted": "{{count}} funções deletadas",
-        "created": "Função criada",
-        "updated": "Função atualizada",
-        "failedToLoad": "Falha ao carregar funções",
-        "failedToCreate": "Falha ao criar função",
-        "failedToUpdate": "Falha ao atualizar função",
-        "failedToDelete": "Falha ao deletar função",
-        "failedToDuplicate": "Falha ao duplicar função",
-        "bulkDeleteFailed": "Falha ao deletar {{count}} funções",
-        "selectedCount": "{{count}} funções selecionadas",
+        "editRole": "Editar cargo",
+        "duplicated": "Cargo duplicado",
+        "deleted": "Cargo excluído",
+        "bulkDeleted": "{{count}} cargos excluídos",
+        "created": "Cargo criado",
+        "updated": "Cargo atualizado",
+        "failedToLoad": "Falha ao carregar cargos",
+        "failedToCreate": "Falha ao criar cargo",
+        "failedToUpdate": "Falha ao atualizar cargo",
+        "failedToDelete": "Falha ao excluir cargo",
+        "failedToDuplicate": "Falha ao duplicar cargo",
+        "bulkDeleteFailed": "Falha ao excluir {{count}} cargos",
+        "selectedCount": "{{count}} cargos selecionados",
         "delete": "Deletar",
-        "roles": "funções"
+        "roles": "cargos",
+        "nameRequired": "Digite o nome do cargo"
     },
     "admin": {
         "adminPanel": "Painel de Administrador",
@@ -452,6 +461,7 @@
             "status": {
                 "playing": "Tocando",
                 "paused": "Pausado",
+                "waiting": "24/7, call vazia",
                 "idle": "Parado"
             },
             "durationMinutes": "{{minutes}} min",
@@ -591,6 +601,7 @@
                 "all": "Qualquer status",
                 "playing": "Tocando agora",
                 "paused": "Em pausa",
+                "waiting": "24/7, call vazia",
                 "idle": "Aguardando"
             },
             "sortLabel": "Ordenar por",
@@ -599,6 +610,9 @@
                 "duration": "Mais tempo",
                 "tracks": "Mais músicas"
             },
+            "heard": "Com ouvintes ({{count}})",
+            "unheard": "Sem ouvintes ({{count}})",
+            "unheardHint": "O Lucky está na call, mas ninguém está ouvindo: modo 24/7 com a call vazia ou só gente com o áudio desligado. Não conta em \"Tocando agora\".",
             "noMatch": "Nenhuma sessão corresponde a estes filtros."
         },
         "servers": {
@@ -951,8 +965,8 @@
                 },
                 "sessionsNow": {
                     "label": "sessões agora",
-                    "short": "Servidores tocando agora",
-                    "help": "Servidores onde o Lucky está num canal de voz agora."
+                    "short": "Servidores com alguém ouvindo agora",
+                    "help": "Servidores onde pelo menos uma pessoa está ouvindo o Lucky agora. Call vazia no modo 24/7 não conta."
                 },
                 "listenersNow": {
                     "label": "ouvintes agora",
@@ -1104,19 +1118,19 @@
         "maxMessages": "Máximo de mensagens",
         "timeWindow": "Janela de tempo (s)",
         "exemptions": "Isenções",
-        "channelsAndRolesExempt": "Canais e funções isentos de filtros de auto-moderação",
+        "channelsAndRolesExempt": "Canais e cargos isentos de filtros de auto-moderação",
         "exemptChannels": "Canais Isentos",
         "selectChannelPlaceholder": "Selecione um canal...",
-        "exemptRoles": "Funções Isentas",
-        "selectRolePlaceholder": "Selecione uma função...",
+        "exemptRoles": "Cargos isentos",
+        "selectRolePlaceholder": "Selecione um cargo...",
         "channelsUnavailable": "Canais indisponíveis, insira IDs manualmente abaixo",
-        "rolesUnavailable": "Funções indisponíveis, insira IDs manualmente abaixo",
+        "rolesUnavailable": "Cargos indisponíveis, insira IDs manualmente abaixo",
         "channelIdPlaceholder": "ID do canal...",
-        "roleIdPlaceholder": "ID da função...",
+        "roleIdPlaceholder": "ID do cargo...",
         "failedToLoadSettings": "Falha ao carregar as configurações de auto-moderação. O salvamento fica desativado até as configurações carregarem.",
         "failedToLoadTemplates": "Falha ao carregar os modelos",
         "failedToLoadChannels": "Falha ao carregar os canais do Discord",
-        "failedToLoadRoles": "Falha ao carregar as funções do Discord",
+        "failedToLoadRoles": "Falha ao carregar os cargos do Discord",
         "settingsSaved": "Configurações de auto-moderação salvas!",
         "failedToSave": "Falha ao salvar as configurações",
         "templateApplied": "Modelo de auto-moderação aplicado",
@@ -1635,7 +1649,9 @@
         "createRoleGroupTitle": "Crie um grupo de cargos para gerenciar cargos estilizados",
         "addStyledRole": "Adicionar cargo estilizado",
         "defaultRoleGroupName": "Grupo de Cargos {{timestamp}}",
-        "createRoleGroupError": "Falha ao criar o grupo de cargos."
+        "createRoleGroupError": "Falha ao criar o grupo de cargos.",
+        "roleCount_one": "{{count}} cargo",
+        "roleCount_other": "{{count}} cargos"
     },
     "serverLogs": {
         "title": "Registros do Servidor",
@@ -1683,7 +1699,7 @@
         "musicDefaults": "Padrões de Música",
         "voteSkipThreshold": "Limite de Votos para Pular (%)",
         "accessControl": "Controle de Acesso",
-        "accessControlDescription": "Atribuir permissões de painel web baseadas em função",
+        "accessControlDescription": "Atribuir permissões do painel web por cargo",
         "addRuleLabel": "Adicionar Regra",
         "saveAccessControl": "Salvar Política",
         "rbacCannotManage": "Apenas o proprietário do servidor ou usuários com permissão de Administrador/Gerenciar Servidor podem gerenciar a política RBAC.",
@@ -1709,7 +1725,7 @@
         "totalServers": "Total de Servidores",
         "serversLabel": "Servidores",
         "yourServers": "Seus Servidores",
-        "serversWithBot": "{{count}} servidores — {{count2}} com Lucky instalado",
+        "serversWithBot": "{{count}} servidores, {{count2}} com Lucky instalado",
         "navServers": "Servidores",
         "navPremium": "Premium",
         "navSettings": "Configurações",
@@ -1722,7 +1738,9 @@
         "noServersTitle": "Nenhum servidor ainda",
         "noServersDescription": "Junte-se a um servidor Discord e Lucky aparecerá aqui.",
         "loadErrorTitle": "Não foi possível carregar seus servidores",
-        "retry": "Tentar novamente"
+        "retry": "Tentar novamente",
+        "addBot": "Adicionar bot",
+        "addBotTo": "Adicionar o bot em {{server}}"
     },
     "spotify": {
         "eyebrow": "Personalização de música",
@@ -2047,7 +2065,8 @@
             "add": "Adicionar gênero",
             "placeholder": "ex.: rock, pop, jazz...",
             "addButton": "Adicionar",
-            "suggested": "Gêneros sugeridos"
+            "suggested": "Gêneros sugeridos",
+            "remove": "Remover o gênero {{genre}}"
         },
         "musicConfig": {
             "saved": "Configurações de música salvas!",
@@ -2064,9 +2083,6 @@
             "noBotServers": "Nenhum servidor encontrado. O bot pode estar desconectado."
         },
         "servers": {
-            "botIsInstalled": "Bot instalado",
-            "botInstalled": "Bot instalado",
-            "botNotInstalled": "Bot não instalado",
             "botActive": "Bot ativo",
             "noBot": "Sem bot",
             "loading": "Carregando servidores",
@@ -2199,7 +2215,8 @@
         },
         "vote": {
             "title": "Vote no Lucky no top.gg para ganhar vantagens",
-            "label": "Votar"
+            "label": "Votar",
+            "streak": "{{tier}}: {{count}} votos seguidos. Clique para votar de novo."
         },
         "error": {
             "title": "Algo deu errado",
@@ -2217,7 +2234,10 @@
             "adminPanel": "Painel de administração",
             "admin": "Administração",
             "skipToContent": "Pular para o conteúdo",
-            "moduleStatus": "Status do módulo"
+            "moduleStatus": "Status do módulo",
+            "closeMenu": "Fechar o menu",
+            "notifications_one": "{{count}} notificação",
+            "notifications_other": "{{count}} notificações"
         },
         "emoji": {
             "noCustom": "Nenhum emoji personalizado",
@@ -2360,8 +2380,8 @@
         "autoplay24h": "Escolhidas pelo autoplay",
         "listenersChart": "Pessoas ouvindo, últimas 24 h",
         "listenersChartSummary": "Pessoas ouvindo nas últimas 24 horas, pico de {{max}}",
-        "sessionsChart": "Calls tocando música, últimas 24 h",
-        "sessionsChartSummary": "Calls tocando música nas últimas 24 horas, pico de {{max}}",
+        "sessionsChart": "Calls com alguém ouvindo, últimas 24 h",
+        "sessionsChartSummary": "Calls com alguém ouvindo nas últimas 24 horas, pico de {{max}}",
         "tracksChart": "Faixas por hora, últimas 24 h",
         "tracksChartSummary": "{{count}} faixas tocadas nas últimas 24 horas",
         "tracks": "Faixas",

@@ -1,5 +1,6 @@
 jest.mock('@lucky/shared/utils/general/log', () => ({ warnLog: jest.fn() }))
 
+import { warnLog } from '@lucky/shared/utils/general/log'
 import {
     findDeezerArtistId,
     getDeezerArtistRadio,
@@ -20,6 +21,7 @@ function json(body: unknown, status = 200) {
 beforeEach(() => {
     resetDeezerForTests()
     fetchMock.mockReset()
+    jest.mocked(warnLog).mockClear()
     globalThis.fetch = fetchMock as unknown as typeof fetch
     delete process.env.DEEZER_DISABLED
 })
@@ -88,6 +90,18 @@ describe('getDeezerArtistRadio', () => {
         expect(await getDeezerArtistRadio('Quiet', 50)).toEqual([])
         expect(await getDeezerArtistRadio('Quiet', -3)).toEqual([])
         expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('takes "no data" as an empty radio: kept, and not a warning', async () => {
+        fetchMock
+            .mockResolvedValueOnce(json({ data: [{ id: 7, name: 'Small' }] }))
+            .mockResolvedValueOnce(
+                json({ error: { code: 800, type: 'DataException' } }),
+            )
+        expect(await getDeezerArtistRadio('Small')).toEqual([])
+        expect(await getDeezerArtistRadio('Small')).toEqual([])
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        expect(warnLog).not.toHaveBeenCalled()
     })
 
     it('pauses every call after a quota error', async () => {

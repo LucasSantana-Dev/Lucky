@@ -1288,3 +1288,107 @@ describe('pickYouTubeCandidate: title in Arabic script or spelled another way (L
         ).toBeNull()
     })
 })
+
+// Songs skipped as "all stages exhausted" in the week of 2026-12-16 while the
+// artist's own upload was in the search results.
+describe('pickYouTubeCandidate: symbols, joined and cut-off titles (LUCKY-7H)', () => {
+    const pickId = (
+        request: Parameters<typeof target>[0],
+        ...hits: ReturnType<typeof candidate>[]
+    ) => pickYouTubeCandidate(target(request), hits).pick?.id ?? null
+
+    it('reads the multiplication sign as an x ("4×4×U" / "4x4xU")', () => {
+        const request = {
+            title: '4×4×U',
+            author: 'Lainey Wilson',
+            sourceTitle: '4×4×U',
+            duration: '03:59',
+        }
+        expect(
+            pickId(
+                request,
+                candidate(
+                    'lyric',
+                    'Lainey Wilson - 4x4xU (Official Lyric Video)',
+                    'Lainey Wilson',
+                    240,
+                ),
+            ),
+        ).toBe('lyric')
+    })
+
+    const medley = {
+        title: 'Oitavo Anjo / Porque É Proibido Pisar Na Grama',
+        author: '509-E',
+        sourceTitle:
+            'Oitavo Anjo / Porque É Proibido Pisar Na Grama (Música Incidental)',
+        duration: '05:28',
+    }
+
+    it('takes the first of two joined songs from the artist channel this close in length', () => {
+        expect(
+            pickId(medley, candidate('a', '509-E - Oitavo Anjo', '509-E', 329)),
+        ).toBe('a')
+    })
+
+    it('keeps rejecting the first song alone off the artist channel or far in length', () => {
+        expect(
+            pickId(
+                medley,
+                candidate('x', '509-E - Oitavo Anjo', 'Area Descoberta', 329),
+                candidate('y', '509-E - Oitavo Anjo', '509-E', 332),
+            ),
+        ).toBeNull()
+    })
+
+    const longTitle =
+        "She's the Prettiest Girl at the Party, and She Can Prove It with a Solid Right Hook"
+    const cut = {
+        title: longTitle,
+        author: 'Frank Iero',
+        sourceTitle: longTitle,
+        duration: '03:36',
+    }
+
+    it('takes a very long title cut off on the artist channel', () => {
+        expect(
+            pickId(
+                cut,
+                candidate(
+                    'a',
+                    "frnkiero andthe cellabration - she's the prettiest girl at the party and she... [audio stream]",
+                    'Frank Iero',
+                    217,
+                ),
+            ),
+        ).toBe('a')
+    })
+
+    it('keeps rejecting a cut title from a fan upload', () => {
+        expect(
+            pickId(
+                cut,
+                candidate(
+                    'x',
+                    "she's the prettiest girl at the party",
+                    'Frank Iero Lyrics',
+                    217,
+                ),
+            ),
+        ).toBeNull()
+    })
+
+    it('does not take a shorter song that opens with the same words', () => {
+        expect(
+            pickId(
+                {
+                    title: 'Love Me Do Tonight',
+                    author: 'Some Band',
+                    sourceTitle: 'Love Me Do Tonight',
+                    duration: '3:30',
+                },
+                candidate('x', 'Some Band - Love Me', 'Some Band', 210),
+            ),
+        ).toBeNull()
+    })
+})

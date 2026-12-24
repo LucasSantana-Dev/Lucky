@@ -1,3 +1,6 @@
+import { EventEmitter } from 'node:events'
+import { Collection } from 'discord.js'
+
 const mockGetGuildSettings = jest.fn()
 
 jest.mock('@lucky/shared/services', () => ({
@@ -170,5 +173,136 @@ describe('pauseInEmptyChannel', () => {
 
         expect(pauseInEmptyChannel(queue)).toBe(false)
         expect(queue.node.setPaused).not.toHaveBeenCalled()
+    })
+
+    function bufferingRestore() {
+        const queue = queueIn({ playing: false })
+        const audioPlayer = Object.assign(new EventEmitter(), {
+            state: { status: 'buffering', resource: {} },
+        })
+        queue.dispatcher = { audioPlayer }
+        queue.node.isPlaying = () => audioPlayer.state.status === 'playing'
+        function transition(
+            status: string,
+            resource = audioPlayer.state.resource,
+        ) {
+            const before = audioPlayer.state
+            audioPlayer.state = { status, resource }
+            audioPlayer.emit('stateChange', before, audioPlayer.state)
+        }
+        return { queue, audioPlayer, transition }
+    }
+
+    it('holds an empty 24/7 restore once its first packet arrives after both restore checks', async () => {
+        const { queue, audioPlayer, transition } = bufferingRestore()
+        pauseInEmptyChannel(queue)
+        pauseInEmptyChannel(queue)
+
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+        const listeners = audioPlayer.listenerCount('stateChange')
+        transition('playing')
+        await Promise.resolve()
+
+        expect(queue.node.setPaused).toHaveBeenCalledTimes(1)
+        expect(listeners).toBe(1)
+        expect(queue.node.isPaused()).toBe(true)
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBe(true)
+        expect(audioPlayer.listenerCount('stateChange')).toBe(0)
+    })
+
+    it('rechecks human presence, including deafened people, before holding a late start', async () => {
+        const { queue, transition } = bufferingRestore()
+        pauseInEmptyChannel(queue)
+        queue.channel.members = new Collection([
+            ['person', { user: { bot: false }, voice: { deaf: true } }],
+        ])
+        transition('playing')
+        await Promise.resolve()
+
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBeUndefined()
+    })
+
+    it('discards a failed start without holding the next track', async () => {
+        const { queue, audioPlayer, transition } = bufferingRestore()
+        pauseInEmptyChannel(queue)
+        transition('idle')
+        expect(audioPlayer.listenerCount('stateChange')).toBe(0)
+        transition('playing', {})
+        await Promise.resolve()
+
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+    })
+
+    it('does not pause a replacement resource on the same player', async () => {
+        const { queue, transition } = bufferingRestore()
+        pauseInEmptyChannel(queue)
+        transition('playing', {})
+        await Promise.resolve()
+
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['queue deleted', { deleted: true }],
+        ['dispatcher removed', { dispatcher: null }],
+        ['channel moved', { channel: queueIn().channel }],
+        [
+            '24/7 disabled',
+            { options: { ...QUEUE_LEAVE_OPTIONS, pauseOnEmpty: true } },
+        ],
+        ['24/7 unknown', { options: { pauseOnEmpty: true } }],
+        [
+            'pauseOnEmpty disabled',
+            {
+                options: {
+                    ...STAY_CONNECTED_LEAVE_OPTIONS,
+                    pauseOnEmpty: false,
+                },
+            },
+        ],
+    ])('leaves a late start alone when %s', async (_reason, change) => {
+        const { queue, transition } = bufferingRestore()
+        pauseInEmptyChannel(queue)
+        transition('playing')
+        Object.assign(queue, change)
+        await Promise.resolve()
+
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBeUndefined()
+    })
+
+    it('does not take over a manual pause at the first packet', async () => {
+        const { queue, transition } = bufferingRestore()
+        pauseInEmptyChannel(queue)
+        transition('playing')
+        transition('paused')
+        queue.node.isPaused = () => true
+        await Promise.resolve()
+
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBeUndefined()
+    })
+
+    it('does not infer an empty channel from missing membership', async () => {
+        const { queue, transition } = bufferingRestore()
+        pauseInEmptyChannel(queue)
+        queue.channel.members = undefined
+        transition('playing')
+        await Promise.resolve()
+
+        expect(queue.node.setPaused).not.toHaveBeenCalled()
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBeUndefined()
+    })
+
+    it('does not mark a rejected pause for auto-resume', async () => {
+        const { queue, transition } = bufferingRestore()
+        queue.node.setPaused.mockReturnValue(false)
+        pauseInEmptyChannel(queue)
+        transition('playing')
+        await Promise.resolve()
+
+        expect(queue.node.setPaused).toHaveBeenCalledWith(true)
+        expect(Reflect.get(queue, '__pausedOnEmpty')).toBeUndefined()
     })
 })

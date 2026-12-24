@@ -77,6 +77,42 @@ function needsTranslation(text: string): boolean {
     return true
 }
 
+/** The operators whose result can be one of the texts, unlike `===`. */
+const TEXT_OPERATORS = new Set([
+    ts.SyntaxKind.BarBarToken,
+    ts.SyntaxKind.QuestionQuestionToken,
+    ts.SyntaxKind.AmpersandAmpersandToken,
+    ts.SyntaxKind.PlusToken,
+])
+
+/** Literals an expression can end up showing: `a ? 'x' : 'y'`, `a || 'x'`. */
+function shownLiterals(node: ts.Expression): string[] {
+    if (ts.isStringLiteralLike(node)) return [node.text]
+    if (ts.isTemplateExpression(node))
+        return [
+            node.head.text,
+            ...node.templateSpans.map((s) => s.literal.text),
+        ]
+    if (ts.isParenthesizedExpression(node))
+        return shownLiterals(node.expression)
+    if (ts.isConditionalExpression(node))
+        return [node.whenTrue, node.whenFalse].flatMap(shownLiterals)
+    if (
+        ts.isBinaryExpression(node) &&
+        TEXT_OPERATORS.has(node.operatorToken.kind)
+    )
+        return [node.left, node.right].flatMap(shownLiterals)
+    return []
+}
+
+/** `<p>{...}</p>` or a visible attribute; other attributes are not text. */
+function isShown(node: ts.JsxExpression, file: ts.SourceFile): boolean {
+    return (
+        !ts.isJsxAttribute(node.parent) ||
+        VISIBLE_ATTRIBUTES.has(node.parent.name.getText(file))
+    )
+}
+
 function findings(path: string): string[] {
     const source = readFileSync(path, 'utf8')
     const file = ts.createSourceFile(
@@ -102,6 +138,14 @@ function findings(path: string): string[] {
             out.push(
                 `${at(node)}: ${node.name.getText(file)}="${node.initializer.text}"`,
             )
+        } else if (
+            ts.isJsxExpression(node) &&
+            node.expression &&
+            isShown(node, file)
+        ) {
+            for (const text of shownLiterals(node.expression)) {
+                if (needsTranslation(text)) out.push(`${at(node)}: "${text}"`)
+            }
         } else if (
             ts.isCallExpression(node) &&
             /^toast(\.\w+)?$/.test(node.expression.getText(file)) &&

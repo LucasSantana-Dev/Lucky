@@ -15,6 +15,16 @@ jest.mock('../musicManagement/startupStreamPrewarm', () => ({
 jest.mock('../../handlers/player/extractorReadiness', () => ({
     whenExtractorsReady: jest.fn(async () => true),
 }))
+const getSnapshotMock = jest.fn()
+jest.mock('../musicRecommendation/sessionSnapshots', () => ({
+    musicSessionSnapshotService: {
+        getSnapshot: (id: string) => getSnapshotMock(id),
+    },
+}))
+const startGraceMock = jest.fn()
+jest.mock('../../handlers/player/ytdlpBlockBreaker', () => ({
+    startYtDlpBreakerGrace: () => startGraceMock(),
+}))
 const startPresenceMock = jest.fn(async (_holder: string) => undefined)
 const stopPresenceMock = jest.fn(async () => undefined)
 jest.mock('./standbyPresence', () => ({
@@ -30,8 +40,10 @@ import {
     resetGuildHandoverStateForTests,
 } from './guildHandoverState'
 import {
+    NO_LISTENER_RESTORE_DELAY_MS,
     receiveGuild,
     resetGuildReceiverForTests,
+    snapshotCallHasListeners,
     startGuildReceiver,
     stopGuildReceiver,
 } from './guildReceiver'
@@ -132,6 +144,35 @@ describe('guildReceiver', () => {
         expect(sub.disconnect).toHaveBeenCalled()
     })
 
+    it('starts the yt-dlp breaker grace when a guild arrives', async () => {
+        startGraceMock.mockClear()
+        await receiveGuild(client, GUILD, deps(null))
+        expect(startGraceMock).toHaveBeenCalled()
+    })
+
+    it('restores a guild nobody hears later, without a prewarm', async () => {
+        const d = {
+            ...deps(null),
+            hasListeners: jest.fn(async () => false),
+            wait: jest.fn(async () => undefined),
+        }
+        await expect(receiveGuild(client, GUILD, d)).resolves.toBe(true)
+        expect(d.wait).toHaveBeenCalledWith(NO_LISTENER_RESTORE_DELAY_MS)
+        expect(d.prewarm).not.toHaveBeenCalled()
+        expect(d.restore).toHaveBeenCalledTimes(1)
+    })
+
+    it('restores a guild with listeners at once, with a prewarm', async () => {
+        const d = {
+            ...deps(null),
+            hasListeners: jest.fn(async () => true),
+            wait: jest.fn(async () => undefined),
+        }
+        await receiveGuild(client, GUILD, d)
+        expect(d.wait).not.toHaveBeenCalled()
+        expect(d.prewarm).toHaveBeenCalledWith(GUILD)
+    })
+
     it('a failed restore still marks the guild received and never throws', async () => {
         const d = deps(null)
         d.restore.mockRejectedValueOnce(new Error('boom'))
@@ -183,5 +224,59 @@ describe('guildReceiver', () => {
         sub.emit(GUILD_HANDOVER_CHANNEL, GUILD)
         await flush()
         expect(d.restore).toHaveBeenCalledWith(client, GUILD)
+    })
+})
+
+describe('snapshotCallHasListeners', () => {
+    const VOICE = '999999999999999999'
+    function clientWith(members: Array<{ user: { bot: boolean } }> | null) {
+        const channel =
+            members === null ? undefined : { isVoiceBased: () => true, members }
+        return {
+            guilds: {
+                cache: new Map([
+                    [
+                        GUILD,
+                        { channels: { cache: new Map([[VOICE, channel]]) } },
+                    ],
+                ]),
+            },
+        } as unknown as CustomClient
+    }
+
+    beforeEach(() => getSnapshotMock.mockReset())
+
+    it('is false when only bots are in the saved call', async () => {
+        getSnapshotMock.mockResolvedValue({ voiceChannelId: VOICE })
+        await expect(
+            snapshotCallHasListeners(
+                clientWith([{ user: { bot: true } }]),
+                GUILD,
+            ),
+        ).resolves.toBe(false)
+    })
+
+    it('is true when a person is in the saved call', async () => {
+        getSnapshotMock.mockResolvedValue({ voiceChannelId: VOICE })
+        const c = clientWith([
+            { user: { bot: true } },
+            { user: { bot: false } },
+        ])
+        await expect(snapshotCallHasListeners(c, GUILD)).resolves.toBe(true)
+    })
+
+    it('counts unknown as listened', async () => {
+        getSnapshotMock.mockResolvedValue(null)
+        await expect(
+            snapshotCallHasListeners(clientWith([]), GUILD),
+        ).resolves.toBe(true)
+        getSnapshotMock.mockResolvedValue({ voiceChannelId: VOICE })
+        await expect(
+            snapshotCallHasListeners(clientWith(null), GUILD),
+        ).resolves.toBe(true)
+        getSnapshotMock.mockRejectedValue(new Error('redis down'))
+        await expect(
+            snapshotCallHasListeners(clientWith([]), GUILD),
+        ).resolves.toBe(true)
     })
 })

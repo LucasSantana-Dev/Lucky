@@ -53,6 +53,12 @@ export const YTDLP_BLOCK_COOLDOWN_MS = 10 * 60_000
 const FORBIDDEN_DISTINCT_VIDEOS = 2
 const SLOW_FAILURE_THRESHOLD = 4
 export const FORBIDDEN_WINDOW_MS = 15 * 60_000
+// Right after a boot or a deploy handover two bots share the host and every
+// session restores at once, so stream starts time out for host reasons, not
+// YouTube's. On 2026-12-20 (v2.114.1) four such timeouts in the first 90 s
+// opened the breaker and left YouTube off for 10 min. 'timeout' and 'empty'
+// do not join the streak during this grace; 403 and bot-check still do.
+export const YTDLP_STARTUP_GRACE_MS = 5 * 60_000
 
 export type YtDlpFailureType =
     'forbidden' | 'botcheck' | 'empty' | 'timeout' | 'other'
@@ -62,6 +68,7 @@ const forbiddenByVideo = new Map<string, number>()
 let slowFailureAts: number[] = []
 let anonymousVideoSeq = 0
 let blockedUntil = 0
+let slowGraceUntil = 0
 let degradedByBreaker = false
 // The open-breaker Sentry event is sent once per episode (#3082). Episodes are
 // numbered so a play claims the one it was blocked in, not the current one.
@@ -113,6 +120,19 @@ export function countYtDlpFailure(error: unknown): void {
     extractionFailuresTotal.inc({ type: classifyYtDlpFailure(error) })
 }
 
+// Failures that neither count toward the streak nor use up the play: 'other',
+// a budget miss, and a slow failure during the startup grace.
+function isIgnoredFailure(
+    type: YtDlpFailureType,
+    error: unknown,
+    now: number,
+): boolean {
+    if (type === 'other') return true
+    if (typeof error === 'object' && error !== null && budgetMisses.has(error))
+        return true
+    return (type === 'timeout' || type === 'empty') && now < slowGraceUntil
+}
+
 /**
  * `videoId` identifies the video that failed. Without one, each failure counts
  * as a distinct video (the pre-#2973 behavior).
@@ -127,9 +147,7 @@ export function recordYtDlpFailure(
     if (isPlayProbe()) return
     const type = classifyYtDlpFailure(error)
     extractionFailuresTotal.inc({ type })
-    if (type === 'other') return
-    if (typeof error === 'object' && error !== null && budgetMisses.has(error))
-        return
+    if (isIgnoredFailure(type, error, now)) return
     if (play) {
         if (countedPlays.has(play)) return
         countedPlays.add(play)
@@ -153,6 +171,15 @@ export function recordYtDlpFailure(
         blockedUntil = now + YTDLP_BLOCK_COOLDOWN_MS
         markBreakerDegraded()
     }
+}
+
+/**
+ * Starts (or extends) the window in which 'timeout' and 'empty' failures do
+ * not count toward the breaker. Called when the bot becomes ready and when a
+ * standby receives a handed-over guild.
+ */
+export function startYtDlpBreakerGrace(now = Date.now()): void {
+    slowGraceUntil = Math.max(slowGraceUntil, now + YTDLP_STARTUP_GRACE_MS)
 }
 
 export function recordYtDlpSuccess(): void {

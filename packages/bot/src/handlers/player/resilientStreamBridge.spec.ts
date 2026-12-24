@@ -1,5 +1,12 @@
+import {
+    captureSourceAudioQuality,
+    takeSourceAudioQuality,
+} from './sourceAudioQuality'
+import { readFile } from 'node:fs/promises'
+jest.mock('node:fs/promises', () => ({ readFile: jest.fn() }))
 import { partial } from '../../../tests/utils/partial.js'
 import { EventEmitter } from 'events'
+import { PassThrough } from 'node:stream'
 
 // --- mocks (declared before imports) ---
 const mockStreamViaSoundCloud = jest.fn()
@@ -22,6 +29,13 @@ const mockRescuedInc = jest.fn()
 const mockGetSpotifySource = jest.fn()
 const mockSetSpotifySource = jest.fn()
 const mockSetSpotifySourceNegative = jest.fn()
+const mockRecordPrewarmSimulation = jest.fn()
+jest.mock('./prewarmSimulation', () => ({
+    PREWARM_LEAD_MS: 15_000,
+    PREWARM_MAX_AGE_MS: 25_000,
+    recordPrewarmSimulation: (...args: unknown[]) =>
+        mockRecordPrewarmSimulation(...args),
+}))
 
 jest.mock('../../utils/monitoring/prometheus', () => ({
     playStageSeconds: { observe: (...args: unknown[]) => mockObserve(...args) },
@@ -142,6 +156,14 @@ jest.mock('./ytdlpBlockBreaker', () => ({
 }))
 
 import { isReportedBridgeExhausted } from './bridgeExhaustedError'
+import {
+    beginPrewarmGeneration,
+    rememberPrewarmConsumer,
+} from './prewarmIdentity'
+import {
+    resetPrewarmForTests,
+    scheduleNextTrackPrewarm,
+} from './nextTrackPrewarm'
 import { runAsPlayProbe } from './probeContext'
 import { RaceLostError } from './bridgeRace'
 import {
@@ -235,6 +257,94 @@ describe('createResilientStream', () => {
         mockCleanSearchQuery.mockReturnValue('test track test artist')
         mockExtractSongCore.mockReturnValue(null)
         mockIsAvailable.mockReturnValue(true)
+    })
+
+    describe('prewarm consumer identity', () => {
+        beforeEach(() => {
+            jest.useFakeTimers()
+            resetPrewarmForTests()
+        })
+        afterEach(() => {
+            resetPrewarmForTests()
+            jest.useRealTimers()
+        })
+
+        it.each(['youtube', 'spotify'] as const)(
+            'carries the actual %s Track and queue through the bridge take',
+            async (source) => {
+                const track = Object.assign(
+                    makeTrack({
+                        url:
+                            source === 'spotify'
+                                ? 'https://open.spotify.com/track/1'
+                                : 'https://www.youtube.com/watch?v=abc123',
+                    }),
+                    { source },
+                )
+                if (source === 'spotify')
+                    mockGetSpotifySource.mockResolvedValue({
+                        source: 'youtube',
+                        id: 'abc123',
+                        method: 'ytdlp-search',
+                    })
+                const tracks = [track]
+                const queue = {
+                    guild: { id: 'g1' },
+                    tracks: {
+                        at: (i: number) => tracks[i],
+                        toArray: () => [...tracks],
+                    },
+                }
+                const primed = new PassThrough()
+                jest.mocked(readFile).mockResolvedValueOnce(
+                    'opus|128.64|48000\n',
+                )
+                await captureSourceAudioQuality(primed, 'temp')
+                mockStreamViaYtDlp.mockResolvedValueOnce(primed)
+                const generation = beginPrewarmGeneration(queue)
+                jest.advanceTimersByTime(300)
+                scheduleNextTrackPrewarm(
+                    queue,
+                    { durationMS: 20_000 },
+                    generation,
+                )
+                await jest.advanceTimersByTimeAsync(5_000)
+                tracks.shift()
+                rememberPrewarmConsumer(track, queue)
+                await expect(createResilientStream(track)).resolves.toBe(primed)
+                expect(takeSourceAudioQuality(track)).toEqual({
+                    sourceCodec: 'opus',
+                    sourceBitrateKbps: 128.64,
+                    sourceSampleRateHz: 48000,
+                })
+                expect(takeSourceAudioQuality(track).sourceCodec).toBeNull()
+                expect(mockStreamViaYtDlp).toHaveBeenCalledTimes(1)
+                expect(mockRecordPrewarmSimulation).toHaveBeenCalledTimes(1)
+                expect(mockRecordPrewarmSimulation).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        identity: 'matched',
+                        delayMs: 300,
+                        durationMs: 20_000,
+                    }),
+                )
+            },
+        )
+    })
+
+    it('gives a song without a length the one yt-dlp reports', async () => {
+        const track = Object.assign(
+            makeTrack({ url: 'https://www.youtube.com/watch?v=abc123' }),
+            { duration: '00:00', durationMS: 0 },
+        )
+        const stream = new PassThrough()
+        jest.mocked(readFile).mockResolvedValueOnce('opus|128|48000|213\n')
+        await captureSourceAudioQuality(stream, 'temp')
+        mockStreamViaYtDlp.mockResolvedValueOnce(stream)
+
+        await createResilientStream(track)
+        await new Promise((resolve) => setImmediate(resolve))
+
+        expect(track.duration).toBe('03:33')
     })
 
     describe('play stage telemetry', () => {
@@ -1979,6 +2089,78 @@ describe('streamSpotifyTrackViaBridge', () => {
         )
     })
 
+    describe('Apple Music tracks', () => {
+        const url = 'https://music.apple.com/us/song/hello/1544494722'
+        const appleMusic = () => ({
+            ...makeTrack({ url }),
+            source: 'apple_music' as const,
+        })
+
+        it('streams the validated hit, not the first one', async () => {
+            mockSearchYtDlpCandidates.mockResolvedValueOnce([
+                hit({ id: 'other', title: 'Another Song', channel: 'Someone' }),
+                hit({ id: 'right' }),
+            ])
+            mockStreamViaYtDlp.mockResolvedValue(fakeStream)
+
+            await expect(
+                streamSpotifyTrackViaBridge(appleMusic()),
+            ).resolves.toBe(fakeStream)
+
+            expect(
+                mockStreamViaYtDlp.mock.calls.map(([asked]) => asked),
+            ).toEqual(['https://www.youtube.com/watch?v=right'])
+        })
+
+        // cleanTitle drops "(Acoustic)". Without it the first search returned a
+        // live take within the length limit, and the broad search never ran.
+        it('asks the first search for the version in the title', async () => {
+            mockCleanTitle.mockReturnValue('Creep')
+            mockCleanAuthor.mockReturnValue('Radiohead')
+            mockCleanSearchQuery.mockReturnValue('Creep Radiohead')
+            mockSearchYtDlpCandidates.mockResolvedValueOnce([
+                hit({ title: 'Creep (Acoustic)', channel: 'Radiohead' }),
+            ])
+            mockStreamViaYtDlp.mockResolvedValueOnce(fakeStream)
+
+            await streamSpotifyTrackViaBridge({
+                ...appleMusic(),
+                title: 'Creep (Acoustic)',
+                author: 'Radiohead',
+            })
+
+            expect(
+                mockSearchYtDlpCandidates.mock.calls.map(([query]) => query),
+            ).toEqual(['Creep Radiohead acoustic official audio'])
+        })
+
+        it('remembers where the track was found', async () => {
+            mockSearchYtDlpCandidates.mockResolvedValueOnce([hit()])
+            mockStreamViaYtDlp.mockResolvedValueOnce(fakeStream)
+
+            await streamSpotifyTrackViaBridge(appleMusic())
+
+            expect(mockSetSpotifySource).toHaveBeenCalledWith(
+                url,
+                expect.objectContaining({ source: 'youtube', id: 'vid123' }),
+                null,
+            )
+        })
+
+        it('rejects when nothing passes validation', async () => {
+            mockSearchYtDlpCandidates.mockResolvedValue([
+                hit({ title: 'Another Song', channel: 'Someone' }),
+            ])
+            mockStreamViaSoundCloud.mockRejectedValue(new Error('sc fail'))
+
+            await expect(
+                streamSpotifyTrackViaBridge(appleMusic()),
+            ).rejects.toThrow('Bridge exhausted')
+
+            expect(mockStreamViaYtDlp).not.toHaveBeenCalled()
+        })
+    })
+
     it.each(['youtube', 'soundcloud', 'arbitrary'] as const)(
         'leaves %s tracks to the normal extractor chain',
         async (source) => {
@@ -2461,5 +2643,61 @@ describe('yt-dlp and SoundCloud race (#2871)', () => {
 
         await expect(createResilientStream(track())).resolves.toBe(sc)
         expect(mockStreamViaYtDlp).not.toHaveBeenCalled()
+    })
+})
+
+// 2026-12-22: autoplay picked the artist's own SoundCloud upload, which is DRM
+// protected, and the play ended as "all stages exhausted" without ever asking
+// YouTube, where the same song streams.
+describe('a SoundCloud upload that cannot be streamed', () => {
+    const scUrl = 'https://soundcloud.com/test-artist/test-track'
+    const scTrack = () => makeTrack({ url: scUrl })
+    const drm = new Error('ERROR: [soundcloud] 1: This video is DRM protected')
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockCleanTitle.mockReturnValue('Test Track')
+        mockCleanAuthor.mockReturnValue('Test Artist')
+        mockCleanSearchQuery.mockReturnValue('test track test artist')
+        mockExtractSongCore.mockReturnValue(null)
+        mockIsAvailable.mockReturnValue(true)
+        mockIsYtDlpBlocked.mockReturnValue(false)
+        mockStreamViaYtDlp.mockImplementation((url: string) =>
+            url === scUrl ? Promise.reject(drm) : Promise.resolve(fakeStream),
+        )
+    })
+
+    it('plays the validated YouTube match before any SoundCloud re-upload', async () => {
+        mockSearchYtDlpCandidates.mockResolvedValue([hit()])
+        mockStreamViaSoundCloud.mockResolvedValue({ reupload: true })
+
+        await expect(createResilientStream(scTrack())).resolves.toBe(fakeStream)
+
+        expect(mockStreamViaYtDlp).toHaveBeenLastCalledWith(
+            expect.stringContaining('vid123'),
+        )
+        expect(mockStreamViaSoundCloud).not.toHaveBeenCalled()
+    })
+
+    it('still falls back to SoundCloud when YouTube has no match', async () => {
+        const reupload = { reupload: true }
+        mockSearchYtDlpCandidates.mockResolvedValue([])
+        mockStreamViaSoundCloud.mockResolvedValue(reupload)
+
+        await expect(createResilientStream(scTrack())).resolves.toBe(reupload)
+    })
+
+    it('reports the YouTube searches among the stages tried', async () => {
+        mockSearchYtDlpCandidates.mockResolvedValue([])
+        mockStreamViaSoundCloud.mockResolvedValue(null)
+
+        await expect(createResilientStream(scTrack())).rejects.toThrow(
+            'Bridge exhausted',
+        )
+        expect(mockCaptureMessage.mock.calls[0][3]).toMatchObject({
+            stages_tried: expect.stringContaining(
+                'yt-dlp-url,yt-dlp-search,yt-dlp-search-broad,soundcloud-full',
+            ),
+        })
     })
 })

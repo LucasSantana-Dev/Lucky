@@ -664,7 +664,12 @@ export default function ServerSettingsPage() {
                                         update('language', v)
                                     }
                                 >
-                                    <SelectTrigger className='bg-lucky-bg-tertiary border-lucky-border text-white'>
+                                    <SelectTrigger
+                                        aria-label={t(
+                                            'serverSettings.language',
+                                        )}
+                                        className='bg-lucky-bg-tertiary border-lucky-border text-white'
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent className='bg-lucky-bg-secondary border-lucky-border'>
@@ -696,11 +701,15 @@ export default function ServerSettingsPage() {
 
                         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
                             <div className='space-y-2'>
-                                <Label className='type-meta text-lucky-text-secondary flex items-center gap-1.5'>
+                                <Label
+                                    htmlFor='vote-skip-threshold'
+                                    className='type-meta text-lucky-text-secondary flex items-center gap-1.5'
+                                >
                                     <Percent className='w-3 h-3' />{' '}
                                     {t('serverSettings.voteSkipThreshold')}
                                 </Label>
                                 <Input
+                                    id='vote-skip-threshold'
                                     type='number'
                                     min={
                                         NUMBER_FIELD_BOUNDS.voteSkipThreshold
@@ -748,7 +757,7 @@ export default function ServerSettingsPage() {
                     <Button
                         onClick={handleSave}
                         disabled={saving}
-                        className='w-full bg-lucky-red hover:bg-lucky-red/90 gap-2'
+                        className='w-full gap-2'
                     >
                         {saving ? (
                             <Loader2 className='w-4 h-4 animate-spin' />
@@ -806,7 +815,7 @@ export default function ServerSettingsPage() {
                                     type='button'
                                     onClick={handleSaveRbac}
                                     disabled={rbacSaving || rbacLoading}
-                                    className='gap-2 bg-lucky-red hover:bg-lucky-red/90'
+                                    className='gap-2'
                                 >
                                     {rbacSaving ? (
                                         <Loader2 className='w-4 h-4 animate-spin' />

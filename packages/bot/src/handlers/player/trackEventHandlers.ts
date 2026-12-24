@@ -1,12 +1,20 @@
-import type { Track, GuildQueue } from 'discord-player'
+import { autoplayWantsTracks } from './autoplayToggle'
+import { observeVoiceAudio } from './voiceAudioQuality'
+import type { Track, GuildQueue, PlayerTriggeredReason } from 'discord-player'
 import { rememberFinishedTrack } from '../../utils/music/repeatQueuePrevious'
 import { scheduleNextTrackPrewarm } from './nextTrackPrewarm'
+import {
+    beginPrewarmGeneration,
+    invalidatePrewarm,
+    recheckPrewarmHead,
+} from './prewarmIdentity'
 import {
     noteSessionSkip,
     noteSessionTrackStart,
     takeSession,
 } from '../../services/musicManagement/activeSessions'
 import { holdAtTrackStart } from '../../services/musicManagement/restartDrain'
+import { pauseInEmptyChannel } from '../../services/musicManagement/queueLeaveOptions'
 import { handOverAtTrackStart } from '../../services/handover/guildHandover'
 import { isGuildHandedOut } from '../../services/handover/guildHandoverState'
 import { postRestartNotice } from '../../services/musicManagement/restartNotice'
@@ -50,6 +58,7 @@ import {
     clearSessionEndMark,
     recordSessionEnd,
     resolveSessionEndReason,
+    type SessionEndReason,
 } from '../../services/musicManagement/sessionEndReason'
 import { clearVotes } from '../../services/musicManagement/voteSkipStore'
 import {
@@ -118,7 +127,23 @@ export const setupTrackHandlers = ({
     player,
     client,
 }: SetupTrackHandlersParams): void => {
+    // A filter change replaces the Opus resource without emitting playerStart.
+    // Normal triggers are followed by playerStart and must only be observed there.
+    player.events.on(
+        'playerTrigger',
+        (queue: GuildQueue, track: Track, reason: PlayerTriggeredReason) => {
+            if (reason === 'filters' && track) {
+                observeVoiceAudio(
+                    queue,
+                    track,
+                    resolveActualStreamSource(track),
+                    reason,
+                )
+            }
+        },
+    )
     player.events.on('playerStart', async (queue: GuildQueue, track: Track) => {
+        const generation = beginPrewarmGeneration(queue)
         // A deploy with a standby ready moves this guild to it now, at the
         // first frames of the new track (guildHandover.ts), before any embed,
         // history or scrobble: the standby plays the track and does those.
@@ -126,6 +151,7 @@ export const setupTrackHandlers = ({
         if (handOverAtTrackStart(queue)) return
         // Read once: they describe this play of a restored track only.
         const resume = takeResumeMarkers(track)
+        generation.resumed = resume.resumedFromMs > 0 || resume.sessionCounted
         noteSessionTrackStart(
             queue.guild.id,
             track,
@@ -140,7 +166,9 @@ export const setupTrackHandlers = ({
         clearLeaveNotice(queue.guild.id)
         clearVotes(queue.guild.id)
         resetAutoplayFailureStreak(queue.guild.id)
-        await handlePlayerStart(queue, track, client, resume)
+        const started = handlePlayerStart(queue, track, client, resume)
+        holdForEmptyChannel(queue)
+        await started
         // A deploy asked for a restart between songs: hold this session at
         // the start of its new track and save it, so the next bot plays the
         // song from the top (restartDrain.ts).
@@ -153,7 +181,7 @@ export const setupTrackHandlers = ({
         } else {
             // Start the next track's yt-dlp shortly before this one ends, so
             // the song change has no 2 to 3 s gap (nextTrackPrewarm.ts).
-            scheduleNextTrackPrewarm(queue, track)
+            scheduleNextTrackPrewarm(queue, track, generation)
         }
         // After handlePlayerStart: it can replenish an empty autoplay queue,
         // and the prefetch peeks at the next track. Delayed past the start of
@@ -173,18 +201,21 @@ export const setupTrackHandlers = ({
     player.events.on(
         'playerSkip',
         async (queue: GuildQueue, track: Track, reason?: string) => {
+            invalidatePrewarm(queue)
             await handlePlayerSkip(queue, track, reason)
         },
     )
     player.events.on('audioTrackAdd', (queue: GuildQueue, track: Track) => {
         removeAsmr(queue, [track])
         keepRequestsAheadOfAutoplay(queue)
+        recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('audioTracksAdd', (queue: GuildQueue, tracks: Track[]) => {
         if (!Array.isArray(tracks)) return
         const dropped = new Set(removeAsmr(queue, tracks))
         keepRequestsAheadOfAutoplay(queue)
+        recheckPrewarmHead(queue)
         const first = tracks.find((track) => !dropped.has(track))
         if (first) {
             infoLog({
@@ -195,18 +226,22 @@ export const setupTrackHandlers = ({
     })
     // The panel shows the pause state and what comes next: keep it current.
     player.events.on('audioTrackRemove', (queue: GuildQueue) => {
+        recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('audioTracksRemove', (queue: GuildQueue) => {
+        recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('emptyQueue', (queue: GuildQueue) => {
+        invalidatePrewarm(queue)
         scheduleIdleDisconnect(queue)
         // discord-player leaves leaveOnEndCooldown from now unless something
         // plays: remember it so that leave can explain itself (leaveNotice.ts).
         armEndLeaveNotice(queue)
     })
     player.events.on('playerPause', (queue: GuildQueue) => {
+        invalidatePrewarm(queue)
         markPaused(queue.guild.id, Date.now())
         scheduleNowPlayingRefresh(queue)
     })
@@ -215,6 +250,7 @@ export const setupTrackHandlers = ({
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('queueDelete', async (queue: GuildQueue) => {
+        invalidatePrewarm(queue)
         stopTransitionFade(queue.guild.id)
         await handleQueueDelete(queue)
     })
@@ -255,8 +291,11 @@ async function handleQueueReplenishment(
 ): Promise<void> {
     if (queue.repeatMode === QueueRepeatMode.AUTOPLAY) {
         const refill = () =>
-            replenishQueue(queue, undefined, () =>
-                getRecentSkipCount(queue.guild.id),
+            replenishQueue(
+                queue,
+                undefined,
+                () => getRecentSkipCount(queue.guild.id),
+                { shouldEnqueue: () => autoplayWantsTracks(queue) },
             )
         if (await refill()) {
             debugLog({
@@ -306,6 +345,27 @@ async function handleQueueReplenishment(
     }
 }
 
+/**
+ * A 24/7 queue must not start a track for an empty channel. After a restart
+ * the sweep holds the restored track, but when that one fails to stream the
+ * next one starts later with nobody there, and no voice event pauses it: one
+ * guild played about 130 tracks to an empty call (2026-12-22).
+ *
+ * In a microtask: this event fires inside the audio player's own state
+ * change, which has to finish before the state changes again.
+ */
+function holdForEmptyChannel(queue: GuildQueue): void {
+    queueMicrotask(() => {
+        // A pause someone made meanwhile stays theirs.
+        if (!queue.node.isPlaying() || !pauseInEmptyChannel(queue)) return
+        infoLog({
+            message:
+                'Track started in an empty 24/7 channel, holding it paused',
+            data: { guildId: queue.guild.id },
+        })
+    })
+}
+
 const handlePlayerStart = async (
     queue: GuildQueue,
     track: Track,
@@ -332,6 +392,7 @@ const handlePlayerStart = async (
         // Activation telemetry (#2471): the actual audio origin, not the
         // search source track_history.source already records.
         const streamSource = resolveActualStreamSource(track)
+        observeVoiceAudio(queue, track, streamSource)
         telemetryLog('track_stream_source', {
             guildId: queue.guild.id,
             source: streamSource,
@@ -400,8 +461,11 @@ async function replenishIfAutoplay(
         return
     }
     if (queue.repeatMode === QueueRepeatMode.AUTOPLAY) {
-        await replenishQueue(queue, finishedTrack, () =>
-            getRecentSkipCount(queue.guild.id),
+        await replenishQueue(
+            queue,
+            finishedTrack,
+            () => getRecentSkipCount(queue.guild.id),
+            { shouldEnqueue: () => autoplayWantsTracks(queue) },
         )
     }
 }
@@ -582,7 +646,7 @@ const handlePlayerFinish = async (
  * whether the session ran with no YouTube audio. `withoutYoutube` is only
  * present for a session that started at least one track.
  */
-function logSessionEnd(queue: GuildQueue): void {
+function logSessionEnd(queue: GuildQueue): SessionEndReason {
     const guildId = queue.guild.id
     const streak = takeSkipStreak(guildId)
     const sources = takeSessionSources(guildId)
@@ -613,7 +677,16 @@ function logSessionEnd(queue: GuildQueue): void {
                 : {}),
         },
     })
+    return endReason
 }
+
+// Ends a person asked for. The others (a failed recovery, the idle timeout)
+// say nothing about the song that was on.
+const ENDED_BY_A_PERSON: ReadonlySet<SessionEndReason> = new Set([
+    'stop',
+    'stop_web',
+    'leave',
+])
 
 /**
  * Records the play that a queue deletion cut short.
@@ -660,7 +733,7 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
         })
         return
     }
-    logSessionEnd(queue)
+    const endReason = logSessionEnd(queue)
     try {
         const lastStarted = takeGuildLastStartedTrack(queue.guild.id)
         const track = queue.currentTrack ?? lastStarted
@@ -669,9 +742,8 @@ const handleQueueDelete = async (queue: GuildQueue): Promise<void> => {
         if (!track || startTime === undefined) return
         const played = playedSeconds(startTime, queue.guild.id)
         // A stop early in an autoplay pick is a mild rejection; a late stop
-        // just ends the session. An empty channel means the empty-channel
-        // leave or a disconnect ended it, not a listener.
-        if (listenerIds(queue).length > 0) {
+        // just ends the session, and the panel can stop an empty call.
+        if (ENDED_BY_A_PERSON.has(endReason) && listenerIds(queue).length > 0) {
             recordEarlyAutoplayRejection(queue, track, startTime, 0.5)
         }
 

@@ -63,10 +63,13 @@ export function requireGuildModuleAccess(
             // (atomic resolution would require either a single Discord API call for
             // both user + guild context, or wrapping both in a transaction-like
             // pattern). The cache was intentionally added to prevent Discord API
-            // 429 storms when it was unhealthy; see GuildAccessService.ts:38-48.
+            // 429 storms when it was unhealthy; see GuildAccessService.ts.
+            // The music player alone may act once on a list up to 5 min old
+            // while the new one loads: a skip should not wait for Discord.
             const context = await guildAccessService.resolveGuildContext(
                 sessionData,
                 guildId,
+                { allowStaleGuildList: module === 'music' },
             )
             if (!context) {
                 throw AppError.forbidden('No access to this server')

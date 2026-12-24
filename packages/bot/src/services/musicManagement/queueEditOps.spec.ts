@@ -4,6 +4,13 @@ const debugLogMock = jest.fn()
 const errorLogMock = jest.fn()
 const replenishQueueMock = jest.fn()
 const randomIntMock = jest.fn()
+const invalidatePrewarmMock = jest.fn()
+const recheckPrewarmHeadMock = jest.fn()
+
+jest.mock('../../handlers/player/prewarmIdentity', () => ({
+    invalidatePrewarm: (queue: GuildQueue) => invalidatePrewarmMock(queue),
+    recheckPrewarmHead: (queue: GuildQueue) => recheckPrewarmHeadMock(queue),
+}))
 
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: (...args: unknown[]) => debugLogMock(...args),
@@ -130,6 +137,10 @@ describe('shuffleQueue', () => {
         expect(queue.tracks.clear).toHaveBeenCalled()
         expect(queue.clear).not.toHaveBeenCalled()
         expect(queue.addTrack).toHaveBeenCalledTimes(3)
+        expect(invalidatePrewarmMock).toHaveBeenCalledWith(queue)
+        expect(invalidatePrewarmMock.mock.invocationCallOrder[0]).toBeLessThan(
+            (queue.tracks.clear as jest.Mock).mock.invocationCallOrder[0],
+        )
     })
 
     it('returns false when queue operation throws', async () => {
@@ -322,6 +333,9 @@ describe('moveUserTrackToPriority', () => {
 })
 
 describe('keepRequestsAheadOfAutoplay', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
     function autoplayPick(title: string): Track {
         const track = createTrack(title, 'Bot', `auto:${title}`)
         ;(track as unknown as { metadata: Record<string, unknown> }).metadata =
@@ -356,7 +370,16 @@ describe('keepRequestsAheadOfAutoplay', () => {
             createTrack('Reliquia', 'ROSALIA', 'r3'),
         ])
 
+        recheckPrewarmHeadMock.mockImplementationOnce(
+            (changedQueue: GuildQueue) => {
+                expect(changedQueue.tracks.toArray()[0]?.title).toBe(
+                    'Sexo, Violencia y Llantas',
+                )
+            },
+        )
         expect(keepRequestsAheadOfAutoplay(queue)).toBe(true)
+        expect(recheckPrewarmHeadMock).toHaveBeenCalledWith(queue)
+        expect(invalidatePrewarmMock).not.toHaveBeenCalled()
         expect(titles(store)).toEqual([
             'Sexo, Violencia y Llantas',
             'Reliquia',
@@ -377,8 +400,16 @@ describe('keepRequestsAheadOfAutoplay', () => {
             createTrack('R3', 'H', 'r3'),
         ])
 
+        const originalHead = store[0]
+        recheckPrewarmHeadMock.mockImplementationOnce(
+            (changedQueue: GuildQueue) => {
+                expect(changedQueue.tracks.toArray()[0]).toBe(originalHead)
+            },
+        )
         keepRequestsAheadOfAutoplay(queue)
 
+        expect(recheckPrewarmHeadMock).toHaveBeenCalledWith(queue)
+        expect(invalidatePrewarmMock).not.toHaveBeenCalled()
         expect(titles(store)).toEqual(['R1', 'R2', 'R3', 'A1', 'A2'])
     })
 
@@ -392,6 +423,7 @@ describe('keepRequestsAheadOfAutoplay', () => {
 
         expect(keepRequestsAheadOfAutoplay(queue)).toBe(false)
         expect(store).toEqual(ordered)
+        expect(recheckPrewarmHeadMock).not.toHaveBeenCalled()
         expect(emit).not.toHaveBeenCalled()
     })
 

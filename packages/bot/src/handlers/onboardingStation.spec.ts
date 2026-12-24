@@ -21,6 +21,11 @@ const FAKE_BLOCKED_EXTRACTORS = [
     'fake-youtubei-id',
 ]
 
+const followToVoiceMock = jest.fn(async (..._args: unknown[]) => false)
+jest.mock('./player/followToVoice', () => ({
+    followToVoice: (...args: unknown[]) => followToVoiceMock(...args),
+}))
+
 jest.mock('discord.js', () => {
     class MockButtonBuilder {
         setCustomId = jest.fn().mockReturnThis()
@@ -39,7 +44,13 @@ jest.mock('discord.js', () => {
         ActionRowBuilder: MockActionRowBuilder,
         ButtonBuilder: MockButtonBuilder,
         ButtonStyle: { Secondary: 'SECONDARY' },
-        PermissionFlagsBits: { Connect: 'CONNECT', Speak: 'SPEAK' },
+        ChannelType: { GuildStageVoice: 13 },
+        PermissionFlagsBits: {
+            ViewChannel: 'VIEW',
+            Connect: 'CONNECT',
+            Speak: 'SPEAK',
+            MoveMembers: 'MOVE',
+        },
     }
 })
 
@@ -99,6 +110,11 @@ jest.mock(
     }),
 )
 
+const suggestVoiceChannelIdMock = jest.fn<string | null, []>(() => null)
+jest.mock('../utils/command/commandValidations', () => ({
+    suggestVoiceChannelId: () => suggestVoiceChannelIdMock(),
+}))
+
 jest.mock('../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: (...args: unknown[]) => resolveGuildQueueMock(...args),
 }))
@@ -113,15 +129,18 @@ import {
     handleOnboardingStationButton,
     ONBOARDING_STATION_BUTTON_PREFIX,
     pickStationSeed,
-    pickStationQuery,
+    pickCleanSeed,
 } from './onboardingStation'
+import { handlePendingPlayVoiceJoin } from '../services/onboarding/playOnVoiceJoin'
 
 type MockVoiceChannel = {
+    id: string
     permissionsFor: jest.Mock
 }
 
 function createVoiceChannel(hasPermissions: boolean): MockVoiceChannel {
     return {
+        id: 'voice-1',
         permissionsFor: jest.fn().mockReturnValue({
             has: jest.fn().mockReturnValue(hasPermissions),
         }),
@@ -213,7 +232,7 @@ describe('handleOnboardingStationButton', () => {
         )
         expect(createWarningEmbedMock).toHaveBeenCalledWith(
             'music.station.notInVoiceTitle',
-            'music.station.notInVoiceDescription',
+            'music.errors.notInVoiceAutoStartAny',
         )
         expect(
             (interaction.client as { player: { play: jest.Mock } }).player.play,
@@ -236,6 +255,68 @@ describe('handleOnboardingStationButton', () => {
         )
     })
 
+    describe('when the member joins a voice channel after the click', () => {
+        async function clickThenJoin(): Promise<any> {
+            const interaction: any = createInteraction({
+                member: { voice: { channel: null } },
+            })
+            await handleOnboardingStationButton(partial(interaction))
+            // Discord accepts a single first answer: the refusal was it.
+            interaction.replied = true
+            interaction.member.voice.channel = createVoiceChannel(true)
+            interactionReplyMock.mockClear()
+            return interaction
+        }
+        const join = () =>
+            handlePendingPlayVoiceJoin(
+                { channelId: null },
+                {
+                    channelId: 'voice-1',
+                    id: 'user-1',
+                    guild: { id: 'guild-1' },
+                },
+            )
+
+        it('starts the station without a second click', async () => {
+            resolveGuildQueueMock.mockReturnValue({ queue: null })
+            const interaction = await clickThenJoin()
+
+            await expect(join()).resolves.toBe(true)
+
+            expect(interaction.client.player.play).toHaveBeenCalledTimes(1)
+            expect(interaction.deferReply).not.toHaveBeenCalled()
+            expect(createSuccessEmbedMock).toHaveBeenCalled()
+        })
+
+        it('leaves the music someone else started meanwhile alone', async () => {
+            const interaction = await clickThenJoin()
+            resolveGuildQueueMock.mockReturnValue({
+                queue: { currentTrack: { title: 'Other' } },
+            })
+
+            await join()
+
+            expect(interaction.client.player.play).not.toHaveBeenCalled()
+            expect(interactionReplyMock).not.toHaveBeenCalled()
+        })
+    })
+
+    it('points to a voice channel the member can join', async () => {
+        suggestVoiceChannelIdMock.mockReturnValueOnce('voice-9')
+        const t = jest.fn((key: string) => key)
+        translatorForInteractionMock.mockResolvedValueOnce(t)
+
+        await handleOnboardingStationButton(
+            partial(
+                createInteraction({ member: { voice: { channel: null } } }),
+            ),
+        )
+
+        expect(t).toHaveBeenCalledWith('music.errors.notInVoiceAutoStart', {
+            channel: '<#voice-9>',
+        })
+    })
+
     it('replies ephemerally when Connect/Speak permissions are missing', async () => {
         const interaction = createInteraction({
             member: { voice: { channel: createVoiceChannel(false) } },
@@ -255,6 +336,40 @@ describe('handleOnboardingStationButton', () => {
                 data: expect.objectContaining({
                     started: false,
                     reason: 'missing_permissions',
+                }),
+            }),
+        )
+    })
+
+    it('says the channel is full instead of starting a station nobody hears', async () => {
+        const interaction = createInteraction({
+            member: {
+                voice: {
+                    channel: {
+                        id: 'voice-1',
+                        full: true,
+                        permissionsFor: () => ({
+                            has: (asked: unknown) => asked !== 'MOVE',
+                        }),
+                    },
+                },
+            },
+        })
+
+        await handleOnboardingStationButton(partial(interaction))
+
+        expect(createWarningEmbedMock).toHaveBeenCalledWith(
+            'music.errors.voiceFullTitle',
+            'music.errors.voiceFull',
+        )
+        expect(
+            (interaction.client as { player: { play: jest.Mock } }).player.play,
+        ).not.toHaveBeenCalled()
+        expect(infoLogMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    started: false,
+                    reason: 'full',
                 }),
             }),
         )
@@ -362,6 +477,10 @@ describe('handleOnboardingStationButton', () => {
             ephemeral: true,
         })
         expect(client.player.play).toHaveBeenCalledTimes(1)
+        // Called first: play() would start the song in the old channel.
+        expect(followToVoiceMock.mock.invocationCallOrder[0]).toBeLessThan(
+            (client.player.play as jest.Mock).mock.invocationCallOrder[0],
+        )
         const [voiceChannel, query, playOptions] = client.player.play.mock
             .calls[0] as [unknown, string, Record<string, unknown>]
         expect(voiceChannel).toBe(
@@ -586,26 +705,65 @@ describe('pickStationSeed', () => {
     })
 })
 
-describe('pickStationQuery', () => {
-    it('keeps the genre query when the genre has no seed songs', () => {
-        expect(pickStationQuery({ query: 'lofi hip hop' })).toEqual({
-            query: 'lofi hip hop',
-        })
+describe('pickCleanSeed', () => {
+    const shape = { title: 'Shape of You', artist: 'Ed Sheeran' }
+    const upload = (title: string, author = 'someone', durationMS = 200_000) =>
+        partial({ title, author, durationMS })
+
+    // First songs of real station starts, 11 to 23/12.
+    it.each([
+        [
+            'Ed Sheeran & Sia - Shape of You / The Greatest / Cheap Thrills',
+            shape,
+        ],
+        [
+            'Dua Lipa - Levitating (Fixed Version)',
+            { title: 'Levitating', artist: 'Dua Lipa' },
+        ],
+        [
+            'The Weeknd - Blinding Lights (Fideles Edit)',
+            { title: 'Blinding Lights', artist: 'The Weeknd' },
+        ],
+        [
+            'The Weeknd Starboy 16D AUDIO',
+            { title: 'Starboy', artist: 'The Weeknd' },
+        ],
+        ['Ed Sheeran - Shape of You feat. Someone - Club Edit', shape],
+    ])('refuses "%s"', (title, seed) => {
+        expect(pickCleanSeed([upload(title)], seed)).toBeNull()
     })
 
-    it('starts with a known song and its artist', () => {
-        const seeds = [
-            { title: 'Blinding Lights', artist: 'The Weeknd' },
-            { title: 'Levitating', artist: 'Dua Lipa' },
-        ]
-        expect(pickStationQuery({ query: 'q', seeds }, () => 0.99)).toEqual({
-            query: 'Levitating Dua Lipa',
-            artist: 'Dua Lipa',
-        })
-        expect(pickStationQuery({ query: 'q', seeds }, () => 0)).toEqual({
-            query: 'Blinding Lights The Weeknd',
-            artist: 'The Weeknd',
-        })
+    it.each([
+        ['Shape of You', 'Ed Sheeran'],
+        ['Ed Sheeran - Shape of You', 'someone'],
+        ['Ed Sheeran - Shape Of You [Official Lyric Video]', 'someone'],
+        ['Shape of You (feat. Another Name)', 'edsheeranVEVO'],
+    ])('accepts "%s" by %s', (title, author) => {
+        expect(pickCleanSeed([upload(title, author)], shape)).toEqual(
+            expect.objectContaining({ title }),
+        )
+    })
+
+    it('refuses the right title when nothing names the artist', () => {
+        expect(pickCleanSeed([upload('Shape of You')], shape)).toBeNull()
+    })
+
+    it('refuses another song by the artist', () => {
+        expect(
+            pickCleanSeed([upload('Ed Sheeran', 'Ed Sheeran')], shape),
+        ).toBeNull()
+    })
+
+    it('refuses a preview and an hour-long loop', () => {
+        expect(
+            pickCleanSeed(
+                [
+                    upload('Shape of You', 'Ed Sheeran', 30_000),
+                    upload('Shape of You', 'Ed Sheeran', 3_600_000),
+                ],
+                shape,
+            ),
+        ).toBeNull()
     })
 })
 
@@ -635,88 +793,131 @@ describe('station seed', () => {
         expect(player.play.mock.calls[0][1]).toBe(song)
     })
 
-    it('starts the play button with a known song by its artist', async () => {
+    const playButton = (guildId: string) => {
         const interaction = createInteraction({
-            guildId: 'guild-seed-play',
+            guildId,
             customId: `${ONBOARDING_STATION_BUTTON_PREFIX}play`,
         })
-        const player = (
-            interaction.client as {
-                player: { play: jest.Mock; search: jest.Mock }
+        const { player } = interaction.client as {
+            player: { play: jest.Mock; search: jest.Mock }
+        }
+        return { interaction, player }
+    }
+    const remix = (query: string) => ({
+        title: `${query} Remix`,
+        durationMS: 200_000,
+        author: 'Fan',
+    })
+    const original = (query: string) => ({
+        title: query,
+        durationMS: 200_000,
+        author: 'Fan',
+    })
+
+    it('searches three hits at once and plays a clean upload', async () => {
+        const { interaction, player } = playButton('guild-seed-play')
+        const queries: string[] = []
+        player.search.mockImplementation(async (query: string) => {
+            queries.push(query)
+            const last = queries.length === 3
+            return {
+                tracks: [remix(query), ...(last ? [original(query)] : [])],
             }
-        ).player
-        // The artist is the query's tail: "<title> <artist>".
+        })
+
+        await handleOnboardingStationButton(partial(interaction))
+
+        expect(new Set(queries).size).toBe(3)
+        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(player.play.mock.calls[0][1]).toEqual(original(queries[2]))
+    })
+
+    it('searches while Discord confirms the click, after sending the confirmation', async () => {
+        const { interaction, player } = playButton('guild-seed-parallel')
+        let confirm: () => void = () => undefined
+        const deferReply = interaction.deferReply as jest.Mock
+        deferReply.mockReturnValueOnce(
+            new Promise<void>((resolve) => {
+                confirm = resolve
+            }),
+        )
         player.search.mockImplementation(async (query: string) => ({
-            tracks: [
-                { title: 'Song (cover)', durationMS: 200_000, author: 'Fan' },
-                {
-                    title: 'Original',
-                    durationMS: 200_000,
-                    author: query.split(' ').slice(-2).join(' '),
-                },
-            ],
+            tracks: [original(query)],
+        }))
+
+        const click = handleOnboardingStationButton(partial(interaction))
+        await new Promise((resolve) => setImmediate(resolve))
+
+        expect(player.search).toHaveBeenCalledTimes(3)
+        expect(deferReply.mock.invocationCallOrder[0]).toBeLessThan(
+            player.search.mock.invocationCallOrder[0],
+        )
+        expect(player.play).not.toHaveBeenCalled()
+
+        confirm()
+        await click
+        expect(player.play).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not wait for a slow search once a clean upload is found', async () => {
+        const { interaction, player } = playButton('guild-seed-fast')
+        player.search
+            .mockReturnValueOnce(new Promise(() => undefined))
+            .mockImplementation(async (query: string) => ({
+                tracks: [original(query)],
+            }))
+
+        await handleOnboardingStationButton(partial(interaction))
+
+        expect(player.play.mock.calls[0][1]).toEqual(
+            original(player.search.mock.calls[1][0]),
+        )
+    })
+
+    it('tries other hits when the first ones only have other versions', async () => {
+        const { interaction, player } = playButton('guild-seed-retry')
+        let calls = 0
+        player.search.mockImplementation(async (query: string) => ({
+            tracks: [++calls > 3 ? original(query) : remix(query)],
         }))
 
         await handleOnboardingStationButton(partial(interaction))
 
-        expect(player.search.mock.calls[0][0]).not.toBe(
-            'popular music hits mix',
-        )
-        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(player.search).toHaveBeenCalledTimes(6)
         expect(player.play.mock.calls[0][1]).toEqual(
-            expect.objectContaining({ title: 'Original' }),
+            original(player.search.mock.calls[3][0]),
         )
     })
 
-    it('tries another hit when the first one only has covers', async () => {
-        const interaction = createInteraction({
-            guildId: 'guild-seed-retry',
-            customId: `${ONBOARDING_STATION_BUTTON_PREFIX}play`,
+    it('plays the closest upload when no hit has a clean one', async () => {
+        const { interaction, player } = playButton('guild-seed-closest')
+        const edit = (query: string) => ({
+            title: `${query} (Someone Edit)`,
+            durationMS: 200_000,
+            author: 'Fan',
         })
-        const player = (
-            interaction.client as {
-                player: { play: jest.Mock; search: jest.Mock }
-            }
-        ).player
-        player.search
-            .mockResolvedValueOnce({
-                tracks: [
-                    { title: 'Song (8D AUDIO)', durationMS: 200_000 },
-                    { title: 'Song slowed reverb', durationMS: 200_000 },
-                ],
-            })
-            .mockResolvedValueOnce({
-                tracks: [{ title: 'Original', durationMS: 200_000 }],
-            })
+        player.search.mockImplementation(async (query: string) => ({
+            tracks: [remix(query), edit(query)],
+        }))
 
         await handleOnboardingStationButton(partial(interaction))
 
-        expect(player.search).toHaveBeenCalledTimes(2)
-        expect(player.search.mock.calls[1][0]).not.toBe(
-            player.search.mock.calls[0][0],
-        )
-        expect(player.play).toHaveBeenCalledTimes(1)
         expect(player.play.mock.calls[0][1]).toEqual(
-            expect.objectContaining({ title: 'Original' }),
+            edit(player.search.mock.calls[0][0]),
         )
     })
 
-    it('does not retry the play button when the search fails', async () => {
-        const interaction = createInteraction({
-            guildId: 'guild-seed-no-retry',
-            customId: `${ONBOARDING_STATION_BUTTON_PREFIX}play`,
-        })
-        const player = (
-            interaction.client as {
-                player: { play: jest.Mock; search: jest.Mock }
-            }
-        ).player
+    it('does not repeat the searches when all of them fail', async () => {
+        const { interaction, player } = playButton('guild-seed-no-retry')
         player.search.mockRejectedValue(new Error('soundcloud down'))
 
         await handleOnboardingStationButton(partial(interaction))
 
-        expect(player.search).toHaveBeenCalledTimes(1)
+        expect(player.search).toHaveBeenCalledTimes(3)
         expect(player.play).toHaveBeenCalledTimes(1)
+        expect(player.play.mock.calls[0][1]).toBe(
+            player.search.mock.calls[0][0],
+        )
     })
 
     it('falls back to the query when the seed search throws', async () => {

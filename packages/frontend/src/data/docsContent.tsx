@@ -575,7 +575,12 @@ docker compose ps`}</code>
                     <li>
                         <strong>Traefik / nginx-proxy / your own nginx</strong>{' '}
                         — point at <code>localhost:8080</code> and terminate TLS
-                        in your own way.
+                        in your own way. With your own nginx, set{' '}
+                        <code>
+                            proxy_set_header X-Forwarded-For
+                            $proxy_add_x_forwarded_for;
+                        </code>{' '}
+                        so each visitor is rate limited separately.
                     </li>
                 </ul>
                 <h2 id='register-commands'>Register slash commands</h2>

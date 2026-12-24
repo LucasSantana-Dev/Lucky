@@ -100,7 +100,7 @@ sequenceDiagram
     BE->>PG: upsert guildJoinSource (first source wins)
     BE->>PG: link invite_clicks.guildDiscordId if not linked yet
     BE->>BE: log Guild join source
-    BE-->>B: 302 /?added=1
+    BE-->>B: 302 /?added=1&guild=ID (landing confirms and links to the server)
 ```
 
 Code: `backend/src/routes/invite.ts`, `routes/authCallback.ts`,

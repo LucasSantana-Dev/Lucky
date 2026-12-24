@@ -287,7 +287,7 @@ export default function ChangelogPage() {
                                                                         className='flex gap-2'
                                                                     >
                                                                         <span className='mt-2 inline-block h-1 w-1 shrink-0 rounded-full bg-lucky-text-muted' />
-                                                                        <span>
+                                                                        <span className='min-w-0 [overflow-wrap:anywhere]'>
                                                                             {renderInlineMd(
                                                                                 item,
                                                                             )}

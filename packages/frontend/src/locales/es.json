@@ -230,6 +230,14 @@
             "ctaDashboard": "Abrir el panel",
             "dashboardHint": "¿Ya tienes a Lucky en tu servidor? Entra con Discord para controlar la música, vincular Last.fm y ver tu semana desde el navegador."
         },
+        "joined": {
+            "headlineLine1": "Lucky ya está en tu servidor.",
+            "headlineLine2": "Ahora pon la primera canción.",
+            "stepVoice": "Entra en un canal de voz.",
+            "stepPlay": "Escribe /play y el nombre de una canción, o pulsa una estación en el mensaje de bienvenida de Lucky.",
+            "ctaServer": "Abrir el servidor",
+            "ctaDiscord": "Abrir Discord"
+        },
         "commands": {
             "heading": "Comandos de música, justo donde los necesitas",
             "rows": {
@@ -427,7 +435,8 @@
         "bulkDeleteFailed": "No se pudieron eliminar {{count}} roles",
         "selectedCount": "{{count}} roles seleccionados",
         "delete": "Eliminar",
-        "roles": "roles"
+        "roles": "roles",
+        "nameRequired": "Escribe el nombre del rol"
     },
     "admin": {
         "adminPanel": "Panel de administración",
@@ -452,6 +461,7 @@
             "status": {
                 "playing": "Sonando",
                 "paused": "En pausa",
+                "waiting": "24/7, llamada vacía",
                 "idle": "Detenido"
             },
             "durationMinutes": "{{minutes}} min",
@@ -591,6 +601,7 @@
                 "all": "Cualquier estado",
                 "playing": "Sonando ahora",
                 "paused": "En pausa",
+                "waiting": "24/7, llamada vacía",
                 "idle": "Esperando"
             },
             "sortLabel": "Ordenar por",
@@ -599,6 +610,9 @@
                 "duration": "Más tiempo",
                 "tracks": "Más canciones"
             },
+            "heard": "Con oyentes ({{count}})",
+            "unheard": "Sin oyentes ({{count}})",
+            "unheardHint": "Lucky está en la llamada pero nadie escucha: modo 24/7 con la llamada vacía o solo personas ensordecidas. No cuenta en \"Sonando ahora\".",
             "noMatch": "Ninguna sesión coincide con estos filtros."
         },
         "servers": {
@@ -951,8 +965,8 @@
                 },
                 "sessionsNow": {
                     "label": "sesiones ahora",
-                    "short": "Servidores con música ahora",
-                    "help": "Servidores donde Lucky está en un canal de voz ahora."
+                    "short": "Servidores con alguien escuchando ahora",
+                    "help": "Servidores donde al menos una persona escucha a Lucky ahora. Una llamada vacía en modo 24/7 no cuenta."
                 },
                 "listenersNow": {
                     "label": "oyentes ahora",
@@ -1635,7 +1649,9 @@
         "createRoleGroupTitle": "Crea un grupo de roles para gestionar roles con estilo",
         "addStyledRole": "Añadir rol con estilo",
         "defaultRoleGroupName": "Grupo de roles {{timestamp}}",
-        "createRoleGroupError": "No se pudo crear el grupo de roles."
+        "createRoleGroupError": "No se pudo crear el grupo de roles.",
+        "roleCount_one": "{{count}} rol",
+        "roleCount_other": "{{count}} roles"
     },
     "serverLogs": {
         "title": "Registros del servidor",
@@ -1722,7 +1738,9 @@
         "noServersTitle": "Aún no hay servidores",
         "noServersDescription": "Únete a un servidor de Discord y Lucky aparecerá aquí.",
         "loadErrorTitle": "No se pudieron cargar tus servidores",
-        "retry": "Reintentar"
+        "retry": "Reintentar",
+        "addBot": "Añadir bot",
+        "addBotTo": "Añadir el bot a {{server}}"
     },
     "spotify": {
         "eyebrow": "Música personalizada",
@@ -2047,7 +2065,8 @@
             "add": "Añadir género",
             "placeholder": "p. ej., rock, pop, jazz...",
             "addButton": "Añadir",
-            "suggested": "Géneros sugeridos"
+            "suggested": "Géneros sugeridos",
+            "remove": "Quitar el género {{genre}}"
         },
         "musicConfig": {
             "saved": "¡Configuración de música guardada!",
@@ -2064,9 +2083,6 @@
             "noBotServers": "No se encontraron servidores. Puede que el bot esté desconectado."
         },
         "servers": {
-            "botIsInstalled": "Bot instalado",
-            "botInstalled": "Bot instalado",
-            "botNotInstalled": "Bot no instalado",
             "botActive": "Bot activo",
             "noBot": "Sin bot",
             "loading": "Cargando servidores",
@@ -2199,7 +2215,8 @@
         },
         "vote": {
             "title": "Vota por Lucky en top.gg para desbloquear ventajas",
-            "label": "Votar"
+            "label": "Votar",
+            "streak": "{{tier}}: {{count}} votos seguidos. Haz clic para votar de nuevo."
         },
         "error": {
             "title": "Algo salió mal",
@@ -2217,7 +2234,10 @@
             "adminPanel": "Panel de administración",
             "admin": "Administración",
             "skipToContent": "Saltar al contenido",
-            "moduleStatus": "Estado del módulo"
+            "moduleStatus": "Estado del módulo",
+            "closeMenu": "Cerrar el menú",
+            "notifications_one": "{{count}} notificación",
+            "notifications_other": "{{count}} notificaciones"
         },
         "emoji": {
             "noCustom": "No hay emojis personalizados",
@@ -2360,8 +2380,8 @@
         "autoplay24h": "Elegidas por autoplay",
         "listenersChart": "Personas escuchando, últimas 24 h",
         "listenersChartSummary": "Personas escuchando en las últimas 24 horas, pico de {{max}}",
-        "sessionsChart": "Llamadas con música, últimas 24 h",
-        "sessionsChartSummary": "Llamadas con música en las últimas 24 horas, pico de {{max}}",
+        "sessionsChart": "Llamadas con alguien escuchando, últimas 24 h",
+        "sessionsChartSummary": "Llamadas con alguien escuchando en las últimas 24 horas, pico de {{max}}",
         "tracksChart": "Canciones por hora, últimas 24 h",
         "tracksChartSummary": "{{count}} canciones en las últimas 24 horas",
         "tracks": "Canciones",

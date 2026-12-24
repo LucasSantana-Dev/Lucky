@@ -1,5 +1,8 @@
+import { readFile } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 
+jest.mock('node:fs/promises', () => ({ readFile: jest.fn() }))
+const mockGcGet = jest.fn()
 const mockSuccessSet = jest.fn()
 const mockDurationSet = jest.fn()
 const mockDurationRemove = jest.fn()
@@ -8,6 +11,7 @@ const mockWarnLog = jest.fn()
 const mockInfoLog = jest.fn()
 
 jest.mock('../../utils/monitoring/prometheus', () => ({
+    registry: { getSingleMetric: () => ({ get: mockGcGet }) },
     playProbeSuccess: { set: (...a: unknown[]) => mockSuccessSet(...a) },
     playProbeDurationSeconds: {
         set: (...a: unknown[]) => mockDurationSet(...a),
@@ -187,6 +191,7 @@ describe('runProbeCase', () => {
         )
         await runProbeCase(player, TEXT_CASE, 1_000)
         expect(player.search).toHaveBeenCalledWith('lofi hip hop', {
+            ignoreCache: true,
             searchEngine: 'soundcloudSearch',
             blockExtractors: ['blocked-extractor'],
         })
@@ -344,6 +349,8 @@ describe('PlayProbeScheduler', () => {
     beforeEach(() => {
         jest.useFakeTimers()
         jest.clearAllMocks()
+        jest.mocked(readFile).mockRejectedValue(new Error('no cgroup'))
+        mockGcGet.mockReset()
         delete process.env.PLAY_PROBE_ENABLED
     })
 
@@ -351,6 +358,83 @@ describe('PlayProbeScheduler', () => {
         jest.useRealTimers()
         if (ORIGINAL === undefined) delete process.env.PLAY_PROBE_ENABLED
         else process.env.PLAY_PROBE_ENABLED = ORIGINAL
+    })
+
+    function memory(inactive: number) {
+        jest.mocked(readFile).mockImplementation(async (path) => {
+            const files: Record<string, string> = {
+                'memory.current': '980000',
+                'memory.max': '1000000',
+                'memory.stat': 'anon 123\ninactive_file ' + inactive + '\n',
+                'memory.swap.current': '4000',
+            }
+            return files[String(path).split('/').pop() ?? ''] ?? ''
+        })
+    }
+
+    it('delays a probe once under working set pressure, preserving the interval', async () => {
+        memory(80000)
+        const scheduler = new PlayProbeScheduler()
+        const player = playerReturning()
+        scheduler.start(player)
+        await jest.advanceTimersByTimeAsync(PROBE_FIRST_RUN_DELAY_MS + 59999)
+        expect(player.search).not.toHaveBeenCalled()
+        expect(mockInfoLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'play probe: deferred for memory pressure',
+                data: expect.objectContaining({
+                    workingSetBytes: 900000,
+                    swapBytes: 4000,
+                }),
+            }),
+        )
+        await jest.advanceTimersByTimeAsync(1)
+        expect(player.search).toHaveBeenCalledTimes(probeCasesFromEnv().length)
+        memory(400000)
+        await jest.advanceTimersByTimeAsync(
+            PROBE_INTERVAL_MS - PROBE_FIRST_RUN_DELAY_MS - 60000,
+        )
+        expect(player.search).toHaveBeenCalledTimes(
+            probeCasesFromEnv().length * 2,
+        )
+        scheduler.stop()
+    })
+
+    it('cancels a pending pressure retry on stop', async () => {
+        memory(0)
+        const scheduler = new PlayProbeScheduler()
+        const player = playerReturning()
+        scheduler.start(player)
+        await jest.advanceTimersByTimeAsync(PROBE_FIRST_RUN_DELAY_MS)
+        scheduler.stop()
+        await jest.advanceTimersByTimeAsync(PROBE_INTERVAL_MS)
+        expect(player.search).not.toHaveBeenCalled()
+    })
+
+    it('discounts inactive cache and reports process GC time during the probe', async () => {
+        memory(500000)
+        const gc = (value: number) => ({
+            values: [
+                { metricName: 'nodejs_gc_duration_seconds_sum', value },
+                {
+                    metricName: 'nodejs_gc_duration_seconds_count',
+                    value: value * 100,
+                },
+            ],
+        })
+        mockGcGet.mockResolvedValueOnce(gc(2)).mockResolvedValueOnce(gc(2.125))
+        const scheduler = new PlayProbeScheduler()
+        const player = playerReturning()
+        scheduler.start(player)
+        await jest.advanceTimersByTimeAsync(PROBE_FIRST_RUN_DELAY_MS)
+        expect(player.search).toHaveBeenCalledTimes(probeCasesFromEnv().length)
+        expect(mockInfoLog).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'play probe: run',
+                data: expect.objectContaining({ processGcMs: 125 }),
+            }),
+        )
+        scheduler.stop()
     })
 
     it('first runs after the boot delay, then every interval, until stopped', async () => {

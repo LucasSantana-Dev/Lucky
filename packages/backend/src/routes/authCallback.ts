@@ -17,6 +17,12 @@ import { sessionService } from '../services/SessionService'
 import { getPrimaryFrontendUrl } from '../utils/frontendOrigin'
 import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
 
+/**
+ * Marks the state of a login that was already restarted once. A second lost
+ * state then shows the error instead of sending the user around again.
+ */
+export const RESTARTED_LOGIN_STATE_PREFIX = 'r.'
+
 export async function handleOAuthCallback(
     req: Request,
     res: Response,
@@ -48,6 +54,7 @@ export async function handleOAuthCallback(
         const addState = parseAddStateDetails(state)
         if (addState !== null) {
             const addSource = addState.source
+            let joinedGuildId: string | null = null
             try {
                 if (!code || typeof code !== 'string') {
                     warnLog({
@@ -90,7 +97,8 @@ export async function handleOAuthCallback(
                             guildId,
                             addSource,
                         )
-                        if (!recorded) {
+                        if (recorded) joinedGuildId = guildId
+                        else {
                             warnLog({
                                 message:
                                     'Landing add callback: invalid guild id from Discord',
@@ -136,12 +144,17 @@ export async function handleOAuthCallback(
                     error: e,
                 })
             }
-            res.redirect(`${frontendUrl}/?added=1`)
+            // The landing page confirms the join and links to that server.
+            res.redirect(
+                `${frontendUrl}/?added=1${joinedGuildId ? `&guild=${joinedGuildId}` : ''}`,
+            )
             return
         }
 
         if (!state || typeof state !== 'string') {
-            errorLog({
+            // Discord always sends the state back, so this is a crawler or a
+            // hand-typed URL (LUCKY-7E, 20/12): not an error of ours.
+            warnLog({
                 message: 'OAuth state validation failed: missing state',
             })
             res.redirect(
@@ -159,8 +172,8 @@ export async function handleOAuthCallback(
             // The code is never used here, so this cannot log anyone in.
             // Login regenerates the session id, so this only matches when
             // the browser already holds the new cookie. A retry carrying the
-            // pre-login cookie gets invalid_state: linking that old id to
-            // the logged-in session would undo the regeneration.
+            // pre-login cookie restarts the login below: linking that old
+            // id to the logged-in session would undo the regeneration.
             if (req.session.authenticated && req.session.userId) {
                 debugLog({
                     message:
@@ -169,13 +182,23 @@ export async function handleOAuthCallback(
                 res.redirect(`${frontendUrl}/?authenticated=true`)
                 return
             }
+            const hasSessionCookie = /(?:^|;\s*)sessionId=/.test(
+                req.headers.cookie ?? '',
+            )
+            // The code is dropped and a new login starts with its own state,
+            // so nothing about this request is trusted.
+            if (!state.startsWith(RESTARTED_LOGIN_STATE_PREFIX)) {
+                warnLog({
+                    message:
+                        'OAuth callback without a session state: restarting',
+                    data: { hasSessionCookie },
+                })
+                res.redirect('/api/auth/discord?restarted=1')
+                return
+            }
             errorLog({
                 message: 'OAuth state validation failed: no state in session',
-                data: {
-                    hasSessionCookie: /(?:^|;\s*)sessionId=/.test(
-                        req.headers.cookie ?? '',
-                    ),
-                },
+                data: { hasSessionCookie },
             })
             res.redirect(
                 `${frontendUrl}/?error=auth_failed&message=invalid_state`,

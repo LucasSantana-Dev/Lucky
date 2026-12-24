@@ -219,7 +219,6 @@ describe('collectRelatedArtistCandidates (#2961)', () => {
         expect(calculateRecommendationScoreMock).toHaveBeenCalledWith(
             expect.objectContaining({
                 seedDerived: true,
-                skipNoveltyBoost: true,
                 seedArtistStreak: 3,
             }),
         )

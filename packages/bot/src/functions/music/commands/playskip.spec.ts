@@ -50,6 +50,9 @@ jest.mock('../../../utils/command/commandValidations', () => ({
     requireDJRole: (...args: unknown[]) => requireDJRoleMock(...args),
 }))
 
+jest.mock('@lucky/shared/services', () => ({
+    guildSettingsService: { getGuildSettings: async () => null },
+}))
 jest.mock('@lucky/shared/utils', () => ({
     debugLog: jest.fn(),
     errorLog: jest.fn(),

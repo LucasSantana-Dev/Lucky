@@ -40,7 +40,8 @@ export async function searchTextWithFallbacks(
     } catch (error) {
         primaryError = error
     }
-    if (hasTracks(result) || isUrl(query)) {
+    // Trimmed so a pasted link with stray spaces still counts as a link.
+    if (hasTracks(result) || isUrl(query.trim())) {
         if (primaryError !== undefined) throw primaryError
         return result
     }

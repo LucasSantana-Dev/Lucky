@@ -8,7 +8,7 @@ import {
     createSuccessEmbed,
 } from '../../../utils/general/embeds'
 import { buildCommandTrackEmbed } from '../../../utils/general/responseEmbeds'
-import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
+import { acknowledgeAndTranslate } from '../../../i18n/acknowledgeAndTranslate'
 import {
     requireGuild,
     requireDJRoleInGuild,
@@ -76,17 +76,19 @@ async function deferSkip(
     }
 }
 
-const DJ_CHECK_BUDGET_MS = 2_000
+// With the translator budget (1 s) this still fits in the 3 s Discord gives.
+const DJ_CHECK_BUDGET_MS = 1_000
 
 /**
- * Runs the DJ check before the public defer so its "DJ Only" refusal stays
- * ephemeral. The check reads guild settings from the database; if that takes
- * longer than the budget, the reply is deferred first so Discord's 3s window
- * cannot expire, and only then is the check awaited.
+ * Runs the DJ check without a public defer, so its "DJ Only" refusal stays
+ * ephemeral and an allowed skip happens at once instead of after a round
+ * trip to Discord (~0.5 s). The check reads guild settings from the database;
+ * if that takes longer than the budget, the reply is deferred first so
+ * Discord's 3s window cannot expire, and only then is the check awaited.
  */
-async function checkDJBeforeDefer(
+async function isAllowedToSkip(
     interaction: ChatInputCommandInteraction,
-): Promise<{ allowed: boolean; deferred: boolean }> {
+): Promise<boolean> {
     const check = requireDJRoleInGuild(interaction, 'requireGuild')
     let timer: ReturnType<typeof setTimeout> | undefined
     const slow = new Promise<'slow'>((resolve) => {
@@ -94,10 +96,10 @@ async function checkDJBeforeDefer(
     })
     const first = await Promise.race([check, slow])
     clearTimeout(timer)
-    if (first !== 'slow') return { allowed: first, deferred: false }
+    if (first !== 'slow') return first
 
     await deferSkip(interaction)
-    return { allowed: await check, deferred: true }
+    return check
 }
 
 async function skipCurrentSong(
@@ -155,7 +157,7 @@ async function sendSkipSuccess(
         return
     }
 
-    const t = await translatorForInteraction(interaction)
+    const t = await acknowledgeAndTranslate(interaction)
     const trackEmbed = buildCommandTrackEmbed(
         nextTrack,
         t('music.messages.statusSkipped'),
@@ -196,7 +198,7 @@ export default new Command({
         const target = queue?.currentTrack
         if (!(await requireSameVoiceChannel(queue, interaction))) return
 
-        // Cheap synchronous checks run before the defer so their errors keep
+        // Cheap synchronous checks run before any defer so their errors keep
         // replying ephemerally (a deferred reply cannot turn ephemeral).
         if (!(await requireQueue(queue, interaction))) return
         if (!(await requireCurrentTrack(queue, interaction))) return
@@ -207,9 +209,7 @@ export default new Command({
             return
         }
 
-        const dj = await checkDJBeforeDefer(interaction)
-        if (!dj.allowed) return
-        if (!dj.deferred) await deferSkip(interaction)
+        if (!(await isAllowedToSkip(interaction))) return
 
         const guildId = interaction.guildId ?? ''
         // No await between the claim and node.skip(). A /skip whose target

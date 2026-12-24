@@ -101,6 +101,9 @@ const NOISE_PATTERNS: readonly RegExp[] = [
     /\(4k\)/gi,
     /\(remaster(?:ed)?\s{0,3}\d{0,4}\)/gi,
     /\(remaster(?:ed)?\)/gi,
+    // Deezer and Spotify put the year first: "(2007 Remaster)", "(2004
+    // Digital Remaster)", "[2015 Remastered Version]".
+    /[([]\d{4}\s(?:digital\s)?remaster(?:ed)?(?:\sversion)?[)\]]/gi,
     /\(extended(?:\s{0,3}mix)?\)/gi,
     /\(radio\s{0,3}edit\)/gi,
     /\[official\s{0,3}music\s{0,3}video\]/gi,
@@ -133,6 +136,11 @@ const NOISE_PATTERNS: readonly RegExp[] = [
     /\bmusic\s{0,3}video\b/gi,
     /\bvisualizer\b/gi,
 
+    // Featuring credit as the last dash segment: "Stay The Night - Featuring
+    // Hayley Williams Of Paramore". Left in, it counted as song title words
+    // and the broad search looked for the guest instead of the song.
+    /\s[-\u2013\u2014]\s{1,3}(?:feat\.?|ft\.?|featuring)\s[^()[\]\u2013\u2014-]*$/gi,
+
     // Featuring prefixes (leave the featured artist name in place; only strip the noise word)
     /\bft\.?\s+/gi,
     /\bfeat\.?\s+/gi,
@@ -161,7 +169,7 @@ const NOISE_PATTERNS: readonly RegExp[] = [
     // The same credits trailing outside brackets: "... Dir. Thiago Veiga",
     // with the dash before them ("Song - Dir. X"). The dot or colon keeps
     // words like "Dirty" or "Productivity".
-    /\s(?:[-–—]\s+)?(?:dir[.:]|directed\s+by\b|prod[.:]|produced\s+by\b).*$/gi,
+    /\s(?:[-–—]\s+)?(?:dir[.:]|directed\s+by\b|prod[.:]|prod(?:uced)?\s+by\b).*$/gi,
 
     // Brazilian/Portuguese YouTube title noise
     /#\S+/g,

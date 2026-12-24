@@ -47,6 +47,11 @@ const FEEDBACK_NOTIFY_NO = 'no'
  * feedbackButtonHandler.ts; built by commandsHandler.ts's error reply. */
 export const FEEDBACK_REPORT_BUTTON_PREFIX = 'feedback_report:'
 
+/** Command name recorded for answers to the admin prompt
+ * (adminFeedbackPrompt.ts). Its button asks "What's missing?", so its form
+ * asks only that and the answer is stored as an idea. */
+export const ADMIN_PROMPT_FEEDBACK_SOURCE = 'admin_prompt'
+
 // Lazy singleton, not a module-scope instantiation: buildFeedbackReportCustomId
 // (a pure function) is imported by commandsHandler.ts just to build the
 // "Report this" button, and that import must not have the side effect of
@@ -198,6 +203,26 @@ export function buildFeedbackModal(
         )
 }
 
+/** The admin prompt's form: the question its button asked and nothing else.
+ * The full form opens with "What happened?" and requires a bug/idea/other
+ * pick, which does not fit someone who was asked what is missing. */
+function buildAdminPromptModal(customId: string, t: TFunction): ModalBuilder {
+    return new ModalBuilder()
+        .setCustomId(customId)
+        .setTitle(t('feedback.modal.title'))
+        .addLabelComponents(
+            new LabelBuilder()
+                .setLabel(t('music.adminPrompt.feedbackButton'))
+                .setTextInputComponent(
+                    new TextInputBuilder()
+                        .setCustomId(FEEDBACK_WHAT_HAPPENED_FIELD_ID)
+                        .setStyle(TextInputStyle.Paragraph)
+                        .setRequired(true)
+                        .setMaxLength(FEEDBACK_TEXT_MAX_LENGTH),
+                ),
+        )
+}
+
 /** Prefix of the feedback modal's custom id. The modal's submit is routed by
  * eventHandler.ts on this prefix, so a submit is handled however long the
  * person took to write it, and by whichever bot process receives it. */
@@ -248,9 +273,11 @@ export async function openFeedbackModal(
     t: TFunction,
     context: FeedbackSubmissionContext = {},
 ): Promise<void> {
-    await source.showModal(
-        buildFeedbackModal(buildFeedbackModalCustomId(context), t),
-    )
+    const buildModal =
+        context.commandName === ADMIN_PROMPT_FEEDBACK_SOURCE
+            ? buildAdminPromptModal
+            : buildFeedbackModal
+    await source.showModal(buildModal(buildFeedbackModalCustomId(context), t))
     infoLog({
         message: 'feedback: modal opened',
         data: {
@@ -408,15 +435,29 @@ function readFixNoticeOptIn(modalSubmit: ModalSubmitInteraction): boolean {
     }
 }
 
+function readCategory(
+    modalSubmit: ModalSubmitInteraction,
+    context: FeedbackSubmissionContext,
+): string | undefined {
+    try {
+        return modalSubmit.fields.getStringSelectValues(
+            FEEDBACK_CATEGORY_FIELD_ID,
+        )[0]
+    } catch (error) {
+        // The admin prompt's form has no category field.
+        if (context.commandName === ADMIN_PROMPT_FEEDBACK_SOURCE) return 'idea'
+        throw error
+    }
+}
+
 /** Parses and validates the modal's fields. Returns `null` when the category
  * is outside bug/idea/other — a forged/replayed interaction is not bound by
  * the modal's own select options (#2477 review). */
 function extractFeedbackFields(
     modalSubmit: ModalSubmitInteraction,
+    context: FeedbackSubmissionContext,
 ): ParsedFeedbackFields | null {
-    const rawCategory = modalSubmit.fields.getStringSelectValues(
-        FEEDBACK_CATEGORY_FIELD_ID,
-    )[0]
+    const rawCategory = readCategory(modalSubmit, context)
     if (!isFeedbackCategoryValue(rawCategory)) return null
 
     const whatHappened = modalSubmit.fields.getTextInputValue(
@@ -577,7 +618,7 @@ export async function submitFeedback(
         return
     }
 
-    const fields = extractFeedbackFields(modalSubmit)
+    const fields = extractFeedbackFields(modalSubmit, context)
     if (!fields) {
         await replyEphemeral(modalSubmit, t('feedback.errors.invalidCategory'))
         return

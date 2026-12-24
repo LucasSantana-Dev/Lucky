@@ -109,14 +109,24 @@ jest.mock('./queueLeaveOptions', () => {
     }
 })
 
+function deferred() {
+    let resolve: () => void = () => undefined
+    const promise = new Promise<undefined>((done) => {
+        resolve = () => done(undefined)
+    })
+    return { promise, resolve }
+}
+
 function clientWith(
     guildId: string,
     channelVoice = true,
-    humanCount = 1,
+    humanCount: number | (() => number) = 1,
 ): CustomClient {
     const members = {
         filter: (predicate: (m: { user: { bot: boolean } }) => boolean) => {
-            const humans = Array.from({ length: humanCount }, () => ({
+            const length =
+                typeof humanCount === 'number' ? humanCount : humanCount()
+            const humans = Array.from({ length }, () => ({
                 user: { bot: false },
             })).filter(predicate)
             return { size: humans.length }
@@ -216,6 +226,249 @@ describe('restoreSessionsOnStartup', () => {
 
         await restoreSessionsOnStartup(client)
 
+        expect(restoreSnapshotMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('limits concurrent handovers and startup restores together before connecting', async () => {
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now(),
+            voiceChannelId: 'vc-1',
+        })
+        const finish = deferred()
+        restoreSnapshotMock.mockImplementation(async () => {
+            await finish.promise
+            return { restoredCount: 1 }
+        })
+        const ids = ['live1', 'live2', 'live3', 'live4']
+        const tasks = ids.map((id) => restoreGuildSession(clientWith(id), id))
+        listGuildIdsMock.mockResolvedValue(['cold'])
+        const sweep = restoreSessionsOnStartup(clientWith('cold'))
+        await flushPromises()
+        const started = restoreSnapshotMock.mock.calls.length
+        finish.resolve()
+        await Promise.all([...tasks, sweep])
+        expect(started).toBe(3)
+        expect(restoreSnapshotMock).toHaveBeenCalledTimes(5)
+    })
+
+    it('serializes empty Guilds past a late connection restore while listeners bypass the backlog', async () => {
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now(),
+            voiceChannelId: 'vc-1',
+        })
+        isStayConnectedMock.mockResolvedValue(true)
+        const late = deferred()
+        restoresSettledMock.mockImplementation(async (id) =>
+            id === 'empty1' ? late.promise : undefined,
+        )
+        restoreSnapshotMock.mockResolvedValue({ restoredCount: 1 })
+        const tasks = ['empty1', 'empty2', 'empty3', 'empty4', 'empty5'].map(
+            (id) => restoreGuildSession(clientWith(id, true, 0), id),
+        )
+        await flushPromises()
+        const live = restoreGuildSession(clientWith('live'), 'live')
+        await flushPromises()
+        const beforeSettlement = restoreSnapshotMock.mock.calls.length
+        const liveStarted = await live
+        late.resolve()
+        await Promise.all(tasks)
+        expect(liveStarted).toBe(true)
+        expect(beforeSettlement).toBe(2)
+        expect(restoreSnapshotMock).toHaveBeenCalledTimes(6)
+    })
+
+    it('lets a listener at the end of the startup list connect before empty channels drain', async () => {
+        const ids = ['empty1', 'empty2', 'empty3', 'empty4', 'live']
+        listGuildIdsMock.mockResolvedValue(ids)
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now(),
+            voiceChannelId: 'vc-1',
+        })
+        isStayConnectedMock.mockResolvedValue(true)
+        const client = clientWith('live')
+        const liveGuild = client.guilds.cache.get('live')
+        const queued = deferred()
+        const empty = clientWith('empty', true, 0).guilds.cache.get('empty')
+        const sweep = restoreSessionsOnStartup({
+            ...client,
+            guilds: {
+                cache: {
+                    get: (id: string) => (id === 'live' ? liveGuild : empty),
+                },
+            },
+        } as unknown as CustomClient)
+        restoreSnapshotMock.mockImplementation(async () => {
+            await queued.promise
+            return { restoredCount: 1 }
+        })
+        await flushPromises()
+        const connected = jest
+            .mocked(client.player.nodes.create)
+            .mock.calls.map(([guild]) => guild)
+        queued.resolve()
+        await sweep
+        expect(connected).toContain(liveGuild)
+        expect(connected).toHaveLength(2)
+        expect(restoreSnapshotMock).toHaveBeenCalledTimes(ids.length)
+    })
+
+    it('advances the empty queue after the late restore grace period', async () => {
+        jest.useFakeTimers()
+        try {
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now(),
+                voiceChannelId: 'vc-1',
+            })
+            isStayConnectedMock.mockResolvedValue(true)
+            const late = deferred()
+            restoresSettledMock.mockImplementation(async (id) =>
+                id === 'slow' ? late.promise : undefined,
+            )
+            const tasks = ['slow', 'next'].map((id) =>
+                restoreGuildSession(clientWith(id, true, 0), id),
+            )
+            await jest.advanceTimersByTimeAsync(29_999)
+            const before = restoreSnapshotMock.mock.calls.length
+            await jest.advanceTimersByTimeAsync(1)
+            const after = restoreSnapshotMock.mock.calls.length
+            late.resolve()
+            await Promise.all(tasks)
+            expect(before).toBe(1)
+            expect(after).toBe(2)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('releases a stuck rejoin once, even if it completes after its deadline', async () => {
+        jest.useFakeTimers()
+        try {
+            getSnapshotMock.mockResolvedValue({
+                savedAt: Date.now(),
+                voiceChannelId: 'vc-1',
+            })
+            isStayConnectedMock.mockResolvedValue(true)
+            const first = deferred()
+            const second = deferred()
+            restoreSnapshotMock
+                .mockImplementationOnce(async () => {
+                    await first.promise
+                    return { restoredCount: 1 }
+                })
+                .mockImplementationOnce(async () => {
+                    await second.promise
+                    return { restoredCount: 1 }
+                })
+            const tasks = ['stuck', 'second', 'third'].map((id) =>
+                restoreGuildSession(clientWith(id, true, 0), id),
+            )
+            await jest.advanceTimersByTimeAsync(119_999)
+            const before = restoreSnapshotMock.mock.calls.length
+            await jest.advanceTimersByTimeAsync(1)
+            const expired = restoreSnapshotMock.mock.calls.length
+            first.resolve()
+            await jest.advanceTimersByTimeAsync(0)
+            const late = restoreSnapshotMock.mock.calls.length
+            second.resolve()
+            await Promise.all(tasks)
+            expect([before, expired, late]).toEqual([1, 2, 2])
+            expect(warnLog).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: { guildId: 'stuck', timeoutMs: 120_000 },
+                }),
+            )
+            expect(restoreSnapshotMock).toHaveBeenCalledTimes(3)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('promotes a new listener and keeps a newly empty 24/7 channel behind the active empty rejoin', async () => {
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now(),
+            voiceChannelId: 'vc-1',
+        })
+        isStayConnectedMock.mockResolvedValue(true)
+        const occupied = deferred()
+        const draining = deferred()
+        restoreSnapshotMock
+            .mockImplementationOnce(async () => {
+                await occupied.promise
+                return { restoredCount: 1 }
+            })
+            .mockImplementation(async () => {
+                await draining.promise
+                return { restoredCount: 1 }
+            })
+        let moved = false
+        const left = clientWith('left', true, () => (moved ? 0 : 1))
+        const joined = clientWith('joined', true, () => (moved ? 1 : 0))
+        const tasks = [
+            restoreGuildSession(clientWith('empty', true, 0), 'empty'),
+            restoreGuildSession(clientWith('live1'), 'live1'),
+            restoreGuildSession(clientWith('live2'), 'live2'),
+            restoreGuildSession(left, 'left'),
+            restoreGuildSession(joined, 'joined'),
+        ]
+        await flushPromises()
+        moved = true
+        draining.resolve()
+        await flushPromises()
+        const during = [left, joined].map(
+            (c) => jest.mocked(c.player.nodes.create).mock.calls.length,
+        )
+        occupied.resolve()
+        await Promise.all(tasks)
+        expect(during).toEqual([0, 1])
+        expect(restoreSnapshotMock).toHaveBeenCalledTimes(5)
+    })
+
+    it('skips a channel that emptied while waiting when 24/7 is disabled', async () => {
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now(),
+            voiceChannelId: 'vc-1',
+        })
+        const wait = deferred()
+        restoreSnapshotMock.mockImplementation(async () => {
+            await wait.promise
+            return { restoredCount: 1 }
+        })
+        let count = 1
+        const left = clientWith('left', true, () => count)
+        const active = ['live1', 'live2', 'live3'].map((id) =>
+            restoreGuildSession(clientWith(id), id),
+        )
+        const waiting = restoreGuildSession(left, 'left')
+        await flushPromises()
+        count = 0
+        wait.resolve()
+        await Promise.all(active)
+        expect(await waiting).toBe(false)
+        expect(left.player.nodes.create).not.toHaveBeenCalled()
+    })
+
+    it('rechecks a stop while waiting and frees the slot on a failed restore', async () => {
+        getSnapshotMock.mockResolvedValue({
+            savedAt: Date.now(),
+            voiceChannelId: 'vc-1',
+        })
+        isStayConnectedMock.mockResolvedValue(true)
+        const first = deferred()
+        restoreSnapshotMock
+            .mockImplementationOnce(async () => {
+                await first.promise
+                throw new Error('restore failure')
+            })
+            .mockResolvedValue({ restoredCount: 1 })
+        const tasks = ['slow', 'stopped', 'next'].map((id) =>
+            restoreGuildSession(clientWith(id, true, 0), id),
+        )
+        await flushPromises()
+        isIntentionalStopMock.mockImplementation((id) => id === 'stopped')
+        first.resolve()
+        const outcomes = await Promise.all(tasks)
+        isIntentionalStopMock.mockReturnValue(false)
+        expect(outcomes).toEqual([false, false, true])
         expect(restoreSnapshotMock).toHaveBeenCalledTimes(2)
     })
 

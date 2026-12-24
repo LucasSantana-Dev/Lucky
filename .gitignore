@@ -27,12 +27,15 @@ packages/*/pnpm-lock.yaml
 .sisyphus/
 .fallow/
 CLAUDE.md
-AGENTS.md
+# AGENTS.md is tracked (Codex reads it); machine-local additions go here.
+AGENTS.override.md
 opencode.jsonc
 replit.md
 .replit
 .opencode/
-.agents/
+.agents/*
+# Codex finds project skills here; it links to .claude/skills.
+!.agents/skills
 .agent-skills/
 attached_assets/
 
@@ -142,3 +145,6 @@ docs/specs/
 .stryker-tmp/
 packages/*/reports/mutation/
 packages/*/reports/stryker-incremental.json
+
+# Python bytecode
+__pycache__/

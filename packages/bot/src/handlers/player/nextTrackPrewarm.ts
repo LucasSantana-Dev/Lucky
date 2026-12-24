@@ -2,8 +2,25 @@ import type { Readable } from 'node:stream'
 import { infoLog } from '@lucky/shared/utils'
 import { isHost } from '../../utils/general/urlHost'
 import { streamViaYtDlp } from './ytdlpProcess'
+import { trackIsrc } from './spotifyIsrc'
+import { prefetchSpotifyTrack, type PrefetchTrack } from './spotifyPrefetch'
 import { getSpotifySource, isNegativeEntry } from './spotifySourceCache'
 import { youtubeWatchUrl } from './youtubeSearchMatcher'
+import {
+    PREWARM_LEAD_MS,
+    PREWARM_MAX_AGE_MS,
+    recordPrewarmSimulation,
+} from './prewarmSimulation'
+import {
+    capturePrewarmTarget,
+    classifyPrewarmIdentity,
+    revalidatePrewarmTarget,
+    type PrewarmGeneration,
+    type PrewarmOccurrence,
+    type PrewarmConsumer,
+} from './prewarmIdentity'
+
+export { PREWARM_LEAD_MS, PREWARM_MAX_AGE_MS } from './prewarmSimulation'
 
 /**
  * Start the next track's yt-dlp before the current one ends (2026-11-29).
@@ -26,16 +43,28 @@ import { youtubeWatchUrl } from './youtubeSearchMatcher'
 // so 1 in 4 starts still waited on yt-dlp (waitedMs p75 545 ms, p95 1.8 s,
 // n=29). 15 s leaves ~8 to 12 s for a ~2.4 s yt-dlp start and stays well
 // under PREWARM_MAX_AGE_MS.
-export const PREWARM_LEAD_MS = 15_000
-/** Below the 30 s unread grace, so a taken stream is never already dead. */
-export const PREWARM_MAX_AGE_MS = 25_000
 
-type Entry = { url: string; at: number; stream: Promise<Readable> }
+type SampleContext = {
+    occurrence: PrewarmOccurrence
+    delayMs?: number
+    durationMs?: number
+}
+type Entry = {
+    url: string
+    at: number
+    stream: Promise<Readable>
+    context?: SampleContext
+}
 
 const prewarmed = new Map<string, Entry>()
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
-type PrewarmTrack = { url?: string; source?: string; durationMS?: number }
+type PrewarmTrack = {
+    url?: string
+    source?: string
+    durationMS?: number
+    metadata?: unknown
+}
 type PrewarmQueue = {
     guild: { id: string }
     tracks: { at(index: number): PrewarmTrack | undefined }
@@ -47,19 +76,27 @@ async function streamUrlFor(track: PrewarmTrack): Promise<string | null> {
     if (!url) return null
     if (isHost(url, 'youtube.com', 'youtu.be')) return url
     if (track.source === 'spotify' && isHost(url, 'open.spotify.com')) {
-        const cached = await getSpotifySource(url).catch(() => null)
+        // The match may be stored under the ISRC only, when it was found
+        // through another release of the same recording.
+        const cached = await getSpotifySource(url, trackIsrc(track)).catch(
+            () => null,
+        )
         if (cached && !isNegativeEntry(cached) && cached.source === 'youtube')
             return youtubeWatchUrl(cached.id)
     }
     return null
 }
 
-function startPrewarm(guildId: string, url: string): void {
+function startPrewarm(
+    guildId: string,
+    url: string,
+    context?: SampleContext,
+): void {
     const stream = streamViaYtDlp(url)
     // A failed prewarm is not an error: the bridge resolves the track as
     // usual. Handle the rejection so it never goes unhandled.
     stream.catch(() => undefined)
-    prewarmed.set(guildId, { url, at: Date.now(), stream })
+    prewarmed.set(guildId, { url, at: Date.now(), stream, context })
 }
 
 function hostOf(url: string | undefined): string | null {
@@ -85,19 +122,43 @@ function logPrewarmSkipped(
     })
 }
 
-async function prewarmNext(queue: PrewarmQueue): Promise<void> {
+async function prewarmNext(
+    queue: PrewarmQueue,
+    generation?: PrewarmGeneration,
+    delayMs?: number,
+    durationMs?: number,
+): Promise<void> {
     const guildId = queue.guild.id
     if (queue.deleted) return logPrewarmSkipped(guildId, 'queue-deleted')
     const next = queue.tracks.at(0)
     if (!next) return logPrewarmSkipped(guildId, 'no-next-track')
-    const url = await streamUrlFor(next)
+    const occurrence = generation && capturePrewarmTarget(generation, next)
+    let url = await streamUrlFor(next)
+    if (!url && next.source === 'spotify') {
+        // No match yet: search now, while the current song still plays. The
+        // prefetch only looks once, 15 s into a song, at the track that is
+        // next at that moment. 81 Spotify tracks reached this point without a
+        // match in the week to 2026-12-23, against 404 with one.
+        await prefetchSpotifyTrack(next as PrefetchTrack)
+        // The search can take seconds: the queue may have moved on.
+        if (queue.deleted) return logPrewarmSkipped(guildId, 'queue-deleted')
+        if (queue.tracks.at(0) !== next) {
+            return logPrewarmSkipped(guildId, 'next-track-changed')
+        }
+        url = await streamUrlFor(next)
+    }
+    if (occurrence) revalidatePrewarmTarget(occurrence)
     if (!url) {
         return logPrewarmSkipped(guildId, 'no-youtube-url', {
             source: next.source ?? null,
             host: hostOf(next.url),
         })
     }
-    startPrewarm(guildId, url)
+    startPrewarm(
+        guildId,
+        url,
+        occurrence && { occurrence, delayMs, durationMs },
+    )
     infoLog({
         message: 'Prewarm: started the next track',
         data: { guildId, source: next.source ?? null },
@@ -145,6 +206,7 @@ export async function prewarmTrackStream(
 export function scheduleNextTrackPrewarm(
     queue: PrewarmQueue,
     current: PrewarmTrack,
+    generation?: PrewarmGeneration,
 ): void {
     const guildId = queue.guild.id
     cancelNextTrackPrewarm(guildId)
@@ -156,9 +218,13 @@ export function scheduleNextTrackPrewarm(
         })
         return
     }
+    const delayMs = generation && Date.now() - generation.startedAt
+    const durationMs = generation?.resumed ? undefined : duration
     const timer = setTimeout(() => {
         timers.delete(guildId)
-        void prewarmNext(queue).catch(() => undefined)
+        void prewarmNext(queue, generation, delayMs, durationMs).catch(
+            () => undefined,
+        )
     }, duration - PREWARM_LEAD_MS)
     timer.unref?.()
     timers.set(guildId, timer)
@@ -178,6 +244,7 @@ export function cancelNextTrackPrewarm(guildId: string): void {
 export function takePrewarmedStream(
     url: string,
     now = Date.now(),
+    consumer?: PrewarmConsumer,
 ): Promise<Readable> | null {
     for (const [guildId, entry] of prewarmed) {
         if (now - entry.at > PREWARM_MAX_AGE_MS) {
@@ -188,9 +255,22 @@ export function takePrewarmedStream(
         prewarmed.delete(guildId)
         return entry.stream.then((stream) => {
             if (stream.destroyed) throw new Error('prewarmed stream closed')
+            const identity = classifyPrewarmIdentity(
+                entry.context?.occurrence,
+                consumer,
+            )
+            const waitedMs = Date.now() - now
             infoLog({
                 message: 'Prewarm: next track stream was ready',
-                data: { guildId, waitedMs: Date.now() - now },
+                data: { guildId, waitedMs },
+            })
+            recordPrewarmSimulation({
+                waitedMs,
+                ageMs: now - entry.at,
+                delayMs: entry.context?.delayMs,
+                durationMs: entry.context?.durationMs,
+                headStableMs: entry.context?.occurrence.headStableMs,
+                identity,
             })
             return stream
         })
@@ -202,8 +282,11 @@ export function takePrewarmedStream(
  * yt-dlp for `url`, using the prewarmed stream when there is one. A prewarm
  * that failed or closed falls back to a fresh yt-dlp.
  */
-export function streamViaYtDlpPrewarmed(url: string): Promise<Readable> {
-    const taken = takePrewarmedStream(url)
+export function streamViaYtDlpPrewarmed(
+    url: string,
+    consumer?: PrewarmConsumer,
+): Promise<Readable> {
+    const taken = takePrewarmedStream(url, Date.now(), consumer)
     if (!taken) return streamViaYtDlp(url)
     return taken.catch((error: unknown) => {
         infoLog({

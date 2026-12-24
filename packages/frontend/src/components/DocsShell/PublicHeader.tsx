@@ -50,8 +50,8 @@ export default function PublicHeader({
                             onClick={onToggleSidebar}
                             aria-label={
                                 sidebarOpen
-                                    ? 'Close navigation'
-                                    : 'Open navigation'
+                                    ? t('ui.nav.closeMenu')
+                                    : t('ui.nav.openMenu')
                             }
                             className='lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-md text-lucky-text-muted hover:bg-lucky-surface-panel hover:text-lucky-text-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lucky-focus'
                         >
