@@ -327,6 +327,60 @@ describe('POST /api/support', () => {
     })
 })
 
+describe('POST /api/support multipart limits', () => {
+    const submit = () =>
+        request(app).post('/api/support').field('context', 'ctx')
+
+    it('accepts every form field with the longest multi-byte context and an image', async () => {
+        const context = '\u20ac'.repeat(4000) // 3 bytes each in UTF-8
+        const res = await request(app)
+            .post('/api/support')
+            .field('context', context)
+            .field('cid', 'c'.repeat(64))
+            .field('guildId', '123456789012345678')
+            .field('category', '\u20ac'.repeat(64))
+            .field('sid', 's'.repeat(64))
+            .attach('image', PNG_BYTES, {
+                filename: 'shot.png',
+                contentType: 'image/png',
+            })
+
+        expect(res.status).toBe(201)
+        expect(createMock).toHaveBeenCalledWith(
+            expect.objectContaining({ context }),
+        )
+    })
+
+    it('accepts 8 fields plus one file', async () => {
+        const req = submit()
+        for (let i = 0; i < 7; i++) req.field(`extra${i}`, 'x')
+        const res = await req.attach('image', PNG_BYTES, {
+            filename: 'shot.png',
+            contentType: 'image/png',
+        })
+
+        expect(res.status).toBe(201)
+    })
+
+    it('rejects more than 8 fields with 400', async () => {
+        const req = submit()
+        for (let i = 0; i < 8; i++) req.field(`extra${i}`, 'x')
+        const res = await req
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Upload error: Too many fields')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it('rejects a field value over 16 KB with 400', async () => {
+        const res = await submit().field('extra', 'x'.repeat(16 * 1024 + 1))
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('Upload error: Field value too long')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+})
+
 describe('POST /api/support — staff notification', () => {
     const fetchMock = jest.fn<typeof fetch>()
     const realFetch = global.fetch

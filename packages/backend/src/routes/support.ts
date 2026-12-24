@@ -23,6 +23,11 @@ import { snowflakeId } from '../schemas/common'
 const uploadLimits = {
     fileSize: 5 * 1024 * 1024, // 5 MB
     files: 1,
+    // The form sends 5 fields and 1 file. The longest valid value is context:
+    // 4000 characters, at most 12,000 bytes in UTF-8.
+    fields: 8,
+    fieldSize: 16 * 1024,
+    parts: 9,
     fieldNestingDepth: 0,
 }
 const upload: Multer = multer({
