@@ -608,6 +608,18 @@ describe('GraphQL body limit', () => {
         }
     })
 
+    test('answers 413 to a body one byte over the maximum', async () => {
+        const body = form('x'.repeat(LIMIT + 1 - form('').length))
+        expect(body).toHaveLength(LIMIT + 1)
+
+        const res = await post()
+            .set('content-type', 'application/x-www-form-urlencoded')
+            .send(body)
+
+        expect(res.status).toBe(413)
+        expect(listGuilds).not.toHaveBeenCalled()
+    })
+
     test('accepts a body of exactly the maximum size', async () => {
         const body = form('x'.repeat(LIMIT - form('').length))
         expect(body).toHaveLength(LIMIT)

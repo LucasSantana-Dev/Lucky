@@ -41,6 +41,18 @@ describe('GraphQL node limit', () => {
         expect(errors).toEqual([tooManyNodes])
     })
 
+    // 1 field, then 250 selections that each hold 1 field: 501 nodes, of which
+    // 251 are fields.
+    test.each([
+        ['inline fragments', `{ guilds { ${'... { id } '.repeat(250)}} }`],
+        [
+            'fragment spreads',
+            `{ guilds { ${'...F '.repeat(250)}} } fragment F on Guild { id }`,
+        ],
+    ])('counts %s as nodes', (_name, query) => {
+        expect(check(query)).toEqual([tooManyNodes])
+    })
+
     test('shares the node budget between the operations of a document', () => {
         const errors = check(
             `query A { ${selections(300)} } query B { ${selections(300)} }`,
