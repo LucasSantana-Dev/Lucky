@@ -29,6 +29,7 @@ flowchart TD
     CMD["/play query provider now"] --> VC[requireVoiceChannel, DJ role]
     VC --> SP{special query?}
     SP -- server playlist --> SPL[serverPlaylistPlay]
+    SP -- "dj, artist X, genre X" --> PM[playModes: set the session focus, start its first song]
     SP -- "now:true" --> NOW[executePlayAtTop: insert at 0 and skip, same path as /playskip]
     SP -- no --> PH[executePlayHandler]
     PH --> PQ[prepareQuery: expand short links, normalize URL]
@@ -49,6 +50,13 @@ flowchart TD
 
 - Command: `functions/music/commands/play/index.ts`; handler
   `play/handlers/playHandler.ts`; chain `play/handlers/resolveProvider.ts`.
+- `/play dj`, `/play artist X` and `/play genre X` are read from the query text
+  (`play/playModes.ts`), because a command with subcommands cannot also be used
+  on its own. They set a **session focus**
+  (`services/musicRecommendation/autoplay/sessionFocus.ts`): while it is set,
+  `replenishQueue` refills only from that catalog (`focusCatalog.ts`,
+  `focusRefill.ts`) as autoplay picks, so requests still go first. `/stop`,
+  autoplay off or another mode ends it; a restart keeps it (session snapshot).
 - A YouTube link that cannot stream gets its title from oEmbed and is
   searched again on Spotify, then SoundCloud.
 - Every later add (album, playlist, panel, import) also goes through

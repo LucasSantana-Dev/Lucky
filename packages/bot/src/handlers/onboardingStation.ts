@@ -15,6 +15,7 @@ import {
     createSuccessEmbed,
     createWarningEmbed,
 } from '../utils/general/embeds'
+import { shuffled } from '../utils/general/shuffled'
 import { interactionReply } from '../utils/general/interactionReply'
 import { isUnknownInteractionError } from '../functions/music/commands/play/queryUtils'
 import { SOUNDCLOUD_FALLBACK_BLOCKED_EXTRACTORS } from '../functions/music/commands/play/handlers/resolveProvider'
@@ -22,6 +23,7 @@ import { runPostPlayBackgroundOps } from '../functions/music/commands/play/handl
 import { resolveGuildQueue } from '../services/musicManagement/queueResolver'
 import { translatorForInteraction } from '../i18n/translatorForInteraction'
 import { registerPendingPlay } from '../services/onboarding/playOnVoiceJoin'
+import { HIT_SEEDS, type SeedSong } from '../services/onboarding/hitSeeds'
 import { suggestVoiceChannelId } from '../utils/command/commandValidations'
 import { botJoinBlock } from '../utils/command/botJoinBlock'
 import { queueLeaveOptionsFor } from '../services/musicManagement/queueLeaveOptions'
@@ -54,8 +56,6 @@ function isStationStarting(guildId: string): boolean {
     return false
 }
 
-type SeedSong = { title: string; artist: string }
-
 type StationGenre = {
     id: string
     query: string
@@ -75,16 +75,7 @@ const STATION_GENRES: readonly StationGenre[] = [
         id: 'play',
         query: 'popular music hits mix',
         emoji: '▶️',
-        seeds: [
-            { title: 'Blinding Lights', artist: 'The Weeknd' },
-            { title: 'Levitating', artist: 'Dua Lipa' },
-            { title: 'Shape of You', artist: 'Ed Sheeran' },
-            { title: 'Flowers', artist: 'Miley Cyrus' },
-            { title: 'As It Was', artist: 'Harry Styles' },
-            { title: 'Uptown Funk', artist: 'Mark Ronson' },
-            { title: 'Bad Guy', artist: 'Billie Eilish' },
-            { title: 'Starboy', artist: 'The Weeknd' },
-        ],
+        seeds: HIT_SEEDS,
     },
 ]
 
@@ -99,15 +90,6 @@ const SEEDS_PER_ROUND = 3
 const SEED_ROUNDS = 2
 
 const seedQuery = (seed: SeedSong): string => `${seed.title} ${seed.artist}`
-
-function shuffled<T>(items: readonly T[]): T[] {
-    const copy = [...items]
-    for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[copy[i], copy[j]] = [copy[j], copy[i]]
-    }
-    return copy
-}
 
 // Most station queries end in "mix", and SoundCloud's top hit for those is
 // often an hour-long DJ compilation. Prod 2026-11-22: a new guild's first

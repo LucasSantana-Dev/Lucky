@@ -17,21 +17,12 @@ import {
     SERVER_PLAYLIST_SHUFFLE_BUTTON_ID,
 } from '../../services/serverPlaylist/serverPlaylistOffer'
 import { resolveGuildQueue } from '../../services/musicManagement/queueResolver'
+import { shuffled } from '../../utils/general/shuffled'
 import { findMixTracks, playMix, type MixStarter } from './recapMixButton'
 
 export type PlaylistOrder = 'ranked' | 'shuffled'
 
 const clicked = new Set<string>()
-
-/** Fisher-Yates on a copy: the same favorites, a different order each day. */
-export function shuffled<T>(items: T[], random = Math.random): T[] {
-    const copy = [...items]
-    for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(random() * (i + 1))
-        ;[copy[i], copy[j]] = [copy[j], copy[i]]
-    }
-    return copy
-}
 
 /** What starting the playlist needs from a button click or a /play. */
 export type PlaylistStarter = MixStarter

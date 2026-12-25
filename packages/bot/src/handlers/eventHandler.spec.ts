@@ -848,6 +848,51 @@ describe('eventHandler', () => {
             expect(respondMock).toHaveBeenCalledWith([playlist, track])
         })
 
+        it('offers the DJ before anything else while nothing is typed', async () => {
+            serverPlaylistChoiceMock.mockResolvedValueOnce([
+                { name: 'Server playlist', value: 'lucky:server-playlist' },
+            ])
+            suggestTracksMock.mockResolvedValue([])
+            const respondMock = jest.fn()
+
+            await dispatchAutocomplete(
+                createAutocompleteInteraction({
+                    commandName: 'play',
+                    subcommand: null,
+                    focusedName: 'query',
+                    focusedValue: '',
+                    respondMock,
+                }),
+            )
+
+            expect(
+                respondMock.mock.calls[0][0].map(
+                    (choice: { value: string }) => choice.value,
+                ),
+            ).toEqual(['lucky:dj', 'lucky:server-playlist'])
+        })
+
+        it('answers "genre ro" with genres instead of songs', async () => {
+            const respondMock = jest.fn()
+
+            await dispatchAutocomplete(
+                createAutocompleteInteraction({
+                    commandName: 'play',
+                    subcommand: null,
+                    focusedName: 'query',
+                    focusedValue: 'genre ro',
+                    respondMock,
+                }),
+            )
+
+            expect(suggestTracksMock).not.toHaveBeenCalled()
+            expect(
+                respondMock.mock.calls[0][0].map(
+                    (choice: { value: string }) => choice.value,
+                ),
+            ).toContain('lucky:genre:rock')
+        })
+
         it('leaves the server playlist out when a provider is picked', async () => {
             suggestTracksMock.mockResolvedValue([])
             const respondMock = jest.fn()

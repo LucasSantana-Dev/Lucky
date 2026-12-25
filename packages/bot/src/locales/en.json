@@ -734,6 +734,27 @@
             "queued_one": "▶️ {{count}} song from the Christmas mix was added to the queue.",
             "queued_other": "▶️ {{count}} songs from the Christmas mix were added to the queue."
         },
+        "playMode": {
+            "choice": {
+                "dj": "🎧 DJ: a mix based on this server's taste",
+                "artist": "🎤 Only {{name}}",
+                "genre": "🏷️ Only {{name}} (genre)"
+            },
+            "started": {
+                "dj": "🎧 **DJ on.** Mixing what this server likes with similar artists.",
+                "artist": "🎤 **Only {{name}}** from now on.",
+                "genre": "🏷️ **Only {{name}}** from now on."
+            },
+            "first": "▶️ Starting with **{{song}}**",
+            "next": "⏭️ Up next: **{{song}}**",
+            "hint": "-# Songs you ask for with `/play` go first. To end it: `/stop`.",
+            "notFound": {
+                "dj": "I couldn't put a mix together right now. Try `/play` with a song.",
+                "artist": "I couldn't find songs by **{{name}}**. Check the spelling or try `/play` with a song.",
+                "genre": "I couldn't find songs for the genre **{{name}}**. Type `genre` in `/play` to see suggestions."
+            },
+            "failed": "❌ I couldn't start the music. Try again in a moment."
+        },
         "serverPlaylist": {
             "title": "🎶 Server playlist",
             "body": "The most requested and most liked (👍) songs here in the last 30 days, in the listed order. Start the call with it:",

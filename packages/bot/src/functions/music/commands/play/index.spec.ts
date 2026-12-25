@@ -222,6 +222,13 @@ jest.mock('./serverPlaylistPlay', () => ({
         playServerPlaylistMock(...a),
 }))
 
+const playModeMock = jest.fn()
+jest.mock('./playModes', () => ({
+    parsePlayMode: (query: string | null) =>
+        query === 'dj' ? { kind: 'dj' } : null,
+    playMode: (...a: unknown[]) => playModeMock(...a),
+}))
+
 import playCommand from './index'
 import { settlePlayStartWatch } from '../../../../handlers/player/playStartWatch'
 import { takeCommandOutcome } from '../../../../utils/monitoring/commandOutcome'
@@ -316,6 +323,21 @@ describe('play command', () => {
             }),
         )
         expect(requireVoiceChannelMock).not.toHaveBeenCalled()
+    })
+
+    it('hands a play mode over with what it asked for, instead of searching', async () => {
+        const interaction = createInteraction('guild-1')
+        interaction.options.getString = jest.fn((name: string) =>
+            name === 'query' ? 'dj' : null,
+        )
+        const client = createClient(async () => ({}))
+
+        await playCommand.execute({ client, interaction } as any)
+
+        expect(playModeMock).toHaveBeenCalledWith(client, interaction, {
+            kind: 'dj',
+        })
+        expect(client.player.play).not.toHaveBeenCalled()
     })
 
     it('starts the server playlist when its suggestion was picked', async () => {

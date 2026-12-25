@@ -269,8 +269,8 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, Translation>> = {
         es: 'Reproduce música de YouTube, Spotify o busca canciones',
     },
     'play.query': {
-        pt: 'Nome da música, artista, link do YouTube ou link do Spotify',
-        es: 'Nombre de la canción, artista, enlace de YouTube o de Spotify',
+        pt: 'Música, artista ou link. Ou digite: dj, artista <nome>, genero <nome>',
+        es: 'Canción, artista o enlace. O escribe: dj, artista <nombre>, genero <nombre>',
     },
     'play.provider': {
         pt: 'Onde buscar (padrão: spotify)',

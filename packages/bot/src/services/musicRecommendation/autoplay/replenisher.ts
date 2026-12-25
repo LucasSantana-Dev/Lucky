@@ -85,6 +85,8 @@ import { spotifyTasteOfMembers } from '../../../spotify/spotifyListeningTaste'
 import { artistRoomInWindow } from './artistShare'
 import { resolveStationFallback } from './stationFallback'
 import { markRefillSettled, markRefillStarted } from './refillInFlight'
+import { refillFromFocus } from './focusRefill'
+import { getSessionFocus } from './sessionFocus'
 
 // Autoplay backfill target. Reduced from 8→2 to prevent over-queueing: when
 // too many songs are queued ahead, most get evicted before playerStart without
@@ -314,6 +316,27 @@ async function _replenishQueue(
         if (!gatingResult) return true
         lap('gate')
         const { currentTrack, missingTracks } = gatingResult
+
+        // /play dj, artist and genre: only songs of what was asked for. When
+        // an artist or genre has none, nothing else fills in (the caller
+        // retries); a DJ session falls back to the normal autoplay.
+        const focus = getSessionFocus(queue)
+        const wanted = run.shouldEnqueue
+        // A focus set or dropped during the search makes these picks stale.
+        run.shouldEnqueue = () =>
+            getSessionFocus(queue) === focus && wanted?.() !== false
+        if (focus) {
+            const added = await refillFromFocus(
+                queue,
+                focus,
+                currentTrack,
+                missingTracks,
+                () => !run.cancelled && isWanted(run),
+            )
+            lap('focus')
+            if (added > 0 || !isWanted(run)) return true
+            if (focus.kind !== 'dj') return false
+        }
 
         const {
             allHistoryTracks,

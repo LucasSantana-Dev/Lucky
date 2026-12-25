@@ -7,7 +7,7 @@ import {
     isGuildPausedForHandover,
 } from '../handover/guildHandoverState'
 import { restartNoticeLocation } from '../musicManagement/restartNotice'
-import { QueryType } from 'discord-player'
+import { QueryType, QueueRepeatMode } from 'discord-player'
 import type { User } from 'discord.js'
 import { randomUUID } from 'crypto'
 import {
@@ -33,6 +33,12 @@ import {
     parseSessionTally,
     type SessionTally,
 } from '../musicManagement/sessionTally'
+import {
+    getSessionFocus,
+    parseSessionFocus,
+    setSessionFocus,
+    type SessionFocus,
+} from './autoplay/sessionFocus'
 
 /**
  * Extracts the structured Prisma error fields (`code` + `meta`) for logging.
@@ -75,6 +81,9 @@ export type SnapshotTrack = {
     // skips), so the next bot goes on counting the same session instead of
     // starting a new one at every deploy (sessionTally.ts).
     sessionTally?: SessionTally
+    // Current track only: what /play dj, artist or genre asked the session to
+    // stick to, so a deploy does not turn "only Queen" back into a mix.
+    sessionFocus?: SessionFocus
 }
 
 export type QueueSessionSnapshot = {
@@ -342,6 +351,7 @@ export class MusicSessionSnapshotService {
             const sessionTally = currentTrack
                 ? exportSessionTally(guildId, (currentTrack as Track).id)
                 : undefined
+            const sessionFocus = getSessionFocus(queue)
             const currentSnapshot = currentTrack
                 ? {
                       ...toSnapshotTrack(currentTrack as Track),
@@ -349,6 +359,7 @@ export class MusicSessionSnapshotService {
                       ...panelLocation(queue),
                       ...restartNoticeLocation(guildId),
                       ...(sessionTally ? { sessionTally } : {}),
+                      ...(sessionFocus ? { sessionFocus } : {}),
                   }
                 : null
             const sessionSnapshotId = randomUUID()
@@ -752,6 +763,15 @@ export class MusicSessionSnapshotService {
                 Date.now() - snapshot.savedAt <= CARRY_MAX_SNAPSHOT_AGE_MS
                     ? parsedTally
                     : undefined
+
+            // Before any song starts: its start already asks for a refill.
+            const sessionFocus = parseSessionFocus(
+                snapshot.currentTrack?.sessionFocus,
+            )
+            if (sessionFocus) {
+                setSessionFocus(queue, sessionFocus)
+                queue.setRepeatMode(QueueRepeatMode.AUTOPLAY)
+            }
 
             let restoredCount = 0
             let skippedYoutubeCount = 0
