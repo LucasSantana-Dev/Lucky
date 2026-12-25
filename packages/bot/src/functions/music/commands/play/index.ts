@@ -15,6 +15,7 @@ import {
     playServerPlaylistFromCommand,
     SERVER_PLAYLIST_QUERY,
 } from './serverPlaylistPlay'
+import { parsePlayMode, playMode } from './playModes'
 
 export default new Command({
     data: new SlashCommandBuilder()
@@ -26,7 +27,7 @@ export default new Command({
             option
                 .setName('query')
                 .setDescription(
-                    'Song name, artist, YouTube URL, or Spotify URL',
+                    'Song, artist or link. Or type: dj, artist <name>, genre <name>',
                 )
                 .setRequired(true)
                 .setAutocomplete(true),
@@ -90,6 +91,11 @@ async function runPlay(params: CommandExecuteParams): Promise<void> {
         params.interaction.options.getString('query') === SERVER_PLAYLIST_QUERY
     ) {
         await playServerPlaylistFromCommand(params.client, params.interaction)
+        return
+    }
+    const focus = parsePlayMode(params.interaction.options.getString('query'))
+    if (focus) {
+        await playMode(params.client, params.interaction, focus)
         return
     }
     // With no session there is nothing to skip: that is a plain /play, which

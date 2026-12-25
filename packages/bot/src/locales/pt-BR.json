@@ -733,6 +733,27 @@
             "queued_one": "▶️ {{count}} música do mix de Natal foi adicionada à fila.",
             "queued_other": "▶️ {{count}} músicas do mix de Natal foram adicionadas à fila."
         },
+        "playMode": {
+            "choice": {
+                "dj": "🎧 DJ: um mix do gosto deste servidor",
+                "artist": "🎤 Só {{name}}",
+                "genre": "🏷️ Só {{name}} (gênero)"
+            },
+            "started": {
+                "dj": "🎧 **DJ ligado.** Misturando o que este servidor curte com artistas parecidos.",
+                "artist": "🎤 **Só {{name}}** a partir de agora.",
+                "genre": "🏷️ **Só {{name}}** a partir de agora."
+            },
+            "first": "▶️ Começando com **{{song}}**",
+            "next": "⏭️ A seguir: **{{song}}**",
+            "hint": "-# O que vocês pedirem com `/play` toca antes. Para encerrar: `/stop`.",
+            "notFound": {
+                "dj": "Não consegui montar um mix agora. Tente `/play` com uma música.",
+                "artist": "Não encontrei músicas de **{{name}}**. Confira o nome ou tente `/play` com uma música.",
+                "genre": "Não encontrei músicas do gênero **{{name}}**. Digite `genero` no `/play` para ver sugestões."
+            },
+            "failed": "❌ Não consegui iniciar a música. Tente de novo daqui a pouco."
+        },
         "serverPlaylist": {
             "title": "🎶 Playlist do servidor",
             "body": "As mais pedidas e mais curtidas (👍) aqui nos últimos 30 dias, na ordem da lista. Comece a call com ela:",

@@ -20,6 +20,7 @@ import {
     noteSessionTrackStart,
     takeSession,
 } from '../musicManagement/activeSessions'
+import { getSessionFocus, setSessionFocus } from './autoplay/sessionFocus'
 import { exportSessionTally } from '../musicManagement/sessionTally'
 
 jest.mock('../../handlers/player/nowPlayingDisplay', () => ({
@@ -43,6 +44,7 @@ jest.mock('@lucky/shared/config', () => ({
 
 jest.mock('discord-player', () => ({
     QueryType: { AUTO: 'auto' },
+    QueueRepeatMode: { OFF: 0, AUTOPLAY: 3 },
 }))
 
 const mockRestartNoticeLocation = jest.fn((_guildId: string) => ({}))
@@ -134,6 +136,39 @@ describe('MusicSessionSnapshotService', () => {
         mockDeleteMany.mockResolvedValue({ count: 1 })
         mockCreate.mockResolvedValue(snapshotRow())
         mockUpsert.mockResolvedValue(snapshotRow())
+    })
+
+    it('keeps what /play artist asked for across a restart', async () => {
+        const service = new MusicSessionSnapshotService()
+        const before = restoringQueue('guild-1')
+        Object.assign(before, {
+            currentTrack: {
+                id: 'a',
+                title: 'Creep',
+                author: 'Radiohead',
+                url: 'https://example.com/creep',
+                duration: '3:56',
+            },
+            tracks: { size: 0, toArray: () => [] },
+        })
+        setSessionFocus(before, { kind: 'artist', name: 'Radiohead' })
+        const saved = await service.saveSnapshot(before)
+        mockFindUnique.mockResolvedValue(
+            snapshotRow({ currentTrack: saved?.currentTrack }),
+        )
+
+        const after = restoringQueue('guild-1')
+        const setRepeatMode = jest.fn()
+        Object.assign(after, { setRepeatMode })
+        let focusWhenPlaying: unknown
+        jest.mocked(after.node.play).mockImplementation(async () => {
+            focusWhenPlaying = getSessionFocus(after)
+        })
+        await service.restoreSnapshot(after)
+
+        // Set before the first song starts: its start asks for a refill.
+        expect(focusWhenPlaying).toEqual({ kind: 'artist', name: 'Radiohead' })
+        expect(setRepeatMode).toHaveBeenCalledWith(3)
     })
 
     describe('saveSnapshot', () => {

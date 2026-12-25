@@ -89,6 +89,11 @@ import { handleServerPlaylistButton } from '../functions/music/serverPlaylistBut
 import { handleChristmasMixButton } from '../functions/music/christmasMixButton'
 import { CHRISTMAS_MIX_BUTTON_PREFIX } from '../services/christmasMix/christmasMix'
 import { serverPlaylistChoice } from '../functions/music/commands/play/serverPlaylistPlay'
+import {
+    djChoice,
+    playModeChoices,
+    withModeChoices,
+} from '../functions/music/commands/play/playModes'
 import { executeCommand, executeContextMenu } from './commandsHandler'
 import { recordCommandEvent } from '../utils/monitoring/recordCommandEvent'
 import {
@@ -542,21 +547,36 @@ async function handleAutocomplete(interaction: Interaction): Promise<void> {
             (command === 'search' || command === 'play') &&
             focusedOption.name === 'query'
         ) {
-            // /play also offers the server playlist, first, as a way to start.
+            // A YouTube or SoundCloud provider pick means a search there.
+            if (
+                command !== 'play' ||
+                interaction.options.getString('provider')
+            ) {
+                await interaction.respond(
+                    (await suggestTracks(focusedOption.value)).slice(0, 25),
+                )
+                return
+            }
+            // /play also offers ways to start without naming a song: the DJ
+            // mix, the server playlist, only one artist or genre.
+            const typed = focusedOption.value
+            const t = await translatorForInteraction(interaction)
+            const modes = await playModeChoices(typed, t)
+            if (modes) {
+                await interaction.respond(modes)
+                return
+            }
             const [playlist, tracks] = await Promise.all([
-                // A YouTube or SoundCloud provider pick means a search there.
-                command === 'play' && !interaction.options.getString('provider')
-                    ? translatorForInteraction(interaction).then((t) =>
-                          serverPlaylistChoice(
-                              interaction.guildId as string,
-                              focusedOption.value,
-                              t,
-                          ),
-                      )
-                    : [],
-                suggestTracks(focusedOption.value),
+                serverPlaylistChoice(interaction.guildId, typed, t),
+                suggestTracks(typed),
             ])
-            await interaction.respond([...playlist, ...tracks].slice(0, 25))
+            await interaction.respond(
+                [
+                    ...djChoice(typed, t),
+                    ...playlist,
+                    ...withModeChoices(typed, tracks, t),
+                ].slice(0, 25),
+            )
             return
         }
 

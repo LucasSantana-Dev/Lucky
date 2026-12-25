@@ -21,6 +21,10 @@ jest.mock('./autoplayOutcomeTracking', () => ({
 }))
 
 import {
+    getSessionFocus,
+    setSessionFocus,
+} from '../../services/musicRecommendation/autoplay/sessionFocus'
+import {
     autoplayWantsTracks,
     turnAutoplayOff,
     turnAutoplayOn,
@@ -52,6 +56,15 @@ describe('autoplayToggle', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         clearReplenishSuppressionCache()
+    })
+
+    it('ends a /play artist session when autoplay is turned off', () => {
+        const queue = makeQueue([])
+        setSessionFocus(queue, { kind: 'artist', name: 'Queen' })
+
+        turnAutoplayOff(queue)
+
+        expect(getSessionFocus(queue)).toBeUndefined()
     })
 
     it('drops the queued picks and keeps the songs people asked for', () => {

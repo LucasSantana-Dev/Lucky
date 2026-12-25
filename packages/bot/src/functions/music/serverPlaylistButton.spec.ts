@@ -32,7 +32,8 @@ jest.mock('./recapMixButton', () => ({
     playMix: (...a: unknown[]) => playMixMock(...a),
 }))
 
-import { handleServerPlaylistButton, shuffled } from './serverPlaylistButton'
+import { handleServerPlaylistButton } from './serverPlaylistButton'
+import { shuffled } from '../../utils/general/shuffled'
 
 function interactionFor({
     inVoice = true,
