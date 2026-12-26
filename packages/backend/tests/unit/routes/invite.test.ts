@@ -205,6 +205,16 @@ describe('GET /invite', () => {
             expect(arg.data.utmCampaign).toHaveLength(100)
         })
 
+        test('a stalled insert cannot leave a claimable state or block OAuth', async () => {
+            mockInviteClickCreate.mockReturnValueOnce(new Promise(() => {}))
+            const res = await request(buildApp()).get(
+                '/invite?utm_source=github',
+            )
+            expect(
+                new URL(res.headers.location).searchParams.get('state'),
+            ).toBe('src.github')
+        })
+
         test('still redirects when the insert rejects', async () => {
             mockInviteClickCreate.mockRejectedValue(new Error('db down'))
             const res = await request(buildApp()).get(

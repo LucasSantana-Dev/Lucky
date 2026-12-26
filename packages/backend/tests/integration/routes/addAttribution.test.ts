@@ -51,6 +51,7 @@ describe('landing source attribution (#2750)', () => {
     let app: express.Express
     let table: ReturnType<typeof fakeTable>
 
+    const create = jest.fn(async (_args: unknown) => ({}))
     const exchange = jest.mocked(discordOAuthService.exchangeCodeForToken)
 
     const prevRedirect = process.env.WEBAPP_REDIRECT_URI
@@ -61,6 +62,7 @@ describe('landing source attribution (#2750)', () => {
 
     beforeEach(() => {
         process.env.WEBAPP_REDIRECT_URI = CALLBACK_URI
+        create.mockClear()
         table = fakeTable()
         exchange.mockReset()
         // Default: Discord accepts the code and reports the guild the bot joined.
@@ -75,6 +77,7 @@ describe('landing source attribution (#2750)', () => {
         jest.mocked(getPrismaClient).mockReturnValue(
             partial({
                 guildJoinSource: { upsert: table.upsert },
+                inviteClick: { create },
             }),
         )
         app = express()
@@ -96,9 +99,8 @@ describe('landing source attribution (#2750)', () => {
         expect(exchange).toHaveBeenCalledWith('x', CALLBACK_URI)
     })
 
-    // Roadmap 6/12: the click from /invite and the join it caused are tied
-    // by the click id carried in state.
-    test('links the invite click named in state to the guild it added', async () => {
+    test('claims only a fresh unused attempt matching the authorized source', async () => {
+        const start = Date.now()
         const updateMany = jest.fn(async (_args: unknown) => ({ count: 1 }))
         jest.mocked(getPrismaClient).mockReturnValue(
             partial({
@@ -115,12 +117,40 @@ describe('landing source attribution (#2750)', () => {
 
         expect(table.rows.get(GUILD_ID)).toMatchObject({ source: 'topgg' })
         expect(updateMany).toHaveBeenCalledWith({
-            where: { id: 'Ab3_x-9QzLmN', guildDiscordId: null },
+            where: {
+                id: 'Ab3_x-9QzLmN',
+                guildDiscordId: null,
+                utmSource: 'topgg',
+                occurredAt: { gte: expect.any(Date), lte: expect.any(Date) },
+            },
             data: { guildDiscordId: GUILD_ID },
         })
+        const {
+            where: { occurredAt },
+        } = updateMany.mock.calls[0][0] as {
+            where: { occurredAt: { gte: Date; lte: Date } }
+        }
+        expect(occurredAt.lte.getTime()).toBeGreaterThanOrEqual(start)
+        expect(occurredAt.lte.getTime() - occurredAt.gte.getTime()).toBe(
+            30 * 60_000,
+        )
     })
 
-    test('a click that fails to link is logged and the join still recorded', async () => {
+    test('a rejected claim cannot label a guild or break the success redirect', async () => {
+        jest.mocked(getPrismaClient).mockReturnValue(
+            partial({
+                guildJoinSource: { upsert: table.upsert },
+                inviteClick: { updateMany: async () => ({ count: 0 }) },
+            }),
+        )
+        const res = await request(app)
+            .get('/api/auth/callback')
+            .query({ code: 'x', state: 'src.github.Ab3_x-9QzLmN' })
+        expect(table.upsert).not.toHaveBeenCalled()
+        expect(res.headers.location).toContain('?added=1&guild=' + GUILD_ID)
+    })
+
+    test('a click that fails to link is logged without assigning a source', async () => {
         const updateMany = jest.fn(async (_args: unknown) => {
             throw new Error('db down')
         })
@@ -142,7 +172,7 @@ describe('landing source attribution (#2750)', () => {
         })
 
         expect(res.status).toBe(302)
-        expect(table.rows.get(GUILD_ID)).toMatchObject({ source: 'topgg' })
+        expect(table.upsert).not.toHaveBeenCalled()
         expect(warnLog).toHaveBeenCalledWith(
             expect.objectContaining({
                 message:
@@ -151,7 +181,7 @@ describe('landing source attribution (#2750)', () => {
         )
     })
 
-    test('ignores a malformed click id and still records the source', async () => {
+    test('rejects a malformed click id without falling back to a legacy source', async () => {
         const updateMany = jest.fn(async (_args: unknown) => ({ count: 1 }))
         jest.mocked(getPrismaClient).mockReturnValue(
             partial({
@@ -166,7 +196,7 @@ describe('landing source attribution (#2750)', () => {
             guild_id: GUILD_ID,
         })
 
-        expect(table.rows.get(GUILD_ID)).toMatchObject({ source: 'topgg' })
+        expect(table.upsert).not.toHaveBeenCalled()
         expect(updateMany).not.toHaveBeenCalled()
     })
 
@@ -301,6 +331,7 @@ describe('landing source attribution (#2750)', () => {
             .get('/api/auth/callback')
             .query({ code: 'x', state: 'src.landing', guild_id: GUILD_ID })
         expect(res.status).toBe(302)
+        expect(res.headers.location).toContain('?added=1&guild=' + GUILD_ID)
     })
 
     test('a login state without the prefix still goes through the login checks', async () => {
@@ -319,7 +350,14 @@ describe('landing source attribution (#2750)', () => {
             expect(url.origin + url.pathname).toBe(
                 'https://discord.com/oauth2/authorize',
             )
-            expect(url.searchParams.get('state')).toBe('src.topgg')
+            const state = url.searchParams.get('state')
+            expect(state).toMatch(/^src\.topgg\.[A-Za-z0-9_-]{12}$/)
+            expect(create).toHaveBeenCalledWith({
+                data: expect.objectContaining({
+                    id: state?.split('.')[2],
+                    utmSource: 'topgg',
+                }),
+            })
             expect(url.searchParams.get('response_type')).toBe('code')
             expect(url.searchParams.get('permissions')).toBe(
                 BOT_INVITE_PERMISSIONS,
@@ -332,7 +370,7 @@ describe('landing source attribution (#2750)', () => {
                 const res = await request(app).get(`/api/add${q}`)
                 expect(
                     new URL(res.headers.location).searchParams.get('state'),
-                ).toBe('src.unknown')
+                ).toMatch(/^src\.unknown\.[A-Za-z0-9_-]{12}$/)
             }
         })
     })
