@@ -1037,6 +1037,70 @@ describe('fallback stage stamping', () => {
         )
     })
 
+    describe('identical full and title SoundCloud queries', () => {
+        beforeEach(() => {
+            const cleaner = jest.requireActual<
+                typeof import('../../utils/music/searchQueryCleaner')
+            >('../../utils/music/searchQueryCleaner')
+            mockCleanTitle.mockImplementation(cleaner.cleanTitle)
+            mockCleanAuthor.mockImplementation(cleaner.cleanAuthor)
+            mockCleanSearchQuery.mockImplementation(cleaner.cleanSearchQuery)
+            mockStreamViaYtDlp.mockRejectedValue(new Error('yt-dlp failed'))
+        })
+
+        it.each(['SoundCloudNoMatchError', 'SoundCloudDrmError'])(
+            'skips the duplicate after %s without reporting a title attempt',
+            async (name) => {
+                mockStreamViaSoundCloud.mockRejectedValue(
+                    Object.assign(new Error('miss'), { name }),
+                )
+                await expect(
+                    createResilientStream(makeTrack({ author: 'VEVO' })),
+                ).rejects.toThrow('Bridge exhausted')
+                expect(
+                    mockStreamViaSoundCloud.mock.calls.map(([query]) => query),
+                ).toEqual(['Test Track'])
+                expect(
+                    mockObserve.mock.calls.map(([labels]) => labels.stage),
+                ).not.toContain('soundcloud_title')
+                expect(mockCaptureMessage.mock.calls[0][3].stages_tried).toBe(
+                    'yt-dlp-url,soundcloud-full',
+                )
+            },
+        )
+
+        it('still recovers after a transient error on the same query', async () => {
+            mockStreamViaSoundCloud
+                .mockRejectedValueOnce(new Error('network'))
+                .mockResolvedValueOnce(fakeStream)
+            await expect(
+                createResilientStream(makeTrack({ author: '' })),
+            ).resolves.toBe(fakeStream)
+            expect(
+                mockStreamViaSoundCloud.mock.calls.map(([query]) => query),
+            ).toEqual(['Test Track', 'Test Track'])
+        })
+
+        it('allows the same query when the upload policy changes', async () => {
+            mockStreamViaSoundCloud
+                .mockRejectedValueOnce(
+                    Object.assign(new Error('miss'), {
+                        name: 'SoundCloudNoMatchError',
+                        rejected: [{ reupload: true }],
+                    }),
+                )
+                .mockResolvedValueOnce(fakeStream)
+            await expect(
+                createResilientStream(makeTrack({ author: '' })),
+            ).resolves.toBe(fakeStream)
+            expect(
+                mockStreamViaSoundCloud.mock.calls.map(
+                    ([, , options]) => options.allowReupload,
+                ),
+            ).toEqual([false, true])
+        })
+    })
+
     it('skips the core stage when the broadened query is byte-identical to one already tried', async () => {
         mockStreamViaYtDlp.mockRejectedValue(new Error('yt-dlp failed'))
         mockStreamViaSoundCloud.mockRejectedValue(new Error('no results'))
