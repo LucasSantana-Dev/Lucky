@@ -1,6 +1,5 @@
 import { SlashCommandBuilder } from '@discordjs/builders'
 import Command from '../../../models/Command'
-import { assertDefined } from '@lucky/shared/utils/guards'
 import { interactionReply } from '../../../utils/general/interactionReply'
 import {
     buildTrackEmbed,
@@ -22,22 +21,30 @@ export default new Command({
         ),
     category: 'music',
     execute: async ({ client, interaction }: CommandExecuteParams) => {
-        const { queue } = resolveGuildQueue(client, interaction.guildId ?? '')
-        const track = queue?.currentTrack
-
+        const guildId = interaction.guildId ?? ''
+        const { queue } = resolveGuildQueue(client, guildId)
         if (!(await requireQueue(queue, interaction))) return
         if (!(await requireCurrentTrack(queue, interaction))) return
 
-        const trackData = playerTrackToData(
-            assertDefined(
-                track,
-                'track present after requireCurrentTrack guard',
-            ),
-        )
-        const progressBar =
-            queue?.node.createProgressBar({ length: 18, timecodes: true }) ??
-            null
+        // Locale lookup can outlive the track or even the queue. Read the
+        // track and progress together after the last asynchronous lookup.
         const t = await translatorForInteraction(interaction)
+        const active = queue?.deleted
+            ? resolveGuildQueue(client, guildId).queue
+            : queue
+        if (!active || active.deleted) {
+            await requireQueue(null, interaction)
+            return
+        }
+        const track = active.currentTrack
+        if (!track) {
+            await requireCurrentTrack(active, interaction)
+            return
+        }
+        const trackData = playerTrackToData(track)
+        const progressBar =
+            active.node.createProgressBar({ length: 18, timecodes: true }) ??
+            null
         const embed = buildTrackEmbed(
             trackData,
             'playing',
