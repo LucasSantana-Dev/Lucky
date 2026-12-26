@@ -294,6 +294,8 @@
             "milestoneShort": "🎉 {{count}} canciones reproducidas con Lucky en este servidor",
             "inviteShort": "Llevar Lucky a otro servidor",
             "ideasHeader": "**💡 ¿Qué sigue en Lucky?** Vota: cuentan los votos de todos los servidores.",
+            "feedbackAsk": "¿Qué te hizo volver a usar Lucky y qué haría que dejaras de usarlo? Cuéntaselo al equipo si tienes un momento.",
+            "feedbackButton": "Enviar opinión",
             "offShort": "Desactivar",
             "offHintShort": "Los administradores pueden desactivar el resumen semanal.",
             "offDone": "🔕 Resumen semanal desactivado.",

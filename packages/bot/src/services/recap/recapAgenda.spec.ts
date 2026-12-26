@@ -102,6 +102,28 @@ describe('recapTopic', () => {
         })
     })
 
+    it('asks established servers for feedback once, after the December campaign', () => {
+        const feedbackWeek = '2027-01-03T18:00:00.000Z'
+        expect(recapTopic(feedbackWeek, true, 'steady')).toEqual({
+            topic: 'feedback',
+        })
+        expect(recapTopic(feedbackWeek, true, 'growing')).toEqual({
+            topic: 'feedback',
+        })
+        expect(recapTopic(feedbackWeek, true, 'cooling')).toEqual({
+            topic: 'feedback',
+        })
+        expect(recapTopic(feedbackWeek, true, 'arriving')).toEqual({
+            topic: 'tip',
+        })
+        expect(recapTopic('2026-12-27T18:00:00.000Z', true)).toEqual({
+            topic: 'vote',
+        })
+        expect(recapTopic('2027-01-10T18:00:00.000Z', true)).toEqual({
+            topic: 'ideas',
+        })
+    })
+
     it('follows the December plan', () => {
         expect(recapTopic('2026-12-13T18:00:00.000Z', true)).toEqual({
             topic: 'news',

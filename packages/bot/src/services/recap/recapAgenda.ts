@@ -18,7 +18,7 @@
  * are dated entries below; they start and stop without a deploy.
  */
 
-export type RecapTopic = 'news' | 'vote' | 'ideas' | 'tip'
+export type RecapTopic = 'news' | 'vote' | 'ideas' | 'tip' | 'feedback'
 
 export type ServerMoment = 'arriving' | 'growing' | 'cooling' | 'steady'
 
@@ -33,6 +33,8 @@ export type RecapPlan = {
     news: RecapNews[]
     /** top.gg campaigns: recaps ending in [from, until) ask everyone steady. */
     campaigns: Array<{ from: string; until: string }>
+    /** One bounded feedback request, replacing the usual topic. */
+    feedback?: { from: string; until: string }
 }
 
 /**
@@ -48,6 +50,11 @@ export const RECAP_PLAN: RecapPlan = {
             until: '2026-12-29T00:00:00.000Z',
         },
     ],
+    // One Sunday after the top.gg campaign, without an additional message.
+    feedback: {
+        from: '2027-01-03T00:00:00.000Z',
+        until: '2027-01-04T00:00:00.000Z',
+    },
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -116,6 +123,14 @@ export function recapTopic(
     const fallback = { topic: hasIdeas ? 'ideas' : 'vote' } as const
 
     if (moment === 'arriving') return { topic: 'tip' }
+    if (
+        valid &&
+        plan.feedback &&
+        closes >= Date.parse(plan.feedback.from) &&
+        closes < Date.parse(plan.feedback.until)
+    ) {
+        return { topic: 'feedback' }
+    }
     if (moment === 'growing') return { topic: 'vote' }
     if (moment === 'cooling') {
         const news = valid
