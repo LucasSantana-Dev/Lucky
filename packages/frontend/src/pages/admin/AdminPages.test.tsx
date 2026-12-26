@@ -406,6 +406,35 @@ describe('AdminSystemPage', () => {
         ).toBeGreaterThan(0)
     })
 
+    test('limits a positive summary to the three reported probes', () => {
+        const data = system()
+        data.checks[0] = {
+            name: 'postgres',
+            ok: true,
+            detail: null,
+            latencyMs: 1,
+        }
+        mockQuery('useAdminSystem', data)
+        renderPage(<AdminSystemPage />)
+        expect(screen.getByText('3 of 3 checks passed')).toBeInTheDocument()
+        expect(screen.queryByText('All working')).not.toBeInTheDocument()
+    })
+
+    test('missing snapshot check leaves system coverage unknown', () => {
+        mockQuery(
+            'useAdminSystem',
+            system({
+                checks: [
+                    { name: 'redis', ok: true, detail: null, latencyMs: 1 },
+                ],
+            }),
+        )
+        renderPage(<AdminSystemPage />)
+        expect(screen.getByText('Incomplete checks')).not.toHaveClass(
+            'text-lucky-success',
+        )
+    })
+
     test('checks, backend facts and a fresh snapshot', () => {
         mockQuery('useAdminSystem', system())
         renderPage(<AdminSystemPage />)

@@ -165,7 +165,7 @@ describe('OperationsSection', () => {
         expect(screen.getByText(/Add SENTRY_API_TOKEN/)).toBeInTheDocument()
     })
 
-    test('says nothing is playing and no errors happened', async () => {
+    test('reports an empty Sentry issue list without ruling out command failures', async () => {
         const base = reading()
         base.data.live.snapshot!.sessions = []
         base.data.errors = { source: 'sentry', available: true, issues: [] }
@@ -178,8 +178,27 @@ describe('OperationsSection', () => {
             ).toBeInTheDocument(),
         )
         expect(
-            screen.getByText('No errors in the last 24 h.'),
+            screen.getByText('No open Sentry issues seen in the last 24 h.'),
         ).toBeInTheDocument()
+    })
+
+    test('distinguishes a failed Sentry read from an empty list', async () => {
+        vi.mocked(api.admin.getOperations).mockResolvedValue(
+            reading({
+                errors: {
+                    source: 'sentry',
+                    available: false,
+                    reason: 'request_failed',
+                },
+            }) as any,
+        )
+        render(<OperationsSection />)
+        expect(
+            await screen.findByText(/Sentry issue status unavailable/),
+        ).toBeInTheDocument()
+        expect(
+            screen.queryByText(/No open Sentry issues/),
+        ).not.toBeInTheDocument()
     })
 
     test('shows a load failure when the first request fails', async () => {

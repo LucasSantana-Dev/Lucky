@@ -480,17 +480,18 @@
             "noSessions": "Nenhuma música tocando agora.",
             "liveUnavailable": "O bot não mandou a leitura nos últimos 3 minutos. Ele pode estar reiniciando.",
             "updatedAt": "Atualizado às {{time}}",
-            "errorsTitle": "Erros das últimas 24 h",
+            "errorsTitle": "Issues abertas no Sentry vistas em 24 h",
             "errorsNotConfigured": "Fonte de erros não configurada. Coloque SENTRY_API_TOKEN no .env do backend.",
-            "errorsFailed": "Não deu para ler os erros agora. Tento de novo em 1 minuto.",
-            "noErrors": "Nenhum erro nas últimas 24 h.",
+            "errorsFailed": "Consulta ao Sentry indisponível. Nova tentativa em um minuto.",
+            "noErrors": "Nenhuma issue aberta no Sentry foi vista nas últimas 24 h.",
             "errorEvents_one": "{{count}} vez",
             "errorEvents_other": "{{count}} vezes",
             "errorUsers_one": "{{count}} usuário",
             "errorUsers_other": "{{count}} usuários",
             "errorLastSeen": "último às {{time}}",
             "loadFailed": "Não deu para carregar a operação agora.",
-            "refreshFailed": "A última atualização falhou. Mostrando a anterior."
+            "refreshFailed": "A última atualização falhou. Mostrando a anterior.",
+            "issueScope": "Até 10 issues abertas em todos os servidores. Pode haver falhas de comandos sem uma issue no Sentry."
         },
         "access": {
             "pageDenied": "Seu acesso não inclui esta página. Peça ao dono se precisar.",
@@ -590,7 +591,7 @@
         },
         "live": {
             "title": "Ao vivo",
-            "subtitle": "O que está tocando agora e os erros das últimas 24 h. Atualiza a cada minuto.",
+            "subtitle": "Sessões de voz e issues abertas no Sentry. Atualização a cada minuto.",
             "origin": "Servidores",
             "origins": {
                 "all": "Todos os servidores",
@@ -697,10 +698,10 @@
         },
         "system": {
             "title": "Sistema",
-            "subtitle": "Está tudo funcionando? Atualiza a cada minuto.",
+            "subtitle": "PostgreSQL, Redis e a última leitura do bot. Essas verificações não testam login nem reprodução.",
             "ok": "ok",
             "fail": "falhando",
-            "allOk": "Tudo funcionando",
+            "allOk": "{{total}} de {{total}} verificações passaram",
             "failing_one": "{{count}} falhando",
             "failing_other": "{{count}} falhando",
             "noChecks": "Nenhuma verificação informada.",
@@ -711,7 +712,8 @@
             "seconds_other": "há {{n}} s",
             "toggles": "{{enabled}} de {{total}} ligadas",
             "runtime": "Ambiente",
-            "staleSnapshot": "leitura atrasada"
+            "staleSnapshot": "leitura atrasada",
+            "incomplete": "Verificações incompletas"
         },
         "support": {
             "search": "Buscar relatos",
@@ -991,8 +993,8 @@
                 },
                 "checks": {
                     "label": "Verificações",
-                    "short": "Cada parte do sistema, ok ou falhando",
-                    "help": "O Lucky testa cada parte de que depende (banco de dados, cache, Discord e outras). Verde está funcionando; vermelho precisa de alguém da equipe."
+                    "short": "Verificações de dependências recebidas",
+                    "help": "Verifica uma leitura do banco, a resposta do Redis e se a leitura do bot tem até três minutos."
                 },
                 "checkLatency": {
                     "label": "Tempo de resposta",
@@ -1017,7 +1019,7 @@
                 "errorSource": {
                     "label": "Fonte de erros",
                     "short": "De onde os erros são lidos",
-                    "help": "O serviço de onde o painel lê os erros (por exemplo, o Sentry). \"none\" significa que os erros não estão sendo coletados."
+                    "help": "Provedor configurado para consultar issues. Não confirma a chegada dos eventos."
                 },
                 "toggles": {
                     "label": "Chaves globais",

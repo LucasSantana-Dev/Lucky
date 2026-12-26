@@ -404,6 +404,9 @@ export default function OperationsSection() {
                     />
                     {t('admin.operations.errorsTitle')}
                 </h3>
+                <p className='text-sm text-lucky-text-secondary'>
+                    {t('admin.operations.issueScope')}
+                </p>
                 <ErrorsPanel errors={reading.errors} />
             </div>
             {failed && (
