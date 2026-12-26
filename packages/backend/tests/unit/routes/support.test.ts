@@ -14,10 +14,12 @@ import request from 'supertest'
 const createMock =
     jest.fn<(input: unknown) => Promise<{ id: string; deduped?: boolean }>>()
 const getMock = jest.fn<(id: string) => Promise<unknown>>()
+const updateMock = jest.fn<(...args: unknown[]) => Promise<boolean>>()
 const listMock = jest.fn<(filter: unknown) => Promise<unknown[]>>()
 
 jest.mock('@lucky/shared/services', () => ({
     SupportReportService: jest.fn().mockImplementation(() => ({
+        updateStatus: (...a: unknown[]) => updateMock(...a),
         create: (...a: unknown[]) => createMock(...(a as [unknown])),
         get: (...a: unknown[]) => getMock(...(a as [string])),
         list: (...a: unknown[]) => listMock(...(a as [unknown])),
@@ -73,7 +75,11 @@ jest.mock('../../../src/middleware/auth', () => ({
 }))
 
 jest.mock('../../../src/middleware/requireAdmin', () => ({
-    requireAdmin: (_req: unknown, _res: unknown, next: () => void) => next(),
+    requireAdmin: (
+        req: { user?: { id: string } },
+        res: express.Response,
+        next: () => void,
+    ) => (req.user?.id === 'developer' ? next() : res.sendStatus(403)),
     // Role-aware stand-in: only the ADMIN test user holds an admin role.
     requireAdminViewer: (
         req: { user?: { id: string } },
@@ -695,5 +701,42 @@ describe('GET /api/admin/support/:id/image', () => {
             .get('/api/admin/support/rep_1/image')
             .set(...ADMIN)
         expect(res.status).toBe(404)
+    })
+})
+
+describe('PATCH /api/admin/support/:id/status', () => {
+    const change = (status = 'read', expectedStatus = 'new') =>
+        request(app)
+            .patch('/api/admin/support/rep_1/status')
+            .send({ status, expectedStatus })
+    it('rejects anonymous users and read-only viewers', async () => {
+        expect((await change()).status).toBe(401)
+        expect((await change().set(...ADMIN)).status).toBe(403)
+        expect(updateMock).not.toHaveBeenCalled()
+    })
+    it('rejects invalid targets and stale writes', async () => {
+        expect(
+            (await change('invalid').set('x-test-user', 'developer')).status,
+        ).toBe(400)
+        expect(updateMock).not.toHaveBeenCalled()
+        updateMock.mockResolvedValueOnce(false)
+        expect((await change().set('x-test-user', 'developer')).status).toBe(
+            409,
+        )
+    })
+    it.each([
+        ['new', 'read'],
+        ['read', 'triaged'],
+        ['triaged', 'backlog'],
+        ['backlog', 'resolved'],
+        ['resolved', 'new'],
+        ['dismissed', 'new'],
+        ['promoted', 'new'],
+    ])('allows developers to move %s to %s', async (from, to) => {
+        updateMock.mockResolvedValueOnce(true)
+        expect(
+            (await change(to, from).set('x-test-user', 'developer')).status,
+        ).toBe(204)
+        expect(updateMock).toHaveBeenCalledWith('rep_1', from, to)
     })
 })

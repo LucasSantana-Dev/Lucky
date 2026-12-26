@@ -393,9 +393,20 @@
             "selectPrompt": "Selecciona un reporte para ver los detalles.",
             "hasImage": "Tiene captura",
             "imageAlt": "Captura del reporte",
+            "actions": {
+                "new": "Reabrir",
+                "read": "Marcar como leído",
+                "triaged": "Marcar como clasificado",
+                "backlog": "Mover a pendientes",
+                "resolved": "Resolver",
+                "failed": "No se pudo confirmar la actualización. Revisa el estado actual antes de volver a intentarlo."
+            },
             "status": {
                 "all": "Todos",
                 "new": "Nuevo",
+                "read": "Leído",
+                "backlog": "Pendientes",
+                "resolved": "Resuelto",
                 "triaged": "Clasificado",
                 "promoted": "Promovido",
                 "dismissed": "Descartado"

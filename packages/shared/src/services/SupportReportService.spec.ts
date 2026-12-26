@@ -17,6 +17,19 @@ describe('SupportReportService', () => {
         service = new SupportReportService()
     })
 
+    it('updates only the report still in the expected state', async () => {
+        const updateMany = jest
+            .fn<(args: unknown) => Promise<{ count: number }>>()
+            .mockResolvedValueOnce({ count: 1 })
+            .mockResolvedValueOnce({ count: 0 })
+        mockGetPrismaClient.mockReturnValue({ supportReport: { updateMany } })
+        expect(await service.updateStatus('one', 'new', 'read')).toBe(true)
+        expect(updateMany).toHaveBeenCalledWith({
+            where: { id: 'one', status: 'new' },
+            data: { status: 'read' },
+        })
+        expect(await service.updateStatus('one', 'new', 'read')).toBe(false)
+    })
     describe('create', () => {
         it('persists a report and returns the id', async () => {
             const newReport = {

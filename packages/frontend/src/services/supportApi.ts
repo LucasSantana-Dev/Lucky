@@ -71,6 +71,17 @@ export function createSupportApi(client: AxiosInstance, apiBase: string) {
             return res.data
         },
 
+        updateStatus: async (
+            id: string,
+            expectedStatus: string,
+            status: string,
+        ): Promise<void> => {
+            await client.patch(
+                '/admin/support/' + encodeURIComponent(id) + '/status',
+                { expectedStatus, status },
+            )
+        },
+
         /** Admin: URL for a report's image bytes (same-origin, credentialed). */
         imageUrl: (id: string): string =>
             `${apiBase}/admin/support/${id}/image`,

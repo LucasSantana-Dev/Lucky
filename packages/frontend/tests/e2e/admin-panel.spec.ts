@@ -116,6 +116,71 @@ async function shot(page: Page, name: string) {
 test.describe('Admin panel', () => {
     test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
 
+    for (const role of ['developer', 'support', 'maintainer'] as const) {
+        test(
+            'inbox: ' + role + ' permissions and status persistence',
+            async ({ page }) => {
+                await mockAdmin(page, role)
+                const report = adminSupportList(NOW)[0]
+                const writes: unknown[] = []
+                await page.route('**/api/admin/support**', (route) => {
+                    const req = route.request()
+                    const url = new URL(req.url())
+                    if (
+                        url.pathname.endsWith('/rep_1/status') &&
+                        req.method() === 'PATCH'
+                    ) {
+                        const body = req.postDataJSON()
+                        writes.push(body)
+                        report.status = body.status
+                        return route.fulfill({ status: 204 })
+                    }
+                    if (url.pathname.endsWith('/rep_1'))
+                        return json(route, { ...report, hasImage: false })
+                    const filter = url.searchParams.get('status')
+                    return json(
+                        route,
+                        !filter || filter === report.status ? [report] : [],
+                    )
+                })
+                await page.goto('/admin/support')
+                await page.getByText(report.context).click()
+                await expect(page.getByText(report.context)).toHaveCount(2)
+                const read = page.getByRole('button', {
+                    name: 'Marcar como lido',
+                })
+                expect(writes).toEqual([])
+                if (role !== 'developer') {
+                    await expect(read).toHaveCount(0)
+                    await expect(
+                        page.getByRole('button', {
+                            name: 'Resolver',
+                            exact: true,
+                        }),
+                    ).toHaveCount(0)
+                    return
+                }
+                await read.click()
+                await expect(
+                    page.getByText('Lido', { exact: true }),
+                ).toHaveCount(3)
+                await page
+                    .getByRole('button', { name: 'Resolver', exact: true })
+                    .click()
+                await expect(
+                    page.getByText('Resolvido', { exact: true }),
+                ).toHaveCount(3)
+                await page.getByRole('button', { name: 'Reabrir' }).click()
+                await expect(read).toBeVisible()
+                expect(writes).toEqual([
+                    { expectedStatus: 'new', status: 'read' },
+                    { expectedStatus: 'read', status: 'resolved' },
+                    { expectedStatus: 'resolved', status: 'new' },
+                ])
+            },
+        )
+    }
+
     test('overview: KPIs with legends, health links and live strip', async ({
         page,
     }) => {

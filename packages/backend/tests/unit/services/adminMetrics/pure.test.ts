@@ -25,6 +25,7 @@ import {
     pickSettings,
 } from '../../../../src/services/adminMetrics/serverDetail'
 import {
+    invalidateSupportOverview,
     cached,
     resetAdminMetricsCacheForTests,
 } from '../../../../src/services/adminMetrics/cache'
@@ -342,4 +343,13 @@ describe('query schema', () => {
             false,
         )
     })
+})
+
+it('drops cached and pending overview counts when a report changes', async () => {
+    await cached('overview|24h|external|', async () => 2)
+    const pending = cached('overview|7d|all|', async () => 1)
+    invalidateSupportOverview()
+    await pending
+    expect(await cached('overview|7d|all|', async () => 0)).toBe(0)
+    expect(await cached('overview|24h|external|', async () => 0)).toBe(0)
 })

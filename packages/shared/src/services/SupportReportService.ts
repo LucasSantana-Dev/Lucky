@@ -143,6 +143,18 @@ export class SupportReportService {
         return report || null
     }
 
+    async updateStatus(
+        id: string,
+        expectedStatus: string,
+        status: string,
+    ): Promise<boolean> {
+        const result = await getPrismaClient().supportReport.updateMany({
+            where: { id, status: expectedStatus },
+            data: { status },
+        })
+        return result.count === 1
+    }
+
     /**
      * Lists support reports with optional filtering and pagination.
      * The image bytes are omitted from list rows (fetch them via {@link get});
