@@ -254,20 +254,31 @@ describe('DiscordOAuthService', () => {
             expect(mockFetch).toHaveBeenCalledTimes(2)
         })
 
+        const now = Date.UTC(2026, 11, 1, 12)
+        const httpDate = (offset: number) =>
+            new Date(now + offset).toUTCString()
         test.each([
             ['3', 3000],
             ['0.0101', 11],
+            [httpDate(3000), 3000],
+            [httpDate(2000), 2000],
+            [httpDate(-60000), 1000],
+            ['not-a-date', 1000],
+            [null, 1000],
         ] as const)(
-            'waits the full %s seconds before the only retry',
-            async (seconds, waitMs) => {
-                jest.useFakeTimers()
+            'uses Retry-After %s or the fallback and retries once after %i ms',
+            async (header, waitMs) => {
+                jest.useFakeTimers({ now })
                 try {
                     const mockFetch = jest
                         .fn<typeof fetch>()
                         .mockResolvedValueOnce(
                             new Response('rate limited', {
                                 status: 429,
-                                headers: { 'Retry-After': seconds },
+                                headers:
+                                    header === null
+                                        ? undefined
+                                        : { 'Retry-After': header },
                             }),
                         )
                         .mockResolvedValueOnce(new Response('[]'))
@@ -286,10 +297,10 @@ describe('DiscordOAuthService', () => {
             },
         )
 
-        test.each(['3.0001', '60'])(
+        test.each(['3.0001', '60', httpDate(60000)])(
             'does not retry before Retry-After %s when it exceeds the wait budget',
-            async (seconds) => {
-                jest.useFakeTimers()
+            async (header) => {
+                jest.useFakeTimers({ now })
                 try {
                     const mockFetch = jest
                         .fn<typeof fetch>()
@@ -297,7 +308,7 @@ describe('DiscordOAuthService', () => {
                             async () =>
                                 new Response('rate limited', {
                                     status: 429,
-                                    headers: { 'Retry-After': seconds },
+                                    headers: { 'Retry-After': header },
                                 }),
                         )
                     global.fetch = mockFetch
