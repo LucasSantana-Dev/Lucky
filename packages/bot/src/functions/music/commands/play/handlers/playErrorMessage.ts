@@ -2,6 +2,8 @@ import { errorLog, warnLog } from '@lucky/shared/utils'
 import { createUserFriendlyError } from '@lucky/shared/utils/general/errorSanitizer'
 import { translatedUserFriendlyError } from '../../../../../utils/general/friendlyError'
 import { isExtractorDegraded } from '../../../../../handlers/player/extractorHealth'
+import { DIRECT_LINK_HOSTS } from '../../../../../handlers/player/attachmentExtractorId'
+import { isHost } from '../../../../../utils/general/urlHost'
 import {
     classifyOutcome,
     type ClassifiedOutcome,
@@ -15,11 +17,9 @@ import { AsmrBlockedError } from '../../../../../utils/music/asmrFilter'
 
 type Translate = (key: string) => string
 
-// A link no real extractor recognizes (a Spotify artist page, Deezer,
-// TikTok...) is claimed by AttachmentExtractor, which accepts any URL and then
-// finds nothing. "No results" plus its extractor id hides the real problem:
-// this kind of link is not supported.
-function isUnsupportedLinkFailure(
+// The AttachmentExtractor claims arbitrary URLs. A no-results response can
+// mean an unsupported host or a file that could not be opened on a known host.
+function isAttachmentLinkFailure(
     error: unknown,
     query: string | undefined,
 ): boolean {
@@ -61,7 +61,12 @@ function noResultsMessage(
             ? t('music.errors.spotifyLinkUnavailable')
             : "Couldn't open this Spotify link right now. Try typing the song and artist name instead."
     }
-    if (isUnsupportedLinkFailure(error, query)) {
+    if (isAttachmentLinkFailure(error, query)) {
+        if (query !== undefined && isHost(query.trim(), ...DIRECT_LINK_HOSTS)) {
+            return t
+                ? t('music.errors.audioFileUnavailable')
+                : "Couldn't open this audio file. It may have expired, been removed or become unreadable. Try a fresh link or upload the file again."
+        }
         return t
             ? t('music.errors.unsupportedLink')
             : "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or audio file links from Discord, archive.org and raw.githubusercontent.com. You can also type the song name."

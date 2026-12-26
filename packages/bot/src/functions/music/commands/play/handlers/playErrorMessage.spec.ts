@@ -190,6 +190,40 @@ describe('resolvePlayErrorMessage for YouTube links', () => {
         expect(fallback).not.toContain('attachmentextractor')
     })
 
+    it.each([
+        'https://cdn.discordapp.com/attachments/1/2/expired.mp3',
+        'https://media.discordapp.net/attachments/1/2/unavailable.mp4',
+        'https://archive.org/download/fixture/unavailable.mp4',
+        'https://ia800.us.archive.org/fixture/unavailable.mp4',
+        'https://raw.githubusercontent.com/owner/fixture/main/audio.mp3',
+    ])('explains a refused file on an allowed host: %s', (query) => {
+        const error = new Error(
+            `No results found for "${query}" (Extractor: com.discord-player.attachmentextractor)`,
+        )
+        expect(resolvePlayErrorMessage(error, query, t)).toBe(
+            't:music.errors.audioFileUnavailable',
+        )
+        expect(resolvePlayErrorMessage(error, query)).toMatch(
+            /audio file.*expired.*removed.*unreadable/i,
+        )
+    })
+
+    it.each([
+        'https://archive.org.example.com/fixture/audio.mp3',
+        'https://example.com/archive.org/audio.mp3',
+        'https://example.com/?url=https://cdn.discordapp.com/audio.mp3',
+    ])(
+        'does not mistake a lookalike host for a supported file: %s',
+        (query) => {
+            const error = new Error(
+                `No results found for "${query}" (Extractor: com.discord-player.attachmentextractor)`,
+            )
+            expect(resolvePlayErrorMessage(error, query, t)).toBe(
+                't:music.errors.unsupportedLink',
+            )
+        },
+    )
+
     it('answers a text search in the reader language, without the extractor id', () => {
         const error = new Error(
             'No results found for "some song" (Extractor: com.discord-player.attachmentextractor)',
@@ -372,6 +406,31 @@ describe('unsupported link text', () => {
             ]) {
                 expect(music.errors.unsupportedLink).toContain(host)
             }
+        },
+    )
+})
+
+describe('unavailable audio file text', () => {
+    it.each([
+        ['en', /expired.*removed.*unreadable/i],
+        ['pt-BR', /expirado.*removido.*ilegível/i],
+        ['es', /caducado.*eliminado.*ilegible/i],
+    ])(
+        'explains file failures instead of rejecting the host in %s',
+        (locale, pattern) => {
+            const { music } = JSON.parse(
+                readFileSync(
+                    join(__dirname, `../../../../../locales/${locale}.json`),
+                    'utf8',
+                ),
+            )
+            const query =
+                'https://cdn.discordapp.com/attachments/1/2/expired.mp3'
+            const error = new Error(
+                `No results found for "${query}" (Extractor: com.discord-player.attachmentextractor)`,
+            )
+            const t = (key: string) => music.errors[key.split('.').at(-1) ?? '']
+            expect(resolvePlayErrorMessage(error, query, t)).toMatch(pattern)
         },
     )
 })

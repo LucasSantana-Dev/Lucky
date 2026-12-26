@@ -122,6 +122,7 @@
             "noResults": "Couldn't find that song. Check the spelling, or type the song and artist name.",
             "spotifyPlaylistUnavailable": "Couldn't open this Spotify playlist. It may be private or made only for you, like Discover Weekly. Copy the songs to a public playlist and send its link.",
             "spotifyLinkUnavailable": "Couldn't open this Spotify link right now. Try typing the song and artist name instead.",
+            "audioFileUnavailable": "Couldn't open this audio file. It may have expired, been removed or become unreadable. Try a fresh link or upload the file again.",
             "unsupportedLink": "That link isn't supported. Lucky plays Spotify tracks, albums and playlists, SoundCloud, Apple Music and Vimeo links, or audio file links from Discord, archive.org and raw.githubusercontent.com. You can also type the song name.",
             "nothingPlayingTitle": "No music",
             "sourcesUnreachable": "Music sources can't be reached right now. Try again in a few minutes."
