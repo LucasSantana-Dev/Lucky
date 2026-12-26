@@ -61,6 +61,16 @@ export function markCommandOutcome(
     markedOutcomes.set(interaction, outcome)
 }
 
+// A failed error reply must not replace the command's original failure.
+export function markCommandDeliveryFailure(
+    interaction: object,
+    errorClass: 'InteractionExpired' | 'InteractionReplyFailed',
+): void {
+    if (!markedOutcomes.has(interaction)) {
+        markCommandOutcome(interaction, { outcome: 'error', errorClass })
+    }
+}
+
 export function takeCommandOutcome(
     interaction: object,
 ): ClassifiedOutcome | undefined {

@@ -7,6 +7,10 @@ import type {
     Interaction,
     EmbedBuilder,
 } from 'discord.js'
+import {
+    markCommandOutcome,
+    takeCommandOutcome,
+} from '../monitoring/commandOutcome'
 import { interactionReply } from './interactionReply'
 
 const mockErrorLog = jest.fn()
@@ -647,6 +651,61 @@ describe('interactionReply', () => {
                     .mockRejectedValue(new Error('Edit failed')),
                 followUp: jest.fn().mockResolvedValue(undefined),
             } as unknown as ChatInputCommandInteraction
+        })
+
+        it.each([
+            [false, 50013, 'InteractionReplyFailed'],
+            [true, 10062, 'InteractionReplyFailed'],
+            [false, 10062, 'InteractionExpired'],
+        ] as const)(
+            'reports failed delivery (deferred=%s, code=%s) once',
+            async (deferred, code, errorClass) => {
+                mockInteraction.deferred = deferred
+                const fail = jest
+                    .fn()
+                    .mockRejectedValue(
+                        Object.assign(new Error('failed'), { code }),
+                    )
+                mockInteraction.reply = fail
+                mockInteraction.editReply = fail
+
+                await interactionReply({
+                    interaction: mockInteraction,
+                    content: { content: 'test' },
+                })
+
+                expect(takeCommandOutcome(mockInteraction)).toEqual({
+                    outcome: 'error',
+                    errorClass,
+                })
+                expect(takeCommandOutcome(mockInteraction)).toBeUndefined()
+            },
+        )
+
+        it('preserves the original playback failure if its reply also fails', async () => {
+            markCommandOutcome(mockInteraction, {
+                outcome: 'error',
+                errorClass: 'StreamStartFailed',
+            })
+            await interactionReply({
+                interaction: mockInteraction,
+                content: { content: 'failed' },
+            })
+            expect(takeCommandOutcome(mockInteraction)?.errorClass).toBe(
+                'StreamStartFailed',
+            )
+        })
+
+        it('keeps a delivered answer successful when a follow-up fails', async () => {
+            mockInteraction.replied = true
+            mockInteraction.followUp = jest
+                .fn()
+                .mockRejectedValue(new Error('follow-up failed'))
+            await interactionReply({
+                interaction: mockInteraction,
+                content: { content: 'more' },
+            })
+            expect(takeCommandOutcome(mockInteraction)).toBeUndefined()
         })
 
         it('captures Error instance with interaction context to Sentry', async () => {
