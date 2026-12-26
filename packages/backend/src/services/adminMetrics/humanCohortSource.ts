@@ -14,7 +14,21 @@ export type VerifiedCoverage = {
     intervals: readonly { from: Date; until: Date }[]
 }
 
+/** Independent, exhaustive first installations for exactly [from,to) after
+ * exclusions, including departures. Pass transiently in the same snapshot.
+ * No producer yet. Leave null until membership continuity and first dates
+ * are independently verified, including across outages. Never derive this
+ * from the reader's rows, individual coverage, counters or a live cache.
+ */
+export type PopulationCertificate = {
+    from: Date
+    to: Date
+    excluded: readonly string[]
+    firstInstallations: ReadonlyMap<string, Date>
+}
+
 type CohortQuery = {
+    population: PopulationCertificate | null
     from: Date
     to: Date
     asOf: Date
@@ -104,6 +118,27 @@ function includeMissingJoins(
     return populationConflict
 }
 
+function matchesPopulation(
+    query: CohortQuery,
+    episodes: ReadonlyMap<string, Episode>,
+) {
+    const { population, from, to, asOf, excluded } = query
+    if (!population || !(from < to && to <= asOf)) return false
+    const ignored = new Set(excluded)
+    const expected = population.firstInstallations
+    return (
+        population.from.getTime() === from.getTime() &&
+        population.to.getTime() === to.getTime() &&
+        ignored.size === new Set(population.excluded).size &&
+        population.excluded.every((id) => ignored.has(id)) &&
+        expected.size === episodes.size &&
+        [...episodes].every(
+            ([id, episode]) =>
+                expected.get(id)?.getTime() === episode.firstInstalledAt,
+        )
+    )
+}
+
 type Reader = Pick<Db, 'guildMembershipEvent' | 'playRequest'>
 
 async function firstEpisodes(db: Reader, query: CohortQuery) {
@@ -156,6 +191,15 @@ async function firstEpisodes(db: Reader, query: CohortQuery) {
 export async function readHumanCohortV2(db: Reader, query: CohortQuery) {
     const { from, to, asOf } = query
     const { episodes, populationConflict } = await firstEpisodes(db, query)
+    if (!matchesPopulation(query, episodes)) {
+        return summarizeHumanCohortV2([], asOf.getTime()).map(() => ({
+            populationUnavailable: true,
+            mature: null,
+            unavailable: null,
+            activated: null,
+            successes: null,
+        }))
+    }
     if (populationConflict) {
         // Counts of unavailable members refer only to the observed cohort.
         // Contradictions outside its denominator invalidate the whole read.

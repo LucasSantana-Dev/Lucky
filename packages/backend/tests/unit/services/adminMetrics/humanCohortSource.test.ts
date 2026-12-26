@@ -25,20 +25,40 @@ const proof = (spans: number[][] = [[0, 28]], first = 0): VerifiedCoverage => ({
         until: at(until),
     })),
 })
-function fixture(events: ReturnType<typeof join>[], plays: unknown[] = []) {
+function certificate(installs: Record<string, number>) {
+    return {
+        from: at(0),
+        to: at(10),
+        excluded: ['internal'],
+        firstInstallations: new Map(
+            Object.entries(installs).map(([id, day]) => [id, at(day)]),
+        ),
+    }
+}
+function fixture(
+    events: ReturnType<typeof join>[],
+    plays: unknown[] = [],
+    installs: Record<string, number> = { a: 0 },
+) {
     const membership = jest.fn(async (_query: unknown) => events)
     const evidence = jest.fn(async () => plays)
     const db = {
         guildMembershipEvent: { findMany: membership },
         playRequest: { findMany: evidence },
     } as unknown as Db
-    const read = (coverage?: Map<string, VerifiedCoverage>) =>
+    const read = (
+        coverage?: Map<string, VerifiedCoverage>,
+        population: ReturnType<typeof certificate> | null = certificate(
+            installs,
+        ),
+    ) =>
         readHumanCohortV2(db, {
             from: at(0),
             to: at(10),
             asOf: at(28),
             excluded: ['internal'],
             coverage,
+            population,
         })
     return { read, membership, evidence }
 }
@@ -68,6 +88,7 @@ it('uses the first JOIN across history and retains departures without counting a
             play('b', 8),
             play('young', 9),
         ],
+        { a: 0, b: 0, c: 0, young: 9 },
     )
     const rows = await read(
         new Map([
@@ -118,6 +139,7 @@ it('joins adjacent coverage intervals but stops at the first gap or purge', asyn
     const { read } = fixture(
         [join('a'), join('b')],
         [play('a', 0), play('b', 1)],
+        { a: 0, b: 0 },
     )
     const rows = await read(
         new Map([
@@ -164,6 +186,7 @@ it('requires linked starts from known sources and keeps both timestamps', async 
             { ...play('d', 8), requestKey: 'd-1' },
             play('d', 21, 'artist'),
         ],
+        { a: 0, b: 0, c: 0, d: 0 },
     )
     const rows = await read(
         new Map(['a', 'b', 'c', 'd'].map((id) => [id, proof()])),
@@ -185,6 +208,7 @@ it('keeps verified installations with a missing JOIN unavailable in each mature 
     const { read } = fixture(
         [join('a'), join('orphan', 4, 'LEAVE')],
         [play('a', 1)],
+        { a: 0, missing: 0, orphan: 1 },
     )
     const rows = await read(
         new Map([
@@ -226,7 +250,7 @@ it('keeps matched evidence complete when other proofs are excluded or outside th
 })
 
 it('keeps the verified first date when only a later JOIN is visible', async () => {
-    const { read, evidence } = fixture([join('later', 5)])
+    const { read, evidence } = fixture([join('later', 5)], [], { later: 0 })
     const rows = await read(new Map([['later', proof()]]))
     expect(rows[2]).toEqual({
         mature: 1,
@@ -249,6 +273,7 @@ it.each([
         const { read } = fixture(
             [join('new'), ...history],
             [play('new', 0), play('old', 3)],
+            { new: 0 },
         )
         const rows = await read(
             new Map([
@@ -276,6 +301,7 @@ it('keeps valid pre-window reentries outside the population without blocking the
             join('old', 2),
         ],
         [play('new', 0), play('old', 3)],
+        { new: 0 },
     )
     const rows = await read(
         new Map([
@@ -290,4 +316,35 @@ it('keeps valid pre-window reentries outside the population without blocking the
         successes: 1,
     })
     expect(rows[1].successes).toBe(0)
+})
+
+it.each([
+    ['absent', null],
+    ['partial', { ...certificate({ a: 0 }), to: at(9) }],
+    ['different exclusions', { ...certificate({ a: 0 }), excluded: [] }],
+    ['missing from both history and coverage', certificate({ a: 0, lost: 2 })],
+    ['same size but different Guild', certificate({ other: 0 })],
+    ['different first installation', certificate({ a: 1 })],
+] as const)(
+    'withholds even the denominator for a population certificate that is %s',
+    async (_, population) => {
+        const { read, evidence } = fixture([join('a')], [play('a', 0)])
+        const rows = await read(new Map([['a', proof()]]), population)
+        expect(rows).toEqual(
+            Array(3).fill({
+                populationUnavailable: true,
+                mature: null,
+                unavailable: null,
+                activated: null,
+                successes: null,
+            }),
+        )
+        expect(evidence).not.toHaveBeenCalled()
+    },
+)
+
+it('distinguishes an uncertified empty history from a certified empty population', async () => {
+    const { read } = fixture([], [], {})
+    expect((await read(undefined, null))[0].mature).toBeNull()
+    expect((await read())[0].mature).toBe(0)
 })
