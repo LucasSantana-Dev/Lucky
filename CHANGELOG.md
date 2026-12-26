@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.122.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.121.1...v2.122.0) (2026-12-26)
+
+
+### Features
+
+* **grafana:** compare recorded commands with bot counters and drops ([#3963](https://github.com/LucasSantana-Dev/Lucky/issues/3963)) ([b24227a](https://github.com/LucasSantana-Dev/Lucky/commit/b24227a3a30c81bc905fe488a94ad268d183b126))
+* **grafana:** separate Guild requests from broad activity ([#3962](https://github.com/LucasSantana-Dev/Lucky/issues/3962)) ([f9dc2f7](https://github.com/LucasSantana-Dev/Lucky/commit/f9dc2f73fed9f8ab06a91d9c2419a1cf552337ed))
+
+
+### Bug Fixes
+
+* **admin:** distinguish empty samples from measured zero ([#3961](https://github.com/LucasSantana-Dev/Lucky/issues/3961)) ([48518e9](https://github.com/LucasSantana-Dev/Lucky/commit/48518e99c20d0a8124d25b75cf78d5ecd64ec707))
+
 ## [2.121.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.121.0...v2.121.1) (2026-12-26)
 
 
