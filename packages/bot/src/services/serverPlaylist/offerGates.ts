@@ -1,4 +1,9 @@
-import type { Client, Guild } from 'discord.js'
+import {
+    PermissionFlagsBits,
+    type Client,
+    type Guild,
+    type SendableChannels,
+} from 'discord.js'
 import { redisClient } from '@lucky/shared/services'
 import { getPrismaClient } from '@lucky/shared/utils'
 import { resolveGuildQueue } from '../musicManagement/queueResolver'
@@ -117,4 +122,35 @@ export async function offerChannelId(
         return 'resume_offered'
     }
     return { channelId }
+}
+
+/**
+ * Check the bot's channel permissions before claiming the offer. isSendable
+ * only tests the channel type. Attach Files is optional for the image card;
+ * a guild that can receive an embed can still get the text tracklist.
+ */
+export function resolveOfferChannel(
+    guild: Guild,
+    channelId: string,
+): { channel: SendableChannels; canAttach: boolean } | null {
+    const channel = guild.channels.cache.get(channelId)
+    const me = guild.members.me
+    if (!channel?.isSendable() || !me) return null
+    const permissions = channel.permissionsFor(me)
+    const sendPermission = channel.isThread()
+        ? PermissionFlagsBits.SendMessagesInThreads
+        : PermissionFlagsBits.SendMessages
+    if (
+        !permissions?.has([
+            PermissionFlagsBits.ViewChannel,
+            sendPermission,
+            PermissionFlagsBits.EmbedLinks,
+        ])
+    ) {
+        return null
+    }
+    return {
+        channel,
+        canAttach: permissions.has(PermissionFlagsBits.AttachFiles),
+    }
 }

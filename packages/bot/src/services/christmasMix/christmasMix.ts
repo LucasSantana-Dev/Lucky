@@ -17,6 +17,7 @@ import {
     offerChannelId,
     recentlyIn,
     releaseCappedOffer,
+    resolveOfferChannel,
     voiceBlocker,
     type OfferCap,
     type OfferOutcome,
@@ -127,8 +128,9 @@ export async function offerChristmasMix(
         if (wasChristmasMixOffered(guildId, now)) return 'already_offered'
         const target = await offerChannelId(guildId)
         if (typeof target === 'string') return target
-        const channel = guild.channels.cache.get(target.channelId)
-        if (!channel?.isSendable()) return 'no_channel'
+        const destination = resolveOfferChannel(guild, target.channelId)
+        if (!destination) return 'no_channel'
+        const { channel } = destination
 
         const language = await languageForInteraction({ guildId, guild })
         const card = buildChristmasMixCard(language, translatorFor(language))

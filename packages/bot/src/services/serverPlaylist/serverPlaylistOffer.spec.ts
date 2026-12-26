@@ -1,5 +1,9 @@
 import { partial } from '../../../tests/utils/partial.js'
-import type { Guild } from 'discord.js'
+import {
+    PermissionFlagsBits,
+    PermissionsBitField,
+    type Guild,
+} from 'discord.js'
 const prisma = {
     guildSettings: { findUnique: jest.fn() },
 }
@@ -86,14 +90,31 @@ function setup({
     memberInVoice = true,
     botInVoice = false,
     textChannel = true,
+    denyPermission = 0n,
+    isThread = false,
 }: {
     memberInVoice?: boolean
     botInVoice?: boolean
     textChannel?: boolean
+    denyPermission?: bigint
+    isThread?: boolean
 } = {}) {
     const message = { edit: jest.fn().mockResolvedValue(undefined) }
     const send = jest.fn().mockResolvedValue(message)
-    const channel = { isSendable: () => textChannel, send }
+    const permissions = new PermissionsBitField([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.EmbedLinks,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.SendMessagesInThreads,
+    ]).remove(denyPermission)
+    const permissionsFor = jest.fn().mockReturnValue(permissions)
+    const channel = {
+        isSendable: () => textChannel,
+        isThread: () => isThread,
+        permissionsFor,
+        send,
+    }
     const guild = {
         id: 'g1',
         name: 'Palácio',
@@ -106,7 +127,7 @@ function setup({
         },
         channels: { cache: new Map([['recap-ch', channel]]) },
     }
-    return { guild: partial<Guild>(guild), send, message }
+    return { guild: partial<Guild>(guild), send, message, permissionsFor }
 }
 
 describe('server playlist offer', () => {
@@ -182,6 +203,60 @@ describe('server playlist offer', () => {
             expect(retry.files).toEqual([])
             expect(retry.embeds[0].toJSON().image).toBeUndefined()
             expect(retry.components).toHaveLength(1)
+        })
+
+        it.each([
+            ['view', PermissionFlagsBits.ViewChannel, false],
+            ['send', PermissionFlagsBits.SendMessages, false],
+            ['embeds', PermissionFlagsBits.EmbedLinks, false],
+            [
+                'send in threads',
+                PermissionFlagsBits.SendMessagesInThreads,
+                true,
+            ],
+        ] as const)(
+            'does not claim or send without %s permission',
+            async (_, denyPermission, isThread) => {
+                const { guild, send, permissionsFor } = setup({
+                    denyPermission,
+                    isThread,
+                })
+                send.mockRejectedValue(new Error('Missing Permissions'))
+
+                await expect(
+                    offerServerPlaylist(partial({}), guild, 'u1', NOW),
+                ).resolves.toBe('no_channel')
+
+                expect(permissionsFor).toHaveBeenCalledWith(guild.members.me)
+                expect(send).not.toHaveBeenCalled()
+                expect(redis.setNxPx).not.toHaveBeenCalled()
+                expect(redis.del).not.toHaveBeenCalled()
+                expect(errorLogMock).not.toHaveBeenCalled()
+                expect(getServerPlaylistMock).not.toHaveBeenCalled()
+            },
+        )
+
+        it('posts the text-only offer once when Attach Files is denied', async () => {
+            renderCardMock.mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff]))
+            const { guild, send, message } = setup({
+                denyPermission: PermissionFlagsBits.AttachFiles,
+            })
+            send.mockImplementation(async (content: { files: unknown[] }) => {
+                if (content.files.length) throw new Error('Missing Permissions')
+                return message
+            })
+
+            await expect(
+                offerServerPlaylist(partial({}), guild, 'u1', NOW),
+            ).resolves.toBe('sent')
+
+            expect(renderCardMock).not.toHaveBeenCalled()
+            expect(send).toHaveBeenCalledTimes(1)
+            const payload = send.mock.calls[0][0]
+            expect(payload.files).toEqual([])
+            expect(payload.embeds[0].toJSON().image).toBeUndefined()
+            expect(payload.components).toHaveLength(1)
+            expect(redis.setNxPx).toHaveBeenCalledTimes(1)
         })
 
         it('removes the button of an unclicked offer after the ttl', async () => {
