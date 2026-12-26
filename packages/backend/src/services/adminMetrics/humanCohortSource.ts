@@ -52,12 +52,52 @@ function continuousCoverage(
     return until > first ? { from: first, until } : null
 }
 
+type Episode = FirstInstallation & { requests: RequestEvidence[] }
+
+function episodeAt(
+    firstInstalledAt: number,
+    proof?: VerifiedCoverage,
+): Episode {
+    return {
+        firstInstalledAt,
+        firstLeftAt: null,
+        firstRejoinedAt: null,
+        coverage: continuousCoverage(firstInstalledAt, proof),
+        requests: [],
+    }
+}
+
+// Proof can establish a missing population member, never a playable episode.
+// Only a matching membership event can unlock request evidence.
+function includeMissingJoins(
+    episodes: Map<string, Episode>,
+    query: CohortQuery,
+) {
+    const { coverage, excluded, from, to, asOf } = query
+    if (!coverage) return
+    const ignored = new Set(excluded)
+    for (const [id, { firstInstalledAt }] of coverage) {
+        if (
+            ignored.has(id) ||
+            !(
+                firstInstalledAt >= from &&
+                firstInstalledAt < to &&
+                firstInstalledAt < asOf
+            )
+        )
+            continue
+        const observed = episodes.get(id)
+        const time = firstInstalledAt.getTime()
+        // A later JOIN may be a reinstallation after a lost first JOIN.
+        if (!observed || time < observed.firstInstalledAt)
+            episodes.set(id, episodeAt(time))
+    }
+}
+
 type Reader = Pick<Db, 'guildMembershipEvent' | 'playRequest'>
 
-async function firstEpisodes(
-    db: Reader,
-    { from, to, asOf, excluded, coverage }: CohortQuery,
-) {
+async function firstEpisodes(db: Reader, query: CohortQuery) {
+    const { from, to, asOf, excluded, coverage } = query
     // A pre-window JOIN rules out a new acquisition after reinstallation.
     const events = await db.guildMembershipEvent.findMany({
         where: {
@@ -72,23 +112,14 @@ async function firstEpisodes(
         select: { guildDiscordId: true, occurredAt: true, kind: true },
     })
     const seen = new Set<string>()
-    const episodes = new Map<
-        string,
-        FirstInstallation & { requests: RequestEvidence[] }
-    >()
+    const episodes = new Map<string, Episode>()
     for (const { guildDiscordId: id, kind, occurredAt } of events) {
         const time = occurredAt.getTime()
         if (!seen.has(id)) {
             seen.add(id)
             // A leading LEAVE also proves this Guild was installed earlier.
             if (kind === 'JOIN' && occurredAt >= from && occurredAt < to) {
-                episodes.set(id, {
-                    firstInstalledAt: time,
-                    firstLeftAt: null,
-                    firstRejoinedAt: null,
-                    coverage: continuousCoverage(time, coverage?.get(id)),
-                    requests: [],
-                })
+                episodes.set(id, episodeAt(time, coverage?.get(id)))
             }
             continue
         }
@@ -101,6 +132,7 @@ async function firstEpisodes(
             episode.firstRejoinedAt ??= time
         }
     }
+    includeMissingJoins(episodes, query)
     return episodes
 }
 

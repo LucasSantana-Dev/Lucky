@@ -180,3 +180,59 @@ it('withholds results on a second distinct JOIN missing its LEAVE', async () => 
         successes: null,
     })
 })
+
+it('keeps verified installations with a missing JOIN unavailable in each mature window', async () => {
+    const { read } = fixture(
+        [join('a'), join('orphan', 4, 'LEAVE')],
+        [play('a', 1)],
+    )
+    const rows = await read(
+        new Map([
+            ['a', proof()],
+            ['missing', proof()],
+            ['orphan', proof([[1, 4]], 1)],
+        ]),
+    )
+    expect(rows[0]).toEqual({
+        mature: 3,
+        unavailable: 2,
+        activated: null,
+        successes: null,
+    })
+    expect(rows[2]).toEqual({
+        mature: 2,
+        unavailable: 1,
+        activated: null,
+        successes: null,
+    })
+})
+
+it('keeps matched evidence complete when other proofs are excluded or outside the cohort', async () => {
+    const { read } = fixture([join('a')], [play('a', 1)])
+    const rows = await read(
+        new Map([
+            ['a', proof()],
+            ['internal', proof()],
+            ['older', proof([], -1)],
+            ['end', proof([], 10)],
+        ]),
+    )
+    expect(rows[0]).toEqual({
+        mature: 1,
+        unavailable: 0,
+        activated: 1,
+        successes: 1,
+    })
+})
+
+it('keeps the verified first date when only a later JOIN is visible', async () => {
+    const { read, evidence } = fixture([join('later', 5)])
+    const rows = await read(new Map([['later', proof()]]))
+    expect(rows[2]).toEqual({
+        mature: 1,
+        unavailable: 1,
+        activated: null,
+        successes: null,
+    })
+    expect(evidence).not.toHaveBeenCalled()
+})
