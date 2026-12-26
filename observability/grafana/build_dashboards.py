@@ -1013,6 +1013,33 @@ def sistema():
           w=12, h=8, unit="s", custom=LINES, options=TS_OPTS,
           desc="Última vez que cada etapa rodou: resolve (busca) e first_byte (primeiros bytes do stream). "
                "Um caso que falha no resolve fica sem first_byte.")
+    b.row("Cobertura dos comandos (v1, todas as guildas)")
+    b.text("Como comparar", (
+        "Mesmo período, incluindo comandos de contexto, botões registrados e interações sem guilda. "
+        "O bot conta antes da confirmação do banco. **Descartes ou falhas de coleta** deixam as taxas sob suspeita. "
+        "Confira também a linha de coleta do bot acima. A diferença entre os totais pode incluir lotes pendentes, "
+        "reinícios e estimativas do Prometheus. Não subtraia os totais para calcular perdas. "
+        "Sem série ou com poucas leituras, a taxa do bot pode ficar indisponível mesmo quando não houve erros."), h=3)
+    b.add("table", "Comandos gravados (v1)", [sql(
+        'SELECT count(*) AS "Gravados", count(*) FILTER (WHERE outcome = \'error\') AS "Erros", '
+        'round(100.0 * count(*) FILTER (WHERE outcome = \'error\') / nullif(count(*), 0), 1) AS "Erro (%)" '
+        'FROM command_events WHERE $__timeFilter("occurredAt")')], w=9, h=5, no_value="sem amostra",
+        desc="Mesma taxa de Comandos com erro em Lucky: erros. Conta só o que chegou ao banco. "
+             "Zero registros pode indicar falta de uso ou perda de dados. Histórico previsto de 180 dias.")
+    total = 'sum(increase(lucky_bot_commands_total{job="lucky-bot"}[$__range]))'
+    errors = 'sum(increase(lucky_bot_commands_total{job="lucky-bot",outcome="error"}[$__range]))'
+    b.stat("Comandos no bot (estimativa)", prom(total, instant=True), w=5, h=5, decimals=1, no_value="sem amostra",
+           desc="Aumento estimado dos contadores por comando, tipo e resultado. O Prometheus guarda 30 dias. "
+                "Pode perder o primeiro evento de cada série ou eventos entre coletas.")
+    b.stat("Erros no bot (%)", prom(f'100 * {errors} / ({total} > 0)', instant=True),
+           w=5, h=5, unit="percent", decimals=1, no_value="sem amostra",
+           desc="Erros do bot sobre todos os comandos estimados, sem exigir gravação no banco. "
+                "Sem volume ou sem série de erro, a taxa fica indisponível.")
+    b.stat("Descartes sinalizados", prom(
+        'sum(increase(lucky_bot_command_events_dropped_total{job="lucky-bot"}[$__range]))', instant=True),
+        w=5, h=5, decimals=1, no_value="sem amostra",
+        desc="Aumento estimado dos descartes informados pelo buffer. Um timeout na parada pode incluir gravações "
+             "ainda em andamento. Série ausente ou zero não garante entrega de todos os eventos.")
     return b
 
 
