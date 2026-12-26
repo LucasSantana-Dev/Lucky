@@ -806,6 +806,45 @@ def produto():
         f"WHERE $__timeFilter(ce.\"occurredAt\") AND ce.\"guildId\" IS NOT NULL AND ce.\"guildId\" NOT IN {EXCL} AND {flt} "
         "GROUP BY ce.\"guildId\", gu.name ORDER BY 3 DESC LIMIT 20")], w=24, h=9, no_value="nenhum comando no período",
         desc="Uma guilda com muito mais comandos que as outras pode ser um teste ou uso automatizado.")
+    b.row("Uso por guilda sem autoplay (v1)")
+    # Keep the historical WAG and open-ended retention series unchanged.
+    requests = f"""
+        WITH {COUNTED_JOINS}, excluded AS {EXCL},
+        recent AS (
+            SELECT "guildId" AS g, "playedAt" AS at_time FROM track_history
+            WHERE NOT "isAutoplay" AND "guildId" NOT IN (SELECT * FROM excluded)
+              AND "playedAt" >= now() - interval '28 days' AND "playedAt" < now()
+        ), cohort AS (
+            SELECT j.g,
+                bool_or(r.at_time < j.t + interval '1 hour') AS activated,
+                bool_or(r.at_time >= j.t + interval '7 days') AS returned
+            FROM counted_joins j LEFT JOIN recent r
+              ON r.g = j.g AND r.at_time >= j.t AND r.at_time < j.t + interval '8 days'
+            WHERE j.t >= now() - interval '28 days' AND j.t <= now() - interval '8 days'
+              AND j.g NOT IN (SELECT * FROM excluded)
+            GROUP BY j.g, j.t
+        )
+        SELECT (SELECT count(DISTINCT "guildId") FROM command_events
+                WHERE "guildId" NOT IN (SELECT * FROM excluded)
+                  AND "occurredAt" >= now() - interval '7 days' AND "occurredAt" < now()
+                  AND kind = 'slash' AND command = 'play' AND outcome = 'ok') AS "/play ok em 7d",
+               (SELECT count(DISTINCT g) FROM recent WHERE at_time >= now() - interval '7 days') AS "Sem autoplay em 7d",
+               count(*) AS "Entradas elegíveis",
+               count(*) FILTER (WHERE activated) AS "1ª hora",
+               count(*) FILTER (WHERE activated AND returned) AS "8º dia",
+               round(100.0 * count(*) FILTER (WHERE activated AND returned)
+                     / nullif(count(*) FILTER (WHERE activated), 0), 1) AS "Retorno (%)"
+        FROM cohort
+    """
+    b.add("table", "Pedidos e retorno no 8º dia (v1)", [sql(" ".join(requests.split()))],
+          w=24, h=5, no_value="sem base",
+          desc="Guildas externas, janelas fixas até agora. As duas primeiras colunas contam guildas distintas em 7 dias: "
+               "/play concluído como ok e faixa registrada sem autoplay, respectivamente. São sinais independentes. "
+               "Não comprovam escuta ou pedido individual, pois uma playlist pode gerar várias faixas. "
+               "Nas demais colunas, entradas deduplicadas há 8 a 28 dias. Ativação = faixa sem autoplay registrada na primeira hora. "
+               "Retorno = entre as ativadas, quantas registraram outra entre 168h (inclusive) e 192h (exclusive) após a entrada. "
+               "O horário é o do histórico, geralmente no fim da faixa. Perda de registros afeta as contagens. "
+               "O WAG histórico inclui autoplay e qualquer comando, até os negados. A retenção histórica aceita atividade posterior ao dia indicado.")
     return b
 
 
