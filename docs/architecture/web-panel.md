@@ -80,7 +80,7 @@ sequenceDiagram
   then `GuildRoleAccessService.resolveEffectiveAccess` maps roles to module
   access. Mode `auto`: GET needs `view`, writes need `manage`.
 
-## Bot invite and join attribution
+## Bot invite and OAuth attribution
 
 ```mermaid
 sequenceDiagram
@@ -89,22 +89,30 @@ sequenceDiagram
     participant BE as backend
     participant D as Discord
     participant PG as Postgres
-    B->>BE: GET /invite?utm_source=topgg
+    B->>BE: GET /invite?utm_source=topgg or /api/add?source=landing
     BE->>BE: clickId (9 random bytes)
-    BE-->>B: 302 to Discord bot add URL, state src.source.clickId
-    BE-->>PG: insert invite_clicks (not awaited)
+    BE->>PG: insert invite_clicks (wait up to 300 ms)
+    BE-->>B: Discord bot add URL, state src.source.clickId or src.source.untracked
     B->>D: add the bot to a server
     D-->>B: 302 /api/auth/callback with add state
     B->>BE: callback (add flow, no session)
     BE->>D: exchange code, guild id from the token response
-    BE->>PG: upsert guildJoinSource (first source wins)
-    BE->>PG: link invite_clicks.guildDiscordId if not linked yet
-    BE->>BE: log Guild join source
+    BE->>PG: claim matching unused click within 30 minutes
+    opt One row claimed
+        BE->>PG: upsert guildJoinSource (first source wins)
+    end
     BE-->>B: 302 /?added=1&guild=ID (landing confirms and links to the server)
 ```
 
-Code: `backend/src/routes/invite.ts`, `routes/authCallback.ts`,
-`services/guildJoinSourceService.ts`. `/api/add` is a second entry point.
+Failed writes, timeouts and crawlers use the untracked marker. Legacy
+source-only callbacks still redirect without credit. A late insert may count
+as a click but its ID never reaches the browser. The claim checks the exact
+state and stored source. It is independent of dashboard login CSRF checks.
+A link label cannot prove the referring site or a membership JOIN.
+
+The Grafana click series includes both routes starting at the deployment of
+PR #3975. Earlier windows cover only `/invite`. There is no backfill.
+Compare periods with the same coverage.
 
 ## Live music control
 

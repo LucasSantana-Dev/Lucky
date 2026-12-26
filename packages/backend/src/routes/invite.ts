@@ -153,7 +153,7 @@ export function setupInviteRoute(app: Express): void {
             infoLog({
                 message: '[invite] click',
                 data: {
-                    clickId,
+                    tracked: Boolean(clickId),
                     utm_source,
                     utm_medium,
                     utm_campaign,
@@ -171,7 +171,7 @@ export function setupInviteRoute(app: Express): void {
             utm_source,
             redirectUri,
             undefined,
-            clickId,
+            clickId ?? 'untracked',
         )
 
         if (isMetaInAppBrowser(userAgent)) {

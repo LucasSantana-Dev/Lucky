@@ -10,6 +10,7 @@ import { partial } from '../../fixtures/mock-types'
 import request from 'supertest'
 import express from 'express'
 import { getPrismaClient } from '@lucky/shared/utils'
+import { setupInviteRoute } from '../../../src/routes/invite'
 import { setupAddRoute } from '../../../src/routes/add'
 import { handleOAuthCallback } from '../../../src/routes/authCallback'
 import { setupSessionMiddleware } from '../../../src/middleware/session'
@@ -52,6 +53,7 @@ describe('landing source attribution (#2750)', () => {
     let table: ReturnType<typeof fakeTable>
 
     const create = jest.fn(async (_args: unknown) => ({}))
+    const claim = jest.fn(async (_args: unknown) => ({ count: 1 }))
     const exchange = jest.mocked(discordOAuthService.exchangeCodeForToken)
 
     const prevRedirect = process.env.WEBAPP_REDIRECT_URI
@@ -62,6 +64,7 @@ describe('landing source attribution (#2750)', () => {
 
     beforeEach(() => {
         process.env.WEBAPP_REDIRECT_URI = CALLBACK_URI
+        claim.mockClear()
         create.mockClear()
         table = fakeTable()
         exchange.mockReset()
@@ -77,27 +80,60 @@ describe('landing source attribution (#2750)', () => {
         jest.mocked(getPrismaClient).mockReturnValue(
             partial({
                 guildJoinSource: { upsert: table.upsert },
-                inviteClick: { create },
+                inviteClick: { create, updateMany: claim },
             }),
         )
         app = express()
         setupSessionMiddleware(app)
         setupAddRoute(app)
+        setupInviteRoute(app)
         app.get('/api/auth/callback', handleOAuthCallback)
     })
 
-    test('an add with state=src.landing lands in the table with its guild id', async () => {
+    test.each([
+        'src.landing',
+        'src.github.untracked',
+        'src.github.',
+        'src.top-gg.Ab3_x-9QzLmN',
+    ])('accepts %s for OAuth without credit', async (state) => {
         const res = await request(app)
             .get('/api/auth/callback')
-            .query({ code: 'x', state: 'src.landing', guild_id: GUILD_ID })
-
-        expect(res.status).toBe(302)
-        expect(table.rows.get(GUILD_ID)).toMatchObject({
-            guildDiscordId: GUILD_ID,
-            source: 'landing',
-        })
+            .query({ code: 'x', state })
+        expect(res.headers.location).toContain('?added=1&guild=' + GUILD_ID)
         expect(exchange).toHaveBeenCalledWith('x', CALLBACK_URI)
+        expect(claim).not.toHaveBeenCalled()
+        expect(table.upsert).not.toHaveBeenCalled()
     })
+
+    test.each([
+        ['/api/add?source=github', 'reject'],
+        ['/invite?utm_source=github', 'timeout'],
+        ['/invite?utm_source=github', 'crawler'],
+    ])(
+        'keeps %s uncredited on %s through the callback',
+        async (path, reason) => {
+            if (reason === 'reject')
+                create.mockRejectedValueOnce(new Error('offline'))
+            if (reason === 'timeout')
+                create.mockReturnValueOnce(new Promise(() => {}))
+            const start = await request(app)
+                .get(path)
+                .set(
+                    'User-Agent',
+                    reason === 'crawler' ? 'Discordbot' : 'Browser',
+                )
+            const state = new URL(start.headers.location).searchParams.get(
+                'state',
+            )
+            const res = await request(app)
+                .get('/api/auth/callback')
+                .query({ code: 'x', state })
+            expect(res.headers.location).toContain('?added=1&guild=' + GUILD_ID)
+            expect(table.upsert).not.toHaveBeenCalled()
+            expect(claim).not.toHaveBeenCalled()
+            expect(state).toBe('src.github.untracked')
+        },
+    )
 
     test('claims only a fresh unused attempt matching the authorized source', async () => {
         const start = Date.now()
@@ -200,7 +236,7 @@ describe('landing source attribution (#2750)', () => {
         expect(updateMany).not.toHaveBeenCalled()
     })
 
-    test('an unknown source is stored as the fallback, never as typed', async () => {
+    test('an unknown source cannot claim attribution', async () => {
         await request(app)
             .get('/api/auth/callback')
             .query({
@@ -209,10 +245,10 @@ describe('landing source attribution (#2750)', () => {
                 guild_id: GUILD_ID,
             })
             .expect(302)
-        expect(table.rows.get(GUILD_ID)?.source).toBe('unknown')
+        expect(table.upsert).not.toHaveBeenCalled()
     })
 
-    test('an oversized state is capped to the fallback', async () => {
+    test('an oversized state cannot claim attribution', async () => {
         await request(app)
             .get('/api/auth/callback')
             .query({
@@ -221,7 +257,7 @@ describe('landing source attribution (#2750)', () => {
                 guild_id: GUILD_ID,
             })
             .expect(302)
-        expect(table.rows.get(GUILD_ID)?.source).toBe('unknown')
+        expect(table.upsert).not.toHaveBeenCalled()
     })
 
     test('a guild id that is not a snowflake writes nothing', async () => {
@@ -283,7 +319,11 @@ describe('landing source attribution (#2750)', () => {
         })
         const res = await request(app)
             .get('/api/auth/callback')
-            .query({ code: 'x', state: 'src.topgg', guild_id: GUILD_ID })
+            .query({
+                code: 'x',
+                state: 'src.topgg.Ab3_x-9QzLmN',
+                guild_id: GUILD_ID,
+            })
             .expect(302)
         expect(table.rows.get(real)?.source).toBe('topgg')
         expect(table.rows.has(GUILD_ID)).toBe(false)
@@ -302,7 +342,11 @@ describe('landing source attribution (#2750)', () => {
         })
         await request(app)
             .get('/api/auth/callback')
-            .query({ code: 'x', state: 'src.topgg', guild_id: GUILD_ID })
+            .query({
+                code: 'x',
+                state: 'src.topgg.Ab3_x-9QzLmN',
+                guild_id: GUILD_ID,
+            })
             .expect(302)
         expect(table.upsert).not.toHaveBeenCalled()
     })
@@ -310,10 +354,18 @@ describe('landing source attribution (#2750)', () => {
     test('the first source for a guild wins', async () => {
         await request(app)
             .get('/api/auth/callback')
-            .query({ code: 'x', state: 'src.topgg', guild_id: GUILD_ID })
+            .query({
+                code: 'x',
+                state: 'src.topgg.Ab3_x-9QzLmN',
+                guild_id: GUILD_ID,
+            })
         await request(app)
             .get('/api/auth/callback')
-            .query({ code: 'x', state: 'src.meta', guild_id: GUILD_ID })
+            .query({
+                code: 'x',
+                state: 'src.meta.Bb3_x-9QzLmN',
+                guild_id: GUILD_ID,
+            })
         expect(table.rows.get(GUILD_ID)?.source).toBe('topgg')
     })
 
@@ -329,7 +381,11 @@ describe('landing source attribution (#2750)', () => {
         table.upsert.mockRejectedValueOnce(new Error('db down'))
         const res = await request(app)
             .get('/api/auth/callback')
-            .query({ code: 'x', state: 'src.landing', guild_id: GUILD_ID })
+            .query({
+                code: 'x',
+                state: 'src.landing.Ab3_x-9QzLmN',
+                guild_id: GUILD_ID,
+            })
         expect(res.status).toBe(302)
         expect(res.headers.location).toContain('?added=1&guild=' + GUILD_ID)
     })

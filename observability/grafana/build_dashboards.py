@@ -542,15 +542,17 @@ def negocio():
         desc="Fonte real do stream de cada faixa (YouTube, SoundCloud...).")
 
     b.row("Convites e votos")
-    b.stat("Cliques em /invite (período)", sql(
+    invite_scope = ("Desde a implantação do PR #3975, a série inclui /api/add. Antes, só /invite. "
+                    "O histórico não foi recalculado. Evite comparar períodos com coberturas diferentes. ")
+    b.stat("Cliques em /invite e /api/add (período)", sql(
         "SELECT count(*) AS \"Cliques\" FROM invite_clicks WHERE $__timeFilter(\"occurredAt\")"), w=4,
         no_value="sem leitura",
-        desc="Acessos registrados em /invite, inclusive repetições. Zero registros também pode indicar falha de coleta.")
-    b.add("table", "Cliques em /invite por utm_source", [sql(
+        desc=invite_scope + "Inclui acessos repetidos. Zero registros também pode indicar falha de coleta.")
+    b.add("table", "Cliques em /invite e /api/add por utm_source", [sql(
         "SELECT coalesce(\"utmSource\", 'sem utm') AS \"Origem (utm_source)\", count(*) AS \"Cliques\" "
         "FROM invite_clicks WHERE $__timeFilter(\"occurredAt\") GROUP BY 1 ORDER BY 2 DESC, 1")], w=12, h=8,
         no_value="sem cliques registrados no período",
-        desc="A origem é a etiqueta do link, sem filtro de servidor. Cada acesso registrado conta, inclusive repetições. "
+        desc=invite_scope + "A origem é a etiqueta do link, sem filtro de servidor. Cada acesso registrado conta, inclusive repetições. "
              "Não há vínculo com entradas de servidores. Consulte o gráfico diário de entradas e saídas separadamente.")
     b.add("timeseries", "Votos no top.gg por dia", [sql(
         "SELECT date_trunc('day', \"occurredAt\") AS time, count(*) FILTER (WHERE NOT \"isWeekend\") AS \"Votos\", "

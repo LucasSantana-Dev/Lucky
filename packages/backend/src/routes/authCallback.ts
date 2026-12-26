@@ -47,7 +47,7 @@ export async function handleOAuthCallback(
             return
         }
 
-        // Landing add flow (#2750): `state=src.<source>`, scope `bot`. Not a
+        // Landing add flow (#2750): `src.` state prefix, scope `bot`. Not a
         // login, so it never touches the session. The query `guild_id` is
         // attacker controlled, so the code is exchanged with Discord and the
         // guild id is taken from the token response; a forged request has no
@@ -95,28 +95,30 @@ export async function handleOAuthCallback(
                         })
                     } else if (isGuildId(guildId)) {
                         joinedGuildId = guildId
-                        const clickLinked = addState.clickId
-                            ? await linkInviteClickToGuild(
-                                  addState.clickId,
-                                  addSource,
-                                  guildId,
-                              ).catch((error: unknown) => {
-                                  warnLog({
-                                      message:
-                                          'Landing add callback: could not link the invite click',
-                                      error,
-                                      data: { source: addSource },
+                        // Accept only the exact canonical state we issue. Legacy
+                        // source-only states and the untracked sentinel still
+                        // finish OAuth but cannot claim an attempt.
+                        const id = addState.clickId
+                        const clickLinked =
+                            id &&
+                            id.length === 12 &&
+                            state === `${ADD_STATE_PREFIX}${addSource}.${id}`
+                                ? await linkInviteClickToGuild(
+                                      id,
+                                      addSource,
+                                      guildId,
+                                  ).catch((error: unknown) => {
+                                      warnLog({
+                                          message:
+                                              'Landing add callback: could not link the invite click',
+                                          error,
+                                          data: { source: addSource },
+                                      })
+                                      return false
                                   })
-                                  return false
-                              })
-                            : false
-                        // Keep source-only callbacks compatible. A failed claim
-                        // cannot label a guild or undo a valid authorization.
-                        const sourceOnly =
-                            typeof state === 'string' &&
-                            !state.includes('.', ADD_STATE_PREFIX.length)
+                                : false
                         const recorded =
-                            (sourceOnly || clickLinked) &&
+                            clickLinked &&
                             (await recordGuildJoinSource(guildId, addSource))
                         infoLog({
                             message: 'Guild join source',

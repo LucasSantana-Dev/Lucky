@@ -8,7 +8,7 @@ import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
 
 /**
  * Landing "Add to Discord" target (#2750). Redirects to the canonical bot add
- * URL (same permissions as /invite) with `state=src.<source>[.<clickId>]` and the existing
+ * URL (same permissions as /invite) with `state=src.<source>.<clickId|untracked>` and the existing
  * OAuth redirect URI. The source is validated against the shared allowlist;
  * the redirect target is always Discord, never user supplied.
  */
@@ -31,7 +31,7 @@ export function setupAddRoute(app: Express): void {
                 source,
                 getOAuthRedirectUri(req),
                 undefined,
-                clickId,
+                clickId ?? 'untracked',
             ),
         )
     })
