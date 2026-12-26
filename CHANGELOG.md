@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.121.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.120.0...v2.121.0) (2026-12-26)
+
+
+### Features
+
+* **bot:** add dj, artist and genre modes to /play ([#3943](https://github.com/LucasSantana-Dev/Lucky/issues/3943)) ([fb9e906](https://github.com/LucasSantana-Dev/Lucky/commit/fb9e9064c95530ab2d634383fe390990bb94c86f))
+* **bot:** invite feedback in one weekly recap ([#3945](https://github.com/LucasSantana-Dev/Lucky/issues/3945)) ([90c9404](https://github.com/LucasSantana-Dev/Lucky/commit/90c940460fd2f33b47a7d65e03b87924c2ffb6c4))
+
 ## [2.120.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.119.6...v2.120.0) (2026-12-24)
 
 
