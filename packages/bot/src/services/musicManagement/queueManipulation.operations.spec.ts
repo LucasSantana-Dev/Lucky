@@ -284,7 +284,7 @@ describe('queueManipulation.queueOperations', () => {
         expect((queue as any).addTrack).not.toHaveBeenCalledWith(deadTrack)
     })
 
-    it('probe-based rescue treats timed-out probe as unresolvable', async () => {
+    it('probe-based rescue treats timed-out probe as inconclusive', async () => {
         const track = {
             title: 'Stalled Track',
             author: 'Artist',
@@ -311,8 +311,8 @@ describe('queueManipulation.queueOperations', () => {
             refillThreshold: 0,
         })
 
-        expect(result.removedTracks).toBe(1)
-        expect(result.keptTracks).toBe(0)
-        expect((queue as any).addTrack).not.toHaveBeenCalled()
+        expect(result.removedTracks).toBe(0)
+        expect(result.keptTracks).toBe(1)
+        expect((queue as any).addTrack).toHaveBeenCalledWith(track)
     })
 })

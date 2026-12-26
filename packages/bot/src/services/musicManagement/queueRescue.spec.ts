@@ -169,9 +169,32 @@ describe('rescueQueue', () => {
         })
         expect(result.removedTracks).toBe(1)
         expect(result.keptTracks).toBe(0)
+        expect(queue.tracks.toArray()).toEqual([])
     })
 
-    it('probes track resolvability and removes track when search rejects', async () => {
+    it('keeps the track when the resolvability search times out', async () => {
+        jest.useFakeTimers()
+        try {
+            const track = createTrack({ title: 'Slow Track' })
+            const queue = createQueue([track])
+            ;(queue.player.search as jest.Mock).mockReturnValue(
+                new Promise(() => {}),
+            )
+            const rescue = rescueQueue(queue, {
+                probeResolvable: true,
+                probeTimeoutMs: 100,
+            })
+            await jest.advanceTimersByTimeAsync(100)
+            const result = await rescue
+            expect(result.removedTracks).toBe(0)
+            expect(result.keptTracks).toBe(1)
+            expect(queue.tracks.toArray()).toEqual([track])
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('keeps the track when the resolvability search rejects', async () => {
         const track = createTrack({ title: 'Song', author: 'Artist' })
         const queue = createQueue([track], { currentTrack: track })
         ;(queue.player.search as jest.Mock).mockRejectedValue(
@@ -182,8 +205,9 @@ describe('rescueQueue', () => {
             probeResolvable: true,
             probeTimeoutMs: 100,
         })
-        expect(result.removedTracks).toBe(1)
-        expect(result.keptTracks).toBe(0)
+        expect(result.removedTracks).toBe(0)
+        expect(result.keptTracks).toBe(1)
+        expect(queue.tracks.toArray()).toEqual([track])
         expect(debugLogMock).toHaveBeenCalledWith(
             expect.objectContaining({
                 message: 'Track resolvability probe failed',

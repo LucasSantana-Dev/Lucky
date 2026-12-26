@@ -34,7 +34,7 @@ async function probeTrackResolvable(
     queue: GuildQueue,
     track: Track,
     timeoutMs: number,
-): Promise<boolean> {
+): Promise<boolean | null> {
     const query = track.url || `${track.title} ${track.author}`.trim()
     let timeoutId: ReturnType<typeof setTimeout> | undefined
     try {
@@ -45,18 +45,19 @@ async function probeTrackResolvable(
                     (timeoutId = setTimeout(() => resolve(null), timeoutMs)),
             ),
         ])
-        return result !== null && result.tracks.length > 0
+        // A timeout is inconclusive, not evidence that the Track is gone.
+        return result === null ? null : result.tracks.length > 0
     } catch (error) {
         // The timeout race resolves to `null` above rather than throwing, so
         // reaching here means the probe itself errored (network blip,
-        // extractor crash) — not a confirmed "track is gone." Debug, not
+        // extractor crash), not a confirmed "track is gone." Debug, not
         // warn/error: one probe failing is expected occasionally and the
         // rescue flow already errorLogs if it fails overall (#2134).
         debugLog({
             message: 'Track resolvability probe failed',
             data: { query, error: String(error) },
         })
-        return false
+        return null
     } finally {
         if (timeoutId) {
             clearTimeout(timeoutId)
@@ -90,7 +91,7 @@ export async function rescueQueue(
                     track,
                     probeTimeoutMs,
                 )
-                if (!resolvable) {
+                if (resolvable === false) {
                     removedTracks++
                     continue
                 }
