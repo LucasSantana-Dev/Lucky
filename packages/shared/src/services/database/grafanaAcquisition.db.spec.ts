@@ -24,6 +24,10 @@ function query(title: string) {
     const sql = panels.find((p) => p.title === title)?.targets?.[0]?.rawSql
     if (!sql) throw new Error('Missing panel: ' + title)
     return sql
+        .replaceAll(
+            '$__timeFilter("authorizedAt")',
+            `"authorizedAt" BETWEEN '2026-01-01 12:00' AND '2026-01-01 13:00'`,
+        )
         .replaceAll('$excluidas', 'internal')
         .replaceAll(
             '$__timeFilter("occurredAt")',
@@ -86,4 +90,32 @@ it('keeps click sources independent of membership events in the selected window'
         total: [{ Cliques: 3n }],
         daily: result.shared.daily,
     })
+})
+
+it('counts v1 registrations and authorizations by their own clocks and separates unversioned coverage', async () => {
+    const sql = query('Convites OAuth · cobertura do protocolo v1')
+    const rows = await getPrismaClient().$transaction(async (tx) => {
+        await tx.$executeRaw`CREATE TEMP TABLE invite_clicks ON COMMIT DROP AS
+          SELECT "occurredAt", "attemptVersion", "guildDiscordId", "authorizedAt" FROM public.invite_clicks WITH NO DATA`
+        // Legacy link, late insert, older callback, authorization across
+        // the left boundary, one across the right, two in-window claims.
+        await tx.$executeRaw`INSERT INTO invite_clicks VALUES
+          ('2026-01-01 12:02',NULL,'legacy',NULL),
+          ('2026-01-01 12:03',1,NULL,NULL),
+          ('2026-01-01 12:04',1,'old-writer',NULL),
+          ('2026-01-01 11:55',1,'earlier','2026-01-01 12:02'),
+          ('2026-01-01 11:59',1,'before','2026-01-01 12:01'),
+          ('2026-01-01 12:59',1,'after','2026-01-01 13:01'),
+          ('2026-01-01 12:08',1,'same','2026-01-01 12:09'),
+          ('2026-01-01 12:10',1,'same','2026-01-01 12:11'),
+          ('2026-01-01 12:20',2,'future','2026-01-01 12:21')`
+        return tx.$queryRawUnsafe(sql)
+    })
+    expect(rows).toEqual([
+        {
+            'Tentativas registradas': 5n,
+            'Autorizações vinculadas': 4n,
+            'Registros fora da v1': 2n,
+        },
+    ])
 })

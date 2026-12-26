@@ -1,5 +1,6 @@
 import { getPrismaClient } from '@lucky/shared/utils'
 
+export const INVITE_ATTEMPT_VERSION = 1
 const ATTEMPT_TTL_MS = 30 * 60_000
 const SNOWFLAKE = /^\d{17,20}$/
 
@@ -42,6 +43,8 @@ export async function linkInviteClickToGuild(
         where: {
             id: clickId,
             guildDiscordId: null,
+            attemptVersion: INVITE_ATTEMPT_VERSION,
+            authorizedAt: null,
             ...(source === 'unknown'
                 ? { OR: [{ utmSource: null }, { utmSource: source }] }
                 : { utmSource: source }),
@@ -50,7 +53,7 @@ export async function linkInviteClickToGuild(
                 lte: now,
             },
         },
-        data: { guildDiscordId: guildId },
+        data: { guildDiscordId: guildId, authorizedAt: now },
     })
     return count > 0
 }

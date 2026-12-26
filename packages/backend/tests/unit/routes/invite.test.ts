@@ -172,6 +172,7 @@ describe('GET /invite', () => {
             expect(mockInviteClickCreate).toHaveBeenCalledWith({
                 data: {
                     id: expect.any(String),
+                    attemptVersion: 1,
                     utmSource: 'topgg',
                     utmMedium: 'directory',
                     utmCampaign: 'listing',
@@ -186,6 +187,7 @@ describe('GET /invite', () => {
             expect(mockInviteClickCreate).toHaveBeenCalledWith({
                 data: {
                     id: expect.any(String),
+                    attemptVersion: 1,
                     utmSource: null,
                     utmMedium: null,
                     utmCampaign: null,

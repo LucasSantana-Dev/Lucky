@@ -168,7 +168,7 @@ gone past the grace period: _purge_ (in `GUILD_PURGE_TARGETS`) or _keep_ (in
 | `activation_events`                | Funnel steps (onboarding, recap, mix, DMs)   | many, `kind` CHECK in migrations | 152   | 96 kB     | keep           | 180 days, `taste_tip` kept |
 | `guild_membership_events`          | Join and leave log                           | `guildMembershipService.ts`      | 43    | 144 kB    | keep           | none                       |
 | `guild_join_sources`               | Where a guild add came from                  | `guildJoinSourceService.ts`      | 26    | 48 kB     | keep           | none                       |
-| `invite_clicks`                    | Each `GET /invite` with its UTM tags         | backend `routes/invite.ts`       | 92    | 96 kB     | keep           | 180 days                   |
+| `invite_clicks`                    | Registered `/invite` and `/api/add` attempts         | backend `routes/invite.ts`       | 92    | 96 kB     | keep           | 180 days                   |
 | `topgg_votes`, `topgg_vote_events` | Vote streak per user, and each vote          | backend `routes/webhooks.ts`     | 5, 11 | 48, 64 kB | n/a            | events 400 days            |
 | `idea_votes`                       | Votes on support-server ideas from the recap | `ideaVote.ts`                    | 0     | 32 kB     | keep           | none                       |
 | `dormant_dms`                      | The one DM to a quiet guild's top requester  | `dormantDm.ts`                   | 3     | 48 kB     | keep           | kept for good              |

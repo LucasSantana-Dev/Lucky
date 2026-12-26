@@ -114,6 +114,14 @@ The Grafana click series includes both routes starting at the deployment of
 PR #3975. Earlier windows cover only `/invite`. There is no backfill.
 Compare periods with the same coverage.
 
+The v1 panel counts registrations by `occurredAt` and successful claims by
+`authorizedAt` independently. Both require `attemptVersion = 1`. A timeout can
+leave a registered attempt. An authorization can refer to an earlier window.
+The callback writes the guild and timestamp together only on a fresh unused
+v1 row. Old clients can leave a guild without that timestamp. Those links do
+not count as validated authorizations. Unversioned and other versions appear
+only in the separate coverage count. No redirect delivery rate is available.
+
 ## Live music control
 
 ```mermaid
