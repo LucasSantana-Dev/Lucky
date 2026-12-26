@@ -1,4 +1,4 @@
-import { isPausedOnEmpty } from '../../services/musicManagement/pausedOnEmpty'
+import { isPausedOnEmpty } from './pausedOnEmpty'
 
 type Queue = {
     guild: { id: string }
@@ -40,6 +40,13 @@ class NextTrackTimers {
     private arm(job: Job): void {
         job.due = Date.now() + job.remaining
         job.timer = setTimeout(() => {
+            // A missed pause notification must not launch speculative work.
+            // At this point the original delay has already elapsed.
+            if (held(job.queue)) {
+                job.timer = undefined
+                job.remaining = 0
+                return
+            }
             this.jobs.delete(job.queue.guild.id)
             job.run()
         }, job.remaining)

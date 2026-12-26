@@ -1,4 +1,5 @@
-import { nextTrackTimers } from './nextTrackTimers'
+import { pauseInEmptyChannel } from '../../services/musicManagement/queueLeaveOptions'
+import { nextTrackTimers } from '../../services/musicManagement/nextTrackTimers'
 import { expectReplacement } from './replacementHealth'
 import { providerHealthService } from '../../services/musicManagement/search/providerHealth'
 import { noteSearchComplete, timePlayAttempt } from './playStageTiming'
@@ -2227,6 +2228,63 @@ describe('track history when a queue is deleted mid-play', () => {
         }
         jest.advanceTimersByTime(1_000)
         expect(run).toHaveBeenCalledTimes(4)
+    })
+
+    it('freezes both existing timers when restore adopts a pause without a playerPause event', () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('restored')
+        let paused = true
+        const setPaused = jest.fn()
+        Object.assign(queue, {
+            options: {
+                leaveOnEmpty: false,
+                leaveOnEnd: false,
+                pauseOnEmpty: true,
+            },
+            channel: { members: { filter: () => ({ size: 0 }) } },
+            node: { isPlaying: () => false, isPaused: () => paused, setPaused },
+        })
+        const lookup = jest.fn()
+        const warm = jest.fn()
+        nextTrackTimers[0].schedule(queue, 15_000, lookup)
+        nextTrackTimers[1].schedule(queue, 45_000, warm)
+        jest.advanceTimersByTime(5_000)
+        expect(pauseInEmptyChannel(queue)).toBe(true)
+        expect(setPaused).not.toHaveBeenCalled()
+        jest.advanceTimersByTime(120_000)
+        expect(lookup.mock.calls.length + warm.mock.calls.length).toBe(0)
+        paused = false
+        handlers.playerResume(queue)
+        jest.advanceTimersByTime(9_999)
+        expect(lookup).not.toHaveBeenCalled()
+        jest.advanceTimersByTime(1)
+        expect(lookup).toHaveBeenCalledTimes(1)
+        jest.advanceTimersByTime(29_999)
+        expect(warm).not.toHaveBeenCalled()
+        jest.advanceTimersByTime(1)
+        expect(warm).toHaveBeenCalledTimes(1)
+        jest.advanceTimersByTime(120_000)
+        expect(lookup).toHaveBeenCalledTimes(1)
+        expect(warm).toHaveBeenCalledTimes(1)
+    })
+
+    it('rechecks the empty hold before firing even if a notification was missed', () => {
+        const queue = makeQueue('missed')
+        let paused = false
+        Object.assign(queue, {
+            options: { leaveOnEmpty: false, leaveOnEnd: false },
+            node: { isPaused: () => paused },
+        })
+        const run = jest.fn()
+        nextTrackTimers[0].schedule(queue, 1000, run)
+        paused = true
+        markPausedOnEmpty(queue)
+        jest.advanceTimersByTime(10_000)
+        expect(run).not.toHaveBeenCalled()
+        paused = false
+        setupHandlers().playerResume(queue)
+        jest.advanceTimersByTime(1)
+        expect(run).toHaveBeenCalledTimes(1)
     })
 
     it('freezes both countdowns across an empty hold and resumes each exactly once', () => {

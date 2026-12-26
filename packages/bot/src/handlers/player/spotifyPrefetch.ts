@@ -1,4 +1,4 @@
-import { spotifyTimers as timers } from './nextTrackTimers'
+import { spotifyTimers as timers } from '../../services/musicManagement/nextTrackTimers'
 import type { GuildQueue, Track } from 'discord-player'
 import { debugLog, warnLog } from '@lucky/shared/utils'
 import {

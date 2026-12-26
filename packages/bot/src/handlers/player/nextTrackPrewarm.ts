@@ -1,4 +1,4 @@
-import { prewarmTimers as timers } from './nextTrackTimers'
+import { prewarmTimers as timers } from '../../services/musicManagement/nextTrackTimers'
 import type { Readable } from 'node:stream'
 import { infoLog } from '@lucky/shared/utils'
 import { isHost } from '../../utils/general/urlHost'

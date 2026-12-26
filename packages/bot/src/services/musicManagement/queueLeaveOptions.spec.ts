@@ -103,6 +103,7 @@ describe('pauseInEmptyChannel', () => {
         ]
         const state = { paused }
         return {
+            guild: { id: 'empty-restore' },
             options: { ...STAY_CONNECTED_LEAVE_OPTIONS, pauseOnEmpty },
             channel: {
                 members: {

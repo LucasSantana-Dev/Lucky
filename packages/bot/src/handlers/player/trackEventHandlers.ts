@@ -1,4 +1,4 @@
-import { nextTrackTimers } from './nextTrackTimers'
+import { nextTrackTimers } from '../../services/musicManagement/nextTrackTimers'
 import {
     noteReplacementRemoval,
     reconcileRemovedTracks,
