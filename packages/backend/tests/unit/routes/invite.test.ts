@@ -75,7 +75,7 @@ describe('GET /invite', () => {
         expect(mockInfoLog).toHaveBeenCalledWith(
             expect.objectContaining({
                 data: {
-                    clickId: expect.stringMatching(/^[A-Za-z0-9_-]{12}$/),
+                    tracked: true,
                     utm_source: undefined,
                     utm_medium: undefined,
                     utm_campaign: undefined,
@@ -147,7 +147,7 @@ describe('GET /invite', () => {
     })
 
     // Roadmap 6/12: 52 clicks and 15 joins could not be tied together.
-    test('carries the click id in the state, the same id as the stored row and the log', async () => {
+    test('carries the click id in the state, matching the stored row without logging it', async () => {
         const res = await request(buildApp()).get('/invite?utm_source=topgg')
         const state = new URL(res.headers.location).searchParams.get('state')
         const clickId = state?.split('.')[2]
@@ -159,7 +159,7 @@ describe('GET /invite', () => {
         )[0]
         expect(clickId).toBeTruthy()
         expect(row.data.id).toBe(clickId)
-        expect(logged.data.clickId).toBe(clickId)
+        expect(logged.data).not.toHaveProperty('clickId')
     })
 
     describe('invite_clicks (#2395)', () => {
@@ -203,6 +203,16 @@ describe('GET /invite', () => {
                 data: { utmCampaign: string }
             }
             expect(arg.data.utmCampaign).toHaveLength(100)
+        })
+
+        test('a stalled insert cannot leave a claimable state or block OAuth', async () => {
+            mockInviteClickCreate.mockReturnValueOnce(new Promise(() => {}))
+            const res = await request(buildApp()).get(
+                '/invite?utm_source=github',
+            )
+            expect(
+                new URL(res.headers.location).searchParams.get('state'),
+            ).toBe('src.github.untracked')
         })
 
         test('still redirects when the insert rejects', async () => {

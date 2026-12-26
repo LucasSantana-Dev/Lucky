@@ -2,7 +2,7 @@ import type { Express, Request, Response } from 'express'
 import { randomBytes } from 'node:crypto'
 import { getPrismaClient, infoLog } from '@lucky/shared/utils'
 import { logAndSwallow, logAndWarn } from '@lucky/shared/utils/error'
-import { buildBotAddUrl } from '@lucky/shared/constants'
+import { buildBotAddUrl, normalizeLandingSource } from '@lucky/shared/constants'
 import { apiLimiter } from '../middleware/rateLimit'
 import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
 import {
@@ -50,7 +50,6 @@ export function newInviteClickId(): string {
 }
 
 type InviteClickFields = {
-    clickId: string
     utm_source?: string
     utm_medium?: string
     utm_campaign?: string
@@ -64,28 +63,46 @@ function reportClickFailure(err: unknown): void {
     try {
         logAndWarn(err, 'invite.recordClick')
     } catch {
-        // Logging failed too; the redirect is already sent, nothing else to do.
+        // Logging failed too; OAuth must still proceed.
     }
 }
 
-// Fire-and-forget (obs P4, #2395): the redirect never waits on this write and
-// a failure only logs.
-function recordInviteClick(fields: InviteClickFields): void {
+// Only expose a claimable state after INSERT commits. A slow database
+// must not strand the browser. Late writes remain unlinked.
+export async function recordInviteClick(
+    fields: InviteClickFields,
+): Promise<string | undefined> {
+    const clickId = newInviteClickId()
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
-        getPrismaClient()
+        const insert = getPrismaClient()
             .inviteClick.create({
                 data: {
-                    id: fields.clickId,
-                    utmSource: cap(fields.utm_source),
+                    id: clickId,
+                    utmSource: fields.utm_source
+                        ? normalizeLandingSource(fields.utm_source)
+                        : null,
                     utmMedium: cap(fields.utm_medium),
                     utmCampaign: cap(fields.utm_campaign),
                     utmContent: cap(fields.utm_content),
                     referrerHost: referrerHostOf(fields.referer),
                 },
             })
-            .catch(reportClickFailure)
+            .then(() => clickId)
+        return await Promise.race([
+            insert,
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(
+                    () => reject(new Error('Invite insert timed out')),
+                    300,
+                )
+            }),
+        ])
     } catch (err) {
         reportClickFailure(err)
+        return undefined
+    } finally {
+        clearTimeout(timer)
     }
 }
 
@@ -115,20 +132,28 @@ export function isLinkCrawler(userAgent: string | undefined): boolean {
 }
 
 export function setupInviteRoute(app: Express): void {
-    app.get('/invite', apiLimiter, (req: Request, res: Response) => {
+    app.get('/invite', apiLimiter, async (req: Request, res: Response) => {
         const utm_source = toUtmString(req.query.utm_source)
         const utm_medium = toUtmString(req.query.utm_medium)
         const utm_campaign = toUtmString(req.query.utm_campaign)
         const utm_content = toUtmString(req.query.utm_content)
-        const clickId = newInviteClickId()
         const userAgent = req.get('user-agent')
         const crawler = isLinkCrawler(userAgent)
+        const clickId = crawler
+            ? undefined
+            : await recordInviteClick({
+                  utm_source,
+                  utm_medium,
+                  utm_campaign,
+                  utm_content,
+                  referer: req.get('referer'),
+              })
 
         try {
             infoLog({
                 message: '[invite] click',
                 data: {
-                    clickId,
+                    tracked: Boolean(clickId),
                     utm_source,
                     utm_medium,
                     utm_campaign,
@@ -146,7 +171,7 @@ export function setupInviteRoute(app: Express): void {
             utm_source,
             redirectUri,
             undefined,
-            clickId,
+            clickId ?? 'untracked',
         )
 
         if (isMetaInAppBrowser(userAgent)) {
@@ -167,16 +192,5 @@ export function setupInviteRoute(app: Express): void {
         } else {
             res.redirect(302, authorizeUrl)
         }
-
-        if (crawler) return
-
-        recordInviteClick({
-            clickId,
-            utm_source,
-            utm_medium,
-            utm_campaign,
-            utm_content,
-            referer: req.get('referer'),
-        })
     })
 }

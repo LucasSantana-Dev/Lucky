@@ -1417,8 +1417,8 @@
         },
         {
             "type": "stat",
-            "title": "Cliques em /invite (período)",
-            "description": "Acessos registrados em /invite, inclusive repetições. Zero registros também pode indicar falha de coleta.",
+            "title": "Cliques em /invite e /api/add (período)",
+            "description": "Desde a implantação do PR #3975, a série inclui /api/add. Antes, só /invite. O histórico não foi recalculado. Evite comparar períodos com coberturas diferentes. Inclui acessos repetidos. Zero registros também pode indicar falha de coleta.",
             "gridPos": {
                 "x": 0,
                 "y": 69,
@@ -1462,8 +1462,8 @@
         },
         {
             "type": "table",
-            "title": "Cliques em /invite por utm_source",
-            "description": "A origem é a etiqueta do link, sem filtro de servidor. Cada acesso registrado conta, inclusive repetições. Não há vínculo com entradas de servidores. Consulte o gráfico diário de entradas e saídas separadamente.",
+            "title": "Cliques em /invite e /api/add por utm_source",
+            "description": "Desde a implantação do PR #3975, a série inclui /api/add. Antes, só /invite. O histórico não foi recalculado. Evite comparar períodos com coberturas diferentes. A origem é a etiqueta do link, sem filtro de servidor. Cada acesso registrado conta, inclusive repetições. Não há vínculo com entradas de servidores. Consulte o gráfico diário de entradas e saídas separadamente.",
             "gridPos": {
                 "x": 4,
                 "y": 69,

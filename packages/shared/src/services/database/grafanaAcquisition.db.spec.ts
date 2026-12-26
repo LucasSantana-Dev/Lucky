@@ -32,9 +32,9 @@ function query(title: string) {
 }
 
 it('keeps click sources independent of membership events in the selected window', async () => {
-    const clicks = query('Cliques em /invite por utm_source')
+    const clicks = query('Cliques em /invite e /api/add por utm_source')
     const daily = query('Entradas e saídas de servidores por dia')
-    const total = query('Cliques em /invite (período)')
+    const total = query('Cliques em /invite e /api/add (período)')
     const result = await getPrismaClient().$transaction(async (tx) => {
         await tx.$executeRaw`SET LOCAL TIME ZONE 'UTC'`
         await tx.$executeRaw`CREATE TEMP TABLE guilds ON COMMIT DROP AS

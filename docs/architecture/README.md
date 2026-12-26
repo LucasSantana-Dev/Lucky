@@ -76,7 +76,7 @@ flowchart LR
 | What happens when Spotify returns 429? | [music-pipeline.md#external-services-and-their-guards](music-pipeline.md#external-services-and-their-guards) |
 | How does the panel skip a track in a Discord call? | [web-panel.md#live-music-control](web-panel.md#live-music-control) |
 | How is a panel request authorized for a Guild? | [web-panel.md#login](web-panel.md#login) |
-| Which invite link brought a new Guild? | [web-panel.md#bot-invite-and-join-attribution](web-panel.md#bot-invite-and-join-attribution) |
+| How does an invite link map to an OAuth authorization? | [web-panel.md#bot-invite-and-oauth-attribution](web-panel.md#bot-invite-and-oauth-attribution) |
 | What happens between merging a PR and the code running? | [infra-and-delivery.md#delivery-pipeline](infra-and-delivery.md#delivery-pipeline) |
 | Which table holds X, who writes it, how long it lives? | [database.md#table-dictionary](database.md#table-dictionary) |
 | Which Redis key holds X? | [infra-and-delivery.md#redis](infra-and-delivery.md#redis) |

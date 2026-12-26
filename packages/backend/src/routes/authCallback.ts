@@ -7,9 +7,10 @@ import {
     telemetryLog,
     warnLog,
 } from '@lucky/shared/utils'
-import { parseAddStateDetails } from '@lucky/shared/constants'
+import { ADD_STATE_PREFIX, parseAddStateDetails } from '@lucky/shared/constants'
 import { discordOAuthService } from '../services/DiscordOAuthService'
 import {
+    isGuildId,
     linkInviteClickToGuild,
     recordGuildJoinSource,
 } from '../services/guildJoinSourceService'
@@ -46,7 +47,7 @@ export async function handleOAuthCallback(
             return
         }
 
-        // Landing add flow (#2750): `state=src.<source>`, scope `bot`. Not a
+        // Landing add flow (#2750): `src.` state prefix, scope `bot`. Not a
         // login, so it never touches the session. The query `guild_id` is
         // attacker controlled, so the code is exchanged with Discord and the
         // guild id is taken from the token response; a forged request has no
@@ -92,49 +93,46 @@ export async function handleOAuthCallback(
                                 'Landing add callback: token response has no guild',
                             data: { source: addSource },
                         })
-                    } else if (guildId) {
-                        const recorded = await recordGuildJoinSource(
-                            guildId,
-                            addSource,
-                        )
-                        if (recorded) joinedGuildId = guildId
-                        else {
-                            warnLog({
-                                message:
-                                    'Landing add callback: invalid guild id from Discord',
-                                data: { source: addSource },
-                            })
-                        }
+                    } else if (isGuildId(guildId)) {
+                        joinedGuildId = guildId
+                        // Accept only the exact canonical state we issue. Legacy
+                        // source-only states and the untracked sentinel still
+                        // finish OAuth but cannot claim an attempt.
+                        const id = addState.clickId
                         const clickLinked =
-                            recorded && addState.clickId
+                            id &&
+                            id.length === 12 &&
+                            state === `${ADD_STATE_PREFIX}${addSource}.${id}`
                                 ? await linkInviteClickToGuild(
-                                      addState.clickId,
+                                      id,
+                                      addSource,
                                       guildId,
                                   ).catch((error: unknown) => {
                                       warnLog({
                                           message:
                                               'Landing add callback: could not link the invite click',
                                           error,
-                                          data: {
-                                              guildId,
-                                              clickId: addState.clickId,
-                                          },
+                                          data: { source: addSource },
                                       })
                                       return false
                                   })
                                 : false
-                        // Info, not debug: this line is what ties a guild
-                        // join to its channel in the logs (query by guildId
-                        // or clickId next to "[invite] click").
+                        const recorded =
+                            clickLinked &&
+                            (await recordGuildJoinSource(guildId, addSource))
                         infoLog({
                             message: 'Guild join source',
                             data: {
-                                guildId,
                                 source: addSource,
-                                clickId: addState.clickId,
                                 recorded,
                                 clickLinked,
                             },
+                        })
+                    } else if (guildId) {
+                        warnLog({
+                            message:
+                                'Landing add callback: invalid guild id from Discord',
+                            data: { source: addSource },
                         })
                     }
                 }
