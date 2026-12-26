@@ -1114,11 +1114,60 @@
         },
         {
             "type": "row",
+            "title": "Uso por guilda sem autoplay (v1)",
+            "collapsed": false,
+            "panels": [],
+            "gridPos": {
+                "x": 0,
+                "y": 80,
+                "w": 24,
+                "h": 1
+            },
+            "id": 21
+        },
+        {
+            "type": "table",
+            "title": "Pedidos e retorno no 8º dia (v1)",
+            "description": "Guildas externas, janelas fixas até agora. As duas primeiras colunas contam guildas distintas em 7 dias: /play concluído como ok e faixa registrada sem autoplay, respectivamente. São sinais independentes. Não comprovam escuta ou pedido individual, pois uma playlist pode gerar várias faixas. Nas demais colunas, entradas deduplicadas há 8 a 28 dias. Ativação = faixa sem autoplay registrada na primeira hora. Retorno = entre as ativadas, quantas registraram outra entre 168h (inclusive) e 192h (exclusive) após a entrada. O horário é o do histórico, geralmente no fim da faixa. Perda de registros afeta as contagens. O WAG histórico inclui autoplay e qualquer comando, até os negados. A retenção histórica aceita atividade posterior ao dia indicado.",
+            "gridPos": {
+                "x": 0,
+                "y": 81,
+                "w": 24,
+                "h": 5
+            },
+            "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "${ds_postgres}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "grafana-postgresql-datasource",
+                        "uid": "${ds_postgres}"
+                    },
+                    "rawSql": "WITH counted_joins AS ( SELECT g, t FROM ( SELECT \"guildDiscordId\" AS g, \"occurredAt\" AS t, lag(\"occurredAt\") OVER (PARTITION BY \"guildDiscordId\" ORDER BY \"occurredAt\") AS prev FROM guild_membership_events WHERE kind = 'JOIN' ) j WHERE prev IS NULL OR t - prev > interval '30 days' ), excluded AS (SELECT unnest(string_to_array('$excluidas', ',')) UNION SELECT \"discordId\" FROM guilds WHERE name ILIKE '%test%' UNION SELECT \"guildDiscordId\" FROM guild_membership_events WHERE \"guildName\" ILIKE '%test%'), recent AS ( SELECT \"guildId\" AS g, \"playedAt\" AS at_time FROM track_history WHERE NOT \"isAutoplay\" AND \"guildId\" NOT IN (SELECT * FROM excluded) AND \"playedAt\" >= now() - interval '28 days' AND \"playedAt\" < now() ), cohort AS ( SELECT j.g, bool_or(r.at_time < j.t + interval '1 hour') AS activated, bool_or(r.at_time >= j.t + interval '7 days') AS returned FROM counted_joins j LEFT JOIN recent r ON r.g = j.g AND r.at_time >= j.t AND r.at_time < j.t + interval '8 days' WHERE j.t >= now() - interval '28 days' AND j.t <= now() - interval '8 days' AND j.g NOT IN (SELECT * FROM excluded) GROUP BY j.g, j.t ) SELECT (SELECT count(DISTINCT \"guildId\") FROM command_events WHERE \"guildId\" NOT IN (SELECT * FROM excluded) AND \"occurredAt\" >= now() - interval '7 days' AND \"occurredAt\" < now() AND kind = 'slash' AND command = 'play' AND outcome = 'ok') AS \"/play ok em 7d\", (SELECT count(DISTINCT g) FROM recent WHERE at_time >= now() - interval '7 days') AS \"Sem autoplay em 7d\", count(*) AS \"Entradas elegíveis\", count(*) FILTER (WHERE activated) AS \"1ª hora\", count(*) FILTER (WHERE activated AND returned) AS \"8º dia\", round(100.0 * count(*) FILTER (WHERE activated AND returned) / nullif(count(*) FILTER (WHERE activated), 0), 1) AS \"Retorno (%)\" FROM cohort",
+                    "format": "table",
+                    "rawQuery": true,
+                    "editorMode": "code",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "sem base"
+                },
+                "overrides": []
+            },
+            "options": {},
+            "id": 22
+        },
+        {
+            "type": "row",
             "title": "Glossário: o que cada termo quer dizer",
             "collapsed": true,
             "gridPos": {
                 "x": 0,
-                "y": 80,
+                "y": 86,
                 "w": 24,
                 "h": 1
             },
@@ -1128,7 +1177,7 @@
                     "title": "Glossário",
                     "gridPos": {
                         "x": 0,
-                        "y": 81,
+                        "y": 87,
                         "w": 24,
                         "h": 16
                     },
@@ -1136,10 +1185,10 @@
                         "mode": "markdown",
                         "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: o Lucky numa call com uma música tocando ou pausada e pelo menos uma pessoa ouvindo. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
                     },
-                    "id": 22
+                    "id": 24
                 }
             ],
-            "id": 21
+            "id": 23
         }
     ]
 }
