@@ -14,6 +14,7 @@ import type {
 } from 'discord.js'
 import { MessageFlags } from 'discord.js'
 import { errorLog, debugLog, captureException } from '@lucky/shared/utils'
+import { markCommandDeliveryFailure } from '../monitoring/commandOutcome'
 import {
     isExpiredInteractionError,
     recordExpiredInteraction,
@@ -124,6 +125,26 @@ class FirstAnswerError extends Error {
     }
 }
 
+function recordDeliveryFailure(
+    interaction: Interaction,
+    error: unknown,
+): boolean {
+    // A 10062 after a successful defer is a failed edit, not an expired first answer.
+    const expired =
+        error instanceof FirstAnswerError && isExpiredInteractionError(error)
+    if (
+        'commandName' in interaction &&
+        'replied' in interaction &&
+        !interaction.replied
+    ) {
+        markCommandDeliveryFailure(
+            interaction,
+            expired ? 'InteractionExpired' : 'InteractionReplyFailed',
+        )
+    }
+    return expired
+}
+
 export const interactionReply = async ({
     interaction,
     content,
@@ -138,12 +159,8 @@ export const interactionReply = async ({
 
         await handleReplyableInteraction(interaction, processedContent)
     } catch (error) {
-        // Only a failed first answer means "expired before acknowledged"; a
-        // 10062 from editReply/followUp after that is a real error.
-        if (
-            error instanceof FirstAnswerError &&
-            isExpiredInteractionError(error)
-        ) {
+        const expired = recordDeliveryFailure(interaction, error)
+        if (expired) {
             recordExpiredInteraction(
                 'commandName' in interaction
                     ? String(interaction.commandName)

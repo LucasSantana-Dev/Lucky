@@ -381,17 +381,18 @@ const dispatchAndRecord = async ({
         signal = { error }
         await replyExecutionError(error, interaction, failureTag)
     }
-    // A handler that replied without throwing may have marked a non-ok
-    // outcome. A thrown error or a gate stop already says more, so it wins.
+    // A thrown error wins. A gate reason wins only if its reply did not fail.
     const marked = takeCommandOutcome(interaction)
-    const hasSignal = 'error' in signal || signal.reason !== undefined
+    const preferSignal =
+        'error' in signal ||
+        (signal.reason !== undefined && marked?.outcome !== 'error')
     recordHandled(
         interaction,
         kind,
         startedAt,
         known,
         signal,
-        hasSignal ? undefined : marked,
+        preferSignal ? undefined : marked,
     )
     // Public music replies leave the channel after a while, so they do not
     // push the music panel out of reach.
@@ -402,7 +403,9 @@ const dispatchAndRecord = async ({
     }
     // After everything else, and only for a slash command that went well.
     const wentWell =
-        known && !hasSignal && (marked === undefined || marked.outcome === 'ok')
+        known &&
+        !preferSignal &&
+        (marked === undefined || marked.outcome === 'ok')
     if (kind === 'slash' && wentWell) {
         // One follow-up per command at most: the taste tip waits its turn
         // when the admin question went out.
