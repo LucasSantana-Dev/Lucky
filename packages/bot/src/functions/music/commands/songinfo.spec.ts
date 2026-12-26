@@ -23,11 +23,9 @@ jest.mock('../../../services/musicManagement/queueResolver', () => ({
     resolveGuildQueue: jest.fn(),
 }))
 
-jest.mock('@lucky/shared/utils/guards', () => ({
-    assertDefined: jest.fn((value: unknown) => value),
-}))
-
 import songinfoCommand from './songinfo'
+import { translatorForInteraction } from '../../../i18n/translatorForInteraction'
+import { translatorFor } from '../../../i18n'
 import { interactionReply } from '../../../utils/general/interactionReply'
 import {
     buildTrackEmbed,
@@ -83,6 +81,91 @@ describe('songinfo command', () => {
         })
 
         expect(interactionReply).not.toHaveBeenCalled()
+    })
+
+    it.each(['advance', 'replace'] as const)(
+        'uses the new track and its progress after a queue change during locale lookup (%s)',
+        async (change) => {
+            const queue = {
+                deleted: false,
+                currentTrack: { title: 'Previous' },
+                node: { createProgressBar: jest.fn(() => 'previous progress') },
+            }
+            const replacement = {
+                currentTrack: { title: 'Next' },
+                node: { createProgressBar: jest.fn(() => 'next progress') },
+            }
+            ;(resolveGuildQueue as jest.Mock).mockReturnValue({ queue })
+            jest.mocked(translatorForInteraction).mockImplementationOnce(
+                async () => {
+                    if (change === 'replace') {
+                        queue.deleted = true
+                        ;(resolveGuildQueue as jest.Mock).mockReturnValue({
+                            queue: replacement,
+                        })
+                    } else {
+                        Object.assign(queue, replacement)
+                    }
+                    return translatorFor('en')
+                },
+            )
+
+            await execute({ client: {}, interaction: createInteraction() })
+
+            expect(buildTrackEmbed).toHaveBeenCalledWith(
+                { from: replacement.currentTrack },
+                'playing',
+                expect.anything(),
+                expect.objectContaining({ progressBar: 'next progress' }),
+            )
+            expect(interactionReply).toHaveBeenCalledTimes(1)
+        },
+    )
+
+    it('uses the not-playing reply if the track ends during locale lookup', async () => {
+        const queue = {
+            currentTrack: { title: 'Ending' } as { title: string } | null,
+            node: { createProgressBar: jest.fn() },
+        }
+        const interaction = createInteraction()
+        ;(resolveGuildQueue as jest.Mock).mockReturnValue({ queue })
+        jest.mocked(translatorForInteraction).mockImplementationOnce(
+            async () => {
+                queue.currentTrack = null
+                jest.mocked(requireCurrentTrack).mockClear()
+                return translatorFor('en')
+            },
+        )
+
+        await execute({ client: {}, interaction })
+
+        expect(requireCurrentTrack).toHaveBeenCalledWith(queue, interaction)
+        expect(buildTrackEmbed).not.toHaveBeenCalled()
+        expect(queue.node.createProgressBar).not.toHaveBeenCalled()
+    })
+
+    it('uses the no-queue reply when the original queue disappears', async () => {
+        const queue = {
+            currentTrack: { title: 'Old' },
+            deleted: false,
+            node: { createProgressBar: jest.fn() },
+        }
+        const interaction = createInteraction()
+        ;(resolveGuildQueue as jest.Mock).mockReturnValue({ queue })
+        jest.mocked(translatorForInteraction).mockImplementationOnce(
+            async () => {
+                queue.deleted = true
+                ;(resolveGuildQueue as jest.Mock).mockReturnValue({
+                    queue: null,
+                })
+                return translatorFor('en')
+            },
+        )
+
+        await execute({ client: {}, interaction })
+
+        expect(requireQueue).toHaveBeenCalledWith(null, interaction)
+        expect(buildTrackEmbed).not.toHaveBeenCalled()
     })
 
     it('replies with a track embed including a progress bar when duration is known', async () => {
