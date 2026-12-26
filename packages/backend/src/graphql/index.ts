@@ -2,11 +2,28 @@ import type { Express, Request } from 'express'
 import { GraphQLError, validate } from 'graphql'
 import { createSchema, createYoga, type Plugin } from 'graphql-yoga'
 import { createContext } from './context'
-import { QUERY_LIMITS, queryLimitsRule } from './limits'
+import { checkSyntaxNesting, QUERY_LIMITS, queryLimitsRule } from './limits'
 import { resolvers } from './resolvers'
 import { typeDefs } from './schema'
 
 const queryLimitsPlugin: Plugin = {
+    // Yoga's GET parser calls JSON.parse before onParams. Classify that
+    // client error here without returning the native parser's details.
+    onRequestParse({ request, url }) {
+        if (request.method !== 'GET') return
+        for (const parameter of ['variables', 'extensions'] as const) {
+            const value = url.searchParams.get(parameter)
+            if (!value) continue // Yoga treats empty parameters as absent.
+            try {
+                JSON.parse(value)
+            } catch (error) {
+                if (!(error instanceof SyntaxError)) throw error
+                throw new GraphQLError(`GET ${parameter} must be valid JSON.`, {
+                    extensions: { code: 'BAD_REQUEST', http: { status: 400 } },
+                })
+            }
+        }
+    },
     // Runs before parse and for every content type, including those that
     // express.json() does not read. `params` is not checked yet at this point.
     onParams({ params }) {
@@ -21,6 +38,7 @@ const queryLimitsPlugin: Plugin = {
                 { extensions: { code: 'QUERY_TOO_COMPLEX' } },
             )
         }
+        if (typeof query === 'string') checkSyntaxNesting(query)
     },
     // The limits run on their own first. Setting a result skips the standard
     // rules, so a query over the limits does not pay for them.

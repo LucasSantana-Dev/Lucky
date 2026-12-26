@@ -458,6 +458,85 @@ describe('GraphQL query limits', () => {
         },
     )
 
+    test.each(['variables', 'extensions'])(
+        'rejects invalid GET %s JSON and accepts valid GET parameters',
+        async (parameter) => {
+            const app = buildApp()
+            const query = 'query ($id: ID!) { guild(id: $id) { id } }'
+            const invalid = await request(app)
+                .get('/api/graphql')
+                .set('accept', 'application/json')
+                .set('x-session', 'valid')
+                .query({ query, [parameter]: '{bad' })
+
+            expect(invalid.status).toBe(400)
+            expect(invalid.body.errors).toEqual([
+                {
+                    message: `GET ${parameter} must be valid JSON.`,
+                    extensions: { code: 'BAD_REQUEST' },
+                },
+            ])
+            expect(session).not.toHaveBeenCalled()
+
+            const valid = await request(app)
+                .get('/api/graphql')
+                .set('accept', 'application/json')
+                .set('x-session', 'valid')
+                .query({
+                    query,
+                    variables: JSON.stringify({ id: GUILD_ID }),
+                    extensions: '{}',
+                })
+
+            expect(valid.status).toBe(200)
+            expect(valid.body.errors).toBeUndefined()
+            expect(valid.body.data).toEqual({ guild: { id: GUILD_ID } })
+        },
+    )
+
+    test.each([
+        [
+            'selection sets',
+            `{${'x{'.repeat(2500)}__typename${'}'.repeat(2501)}`,
+        ],
+        [
+            'list values',
+            `{ guild(id: ${'['.repeat(2500)}"a"${']'.repeat(2500)}) { id } }`,
+        ],
+        [
+            'object values',
+            `{ guild(id: ${'{x:'.repeat(1700)}"a"${'}'.repeat(1700)}) { id } }`,
+        ],
+    ])(
+        'rejects extreme nesting of %s before the recursive parser',
+        async (_name, query) => {
+            const res = await gql(query, 'valid')
+
+            expect(res.status).toBe(400)
+            expect(res.body.errors[0].extensions.code).toBe('QUERY_TOO_COMPLEX')
+            expect(res.body.errors[0].message).toContain('syntax nesting')
+            expect(
+                jest
+                    .mocked(parse)
+                    .mock.calls.filter(([source]) => source === query),
+            ).toHaveLength(0)
+            expect(session).not.toHaveBeenCalled()
+            expect(listGuilds).not.toHaveBeenCalled()
+        },
+    )
+
+    test('does not count braces inside comments or string values as syntax nesting', async () => {
+        const braces = '{'.repeat(501)
+        const res = await gql(
+            `{ guild(id: "${braces}") { id } } # ${braces}`,
+            'valid',
+        )
+
+        expect(res.status).toBe(200)
+        expect(res.body.errors).toBeUndefined()
+        expect(res.body.data).toEqual({ guild: null })
+    })
+
     test('accepts a query of exactly the maximum length', async () => {
         const res = await gql(ofLength(8000), 'valid')
 

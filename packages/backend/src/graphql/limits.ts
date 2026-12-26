@@ -1,6 +1,9 @@
 import {
     GraphQLError,
     Kind,
+    Lexer,
+    Source,
+    TokenKind,
     type ASTVisitor,
     type SelectionSetNode,
     type ValidationContext,
@@ -17,12 +20,58 @@ export const QUERY_LIMITS = {
     maxCost: 30,
     // Selections visited per document, with fragments expanded at each spread.
     maxNodes: 500,
+    // Recursive parser safety ceiling, independent of field depth. The
+    // validation visitor cannot run until the syntax tree exists.
+    maxSyntaxNesting: 500,
     // Characters in the query string. The dashboard's query is about 1,000.
     maxQueryLength: 8000,
     // Request body in bytes. Same as the express.json() default (100 KB),
     // which does not read the other content types.
     maxBodyBytes: 102_400,
 } as const
+
+/** Check delimiter nesting using GraphQL tokens, not raw source characters.
+ *  Literal strings and comments can contain arbitrary braces. A malformed
+ *  token still receives Yoga's usual syntax error from the parser.
+ */
+export function checkSyntaxNesting(query: string): void {
+    const lexer = new Lexer(new Source(query))
+    let nesting = 0
+    for (;;) {
+        let kind: TokenKind
+        try {
+            kind = lexer.advance().kind
+        } catch (error) {
+            if (error instanceof GraphQLError) return
+            throw error
+        }
+        if (kind === TokenKind.EOF) return
+        if (
+            kind === TokenKind.BRACE_L ||
+            kind === TokenKind.BRACKET_L ||
+            kind === TokenKind.PAREN_L
+        ) {
+            nesting += 1
+            if (nesting > QUERY_LIMITS.maxSyntaxNesting) {
+                throw new GraphQLError(
+                    `Query exceeds limits: syntax nesting ${nesting}/${QUERY_LIMITS.maxSyntaxNesting}`,
+                    {
+                        extensions: {
+                            code: 'QUERY_TOO_COMPLEX',
+                            http: { status: 400 },
+                        },
+                    },
+                )
+            }
+        } else if (
+            kind === TokenKind.BRACE_R ||
+            kind === TokenKind.BRACKET_R ||
+            kind === TokenKind.PAREN_R
+        ) {
+            nesting = Math.max(0, nesting - 1)
+        }
+    }
+}
 
 // Fields that reach the database. Each costs 1, or LIST_WEIGHT under `guilds`
 // because they then run once per server the user can open.
