@@ -83,7 +83,7 @@
         {
             "type": "stat",
             "title": "Erros nos logs",
-            "description": "Linhas [ERROR]/[FATAL] do bot, backend e render no período.",
+            "description": "Linhas ERROR/FATAL/CRITICAL do bot, backend e render no período.",
             "gridPos": {
                 "x": 0,
                 "y": 0,
@@ -100,7 +100,7 @@
                         "type": "loki",
                         "uid": "${ds_loki}"
                     },
-                    "expr": "sum(count_over_time({container_name=~\"lucky-(bot|backend|render)\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"` [$__range])) or vector(0)",
+                    "expr": "sum(count_over_time({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"` [$__range])) or (sum(count_over_time({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} [$__range])) * 0)",
                     "legendFormat": "",
                     "queryType": "instant",
                     "refId": "A"
@@ -127,7 +127,8 @@
                     },
                     "color": {
                         "mode": "thresholds"
-                    }
+                    },
+                    "noValue": "Sem dados de log"
                 },
                 "overrides": []
             },
@@ -145,10 +146,54 @@
         },
         {
             "type": "stat",
+            "title": "Avisos nos logs",
+            "description": "Linhas de log WARN no período selecionado. Não é percentual de comandos com erro; o mesmo problema pode gerar avisos e erros. O total pode ser parcial. Confira os três serviços em Lucky: erros.",
+            "gridPos": {
+                "x": 4,
+                "y": 0,
+                "w": 4,
+                "h": 4
+            },
+            "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "${ds_loki}"
+                    },
+                    "expr": "sum(count_over_time({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} |~ `^\\[WARN\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"warn\"` [$__range])) or (sum(count_over_time({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} [$__range])) * 0)",
+                    "legendFormat": "",
+                    "queryType": "instant",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "Sem dados de log"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto"
+            },
+            "id": 2
+        },
+        {
+            "type": "stat",
             "title": "Comandos com erro",
             "description": "Comandos que terminaram em erro. Otimista: comando que trata o erro e responde sozinho conta como ok.",
             "gridPos": {
-                "x": 4,
+                "x": 8,
                 "y": 0,
                 "w": 4,
                 "h": 4
@@ -206,14 +251,14 @@
                 "graphMode": "none",
                 "textMode": "auto"
             },
-            "id": 2
+            "id": 3
         },
         {
             "type": "stat",
             "title": "Erros do painel web (5xx)",
             "description": "Vezes em que o servidor do painel web falhou ao responder. Normal: zero.",
             "gridPos": {
-                "x": 8,
+                "x": 12,
                 "y": 0,
                 "w": 4,
                 "h": 4
@@ -271,14 +316,14 @@
                 "graphMode": "none",
                 "textMode": "auto"
             },
-            "id": 3
+            "id": 4
         },
         {
             "type": "stat",
             "title": "Eventos no Sentry",
             "description": "Erros aceitos pelo Sentry no período (projeto lucky).",
             "gridPos": {
-                "x": 12,
+                "x": 16,
                 "y": 0,
                 "w": 4,
                 "h": 4
@@ -338,14 +383,14 @@
                 "colorMode": "background",
                 "graphMode": "none"
             },
-            "id": 4
+            "id": 5
         },
         {
             "type": "stat",
             "title": "Cards do recap em fallback",
             "description": "Vezes que o card do recap não foi desenhado e o bot mandou só texto.",
             "gridPos": {
-                "x": 16,
+                "x": 20,
                 "y": 0,
                 "w": 4,
                 "h": 4
@@ -399,15 +444,15 @@
                 "graphMode": "none",
                 "textMode": "auto"
             },
-            "id": 5
+            "id": 6
         },
         {
             "type": "stat",
             "title": "Alertas disparando",
             "description": "Alertas automáticos ligados agora. Zero = nada fora do normal.",
             "gridPos": {
-                "x": 20,
-                "y": 0,
+                "x": 0,
+                "y": 4,
                 "w": 4,
                 "h": 4
             },
@@ -459,14 +504,14 @@
                 "graphMode": "none",
                 "textMode": "auto"
             },
-            "id": 6
+            "id": 7
         },
         {
             "type": "timeseries",
             "title": "Erros e avisos nos logs por serviço",
             "description": "Linhas de erro e de aviso por serviço ao longo do tempo. Picos curtos em deploy são normais.",
             "gridPos": {
-                "x": 0,
+                "x": 4,
                 "y": 4,
                 "w": 16,
                 "h": 8
@@ -481,7 +526,7 @@
                         "type": "loki",
                         "uid": "${ds_loki}"
                     },
-                    "expr": "sum by (container_name) (count_over_time({container_name=~\"lucky-(bot|backend|render)\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"` [$__auto]))",
+                    "expr": "sum by (container_name) (count_over_time({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"` [$__auto]))",
                     "legendFormat": "erro {{container_name}}",
                     "queryType": "range",
                     "refId": "A"
@@ -491,7 +536,7 @@
                         "type": "loki",
                         "uid": "${ds_loki}"
                     },
-                    "expr": "sum by (container_name) (count_over_time({container_name=~\"lucky-(bot|backend|render)\"} |~ `^\\[WARN\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"warn\"` [$__auto]))",
+                    "expr": "sum by (container_name) (count_over_time({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} |~ `^\\[WARN\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"warn\"` [$__auto]))",
                     "legendFormat": "aviso {{container_name}}",
                     "queryType": "range",
                     "refId": "B"
@@ -538,15 +583,15 @@
                     "sort": "desc"
                 }
             },
-            "id": 7
+            "id": 8
         },
         {
             "type": "timeseries",
             "title": "Eventos no Sentry por dia",
             "description": "Erros que chegaram ao Sentry por dia. Vazio aqui com erros nos logs = o Sentry não está lendo.",
             "gridPos": {
-                "x": 16,
-                "y": 4,
+                "x": 0,
+                "y": 12,
                 "w": 8,
                 "h": 8
             },
@@ -595,7 +640,191 @@
                     "sort": "desc"
                 }
             },
-            "id": 8
+            "id": 9
+        },
+        {
+            "type": "timeseries",
+            "title": "Avisos por minuto por serviço",
+            "description": "Média de linhas WARN por minuto por contêiner. Réplicas aparecem separadas. Investigue picos e patamares persistentes; avisos podem sinalizar falhas reais. Não some com erros de comandos.",
+            "gridPos": {
+                "x": 0,
+                "y": 20,
+                "w": 24,
+                "h": 8
+            },
+            "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "${ds_loki}"
+                    },
+                    "expr": "sum by (container_name) (rate({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} |~ `^\\[WARN\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"warn\"` [$__auto])) * 60 or (sum by (container_name) (rate({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} [$__auto])) * 0)",
+                    "legendFormat": "{{container_name}}",
+                    "queryType": "range",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "Sem dados de log",
+                    "decimals": 1,
+                    "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "lineWidth": 2,
+                        "showPoints": "never"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "list",
+                    "placement": "bottom",
+                    "showLegend": true
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            },
+            "id": 10
+        },
+        {
+            "type": "stat",
+            "title": "Avisos registrados: bot",
+            "description": "Linhas WARN no período. Zero exige ao menos uma linha deste serviço. Sem leitura, não dá para distinguir silêncio de falha de coleta.",
+            "gridPos": {
+                "x": 0,
+                "y": 28,
+                "w": 8,
+                "h": 4
+            },
+            "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "${ds_loki}"
+                    },
+                    "expr": "sum(count_over_time({container_name=~\"lucky-bot(-[0-9]+)?\"} |~ `^\\[WARN\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"warn\"` [$__range])) or (sum(count_over_time({container_name=~\"lucky-bot(-[0-9]+)?\"} [$__range])) * 0)",
+                    "legendFormat": "",
+                    "queryType": "instant",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "Sem dados de log"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto"
+            },
+            "id": 11
+        },
+        {
+            "type": "stat",
+            "title": "Avisos registrados: backend",
+            "description": "Linhas WARN no período. Zero exige ao menos uma linha deste serviço. Sem leitura, não dá para distinguir silêncio de falha de coleta.",
+            "gridPos": {
+                "x": 8,
+                "y": 28,
+                "w": 8,
+                "h": 4
+            },
+            "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "${ds_loki}"
+                    },
+                    "expr": "sum(count_over_time({container_name=~\"lucky-backend\"} |~ `^\\[WARN\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"warn\"` [$__range])) or (sum(count_over_time({container_name=~\"lucky-backend\"} [$__range])) * 0)",
+                    "legendFormat": "",
+                    "queryType": "instant",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "Sem dados de log"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto"
+            },
+            "id": 12
+        },
+        {
+            "type": "stat",
+            "title": "Avisos registrados: render",
+            "description": "Linhas WARN no período. Zero exige ao menos uma linha deste serviço. Sem leitura, não dá para distinguir silêncio de falha de coleta.",
+            "gridPos": {
+                "x": 16,
+                "y": 28,
+                "w": 8,
+                "h": 4
+            },
+            "datasource": {
+                "type": "loki",
+                "uid": "${ds_loki}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "${ds_loki}"
+                    },
+                    "expr": "sum(count_over_time({container_name=~\"lucky-render\"} |~ `^\\[WARN\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"warn\"` [$__range])) or (sum(count_over_time({container_name=~\"lucky-render\"} [$__range])) * 0)",
+                    "legendFormat": "",
+                    "queryType": "instant",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "Sem dados de log"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto"
+            },
+            "id": 13
         },
         {
             "type": "table",
@@ -603,7 +832,7 @@
             "description": "Os erros que mais se repetem. Comece a investigar pelo topo da lista.",
             "gridPos": {
                 "x": 0,
-                "y": 12,
+                "y": 32,
                 "w": 12,
                 "h": 10
             },
@@ -617,7 +846,7 @@
                         "type": "loki",
                         "uid": "${ds_loki}"
                     },
-                    "expr": "topk(15, sum by (container_name, msg) (count_over_time({container_name=~\"lucky-(bot|backend|render)\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"` | regexp `\"msg\":\"(?P<msg>[^\"]{0,120}?)(?: [0-9]+ms)?\"` [$__range])))",
+                    "expr": "topk(15, sum by (container_name, msg) (count_over_time({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"` | regexp `\"msg\":\"(?P<msg>[^\"]{0,120}?)(?: [0-9]+ms)?\"` [$__range])))",
                     "legendFormat": "",
                     "queryType": "instant",
                     "refId": "A"
@@ -710,15 +939,15 @@
                     }
                 }
             ],
-            "id": 9
+            "id": 14
         },
         {
             "type": "table",
             "title": "Avisos mais frequentes",
-            "description": "Volume alto e repetido costuma ser ruído a corrigir na origem.",
+            "description": "Investigue avisos frequentes: podem revelar falhas reais ou degradação, mesmo sem aumento nos erros.",
             "gridPos": {
                 "x": 12,
-                "y": 12,
+                "y": 32,
                 "w": 12,
                 "h": 10
             },
@@ -732,7 +961,7 @@
                         "type": "loki",
                         "uid": "${ds_loki}"
                     },
-                    "expr": "topk(15, sum by (container_name, msg) (count_over_time({container_name=~\"lucky-(bot|backend|render)\"} |~ `^\\[WARN\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"warn\"` | regexp `\"msg\":\"(?P<msg>[^\"]{0,120}?)(?: [0-9]+ms)?\"` [$__range])))",
+                    "expr": "topk(15, sum by (container_name, msg) (count_over_time({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} |~ `^\\[WARN\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"warn\"` | regexp `\"msg\":\"(?P<msg>[^\"]{0,120}?)(?: [0-9]+ms)?\"` [$__range])))",
                     "legendFormat": "",
                     "queryType": "instant",
                     "refId": "A"
@@ -752,7 +981,7 @@
                     "color": {
                         "mode": "thresholds"
                     },
-                    "noValue": "Nenhum aviso no período"
+                    "noValue": "Sem avisos registrados ou sem dados"
                 },
                 "overrides": [
                     {
@@ -825,7 +1054,7 @@
                     }
                 }
             ],
-            "id": 10
+            "id": 15
         },
         {
             "type": "table",
@@ -833,7 +1062,7 @@
             "description": "user_error = uso errado; denied = sem permissão; error = falha do bot.",
             "gridPos": {
                 "x": 0,
-                "y": 22,
+                "y": 42,
                 "w": 12,
                 "h": 8
             },
@@ -861,7 +1090,7 @@
                 "overrides": []
             },
             "options": {},
-            "id": 11
+            "id": 16
         },
         {
             "type": "table",
@@ -869,7 +1098,7 @@
             "description": "Problemas agrupados pelo Sentry e ainda não resolvidos, do mais frequente ao menos.",
             "gridPos": {
                 "x": 12,
-                "y": 22,
+                "y": 42,
                 "w": 12,
                 "h": 8
             },
@@ -912,7 +1141,7 @@
                     }
                 }
             ],
-            "id": 12
+            "id": 17
         },
         {
             "type": "timeseries",
@@ -920,7 +1149,7 @@
             "description": "Em qual endereço do painel web as falhas aconteceram.",
             "gridPos": {
                 "x": 0,
-                "y": 30,
+                "y": 50,
                 "w": 12,
                 "h": 8
             },
@@ -967,7 +1196,7 @@
                     "sort": "desc"
                 }
             },
-            "id": 13
+            "id": 18
         },
         {
             "type": "state-timeline",
@@ -975,7 +1204,7 @@
             "description": "YouTube/Spotify fora ou limitados. Verde \"ok\" = funcionando; vermelho = degradado.",
             "gridPos": {
                 "x": 12,
-                "y": 30,
+                "y": 50,
                 "w": 12,
                 "h": 8
             },
@@ -1022,7 +1251,7 @@
                     "showLegend": false
                 }
             },
-            "id": 14
+            "id": 19
         },
         {
             "type": "timeseries",
@@ -1030,7 +1259,7 @@
             "description": "Parcela dos /play em que o bridge esgotou todas as etapas (YouTube e SoundCloud), em janela de 15 min, sem contar os que o fallback resgatou. Mesma conta do alerta LuckyPlayFailureRateHigh (#3079).",
             "gridPos": {
                 "x": 0,
-                "y": 38,
+                "y": 58,
                 "w": 12,
                 "h": 8
             },
@@ -1095,7 +1324,7 @@
                     "sort": "desc"
                 }
             },
-            "id": 15
+            "id": 20
         },
         {
             "type": "timeseries",
@@ -1103,7 +1332,7 @@
             "description": "Plays que esgotaram todas as etapas, e falhas do yt-dlp por classe (forbidden = HTTP 403, botcheck = \"not a bot\", empty, timeout, other). forbidden e botcheck abrem o breaker do yt-dlp.",
             "gridPos": {
                 "x": 12,
-                "y": 38,
+                "y": 58,
                 "w": 12,
                 "h": 8
             },
@@ -1160,7 +1389,7 @@
                     "sort": "desc"
                 }
             },
-            "id": 16
+            "id": 21
         },
         {
             "type": "timeseries",
@@ -1168,7 +1397,7 @@
             "description": "Sessão restaurada: depois de um restart o bot volta a tocar a faixa atual (#3151). Autoplay repetiu do histórico: nenhuma sugestão foi escolhida (fontes vazias ou todas rejeitadas) e o autoplay recolocou faixas que a guilda já ouviu. Barras aqui costumam virar um relato de \"o bot está repetindo músicas\".",
             "gridPos": {
                 "x": 0,
-                "y": 46,
+                "y": 66,
                 "w": 24,
                 "h": 8
             },
@@ -1225,7 +1454,7 @@
                     "sort": "desc"
                 }
             },
-            "id": 17
+            "id": 22
         },
         {
             "type": "logs",
@@ -1233,7 +1462,7 @@
             "description": "As últimas linhas de erro dos logs. Clique numa linha para ver servidor, usuário e detalhe.",
             "gridPos": {
                 "x": 0,
-                "y": 54,
+                "y": 74,
                 "w": 24,
                 "h": 10
             },
@@ -1247,7 +1476,7 @@
                         "type": "loki",
                         "uid": "${ds_loki}"
                     },
-                    "expr": "{container_name=~\"lucky-(bot|backend|render)\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"`",
+                    "expr": "{container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"`",
                     "legendFormat": "",
                     "queryType": "range",
                     "refId": "A"
@@ -1263,7 +1492,7 @@
                 "sortOrder": "Descending",
                 "enableLogDetails": true
             },
-            "id": 18
+            "id": 23
         },
         {
             "type": "row",
@@ -1271,7 +1500,7 @@
             "collapsed": true,
             "gridPos": {
                 "x": 0,
-                "y": 64,
+                "y": 84,
                 "w": 24,
                 "h": 1
             },
@@ -1281,7 +1510,7 @@
                     "title": "Glossário",
                     "gridPos": {
                         "x": 0,
-                        "y": 65,
+                        "y": 85,
                         "w": 24,
                         "h": 16
                     },
@@ -1289,10 +1518,10 @@
                         "mode": "markdown",
                         "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: o Lucky numa call com uma música tocando ou pausada e pelo menos uma pessoa ouvindo. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
                     },
-                    "id": 20
+                    "id": 25
                 }
             ],
-            "id": 19
+            "id": 24
         }
     ]
 }

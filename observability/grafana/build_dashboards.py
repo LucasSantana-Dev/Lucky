@@ -58,7 +58,8 @@ ACTIVITY = (
     "(SELECT \"guildId\" AS g, \"playedAt\" AS t FROM track_history "
     "UNION ALL SELECT \"guildId\", \"occurredAt\" FROM command_events WHERE \"guildId\" IS NOT NULL)"
 )
-APP = 'container_name=~"lucky-(bot|backend|render)"'
+APP_CONTAINERS = "lucky-(bot(-[0-9]+)?|backend|render)"
+APP = f'container_name=~"{APP_CONTAINERS}"'
 # Matches the line with the `[LEVEL] ` token (homelab promtail keeps it) and the
 # pure JSON line (Lucky Alloy strips it, #2393), so the panels read both Lokis.
 ERR_LINE = r'|~ `^\[(ERROR|FATAL|CRITICAL)\]|^\{"ts":"[^"]*","level":"(error|fatal|critical)"`'
@@ -290,7 +291,21 @@ LINES = {"drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "
 TS_OPTS = {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": True}, "tooltip": {"mode": "multi", "sort": "desc"}}
 
 FIRING = 'count(ALERTS{alertstate="firing", alertname=~"Lucky.*|HighMemoryUsage|CriticalMemoryUsage|HostMemoryHigh"}) or vector(0)'
-ERRORS_RANGE = f"sum(count_over_time({{{APP}}} {ERR_LINE} [$__range])) or vector(0)"
+# Report zero only if scoped log streams are present.
+def observed_lines(selector, line_filter):
+    sample = f"sum(count_over_time({{{selector}}} [$__range]))"
+    count = f"sum(count_over_time({{{selector}}} {line_filter} [$__range]))"
+    return f"{count} or ({sample} * 0)"
+
+
+ERRORS_RANGE = observed_lines(APP, ERR_LINE)
+WARN_RANGE = observed_lines(APP, WARN_LINE)
+WARN_RATE = (
+    f"sum by (container_name) (rate({{{APP}}} {WARN_LINE} [$__auto])) * 60 "
+    f"or (sum by (container_name) (rate({{{APP}}} [$__auto])) * 0)"
+)
+WARN_DESC = ("Linhas de log WARN no período selecionado. Não é percentual de comandos com erro; "
+             "o mesmo problema pode gerar avisos e erros. O total pode ser parcial. Confira os três serviços em Lucky: erros.")
 WAG_7D = f"SELECT count(DISTINCT g) AS \"Guildas ativas\" FROM {ACTIVITY} a WHERE t >= now() - interval '7 days' AND g NOT IN {EXCL}"
 
 
@@ -302,7 +317,7 @@ def inicio():
         "**Tudo verde = nada a fazer.** Cada número abre o dashboard que explica.\n\n"
         "- **[Lucky: negócio](/d/lucky-negocio)**: quem usa, quanto usa, metas do music-first (WAG, 1ª hora, dia 8), autoplay, votos.\n"
         "- **[Lucky: produto](/d/lucky-produto)**: guildas ativas por dia, semana e mês, retenção D1/D7/D30, comandos por guilda.\n"
-        "- **[Lucky: erros](/d/lucky-erros)**: erros nos logs, comandos que falharam, 5xx, Sentry, alertas.\n"
+        "- **[Lucky: erros](/d/lucky-erros)**: erros e avisos nos logs, taxa de avisos por minuto, comandos que falharam, 5xx, Sentry, alertas.\n"
         "- **[Lucky: sistema](/d/lucky-sistema)**: serviços no ar, memória, CPU, latência, disco.\n"
         "- **[Lucky: logs](/d/lucky-logs)**: linhas de log com filtros (serviço, nível, guildId, userId, correlationId, texto).\n\n"
         "Servidores do Luk, de listagem e de teste ficam fora das contas de uso. Não sabe o que uma sigla quer dizer? "
@@ -315,7 +330,9 @@ def inicio():
     b.stat("Alertas disparando", prom(FIRING, instant=True), th=thresholds((GREEN, 0), (RED, 1)), w=4,
            desc="Alertas do Lucky ativos agora no Prometheus.")
     b.stat("Erros nos logs (período)", loki(ERRORS_RANGE, instant=True), th=thresholds((GREEN, 0), (ORANGE, 1), (RED, 20)), w=4,
-           desc="Linhas [ERROR]/[FATAL] do bot, backend e render no período selecionado.")
+           desc="Linhas ERROR/FATAL/CRITICAL do bot, backend e render no período selecionado.", no_value="Sem dados de log")
+    b.stat("Avisos nos logs (período)", loki(WARN_RANGE, instant=True), w=4,
+           desc=WARN_DESC, no_value="Sem dados de log")
     b.stat("Servidores com o Lucky", prom('max(lucky_bot_guilds_total{state="active"})', instant=True), w=4)
     b.stat("Servidores ativos na semana (WAG)", sql(WAG_7D), th=thresholds((RED, 0), (ORANGE, 10), (GREEN, 20)), w=5,
            desc="Guildas com música tocada ou comando nos últimos 7 dias. Meta music-first: 20 por 3 semanas seguidas.")
@@ -841,7 +858,9 @@ def erros():
               "O que deu errado, onde e quantas vezes. Logs do bot/backend/render (Loki), comandos (Postgres), HTTP (Prometheus) e Sentry.",
               "now-7d", ("erros",))
     b.stat("Erros nos logs", loki(ERRORS_RANGE, instant=True), th=thresholds((GREEN, 0), (ORANGE, 1), (RED, 20)), w=4,
-           desc="Linhas [ERROR]/[FATAL] do bot, backend e render no período.")
+           desc="Linhas ERROR/FATAL/CRITICAL do bot, backend e render no período.", no_value="Sem dados de log")
+    b.stat("Avisos nos logs", loki(WARN_RANGE, instant=True), w=4,
+           desc=WARN_DESC, no_value="Sem dados de log")
     b.stat("Comandos com erro", sql(
         "SELECT round(100.0 * count(*) FILTER (WHERE outcome = 'error') / nullif(count(*), 0), 1) AS \"Erro (%)\" "
         "FROM command_events WHERE $__timeFilter(\"occurredAt\")"), unit="percent",
@@ -869,13 +888,25 @@ def erros():
            "environments": [], "statsCategory": ["error"], "statsFields": ["sum(quantity)"], "statsGroupBy": [],
            "statsOutcome": ["accepted"], "statsInterval": "1d"}], w=8, h=8, custom={**BARS, "stacking": {"mode": "none"}}, options=TS_OPTS)
 
+    b.add("timeseries", "Avisos por minuto por serviço", [loki(WARN_RATE, "{{container_name}}")],
+        w=24, h=8, custom=LINES, options=TS_OPTS, decimals=1, no_value="Sem dados de log",
+        desc="Média de linhas WARN por minuto por contêiner. Réplicas aparecem separadas. Investigue picos e patamares persistentes; "
+             "avisos podem sinalizar falhas reais. Não some com erros de comandos.")
+
+    for service, pattern in (("bot", "bot(-[0-9]+)?"), ("backend", "backend"), ("render", "render")):
+        selector = f'container_name=~"lucky-{pattern}"'
+        b.stat(f"Avisos registrados: {service}", loki(observed_lines(selector, WARN_LINE), instant=True),
+               w=8, no_value="Sem dados de log",
+               desc="Linhas WARN no período. Zero exige ao menos uma linha deste serviço. "
+                    "Sem leitura, não dá para distinguir silêncio de falha de coleta.")
+
     t = top_table("Mensagens de erro mais frequentes",
                   f"topk(15, sum by (container_name, msg) (count_over_time({{{APP}}} {ERR_LINE} {MSG} [$__range])))",
                   "Nenhum erro no período", RED)
     b.add(t.pop("ptype"), t.pop("title"), t.pop("targets"), **t)
     t = top_table("Avisos mais frequentes",
                   f"topk(15, sum by (container_name, msg) (count_over_time({{{APP}}} {WARN_LINE} {MSG} [$__range])))",
-                  "Nenhum aviso no período", ORANGE, desc="Volume alto e repetido costuma ser ruído a corrigir na origem.")
+                  "Sem avisos registrados ou sem dados", ORANGE, desc="Investigue avisos frequentes: podem revelar falhas reais ou degradação, mesmo sem aumento nos erros.")
     b.add(t.pop("ptype"), t.pop("title"), t.pop("targets"), **t)
     b.add("table", "Comandos que não deram certo", [sql(
         "SELECT command AS \"Comando\", outcome AS \"Resultado\", coalesce(\"errorClass\", '') AS \"Erro\", count(*) AS \"Vezes\", "
@@ -1061,7 +1092,7 @@ def logs():
               "now-6h", ("logs",))
     b.variables = [
         custom_var("servico", "Serviço", ["bot : lucky-bot", "backend : lucky-backend", "render : lucky-render"],
-                   "lucky-(bot|backend|render)", "Qual serviço mostrar."),
+                   APP_CONTAINERS, "Qual serviço mostrar; bot inclui réplicas numeradas."),
         # Each value is the whole line regex, so "All" can be `.*` and keep lines with no level
         # (a crash trace, pretty-format output). Same dual form as ERR_LINE: `[LEVEL] {json}`
         # (homelab promtail) or the pure JSON line (Lucky Alloy).
@@ -1075,7 +1106,7 @@ def logs():
     ]
     level = "|~ `$nivel`"
     ids = "|= `$guildId` |= `$userId` |= `$correlationId` |= `$busca`"
-    sel = '{container_name=~"$servico"}'
+    sel = f'{{{APP},container_name=~"$servico(-[0-9]+)?"}}'
     b.text("Como usar", (
         "Escolha **Serviço** e **Nível** e, se quiser, cole um **guildId**, **userId**, **correlationId** ou um trecho de "
         "**Texto** nas caixas do topo; o painel de linhas usa todos os filtros (a descrição de cada painel diz quais usa). Para ver tudo o que uma requisição fez, "
@@ -1093,7 +1124,7 @@ def logs():
                "(guildId, userId, correlationId, error).")
     b.row("Seguir uma requisição")
     b.add("logs", "Seguir uma requisição (correlationId)", [loki(
-        '{container_name=~"lucky-(bot|backend|render)"} |= `"correlationId":"$correlationId"`')], w=24, h=12,
+        f'{{{APP}}} |= `"correlationId":"$correlationId"`')], w=24, h=12,
           options={"showTime": True, "wrapLogMessage": True, "sortOrder": "Ascending", "enableLogDetails": True,
                    "prettifyLogMessage": False, "dedupStrategy": "none"},
           no_value="preencha correlationId no topo",
