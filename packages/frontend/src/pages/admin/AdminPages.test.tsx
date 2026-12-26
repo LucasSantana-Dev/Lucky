@@ -199,8 +199,48 @@ describe('AdminOverviewPage', () => {
             within(requesters).getByTestId('no-comparison'),
         ).toHaveTextContent('no comparison')
         expect(
-            screen.getByText('Played music or used a command in the period'),
+            screen.getByText('Includes autoplay and denied commands'),
         ).toBeInTheDocument()
+    })
+
+    test('autoplay alone and denied commands do not signal adoption', () => {
+        const data = overview()
+        Object.assign(data.kpis, {
+            activeServers: { value: 2, previous: 1 },
+            playingServers: { value: 1, previous: 0 },
+            plays: { value: 3, previous: 1 },
+            requestedPlays: { value: 0, previous: 0 },
+            requesters: { value: 0, previous: 0 },
+            autoplayShare: { value: 1, previous: 1 },
+            commands: { value: 1, previous: 0 },
+        })
+        mockQuery('useAdminOverview', data)
+        renderPage(<AdminOverviewPage />)
+        for (const metric of [
+            'activeServers',
+            'playingServers',
+            'plays',
+            'commands',
+        ]) {
+            expect(
+                document.querySelector(
+                    '[data-metric="' + metric + '"] [data-tone]',
+                ),
+            ).toHaveAttribute('data-tone', 'neutral')
+        }
+        expect(
+            document.querySelector('[data-metric="autoplayShare"]'),
+        ).toHaveTextContent('100%')
+        expect(
+            document.querySelector('[data-metric="requestedPlays"]'),
+        ).toHaveTextContent('Tracks without autoplay')
+        expect(
+            document.querySelector('[data-metric="requestedPlays"] p'),
+        ).toHaveTextContent('0')
+        expect(
+            document.querySelector('[data-metric="plays"] p'),
+        ).toHaveTextContent('3')
+        expect(screen.getByText(/Recorded activity alone/)).toBeInTheDocument()
     })
 
     test('health bar links to servers filtered by that state, keeping period and scope', () => {

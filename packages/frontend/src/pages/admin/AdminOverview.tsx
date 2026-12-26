@@ -269,6 +269,9 @@ function OverviewContent({ data }: Readonly<{ data: AdminOverview }>) {
     return (
         <div className='space-y-5'>
             <LiveStrip />
+            <p className='text-sm text-lucky-text-secondary'>
+                {t('admin.overview.activityNote')}
+            </p>
 
             {OVERVIEW_KPIS.map(({ group, items }) => (
                 <section key={group} aria-labelledby={`kpi-${group}`}>
