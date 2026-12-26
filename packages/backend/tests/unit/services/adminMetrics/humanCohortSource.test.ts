@@ -236,3 +236,58 @@ it('keeps the verified first date when only a later JOIN is visible', async () =
     })
     expect(evidence).not.toHaveBeenCalled()
 })
+
+it.each([
+    [
+        'an earlier JOIN',
+        [join('old', -40), join('old', -3, 'LEAVE'), join('old', 2)],
+    ],
+    ['a leading LEAVE', [join('old', -3, 'LEAVE'), join('old', 2)]],
+] as const)(
+    'rejects a first-install proof contradicted by %s without adding a Guild',
+    async (_, history) => {
+        const { read } = fixture(
+            [join('new'), ...history],
+            [play('new', 0), play('old', 3)],
+        )
+        const rows = await read(
+            new Map([
+                ['new', proof()],
+                ['old', proof([[2, 28]], 2)],
+            ]),
+        )
+        expect(rows[0]).toEqual({
+            mature: 1,
+            unavailable: 0,
+            populationConflict: true,
+            activated: null,
+            successes: null,
+        })
+        expect(rows[1]).toEqual(rows[0])
+    },
+)
+
+it('keeps valid pre-window reentries outside the population without blocking the cohort', async () => {
+    const { read } = fixture(
+        [
+            join('new'),
+            join('old', -40),
+            join('old', -3, 'LEAVE'),
+            join('old', 2),
+        ],
+        [play('new', 0), play('old', 3)],
+    )
+    const rows = await read(
+        new Map([
+            ['new', proof()],
+            ['old', proof([[-40, -3]], -40)],
+        ]),
+    )
+    expect(rows[0]).toEqual({
+        mature: 1,
+        unavailable: 0,
+        activated: 1,
+        successes: 1,
+    })
+    expect(rows[1].successes).toBe(0)
+})

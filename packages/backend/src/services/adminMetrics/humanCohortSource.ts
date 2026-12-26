@@ -70,11 +70,13 @@ function episodeAt(
 // Proof can establish a missing population member, never a playable episode.
 // Only a matching membership event can unlock request evidence.
 function includeMissingJoins(
+    firstEventAt: ReadonlyMap<string, number>,
     episodes: Map<string, Episode>,
     query: CohortQuery,
 ) {
     const { coverage, excluded, from, to, asOf } = query
-    if (!coverage) return
+    if (!coverage) return false
+    let populationConflict = false
     const ignored = new Set(excluded)
     for (const [id, { firstInstalledAt }] of coverage) {
         if (
@@ -88,10 +90,18 @@ function includeMissingJoins(
             continue
         const observed = episodes.get(id)
         const time = firstInstalledAt.getTime()
+        // An earlier JOIN or LEAVE proves membership before this claim.
+        // Flag the conflict separately, never count a rejoin as acquisition.
+        const earliest = firstEventAt.get(id)
+        if (earliest !== undefined && earliest < time) {
+            populationConflict = true
+            continue
+        }
         // A later JOIN may be a reinstallation after a lost first JOIN.
         if (!observed || time < observed.firstInstalledAt)
             episodes.set(id, episodeAt(time))
     }
+    return populationConflict
 }
 
 type Reader = Pick<Db, 'guildMembershipEvent' | 'playRequest'>
@@ -111,12 +121,12 @@ async function firstEpisodes(db: Reader, query: CohortQuery) {
         ],
         select: { guildDiscordId: true, occurredAt: true, kind: true },
     })
-    const seen = new Set<string>()
+    const firstEventAt = new Map<string, number>()
     const episodes = new Map<string, Episode>()
     for (const { guildDiscordId: id, kind, occurredAt } of events) {
         const time = occurredAt.getTime()
-        if (!seen.has(id)) {
-            seen.add(id)
+        if (!firstEventAt.has(id)) {
+            firstEventAt.set(id, time)
             // A leading LEAVE also proves this Guild was installed earlier.
             if (kind === 'JOIN' && occurredAt >= from && occurredAt < to) {
                 episodes.set(id, episodeAt(time, coverage?.get(id)))
@@ -132,8 +142,12 @@ async function firstEpisodes(db: Reader, query: CohortQuery) {
             episode.firstRejoinedAt ??= time
         }
     }
-    includeMissingJoins(episodes, query)
-    return episodes
+    const populationConflict = includeMissingJoins(
+        firstEventAt,
+        episodes,
+        query,
+    )
+    return { episodes, populationConflict }
 }
 
 /** Read only first installations in [from,to). Return counts, never Guild or
@@ -141,7 +155,20 @@ async function firstEpisodes(db: Reader, query: CohortQuery) {
  */
 export async function readHumanCohortV2(db: Reader, query: CohortQuery) {
     const { from, to, asOf } = query
-    const episodes = await firstEpisodes(db, query)
+    const { episodes, populationConflict } = await firstEpisodes(db, query)
+    if (populationConflict) {
+        // Counts of unavailable members refer only to the observed cohort.
+        // Contradictions outside its denominator invalidate the whole read.
+        return summarizeHumanCohortV2(
+            [...episodes.values()],
+            asOf.getTime(),
+        ).map((row) => ({
+            ...row,
+            populationConflict: true,
+            activated: null,
+            successes: null,
+        }))
+    }
     const cutoff = new Date(
         Math.min(asOf.getTime(), to.getTime() + 28 * 86_400_000),
     )
