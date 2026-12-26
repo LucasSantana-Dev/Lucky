@@ -128,17 +128,29 @@ test.describe('Admin panel', () => {
         await expect(page.locator('[data-metric]')).toHaveCount(13)
         await expect(
             page.locator('[data-metric="activeServers"]'),
-        ).toContainText('Tocaram música ou usaram algum comando no período')
+        ).toContainText('Inclui autoplay e comandos negados')
+        await expect(
+            page.locator('[data-metric="requestedPlays"]'),
+        ).toContainText('Faixas sem autoplay')
+        await expect(
+            page.locator('[data-metric="activeServers"] [data-tone]'),
+        ).toHaveAttribute('data-tone', 'neutral')
         // External only by default: 5 of the 6 sessions.
         await expect(page.getByTestId('live-strip')).toContainText(
             '5 sessões agora',
         )
 
         // Every KPI explains itself on keyboard focus.
-        await page
+        const p95Hint = page
             .locator('[data-metric="commandP95Ms"]')
             .getByRole('button', { name: /^O que é/ })
+        await page
+            .locator('[data-metric="commandErrorRate"]')
+            .getByRole('button', { name: /^O que é/ })
             .focus()
+        await p95Hint.scrollIntoViewIfNeeded()
+        await page.keyboard.press('Tab')
+        await expect(p95Hint).toBeFocused()
         await expect(page.getByRole('tooltip')).toContainText(
             '95 de cada 100 comandos',
         )

@@ -17,19 +17,19 @@ export const OVERVIEW_KPIS: Array<{
     {
         group: 'servers',
         items: [
-            { metric: 'activeServers', format: 'number', polarity: 'up' },
-            { metric: 'playingServers', format: 'number', polarity: 'up' },
-            { metric: 'newServers', format: 'number', polarity: 'up' },
+            { metric: 'activeServers', format: 'number', polarity: 'none' },
+            { metric: 'playingServers', format: 'number', polarity: 'none' },
+            { metric: 'newServers', format: 'number', polarity: 'none' },
             { metric: 'leftServers', format: 'number', polarity: 'down' },
-            { metric: 'totalServers', format: 'number', polarity: 'up' },
+            { metric: 'totalServers', format: 'number', polarity: 'none' },
         ],
     },
     {
         group: 'music',
         items: [
-            { metric: 'plays', format: 'number', polarity: 'up' },
-            { metric: 'requestedPlays', format: 'number', polarity: 'up' },
-            { metric: 'requesters', format: 'number', polarity: 'up' },
+            { metric: 'plays', format: 'number', polarity: 'none' },
+            { metric: 'requestedPlays', format: 'number', polarity: 'none' },
+            { metric: 'requesters', format: 'number', polarity: 'none' },
             {
                 metric: 'skipRate',
                 sample: 'plays',
@@ -47,7 +47,7 @@ export const OVERVIEW_KPIS: Array<{
     {
         group: 'commands',
         items: [
-            { metric: 'commands', format: 'number', polarity: 'up' },
+            { metric: 'commands', format: 'number', polarity: 'none' },
             {
                 metric: 'commandErrorRate',
                 sample: 'commands',

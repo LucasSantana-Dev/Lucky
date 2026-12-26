@@ -571,7 +571,7 @@
             "liveNow": "Live now",
             "liveUnavailable": "No reading from the bot right now.",
             "openLive": "Open Live",
-            "allClear": "Nothing needs attention right now.",
+            "allClear": "No alerts in this summary.",
             "supportTitle": "Support",
             "supportNew_one": "{{count}} new report",
             "supportNew_other": "{{count}} new reports",
@@ -586,7 +586,8 @@
             "activeSummary": "Active servers per period bucket, peak of {{max}}.",
             "joinsSummary": "Servers added: {{joins}}; removed: {{leaves}}.",
             "joined": "Added",
-            "left": "Removed"
+            "left": "Removed",
+            "activityNote": "Recorded activity alone cannot establish adoption. Compare tracks without autoplay and distinct requesters with total tracks."
         },
         "live": {
             "title": "Live",
@@ -736,18 +737,18 @@
             "metrics": {
                 "totalServers": {
                     "label": "Servers with Lucky",
-                    "short": "Servers Lucky is in right now",
-                    "help": "How many servers have Lucky installed today. It is a total, so it has no comparison with the previous period."
+                    "short": "Directory entries with no recorded exit",
+                    "help": "Counts directory entries with no recorded exit. Live uses the Discord cache and different exclusions."
                 },
                 "activeServers": {
                     "label": "Active servers",
-                    "short": "Played music or used a command in the period",
-                    "help": "Servers that played music or used any command in the period. This is the main growth number: higher is better."
+                    "short": "Includes autoplay and denied commands",
+                    "help": "Distinct servers with a recorded track or command, including autoplay, failed commands and denied actions."
                 },
                 "playingServers": {
                     "label": "Servers playing music",
-                    "short": "Played at least one song in the period",
-                    "help": "Servers that played at least one song in the period, counting autoplay. Higher is better."
+                    "short": "At least one recorded track, including autoplay",
+                    "help": "Servers with track history during the period. A skipped or automatic track counts too."
                 },
                 "newServers": {
                     "label": "New servers",
@@ -766,8 +767,8 @@
                 },
                 "health": {
                     "label": "Health",
-                    "short": "How the server uses Lucky lately",
-                    "help": "A label for how much the server has used Lucky lately, from active to left. Open the glossary to see the rule of each one."
+                    "short": "Recent track activity, including autoplay",
+                    "help": "Based on membership and recent track history. Autoplay can make a server active without new requests."
                 },
                 "members": {
                     "label": "Members",
@@ -792,17 +793,17 @@
                 "plays": {
                     "label": "Songs played",
                     "short": "Every song played, autoplay included",
-                    "help": "Every song that started playing in the period, counting the ones autoplay picked. Higher is better."
+                    "help": "History records tracks at the end or on a skip, including autoplay. It does not confirm that anyone heard the full track."
                 },
                 "requestedPlays": {
-                    "label": "Songs people asked for",
-                    "short": "Played because someone asked",
-                    "help": "Songs that played because a person asked for them, without autoplay. Shows real use: higher is better."
+                    "label": "Tracks without autoplay",
+                    "short": "Includes individual playlist tracks",
+                    "help": "Tracks without the autoplay flag. One request can add several tracks, and a missing flag also counts here."
                 },
                 "requesters": {
                     "label": "People asking for music",
                     "short": "Different people who asked",
-                    "help": "How many different people asked Lucky for a song in the period. Higher is better."
+                    "help": "Distinct requester accounts on tracks without autoplay. Tracks with no recorded requester do not add to this count."
                 },
                 "skipRate": {
                     "label": "Skipped songs",
@@ -826,8 +827,8 @@
                 },
                 "commands": {
                     "label": "Commands used",
-                    "short": "Every command run",
-                    "help": "How many times people ran a Lucky command (like /play) in the period. Higher means more use."
+                    "short": "Recorded actions, including failures",
+                    "help": "Recorded commands and component interactions, including denied and failed attempts."
                 },
                 "command": {
                     "label": "Command",
@@ -897,7 +898,7 @@
                 "chartActive": {
                     "label": "Active servers over time",
                     "short": "Active servers, and the ones that played music",
-                    "help": "For each hour or day: the wide bar is active servers (music or a command), the thin bar inside is servers that played music. Taller is better."
+                    "help": "The wide bar counts servers with a track or command, including autoplay and denied commands. The narrow bar counts servers with music playback."
                 },
                 "chartJoinsLeaves": {
                     "label": "Servers joining and leaving",
@@ -906,8 +907,8 @@
                 },
                 "healthDistribution": {
                     "label": "Servers by health",
-                    "short": "Click a state to see those servers",
-                    "help": "How many servers are in each health state right now. Click a state to open the servers list filtered by it."
+                    "short": "Includes autoplay and departed servers",
+                    "help": "Current states, independent of the period filter. Autoplay counts as activity. Select a state to see its servers."
                 },
                 "attention": {
                     "label": "Needs attention",

@@ -571,7 +571,7 @@
             "liveNow": "En vivo ahora",
             "liveUnavailable": "Sin lectura del bot ahora.",
             "openLive": "Abrir En vivo",
-            "allClear": "Nada requiere atención ahora.",
+            "allClear": "Sin alertas en este resumen.",
             "supportTitle": "Soporte",
             "supportNew_one": "{{count}} reporte nuevo",
             "supportNew_other": "{{count}} reportes nuevos",
@@ -586,7 +586,8 @@
             "activeSummary": "Servidores activos por intervalo del período, pico de {{max}}.",
             "joinsSummary": "Servidores añadidos: {{joins}}; eliminados: {{leaves}}.",
             "joined": "Agregaron",
-            "left": "Quitaron"
+            "left": "Quitaron",
+            "activityNote": "La actividad registrada por sí sola no demuestra adopción. Compara las pistas sin autoplay y los solicitantes distintos con el total de pistas."
         },
         "live": {
             "title": "En vivo",
@@ -736,18 +737,18 @@
             "metrics": {
                 "totalServers": {
                     "label": "Servidores con Lucky",
-                    "short": "Servidores donde está Lucky ahora",
-                    "help": "Cuántos servidores tienen Lucky instalado hoy. Es un total, así que no tiene comparación con el período anterior."
+                    "short": "Registros sin salida registrada",
+                    "help": "Cuenta registros sin salida registrada. En vivo usa la caché de Discord y otras reglas de exclusión."
                 },
                 "activeServers": {
                     "label": "Servidores activos",
-                    "short": "Pusieron música o usaron algún comando en el período",
-                    "help": "Servidores que pusieron música o usaron algún comando en el período. Es el número principal de crecimiento: cuanto más alto, mejor."
+                    "short": "Incluye autoplay y comandos denegados",
+                    "help": "Servidores distintos con una pista o comando registrado, incluidos autoplay, fallos y acciones denegadas."
                 },
                 "playingServers": {
                     "label": "Servidores con música",
-                    "short": "Pusieron al menos una canción en el período",
-                    "help": "Servidores que pusieron al menos una canción en el período, contando el autoplay. Cuanto más alto, mejor."
+                    "short": "Al menos una pista registrada, incluido autoplay",
+                    "help": "Servidores con pistas en el historial del período. También cuentan las pistas saltadas o automáticas."
                 },
                 "newServers": {
                     "label": "Servidores nuevos",
@@ -766,8 +767,8 @@
                 },
                 "health": {
                     "label": "Estado",
-                    "short": "Cómo usa Lucky el servidor últimamente",
-                    "help": "Una etiqueta de cuánto ha usado Lucky el servidor últimamente, de activo a se fue. Abre el glosario para ver la regla de cada una."
+                    "short": "Actividad musical reciente, incluido autoplay",
+                    "help": "Se basa en la presencia del bot y el historial reciente. El autoplay puede mantener activo un servidor sin peticiones nuevas."
                 },
                 "members": {
                     "label": "Miembros",
@@ -792,17 +793,17 @@
                 "plays": {
                     "label": "Canciones puestas",
                     "short": "Toda canción puesta, con autoplay",
-                    "help": "Toda canción que empezó a sonar en el período, contando las que eligió el autoplay. Cuanto más alto, mejor."
+                    "help": "El historial registra pistas al terminar o saltar, incluido autoplay. No confirma que alguien haya escuchado la pista completa."
                 },
                 "requestedPlays": {
-                    "label": "Canciones pedidas",
-                    "short": "Sonaron porque alguien las pidió",
-                    "help": "Canciones que sonaron porque una persona las pidió, sin contar el autoplay. Muestra el uso real: cuanto más alto, mejor."
+                    "label": "Pistas sin autoplay",
+                    "short": "Incluye cada pista de una playlist",
+                    "help": "Pistas sin la marca de autoplay. Una petición puede añadir varias pistas y la falta de esa marca también cuenta."
                 },
                 "requesters": {
                     "label": "Personas pidiendo música",
                     "short": "Personas distintas que pidieron",
-                    "help": "Cuántas personas distintas le pidieron una canción a Lucky en el período. Cuanto más alto, mejor."
+                    "help": "Cuentas distintas registradas como solicitantes de pistas sin autoplay. Las pistas sin solicitante identificado no aumentan el total."
                 },
                 "skipRate": {
                     "label": "Canciones saltadas",
@@ -826,8 +827,8 @@
                 },
                 "commands": {
                     "label": "Comandos usados",
-                    "short": "Cada comando ejecutado",
-                    "help": "Cuántas veces se usó un comando de Lucky (como /play) en el período. Más alto significa más uso."
+                    "short": "Acciones registradas, incluidos fallos",
+                    "help": "Comandos e interacciones con componentes registrados, incluidos intentos denegados y fallos."
                 },
                 "command": {
                     "label": "Comando",
@@ -897,7 +898,7 @@
                 "chartActive": {
                     "label": "Servidores activos en el tiempo",
                     "short": "Servidores activos y los que pusieron música",
-                    "help": "Para cada hora o día: la barra ancha son los servidores activos (música o comando) y la barra fina dentro son los que pusieron música. Más alto es mejor."
+                    "help": "La barra ancha cuenta servidores con pista o comando, incluidos autoplay y comandos denegados. La estrecha cuenta servidores con reproducción de música."
                 },
                 "chartJoinsLeaves": {
                     "label": "Servidores que entran y salen",
@@ -906,8 +907,8 @@
                 },
                 "healthDistribution": {
                     "label": "Servidores por estado",
-                    "short": "Haz clic en un estado para ver esos servidores",
-                    "help": "Cuántos servidores hay en cada estado ahora. Haz clic en un estado para abrir la lista de servidores filtrada."
+                    "short": "Incluye autoplay y servidores que se fueron",
+                    "help": "Estado actual, independiente del período. El autoplay cuenta como actividad. Selecciona un estado para ver sus servidores."
                 },
                 "attention": {
                     "label": "Requiere atención",
