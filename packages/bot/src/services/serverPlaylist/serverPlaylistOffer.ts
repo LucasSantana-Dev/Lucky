@@ -28,6 +28,7 @@ import {
     offerChannelId,
     recentlyIn,
     releaseCappedOffer,
+    resolveOfferChannel,
     voiceBlocker,
     type OfferCap,
     type OfferOutcome,
@@ -174,14 +175,14 @@ export async function buildServerPlaylistMessage(
     guild: PlaylistGuild,
     tracks: ServerPlaylistTrack[],
     t: TFunction,
-    { buttons }: { buttons: boolean },
+    { buttons, canAttach = true }: { buttons: boolean; canAttach?: boolean },
     render: typeof renderServerPlaylistCard = renderServerPlaylistCard,
 ): Promise<{
     embeds: EmbedBuilder[]
     components: ActionRowBuilder<ButtonBuilder>[]
     files: AttachmentBuilder[]
 }> {
-    const card = await render(guild, tracks, t)
+    const card = canAttach ? await render(guild, tracks, t) : null
     return {
         embeds: [buildServerPlaylistEmbed(tracks, t, guild, card !== null)],
         components: buttons ? [buildServerPlaylistRow(t)] : [],
@@ -214,6 +215,7 @@ export async function sendWithCardFallback<T>(
 
 type ReadyOffer = {
     channel: SendableChannels
+    canAttach: boolean
     tracks: ServerPlaylistTrack[]
 }
 
@@ -235,6 +237,8 @@ async function readyToOffer(
 
     const target = await offerChannelId(guildId)
     if (typeof target === 'string') return target
+    const destination = resolveOfferChannel(guild, target.channelId)
+    if (!destination) return 'no_channel'
 
     const tracks = await getServerPlaylist(guildId, new Date(now))
     if (tracks.length < MIN_PLAYLIST_TRACKS) {
@@ -242,9 +246,7 @@ async function readyToOffer(
         return 'not_enough_tracks'
     }
 
-    const channel = guild.channels.cache.get(target.channelId)
-    if (!channel?.isSendable()) return 'no_channel'
-    return { channel, tracks }
+    return { ...destination, tracks }
 }
 
 /**
@@ -264,7 +266,7 @@ export async function offerServerPlaylist(
     try {
         const ready = await readyToOffer(client, guild, memberId, now)
         if (typeof ready === 'string') return ready
-        const { channel, tracks } = ready
+        const { channel, canAttach, tracks } = ready
         const t = await translatorForInteraction({ guildId, guild })
         if (!(await claimOffer(guildId, now))) return 'already_offered'
 
@@ -278,6 +280,7 @@ export async function offerServerPlaylist(
                     }),
                 await buildServerPlaylistMessage(guild, tracks, t, {
                     buttons: true,
+                    canAttach,
                 }),
             )
         } catch (error) {

@@ -1,5 +1,10 @@
 import { partial } from '../../../tests/utils/partial.js'
-import type { Guild, VoiceState } from 'discord.js'
+import {
+    PermissionFlagsBits,
+    PermissionsBitField,
+    type Guild,
+    type VoiceState,
+} from 'discord.js'
 
 const prisma = { guildSettings: { findUnique: jest.fn() } }
 const errorLogMock = jest.fn()
@@ -75,10 +80,25 @@ function setup({
     memberInVoice = true,
     botInVoice = false,
     textChannel = true,
+    denyPermission = 0n,
+    isThread = false,
 } = {}) {
     const message = { edit: jest.fn().mockResolvedValue(undefined) }
     const send = jest.fn().mockResolvedValue(message)
-    const channel = { isSendable: () => textChannel, send }
+    const permissions = new PermissionsBitField([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.EmbedLinks,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.SendMessagesInThreads,
+    ]).remove(denyPermission)
+    const permissionsFor = jest.fn().mockReturnValue(permissions)
+    const channel = {
+        isSendable: () => textChannel,
+        isThread: () => isThread,
+        permissionsFor,
+        send,
+    }
     const guild = partial<Guild>({
         id: 'g1',
         name: 'Palácio',
@@ -90,7 +110,7 @@ function setup({
         },
         channels: { cache: new Map([['recap-ch', channel]]) },
     })
-    return { guild, send, message }
+    return { guild, send, message, permissionsFor }
 }
 
 const offer = (guild: Guild, now = INSIDE) =>
@@ -241,6 +261,26 @@ describe('offerChristmasMix', () => {
         expect(send).toHaveBeenCalledTimes(1)
         expect(redis.setNxPx).not.toHaveBeenCalled()
     })
+
+    it.each([
+        ['view', PermissionFlagsBits.ViewChannel],
+        ['send', PermissionFlagsBits.SendMessages],
+        ['embeds', PermissionFlagsBits.EmbedLinks],
+    ] as const)(
+        'does not claim or send without %s permission',
+        async (_, denyPermission) => {
+            const { guild, send, permissionsFor } = setup({ denyPermission })
+            send.mockRejectedValue(new Error('Missing Permissions'))
+
+            await expect(offer(guild)).resolves.toBe('no_channel')
+
+            expect(permissionsFor).toHaveBeenCalledWith(guild.members.me)
+            expect(send).not.toHaveBeenCalled()
+            expect(redis.setNxPx).not.toHaveBeenCalled()
+            expect(redis.del).not.toHaveBeenCalled()
+            expect(errorLogMock).not.toHaveBeenCalled()
+        },
+    )
 
     it('gives the claim back when sending fails', async () => {
         const { guild, send } = setup()
