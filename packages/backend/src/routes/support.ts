@@ -207,28 +207,22 @@ async function notifyStaffChannel(
 
 // Zod schema for POST /api/support body
 const createSupportSchema = z.object({
-    // Multipart encoding expands textarea line feeds to CRLF. Restore the
-    // browser's character count before validating and storing the report.
+    // Multipart encoding expands textarea line feeds to CRLF, and text pasted
+    // from a terminal carries control characters. Clean both before validating
+    // and storing the report. NUL cannot stay: PostgreSQL text cannot store it.
     context: z
         .string()
-        .transform((value) => value.replace(/\r\n/g, '\n'))
-        .pipe(
-            z
-                .string()
-                .min(1, 'Context required')
-                .max(4000)
-                .refine((value) => {
-                    // Only tabs and line feeds are valid ASCII controls in
-                    // free text. NUL cannot be stored in PostgreSQL text.
-                    return ![...value].some((char) => {
-                        const code = char.charCodeAt(0)
-                        return (
-                            (code < 32 && code !== 9 && code !== 10) ||
-                            (code >= 127 && code <= 159)
-                        )
-                    })
-                }, 'Forbidden context control character'),
-        ),
+        .transform((value) =>
+            value
+                .replace(/\r\n?|[\f\v]/g, '\n')
+                // ANSI CSI sequences go whole, leaving no "[31m" behind.
+                // eslint-disable-next-line no-control-regex
+                .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+                // Every other control character except tab and line feed.
+                // eslint-disable-next-line no-control-regex
+                .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, ''),
+        )
+        .pipe(z.string().min(1, 'Context required').max(4000)),
     // correlationId: minted as 8 URL-safe chars; allow headroom, not free text
     cid: z
         .string()

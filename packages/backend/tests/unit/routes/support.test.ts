@@ -290,22 +290,58 @@ describe('POST /api/support', () => {
     })
 
     it.each([
-        ['NUL', '\u0000'],
-        ['ESC', '\u001b'],
-        ['isolated CR', '\r'],
-        ['DEL', '\u007f'],
-        ['C1', '\u009b'],
+        ['NUL', 'before\u0000after', 'beforeafter'],
+        ['ESC alone', 'before\u001bafter', 'beforeafter'],
+        [
+            'ANSI colour sequences',
+            '\u001b[31mred\u001b[0m and \u001b[?25lhidden',
+            'red and hidden',
+        ],
+        ['CRLF', 'before\r\nafter', 'before\nafter'],
+        ['lone CR', 'before\rafter', 'before\nafter'],
+        ['form feed', 'before\fafter', 'before\nafter'],
+        ['vertical tab', 'before\u000bafter', 'before\nafter'],
+        ['DEL', 'before\u007fafter', 'beforeafter'],
+        ['C1', 'before\u009bafter\u0080\u009f', 'beforeafter'],
+        [
+            'preserved printable text',
+            'a\tb\nação é 👩\u200d💻 [31m\u00a0',
+            'a\tb\nação é 👩\u200d💻 [31m\u00a0',
+        ],
     ])(
-        'rejects a context containing a forbidden %s control character',
-        async (_name, control) => {
+        'cleans control characters from the context: %s',
+        async (_name, context, cleaned) => {
             const res = await request(app)
                 .post('/api/support')
-                .field('context', `before${control}after`)
+                .field('context', context)
 
-            expect(res.status).toBe(400)
-            expect(createMock).not.toHaveBeenCalled()
+            expect(res.status).toBe(201)
+            expect(createMock).toHaveBeenCalledWith(
+                expect.objectContaining({ context: cleaned }),
+            )
         },
     )
+
+    it('rejects a context made only of control characters with 400', async () => {
+        const res = await request(app)
+            .post('/api/support')
+            .field('context', '\u0000\u001b[31m\u001b\u007f\u009b')
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('context is required (max 4000 characters)')
+        expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it('measures the 4000 char limit after cleaning', async () => {
+        const res = await request(app)
+            .post('/api/support')
+            .field('context', `\u001b[31m${'a'.repeat(4000)}\u001b[0m\u0000`)
+
+        expect(res.status).toBe(201)
+        expect(createMock).toHaveBeenCalledWith(
+            expect.objectContaining({ context: 'a'.repeat(4000) }),
+        )
+    })
 
     it.each([
         ['cid', 'x'.repeat(65)],
