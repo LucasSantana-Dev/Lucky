@@ -56,9 +56,15 @@ const markedOutcomes = new WeakMap<object, ClassifiedOutcome>()
  */
 export function markCommandOutcome(
     interaction: object,
-    outcome: ClassifiedOutcome,
+    next: ClassifiedOutcome,
 ): void {
-    markedOutcomes.set(interaction, outcome)
+    // Some handlers classify the request only after awaiting the reply.
+    if (
+        next.outcome !== 'error' &&
+        markedOutcomes.get(interaction)?.outcome === 'error'
+    )
+        return
+    markedOutcomes.set(interaction, next)
 }
 
 // A failed error reply must not replace the command's original failure.
@@ -66,7 +72,7 @@ export function markCommandDeliveryFailure(
     interaction: object,
     errorClass: 'InteractionExpired' | 'InteractionReplyFailed',
 ): void {
-    if (!markedOutcomes.has(interaction)) {
+    if (markedOutcomes.get(interaction)?.outcome !== 'error') {
         markCommandOutcome(interaction, { outcome: 'error', errorClass })
     }
 }

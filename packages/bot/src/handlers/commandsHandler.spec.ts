@@ -659,6 +659,47 @@ describe('commandsHandler', () => {
             expect(recorded()[0]).toMatchObject({ outcome: 'denied' })
         })
 
+        it.each([
+            ['error', 'error'],
+            ['user_error', 'denied'],
+        ] as const)(
+            'resolves a permission gate with a marked %s',
+            async (outcome, expected) => {
+                const client = createMockClient()
+                client.commands.set(
+                    'test',
+                    createMockCommand({
+                        botPermissions: [PermissionFlagsBits.BanMembers],
+                    }),
+                )
+                const interaction = createMockInteraction({
+                    appPermissions: new PermissionsBitField(),
+                } as any)
+                ;(interactionReply as jest.Mock).mockImplementationOnce(
+                    async () => {
+                        markCommandOutcome(
+                            interaction,
+                            outcome === 'error'
+                                ? {
+                                      outcome,
+                                      errorClass: 'InteractionReplyFailed',
+                                  }
+                                : { outcome },
+                        )
+                    },
+                )
+                await executeCommand({ interaction, client })
+                expect(recorded()).toHaveLength(1)
+                expect(recorded()[0]).toMatchObject({
+                    outcome: expected,
+                    errorClass:
+                        expected === 'error'
+                            ? 'InteractionReplyFailed'
+                            : undefined,
+                })
+            },
+        )
+
         it('records a thrown error with its class and still replies', async () => {
             const command = createMockCommand()
             ;(command.execute as jest.Mock).mockRejectedValue(
@@ -701,27 +742,30 @@ describe('commandsHandler', () => {
             })
         })
 
-        it('lets a thrown error win over a marked outcome', async () => {
-            const interaction = createMockInteraction()
-            const command = createMockCommand()
-            ;(command.execute as jest.Mock).mockImplementation(async () => {
-                markCommandOutcome(interaction, {
-                    outcome: 'user_error',
-                    errorClass: 'NoResultError',
+        it.each(['user_error', 'error'] as const)(
+            'lets a thrown error win over a marked %s',
+            async (outcome) => {
+                const interaction = createMockInteraction()
+                const command = createMockCommand()
+                ;(command.execute as jest.Mock).mockImplementation(async () => {
+                    markCommandOutcome(interaction, {
+                        outcome,
+                        errorClass: 'NoResultError',
+                    })
+                    throw new RangeError('bad')
                 })
-                throw new RangeError('bad')
-            })
-            const client = createMockClient()
-            client.commands.set('test', command)
+                const client = createMockClient()
+                client.commands.set('test', command)
 
-            await executeCommand({ interaction, client })
+                await executeCommand({ interaction, client })
 
-            expect(recorded()).toHaveLength(1)
-            expect(recorded()[0]).toMatchObject({
-                outcome: 'error',
-                errorClass: 'RangeError',
-            })
-        })
+                expect(recorded()).toHaveLength(1)
+                expect(recorded()[0]).toMatchObject({
+                    outcome: 'error',
+                    errorClass: 'RangeError',
+                })
+            },
+        )
 
         it('records one context event', async () => {
             const client = createMockClient({

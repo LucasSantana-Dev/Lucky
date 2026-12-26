@@ -682,6 +682,51 @@ describe('interactionReply', () => {
             },
         )
 
+        it.each(['user_error', 'denied', 'ok'] as const)(
+            'reports a rejected initial edit over an earlier %s',
+            async (outcome) => {
+                mockInteraction.deferred = true
+                markCommandOutcome(mockInteraction, { outcome })
+                await interactionReply({
+                    interaction: mockInteraction,
+                    content: { content: 'test' },
+                })
+                expect(takeCommandOutcome(mockInteraction)).toEqual({
+                    outcome: 'error',
+                    errorClass: 'InteractionReplyFailed',
+                })
+            },
+        )
+
+        it.each(['user_error', 'denied', 'ok'] as const)(
+            'keeps a failed first reply over a later %s',
+            async (outcome) => {
+                await interactionReply({
+                    interaction: mockInteraction,
+                    content: { content: 'test' },
+                })
+                markCommandOutcome(mockInteraction, { outcome })
+                expect(takeCommandOutcome(mockInteraction)).toEqual({
+                    outcome: 'error',
+                    errorClass: 'InteractionReplyFailed',
+                })
+            },
+        )
+
+        it('lets a specific playback failure replace a delivery failure', async () => {
+            await interactionReply({
+                interaction: mockInteraction,
+                content: { content: 'test' },
+            })
+            markCommandOutcome(mockInteraction, {
+                outcome: 'error',
+                errorClass: 'StreamStartFailed',
+            })
+            expect(takeCommandOutcome(mockInteraction)?.errorClass).toBe(
+                'StreamStartFailed',
+            )
+        })
+
         it('preserves the original playback failure if its reply also fails', async () => {
             markCommandOutcome(mockInteraction, {
                 outcome: 'error',
