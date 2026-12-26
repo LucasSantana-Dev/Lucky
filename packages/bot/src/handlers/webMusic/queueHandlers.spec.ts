@@ -11,6 +11,11 @@ import {
     handleQueueRemove,
 } from './queueHandlers'
 
+jest.mock('@lucky/shared/utils', () => ({
+    getPrismaClient: () => ({ $executeRaw: jest.fn() }),
+    warnLog: jest.fn(),
+}))
+
 const publishStateMock = jest.fn()
 const buildQueueStateMock = jest.fn()
 const resolveGuildQueueMock = jest.fn()

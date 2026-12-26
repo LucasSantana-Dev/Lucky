@@ -137,6 +137,7 @@ gone past the grace period: _purge_ (in `GUILD_PURGE_TARGETS`) or _keep_ (in
 
 | Table                     | What it holds                                      | Written by                   | Rows  | Size   | On guild leave | Retention              |
 | ------------------------- | -------------------------------------------------- | ---------------------------- | ----- | ------ | -------------- | ---------------------- |
+| `play_requests`           | Explicit requests and first linked playerStart     | `playRequestEvidence.ts`     | n/a   | n/a    | purge          | 180 days               |
 | `track_history`           | Every track played                                 | `TrackHistoryService.ts`     | 5 075 | 3.3 MB | purge          | 30 days                |
 | `recommendations`         | Every autoplay pick and what happened to it        | `recommendationTelemetry.ts` | 8 965 | 7.3 MB | purge          | 180 days               |
 | `music_session_snapshots` | Live queue of each guild, restored after a restart | `sessionSnapshots.ts`        | 14    | 256 kB | purge          | replaced in place      |

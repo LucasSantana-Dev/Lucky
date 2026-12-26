@@ -1,4 +1,8 @@
 import {
+    beginRequest,
+    bindTracks,
+} from '../../../../services/musicManagement/playRequestEvidence'
+import {
     escapeMarkdown,
     type ChatInputCommandInteraction,
     type Guild,
@@ -301,6 +305,7 @@ export async function playMode(
         return
     }
 
+    if (focus.kind !== 'dj') beginRequest(interaction, guildId, 'play_mode')
     await interaction.deferReply()
     const reservation = await reserveCollaborativeRequest(interaction, guildId)
     if (!reservation) return
@@ -331,6 +336,7 @@ export async function playMode(
             await answer(t(`music.playMode.notFound.${focus.kind}`, { name }))
             return
         }
+        bindTracks(interaction, [first])
         const { playing } = await startFocus(client, interaction, focus, first)
         reservation.commit()
         infoLog({

@@ -1,3 +1,4 @@
+import { observeStart } from '../../services/musicManagement/playRequestEvidence'
 import { autoplayWantsTracks } from './autoplayToggle'
 import { observeVoiceAudio } from './voiceAudioQuality'
 import type { Track, GuildQueue, PlayerTriggeredReason } from 'discord-player'
@@ -148,10 +149,14 @@ export const setupTrackHandlers = ({
         // first frames of the new track (guildHandover.ts), before any embed,
         // history or scrobble: the standby plays the track and does those.
         // A session created after the migration started moves here too.
-        if (handOverAtTrackStart(queue)) return
+        const handingOver = handOverAtTrackStart(queue)
         // Read once: they describe this play of a restored track only.
         const resume = takeResumeMarkers(track)
         generation.resumed = resume.resumedFromMs > 0 || resume.sessionCounted
+        // This playerStart is real even if the standby takes over immediately.
+        // Only the owner runs the remaining playback side effects.
+        void observeStart(queue.guild.id, track, generation.resumed)
+        if (handingOver) return
         noteSessionTrackStart(
             queue.guild.id,
             track,

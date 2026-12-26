@@ -1,3 +1,8 @@
+import {
+    beginRequest,
+    bindTracks,
+    pendingRequest,
+} from '../musicManagement/playRequestEvidence'
 import { partial } from '../../../tests/utils/partial.js'
 import type { GuildQueue, Track } from 'discord-player'
 import { getPrismaClient } from '@lucky/shared/utils'
@@ -169,6 +174,29 @@ describe('MusicSessionSnapshotService', () => {
         // Set before the first song starts: its start asks for a refill.
         expect(focusWhenPlaying).toEqual({ kind: 'artist', name: 'Radiohead' })
         expect(setRepeatMode).toHaveBeenCalledWith(3)
+    })
+
+    it('preserves the request for an upcoming Track through handover', async () => {
+        const service = new MusicSessionSnapshotService()
+        const before = restoringQueue('guild-1')
+        const queued = partial<Track>({
+            url: 'https://example.com/queued',
+            title: 'queued',
+        })
+        const owner = {}
+        beginRequest(owner, 'guild-1', 'play')
+        bindTracks(owner, [queued])
+        Object.assign(before, { tracks: { size: 1, toArray: () => [queued] } })
+        const saved = await service.saveSnapshot(before)
+        mockFindUnique.mockResolvedValue(
+            snapshotRow({ upcomingTracks: saved?.upcomingTracks }),
+        )
+        const after = restoringQueue('guild-1')
+        await service.restoreSnapshot(after)
+        const restored = jest.mocked(after.addTrack).mock.calls[0][0]
+        expect(pendingRequest(restored as Track)).toEqual(
+            pendingRequest(queued),
+        )
     })
 
     describe('saveSnapshot', () => {

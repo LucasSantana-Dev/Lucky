@@ -1,3 +1,7 @@
+import {
+    beginRequest,
+    bindTracks,
+} from '../../services/musicManagement/playRequestEvidence'
 import { clearStatusBeforeLeaving } from '../player/voiceChannelStatusService'
 import {
     invalidatePrewarm,
@@ -96,6 +100,7 @@ export async function handlePlay(
         return fail(cmd.id, cmd.guildId, 'Voice channel not found')
     }
 
+    beginRequest(cmd, cmd.guildId, 'web_play')
     const result = await searchDashboardQuery(client, query)
     if (!result?.tracks.length)
         return fail(cmd.id, cmd.guildId, 'No results found')
@@ -107,6 +112,7 @@ export async function handlePlay(
     if (!tracks.length)
         return fail(cmd.id, cmd.guildId, new AsmrBlockedError().message)
 
+    bindTracks(cmd, tracks)
     const queue = getQueue(client, cmd.guildId)
     setReplenishSuppressed(cmd.guildId, 0)
     const playNow = cmd.data?.now === true

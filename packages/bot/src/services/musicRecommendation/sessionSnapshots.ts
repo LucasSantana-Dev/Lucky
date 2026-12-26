@@ -1,3 +1,8 @@
+import {
+    pendingRequest,
+    restoreRequest,
+    type PendingRequest,
+} from '../musicManagement/playRequestEvidence'
 import { invalidatePrewarm } from '../../handlers/player/prewarmIdentity'
 import type { GuildQueue, Track } from 'discord-player'
 import { isHeldForRestart } from '../musicManagement/restartDrain'
@@ -55,6 +60,7 @@ function prismaErrorMeta(error: unknown): Record<string, unknown> | undefined {
 }
 
 export type SnapshotTrack = {
+    playRequest?: PendingRequest
     title: string
     author: string
     url: string
@@ -341,7 +347,10 @@ export class MusicSessionSnapshotService {
             const upcomingTracks = queue.tracks
                 .toArray()
                 .slice(0, MAX_SNAPSHOT_TRACKS)
-                .map((track) => toSnapshotTrack(track as Track))
+                .map((track) => ({
+                    ...toSnapshotTrack(track as Track),
+                    playRequest: pendingRequest(track as Track),
+                }))
 
             if (!currentTrack && upcomingTracks.length === 0) {
                 this.persisted.delete(guildId)
@@ -880,6 +889,12 @@ export class MusicSessionSnapshotService {
                         entry.isAutoplay,
                         entry.requestedById,
                     )
+                    if (entry !== currentEntry)
+                        restoreRequest(
+                            queue.guild.id,
+                            track as Track,
+                            entry.playRequest,
+                        )
                     queue.addTrack(track)
                     if (
                         restoredCount === 0 &&

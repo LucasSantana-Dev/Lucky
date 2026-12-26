@@ -1,3 +1,8 @@
+import {
+    beginRequest,
+    bindTracks,
+    pendingRequest,
+} from '../../services/musicManagement/playRequestEvidence'
 import { partial } from '../../../tests/utils/partial.js'
 import { Collection } from 'discord.js'
 import { type GuildQueue, type Track } from 'discord-player'
@@ -333,6 +338,19 @@ describe('trackHandlers autoplay replenishment', () => {
             }),
         )
         expect(queue.node.setVolume).not.toHaveBeenCalled()
+    })
+
+    it('consumes a linked request on playerStart before awaiting other work', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+        const track = createTrack()
+        const owner = {}
+        beginRequest(owner, 'guild-1', 'play')
+        bindTracks(owner, [track])
+        expect(pendingRequest(track)).toBeDefined()
+        const started = handlers.playerStart(queue, track)
+        expect(pendingRequest(track)).toBeUndefined()
+        await started
     })
 
     it('logs track_stream_source telemetry on playerStart with guildId and resolved source', async () => {

@@ -1,3 +1,8 @@
+import {
+    beginRequest,
+    bindResult,
+    bindTracks,
+} from '../../../services/musicManagement/playRequestEvidence'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import { QueryType } from 'discord-player'
 import type {
@@ -388,6 +393,7 @@ export async function queueArtistTopTracks({
             voiceChannel,
             firstTrack.url,
             {
+                afterSearch: async (result) => bindResult(interaction, result),
                 nodeOptions: {
                     metadata: {
                         channel: interaction.channel,
@@ -425,6 +431,7 @@ export async function queueArtistTopTracks({
             return
         }
 
+        bindTracks(interaction, tracks.slice(1))
         for (const track of tracks.slice(1)) {
             track.requestedBy = interaction.user
             queue.addTrack(track)
@@ -536,6 +543,7 @@ export default new Command({
         const discography =
             interaction.options.getBoolean('discography') ?? false
 
+        beginRequest(interaction, interaction.guildId, 'artist')
         try {
             await interaction.deferReply()
         } catch (error) {

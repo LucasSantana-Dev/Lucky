@@ -1,3 +1,4 @@
+import { bindTracks } from '../../services/musicManagement/playRequestEvidence'
 import {
     MessageFlags,
     type ButtonInteraction,
@@ -97,6 +98,7 @@ export async function startTracks(
     // Read right before playing: what decides between starting and queueing.
     const started = !resolveGuildQueue(client, guildId).queue?.currentTrack
     try {
+        bindTracks(starter, [first])
         await playMix(client, starter, voiceChannel, [first])
     } catch (error) {
         errorLog({
@@ -115,6 +117,7 @@ export async function startTracks(
     let queued = 1
     const { queue } = resolveGuildQueue(client, guildId)
     if (queue && found.length > 0) {
+        bindTracks(starter, found)
         for (const track of found) {
             track.requestedBy = starter.user
             queue.addTrack(track)
