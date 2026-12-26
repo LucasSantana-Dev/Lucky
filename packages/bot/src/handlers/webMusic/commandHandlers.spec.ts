@@ -1,3 +1,4 @@
+import { pendingRequest } from '../../services/musicManagement/playRequestEvidence'
 import {
     handlePause,
     handleStop,
@@ -606,6 +607,7 @@ describe('handlePlay', () => {
         )
 
         expect(result.success).toBe(true)
+        expect(pendingRequest(track as any)?.source).toBe('web_play')
         expect(play).toHaveBeenCalledWith(
             channel,
             track,

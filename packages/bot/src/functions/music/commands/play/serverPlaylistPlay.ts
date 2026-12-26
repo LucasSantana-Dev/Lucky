@@ -1,3 +1,4 @@
+import { beginRequest } from '../../../../services/musicManagement/playRequestEvidence'
 import type {
     ChatInputCommandInteraction,
     Guild,
@@ -162,6 +163,8 @@ export async function playServerPlaylistFromCommand(
         return
     }
 
+    if (interaction.guildId)
+        beginRequest(interaction, interaction.guildId, 'server_playlist')
     await interaction.deferReply()
     const result = await startServerPlaylist(
         client,

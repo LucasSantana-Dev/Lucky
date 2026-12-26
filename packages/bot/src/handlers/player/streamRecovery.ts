@@ -1,3 +1,4 @@
+import { copyRequest } from '../../services/musicManagement/playRequestEvidence'
 import { QueryType, type GuildQueue, type Track } from 'discord-player'
 import type { User } from 'discord.js'
 import { debugLog, warnLog } from '@lucky/shared/utils'
@@ -176,6 +177,7 @@ export async function recoverFromStreamExtractionError(
         )
 
         if (alternativeTrack) {
+            copyRequest(currentTrack, alternativeTrack)
             replacements.add(alternativeTrack)
             // Something is playing or starting: the replacement goes next.
             // The queue ended: start it, nothing else will.

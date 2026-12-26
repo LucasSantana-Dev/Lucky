@@ -1,3 +1,7 @@
+import {
+    beginRequest,
+    bindResult,
+} from '../../../../../services/musicManagement/playRequestEvidence'
 import type {
     ChatInputCommandInteraction,
     GuildMember,
@@ -586,7 +590,10 @@ async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
                 requestedProvider: provider ?? 'default',
                 searchEngine,
                 playOptions,
-                onSearchResolved: replyOnceSearched,
+                onSearchResolved: (result) => {
+                    bindResult(interaction, result)
+                    replyOnceSearched(result)
+                },
             },
             provider,
         )
@@ -686,6 +693,12 @@ export async function executePlayHandler({
     }
 
     const commandStartedAt = Date.now()
+    beginRequest(
+        interaction,
+        guildId,
+        interaction.commandName === 'search' ? 'search' : 'play',
+        commandStartedAt,
+    )
     const member = interaction.member as GuildMember
     const voiceChannel = assertDefined(
         member.voice.channel,

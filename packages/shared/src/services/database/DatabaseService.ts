@@ -32,6 +32,7 @@ export const GUILD_PURGE_TARGETS = [
     { table: 'afk_statuses', model: 'afkStatus' },
     { table: 'reminders', model: 'reminder' },
     { table: 'giveaways', model: 'giveaway' },
+    { table: 'play_requests', model: 'playRequest' },
     { table: 'track_history', model: 'trackHistory' },
     { table: 'recap_weeks', model: 'recapWeek' },
     { table: 'recommendations', model: 'recommendation' },
@@ -192,7 +193,7 @@ export class DatabaseService {
     }
 
     /** Deletes track history, expired rate limit records, and server logs older than 30 days,
-     * user feedback (#2477), command events (#2391) and activation events older than their own 180-day window (except taste_tip, the once-per-guild marker),
+     * user feedback (#2477), play requests, command events (#2391) and activation events older than their own 180-day window (except taste_tip, the once-per-guild marker),
      * invite clicks after 180 days and top.gg vote events after 400 days (#2395).
      * Autoplay picks (recommendations) go after 180 days, and support report
      * screenshots are cleared after 180 days while the report text stays
@@ -211,6 +212,7 @@ export class DatabaseService {
                 rateLimits,
                 serverLogs,
                 userFeedback,
+                playRequests,
                 commandEvents,
                 activationEvents,
                 inviteClicks,
@@ -229,6 +231,9 @@ export class DatabaseService {
                 }),
                 this.prisma.userFeedback.deleteMany({
                     where: { createdAt: { lt: oneHundredEightyDaysAgo } },
+                }),
+                this.prisma.playRequest.deleteMany({
+                    where: { requestedAt: { lt: oneHundredEightyDaysAgo } },
                 }),
                 this.prisma.commandEvent.deleteMany({
                     where: { occurredAt: { lt: oneHundredEightyDaysAgo } },
@@ -267,6 +272,7 @@ export class DatabaseService {
                 rateLimits.count +
                 serverLogs.count +
                 userFeedback.count +
+                playRequests.count +
                 commandEvents.count +
                 activationEvents.count +
                 inviteClicks.count +

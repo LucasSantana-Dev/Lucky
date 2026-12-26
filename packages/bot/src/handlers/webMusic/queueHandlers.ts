@@ -1,4 +1,8 @@
 import {
+    beginRequest,
+    bindTracks,
+} from '../../services/musicManagement/playRequestEvidence'
+import {
     invalidatePrewarm,
     recheckPrewarmHead,
 } from '../player/prewarmIdentity'
@@ -107,6 +111,7 @@ export async function handleImportPlaylist(
     const guild = client.guilds.cache.get(cmd.guildId)
     if (!guild) return fail(cmd.id, cmd.guildId, 'Guild not found')
 
+    beginRequest(cmd, cmd.guildId, 'web_import')
     const result = await client.player.search(url, { requestedBy: undefined })
     if (!result?.tracks.length)
         return fail(cmd.id, cmd.guildId, 'No tracks found in playlist')
@@ -116,6 +121,7 @@ export async function handleImportPlaylist(
     if (!tracks.length)
         return fail(cmd.id, cmd.guildId, new AsmrBlockedError().message)
 
+    bindTracks(cmd, tracks)
     const queue = resolveGuildQueue(client, cmd.guildId).queue
     if (queue?.channel) {
         for (const track of tracks) queue.addTrack(track)

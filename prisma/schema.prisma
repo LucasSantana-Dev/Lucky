@@ -41,6 +41,7 @@ model Guild {
   // Relations
   settings                     GuildSettings?
   trackHistory                 TrackHistory[]
+  playRequests                 PlayRequest[]
   recapWeeks                   RecapWeek[]
   twitchNotifications          TwitchNotification[]
   scheduledEventNotification   ScheduledEventNotification?
@@ -1461,4 +1462,17 @@ model UserFeedback {
   @@index([createdAt])
   @@index([status])
   @@map("user_feedback")
+}
+
+/// One explicit music request. A queued request may never start.
+model PlayRequest {
+  requestKey     String    @id @db.Uuid
+  guildId        String
+  guild          Guild     @relation(fields: [guildId], references: [discordId], onDelete: Cascade)
+  source         String
+  requestedAt    DateTime
+  firstStartedAt DateTime?
+
+  @@index([guildId, requestedAt])
+  @@map("play_requests")
 }

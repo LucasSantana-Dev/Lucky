@@ -1,3 +1,8 @@
+import {
+    beginRequest,
+    bindResult,
+    bindTracks,
+} from '../../../services/musicManagement/playRequestEvidence'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import { QueryType } from 'discord-player'
 import type { GuildMember } from 'discord.js'
@@ -126,6 +131,7 @@ export default new Command({
         const shuffle = interaction.options.getBoolean('shuffle') ?? false
         const playNext = interaction.options.getBoolean('next') ?? false
 
+        beginRequest(interaction, interaction.guildId, 'album')
         try {
             await interaction.deferReply()
         } catch (error) {
@@ -270,7 +276,7 @@ export default new Command({
                         if (played && searchResult.playlist) {
                             played.playlist ??= searchResult.playlist
                         }
-                        return Promise.resolve(result)
+                        return Promise.resolve(bindResult(interaction, result))
                     },
                 },
             )
@@ -304,6 +310,7 @@ export default new Command({
                 position = 1
             }
 
+            bindTracks(interaction, tracks.slice(1))
             for (const track of tracks.slice(1)) {
                 track.requestedBy = interaction.user
                 if (playNext) queue.insertTrack(track, position++)

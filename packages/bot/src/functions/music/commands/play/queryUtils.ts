@@ -1,3 +1,7 @@
+import {
+    beginRequest,
+    bindResult,
+} from '../../../../services/musicManagement/playRequestEvidence'
 import { QueryType } from 'discord-player'
 import type {
     GuildQueue,
@@ -492,6 +496,15 @@ export async function executePlayAtTop({
     if (await replyYoutubeDisabledIfNeeded(interaction, rawQuery, provider))
         return
 
+    beginRequest(
+        interaction,
+        interaction.guildId,
+        commandName === 'playskip'
+            ? 'playskip'
+            : commandName === 'playtop'
+              ? 'playtop'
+              : 'play',
+    )
     if (!(await deferPublicReply(interaction))) return
 
     const reservation = await reserveCollaborativeRequest(
@@ -519,7 +532,8 @@ export async function executePlayAtTop({
                 interaction.guildId,
                 voiceChannel,
             ),
-            afterSearch: buildAfterSearch(query),
+            afterSearch: async (result) =>
+                bindResult(interaction, await buildAfterSearch(query)(result)),
         })
         const track = result.track
         reservation.commit()

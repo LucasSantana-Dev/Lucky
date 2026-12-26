@@ -8,6 +8,7 @@ const mockRateLimitUpdate = jest.fn<(args?: any) => Promise<any>>()
 const mockRateLimitDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockServerLogDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockUserFeedbackDeleteMany = jest.fn<(args?: any) => Promise<any>>()
+const mockPlayRequestDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockCommandEventDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockActivationEventDeleteMany = jest.fn<(args?: any) => Promise<any>>()
 const mockInviteClickDeleteMany = jest.fn<(args?: any) => Promise<any>>()
@@ -46,6 +47,7 @@ describe('DatabaseService', () => {
             serverLog: {
                 deleteMany: mockServerLogDeleteMany,
             },
+            playRequest: { deleteMany: mockPlayRequestDeleteMany },
             commandEvent: {
                 deleteMany: mockCommandEventDeleteMany,
             },
@@ -72,6 +74,7 @@ describe('DatabaseService', () => {
         mockSupportReportDeleteMany.mockResolvedValue({ count: 0 })
         mockServerLogDeleteMany.mockResolvedValue({ count: 0 })
         mockUserFeedbackDeleteMany.mockResolvedValue({ count: 0 })
+        mockPlayRequestDeleteMany.mockResolvedValue({ count: 0 })
         mockCommandEventDeleteMany.mockResolvedValue({ count: 0 })
         mockActivationEventDeleteMany.mockResolvedValue({ count: 0 })
         mockInviteClickDeleteMany.mockResolvedValue({ count: 0 })
@@ -178,6 +181,21 @@ describe('DatabaseService', () => {
             expect(mockRateLimitDeleteMany).toHaveBeenCalled()
             expect(mockServerLogDeleteMany).toHaveBeenCalled()
             expect(mockUserFeedbackDeleteMany).toHaveBeenCalled()
+        })
+
+        it('expires request evidence on the command event cutoff', async () => {
+            mockTrackHistoryDeleteMany.mockResolvedValue({ count: 0 })
+            mockRateLimitDeleteMany.mockResolvedValue({ count: 0 })
+            mockPlayRequestDeleteMany.mockResolvedValue({ count: 2 })
+            const result = await service.cleanupOldData()
+            expect(result.getData()).toBe(2)
+            expect(mockPlayRequestDeleteMany).toHaveBeenCalledWith({
+                where: {
+                    requestedAt:
+                        mockCommandEventDeleteMany.mock.calls[0][0].where
+                            .occurredAt,
+                },
+            })
         })
 
         it('deletes autoplay picks and support reports after 180 days', async () => {

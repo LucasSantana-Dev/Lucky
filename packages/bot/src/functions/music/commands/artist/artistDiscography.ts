@@ -1,3 +1,7 @@
+import {
+    bindResult,
+    bindTracks,
+} from '../../../../services/musicManagement/playRequestEvidence'
 import { QueryType } from 'discord-player'
 import type { VoiceBasedChannel, ChatInputCommandInteraction } from 'discord.js'
 import type { CustomClient } from '../../../../types/CustomClient'
@@ -210,6 +214,7 @@ export async function handleArtistDiscography({
             voiceChannel,
             firstTrack.url,
             {
+                afterSearch: async (result) => bindResult(interaction, result),
                 nodeOptions: {
                     metadata: {
                         channel: interaction.channel,
@@ -244,6 +249,7 @@ export async function handleArtistDiscography({
             return
         }
 
+        bindTracks(interaction, tracks.slice(1))
         for (const track of tracks.slice(1)) {
             track.requestedBy = interaction.user
             queue.addTrack(track)

@@ -1,4 +1,9 @@
 import {
+    beginRequest,
+    bindTracks,
+    pendingRequest,
+} from '../../services/musicManagement/playRequestEvidence'
+import {
     handleYouTubeParserError,
     recoverFromStreamExtractionError,
 } from './streamRecovery'
@@ -147,9 +152,15 @@ describe('streamRecovery', () => {
                 node: { skip: jest.fn() },
             }
 
+            const owner = {}
+            beginRequest(owner, 'guild-1', 'play')
+            bindTracks(owner, [queue.currentTrack as any])
             await recoverFromStreamExtractionError(
                 queue as any,
                 queue.currentTrack as any,
+            )
+            expect(pendingRequest(alternativeTrack as any)).toEqual(
+                pendingRequest(queue.currentTrack as any),
             )
 
             expect(queue.player.search).toHaveBeenCalledWith('Song A', {
