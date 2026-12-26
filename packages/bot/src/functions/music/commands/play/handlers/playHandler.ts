@@ -433,7 +433,7 @@ async function reportStartFailureIfGaveUp(
     debugLog({
         message:
             outcome === 'recovered'
-                ? 'Play: stream recovered with a replacement track, keeping the reply'
+                ? 'Play: replacement handed to the player, keeping the reply'
                 : 'Play: stream recovery outcome unknown, keeping the reply',
         data: { guildId: ctx.guildId, title: track.title },
     })
@@ -616,7 +616,7 @@ async function runPlay(ctx: PlayContext, early: EarlyState): Promise<void> {
         return
     }
 
-    // Something was queued and started: the request counts.
+    // Count the accepted request independently of the first playerStart.
     ctx.reservation.commit()
     await completePlay(ctx, early, { result, isPlaylist, hadQueueBeforePlay })
 }

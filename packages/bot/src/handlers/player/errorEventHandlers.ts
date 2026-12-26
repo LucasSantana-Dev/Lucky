@@ -1,3 +1,7 @@
+import {
+    discardReplacement,
+    discardQueuedReplacements,
+} from './replacementHealth'
 import { invalidatePrewarm } from './prewarmIdentity'
 import type { GuildQueue, Track } from 'discord-player'
 import {
@@ -238,6 +242,7 @@ function handleAutoplayStreamFailure(queue: GuildQueue): void {
     if (count < AUTOPLAY_FAILURE_STREAK_LIMIT) return
 
     resetAutoplayFailureStreak(guildId)
+    discardQueuedReplacements(queue)
     queue.tracks.clear()
     invalidatePrewarm(queue)
     stopAutoplayAfterFailures(guildId, AUTOPLAY_STOP_SUPPRESSION_MS)
@@ -259,6 +264,7 @@ export async function handlePlayerError(
     failedTrack: Track | undefined = queue.currentTrack ?? undefined,
 ): Promise<void> {
     try {
+        if (failedTrack) discardReplacement(queue, failedTrack)
         const currentTrackProvider = providerFromTrack(failedTrack)
         providerHealthService.recordFailure(
             currentTrackProvider,

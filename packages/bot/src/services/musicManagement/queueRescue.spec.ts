@@ -1,3 +1,8 @@
+import {
+    expectReplacement,
+    observeReplacementStart,
+} from '../../handlers/player/replacementHealth'
+import { providerHealthService } from './search/providerHealth'
 import type { Track, GuildQueue } from 'discord-player'
 
 const errorLogMock = jest.fn()
@@ -77,6 +82,33 @@ describe('rescueQueue', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         replenishQueueMock.mockResolvedValue(undefined)
+    })
+
+    it('forgets only dropped replacements when cached tracks are reused', async () => {
+        const dropped = createTrack({ url: 'https://example.test/dropped' })
+        const kept = createTrack({})
+        const queue = createQueue([dropped, kept, kept])
+        // One occurrence of the same cached Track survives the probes.
+        ;(queue.player.search as jest.Mock)
+            .mockResolvedValueOnce({ tracks: [] })
+            .mockResolvedValueOnce({ tracks: [] })
+            .mockResolvedValueOnce({ tracks: [kept] })
+        const success = jest
+            .spyOn(providerHealthService, 'recordSuccess')
+            .mockImplementation(() => {})
+        try {
+            expectReplacement(queue, dropped)
+            expectReplacement(queue, kept)
+            await rescueQueue(queue, { probeResolvable: true })
+            expect(queue.tracks.toArray()).toEqual([kept])
+            queue.addTrack(dropped)
+            observeReplacementStart(queue, dropped, false)
+            expect(success).not.toHaveBeenCalled()
+            observeReplacementStart(queue, kept, false)
+            expect(success.mock.calls).toEqual([['youtube']])
+        } finally {
+            success.mockRestore()
+        }
     })
 
     it('removes tracks with missing url', async () => {

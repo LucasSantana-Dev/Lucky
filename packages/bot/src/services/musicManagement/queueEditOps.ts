@@ -1,3 +1,4 @@
+import { discardQueuedReplacements } from '../../handlers/player/replacementHealth'
 import {
     invalidatePrewarm,
     recheckPrewarmHead,
@@ -23,6 +24,7 @@ function randomJitter(max: number): number {
 export async function clearQueue(queue: GuildQueue): Promise<boolean> {
     try {
         invalidatePrewarm(queue)
+        discardQueuedReplacements(queue)
         queue.clear()
         debugLog({ message: 'Queue cleared successfully' })
         return true

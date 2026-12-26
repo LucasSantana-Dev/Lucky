@@ -1,3 +1,8 @@
+import {
+    noteReplacementRemoval,
+    reconcileRemovedTracks,
+    observeReplacementStart,
+} from './replacementHealth'
 import { noteQueueAdd } from './playStageTiming'
 import { observeStart } from '../../services/musicManagement/playRequestEvidence'
 import { autoplayWantsTracks } from './autoplayToggle'
@@ -157,6 +162,7 @@ export const setupTrackHandlers = ({
         // This playerStart is real even if the standby takes over immediately.
         // Only the owner runs the remaining playback side effects.
         void observeStart(queue.guild.id, track, generation.resumed)
+        observeReplacementStart(queue, track, generation.resumed)
         if (handingOver) return
         noteSessionTrackStart(
             queue.guild.id,
@@ -233,14 +239,19 @@ export const setupTrackHandlers = ({
         scheduleNowPlayingRefresh(queue)
     })
     // The panel shows the pause state and what comes next: keep it current.
-    player.events.on('audioTrackRemove', (queue: GuildQueue) => {
+    player.events.on('audioTrackRemove', (queue: GuildQueue, track: Track) => {
+        noteReplacementRemoval(queue, track)
         recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
-    player.events.on('audioTracksRemove', (queue: GuildQueue) => {
-        recheckPrewarmHead(queue)
-        scheduleNowPlayingRefresh(queue)
-    })
+    player.events.on(
+        'audioTracksRemove',
+        (queue: GuildQueue, tracks: Track[]) => {
+            reconcileRemovedTracks(queue, tracks)
+            recheckPrewarmHead(queue)
+            scheduleNowPlayingRefresh(queue)
+        },
+    )
     player.events.on('emptyQueue', (queue: GuildQueue) => {
         invalidatePrewarm(queue)
         scheduleIdleDisconnect(queue)

@@ -1,3 +1,4 @@
+import { discardQueuedReplacements } from '../player/replacementHealth'
 import {
     beginRequest,
     bindTracks,
@@ -95,6 +96,7 @@ export async function handleQueueClear(
     if (!queue) return fail(cmd.id, cmd.guildId, 'No active queue')
 
     invalidatePrewarm(queue)
+    discardQueuedReplacements(queue)
     queue.tracks.clear()
     const state = await buildQueueState(client, cmd.guildId)
     await musicControlService.publishState(state)

@@ -1,3 +1,4 @@
+import { discardQueuedReplacements } from './player/replacementHealth'
 import { clearStatusBeforeLeaving } from './player/voiceChannelStatusService'
 import { invalidatePrewarm } from './player/prewarmIdentity'
 import { endSession } from '../services/musicManagement/sessionEndReason'
@@ -589,6 +590,7 @@ async function handleClearQueue(
     queue: NonNullQueue,
 ): Promise<void> {
     invalidatePrewarm(queue)
+    discardQueuedReplacements(queue)
     queue.tracks.clear()
     setReplenishSuppressed(queue.guild.id, 30_000)
     scheduleNowPlayingRefresh(queue)

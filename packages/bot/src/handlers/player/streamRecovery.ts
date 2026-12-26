@@ -6,7 +6,7 @@ import {
     analyzeYouTubeError,
     logYouTubeError,
 } from '../../services/musicManagement/youtubeErrorHandler'
-import { providerHealthService } from '../../services/musicManagement/search/providerHealth'
+import { discardReplacement, expectReplacement } from './replacementHealth'
 import type { QueueMetadata } from '../../types/QueueMetadata'
 import { isSameTrack } from './errorClassification'
 import { notifyChannelStreamFailed } from './streamFailureNotifier'
@@ -181,19 +181,24 @@ export async function recoverFromStreamExtractionError(
             replacements.add(alternativeTrack)
             // Something is playing or starting: the replacement goes next.
             // The queue ended: start it, nothing else will.
-            if (queue.currentTrack) {
-                queue.insertTrack(alternativeTrack, 0)
-            } else {
-                await queue.node.play(alternativeTrack)
+            const queued = Boolean(queue.currentTrack)
+            expectReplacement(queue, alternativeTrack)
+            try {
+                if (queued) {
+                    queue.insertTrack(alternativeTrack, 0)
+                } else {
+                    await queue.node.play(alternativeTrack)
+                }
+            } catch (error) {
+                discardReplacement(queue, alternativeTrack)
+                throw error
             }
+            // The historical recovery_wait outcome means handoff, not playerStart.
             settlePlayStartWatch(queue.guild.id, currentTrack, 'recovered')
-            providerHealthService.recordSuccess('youtube')
             debugLog({
-                message: 'Successfully recovered from stream extraction error',
-                data: {
-                    title: currentTrack.title,
-                    alternativeUrl: alternativeTrack.url,
-                },
+                message: queued
+                    ? 'Stream recovery queued a replacement'
+                    : 'Stream recovery requested replacement playback',
             })
             return alternativeTrack
         } else {
