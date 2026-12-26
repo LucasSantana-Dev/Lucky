@@ -480,17 +480,18 @@
             "noSessions": "No suena nada ahora mismo.",
             "liveUnavailable": "El bot no envió la lectura en los últimos 3 minutos. Puede estar reiniciando.",
             "updatedAt": "Actualizado a las {{time}}",
-            "errorsTitle": "Errores de las últimas 24 h",
+            "errorsTitle": "Incidencias abiertas en Sentry vistas en 24 h",
             "errorsNotConfigured": "No hay fuente de errores configurada. Agrega SENTRY_API_TOKEN al .env del backend.",
-            "errorsFailed": "No se pudieron leer los errores ahora. Lo intento de nuevo en 1 minuto.",
-            "noErrors": "Ningún error en las últimas 24 h.",
+            "errorsFailed": "Estado de las incidencias de Sentry no disponible. Se reintentará en un minuto.",
+            "noErrors": "No se observaron incidencias abiertas en Sentry en las últimas 24 h.",
             "errorEvents_one": "{{count}} vez",
             "errorEvents_other": "{{count}} veces",
             "errorUsers_one": "{{count}} usuario",
             "errorUsers_other": "{{count}} usuarios",
             "errorLastSeen": "último a las {{time}}",
             "loadFailed": "No se pudo cargar la operación ahora.",
-            "refreshFailed": "La última actualización falló. Mostrando la anterior."
+            "refreshFailed": "La última actualización falló. Mostrando la anterior.",
+            "issueScope": "Hasta 10 incidencias abiertas de todos los servidores. Un comando puede fallar sin generar una incidencia en Sentry."
         },
         "access": {
             "pageDenied": "Tu acceso no incluye esta página. Pídeselo al dueño si lo necesitas.",
@@ -590,7 +591,7 @@
         },
         "live": {
             "title": "En vivo",
-            "subtitle": "Lo que suena ahora y los errores de las últimas 24 h. Se actualiza cada minuto.",
+            "subtitle": "Sesiones de voz e incidencias abiertas en Sentry. Se actualiza cada minuto.",
             "origin": "Servidores",
             "origins": {
                 "all": "Todos los servidores",
@@ -697,10 +698,10 @@
         },
         "system": {
             "title": "Sistema",
-            "subtitle": "¿Funciona todo? Se actualiza cada minuto.",
+            "subtitle": "PostgreSQL, Redis y la última lectura del bot. Estas verificaciones no prueban el inicio de sesión ni la reproducción.",
             "ok": "bien",
             "fail": "fallando",
-            "allOk": "Todo funciona",
+            "allOk": "{{total}} de {{total}} verificaciones superadas",
             "failing_one": "{{count}} fallando",
             "failing_other": "{{count}} fallando",
             "noChecks": "No se informaron comprobaciones.",
@@ -711,7 +712,8 @@
             "seconds_other": "hace {{n}} s",
             "toggles": "{{enabled}} de {{total}} activos",
             "runtime": "Entorno",
-            "staleSnapshot": "lectura atrasada"
+            "staleSnapshot": "lectura atrasada",
+            "incomplete": "Verificaciones incompletas"
         },
         "support": {
             "search": "Buscar reportes",
@@ -991,8 +993,8 @@
                 },
                 "checks": {
                     "label": "Comprobaciones",
-                    "short": "Cada parte del sistema, bien o fallando",
-                    "help": "Lucky prueba cada parte de la que depende (base de datos, caché, Discord y otras). Verde funciona; rojo necesita a alguien del equipo."
+                    "short": "Verificaciones de dependencias recibidas",
+                    "help": "Comprueba una lectura de la base de datos, la respuesta de Redis y una lectura del bot de hasta tres minutos."
                 },
                 "checkLatency": {
                     "label": "Tiempo de respuesta",
@@ -1017,7 +1019,7 @@
                 "errorSource": {
                     "label": "Fuente de errores",
                     "short": "De dónde se leen los errores",
-                    "help": "El servicio del que el panel lee los errores (por ejemplo, Sentry). \"none\" significa que no se están recolectando."
+                    "help": "Proveedor configurado para consultar incidencias. No confirma la llegada de eventos."
                 },
                 "toggles": {
                     "label": "Interruptores globales",

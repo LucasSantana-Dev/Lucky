@@ -480,17 +480,18 @@
             "noSessions": "Nothing is playing right now.",
             "liveUnavailable": "The bot has not sent a reading in the last 3 minutes. It may be restarting.",
             "updatedAt": "Updated at {{time}}",
-            "errorsTitle": "Errors in the last 24 h",
+            "errorsTitle": "Open Sentry issues seen in 24 h",
             "errorsNotConfigured": "No error source configured. Add SENTRY_API_TOKEN to the backend .env.",
-            "errorsFailed": "Could not read the errors right now. Trying again in 1 minute.",
-            "noErrors": "No errors in the last 24 h.",
+            "errorsFailed": "Sentry issue status unavailable. Retrying in a minute.",
+            "noErrors": "No open Sentry issues seen in the last 24 h.",
             "errorEvents_one": "{{count}} time",
             "errorEvents_other": "{{count}} times",
             "errorUsers_one": "{{count}} user",
             "errorUsers_other": "{{count}} users",
             "errorLastSeen": "last at {{time}}",
             "loadFailed": "Could not load operations right now.",
-            "refreshFailed": "The last refresh failed. Showing the previous one."
+            "refreshFailed": "The last refresh failed. Showing the previous one.",
+            "issueScope": "Up to 10 open issues across all servers. Command failures can occur without creating a Sentry issue."
         },
         "access": {
             "pageDenied": "Your access does not include this page. Ask the owner if you need it.",
@@ -590,7 +591,7 @@
         },
         "live": {
             "title": "Live",
-            "subtitle": "What is playing right now and the errors of the last 24 h. Refreshes every minute.",
+            "subtitle": "Voice sessions and open Sentry issues. Refreshes every minute.",
             "origin": "Servers",
             "origins": {
                 "all": "All servers",
@@ -697,10 +698,10 @@
         },
         "system": {
             "title": "System",
-            "subtitle": "Is everything working? Refreshes every minute.",
+            "subtitle": "PostgreSQL, Redis and the latest bot snapshot. These checks do not test login or playback.",
             "ok": "ok",
             "fail": "failing",
-            "allOk": "All working",
+            "allOk": "{{total}} of {{total}} checks passed",
             "failing_one": "{{count}} failing",
             "failing_other": "{{count}} failing",
             "noChecks": "No checks reported.",
@@ -711,7 +712,8 @@
             "seconds_other": "{{n}} s ago",
             "toggles": "{{enabled}} of {{total}} on",
             "runtime": "Runtime",
-            "staleSnapshot": "reading is late"
+            "staleSnapshot": "reading is late",
+            "incomplete": "Incomplete checks"
         },
         "support": {
             "search": "Search reports",
@@ -991,8 +993,8 @@
                 },
                 "checks": {
                     "label": "Health checks",
-                    "short": "Each part of the system, ok or failing",
-                    "help": "Lucky tests each part it depends on (database, cache, Discord and others). Green is working; red needs someone from the team."
+                    "short": "Reported dependency checks",
+                    "help": "Tests a database read, a Redis ping and a bot snapshot up to three minutes old."
                 },
                 "checkLatency": {
                     "label": "Response time",
@@ -1017,7 +1019,7 @@
                 "errorSource": {
                     "label": "Error source",
                     "short": "Where errors are read from",
-                    "help": "The service the panel reads errors from (for example Sentry). \"none\" means errors are not being collected."
+                    "help": "Configured issue provider. This does not verify that events arrived."
                 },
                 "toggles": {
                     "label": "Global switches",

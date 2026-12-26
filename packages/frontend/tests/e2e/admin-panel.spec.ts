@@ -353,6 +353,36 @@ test.describe('Admin panel', () => {
         await shot(page, '05-acquisition.png')
     })
 
+    test('system: probe scope and empty Sentry issues', async ({ page }) => {
+        await mockAdmin(page, 'developer')
+        const data = adminSystem(NOW)
+        await page.route('**/api/admin/system**', (route) =>
+            json(route, {
+                ...data,
+                checks: data.checks.filter((c) =>
+                    ['postgres', 'redis', 'live_snapshot'].includes(c.name),
+                ),
+            }),
+        )
+        await page.goto('/admin/system')
+        await expect(
+            page.getByText('3 de 3 verificações passaram'),
+        ).toBeVisible()
+        await page.route('**/api/admin/operations**', (route) =>
+            json(route, {
+                ...adminOperations(NOW),
+                errors: { source: 'sentry', available: true, issues: [] },
+            }),
+        )
+        await page.goto('/admin/live')
+        await expect(
+            page.getByText(
+                'Nenhuma issue aberta no Sentry foi vista nas últimas 24 h.',
+            ),
+        ).toBeVisible()
+        await expect(page.getByText(/falhas de comandos/)).toBeVisible()
+    })
+
     test('system: checks and backend facts', async ({ page }) => {
         await mockAdmin(page, 'developer')
         await page.goto('/admin/system')

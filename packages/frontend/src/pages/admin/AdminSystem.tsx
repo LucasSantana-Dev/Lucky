@@ -66,7 +66,10 @@ function SystemContent({ data }: Readonly<{ data: AdminSystem }>) {
             : c,
     )
     const failing = checks.filter((c) => !c.ok).length
-    let summary = t('admin.system.allOk')
+    const complete = ['postgres', 'redis', 'live_snapshot'].every((name) =>
+        checks.some((c) => c.name === name),
+    )
+    let summary = t('admin.system.allOk', { total: checks.length })
     let summaryTone = 'text-lucky-success'
     if (checks.length === 0) {
         summary = t('admin.system.noChecks')
@@ -74,6 +77,9 @@ function SystemContent({ data }: Readonly<{ data: AdminSystem }>) {
     } else if (failing > 0) {
         summary = t('admin.system.failing', { count: failing })
         summaryTone = 'text-lucky-error-text'
+    } else if (!complete) {
+        summary = t('admin.system.incomplete')
+        summaryTone = 'text-lucky-text-tertiary'
     }
 
     return (
