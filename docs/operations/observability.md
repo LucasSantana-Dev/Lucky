@@ -16,11 +16,23 @@ Os dashboards ficam na pasta **Lucky**. O perfil `observability` deste repo
 sobe um Grafana próprio com os mesmos dashboards, para quando o Lucky sair do
 homelab (veja [`observability/README.md`](../../observability/README.md)).
 
+## Acompanhar avisos (WARN)
+
+No [Lucky: erros](https://grafana.luk-homeserver.com.br/d/lucky-erros),
+compare o volume de avisos no período e a tendência de avisos por minuto
+por serviço. São contagens de linhas de log, não de comandos, e incluem
+réplicas numeradas do bot. Um comando pode falhar e emitir WARN; não some
+essas métricas como se fossem incidentes distintos. Ausência de logs não
+comprova ausência de avisos: o painel distingue falta de dados de zero
+para cada serviço. O total pode ser parcial. Se apenas o backend emitir
+logs sem WARN, o backend mostra zero e bot e render ficam sem leitura.
+Uma linha no período não garante coleta contínua nem cobertura de todas
+as réplicas. O gráfico por minuto separa os contêineres.
+
 ## Os seis dashboards
 
 - **Lucky: comece aqui**: uma tela só. Bot, Discord, backend e render no ar,
-  alertas disparando, erros nos logs, WAG e uso do período. Tudo verde = nada
-  a fazer.
+  alertas disparando, erros e avisos nos logs, WAG e uso do período. Confira a cobertura dos logs em Lucky: erros.
 - **Lucky: negócio**: metas do music-first (WAG ≥ 20, 1ª hora ≥ 35%, dia 8 ≥
   15%), faixas por dia (pedidas e autoplay), guildas tocando, comandos mais
   usados, entradas e saídas de servidores, aceite do autoplay por fonte,
@@ -33,7 +45,7 @@ homelab (veja [`observability/README.md`](../../observability/README.md)).
   comandos por dia, comandos mais usados e guildas que mais usam comandos,
   com filtros **Guilda** e **Comando** no topo (listas, sem digitar
   consulta). Conta guildas, não pessoas: o Grafana não lê ids de usuário.
-- **Lucky: erros**: erros e avisos nos logs por serviço, mensagens mais
+- **Lucky: erros**: volume de avisos no período, avisos por minuto por serviço, erros e avisos nos logs, mensagens mais
   frequentes, comandos que falharam, respostas 5xx, eventos e issues do
   Sentry, fallbacks do card do recap, extratores degradados e as últimas
   linhas de erro.

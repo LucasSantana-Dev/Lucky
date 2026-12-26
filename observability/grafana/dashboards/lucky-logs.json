@@ -65,11 +65,11 @@
             {
                 "name": "servico",
                 "label": "Serviço",
-                "description": "Qual serviço mostrar.",
+                "description": "Qual serviço mostrar; bot inclui réplicas numeradas.",
                 "type": "custom",
                 "query": "bot : lucky-bot,backend : lucky-backend,render : lucky-render",
                 "includeAll": true,
-                "allValue": "lucky-(bot|backend|render)",
+                "allValue": "lucky-(bot(-[0-9]+)?|backend|render)",
                 "multi": false,
                 "hide": 0,
                 "current": {
@@ -205,7 +205,7 @@
                         "type": "loki",
                         "uid": "${ds_loki}"
                     },
-                    "expr": "sum by (container_name) (rate({container_name=~\"$servico\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"` [$__auto])) * 60",
+                    "expr": "sum by (container_name) (rate({container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\",container_name=~\"$servico(-[0-9]+)?\"} |~ `^\\[(ERROR|FATAL|CRITICAL)\\]|^\\{\"ts\":\"[^\"]*\",\"level\":\"(error|fatal|critical)\"` [$__auto])) * 60",
                     "legendFormat": "{{container_name}}",
                     "queryType": "range",
                     "refId": "A"
@@ -257,7 +257,7 @@
                         "type": "loki",
                         "uid": "${ds_loki}"
                     },
-                    "expr": "{container_name=~\"$servico\"} |~ `$nivel` |= `$guildId` |= `$userId` |= `$correlationId` |= `$busca`",
+                    "expr": "{container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\",container_name=~\"$servico(-[0-9]+)?\"} |~ `$nivel` |= `$guildId` |= `$userId` |= `$correlationId` |= `$busca`",
                     "legendFormat": "",
                     "queryType": "range",
                     "refId": "A"
@@ -310,7 +310,7 @@
                         "type": "loki",
                         "uid": "${ds_loki}"
                     },
-                    "expr": "{container_name=~\"lucky-(bot|backend|render)\"} |= `\"correlationId\":\"$correlationId\"`",
+                    "expr": "{container_name=~\"lucky-(bot(-[0-9]+)?|backend|render)\"} |= `\"correlationId\":\"$correlationId\"`",
                     "legendFormat": "",
                     "queryType": "range",
                     "refId": "A"
