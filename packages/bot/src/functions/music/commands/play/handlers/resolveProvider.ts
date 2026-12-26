@@ -21,6 +21,10 @@ import {
 } from '../../../../../handlers/player/spotifyApiFailureLog'
 import { isHostedYoutubeEnabled } from '../../../../../config/featureFlags'
 import { resolveGuildQueue } from '../../../../../services/musicManagement/queueResolver'
+import {
+    timePlayAttempt,
+    noteSearchComplete,
+} from '../../../../../handlers/player/playStageTiming'
 import { holdLoadingTrack } from './holdLoadingTrack'
 import { parseYoutubeLink, type YoutubeLink } from '../queryDetector'
 import {
@@ -301,6 +305,7 @@ function rerankThenNotify(
                 })
             }
         }
+        noteSearchComplete(final.playlist?.tracks[0] ?? final.tracks[0])
         return final
     }
 }
@@ -657,10 +662,12 @@ async function playViaArm(
     ctx: ChainContext,
     { via, options }: PlayArm,
 ): Promise<Resolution> {
-    const result = await ctx.player.play(ctx.voiceChannel, ctx.query, {
-        ...ctx.resolvedPlayOptions,
-        ...options,
-    })
+    const result = await timePlayAttempt(() =>
+        ctx.player.play(ctx.voiceChannel, ctx.query, {
+            ...ctx.resolvedPlayOptions,
+            ...options,
+        }),
+    )
     ctx.telemetry.latencyMs = Date.now() - ctx.startTime
     ctx.telemetry.resolvedVia = via
     return { result, telemetry: ctx.telemetry }

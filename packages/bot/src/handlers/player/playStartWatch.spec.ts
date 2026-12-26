@@ -6,11 +6,17 @@ import {
     waitForPlayStartOutcome,
 } from './playStartWatch'
 
+const mockObserve = jest.fn()
+jest.mock('../../utils/monitoring/prometheus', () => ({
+    playStageSeconds: { observe: (...args: unknown[]) => mockObserve(...args) },
+}))
+
 const track = (id: string) => partial({ id })
 
 describe('playStartWatch', () => {
     afterEach(() => {
         jest.useRealTimers()
+        mockObserve.mockReset()
     })
 
     it('settles the watch for the same guild and track', async () => {
@@ -48,6 +54,27 @@ describe('playStartWatch', () => {
         closePlayStartWatch(second)
         expect(settlePlayStartWatch('g1', track('t1'), 'gave_up')).toBe(false)
     })
+
+    it.each(['recovered', 'gave_up', 'timeout'] as const)(
+        'measures only the remaining wait until %s and ignores late signals',
+        async (outcome) => {
+            jest.useFakeTimers()
+            const watch = openPlayStartWatch('g1', track('t1'))
+            jest.advanceTimersByTime(500)
+            const pending = waitForPlayStartOutcome(watch, 15000)
+            const elapsed = outcome === 'timeout' ? 15000 : 200
+            jest.advanceTimersByTime(elapsed)
+            if (outcome !== 'timeout')
+                settlePlayStartWatch('g1', watch.track, outcome)
+            await expect(pending).resolves.toBe(outcome)
+            settlePlayStartWatch('g1', watch.track, 'gave_up')
+            closePlayStartWatch(watch)
+            expect(jest.getTimerCount()).toBe(0)
+            expect(mockObserve.mock.calls).toEqual([
+                [{ stage: 'recovery_wait', outcome }, elapsed / 1000],
+            ])
+        },
+    )
 
     it('times out when recovery never reports', async () => {
         jest.useFakeTimers()

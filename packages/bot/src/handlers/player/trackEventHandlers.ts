@@ -1,3 +1,4 @@
+import { noteQueueAdd } from './playStageTiming'
 import { observeStart } from '../../services/musicManagement/playRequestEvidence'
 import { autoplayWantsTracks } from './autoplayToggle'
 import { observeVoiceAudio } from './voiceAudioQuality'
@@ -211,6 +212,7 @@ export const setupTrackHandlers = ({
         },
     )
     player.events.on('audioTrackAdd', (queue: GuildQueue, track: Track) => {
+        noteQueueAdd(track)
         removeAsmr(queue, [track])
         keepRequestsAheadOfAutoplay(queue)
         recheckPrewarmHead(queue)
@@ -218,6 +220,7 @@ export const setupTrackHandlers = ({
     })
     player.events.on('audioTracksAdd', (queue: GuildQueue, tracks: Track[]) => {
         if (!Array.isArray(tracks)) return
+        noteQueueAdd(tracks[0])
         const dropped = new Set(removeAsmr(queue, tracks))
         keepRequestsAheadOfAutoplay(queue)
         recheckPrewarmHead(queue)

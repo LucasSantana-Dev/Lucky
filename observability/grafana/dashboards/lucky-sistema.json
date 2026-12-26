@@ -766,7 +766,7 @@
         {
             "type": "timeseries",
             "title": "/play por etapa (mediana e casos lentos)",
-            "description": "Onde o /play gasta tempo: yt-dlp por URL, yt-dlp por busca, SoundCloud (cada tentativa) e o total da ponte. Etapas que falham também contam.",
+            "description": "Por tentativa, search inclui busca e classificação. queue_connect vai até a inclusão na fila e inclui espera e eventual conexão. recovery_wait mede a espera restante pela recuperação. Uma substituição pode estar apenas na fila. Nenhuma etapa confirma áudio. O painel inclui falhas e etapas da ponte de áudio que podem se sobrepor. Não some percentis.",
             "gridPos": {
                 "x": 0,
                 "y": 21,

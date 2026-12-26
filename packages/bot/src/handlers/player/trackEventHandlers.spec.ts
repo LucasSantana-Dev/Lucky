@@ -1,3 +1,5 @@
+import { noteSearchComplete, timePlayAttempt } from './playStageTiming'
+import { playStageSeconds } from '../../utils/monitoring/prometheus'
 import {
     beginRequest,
     bindTracks,
@@ -2451,6 +2453,42 @@ describe('autoplay rejection feedback (#2933)', () => {
             1,
         )
     })
+})
+
+describe('play queue timing', () => {
+    it.each(['audioTrackAdd', 'audioTracksAdd'] as const)(
+        'stops at the first matching %s and excludes stream work',
+        async (event) => {
+            const observe = jest
+                .spyOn(playStageSeconds, 'observe')
+                .mockImplementation(() => {})
+            const handlers = setupHandlers()
+            const queue = createQueue(QueueRepeatMode.OFF)
+            const track = createTrack()
+            jest.useFakeTimers()
+            try {
+                await timePlayAttempt(async () => {
+                    noteSearchComplete(track)
+                    handlers.audioTrackAdd(queue, createTrack())
+                    await Promise.resolve()
+                    jest.advanceTimersByTime(400)
+                    handlers[event](
+                        queue,
+                        event === 'audioTrackAdd' ? track : partial([track]),
+                    )
+                    jest.advanceTimersByTime(900)
+                    handlers.audioTrackAdd(queue, track)
+                })
+                expect(observe.mock.calls).toEqual([
+                    [{ stage: 'search', outcome: 'ok' }, 0],
+                    [{ stage: 'queue_connect', outcome: 'ok' }, 0.4],
+                ])
+            } finally {
+                observe.mockRestore()
+                jest.useRealTimers()
+            }
+        },
+    )
 })
 
 describe('trackHandlers ASMR block', () => {
