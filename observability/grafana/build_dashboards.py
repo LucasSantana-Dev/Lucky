@@ -630,6 +630,17 @@ def negocio():
         desc="Segundo gatilho: o modo sem YouTube sustentando 50 % das sessões. Conta as sessões de música em que "
              "nenhuma faixa veio do YouTube, sobre as sessões que tocaram ao menos uma faixa. Inclui os "
              "servidores do operador. Começa a contar na versão que registra o fim de sessão.")
+    b.row("Convites · evidência de autorização")
+    b.stat("Convites OAuth · cobertura do protocolo v1", sql(
+        'SELECT count(*) FILTER (WHERE "attemptVersion" = 1 AND $__timeFilter("occurredAt")) AS "Tentativas registradas", '
+        'count(*) FILTER (WHERE "attemptVersion" = 1 AND "guildDiscordId" IS NOT NULL '
+        'AND $__timeFilter("authorizedAt")) AS "Autorizações vinculadas", '
+        'count(*) FILTER (WHERE "attemptVersion" IS DISTINCT FROM 1 AND $__timeFilter("occurredAt")) AS "Registros fora da v1" '
+        'FROM invite_clicks'), w=24, h=5, show_names=True, no_value="sem leitura",
+        desc="Contagens independentes de /invite e /api/add. Tentativas pela data de registro, inclusive gravações tardias. "
+             "A entrega do redirecionamento não é observada. Autorizações pela data do vínculo OAuth validado, "
+             "mesmo quando a tentativa ocorreu antes do período. Registros fora da v1 incluem o histórico sem versão. "
+             "Zero pode refletir ausência de cobertura. Nenhuma contagem comprova entrada no servidor.")
     return b
 
 

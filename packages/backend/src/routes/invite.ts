@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { getPrismaClient, infoLog } from '@lucky/shared/utils'
 import { logAndSwallow, logAndWarn } from '@lucky/shared/utils/error'
 import { buildBotAddUrl, normalizeLandingSource } from '@lucky/shared/constants'
+import { INVITE_ATTEMPT_VERSION } from '../services/guildJoinSourceService'
 import { apiLimiter } from '../middleware/rateLimit'
 import { getOAuthRedirectUri } from '../utils/oauthRedirectUri'
 import {
@@ -79,6 +80,7 @@ export async function recordInviteClick(
             .inviteClick.create({
                 data: {
                     id: clickId,
+                    attemptVersion: INVITE_ATTEMPT_VERSION,
                     utmSource: fields.utm_source
                         ? normalizeLandingSource(fields.utm_source)
                         : null,
