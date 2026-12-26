@@ -2,12 +2,11 @@ import { errorHandler } from '../../../src/middleware/errorHandler'
 import { describe, test, expect, beforeEach, jest } from '@jest/globals'
 import request from 'supertest'
 import express from 'express'
-import cookieParser from 'cookie-parser'
+import { setupMiddleware } from '../../../src/middleware'
 import {
     resetPortraitRouteCache,
     setupPortraitRoutes,
 } from '../../../src/routes/portrait'
-import { setupSessionMiddleware } from '../../../src/middleware/session'
 import { sessionService } from '../../../src/services/SessionService'
 import { MOCK_SESSION_DATA } from '../../fixtures/mock-data'
 import type { AsyncMockFn } from '../../fixtures/mock-types'
@@ -55,8 +54,7 @@ describe('GET /api/me/portrait', () => {
 
     beforeEach(() => {
         app = express()
-        app.use(cookieParser())
-        setupSessionMiddleware(app)
+        setupMiddleware(app)
         setupPortraitRoutes(app)
         app.use(errorHandler)
         jest.clearAllMocks()
@@ -65,6 +63,17 @@ describe('GET /api/me/portrait', () => {
         session.getSession.mockResolvedValue(MOCK_SESSION_DATA as never)
         mockUnlockedUntil.mockResolvedValue(UNTIL)
         mockRender.mockResolvedValue({ ok: true, jpeg: JPEG, plays: 20 })
+    })
+
+    test('rejects an untrusted origin before looking up the portrait', async () => {
+        const res = await request(app)
+            .get('/api/me/portrait')
+            .set('Cookie', SESSION_COOKIE)
+            .set('Origin', 'https://untrusted.example')
+
+        expect(res.status).toBe(403)
+        expect(sessionService.getSession).not.toHaveBeenCalled()
+        expect(mockRender).not.toHaveBeenCalled()
     })
 
     test('requires a session', async () => {
