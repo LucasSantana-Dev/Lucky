@@ -71,17 +71,13 @@ class DiscordOAuthService {
     private readonly restTimeoutMs = 10_000
     private readonly maxRateLimitRetries = 1
 
-    /**
-     * Parse a Discord `Retry-After` header (seconds) into a bounded backoff in
-     * milliseconds. Falls back to 1s and is capped at 3s so a request thread is
-     * never blocked for long.
+    /** Keep the existing 3s wait budget. A longer Discord cooldown rules
+     * out this retry, since shortening it would hit the same limit again.
      */
-    private parseRetryAfterMs(response: Response): number {
-        const header = response.headers.get('retry-after')
-        const seconds = header ? Number.parseFloat(header) : Number.NaN
-        const ms =
-            Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 1000
-        return Math.min(ms, 3000)
+    private parseRetryAfterMs(response: Response): number | null {
+        const seconds = Number(response.headers.get('retry-after'))
+        if (seconds > 3) return null
+        return seconds > 0 ? Math.ceil(seconds * 1000) : 1000
     }
 
     private normalizePermissionValue(value: unknown): string | null {
@@ -330,8 +326,11 @@ class DiscordOAuthService {
                             fields: [{ name: 'Endpoint', value: endpoint }],
                         })
                     }
-                    if (attempt < this.maxRateLimitRetries) {
-                        const retryAfterMs = this.parseRetryAfterMs(response)
+                    const retryAfterMs = this.parseRetryAfterMs(response)
+                    if (
+                        attempt < this.maxRateLimitRetries &&
+                        retryAfterMs !== null
+                    ) {
                         warnLog({
                             message:
                                 'Discord rate-limited the user guilds fetch; backing off',
