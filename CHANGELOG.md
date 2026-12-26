@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.122.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.122.0...v2.122.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **admin:** distinguish recorded activity from adoption ([#3967](https://github.com/LucasSantana-Dev/Lucky/issues/3967)) ([a0e810e](https://github.com/LucasSantana-Dev/Lucky/commit/a0e810ef4379e476f9f4cd59284c73dad3d87bea))
+* **admin:** scope Sentry and system status to available checks ([#3966](https://github.com/LucasSantana-Dev/Lucky/issues/3966)) ([f565786](https://github.com/LucasSantana-Dev/Lucky/commit/f565786ae1460b450eec91a692eaa372b5f8a021))
+* **admin:** separate acquisition counts without inferring conversion ([#3965](https://github.com/LucasSantana-Dev/Lucky/issues/3965)) ([852b30b](https://github.com/LucasSantana-Dev/Lucky/commit/852b30b18e73ffe8c6499d7db4f74befe9f26f45))
+* **grafana:** separate invite clicks from membership events ([#3970](https://github.com/LucasSantana-Dev/Lucky/issues/3970)) ([932cd5e](https://github.com/LucasSantana-Dev/Lucky/commit/932cd5e7a5d4f920e62aae5ab11fb3134d116780))
+* **support:** clean control characters instead of rejecting reports ([#3969](https://github.com/LucasSantana-Dev/Lucky/issues/3969)) ([3410d55](https://github.com/LucasSantana-Dev/Lucky/commit/3410d55fbb5ec1ce2dde7421a3d1d4cc91d3eea4))
+
 ## [2.122.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.121.1...v2.122.0) (2026-12-26)
 
 
