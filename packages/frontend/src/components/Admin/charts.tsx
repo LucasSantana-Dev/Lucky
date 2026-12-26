@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { useAdminFormat } from './useAdminFormat'
 import { axisTicks } from './chartTicks'
@@ -289,64 +288,5 @@ export function HorizontalBars({
                 </li>
             ))}
         </ul>
-    )
-}
-
-/** Funnel steps with the share kept from the step before. */
-export function Funnel({
-    steps,
-}: Readonly<{
-    steps: Array<{ key: string; label: string; value: number }>
-}>) {
-    const { t } = useTranslation()
-    const f = useAdminFormat()
-    // Widths are relative to the largest step: joins can outnumber tracked
-    // clicks (direct invites), and no bar may grow past its panel.
-    const largest = Math.max(1, ...steps.map((s) => s.value))
-    return (
-        <ol className='space-y-3'>
-            {steps.map((step, i) => {
-                const prev = i > 0 ? steps[i - 1].value : null
-                const conversion =
-                    prev !== null && prev > 0 ? step.value / prev : null
-                return (
-                    <li key={step.key} data-step={step.key}>
-                        <div className='mb-1 flex flex-wrap items-baseline justify-between gap-2'>
-                            <span className='text-sm text-lucky-text-primary'>
-                                <span className='mr-2 font-mono text-xs text-lucky-text-tertiary'>
-                                    {i + 1}
-                                </span>
-                                {step.label}
-                            </span>
-                            <span className='flex items-baseline gap-3 tabular-nums'>
-                                <span className='font-mono text-base font-semibold text-lucky-text-primary'>
-                                    {f.number(step.value)}
-                                </span>
-                                {i > 0 && (
-                                    <span className='text-xs text-lucky-text-tertiary'>
-                                        {conversion === null
-                                            ? t('admin.acquisition.noBase')
-                                            : t(
-                                                  'admin.acquisition.fromPrevious',
-                                                  {
-                                                      pct: f.rate(conversion),
-                                                  },
-                                              )}
-                                    </span>
-                                )}
-                            </span>
-                        </div>
-                        <div className='h-6 w-full rounded-sm bg-lucky-bg-tertiary'>
-                            <div
-                                className='h-full rounded-sm bg-lucky-brand-strong'
-                                style={{
-                                    width: `${Math.max(0.5, (step.value / largest) * 100)}%`,
-                                }}
-                            />
-                        </div>
-                    </li>
-                )
-            })}
-        </ol>
     )
 }

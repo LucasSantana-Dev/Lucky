@@ -320,14 +320,35 @@ test.describe('Admin panel', () => {
         await shot(page, '04-commands.png')
     })
 
-    test('acquisition: funnel with conversion and reasons', async ({
+    test('acquisition: unrelated clicks and joins are independent counts', async ({
         page,
     }) => {
         await mockAdmin(page, 'developer')
-        await page.goto('/admin/acquisition')
-        await expect(page.locator('[data-step="joins"]')).toContainText(
-            '14,5% da etapa anterior',
+        const joins = [12, 10, 8].map((hours) => NOW - hours * 3600000)
+        const clicks = [3, 2, 1].map((hours) => NOW - hours * 3600000)
+        await page.route('**/api/admin/acquisition**', (route) =>
+            json(route, {
+                ...adminAcquisition(NOW, '24h', 'external'),
+                funnel: {
+                    clicks: clicks.length,
+                    joins: joins.length,
+                    firstPlay: 1,
+                    returned: 0,
+                },
+                sources: [
+                    { source: 'landing', clicks: 0, joins: 2, firstPlay: 1 },
+                    { source: 'topgg', clicks: 2, joins: 1, firstPlay: 0 },
+                    { source: 'direct', clicks: 1, joins: 0, firstPlay: 0 },
+                ],
+            }),
         )
+        await page.goto('/admin/acquisition?period=24h')
+        await expect(page.getByText('landing', { exact: true })).toBeVisible()
+        await expect(page.getByText(/da etapa anterior/)).toHaveCount(0)
+        await expect(page.locator('[data-count="joins"] dd')).toHaveText('3')
+        await expect(
+            page.getByText(/Os cliques não estão vinculados/),
+        ).toBeVisible()
         await expect(page.getByText('A fila acabou')).toBeVisible()
         await shot(page, '05-acquisition.png')
     })

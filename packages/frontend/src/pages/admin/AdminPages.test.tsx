@@ -385,15 +385,59 @@ describe('AdminAcquisitionPage', () => {
         expect(screen.getByRole('alert')).toBeInTheDocument()
     })
 
-    test('funnel with step conversion, sources and reasons', () => {
-        mockQuery('useAdminAcquisition', acquisition())
+    test('three later clicks cannot establish conversion for three earlier joins', () => {
+        // This is all the API exposes, even when every click follows every join.
+        mockQuery('useAdminAcquisition', {
+            ...acquisition(),
+            funnel: { clicks: 3, joins: 3, firstPlay: 1, returned: 0 },
+            sources: [
+                { source: 'landing', clicks: 0, joins: 2, firstPlay: 1 },
+                { source: 'topgg', clicks: 2, joins: 1, firstPlay: 0 },
+                { source: 'direct', clicks: 1, joins: 0, firstPlay: 0 },
+            ],
+        })
         renderPage(<AdminAcquisitionPage />)
-        expect(screen.getByText('25% of the step before')).toBeInTheDocument()
-        expect(screen.getByText('50% of the step before')).toBeInTheDocument()
-        expect(screen.getByText('40% of the step before')).toBeInTheDocument()
+        expect(screen.queryAllByText(/of the step before/)).toHaveLength(0)
+        expect(screen.getByText(/Clicks are not matched/)).toBeInTheDocument()
+        const row = screen.getByText('landing').closest('tr') as HTMLElement
+        expect(within(row).getByText('0')).toBeInTheDocument()
+        expect(within(row).getByText('2')).toBeInTheDocument()
+        expect(
+            within(screen.getByRole('table')).queryAllByText(/%/),
+        ).toHaveLength(0)
         expectEveryHeaderHasLegend(screen.getByRole('table'))
         expect(screen.getByText('Lucky was removed')).toBeInTheDocument()
         expect(screen.getByText('Queue ran out')).toBeInTheDocument()
+    })
+
+    test('a late return need not have a first-week play', () => {
+        mockQuery('useAdminAcquisition', {
+            ...acquisition(),
+            period: '30d',
+            funnel: { clicks: 0, joins: 1, firstPlay: 0, returned: 1 },
+            sources: [{ source: 'unknown', clicks: 0, joins: 1, firstPlay: 0 }],
+        })
+        renderPage(<AdminAcquisitionPage />)
+        expect(
+            document.querySelector('[data-count="firstPlay"] dd'),
+        ).toHaveTextContent('0')
+        expect(
+            document.querySelector('[data-count="returned"] dd'),
+        ).toHaveTextContent('1')
+        expect(screen.queryAllByText(/of the step before/)).toHaveLength(0)
+    })
+
+    test('empty acquisition has no conversion base', () => {
+        mockQuery('useAdminAcquisition', {
+            ...acquisition(),
+            funnel: { clicks: 0, joins: 0, firstPlay: 0, returned: 0 },
+            sources: [],
+        })
+        renderPage(<AdminAcquisitionPage />)
+        expect(
+            screen.getByText('No joins recorded in this window.'),
+        ).toBeInTheDocument()
+        expect(screen.queryAllByText(/of the step before/)).toHaveLength(0)
     })
 })
 
