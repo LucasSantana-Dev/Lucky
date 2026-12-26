@@ -9,7 +9,7 @@
  * product names, commands and code samples are allowed below.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
@@ -164,7 +164,7 @@ function findings(path: string): string[] {
 
 describe('visible text goes through i18n', () => {
     const files = listSources(SRC).filter(
-        (path) => !SKIPPED_FILES.has(relative(SRC, path)),
+        (path) => !SKIPPED_FILES.has(relative(SRC, path).split(sep).join('/')),
     )
 
     it('finds the components to check', () => {
