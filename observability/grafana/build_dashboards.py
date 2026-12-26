@@ -483,7 +483,7 @@ def negocio():
         w=12, h=9, custom={**BARS, "stacking": {"mode": "none"}}, options=TS_OPTS,
         overrides=[{"matcher": {"id": "byName", "options": "Saíram"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": RED}}]},
                    {"matcher": {"id": "byName", "options": "Entraram"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": GREEN}}]}],
-        desc="Saídas aparecem abaixo de zero.")
+        desc="Eventos por dia, inclusive reentradas, com as exclusões do painel. Saídas aparecem abaixo de zero. Não há atribuição a cliques.")
 
     b.row("Autoplay e recomendações")
     b.stat("Faixas que vieram do autoplay", sql(
@@ -521,30 +521,17 @@ def negocio():
                            "pieType": "donut", "reduceOptions": {"calcs": ["lastNotNull"], "values": True}},
         desc="Fonte real do stream de cada faixa (YouTube, SoundCloud...).")
 
-    b.row("Convites e votos (atribuição aproximada)")
+    b.row("Convites e votos")
     b.stat("Cliques em /invite (período)", sql(
         "SELECT count(*) AS \"Cliques\" FROM invite_clicks WHERE $__timeFilter(\"occurredAt\")"), w=4,
-        no_value="sem cliques",
-        desc="Cada acesso ao link /invite do Lucky (#2395). Normal: sobe quando há divulgação; zero por dias seguidos com listagens ativas é estranho.")
-    b.add("table", "Cliques e entradas por origem (aproximado)", [sql(
-        "WITH joins AS (SELECT \"guildDiscordId\" AS g, \"occurredAt\" AS t FROM guild_membership_events "
-        f"WHERE kind = 'JOIN' AND $__timeFilter(\"occurredAt\") AND \"guildDiscordId\" NOT IN {EXCL}), "
-        "m AS (SELECT coalesce((SELECT coalesce(c.\"utmSource\", 'sem utm') FROM invite_clicks c "
-        "WHERE c.\"occurredAt\" <= j.t AND c.\"occurredAt\" > j.t - interval '10 minutes' AND $__timeFilter(c.\"occurredAt\") "
-        "ORDER BY c.\"occurredAt\" DESC LIMIT 1), 'sem clique antes') AS src FROM joins j), "
-        "a AS (SELECT src, count(*) AS n FROM m GROUP BY 1), "
-        "c AS (SELECT coalesce(\"utmSource\", 'sem utm') AS src, count(*) AS n FROM invite_clicks "
-        "WHERE $__timeFilter(\"occurredAt\") GROUP BY 1) "
-        "SELECT coalesce(c.src, a.src) AS \"Origem (utm_source)\", coalesce(c.n, 0) AS \"Cliques\", "
-        "coalesce(a.n, 0) AS \"Entradas atribuídas (aprox.)\", "
-        "round(100.0 * a.n / nullif(c.n, 0), 1) AS \"Conversão aprox. (%)\" "
-        "FROM c FULL JOIN a ON a.src = c.src ORDER BY 2 DESC, 3 DESC")], w=12, h=8,
-        no_value="sem cliques nem entradas no período",
-        desc="APROXIMADO: cada entrada de servidor é ligada ao clique em /invite mais recente nos 10 minutos antes dela, "
-             "sem confirmar que foi a mesma pessoa. 'sem clique antes' = a entrada veio por outro caminho (link direto do Discord, "
-             "listagem com link próprio). Normal: a maioria das entradas com clique antes vem das listagens. Preocupante: muitos "
-             "cliques de uma origem e nenhuma entrada (link quebrado ou permissão recusada). A origem exata, quando existe, está "
-             "em 'Entradas e 1ª hora por origem'.")
+        no_value="sem leitura",
+        desc="Acessos registrados em /invite, inclusive repetições. Zero registros também pode indicar falha de coleta.")
+    b.add("table", "Cliques em /invite por utm_source", [sql(
+        "SELECT coalesce(\"utmSource\", 'sem utm') AS \"Origem (utm_source)\", count(*) AS \"Cliques\" "
+        "FROM invite_clicks WHERE $__timeFilter(\"occurredAt\") GROUP BY 1 ORDER BY 2 DESC, 1")], w=12, h=8,
+        no_value="sem cliques registrados no período",
+        desc="A origem é a etiqueta do link, sem filtro de servidor. Cada acesso registrado conta, inclusive repetições. "
+             "Não há vínculo com entradas de servidores. Consulte o gráfico diário de entradas e saídas separadamente.")
     b.add("timeseries", "Votos no top.gg por dia", [sql(
         "SELECT date_trunc('day', \"occurredAt\") AS time, count(*) FILTER (WHERE NOT \"isWeekend\") AS \"Votos\", "
         "count(*) FILTER (WHERE \"isWeekend\") AS \"Votos de fim de semana (valem 2)\" FROM topgg_vote_events "
