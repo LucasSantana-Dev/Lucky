@@ -1,3 +1,4 @@
+import { discardReplacement } from '../../handlers/player/replacementHealth'
 import { invalidatePrewarm } from '../../handlers/player/prewarmIdentity'
 import { QueryType, type Track, type GuildQueue } from 'discord-player'
 import { errorLog, debugLog } from '@lucky/shared/utils'
@@ -102,6 +103,11 @@ export async function rescueQueue(
         // tracks.clear(), not queue.clear(): that also wipes the history
         // and leaves the Back button with nothing to go back to.
         invalidatePrewarm(queue)
+        // clear emits no removal events. A cached Track can survive in another slot.
+        const retained = new Set(keptTracks)
+        for (const track of queue.tracks.toArray()) {
+            if (!retained.has(track)) discardReplacement(queue, track)
+        }
         queue.tracks.clear()
         for (const track of keptTracks) {
             queue.addTrack(track)
