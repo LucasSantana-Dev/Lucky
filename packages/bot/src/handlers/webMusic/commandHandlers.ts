@@ -1,3 +1,4 @@
+import { discardQueuedReplacements } from '../player/replacementHealth'
 import {
     beginRequest,
     bindTracks,
@@ -192,6 +193,7 @@ export async function handleStop(
     markSessionEnd(cmd.guildId, 'stop_web')
     invalidatePrewarm(queue)
     queue.node.stop()
+    discardQueuedReplacements(queue)
     queue.clear()
     queue.delete()
     setReplenishSuppressed(cmd.guildId, 30_000)

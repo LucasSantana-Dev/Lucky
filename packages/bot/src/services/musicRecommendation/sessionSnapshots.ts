@@ -1,3 +1,4 @@
+import { discardQueuedReplacements } from '../../handlers/player/replacementHealth'
 import {
     pendingRequest,
     restoreRequest,
@@ -929,6 +930,7 @@ export class MusicSessionSnapshotService {
                 } else {
                     // Rollback: clear partial queue state on any search/add failure
                     invalidatePrewarm(queue)
+                    discardQueuedReplacements(queue)
                     queue.clear()
                     errorLog({
                         message:

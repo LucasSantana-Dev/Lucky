@@ -364,6 +364,76 @@ describe('trackHandlers autoplay replenishment', () => {
         }
     })
 
+    it('keeps the skipTo target and survivor but drops the skipped replacement', async () => {
+        const { GuildQueuePlayerNode } =
+            jest.requireActual<typeof import('discord-player')>(
+                'discord-player',
+            )
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+        const [skipped, target, survivor] = ['a', 'b', 'c'].map((id) =>
+            Object.assign(createTrack(), { id }),
+        )
+        const store = [skipped, target, survivor]
+        Object.assign(queue, {
+            tracks: {
+                store,
+                toArray: () => store.slice(),
+                find: store.find.bind(store),
+                removeOne: (match: (track: Track) => boolean) =>
+                    store.splice(store.findIndex(match), 1),
+            },
+            emit: (event: string, q: GuildQueue, payload: Track | Track[]) =>
+                handlers[event](q, partial(payload)),
+        })
+        const skip = jest.fn(() => {
+            expect(store).toEqual([target, survivor])
+            return store.shift() === target
+        })
+        const node = Object.assign(
+            Object.create(GuildQueuePlayerNode.prototype),
+            { queue, skip },
+        )
+        const success = jest
+            .spyOn(providerHealthService, 'recordSuccess')
+            .mockImplementation(() => {})
+        try {
+            for (const track of store) expectReplacement(queue, track)
+            expect(node.skipTo(1)).toBe(true)
+            expect(skip).toHaveBeenCalledTimes(1)
+            expect(store).toEqual([survivor])
+            await handlers.playerStart(queue, skipped)
+            expect(success).not.toHaveBeenCalled()
+            await handlers.playerStart(queue, target)
+            expect(success).toHaveBeenCalledTimes(1)
+            await handlers.playerStart(queue, survivor)
+            expect(success).toHaveBeenCalledTimes(2)
+        } finally {
+            success.mockRestore()
+        }
+    })
+
+    it('keeps a replacement reinserted during a synchronous move', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+        const track = createTrack()
+        const store = [createTrack()]
+        queue.tracks.toArray = () => store.slice()
+        const success = jest
+            .spyOn(providerHealthService, 'recordSuccess')
+            .mockImplementation(() => {})
+        try {
+            expectReplacement(queue, track)
+            handlers.audioTrackRemove(queue, track)
+            store.push(track)
+            await Promise.resolve()
+            await handlers.playerStart(queue, track)
+            expect(success.mock.calls).toEqual([['youtube']])
+        } finally {
+            success.mockRestore()
+        }
+    })
+
     it.each(['audioTrackRemove', 'audioTracksRemove'] as const)(
         'does not credit a discarded recovery after %s',
         async (event) => {

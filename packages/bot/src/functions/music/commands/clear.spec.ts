@@ -1,3 +1,10 @@
+import { GuildQueue, type Track } from 'discord-player'
+import {
+    expectReplacement,
+    observeReplacementStart,
+} from '../../../handlers/player/replacementHealth'
+import { providerHealthService } from '../../../services/musicManagement/search/providerHealth'
+import { partial } from '../../../../tests/utils/partial.js'
 import clearCommand from './clear'
 
 const requireGuildMock = jest.fn()
@@ -83,6 +90,32 @@ describe('clear command', () => {
         jest.clearAllMocks()
         requireGuildMock.mockResolvedValue(true)
         requireQueueMock.mockResolvedValue(true)
+    })
+
+    it('does not credit a cached Track reused after clear without removal events', async () => {
+        const queue = createQueue(1)
+        const cached = partial<Track>({ url: 'https://example.test/track' })
+        const store = [cached]
+        queue.tracks.toArray = () => store.slice()
+        queue.tracks.clear = () => store.splice(0)
+        queue.history = { clear: jest.fn() }
+        queue.clear = GuildQueue.prototype.clear
+        resolveGuildQueueMock.mockReturnValue({ queue })
+        const success = jest
+            .spyOn(providerHealthService, 'recordSuccess')
+            .mockImplementation(() => {})
+        try {
+            expectReplacement(queue, cached)
+            await clearCommand.execute(
+                partial({ client: {}, interaction: makeInteraction() }),
+            )
+            expect(store).toEqual([])
+            store.push(cached)
+            observeReplacementStart(queue, cached, false)
+            expect(success).not.toHaveBeenCalled()
+        } finally {
+            success.mockRestore()
+        }
     })
 
     it('refuses a member outside the bot voice channel (#3266)', async () => {

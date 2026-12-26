@@ -1,3 +1,4 @@
+import { discardQueuedReplacements } from '../../../handlers/player/replacementHealth'
 import { invalidatePrewarm } from '../../../handlers/player/prewarmIdentity'
 import type { GuildQueue, Track } from 'discord-player'
 import { debugLog, errorLog } from '@lucky/shared/utils'
@@ -86,6 +87,7 @@ export class AsyncQueueManager {
     ): Promise<{ success: boolean; error?: string }> {
         try {
             invalidatePrewarm(queue)
+            discardQueuedReplacements(queue)
             queue.tracks.clear()
             debugLog({
                 message: 'Successfully cleared queue',

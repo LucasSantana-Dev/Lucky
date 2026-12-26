@@ -1,3 +1,4 @@
+import { discardQueuedReplacements } from '../../../handlers/player/replacementHealth'
 import { invalidatePrewarm } from '../../../handlers/player/prewarmIdentity'
 import { SlashCommandBuilder } from '@discordjs/builders'
 import {
@@ -45,6 +46,7 @@ async function clearQueueAndRespond(
     guildId: string,
 ): Promise<void> {
     invalidatePrewarm(queue)
+    discardQueuedReplacements(queue)
     queue.clear()
     // Suppress autoplay refill so the still-playing current track's natural
     // end doesn't silently undo this /clear (#1957). The real lift happens

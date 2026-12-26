@@ -1,5 +1,6 @@
 import {
-    discardReplacement,
+    noteReplacementRemoval,
+    reconcileRemovedTracks,
     observeReplacementStart,
 } from './replacementHealth'
 import { noteQueueAdd } from './playStageTiming'
@@ -239,14 +240,14 @@ export const setupTrackHandlers = ({
     })
     // The panel shows the pause state and what comes next: keep it current.
     player.events.on('audioTrackRemove', (queue: GuildQueue, track: Track) => {
-        discardReplacement(queue, track)
+        noteReplacementRemoval(queue, track)
         recheckPrewarmHead(queue)
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on(
         'audioTracksRemove',
         (queue: GuildQueue, tracks: Track[]) => {
-            for (const track of tracks) discardReplacement(queue, track)
+            reconcileRemovedTracks(queue, tracks)
             recheckPrewarmHead(queue)
             scheduleNowPlayingRefresh(queue)
         },
