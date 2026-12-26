@@ -1,3 +1,4 @@
+import { spotifyTimers as timers } from './nextTrackTimers'
 import type { GuildQueue, Track } from 'discord-player'
 import { debugLog, warnLog } from '@lucky/shared/utils'
 import {
@@ -37,8 +38,6 @@ export const SPOTIFY_PREFETCH_DELAY_MS = 15_000
  */
 const PREFETCH_DONE_BEFORE_END_MS = 20_000
 
-const timers = new Map<string, ReturnType<typeof setTimeout>>()
-
 type PrefetchQueue = GuildQueue & { deleted?: boolean }
 
 export type PrefetchTrack = Pick<
@@ -59,8 +58,6 @@ export function scheduleNextSpotifyPrefetch(
     queue: PrefetchQueue,
     current: Track,
 ): void {
-    const guildId = queue.guild.id
-    cancelNextSpotifyPrefetch(guildId)
     const durationMs = current.durationMS ?? 0
     const delayMs =
         durationMs > 0
@@ -69,24 +66,18 @@ export function scheduleNextSpotifyPrefetch(
                   Math.max(0, durationMs - PREFETCH_DONE_BEFORE_END_MS),
               )
             : SPOTIFY_PREFETCH_DELAY_MS
-    const timer = setTimeout(() => {
-        timers.delete(guildId)
+    timers.schedule(queue, delayMs, () => {
         if (queue.deleted || queue.currentTrack !== current) return
         void prefetchNextSpotifyTrack(queue)
-    }, delayMs)
-    timer.unref?.()
-    timers.set(guildId, timer)
+    })
 }
 
 export function cancelNextSpotifyPrefetch(guildId: string): void {
-    const timer = timers.get(guildId)
-    if (timer) clearTimeout(timer)
-    timers.delete(guildId)
+    timers.cancel(guildId)
 }
 
 /** Test seam. */
 export function resetSpotifyPrefetchTimersForTests(): void {
-    for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
 }
 

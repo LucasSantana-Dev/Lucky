@@ -1,3 +1,4 @@
+import { nextTrackTimers } from './nextTrackTimers'
 import {
     noteReplacementRemoval,
     reconcileRemovedTracks,
@@ -261,15 +262,23 @@ export const setupTrackHandlers = ({
     })
     player.events.on('playerPause', (queue: GuildQueue) => {
         invalidatePrewarm(queue)
+        // Both discord-player and startup restore mark the empty hold
+        // immediately after setPaused emits this event.
+        queueMicrotask(() => {
+            for (const timers of nextTrackTimers) timers.pause(queue)
+        })
         markPaused(queue.guild.id, Date.now())
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('playerResume', (queue: GuildQueue) => {
+        for (const timers of nextTrackTimers) timers.resume(queue)
         markResumed(queue.guild.id, Date.now())
         scheduleNowPlayingRefresh(queue)
     })
     player.events.on('queueDelete', async (queue: GuildQueue) => {
         invalidatePrewarm(queue)
+        for (const timers of nextTrackTimers)
+            timers.cancel(queue.guild.id, queue)
         stopTransitionFade(queue.guild.id)
         await handleQueueDelete(queue)
     })

@@ -1,3 +1,4 @@
+import { prewarmTimers as timers } from './nextTrackTimers'
 import type { Readable } from 'node:stream'
 import { infoLog } from '@lucky/shared/utils'
 import { isHost } from '../../utils/general/urlHost'
@@ -57,7 +58,6 @@ type Entry = {
 }
 
 const prewarmed = new Map<string, Entry>()
-const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
 type PrewarmTrack = {
     url?: string
@@ -208,6 +208,7 @@ export function scheduleNextTrackPrewarm(
     current: PrewarmTrack,
     generation?: PrewarmGeneration,
 ): void {
+    if (queue.deleted) return
     const guildId = queue.guild.id
     cancelNextTrackPrewarm(guildId)
     reportUntaken(guildId, current.url)
@@ -220,20 +221,15 @@ export function scheduleNextTrackPrewarm(
     }
     const delayMs = generation && Date.now() - generation.startedAt
     const durationMs = generation?.resumed ? undefined : duration
-    const timer = setTimeout(() => {
-        timers.delete(guildId)
+    timers.schedule(queue, duration - PREWARM_LEAD_MS, () => {
         void prewarmNext(queue, generation, delayMs, durationMs).catch(
             () => undefined,
         )
-    }, duration - PREWARM_LEAD_MS)
-    timer.unref?.()
-    timers.set(guildId, timer)
+    })
 }
 
 export function cancelNextTrackPrewarm(guildId: string): void {
-    const timer = timers.get(guildId)
-    if (timer) clearTimeout(timer)
-    timers.delete(guildId)
+    timers.cancel(guildId)
 }
 
 /**
@@ -299,7 +295,6 @@ export function streamViaYtDlpPrewarmed(
 
 /** Test seam. */
 export function resetPrewarmForTests(): void {
-    for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
     prewarmed.clear()
 }
