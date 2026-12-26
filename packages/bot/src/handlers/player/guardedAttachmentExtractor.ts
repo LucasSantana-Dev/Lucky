@@ -14,6 +14,8 @@ import { warnLog } from '@lucky/shared/utils'
 import { safeUrlOrigin } from '../../utils/monitoring/sentry'
 import { isHost } from '../../utils/general/urlHost'
 import { hasIndexAtEnd } from './mp4Layout'
+import { DIRECT_LINK_HOSTS } from './attachmentExtractorId'
+
 import {
     getFromPublicHost,
     isPublicAddress,
@@ -21,19 +23,11 @@ import {
     type AddressPolicy,
 } from './publicAddress'
 
+export { DIRECT_LINK_HOSTS } from './attachmentExtractorId'
+
 const CONNECT_TIMEOUT_MS = 10_000
 const MAX_REDIRECTS = 3
 const REDIRECT_STATUSES = [301, 302, 303, 307, 308]
-
-// The host of a link sees the address of the server the bot runs on, so only
-// hosts whose uploaders cannot read access logs belong here. Their subdomains
-// are included.
-export const DIRECT_LINK_HOSTS: readonly string[] = [
-    'cdn.discordapp.com',
-    'media.discordapp.net',
-    'archive.org',
-    'raw.githubusercontent.com',
-]
 
 type GuardOptions = {
     /** Tests reach a local server through this. Production passes nothing. */
@@ -126,13 +120,15 @@ function fileName(url: string): string | undefined {
     return url.split('/').filter(Boolean).pop()?.split('?')[0].trim()
 }
 
-/** A percent-encoded name as a person reads it, or as it is if malformed. */
+/** Decode a filename and keep it on one readable line for Discord embeds. */
 function readableName(name: string): string {
+    let decoded = name
     try {
-        return decodeURIComponent(name)
+        decoded = decodeURIComponent(name)
     } catch {
-        return name
+        // Keep malformed percent-encoding, but still normalize whitespace.
     }
+    return decoded.replace(/[\s\p{Cc}]+/gu, ' ').trim() || 'Audio file'
 }
 
 /**

@@ -939,6 +939,10 @@ describe('GuardedAttachmentExtractor track text', () => {
         ['/My%20Song_1.mp3', 'My Song\\_1.mp3'],
         ['redirect', 'Canção\\_2.mp3'],
         ['/100%_sure.mp3', '100%\\_sure.mp3'],
+        ['/a%0A%0A%23%20big.mp3', 'a # big.mp3'],
+        ['/a%00%09%1B%7F%C2%9B%0D%0Ab.mp3', 'a b.mp3'],
+        ['/x%E2%80%A8%E2%80%A9y.mp3', 'x y.mp3'],
+        ['/%0A%09', 'Audio file'],
     ])('titles the untagged file of %s', async (path, title) => {
         const track = await trackOf(path)
 
