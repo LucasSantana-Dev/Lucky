@@ -171,7 +171,9 @@ test.describe('Admin panel', () => {
                     page.getByText('Resolvido', { exact: true }),
                 ).toHaveCount(3)
                 await page.getByRole('button', { name: 'Reabrir' }).click()
-                await expect(read).toBeVisible()
+                await expect(
+                    page.getByText('Novo', { exact: true }),
+                ).toHaveCount(3)
                 expect(writes).toEqual([
                     { expectedStatus: 'new', status: 'read' },
                     { expectedStatus: 'read', status: 'resolved' },

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
+import { useQueryClient, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { LifeBuoy, ImageIcon, Search, ShieldAlert } from 'lucide-react'
 import { AdminPageHeader } from '@/components/Admin/AdminChrome'
@@ -294,10 +294,18 @@ function TriageActions({
 }: Readonly<{ report: SupportReportListItem }>) {
     const { t } = useTranslation()
     const client = useQueryClient()
-    const update = useMutation({
-        mutationFn: (status: string) =>
-            api.support.updateStatus(report.id, report.status, status),
-        onSettled: async () => {
+    const [pending, setPending] = useState(false)
+    const [failed, setFailed] = useState(false)
+
+    async function changeStatus(status: string) {
+        setPending(true)
+        setFailed(false)
+        try {
+            await api.support.updateStatus(report.id, report.status, status)
+        } catch {
+            setFailed(true)
+        } finally {
+            // A conflict or lost response can also mean the stored status changed.
             await Promise.all(
                 [
                     ['admin-support'],
@@ -305,24 +313,25 @@ function TriageActions({
                     ['admin', 'overview'],
                 ].map((queryKey) => client.invalidateQueries({ queryKey })),
             )
-        },
-    })
+            setPending(false)
+        }
+    }
     return (
-        <div className='flex flex-wrap gap-2' aria-busy={update.isPending}>
+        <div className='flex flex-wrap gap-2' aria-busy={pending}>
             {TRIAGE_STATES.filter((state) => state !== report.status).map(
                 (state) => (
                     <button
                         type='button'
                         key={state}
                         className='lucky-focus-visible rounded-md border border-lucky-border bg-lucky-bg-active px-3 py-2 text-sm text-lucky-text-primary disabled:opacity-50'
-                        disabled={update.isPending}
-                        onClick={() => update.mutate(state)}
+                        disabled={pending}
+                        onClick={() => void changeStatus(state)}
                     >
                         {t('support.admin.actions.' + state)}
                     </button>
                 ),
             )}
-            {update.isError && (
+            {failed && (
                 <p role='alert' className='w-full text-sm'>
                     {t('support.admin.actions.failed')}
                 </p>
