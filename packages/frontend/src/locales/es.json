@@ -677,12 +677,11 @@
         "acquisition": {
             "title": "Adquisición",
             "subtitle": "Cómo encuentran Lucky los servidores, empiezan a usarlo y por qué algunos se van.",
-            "funnelTitle": "De la invitación al uso habitual",
-            "fromPrevious": "{{pct}} del paso anterior",
-            "noBase": "sin base",
+            "funnelTitle": "Actividad registrada",
+            "noBase": "Sin incorporaciones registradas en este período.",
             "noSources": "Ningún origen de invitación en este período.",
-            "noLeaves": "Ningún servidor se fue en este período.",
-            "noSessions": "Ninguna sesión terminó en este período.",
+            "noLeaves": "Sin motivos de salida registrados.",
+            "noSessions": "Sin finales de sesión registrados.",
             "reasons": {
                 "queue_end": "Se acabó la cola",
                 "empty_channel": "Todos salieron del canal",
@@ -693,7 +692,8 @@
                 "error": "Un error",
                 "none": "Sin motivo indicado",
                 "unknown": "Desconocido"
-            }
+            },
+            "countsHelp": "Los clics no se vinculan a las incorporaciones en este análisis. Las pistas incluyen autoplay. Los servidores recientes han tenido menos tiempo para reproducir y pueden volver sin haber reproducido en la primera semana."
         },
         "system": {
             "title": "Sistema",
@@ -927,7 +927,7 @@
                 "clicks": {
                     "label": "Clics en la invitación",
                     "short": "Clics en un enlace de invitación",
-                    "help": "Cuántas veces alguien hizo clic en un enlace de invitación de Lucky. Es el inicio del embudo."
+                    "help": "Clics registrados en invitaciones, incluidas repeticiones, sin filtro de servidor."
                 },
                 "joins": {
                     "label": "Servidores agregados",
@@ -935,24 +935,24 @@
                     "help": "Servidores que agregaron Lucky en el período. Cuanto más alto, mejor."
                 },
                 "firstPlay": {
-                    "label": "Pusieron una primera canción",
-                    "short": "Servidores nuevos que pusieron música",
-                    "help": "Servidores nuevos que llegaron a poner al menos una canción. Muestra si se entiende cómo empezar."
+                    "label": "Pista en los primeros 7 días",
+                    "short": "Incorporaciones con una pista en la primera semana",
+                    "help": "Incluye autoplay y semanas incompletas. El historial suele registrar la pista cuando termina."
                 },
                 "returned": {
-                    "label": "Volvieron",
-                    "short": "Pusieron música otro día",
-                    "help": "Servidores nuevos que volvieron a poner música otro día después del primero. La mejor señal de que Lucky fue útil."
+                    "label": "Pistas en 2 o más días",
+                    "short": "Dos fechas distintas tras la incorporación",
+                    "help": "Cuenta incorporaciones con pistas en dos o más fechas, incluido autoplay, aunque ambas sean posteriores a la primera semana."
                 },
                 "conversion": {
-                    "label": "Conversión",
-                    "short": "Parte que llegó al paso siguiente",
-                    "help": "De cada 100 que llegaron a un paso, cuántos llegaron al siguiente. Cuanto más alto, mejor."
+                    "label": "Recuentos independientes",
+                    "short": "Cada recuento tiene su propia población",
+                    "help": "Los clics cubren todas las invitaciones registradas. Las incorporaciones siguen el filtro de servidores. Estos totales no permiten medir la conversión."
                 },
                 "source": {
                     "label": "Orígenes de la invitación",
                     "short": "De dónde vinieron las invitaciones",
-                    "help": "Cada lugar donde se compartió un enlace de invitación, con clics, servidores agregados y primeras canciones. Muestra qué canales traen servidores que usan Lucky de verdad."
+                    "help": "Los clics usan el origen del enlace. Las incorporaciones usan el primer origen registrado para el servidor. Esta tabla no los vincula."
                 },
                 "leaveReasons": {
                     "label": "Por qué se fueron los servidores",

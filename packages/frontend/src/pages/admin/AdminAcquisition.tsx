@@ -8,7 +8,7 @@ import {
     AdminPanel,
     AdminToolbar,
 } from '@/components/Admin/AdminChrome'
-import { Funnel, HorizontalBars } from '@/components/Admin/charts'
+import { HorizontalBars } from '@/components/Admin/charts'
 import DataTable, { type DataTableColumn } from '@/components/Admin/DataTable'
 import { useAdminFormat } from '@/components/Admin/useAdminFormat'
 import { useAdminAcquisition } from '@/hooks/useAdminMetrics'
@@ -20,7 +20,6 @@ function AcquisitionContent({ data }: Readonly<{ data: AdminAcquisition }>) {
     const f = useAdminFormat()
     const h = (k: string) => t(`admin.glossary.metrics.${k}.label`)
     const sourceColumns = useMemo<DataTableColumn<SourceRow>[]>(() => {
-        const rate = (a: number, b: number) => (b > 0 ? a / b : null)
         return [
             {
                 id: 'source',
@@ -56,21 +55,10 @@ function AcquisitionContent({ data }: Readonly<{ data: AdminAcquisition }>) {
                 accessor: (r) => r.firstPlay,
                 cell: (r) => f.number(r.firstPlay),
             },
-            {
-                id: 'conversion',
-                header: t('admin.glossary.metrics.conversion.label'),
-                hint: 'conversion',
-                align: 'right',
-                accessor: (r) => rate(r.firstPlay, r.joins),
-                cell: (r) => {
-                    const v = rate(r.firstPlay, r.joins)
-                    return v === null ? '' : f.rate(v)
-                },
-            },
         ]
     }, [t, f])
 
-    const steps = (['clicks', 'joins', 'firstPlay', 'returned'] as const).map(
+    const counts = (['clicks', 'joins', 'firstPlay', 'returned'] as const).map(
         (key) => ({ key, label: h(key), value: data.funnel[key] }),
     )
     const reasons = (items: Array<{ reason: string; count: number }>) =>
@@ -89,7 +77,28 @@ function AcquisitionContent({ data }: Readonly<{ data: AdminAcquisition }>) {
                 title={t('admin.acquisition.funnelTitle')}
                 metric='conversion'
             >
-                <Funnel steps={steps} />
+                <p className='mb-4 text-sm text-lucky-text-secondary'>
+                    {t('admin.acquisition.countsHelp')}
+                </p>
+                <dl className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+                    {counts.map(({ key, label, value }) => (
+                        <div
+                            key={key}
+                            data-count={key}
+                            className='rounded-lg bg-lucky-bg-primary/60 p-3'
+                        >
+                            <dt className='text-sm text-lucky-text-secondary'>
+                                {label}
+                            </dt>
+                            <dd className='text-2xl font-bold tabular-nums text-lucky-text-primary'>
+                                {f.number(value)}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                {data.funnel.joins === 0 && (
+                    <AdminEmpty>{t('admin.acquisition.noBase')}</AdminEmpty>
+                )}
             </AdminPanel>
             <AdminPanel
                 title={t('admin.glossary.metrics.source.label')}

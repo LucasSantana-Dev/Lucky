@@ -677,12 +677,11 @@
         "acquisition": {
             "title": "Aquisição",
             "subtitle": "Como os servidores encontram o Lucky, começam a usar e por que alguns saem.",
-            "funnelTitle": "Do convite ao uso frequente",
-            "fromPrevious": "{{pct}} da etapa anterior",
-            "noBase": "sem base",
+            "funnelTitle": "Atividade registrada",
+            "noBase": "Sem entradas registradas neste período.",
             "noSources": "Nenhuma origem de convite neste período.",
-            "noLeaves": "Nenhum servidor saiu neste período.",
-            "noSessions": "Nenhuma sessão terminou neste período.",
+            "noLeaves": "Sem motivos de saída registrados.",
+            "noSessions": "Sem fins de sessão registrados.",
             "reasons": {
                 "queue_end": "A fila acabou",
                 "empty_channel": "Todo mundo saiu do canal",
@@ -693,7 +692,8 @@
                 "error": "Um erro",
                 "none": "Sem motivo informado",
                 "unknown": "Desconhecido"
-            }
+            },
+            "countsHelp": "Os cliques não estão vinculados às entradas nesta análise. As faixas incluem autoplay. Entradas recentes tiveram menos tempo para tocar e pode haver retorno sem música na primeira semana."
         },
         "system": {
             "title": "Sistema",
@@ -927,7 +927,7 @@
                 "clicks": {
                     "label": "Cliques no convite",
                     "short": "Cliques em um link de convite",
-                    "help": "Quantas vezes alguém clicou num link de convite do Lucky. É o começo do funil."
+                    "help": "Cliques registrados nos convites, inclusive repetições, sem filtro de servidor."
                 },
                 "joins": {
                     "label": "Servidores adicionados",
@@ -935,24 +935,24 @@
                     "help": "Servidores que adicionaram o Lucky no período. Quanto maior, melhor."
                 },
                 "firstPlay": {
-                    "label": "Tocaram a primeira música",
-                    "short": "Servidores novos que tocaram música",
-                    "help": "Servidores novos que chegaram a tocar pelo menos uma música. Mostra se o pessoal entende como começar."
+                    "label": "Faixa nos primeiros 7 dias",
+                    "short": "Entradas com faixa registrada na primeira semana",
+                    "help": "Inclui autoplay e semanas incompletas. O histórico costuma registrar a faixa quando termina."
                 },
                 "returned": {
-                    "label": "Voltaram",
-                    "short": "Tocaram de novo em outro dia",
-                    "help": "Servidores novos que tocaram música de novo em outro dia depois do primeiro. O melhor sinal de que o Lucky foi útil."
+                    "label": "Faixas em 2 ou mais dias",
+                    "short": "Duas datas distintas após a entrada",
+                    "help": "Conta entradas com faixas em duas ou mais datas, inclusive autoplay, mesmo se ambas forem depois da primeira semana."
                 },
                 "conversion": {
-                    "label": "Conversão",
-                    "short": "Parte que chegou à próxima etapa",
-                    "help": "De cada 100 que chegaram numa etapa, quantos chegaram à próxima. Quanto maior, melhor."
+                    "label": "Contagens independentes",
+                    "short": "Cada contagem tem sua própria população",
+                    "help": "Cliques incluem todos os convites registrados. Entradas seguem o filtro de servidores. Esses totais não permitem medir conversão."
                 },
                 "source": {
                     "label": "Origens do convite",
                     "short": "De onde vieram os convites",
-                    "help": "Cada lugar onde um link de convite foi divulgado, com cliques, servidores adicionados e primeiras músicas. Mostra quais canais trazem servidores que usam o Lucky de verdade."
+                    "help": "Cliques usam a origem do link. Entradas usam a primeira origem registrada para o servidor. Não há pareamento nesta tabela."
                 },
                 "leaveReasons": {
                     "label": "Por que os servidores saíram",

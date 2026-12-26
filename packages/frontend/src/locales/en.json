@@ -677,12 +677,11 @@
         "acquisition": {
             "title": "Acquisition",
             "subtitle": "How servers find Lucky, start using it and why some leave.",
-            "funnelTitle": "From invite to regular use",
-            "fromPrevious": "{{pct}} of the step before",
-            "noBase": "no base",
+            "funnelTitle": "Recorded activity",
+            "noBase": "No joins recorded in this window.",
             "noSources": "No invite sources in this period.",
-            "noLeaves": "No servers left in this period.",
-            "noSessions": "No sessions ended in this period.",
+            "noLeaves": "No recorded leave reasons.",
+            "noSessions": "No recorded session endings.",
             "reasons": {
                 "queue_end": "Queue ran out",
                 "empty_channel": "Everyone left the channel",
@@ -693,7 +692,8 @@
                 "error": "An error",
                 "none": "No reason given",
                 "unknown": "Unknown"
-            }
+            },
+            "countsHelp": "Clicks are not matched to joins. Plays include autoplay. Recent joins have had less time to play, and a return can happen without a first-week play."
         },
         "system": {
             "title": "System",
@@ -927,7 +927,7 @@
                 "clicks": {
                     "label": "Invite clicks",
                     "short": "Clicks on an invite link",
-                    "help": "How many times someone clicked a Lucky invite link. It is the start of the funnel."
+                    "help": "Recorded invite clicks from all servers, including repeated clicks."
                 },
                 "joins": {
                     "label": "Servers added",
@@ -935,24 +935,24 @@
                     "help": "Servers that added Lucky in the period. Higher is better."
                 },
                 "firstPlay": {
-                    "label": "Played a first song",
-                    "short": "New servers that played music",
-                    "help": "New servers that went on to play at least one song. Shows if people understand how to start."
+                    "label": "Track in first 7 days",
+                    "short": "Joins with a track recorded in the first week",
+                    "help": "Includes autoplay and incomplete weeks. History usually records a track when it ends."
                 },
                 "returned": {
-                    "label": "Came back",
-                    "short": "Played again on another day",
-                    "help": "New servers that played music again on a later day after the first one. The best sign that Lucky was useful."
+                    "label": "Tracks on 2+ days",
+                    "short": "Two distinct dates after joining",
+                    "help": "Includes autoplay on two or more dates since joining, even if both dates fall after the first week."
                 },
                 "conversion": {
-                    "label": "Conversion",
-                    "short": "Share that reached the next step",
-                    "help": "Out of every 100 that reached one step, how many reached the next one. Higher is better."
+                    "label": "Independent counts",
+                    "short": "Each count has its own population",
+                    "help": "Clicks cover all invite traffic. Joins follow the selected server scope. These totals cannot measure conversion."
                 },
                 "source": {
                     "label": "Invite sources",
                     "short": "Where invites came from",
-                    "help": "Each place an invite link was shared, with its clicks, servers added and first songs. Shows which channels bring servers that really use Lucky."
+                    "help": "Clicks use the link source. Joins use the first recorded source for the server. The counts are not paired."
                 },
                 "leaveReasons": {
                     "label": "Why servers left",
