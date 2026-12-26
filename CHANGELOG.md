@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.121.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.121.0...v2.121.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **graphql:** reject invalid GET JSON and extreme nesting ([#3958](https://github.com/LucasSantana-Dev/Lucky/issues/3958)) ([c663eed](https://github.com/LucasSantana-Dev/Lucky/commit/c663eed9f60e608e312746615576f9aea3557513))
+* **offers:** check recap channel permissions before claiming ([#3954](https://github.com/LucasSantana-Dev/Lucky/issues/3954)) ([6b8b5a3](https://github.com/LucasSantana-Dev/Lucky/commit/6b8b5a3fe73193ef30f8d0bf3137d66b0ca58d0a))
+* **play:** explain unavailable audio files and sanitize titles ([#3957](https://github.com/LucasSantana-Dev/Lucky/issues/3957)) ([6707c7e](https://github.com/LucasSantana-Dev/Lucky/commit/6707c7e141f72940a61c34acd9841293da300d43))
+* **queue:** keep tracks on inconclusive rescue probes ([#3953](https://github.com/LucasSantana-Dev/Lucky/issues/3953)) ([744e051](https://github.com/LucasSantana-Dev/Lucky/commit/744e051d684ec7778393dcecfcd3daeaef9dc815))
+* **support:** normalize multipart report line breaks ([#3955](https://github.com/LucasSantana-Dev/Lucky/issues/3955)) ([1db100b](https://github.com/LucasSantana-Dev/Lucky/commit/1db100b368bf9c3bd73898d850c045e5a7297839))
+
 ## [2.121.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.120.0...v2.121.0) (2026-12-26)
 
 
