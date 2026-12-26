@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.123.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.122.1...v2.123.0) (2026-12-26)
+
+
+### Features
+
+* **backend:** define the v2 human Guild cohort contract ([#3974](https://github.com/LucasSantana-Dev/Lucky/issues/3974)) ([af014cb](https://github.com/LucasSantana-Dev/Lucky/commit/af014cb40a6b557c889f95858bda930e6a32a5e0))
+* **backend:** distinguish registered invites from validated OAuth claims ([#3981](https://github.com/LucasSantana-Dev/Lucky/issues/3981)) ([af8e8c2](https://github.com/LucasSantana-Dev/Lucky/commit/af8e8c25fc72ec4e8ae36b07ce678bc9aa2025e4))
+* **backend:** read first Guild episodes with verified request coverage ([#3983](https://github.com/LucasSantana-Dev/Lucky/issues/3983)) ([86d8eee](https://github.com/LucasSantana-Dev/Lucky/commit/86d8eeeb31adf36d05c7128d01a67640870b512f))
+* **bot:** link explicit music requests to the first Track start ([#3977](https://github.com/LucasSantana-Dev/Lucky/issues/3977)) ([9ca2dcf](https://github.com/LucasSantana-Dev/Lucky/commit/9ca2dcf14aeb3d28849667cb88070627e00db85f))
+* **bot:** time play search, queue insertion and recovery waits ([#3982](https://github.com/LucasSantana-Dev/Lucky/issues/3982)) ([819d358](https://github.com/LucasSantana-Dev/Lucky/commit/819d358d3aed76b5f5954a3d6a65e89200b689cb))
+* **support:** triage inbox reports with developer-only status updates ([#3976](https://github.com/LucasSantana-Dev/Lucky/issues/3976)) ([ac4f8fa](https://github.com/LucasSantana-Dev/Lucky/commit/ac4f8fa46ba24f0dc0c4b9d416a729b2dbaeac7f))
+
+
+### Bug Fixes
+
+* **backend:** bind invite attempts to fresh matching OAuth authorizations ([#3975](https://github.com/LucasSantana-Dev/Lucky/issues/3975)) ([fa6532a](https://github.com/LucasSantana-Dev/Lucky/commit/fa6532ab83ef6e82563e2209e40046ddb1bde904))
+* **backend:** require a complete first-install population for human cohorts ([#3985](https://github.com/LucasSantana-Dev/Lucky/issues/3985)) ([533ff15](https://github.com/LucasSantana-Dev/Lucky/commit/533ff15f29cc73d3e988ee73de89cfb902fe1472))
+* **bot:** credit provider health only when a replacement starts ([#3984](https://github.com/LucasSantana-Dev/Lucky/issues/3984)) ([f6f6894](https://github.com/LucasSantana-Dev/Lucky/commit/f6f68946b4759c9d507b20abab9e3ac36c3cf2c7))
+* **bot:** refresh nowplaying track and progress after locale lookup ([#3979](https://github.com/LucasSantana-Dev/Lucky/issues/3979)) ([795684b](https://github.com/LucasSantana-Dev/Lucky/commit/795684b6d5c233bf4aa5befe696342251cb5b42f))
+* **bot:** report failed initial command replies in the existing outcome ([#3973](https://github.com/LucasSantana-Dev/Lucky/issues/3973)) ([326737b](https://github.com/LucasSantana-Dev/Lucky/commit/326737bf293563d4f78b7d0c8bb46c5158203717))
+
 ## [2.122.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.122.0...v2.122.1) (2026-12-26)
 
 
