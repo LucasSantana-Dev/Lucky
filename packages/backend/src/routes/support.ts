@@ -207,7 +207,28 @@ async function notifyStaffChannel(
 
 // Zod schema for POST /api/support body
 const createSupportSchema = z.object({
-    context: z.string().min(1, 'Context required').max(4000),
+    // Multipart encoding expands textarea line feeds to CRLF. Restore the
+    // browser's character count before validating and storing the report.
+    context: z
+        .string()
+        .transform((value) => value.replace(/\r\n/g, '\n'))
+        .pipe(
+            z
+                .string()
+                .min(1, 'Context required')
+                .max(4000)
+                .refine((value) => {
+                    // Only tabs and line feeds are valid ASCII controls in
+                    // free text. NUL cannot be stored in PostgreSQL text.
+                    return ![...value].some((char) => {
+                        const code = char.charCodeAt(0)
+                        return (
+                            (code < 32 && code !== 9 && code !== 10) ||
+                            (code >= 127 && code <= 159)
+                        )
+                    })
+                }, 'Forbidden context control character'),
+        ),
     // correlationId: minted as 8 URL-safe chars; allow headroom, not free text
     cid: z
         .string()

@@ -259,6 +259,54 @@ describe('POST /api/support', () => {
         expect(res.status).toBe(201)
     })
 
+    it('accepts a 4000-character multipart context with browser line breaks', async () => {
+        const context = 'a\n'.repeat(1999) + '\tb'
+        const form = new FormData()
+        form.set('context', context)
+        const multipart = new Response(form)
+        const contentType = multipart.headers.get('content-type') ?? ''
+        const wireBody = await multipart.text()
+        expect(wireBody).toContain(context.replace(/\n/g, '\r\n'))
+
+        const res = await request(app)
+            .post('/api/support')
+            .set('Content-Type', contentType)
+            .send(wireBody)
+
+        expect(res.status).toBe(201)
+        expect(createMock).toHaveBeenCalledWith(
+            expect.objectContaining({ context }),
+        )
+    })
+
+    it('rejects a multipart context over 4000 characters after normalizing CRLF', async () => {
+        const wireContext = 'a\r\n'.repeat(2000) + 'b'
+        const res = await request(app)
+            .post('/api/support')
+            .field('context', wireContext)
+
+        expect(res.status).toBe(400)
+        expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['NUL', '\u0000'],
+        ['ESC', '\u001b'],
+        ['isolated CR', '\r'],
+        ['DEL', '\u007f'],
+        ['C1', '\u009b'],
+    ])(
+        'rejects a context containing a forbidden %s control character',
+        async (_name, control) => {
+            const res = await request(app)
+                .post('/api/support')
+                .field('context', `before${control}after`)
+
+            expect(res.status).toBe(400)
+            expect(createMock).not.toHaveBeenCalled()
+        },
+    )
+
     it.each([
         ['cid', 'x'.repeat(65)],
         ['cid', 'bad id!'],
