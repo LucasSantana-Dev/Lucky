@@ -298,6 +298,9 @@ def observed_lines(selector, line_filter):
     return f"{count} or ({sample} * 0)"
 
 
+ERROR_DESC = ("Linhas ERROR/FATAL/CRITICAL registradas no período. O total pode ser parcial. "
+              "Confira a cobertura de bot, backend e render em Lucky: erros, mesmo quando o total for zero.")
+ERROR_THRESHOLDS = thresholds(("#808080", 0), (ORANGE, 1), (RED, 20))
 ERRORS_RANGE = observed_lines(APP, ERR_LINE)
 WARN_RANGE = observed_lines(APP, WARN_LINE)
 WARN_RATE = (
@@ -314,7 +317,7 @@ def inicio():
     b = Board("lucky-inicio", "Lucky: comece aqui",
               "Resumo de uma tela: o Lucky está no ar, está sendo usado e está com erro?", "now-24h", ("inicio",))
     b.text("Como usar", (
-        "**Tudo verde = nada a fazer.** Cada número abre o dashboard que explica.\n\n"
+        "**Confira os avisos e a cobertura de logs por serviço em [Lucky: erros](/d/lucky-erros).** Os totais podem ser parciais.\n\n"
         "- **[Lucky: negócio](/d/lucky-negocio)**: quem usa, quanto usa, metas do music-first (WAG, 1ª hora, dia 8), autoplay, votos.\n"
         "- **[Lucky: produto](/d/lucky-produto)**: guildas ativas por dia, semana e mês, retenção D1/D7/D30, comandos por guilda.\n"
         "- **[Lucky: erros](/d/lucky-erros)**: erros e avisos nos logs, taxa de avisos por minuto, comandos que falharam, 5xx, Sentry, alertas.\n"
@@ -329,8 +332,8 @@ def inicio():
            desc="Sidecar que desenha o card do recap semanal.")
     b.stat("Alertas disparando", prom(FIRING, instant=True), th=thresholds((GREEN, 0), (RED, 1)), w=4,
            desc="Alertas do Lucky ativos agora no Prometheus.")
-    b.stat("Erros nos logs (período)", loki(ERRORS_RANGE, instant=True), th=thresholds((GREEN, 0), (ORANGE, 1), (RED, 20)), w=4,
-           desc="Linhas ERROR/FATAL/CRITICAL do bot, backend e render no período selecionado.", no_value="Sem dados de log")
+    b.stat("Erros nos logs (período)", loki(ERRORS_RANGE, instant=True), th=ERROR_THRESHOLDS, w=4,
+           desc=ERROR_DESC, no_value="Sem dados de log")
     b.stat("Avisos nos logs (período)", loki(WARN_RANGE, instant=True), w=4,
            desc=WARN_DESC, no_value="Sem dados de log")
     b.stat("Servidores com o Lucky", prom('max(lucky_bot_guilds_total{state="active"})', instant=True), w=4)
@@ -857,8 +860,8 @@ def erros():
     b = Board("lucky-erros", "Lucky: erros",
               "O que deu errado, onde e quantas vezes. Logs do bot/backend/render (Loki), comandos (Postgres), HTTP (Prometheus) e Sentry.",
               "now-7d", ("erros",))
-    b.stat("Erros nos logs", loki(ERRORS_RANGE, instant=True), th=thresholds((GREEN, 0), (ORANGE, 1), (RED, 20)), w=4,
-           desc="Linhas ERROR/FATAL/CRITICAL do bot, backend e render no período.", no_value="Sem dados de log")
+    b.stat("Erros nos logs", loki(ERRORS_RANGE, instant=True), th=ERROR_THRESHOLDS, w=4,
+           desc=ERROR_DESC, no_value="Sem dados de log")
     b.stat("Avisos nos logs", loki(WARN_RANGE, instant=True), w=4,
            desc=WARN_DESC, no_value="Sem dados de log")
     b.stat("Comandos com erro", sql(

@@ -83,7 +83,7 @@
         {
             "type": "stat",
             "title": "Erros nos logs",
-            "description": "Linhas ERROR/FATAL/CRITICAL do bot, backend e render no período.",
+            "description": "Linhas ERROR/FATAL/CRITICAL registradas no período. O total pode ser parcial. Confira a cobertura de bot, backend e render em Lucky: erros, mesmo quando o total for zero.",
             "gridPos": {
                 "x": 0,
                 "y": 0,
@@ -112,7 +112,7 @@
                         "mode": "absolute",
                         "steps": [
                             {
-                                "color": "green",
+                                "color": "#808080",
                                 "value": null
                             },
                             {

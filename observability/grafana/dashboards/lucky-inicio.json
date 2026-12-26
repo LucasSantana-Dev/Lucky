@@ -98,7 +98,7 @@
             },
             "options": {
                 "mode": "markdown",
-                "content": "**Tudo verde = nada a fazer.** Cada número abre o dashboard que explica.\n\n- **[Lucky: negócio](/d/lucky-negocio)**: quem usa, quanto usa, metas do music-first (WAG, 1ª hora, dia 8), autoplay, votos.\n- **[Lucky: produto](/d/lucky-produto)**: guildas ativas por dia, semana e mês, retenção D1/D7/D30, comandos por guilda.\n- **[Lucky: erros](/d/lucky-erros)**: erros e avisos nos logs, taxa de avisos por minuto, comandos que falharam, 5xx, Sentry, alertas.\n- **[Lucky: sistema](/d/lucky-sistema)**: serviços no ar, memória, CPU, latência, disco.\n- **[Lucky: logs](/d/lucky-logs)**: linhas de log com filtros (serviço, nível, guildId, userId, correlationId, texto).\n\nServidores do Luk, de listagem e de teste ficam fora das contas de uso. Não sabe o que uma sigla quer dizer? Veja o glossário no fim desta página; passe o mouse no **i** de cada painel para a explicação dele."
+                "content": "**Confira os avisos e a cobertura de logs por serviço em [Lucky: erros](/d/lucky-erros).** Os totais podem ser parciais.\n\n- **[Lucky: negócio](/d/lucky-negocio)**: quem usa, quanto usa, metas do music-first (WAG, 1ª hora, dia 8), autoplay, votos.\n- **[Lucky: produto](/d/lucky-produto)**: guildas ativas por dia, semana e mês, retenção D1/D7/D30, comandos por guilda.\n- **[Lucky: erros](/d/lucky-erros)**: erros e avisos nos logs, taxa de avisos por minuto, comandos que falharam, 5xx, Sentry, alertas.\n- **[Lucky: sistema](/d/lucky-sistema)**: serviços no ar, memória, CPU, latência, disco.\n- **[Lucky: logs](/d/lucky-logs)**: linhas de log com filtros (serviço, nível, guildId, userId, correlationId, texto).\n\nServidores do Luk, de listagem e de teste ficam fora das contas de uso. Não sabe o que uma sigla quer dizer? Veja o glossário no fim desta página; passe o mouse no **i** de cada painel para a explicação dele."
             },
             "id": 1
         },
@@ -465,7 +465,7 @@
         {
             "type": "stat",
             "title": "Erros nos logs (período)",
-            "description": "Linhas ERROR/FATAL/CRITICAL do bot, backend e render no período selecionado.",
+            "description": "Linhas ERROR/FATAL/CRITICAL registradas no período. O total pode ser parcial. Confira a cobertura de bot, backend e render em Lucky: erros, mesmo quando o total for zero.",
             "gridPos": {
                 "x": 16,
                 "y": 7,
@@ -494,7 +494,7 @@
                         "mode": "absolute",
                         "steps": [
                             {
-                                "color": "green",
+                                "color": "#808080",
                                 "value": null
                             },
                             {

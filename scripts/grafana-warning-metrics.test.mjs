@@ -135,3 +135,26 @@ test('each service needs its own log sample to report zero WARN lines', () => {
         )
     }
 })
+
+test('the start dashboard prompts readers to check warning coverage', () => {
+    const guidance = board('inicio').panels.find((p) => p.type === 'text')
+        .options.content
+    assert.doesNotMatch(guidance, /tudo verde|nada a fazer/i)
+    assert.match(guidance, /avisos.*cobertura.*serviço/i)
+})
+
+test('backend logs alone can yield zero errors without proving fleet health', () => {
+    for (const stat of [
+        panel('inicio', 'Erros nos logs (período)'),
+        panel('erros', 'Erros nos logs'),
+    ]) {
+        const { thresholds, noValue } = stat.fieldConfig.defaults
+        assert.equal(thresholds.steps[0].color, '#808080')
+        assert.equal(noValue, 'Sem dados de log')
+        assert.match(stat.description, /parcial/i)
+        assert.deepEqual(
+            thresholds.steps.slice(1).map((step) => step.value),
+            [1, 20],
+        )
+    }
+})
