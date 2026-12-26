@@ -2,6 +2,7 @@ import { expect, it, jest } from '@jest/globals'
 import {
     readHumanCohortV2,
     type VerifiedCoverage,
+    type PopulationCertificate,
 } from '../../../../src/services/adminMetrics/humanCohortSource'
 import type { Db } from '../../../../src/services/adminMetrics/db'
 
@@ -48,9 +49,7 @@ function fixture(
     } as unknown as Db
     const read = (
         coverage?: Map<string, VerifiedCoverage>,
-        population: ReturnType<typeof certificate> | null = certificate(
-            installs,
-        ),
+        population: PopulationCertificate | null = certificate(installs),
     ) =>
         readHumanCohortV2(db, {
             from: at(0),
