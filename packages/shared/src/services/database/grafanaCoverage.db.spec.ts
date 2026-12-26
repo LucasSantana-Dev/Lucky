@@ -45,12 +45,16 @@ it('distinguishes no data, zero errors and a rejected command write', async () =
             // Only the checked-in panel SQL is executed.
             const sample = async () =>
                 (await tx.$queryRawUnsafe<Record<string, unknown>[]>(sql))[0]
-            await tx.$executeRaw`INSERT INTO command_events VALUES (now() - interval '2 days','error')`
+            // occurredAt is timestamp(3). A write at now() can round past the
+            // microsecond upper bound. Keep fixtures on both sides and inside.
+            await tx.$executeRaw`INSERT INTO command_events VALUES
+            (now() - interval '2 days','error'), (now() + interval '1 hour','error')`
             const empty = await sample()
             await tx.$executeRaw`INSERT INTO command_events VALUES
-            (now(),'ok'), (now(),'ok'), (now(),'user_error'), (now(),'user_error')`
+            (now() - interval '1 hour','ok'), (now() - interval '1 hour','ok'),
+            (now() - interval '1 hour','user_error'), (now() - interval '1 hour','user_error')`
             const zero = await sample()
-            await tx.$executeRaw`INSERT INTO command_events VALUES (now(),'error')`
+            await tx.$executeRaw`INSERT INTO command_events VALUES (now() - interval '1 hour','error')`
 
             // Reject the sixth write in PostgreSQL. Keep earlier batches visible
             // within the transaction and let unrelated database errors fail the test.
@@ -58,7 +62,7 @@ it('distinguishes no data, zero errors and a rejected command write', async () =
             CHECK (outcome <> 'error') NOT VALID`
             await tx.$executeRaw`DO $$
             BEGIN
-                INSERT INTO command_events VALUES (now(),'error');
+                INSERT INTO command_events VALUES (now() - interval '1 hour','error');
                 RAISE EXCEPTION 'Expected the failed batch to be rejected';
             EXCEPTION WHEN check_violation THEN NULL;
             END $$`
@@ -66,6 +70,7 @@ it('distinguishes no data, zero errors and a rejected command write', async () =
         },
     )
     expect(empty?.['Erro (%)']).toBeNull()
+    expect(zero?.['Gravados']).toBe(4n)
     expect(zero?.['Erro (%)']?.toString()).toBe('0')
     expect(partial?.['Gravados']).toBe(5n)
     expect(partial?.['Erros']).toBe(1n)
