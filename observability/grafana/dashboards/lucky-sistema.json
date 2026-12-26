@@ -1335,11 +1335,214 @@
         },
         {
             "type": "row",
+            "title": "Cobertura dos comandos (v1, todas as guildas)",
+            "collapsed": false,
+            "panels": [],
+            "gridPos": {
+                "x": 0,
+                "y": 62,
+                "w": 24,
+                "h": 1
+            },
+            "id": 24
+        },
+        {
+            "type": "text",
+            "title": "Como comparar",
+            "gridPos": {
+                "x": 0,
+                "y": 63,
+                "w": 24,
+                "h": 3
+            },
+            "options": {
+                "mode": "markdown",
+                "content": "Mesmo período, incluindo comandos de contexto, botões registrados e interações sem guilda. O bot conta antes da confirmação do banco. **Descartes ou falhas de coleta** deixam as taxas sob suspeita. Confira também a linha de coleta do bot acima. A diferença entre os totais pode incluir lotes pendentes, reinícios e estimativas do Prometheus. Não subtraia os totais para calcular perdas. Sem série ou com poucas leituras, a taxa do bot pode ficar indisponível mesmo quando não houve erros."
+            },
+            "id": 25
+        },
+        {
+            "type": "table",
+            "title": "Comandos gravados (v1)",
+            "description": "Mesma taxa de Comandos com erro em Lucky: erros. Conta só o que chegou ao banco. Zero registros pode indicar falta de uso ou perda de dados. Histórico previsto de 180 dias.",
+            "gridPos": {
+                "x": 0,
+                "y": 66,
+                "w": 9,
+                "h": 5
+            },
+            "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "${ds_postgres}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "grafana-postgresql-datasource",
+                        "uid": "${ds_postgres}"
+                    },
+                    "rawSql": "SELECT count(*) AS \"Gravados\", count(*) FILTER (WHERE outcome = 'error') AS \"Erros\", round(100.0 * count(*) FILTER (WHERE outcome = 'error') / nullif(count(*), 0), 1) AS \"Erro (%)\" FROM command_events WHERE $__timeFilter(\"occurredAt\")",
+                    "format": "table",
+                    "rawQuery": true,
+                    "editorMode": "code",
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "sem amostra"
+                },
+                "overrides": []
+            },
+            "options": {},
+            "id": 26
+        },
+        {
+            "type": "stat",
+            "title": "Comandos no bot (estimativa)",
+            "description": "Aumento estimado dos contadores por comando, tipo e resultado. O Prometheus guarda 30 dias. Pode perder o primeiro evento de cada série ou eventos entre coletas.",
+            "gridPos": {
+                "x": 9,
+                "y": 66,
+                "w": 5,
+                "h": 5
+            },
+            "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "${ds_prometheus}"
+                    },
+                    "expr": "sum(increase(lucky_bot_commands_total{job=\"lucky-bot\"}[$__range]))",
+                    "legendFormat": "",
+                    "instant": true,
+                    "range": false,
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "sem amostra",
+                    "decimals": 1
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto"
+            },
+            "id": 27
+        },
+        {
+            "type": "stat",
+            "title": "Erros no bot (%)",
+            "description": "Erros do bot sobre todos os comandos estimados, sem exigir gravação no banco. Sem volume ou sem série de erro, a taxa fica indisponível.",
+            "gridPos": {
+                "x": 14,
+                "y": 66,
+                "w": 5,
+                "h": 5
+            },
+            "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "${ds_prometheus}"
+                    },
+                    "expr": "100 * sum(increase(lucky_bot_commands_total{job=\"lucky-bot\",outcome=\"error\"}[$__range])) / (sum(increase(lucky_bot_commands_total{job=\"lucky-bot\"}[$__range])) > 0)",
+                    "legendFormat": "",
+                    "instant": true,
+                    "range": false,
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percent",
+                    "noValue": "sem amostra",
+                    "decimals": 1
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto"
+            },
+            "id": 28
+        },
+        {
+            "type": "stat",
+            "title": "Descartes sinalizados",
+            "description": "Aumento estimado dos descartes informados pelo buffer. Um timeout na parada pode incluir gravações ainda em andamento. Série ausente ou zero não garante entrega de todos os eventos.",
+            "gridPos": {
+                "x": 19,
+                "y": 66,
+                "w": 5,
+                "h": 5
+            },
+            "datasource": {
+                "type": "prometheus",
+                "uid": "${ds_prometheus}"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "${ds_prometheus}"
+                    },
+                    "expr": "sum(increase(lucky_bot_command_events_dropped_total{job=\"lucky-bot\"}[$__range]))",
+                    "legendFormat": "",
+                    "instant": true,
+                    "range": false,
+                    "refId": "A"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "noValue": "sem amostra",
+                    "decimals": 1
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto"
+            },
+            "id": 29
+        },
+        {
+            "type": "row",
             "title": "Glossário: o que cada termo quer dizer",
             "collapsed": true,
             "gridPos": {
                 "x": 0,
-                "y": 62,
+                "y": 71,
                 "w": 24,
                 "h": 1
             },
@@ -1349,7 +1552,7 @@
                     "title": "Glossário",
                     "gridPos": {
                         "x": 0,
-                        "y": 63,
+                        "y": 72,
                         "w": 24,
                         "h": 16
                     },
@@ -1357,10 +1560,10 @@
                         "mode": "markdown",
                         "content": "**Servidor** (no código: *guilda*, *guild*): um servidor do Discord que tem o Lucky.\n\n**Servidor ativo** (sigla **WAG**, *weekly active guilds*): servidor que tocou pelo menos uma música ou usou um comando nos últimos 7 dias. É o número principal de uso do Lucky.\n\n**Fica de fora das contas de uso**: os servidores do Luk (Job, Palácio do Loló, Anotações), o servidor de suporte, os de listagem (top.gg, Discord Bots) e qualquer servidor com \"test\" no nome. Nos painéis de erro eles contam, porque erro é erro em qualquer servidor.\n\n**Diárias / semanais / mensais** (siglas **DAU**, **WAU**, **MAU**): servidores ativos em 1, 7 e 30 dias. **DAU/MAU** é a parte dos ativos do mês que voltou hoje: quanto maior, mais o Lucky virou hábito.\n\n**Retenção D1, D7, D30**: dos servidores que entraram, quantos voltaram a usar depois de 1, 7 e 30 dias.\n\n**1ª hora** e **dia 8**: metas de ativação. Tocou música na primeira hora depois de entrar; ainda usa a partir do oitavo dia.\n\n**Autoplay**: música escolhida pelo Lucky quando a fila acaba. **Pedida**: música que alguém pediu.\n\n**Recap**: o resumo semanal que o Lucky posta no servidor (domingo, 18:00 UTC = 15:00 em Brasília).\n\n**Mediana (p50)**: metade das vezes foi mais rápido que isso. **p95**: 95 de cada 100 vezes foram mais rápidas; mostra os casos lentos. **p99**: o mesmo para 99 de cada 100.\n\n**ms** = milésimos de segundo (1000 ms = 1 s). **reqps** = pedidos por segundo.\n\n**Erro 5xx**: o servidor do painel web falhou ao responder (culpa nossa, não do usuário).\n\n**Bot / Backend / Render**: o bot no Discord; o servidor do painel web e do site; o serviço que desenha as imagens dos cards. **Discord conectado**: o bot está ligado ao Discord e recebendo comandos.\n\n**Extrator**: a parte que busca a música no YouTube, SoundCloud ou Spotify. **yt-dlp**: a ferramenta que baixa o áudio do YouTube.\n\n**Container**: cada serviço do Lucky roda isolado num container no servidor de casa (homelab). **Host**: a máquina física.\n\n**Memória (RAM)** e **CPU** (processador): se a memória passa do limite o serviço é reiniciado à força (**OOM**). **Heap** e **event loop**: memória e fila de trabalho do Node.js, a linguagem do bot; event loop alto = bot lento.\n\n**Logs**: as linhas que cada serviço escreve sobre o que fez. **Loki** guarda os logs, **Prometheus** guarda os números, **Sentry** junta os erros, **Postgres** é o banco de dados do Lucky.\n\n**Sessão de música**: o Lucky numa call com uma música tocando ou pausada e pelo menos uma pessoa ouvindo. **Deploy/restart**: quando uma versão nova sobe e o bot reinicia.\n\n**correlationId**: um código que segue um pedido por todos os serviços, para achar tudo o que ele registrou."
                     },
-                    "id": 25
+                    "id": 31
                 }
             ],
-            "id": 24
+            "id": 30
         }
     ]
 }
