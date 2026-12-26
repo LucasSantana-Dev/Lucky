@@ -1,3 +1,5 @@
+import { observeReplacementStart } from './replacementHealth'
+import { providerHealthService } from '../../services/musicManagement/search/providerHealth'
 import { partial } from '../../../tests/utils/partial.js'
 import { setupErrorHandlers } from './errorEventHandlers'
 import { closePlayStartWatch, openPlayStartWatch } from './playStartWatch'
@@ -138,6 +140,7 @@ describe('stream failure on a user track', () => {
     const alternative = track('Another Upload')
 
     beforeEach(() => {
+        jest.clearAllMocks()
         delete process.env.HOSTED_YOUTUBE_ENABLED
     })
 
@@ -164,6 +167,24 @@ describe('stream failure on a user track', () => {
 
         expect(queue.endedBySkip).toEqual([])
         expect(queue.currentTrack).toBe(queued)
+    })
+
+    it('does not erase a terminal replacement failure when play resolves without starting', async () => {
+        const broken = track('Broken Upload')
+        const queue = createQueue(new Set([failed, broken]))
+        queue.player.search.mockResolvedValue({ tracks: [broken] })
+        queue.tracks.push(failed)
+
+        await queue.node.play()
+        await settle()
+
+        expect(queue.started).toEqual([])
+        expect(queue.player.search).toHaveBeenCalledTimes(1)
+        expect(providerHealthService.recordFailure).toHaveBeenCalledTimes(2)
+        expect(providerHealthService.recordSuccess).not.toHaveBeenCalled()
+        // Reusing the object after failure must not credit the failed attempt.
+        observeReplacementStart(partial(queue), partial(broken), false)
+        expect(providerHealthService.recordSuccess).not.toHaveBeenCalled()
     })
 
     it('starts the replacement when the failed track was the last one and tells /play it recovered', async () => {

@@ -1,3 +1,5 @@
+import { expectReplacement } from './replacementHealth'
+import { providerHealthService } from '../../services/musicManagement/search/providerHealth'
 import { noteSearchComplete, timePlayAttempt } from './playStageTiming'
 import { playStageSeconds } from '../../utils/monitoring/prometheus'
 import {
@@ -341,6 +343,49 @@ describe('trackHandlers autoplay replenishment', () => {
         )
         expect(queue.node.setVolume).not.toHaveBeenCalled()
     })
+
+    it('credits only the matching replacement start once, even if another queue uses the same Track', async () => {
+        const handlers = setupHandlers()
+        const queue = createQueue(QueueRepeatMode.OFF)
+        const track = createTrack()
+        const success = jest
+            .spyOn(providerHealthService, 'recordSuccess')
+            .mockImplementation(() => {})
+        try {
+            expectReplacement(queue, track)
+            await handlers.playerStart(createQueue(QueueRepeatMode.OFF), track)
+            await handlers.playerStart(queue, createTrack())
+            expect(success).not.toHaveBeenCalled()
+            await handlers.playerStart(queue, track)
+            await handlers.playerStart(queue, track)
+            expect(success.mock.calls).toEqual([['youtube']])
+        } finally {
+            success.mockRestore()
+        }
+    })
+
+    it.each(['audioTrackRemove', 'audioTracksRemove'] as const)(
+        'does not credit a discarded recovery after %s',
+        async (event) => {
+            const handlers = setupHandlers()
+            const queue = createQueue(QueueRepeatMode.OFF)
+            const track = createTrack()
+            const success = jest
+                .spyOn(providerHealthService, 'recordSuccess')
+                .mockImplementation(() => {})
+            try {
+                expectReplacement(queue, track)
+                handlers[event](
+                    queue,
+                    event === 'audioTrackRemove' ? track : partial([track]),
+                )
+                await handlers.playerStart(queue, track)
+                expect(success).not.toHaveBeenCalled()
+            } finally {
+                success.mockRestore()
+            }
+        },
+    )
 
     it('consumes a linked request on playerStart before awaiting other work', async () => {
         const handlers = setupHandlers()

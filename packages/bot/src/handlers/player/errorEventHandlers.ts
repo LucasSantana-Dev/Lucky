@@ -1,3 +1,4 @@
+import { discardReplacement } from './replacementHealth'
 import { invalidatePrewarm } from './prewarmIdentity'
 import type { GuildQueue, Track } from 'discord-player'
 import {
@@ -259,6 +260,7 @@ export async function handlePlayerError(
     failedTrack: Track | undefined = queue.currentTrack ?? undefined,
 ): Promise<void> {
     try {
+        if (failedTrack) discardReplacement(queue, failedTrack)
         const currentTrackProvider = providerFromTrack(failedTrack)
         providerHealthService.recordFailure(
             currentTrackProvider,

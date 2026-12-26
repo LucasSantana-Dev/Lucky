@@ -1,3 +1,5 @@
+import { observeReplacementStart } from './replacementHealth'
+import { partial } from '../../../tests/utils/partial.js'
 import {
     beginRequest,
     bindTracks,
@@ -133,7 +135,7 @@ describe('streamRecovery', () => {
     })
 
     describe('recoverFromStreamExtractionError', () => {
-        it('recovers stream extraction and inserts alternative track', async () => {
+        it('queues a replacement without crediting YouTube before playerStart', async () => {
             const alternativeTrack = { url: 'https://example.com/alt' }
             const queue = {
                 guild: { id: 'guild-1', name: 'Guild 1' },
@@ -174,7 +176,13 @@ describe('streamRecovery', () => {
             })
             expect(queue.insertTrack).toHaveBeenCalledWith(alternativeTrack, 0)
             expect(queue.node.skip).not.toHaveBeenCalled()
-            expect(recordSuccessMock).toHaveBeenCalledWith('youtube')
+            expect(recordSuccessMock).not.toHaveBeenCalled()
+            observeReplacementStart(
+                partial(queue),
+                partial(alternativeTrack),
+                false,
+            )
+            expect(recordSuccessMock.mock.calls).toEqual([['youtube']])
         })
 
         // A direct link's title is its file name: a search on it plays some
@@ -539,7 +547,7 @@ describe('streamRecovery', () => {
             node: { skip: jest.fn() },
         })
 
-        it('reports recovered and sends no channel message when a replacement starts', async () => {
+        it('keeps the recovered handoff outcome when a replacement is queued', async () => {
             const watch = openPlayStartWatch('guild-1', failedTrack as any)
             const queue = makeQueue([
                 { id: 'alt', url: 'https://example.com/alt' },
@@ -554,6 +562,69 @@ describe('streamRecovery', () => {
             expect(queue.insertTrack).toHaveBeenCalled()
             expect(notifyChannelStreamFailedMock).not.toHaveBeenCalled()
             closePlayStartWatch(watch)
+        })
+
+        it('accepts a synchronous replacement start during node.play exactly once', async () => {
+            const replacement = { id: 'alt', url: 'https://example.com/alt' }
+            const queue = {
+                ...makeQueue([replacement]),
+                currentTrack: null,
+                node: {
+                    play: jest.fn(async () => {
+                        observeReplacementStart(
+                            partial(queue),
+                            partial(replacement),
+                            false,
+                        )
+                        expect(recordSuccessMock).toHaveBeenCalledWith(
+                            'youtube',
+                        )
+                    }),
+                },
+            }
+
+            await recoverFromStreamExtractionError(
+                partial(queue),
+                partial(failedTrack),
+            )
+            expect(recordSuccessMock).toHaveBeenCalledTimes(1)
+        })
+
+        it('does not credit a resolved play without a start or a later resume', async () => {
+            const replacement = { id: 'alt', url: 'https://example.com/alt' }
+            const queue = {
+                ...makeQueue([replacement]),
+                currentTrack: null,
+                node: { play: jest.fn().mockResolvedValue(undefined) },
+            }
+
+            await recoverFromStreamExtractionError(
+                partial(queue),
+                partial(failedTrack),
+            )
+            expect(queue.node.play).toHaveBeenCalledWith(replacement)
+            expect(recordSuccessMock).not.toHaveBeenCalled()
+            observeReplacementStart(partial(queue), partial(replacement), true)
+            observeReplacementStart(partial(queue), partial(replacement), false)
+            expect(recordSuccessMock).not.toHaveBeenCalled()
+        })
+
+        it('forgets a replacement if inserting it throws', async () => {
+            const replacement = { id: 'alt', url: 'https://example.com/alt' }
+            const queue = makeQueue([replacement])
+            const error = new Error('queue full')
+            queue.insertTrack.mockImplementation(() => {
+                throw error
+            })
+
+            await expect(
+                recoverFromStreamExtractionError(
+                    partial(queue),
+                    partial(failedTrack),
+                ),
+            ).rejects.toBe(error)
+            observeReplacementStart(partial(queue), partial(replacement), false)
+            expect(recordSuccessMock).not.toHaveBeenCalled()
         })
 
         it('reports gave_up instead of messaging the channel, so the user sees one message', async () => {
