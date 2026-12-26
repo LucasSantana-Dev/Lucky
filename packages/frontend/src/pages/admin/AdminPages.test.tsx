@@ -114,6 +114,57 @@ describe('AdminOverviewPage', () => {
         expect(refetch).toHaveBeenCalled()
     })
 
+    test('shows no sample for empty windows without claiming an improvement', () => {
+        const data = overview()
+        for (const metric of [
+            'commands',
+            'plays',
+            'commandErrorRate',
+            'commandP95Ms',
+            'skipRate',
+            'autoplayShare',
+        ] as const) {
+            data.kpis[metric].value = 0
+        }
+        mockQuery('useAdminOverview', data)
+        renderPage(<AdminOverviewPage />)
+        for (const name of [
+            'commandErrorRate',
+            'commandP95Ms',
+            'skipRate',
+            'autoplayShare',
+        ]) {
+            const tile = document.querySelector(
+                '[data-metric="' + name + '"]',
+            ) as HTMLElement
+            expect(within(tile).getByText('No sample')).toBeInTheDocument()
+            expect(tile.querySelector('[data-tone]')).toBeNull()
+        }
+        expect(
+            document.querySelector('[data-metric="commands"] p'),
+        ).toHaveTextContent('0')
+    })
+
+    test('keeps measured zero but skips deltas against empty samples', () => {
+        const data = overview()
+        data.kpis.commands.previous = 0
+        data.kpis.commandErrorRate = { value: 0, previous: 0 }
+        data.kpis.commandP95Ms.previous = 0
+        mockQuery('useAdminOverview', data)
+        renderPage(<AdminOverviewPage />)
+        const rate = document.querySelector(
+            '[data-metric="commandErrorRate"]',
+        ) as HTMLElement
+        expect(within(rate).getByText('0%')).toBeInTheDocument()
+        expect(rate.querySelector('[data-tone]')).toBeNull()
+        expect(
+            document.querySelector('[data-metric="commandP95Ms"] [data-tone]'),
+        ).toBeNull()
+        expect(
+            document.querySelector('[data-metric="skipRate"] [data-tone]'),
+        ).toBeInTheDocument()
+    })
+
     test('draws KPIs with legends, deltas colored by meaning and no-comparison', () => {
         mockQuery('useAdminOverview', overview())
         renderPage(<AdminOverviewPage />)

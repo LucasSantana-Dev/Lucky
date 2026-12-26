@@ -9,6 +9,7 @@ export const OVERVIEW_KPIS: Array<{
     group: 'servers' | 'music' | 'commands'
     items: Array<{
         metric: Extract<keyof Kpis, AdminMetricKey>
+        sample?: 'plays' | 'commands'
         format: KpiFormat
         polarity: 'up' | 'down' | 'none'
     }>
@@ -29,16 +30,36 @@ export const OVERVIEW_KPIS: Array<{
             { metric: 'plays', format: 'number', polarity: 'up' },
             { metric: 'requestedPlays', format: 'number', polarity: 'up' },
             { metric: 'requesters', format: 'number', polarity: 'up' },
-            { metric: 'skipRate', format: 'rate', polarity: 'down' },
-            { metric: 'autoplayShare', format: 'rate', polarity: 'none' },
+            {
+                metric: 'skipRate',
+                sample: 'plays',
+                format: 'rate',
+                polarity: 'down',
+            },
+            {
+                metric: 'autoplayShare',
+                sample: 'plays',
+                format: 'rate',
+                polarity: 'none',
+            },
         ],
     },
     {
         group: 'commands',
         items: [
             { metric: 'commands', format: 'number', polarity: 'up' },
-            { metric: 'commandErrorRate', format: 'rate', polarity: 'down' },
-            { metric: 'commandP95Ms', format: 'ms', polarity: 'down' },
+            {
+                metric: 'commandErrorRate',
+                sample: 'commands',
+                format: 'rate',
+                polarity: 'down',
+            },
+            {
+                metric: 'commandP95Ms',
+                sample: 'commands',
+                format: 'ms',
+                polarity: 'down',
+            },
         ],
     },
 ]
