@@ -176,11 +176,19 @@ gone past the grace period: _purge_ (in `GUILD_PURGE_TARGETS`) or _keep_ (in
 
 ### Support
 
-| Table              | What it holds                                       | Written by                 | Rows | Size   | On guild leave | Retention                   |
-| ------------------ | --------------------------------------------------- | -------------------------- | ---- | ------ | -------------- | --------------------------- |
-| `support_reports`  | Error reports from the panel, screenshot up to 5 MB | `SupportReportService.ts`  | 6    | 128 kB | keep           | rows deleted after 180 days |
-| `user_feedback`    | `/feedback` and the fix notice                      | `feedbackService.ts`       | 5    | 80 kB  | keep           | 180 days                    |
-| `support_sessions` | Support tickets (management suite)                  | `SupportSessionService.ts` | 0    | 96 kB  | purge          | none                        |
+| Table                        | What it holds                                        | Written by                 | Rows | Size   | On guild leave | Retention                   |
+| ---------------------------- | ---------------------------------------------------- | -------------------------- | ---- | ------ | -------------- | --------------------------- |
+| `support_reports`            | Error reports from the panel, screenshot up to 5 MB  | `SupportReportService.ts`  | 6    | 128 kB | keep           | rows deleted after 180 days |
+| `support_report_transitions` | Report revision, previous and next status, timestamp | `SupportReportService.ts`  | n/a  | n/a    | keep           | cascades on report deletion |
+| `user_feedback`              | `/feedback` and the fix notice                       | `feedbackService.ts`       | 5    | 80 kB  | keep           | 180 days                    |
+| `support_sessions`           | Support tickets (management suite)                   | `SupportSessionService.ts` | 0    | 96 kB  | purge          | none                        |
+
+The current state and revision live on `support_reports`. Existing reports
+start at revision zero with their original status. The history begins at
+the first explicit change after migration. A conditional update and its
+transition share a transaction. A stale revision returns a conflict even
+if the report has since returned to the same status. History has no actor,
+reporter, message or image fields and is not included in inbox responses.
 
 ### Management suite (off behind `MANAGEMENT_SUITE`, drop after 2027-01-17)
 

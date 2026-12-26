@@ -393,9 +393,21 @@
             "selectPrompt": "Select a report to view details.",
             "hasImage": "Has screenshot",
             "imageAlt": "Report screenshot",
+            "actions": {
+                "new": "Reopen",
+                "read": "Mark as read",
+                "triaged": "Mark as triaged",
+                "backlog": "Move to backlog",
+                "resolved": "Resolve",
+                "conflict": "This report changed. Check its latest status before trying again.",
+                "failed": "Could not confirm the update. Check the current status before retrying."
+            },
             "status": {
                 "all": "All",
                 "new": "New",
+                "read": "Read",
+                "backlog": "Backlog",
+                "resolved": "Resolved",
                 "triaged": "Triaged",
                 "promoted": "Promoted",
                 "dismissed": "Dismissed"

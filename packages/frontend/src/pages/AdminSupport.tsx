@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQueryClient, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { LifeBuoy, ImageIcon, Search, ShieldAlert } from 'lucide-react'
 import { AdminPageHeader } from '@/components/Admin/AdminChrome'
 import EmptyState from '@/components/ui/EmptyState'
+import { ApiError } from '@/services/ApiError'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/authStore'
 import { selectAdminRole } from '@/lib/adminRole'
-import { canViewAdminPage } from '@/components/Admin/adminAccess'
+import { canWriteAdmin, canViewAdminPage } from '@/components/Admin/adminAccess'
 import type { SupportReportListItem } from '@/services/supportApi'
 
-const STATUS_FILTERS = ['all', 'new', 'triaged', 'promoted', 'dismissed']
+const TRIAGE_STATES = ['new', 'read', 'triaged', 'backlog', 'resolved']
+const STATUS_FILTERS = ['all', ...TRIAGE_STATES, 'promoted', 'dismissed']
 
 /** The API pages by 100 at most; the search needs every report. */
 const REPORTS_PAGE = 100
@@ -40,7 +42,7 @@ async function fetchAllReports(status?: string): Promise<{
 export default function AdminSupportPage() {
     const role = useAuthStore(selectAdminRole)
     if (!canViewAdminPage(role, 'support')) return <AdminSupportDenied />
-    return <AdminSupportContent />
+    return <AdminSupportContent writable={canWriteAdmin(role)} />
 }
 
 function AdminSupportDenied() {
@@ -55,7 +57,7 @@ function AdminSupportDenied() {
     )
 }
 
-function AdminSupportContent() {
+function AdminSupportContent({ writable }: Readonly<{ writable: boolean }>) {
     const { t } = useTranslation()
     const [status, setStatus] = useState('all')
     const [pickedId, setPickedId] = useState<string | null>(null)
@@ -208,6 +210,12 @@ function AdminSupportContent() {
                         ) : detail.data ? (
                             <div className='space-y-3'>
                                 <StatusBadge status={detail.data.status} />
+                                {writable && (
+                                    <TriageActions
+                                        key={detail.data.id}
+                                        report={detail.data}
+                                    />
+                                )}
                                 <p className='type-body text-lucky-text-primary whitespace-pre-wrap'>
                                     {detail.data.context}
                                 </p>
@@ -279,6 +287,66 @@ function SourceBadge({
         <span className='inline-block px-2 py-0.5 rounded-sm type-meta uppercase font-semibold border border-lucky-border bg-lucky-bg-active text-lucky-text-secondary'>
             {t(`support.admin.source.${reportSource(report)}`)}
         </span>
+    )
+}
+
+function TriageActions({
+    report,
+}: Readonly<{ report: SupportReportListItem }>) {
+    const { t } = useTranslation()
+    const client = useQueryClient()
+    const [pending, setPending] = useState(false)
+    const [failure, setFailure] = useState<'conflict' | 'failed' | null>(null)
+
+    async function changeStatus(status: string) {
+        setPending(true)
+        setFailure(null)
+        try {
+            await api.support.updateStatus(
+                report.id,
+                report.status,
+                status,
+                report.revision,
+            )
+        } catch (error) {
+            setFailure(
+                error instanceof ApiError && error.status === 409
+                    ? 'conflict'
+                    : 'failed',
+            )
+        } finally {
+            // A conflict or lost response can also mean the stored status changed.
+            await Promise.all(
+                [
+                    ['admin-support'],
+                    ['admin-support-detail', report.id],
+                    ['admin', 'overview'],
+                ].map((queryKey) => client.invalidateQueries({ queryKey })),
+            )
+            setPending(false)
+        }
+    }
+    return (
+        <div className='flex flex-wrap gap-2' aria-busy={pending}>
+            {TRIAGE_STATES.filter((state) => state !== report.status).map(
+                (state) => (
+                    <button
+                        type='button'
+                        key={state}
+                        className='lucky-focus-visible rounded-md border border-lucky-border bg-lucky-bg-active px-3 py-2 text-sm text-lucky-text-primary disabled:opacity-50'
+                        disabled={pending}
+                        onClick={() => void changeStatus(state)}
+                    >
+                        {t('support.admin.actions.' + state)}
+                    </button>
+                ),
+            )}
+            {failure && (
+                <p role='alert' className='w-full text-sm'>
+                    {t('support.admin.actions.' + failure)}
+                </p>
+            )}
+        </div>
     )
 }
 

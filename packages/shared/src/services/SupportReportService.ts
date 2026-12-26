@@ -15,6 +15,7 @@ export type SupportReport = {
     surface: string
     errorCategory: string | null
     status: string
+    revision: number
     rateLimitKey: string | null
     submissionKey: string | null
 }
@@ -141,6 +142,34 @@ export class SupportReportService {
         })
 
         return report || null
+    }
+
+    async updateStatus(
+        id: string,
+        expectedStatus: string,
+        status: string,
+        expectedRevision: number,
+    ): Promise<boolean> {
+        return getPrismaClient().$transaction(async (tx) => {
+            const result = await tx.supportReport.updateMany({
+                where: {
+                    id,
+                    status: expectedStatus,
+                    revision: expectedRevision,
+                },
+                data: { status, revision: { increment: 1 } },
+            })
+            if (result.count !== 1) return false
+            await tx.supportReportTransition.create({
+                data: {
+                    reportId: id,
+                    revision: expectedRevision + 1,
+                    fromStatus: expectedStatus,
+                    toStatus: status,
+                },
+            })
+            return true
+        })
     }
 
     /**

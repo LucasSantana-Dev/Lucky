@@ -11,6 +11,7 @@ export interface SupportReportListItem {
     surface: string
     errorCategory: string | null
     status: string
+    revision: number
 }
 
 /** Admin report detail — list fields plus a `hasImage` flag (bytes fetched separately). */
@@ -69,6 +70,18 @@ export function createSupportApi(client: AxiosInstance, apiBase: string) {
                 `/admin/support/${id}`,
             )
             return res.data
+        },
+
+        updateStatus: async (
+            id: string,
+            expectedStatus: string,
+            status: string,
+            expectedRevision: number,
+        ): Promise<void> => {
+            await client.patch(
+                '/admin/support/' + encodeURIComponent(id) + '/status',
+                { expectedStatus, status, expectedRevision },
+            )
         },
 
         /** Admin: URL for a report's image bytes (same-origin, credentialed). */

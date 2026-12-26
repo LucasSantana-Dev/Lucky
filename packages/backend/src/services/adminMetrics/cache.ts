@@ -30,7 +30,7 @@ export async function cached<T>(
     if (pending) return pending as Promise<T>
     const run: Promise<T> = load()
         .then((value) => {
-            store(key, value, now)
+            if (inflight.get(key) === run) store(key, value, now)
             return value
         })
         .finally(() => {
@@ -43,4 +43,12 @@ export async function cached<T>(
 export function resetAdminMetricsCacheForTests(): void {
     entries.clear()
     inflight.clear()
+}
+
+/** An older request must not refill a count after a support update. */
+export function invalidateSupportOverview(): void {
+    for (const key of entries.keys())
+        if (key.startsWith('overview|')) entries.delete(key)
+    for (const key of inflight.keys())
+        if (key.startsWith('overview|')) inflight.delete(key)
 }

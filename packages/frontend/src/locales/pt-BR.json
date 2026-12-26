@@ -393,9 +393,21 @@
             "selectPrompt": "Selecione um relato para ver os detalhes.",
             "hasImage": "Tem captura de tela",
             "imageAlt": "Captura de tela do relato",
+            "actions": {
+                "new": "Reabrir",
+                "read": "Marcar como lido",
+                "triaged": "Marcar como triado",
+                "backlog": "Mover para o backlog",
+                "resolved": "Resolver",
+                "conflict": "Este relato mudou. Confira o estado atual antes de tentar novamente.",
+                "failed": "Não foi possível confirmar a atualização. Confira o estado atual antes de tentar novamente."
+            },
             "status": {
                 "all": "Todos",
                 "new": "Novo",
+                "read": "Lido",
+                "backlog": "Backlog",
+                "resolved": "Resolvido",
                 "triaged": "Triado",
                 "promoted": "Promovido",
                 "dismissed": "Descartado"

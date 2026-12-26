@@ -87,6 +87,7 @@ jest.mock('../../../src/services/GuildService', () => ({
 
 jest.mock('@lucky/shared/services', () => ({
     SupportReportService: class {
+        updateStatus = mockAnswer(true)
         list = mockAnswer([])
         get = mockAnswer({ id: 'r1', image: Buffer.from('x') })
         create = mockAnswer({ id: 'r1' })
@@ -129,6 +130,7 @@ const ACCESS: Record<string, Tier> = {
     'GET /api/admin/commands': 'maintainer',
     'GET /api/admin/acquisition': 'maintainer',
     'GET /api/admin/system': 'maintainer',
+    'PATCH /api/admin/support/:id/status': 'developer',
     'GET /api/admin/support': 'viewer',
     'GET /api/admin/support/:id': 'viewer',
     'GET /api/admin/support/:id/image': 'viewer',
@@ -238,6 +240,15 @@ describe('admin panel gate matrix', () => {
     function send(method: string, path: string) {
         const agent = request(app)
         const url = concrete(path)
+        if (method === 'PATCH')
+            return agent
+                .patch(url)
+                .send({
+                    expectedStatus: 'new',
+                    status: 'read',
+                    expectedRevision: 0,
+                })
+                .set('Cookie', ['sessionId=any'])
         const req =
             method === 'POST'
                 ? agent.post(url).send({ enabled: false })

@@ -3,11 +3,12 @@ import { createHash } from 'crypto'
 import type { Readable, Writable } from 'stream'
 import multer, { type Multer } from 'multer'
 import { z } from 'zod'
-import { supportLimiter } from '../middleware/rateLimit'
+import { invalidateSupportOverview } from '../services/adminMetrics/cache'
+import { writeLimiter, supportLimiter } from '../middleware/rateLimit'
 import { asyncHandler } from '../middleware/asyncHandler'
 import { AppError } from '../errors/AppError'
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth'
-import { requireAdminViewer } from '../middleware/requireAdmin'
+import { requireAdmin, requireAdminViewer } from '../middleware/requireAdmin'
 import { SupportReportService } from '@lucky/shared/services'
 import { validateSupportImage } from '@lucky/shared/utils/support'
 import { getSupportUrl } from '@lucky/shared/config/config'
@@ -247,6 +248,18 @@ const listSupportSchema = z.object({
     take: z.coerce.number().int().min(1).max(100).optional(),
 })
 
+const nextStatus = z.enum(['new', 'read', 'triaged', 'backlog', 'resolved'])
+const updateSchema = z
+    .object({
+        status: nextStatus,
+        expectedRevision: z.number().int().min(0).max(2147483646),
+        expectedStatus: z.union([
+            nextStatus,
+            z.enum(['promoted', 'dismissed']),
+        ]),
+    })
+    .strict()
+
 // Zod schema for id param
 const idParamSchema = z.object({
     id: z.string().min(1),
@@ -361,6 +374,33 @@ export function setupSupportRoutes(app: Express): void {
             })
 
             res.json(reports)
+        }),
+    )
+
+    app.patch(
+        '/api/admin/support/:id/status',
+        requireAuth,
+        requireAdmin,
+        writeLimiter,
+        asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+            const params = idParamSchema.safeParse(req.params)
+            const body = updateSchema.safeParse(req.body)
+            if (!params.success || !body.success)
+                throw AppError.badRequest('Invalid support status update')
+            const { status, expectedStatus, expectedRevision } = body.data
+            if (status === expectedStatus)
+                throw AppError.badRequest('Status must change')
+            if (
+                !(await service.updateStatus(
+                    params.data.id,
+                    expectedStatus,
+                    status,
+                    expectedRevision,
+                ))
+            )
+                throw AppError.conflict('Report changed or no longer available')
+            invalidateSupportOverview()
+            res.status(204).end()
         }),
     )
 
