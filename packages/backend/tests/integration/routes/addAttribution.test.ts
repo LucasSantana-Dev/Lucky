@@ -156,10 +156,12 @@ describe('landing source attribution (#2750)', () => {
             where: {
                 id: 'Ab3_x-9QzLmN',
                 guildDiscordId: null,
+                attemptVersion: 1,
+                authorizedAt: null,
                 utmSource: 'topgg',
                 occurredAt: { gte: expect.any(Date), lte: expect.any(Date) },
             },
-            data: { guildDiscordId: GUILD_ID },
+            data: { guildDiscordId: GUILD_ID, authorizedAt: expect.any(Date) },
         })
         const {
             where: { occurredAt },
@@ -411,6 +413,7 @@ describe('landing source attribution (#2750)', () => {
             expect(create).toHaveBeenCalledWith({
                 data: expect.objectContaining({
                     id: state?.split('.')[2],
+                    attemptVersion: 1,
                     utmSource: 'topgg',
                 }),
             })
