@@ -1,9 +1,10 @@
 import { signLinkState } from '@lucky/shared/utils/linkState'
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import request from 'supertest'
-import type { Express, Request, Response, NextFunction } from 'express'
+import type { Express } from 'express'
+import { errorHandler } from '../../../src/middleware/errorHandler'
 import express from 'express'
-import cookieParser from 'cookie-parser'
+import { setupMiddleware } from '../../../src/middleware'
 
 const mockSpotifyLinkService = {
     getByDiscordId: jest.fn() as any,
@@ -46,6 +47,7 @@ jest.mock('../../../src/middleware/auth', () => ({
 }))
 
 jest.mock('../../../src/utils/frontendOrigin', () => ({
+    getFrontendOrigins: () => ['https://lucky.lucassantana.tech'],
     getPrimaryFrontendUrl: () => 'https://lucky.lucassantana.tech',
 }))
 
@@ -55,6 +57,9 @@ jest.mock('../../../src/utils/oauthRedirectUri', () => ({
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
+    infoLog: jest.fn(),
+    warnLog: jest.fn(),
+    captureException: jest.fn(),
     errorLog: jest.fn(),
     debugLog: jest.fn(),
     LINK_STATE_TTL_SEC: jest.requireActual<
@@ -67,16 +72,6 @@ jest.mock('@lucky/shared/utils', () => ({
         typeof import('@lucky/shared/utils/linkState')
     >('@lucky/shared/utils/linkState').verifyLinkState,
 }))
-
-// Global error handler for tests
-function errorHandler(
-    err: Error,
-    _req: Request,
-    res: Response,
-    _next: NextFunction,
-): void {
-    res.status(500).json({ error: 'Internal server error' })
-}
 
 // Builds a signed callback state the same way the routes do, for tests that
 // need a valid or attacker-controlled state.
@@ -91,8 +86,8 @@ describe('Spotify Routes', () => {
         jest.clearAllMocks()
         mockIsSpotifyIntegrationEnabled.mockResolvedValue(true)
         app = express()
-        app.use(express.json())
-        app.use(cookieParser())
+        process.env.WEBAPP_SESSION_SECRET = 'test-secret'
+        setupMiddleware(app)
         setupSpotifyRoutes(app)
         app.use(errorHandler)
 
@@ -100,7 +95,6 @@ describe('Spotify Routes', () => {
         process.env.SPOTIFY_CLIENT_SECRET = 'test-client-secret'
         process.env.SPOTIFY_REDIRECT_URI =
             'https://api.lucassantana.tech/api/spotify/callback'
-        process.env.WEBAPP_SESSION_SECRET = 'test-secret'
     })
 
     describe('GET /api/spotify/status', () => {
@@ -153,6 +147,17 @@ describe('Spotify Routes', () => {
     })
 
     describe('DELETE /api/spotify/unlink', () => {
+        it('rejects an untrusted origin before unlinking', async () => {
+            mockSpotifyLinkService.unlink.mockResolvedValue(true)
+            const res = await request(app)
+                .delete('/api/spotify/unlink')
+                .set('Cookie', 'sessionId=synthetic')
+                .set('Origin', 'https://untrusted.example')
+
+            expect(res.status).toBe(403)
+            expect(mockSpotifyLinkService.unlink).not.toHaveBeenCalled()
+        })
+
         it('unlinks Spotify account', async () => {
             mockSpotifyLinkService.unlink.mockResolvedValue(true)
 
