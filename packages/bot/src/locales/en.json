@@ -295,6 +295,8 @@
             "milestoneShort": "🎉 {{count}} songs played with Lucky on this server",
             "inviteShort": "Take Lucky to another server",
             "ideasHeader": "**💡 What should Lucky do next?** Vote: votes from every server count.",
+            "feedbackAsk": "What made you come back to Lucky, and what would make you stop using it? Tell the team if you have a moment.",
+            "feedbackButton": "Share feedback",
             "offShort": "Turn off",
             "offHintShort": "Admins can turn off the weekly recap.",
             "offDone": "🔕 Weekly recap turned off.",

@@ -126,7 +126,7 @@ describe('recap message', () => {
 
     it('sends the mix with one button and the topic of the week apart', () => {
         const { main, extras } = buildRecapMessage({
-            recap: { ...recap, to: '2027-01-03T18:00:00.000Z' },
+            recap: { ...recap, to: '2027-01-17T18:00:00.000Z' },
             t,
             guildName: 'G',
             cardFile: 'recap.jpg',
@@ -177,6 +177,31 @@ describe('recap message', () => {
                 .filter((c) => c.type === ComponentType.Button)
                 .map((b) => b.label ?? b.custom_id),
         ).toEqual(['general.links.vote', 'music.recap.offShort'])
+    })
+
+    it('keeps the mix separate and offers voluntary feedback in the scheduled recap', () => {
+        const { main, extras } = buildRecapMessage({
+            recap: { ...recap, to: '2027-01-03T18:00:00.000Z' },
+            t,
+            guildName: 'G',
+            cardFile: null,
+            ideas: [{ id: '1', name: 'Repeat' }],
+        })
+        expect(
+            parts(main).filter((c) => c.type === ComponentType.Button),
+        ).toEqual([expect.objectContaining({ custom_id: 'recap_mix' })])
+        const all = parts(extras)
+        expect(
+            all
+                .filter((c) => c.type === ComponentType.TextDisplay)
+                .map((c) => c.content),
+        ).toEqual(['music.recap.feedbackAsk'])
+        expect(
+            all
+                .filter((c) => c.type === ComponentType.Button)
+                .map((b) => b.custom_id),
+        ).toEqual(['feedback_report:recap_feedback:', 'recap_off'])
+        expect(extras.allowedMentions).toEqual({ parse: [] })
     })
 
     it('picks the second message by the server’s moment', () => {

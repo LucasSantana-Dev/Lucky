@@ -17,6 +17,7 @@ import type { RecapHighlights, RecapPayload } from '@lucky/shared/services'
 import { buildRecapMixButton } from '../../functions/music/recapMixButton'
 import { RECAP_OFF_BUTTON_ID } from '../../functions/music/recapOffButton'
 import { buildTrackedInviteUrl } from '../../utils/general/trackedInviteUrl'
+import { buildFeedbackReportCustomId } from '../feedbackService'
 import { buildIdeaVoteRow, type RecapIdea } from '../ideaVote/ideaVote'
 import { recapTopic, serverMoment } from './recapAgenda'
 
@@ -332,6 +333,14 @@ export function buildRecapExtras(
     } else if (topic === 'news' && newsKey) {
         line = t(`music.recap.news.${newsKey}`)
         buttons = []
+    } else if (topic === 'feedback') {
+        line = t('music.recap.feedbackAsk')
+        buttons = [
+            new ButtonBuilder()
+                .setCustomId(buildFeedbackReportCustomId('recap_feedback'))
+                .setLabel(t('music.recap.feedbackButton'))
+                .setStyle(ButtonStyle.Secondary),
+        ]
     } else if (topic === 'ideas') {
         line = t('music.recap.ideasHeader')
         buttons =
