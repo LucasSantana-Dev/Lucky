@@ -2,6 +2,11 @@ import { partial } from '../../../../../../tests/utils/partial.js'
 import { QueryType } from 'discord-player'
 import type { VoiceChannel } from 'discord.js'
 
+const mockObserve = jest.fn()
+jest.mock('../../../../../utils/monitoring/prometheus', () => ({
+    playStageSeconds: { observe: (...args: unknown[]) => mockObserve(...args) },
+}))
+
 const warnLogMock = jest.fn()
 const infoLogMock = jest.fn()
 const addBreadcrumbMock = jest.fn()
@@ -760,6 +765,40 @@ describe('resolveQueryWithFallbacks onSearchResolved', () => {
             tracks: titles.map((t) => makeMockTrack(t, 'Artist')),
             hasPlaylist: () => false,
         })
+
+    it('times each search through ranking and excludes subsequent playback', async () => {
+        jest.useFakeTimers()
+        mockObserve.mockClear()
+        const play = jest
+            .fn()
+            .mockImplementationOnce(async () => {
+                jest.advanceTimersByTime(300)
+                throw new Error('primary failed')
+            })
+            .mockImplementationOnce(async (_c, _q, opts) => {
+                jest.advanceTimersByTime(500)
+                const result = await opts.afterSearch(searchResultOf('Song'))
+                jest.advanceTimersByTime(800)
+                return { track: result.tracks[0] }
+            })
+        try {
+            await resolveQueryWithFallbacks({
+                player: partial({ play }),
+                voiceChannel: channel,
+                query: 'song',
+                requestedProvider: 'spotify',
+                searchEngine: QueryType.SPOTIFY_SEARCH,
+                playOptions: {},
+                onSearchResolved: () => jest.advanceTimersByTime(100),
+            })
+            expect(mockObserve.mock.calls).toEqual([
+                [{ stage: 'search', outcome: 'fail' }, 0.3],
+                [{ stage: 'search', outcome: 'ok' }, 0.6],
+            ])
+        } finally {
+            jest.useRealTimers()
+        }
+    })
 
     it('is called with the reranked result from inside afterSearch, before play resolves', async () => {
         const seen: unknown[] = []

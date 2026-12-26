@@ -999,7 +999,7 @@ def sistema():
     b.add("timeseries", "/play por etapa (mediana e casos lentos)", [
         prom(f"histogram_quantile({q}, sum by (le, stage) (rate(lucky_bot_play_stage_seconds_bucket[$__rate_interval])))", f"{{{{stage}}}} p{int(q * 100)}")
         for q in (0.5, 0.95)], w=24, h=8, unit="s", custom=LINES, options=TS_OPTS,
-        desc="Onde o /play gasta tempo: yt-dlp por URL, yt-dlp por busca, SoundCloud (cada tentativa) e o total da ponte. Etapas que falham também contam.")
+        desc="Por tentativa, search inclui busca e classificação. queue_connect vai até a inclusão na fila e inclui espera e eventual conexão. recovery_wait mede a espera restante pela recuperação. Uma substituição pode estar apenas na fila. Nenhuma etapa confirma áudio. O painel inclui falhas e etapas da ponte de áudio que podem se sobrepor. Não some percentis.")
 
     b.row("Recursos")
     b.add("timeseries", "Memória usada / limite do container", [prom(

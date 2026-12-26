@@ -1,3 +1,4 @@
+import { noteRecoveryWait } from './playStageTiming'
 import type { Track } from 'discord-player'
 
 /**
@@ -70,12 +71,18 @@ export function waitForPlayStartOutcome(
     watch: PlayStartWatch,
     timeoutMs: number,
 ): Promise<PlayStartOutcome | 'timeout'> {
+    const since = performance.now()
     let timer: NodeJS.Timeout | undefined
     const timeout = new Promise<'timeout'>((resolve) => {
         timer = setTimeout(() => resolve('timeout'), timeoutMs)
         timer.unref()
     })
-    return Promise.race([watch.settled, timeout]).finally(() => {
-        if (timer !== undefined) clearTimeout(timer)
-    })
+    return Promise.race([watch.settled, timeout])
+        .then((outcome) => {
+            noteRecoveryWait(since, outcome)
+            return outcome
+        })
+        .finally(() => {
+            if (timer !== undefined) clearTimeout(timer)
+        })
 }

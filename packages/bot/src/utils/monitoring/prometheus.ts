@@ -400,13 +400,16 @@ export const commandDurationSeconds = new Histogram<'command'>({
 })
 
 /**
- * Histogram: where /play spends its time, per stage. `stage` is one of
- * ytdlp_url|ytdlp_search|ytdlp_search_broad|soundcloud_full|soundcloud_title|soundcloud_core|bridge_total and `outcome` is ok|fail.
- * Bounded labels only: no guild, user, track or query values.
+ * Search includes ranking and metadata per provider attempt. queue_connect
+ * ends at queue insertion (serialization and optional connection), before
+ * stream work. recovery_wait measures only the command's remaining wait.
+ * A recovered replacement may be queued. No stage confirms audio playback.
+ * Bridge stages can overlap the other work. Never sum stage percentiles.
+ * Keep bridge_total and its ok/fail labels stable for playback alerts.
  */
 export const playStageSeconds = new Histogram<'stage' | 'outcome'>({
     name: 'lucky_bot_play_stage_seconds',
-    help: 'Duration in seconds of each /play stream bridge stage (ytdlp_url|ytdlp_search|ytdlp_search_broad|soundcloud_full|soundcloud_title|soundcloud_core|bridge_total), by outcome (ok|fail).',
+    help: 'Seconds per play stage: search, queue_connect and stream bridge stages (ok|fail), or recovery_wait (recovered|gave_up|timeout).',
     labelNames: ['stage', 'outcome'],
     buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 3, 5, 8, 12, 20, 30],
     registers: [registry],
