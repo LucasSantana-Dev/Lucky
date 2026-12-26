@@ -541,6 +541,7 @@
             "good": "good",
             "bad": "bad",
             "none": "no comparison",
+            "noSample": "No sample",
             "noneHelp": "Song history keeps 30 days, so there is no previous period to compare with."
         },
         "state": {
@@ -861,7 +862,7 @@
                 "commandErrorRate": {
                     "label": "Error rate",
                     "short": "Share of commands that failed",
-                    "help": "Out of every 100 commands run, how many failed because of a problem in Lucky. Lower is better; above 5 out of 100 deserves a look."
+                    "help": "Share of recorded commands that failed because of a problem in Lucky. Missing records can change this rate."
                 },
                 "commandP50Ms": {
                     "label": "Usual response time",

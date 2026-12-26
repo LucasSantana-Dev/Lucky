@@ -279,8 +279,11 @@ function OverviewContent({ data }: Readonly<{ data: AdminOverview }>) {
                         {t(`admin.glossary.groups.${group}`)}
                     </h3>
                     <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5'>
-                        {items.map(({ metric, format, polarity }) => {
+                        {items.map(({ metric, format, polarity, sample }) => {
                             const raw = data.kpis[metric]
+                            // The API retains numeric placeholders for empty windows.
+                            const counts = sample && data.kpis[sample]
+                            const empty = counts?.value === 0
                             const value =
                                 typeof raw === 'number' ? raw : raw.value
                             return (
@@ -288,9 +291,15 @@ function OverviewContent({ data }: Readonly<{ data: AdminOverview }>) {
                                     key={metric}
                                     metric={metric}
                                     value={value}
-                                    display={fmt(format, value)}
+                                    display={
+                                        empty
+                                            ? t('admin.delta.noSample')
+                                            : fmt(format, value)
+                                    }
                                     comparison={
-                                        typeof raw === 'number'
+                                        typeof raw === 'number' ||
+                                        empty ||
+                                        counts?.previous === 0
                                             ? undefined
                                             : raw
                                     }

@@ -541,6 +541,7 @@
             "good": "bom",
             "bad": "ruim",
             "none": "sem comparação",
+            "noSample": "Sem amostra",
             "noneHelp": "O histórico de músicas guarda 30 dias, então não dá para comparar com o período anterior."
         },
         "state": {
@@ -861,7 +862,7 @@
                 "commandErrorRate": {
                     "label": "Taxa de erro",
                     "short": "Parte dos comandos que falharam",
-                    "help": "De cada 100 comandos usados, quantos falharam por um problema no Lucky. Quanto menor, melhor; acima de 5 em 100 vale olhar."
+                    "help": "Parte dos comandos registrados que falharam por um problema no Lucky. Registros perdidos podem alterar essa taxa."
                 },
                 "commandP50Ms": {
                     "label": "Tempo de resposta comum",
