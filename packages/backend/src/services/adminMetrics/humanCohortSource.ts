@@ -1,0 +1,143 @@
+import type { Db } from './db'
+import {
+    summarizeHumanCohortV2,
+    type FirstInstallation,
+    type RequestEvidence,
+} from './humanCohortV2'
+
+/** Independent confirmation of first installation and continuous membership
+ * and request/start evidence. Intervals must exclude outages and purged data.
+ * No current producer certifies this. Never infer it from presence of rows.
+ */
+export type VerifiedCoverage = {
+    firstInstalledAt: Date
+    intervals: readonly { from: Date; until: Date }[]
+}
+
+type CohortQuery = {
+    from: Date
+    to: Date
+    asOf: Date
+    /** External scope exclusions only. Never restrict to currently active Guilds. */
+    excluded: string[]
+    coverage?: ReadonlyMap<string, VerifiedCoverage>
+}
+
+// Only explicit paths instrumented by playRequestEvidence.ts.
+const sources = new Set([
+    'play',
+    'search',
+    'artist',
+    'album',
+    'web_play',
+    'web_import',
+    'playskip',
+    'playtop',
+    'play_mode',
+    'server_playlist',
+])
+
+function continuousCoverage(
+    first: number,
+    proof?: VerifiedCoverage,
+): FirstInstallation['coverage'] {
+    if (proof?.firstInstalledAt.getTime() !== first) return null
+    let until = first
+    for (const span of [...proof.intervals].sort(
+        (a, b) => a.from.getTime() - b.from.getTime(),
+    )) {
+        if (!(span.from.getTime() <= until)) break
+        until = Math.max(until, span.until.getTime())
+    }
+    return until > first ? { from: first, until } : null
+}
+
+type Reader = Pick<Db, 'guildMembershipEvent' | 'playRequest'>
+
+async function firstEpisodes(
+    db: Reader,
+    { from, to, asOf, excluded, coverage }: CohortQuery,
+) {
+    // A pre-window JOIN rules out a new acquisition after reinstallation.
+    const events = await db.guildMembershipEvent.findMany({
+        where: {
+            guildDiscordId: { notIn: excluded },
+            occurredAt: { lt: asOf },
+        },
+        orderBy: [
+            { guildDiscordId: 'asc' },
+            { occurredAt: 'asc' },
+            { kind: 'asc' },
+        ],
+        select: { guildDiscordId: true, occurredAt: true, kind: true },
+    })
+    const seen = new Set<string>()
+    const episodes = new Map<
+        string,
+        FirstInstallation & { requests: RequestEvidence[] }
+    >()
+    for (const { guildDiscordId: id, kind, occurredAt } of events) {
+        const time = occurredAt.getTime()
+        if (!seen.has(id)) {
+            seen.add(id)
+            // A leading LEAVE also proves this Guild was installed earlier.
+            if (kind === 'JOIN' && occurredAt >= from && occurredAt < to) {
+                episodes.set(id, {
+                    firstInstalledAt: time,
+                    firstLeftAt: null,
+                    firstRejoinedAt: null,
+                    coverage: continuousCoverage(time, coverage?.get(id)),
+                    requests: [],
+                })
+            }
+            continue
+        }
+        const episode = episodes.get(id)
+        if (!episode) continue
+        if (kind === 'LEAVE') {
+            episode.firstLeftAt ??= time
+            if (time === episode.firstInstalledAt) episode.coverage = null
+        } else if (time !== episode.firstInstalledAt) {
+            episode.firstRejoinedAt ??= time
+        }
+    }
+    return episodes
+}
+
+/** Read only first installations in [from,to). Return counts, never Guild or
+ * request keys. Supply a single database snapshot when wiring a reader.
+ */
+export async function readHumanCohortV2(db: Reader, query: CohortQuery) {
+    const { from, to, asOf } = query
+    const episodes = await firstEpisodes(db, query)
+    const cutoff = new Date(
+        Math.min(asOf.getTime(), to.getTime() + 28 * 86_400_000),
+    )
+    const keys = [...episodes]
+        .filter(([, e]) => e.coverage !== null)
+        .map(([id]) => id)
+    if (keys.length) {
+        const requests = await db.playRequest.findMany({
+            where: {
+                guildId: { in: keys },
+                requestedAt: { gte: from, lt: cutoff },
+            },
+            select: {
+                guildId: true,
+                requestKey: true,
+                source: true,
+                requestedAt: true,
+                firstStartedAt: true,
+            },
+        })
+        for (const row of requests) {
+            episodes.get(row.guildId)?.requests.push({
+                key: row.requestKey,
+                origin: sources.has(row.source) ? 'human' : 'unknown',
+                requestedAt: row.requestedAt.getTime(),
+                startedAt: row.firstStartedAt?.getTime() ?? null,
+            })
+        }
+    }
+    return summarizeHumanCohortV2([...episodes.values()], asOf.getTime())
+}
