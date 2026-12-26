@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { LifeBuoy, ImageIcon, Search, ShieldAlert } from 'lucide-react'
 import { AdminPageHeader } from '@/components/Admin/AdminChrome'
 import EmptyState from '@/components/ui/EmptyState'
+import { ApiError } from '@/services/ApiError'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/authStore'
 import { selectAdminRole } from '@/lib/adminRole'
@@ -295,15 +296,24 @@ function TriageActions({
     const { t } = useTranslation()
     const client = useQueryClient()
     const [pending, setPending] = useState(false)
-    const [failed, setFailed] = useState(false)
+    const [failure, setFailure] = useState<'conflict' | 'failed' | null>(null)
 
     async function changeStatus(status: string) {
         setPending(true)
-        setFailed(false)
+        setFailure(null)
         try {
-            await api.support.updateStatus(report.id, report.status, status)
-        } catch {
-            setFailed(true)
+            await api.support.updateStatus(
+                report.id,
+                report.status,
+                status,
+                report.revision,
+            )
+        } catch (error) {
+            setFailure(
+                error instanceof ApiError && error.status === 409
+                    ? 'conflict'
+                    : 'failed',
+            )
         } finally {
             // A conflict or lost response can also mean the stored status changed.
             await Promise.all(
@@ -331,9 +341,9 @@ function TriageActions({
                     </button>
                 ),
             )}
-            {failed && (
+            {failure && (
                 <p role='alert' className='w-full text-sm'>
-                    {t('support.admin.actions.failed')}
+                    {t('support.admin.actions.' + failure)}
                 </p>
             )}
         </div>

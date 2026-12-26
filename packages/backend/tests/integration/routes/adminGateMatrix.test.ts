@@ -243,7 +243,11 @@ describe('admin panel gate matrix', () => {
         if (method === 'PATCH')
             return agent
                 .patch(url)
-                .send({ expectedStatus: 'new', status: 'read' })
+                .send({
+                    expectedStatus: 'new',
+                    status: 'read',
+                    expectedRevision: 0,
+                })
                 .set('Cookie', ['sessionId=any'])
         const req =
             method === 'POST'

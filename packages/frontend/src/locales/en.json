@@ -399,6 +399,7 @@
                 "triaged": "Mark as triaged",
                 "backlog": "Move to backlog",
                 "resolved": "Resolve",
+                "conflict": "This report changed. Check its latest status before trying again.",
                 "failed": "Could not confirm the update. Check the current status before retrying."
             },
             "status": {

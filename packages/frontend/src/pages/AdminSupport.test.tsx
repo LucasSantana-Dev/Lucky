@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import AdminSupportPage from './AdminSupport'
+import { ApiError } from '@/services/ApiError'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/authStore'
 
@@ -45,6 +46,7 @@ const row = {
     surface: 'web',
     errorCategory: 'web-error',
     status: 'new',
+    revision: 0,
 }
 
 function mockAuth(isDeveloper: boolean, isAuthenticated = true) {
@@ -198,7 +200,7 @@ test('triage is explicit and reopens a resolved report as new', async () => {
     getMock.mockImplementation(async () => ({ ...report, hasImage: false }))
     const update = vi.mocked(api.support.updateStatus)
     update.mockImplementation(async (_id, _expected, status) => {
-        report = { ...report, status }
+        report = { ...report, status, revision: report.revision + 1 }
     })
     renderPage()
     fireEvent.click(await screen.findByText('play crashed'))
@@ -211,11 +213,32 @@ test('triage is explicit and reopens a resolved report as new', async () => {
         ['Resolve', 'resolved', 'Resolved'],
         ['Reopen', 'new', 'New'],
     ]) {
+        const revision = report.revision
         const previous = report.status
         fireEvent.click(await screen.findByRole('button', { name: label }))
         await waitFor(() =>
-            expect(update).toHaveBeenCalledWith(row.id, previous, status),
+            expect(update).toHaveBeenCalledWith(
+                row.id,
+                previous,
+                status,
+                revision,
+            ),
         )
         await waitFor(() => expect(screen.getAllByText(badge)).toHaveLength(3))
     }
+})
+
+test('shows a conflict and refreshes without replaying a stale action', async () => {
+    listMock.mockResolvedValue([row])
+    getMock
+        .mockResolvedValueOnce(row)
+        .mockResolvedValue({ ...row, revision: 2 })
+    const update = vi.mocked(api.support.updateStatus)
+    update.mockRejectedValueOnce(new ApiError(409, 'Conflict'))
+    renderPage()
+    fireEvent.click(await screen.findByText('play crashed'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('changed')
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(getMock).toHaveBeenCalledTimes(2)
 })

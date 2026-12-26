@@ -22,13 +22,21 @@ describe('SupportReportService', () => {
             .fn<(args: unknown) => Promise<{ count: number }>>()
             .mockResolvedValueOnce({ count: 1 })
             .mockResolvedValueOnce({ count: 0 })
-        mockGetPrismaClient.mockReturnValue({ supportReport: { updateMany } })
-        expect(await service.updateStatus('one', 'new', 'read')).toBe(true)
-        expect(updateMany).toHaveBeenCalledWith({
-            where: { id: 'one', status: 'new' },
-            data: { status: 'read' },
+        const create = jest.fn()
+        const tx = {
+            supportReport: { updateMany },
+            supportReportTransition: { create },
+        }
+        mockGetPrismaClient.mockReturnValue({
+            $transaction: (fn: (client: typeof tx) => unknown) => fn(tx),
         })
-        expect(await service.updateStatus('one', 'new', 'read')).toBe(false)
+        expect(await service.updateStatus('one', 'new', 'read', 0)).toBe(true)
+        expect(updateMany).toHaveBeenCalledWith({
+            where: { id: 'one', status: 'new', revision: 0 },
+            data: { status: 'read', revision: { increment: 1 } },
+        })
+        expect(await service.updateStatus('one', 'new', 'read', 0)).toBe(false)
+        expect(create).toHaveBeenCalledTimes(1)
     })
     describe('create', () => {
         it('persists a report and returns the id', async () => {

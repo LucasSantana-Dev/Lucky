@@ -399,6 +399,7 @@
                 "triaged": "Marcar como triado",
                 "backlog": "Mover para o backlog",
                 "resolved": "Resolver",
+                "conflict": "Este relato mudou. Confira o estado atual antes de tentar novamente.",
                 "failed": "Não foi possível confirmar a atualização. Confira o estado atual antes de tentar novamente."
             },
             "status": {

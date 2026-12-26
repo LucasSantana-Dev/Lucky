@@ -121,7 +121,7 @@ test.describe('Admin panel', () => {
             'inbox: ' + role + ' permissions and status persistence',
             async ({ page }) => {
                 await mockAdmin(page, role)
-                const report = adminSupportList(NOW)[0]
+                const report = { ...adminSupportList(NOW)[0], revision: 0 }
                 const writes: unknown[] = []
                 await page.route('**/api/admin/support**', (route) => {
                     const req = route.request()
@@ -132,7 +132,16 @@ test.describe('Admin panel', () => {
                     ) {
                         const body = req.postDataJSON()
                         writes.push(body)
+                        if (body.expectedRevision === 3) {
+                            // Another tab read and reopened the same report.
+                            report.revision += 2
+                            return route.fulfill({
+                                status: 409,
+                                json: { error: 'Conflict' },
+                            })
+                        }
                         report.status = body.status
+                        report.revision++
                         return route.fulfill({ status: 204 })
                     }
                     if (url.pathname.endsWith('/rep_1'))
@@ -175,10 +184,41 @@ test.describe('Admin panel', () => {
                     page.getByText('Novo', { exact: true }),
                 ).toHaveCount(3)
                 expect(writes).toEqual([
-                    { expectedStatus: 'new', status: 'read' },
-                    { expectedStatus: 'read', status: 'resolved' },
-                    { expectedStatus: 'resolved', status: 'new' },
+                    {
+                        expectedRevision: 0,
+                        expectedStatus: 'new',
+                        status: 'read',
+                    },
+                    {
+                        expectedRevision: 1,
+                        expectedStatus: 'read',
+                        status: 'resolved',
+                    },
+                    {
+                        expectedRevision: 2,
+                        expectedStatus: 'resolved',
+                        status: 'new',
+                    },
                 ])
+                await read.click()
+                await expect(
+                    page
+                        .getByRole('alert')
+                        .filter({ hasText: 'Este relato mudou' }),
+                ).toBeVisible()
+                await expect(
+                    page.getByText('Novo', { exact: true }),
+                ).toHaveCount(3)
+                expect(writes).toHaveLength(4)
+                await read.click()
+                await expect(
+                    page.getByText('Lido', { exact: true }),
+                ).toHaveCount(3)
+                expect(writes[4]).toEqual({
+                    expectedRevision: 5,
+                    expectedStatus: 'new',
+                    status: 'read',
+                })
             },
         )
     }

@@ -252,6 +252,7 @@ const nextStatus = z.enum(['new', 'read', 'triaged', 'backlog', 'resolved'])
 const updateSchema = z
     .object({
         status: nextStatus,
+        expectedRevision: z.number().int().min(0).max(2147483646),
         expectedStatus: z.union([
             nextStatus,
             z.enum(['promoted', 'dismissed']),
@@ -386,12 +387,15 @@ export function setupSupportRoutes(app: Express): void {
             const body = updateSchema.safeParse(req.body)
             if (!params.success || !body.success)
                 throw AppError.badRequest('Invalid support status update')
-            const { status, expectedStatus } = body.data
+            const { status, expectedStatus, expectedRevision } = body.data
+            if (status === expectedStatus)
+                throw AppError.badRequest('Status must change')
             if (
                 !(await service.updateStatus(
                     params.data.id,
                     expectedStatus,
                     status,
+                    expectedRevision,
                 ))
             )
                 throw AppError.conflict('Report changed or no longer available')
