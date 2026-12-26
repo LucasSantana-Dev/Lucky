@@ -1,4 +1,4 @@
-CREATE TABLE "play_requests" (
+CREATE TABLE IF NOT EXISTS "play_requests" (
     "requestKey" UUID PRIMARY KEY,
     "guildId" TEXT NOT NULL REFERENCES "guilds"("discordId") ON DELETE CASCADE ON UPDATE CASCADE,
     "source" TEXT NOT NULL,
@@ -7,4 +7,4 @@ CREATE TABLE "play_requests" (
     CONSTRAINT "play_requests_start_order" CHECK ("firstStartedAt" >= "requestedAt")
 );
 
-CREATE INDEX "play_requests_guildId_requestedAt_idx" ON "play_requests"("guildId", "requestedAt");
+CREATE INDEX IF NOT EXISTS "play_requests_guildId_requestedAt_idx" ON "play_requests"("guildId", "requestedAt");
