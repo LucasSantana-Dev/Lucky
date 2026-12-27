@@ -33,8 +33,8 @@ type PublicStats = {
 export default function Landing() {
     const login = useAuthStore((s) => s.login)
     const [join] = useState(() => readJoin(window.location.search))
-    // A callback without a usable server link may still need a retry.
-    const showInvite = !join?.guildId
+    // The first-play guide has its own recovery link.
+    const showInvite = !join
     const prefersReducedMotion = useReducedMotion()
     const { t } = useTranslation()
     const [stats, setStats] = useState<PublicStats>({
