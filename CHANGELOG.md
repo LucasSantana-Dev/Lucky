@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.124.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.123.1...v2.124.0) (2026-12-27)
+
+
+### Features
+
+* **bot:** count Guild membership and PlayRequest write outcomes ([#3993](https://github.com/LucasSantana-Dev/Lucky/issues/3993)) ([9c1bf62](https://github.com/LucasSantana-Dev/Lucky/commit/9c1bf62e6008b926cd72881edf9c3751407ff6ff))
+
+
+### Bug Fixes
+
+* **bot:** report caught play mode failures in the command outcome ([#3991](https://github.com/LucasSantana-Dev/Lucky/issues/3991)) ([a375b3a](https://github.com/LucasSantana-Dev/Lucky/commit/a375b3a75dc45689547a6738ca84a7b735b70bb1))
+* **frontend:** keep the first play path clear after adding Lucky ([#3992](https://github.com/LucasSantana-Dev/Lucky/issues/3992)) ([97c0fb9](https://github.com/LucasSantana-Dev/Lucky/commit/97c0fb92e19c97889c9eed137de9469933c54cec))
+
 ## [2.123.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.123.0...v2.123.1) (2026-12-27)
 
 
