@@ -134,28 +134,26 @@ jobs:
             # every spec and fails on those shapes. See CONTRIBUTING.md.
             - name: Verify tests can fail
               run: npm run verify:test-assertions
+            # The downloaded shared-build already contains Prisma and shared/dist.
+            # Run the bot compilers directly to avoid rebuilding both in preflight.
             - name: Type check
-              run: npm run type:check
+              run: |
+                  npm run type:check --workspace=packages/shared
+                  npm exec --workspace=packages/bot -- tsc --noEmit
+                  npm run type:check --workspace=packages/backend
+                  npm run type:check --workspace=packages/frontend
             # Specs are excluded from each package tsconfig and ts-jest runs
             # with diagnostics off, so nothing type-checked them and a call
-            # with the wrong arity passed green (#2351). Each package opts in
-            # by adding a `type:check:tests` script.
+            # with the wrong arity passed green (#2351). ci-typechecks.test.mjs
+            # verifies coverage of every package with a `type:check:tests` script.
             - name: Type check specs
-              run: npm run type:check:tests
+              run: |
+                  npm run type:check:tests --workspace=packages/backend
+                  npm exec --workspace=packages/bot -- tsc -p tsconfig.spec.json
+                  npm run type:check:tests --workspace=packages/shared
             - name: Check documentation coverage
               run: npm run docs:check --workspace=packages/shared
-            # This was `npm run build`, which was almost entirely duplicated
-            # work. Counting the actual chain in this one job: `type:check`
-            # above already runs the bot's `preflight` (db:generate +
-            # build:shared), then `npm run build` ran db:generate +
-            # build:shared itself, then its build:bot leg ran that same
-            # preflight a third time -- all on top of the build-shared
-            # artifact this job downloaded before any of it.
-            #
-            # Only the frontend leg is kept, because only it asserts something
-            # `type:check` does not: `vite build` and the prerender step, which
-            # fail on bundling and SSR errors that tsc --noEmit never sees.
-            #
+            # The frontend build also checks bundling and prerendering.
             # It has to run on push too, not just pull_request. bundle-size.yml
             # is pull_request-only and ci.yml's docker-build is
             # pull_request/merge_group-only, so on a push to main nothing else
