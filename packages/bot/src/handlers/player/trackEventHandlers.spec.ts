@@ -1,3 +1,5 @@
+import { pauseInEmptyChannel } from '../../services/musicManagement/queueLeaveOptions'
+import { nextTrackTimers } from '../../services/musicManagement/nextTrackTimers'
 import { expectReplacement } from './replacementHealth'
 import { providerHealthService } from '../../services/musicManagement/search/providerHealth'
 import { noteSearchComplete, timePlayAttempt } from './playStageTiming'
@@ -34,7 +36,10 @@ import {
     __resetTrackHandlerCachesForTests,
 } from './autoplayOutcomeTracking'
 import { isReplenishSuppressed } from '../../services/musicManagement/replenishSuppressionStore'
-import { isPausedOnEmpty } from '../../services/musicManagement/pausedOnEmpty'
+import {
+    isPausedOnEmpty,
+    markPausedOnEmpty,
+} from '../../services/musicManagement/pausedOnEmpty'
 import { clearChosenVolumes, rememberChosenVolume } from './chosenVolume'
 
 const QueueRepeatMode = {
@@ -2202,6 +2207,126 @@ describe('track history when a queue is deleted mid-play', () => {
         jest.advanceTimersByTime(60_000)
         await expect(handlers.queueDelete(queue)).resolves.toBeUndefined()
         expect(addTrackToHistoryMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps manual pauses and ordinary queues on their existing schedules', () => {
+        const manual = makeQueue('manual')
+        const ordinary = makeQueue('ordinary')
+        Object.assign(manual, {
+            options: { leaveOnEmpty: false, leaveOnEnd: false },
+            node: { isPaused: () => true },
+        })
+        Object.assign(ordinary, {
+            options: { leaveOnEmpty: true, leaveOnEnd: true },
+            node: { isPaused: () => true },
+        })
+        markPausedOnEmpty(ordinary)
+        const run = jest.fn()
+        for (const timers of nextTrackTimers) {
+            timers.schedule(manual, 1000, run)
+            timers.schedule(ordinary, 1000, run)
+        }
+        jest.advanceTimersByTime(1_000)
+        expect(run).toHaveBeenCalledTimes(4)
+    })
+
+    it('freezes both existing timers when restore adopts a pause without a playerPause event', () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue('restored')
+        let paused = true
+        const setPaused = jest.fn()
+        Object.assign(queue, {
+            options: {
+                leaveOnEmpty: false,
+                leaveOnEnd: false,
+                pauseOnEmpty: true,
+            },
+            channel: { members: { filter: () => ({ size: 0 }) } },
+            node: { isPlaying: () => false, isPaused: () => paused, setPaused },
+        })
+        const lookup = jest.fn()
+        const warm = jest.fn()
+        nextTrackTimers[0].schedule(queue, 15_000, lookup)
+        nextTrackTimers[1].schedule(queue, 45_000, warm)
+        jest.advanceTimersByTime(5_000)
+        expect(pauseInEmptyChannel(queue)).toBe(true)
+        expect(setPaused).not.toHaveBeenCalled()
+        jest.advanceTimersByTime(120_000)
+        expect(lookup.mock.calls.length + warm.mock.calls.length).toBe(0)
+        paused = false
+        handlers.playerResume(queue)
+        jest.advanceTimersByTime(9_999)
+        expect(lookup).not.toHaveBeenCalled()
+        jest.advanceTimersByTime(1)
+        expect(lookup).toHaveBeenCalledTimes(1)
+        jest.advanceTimersByTime(29_999)
+        expect(warm).not.toHaveBeenCalled()
+        jest.advanceTimersByTime(1)
+        expect(warm).toHaveBeenCalledTimes(1)
+        jest.advanceTimersByTime(120_000)
+        expect(lookup).toHaveBeenCalledTimes(1)
+        expect(warm).toHaveBeenCalledTimes(1)
+    })
+
+    it('rechecks the empty hold before firing even if a notification was missed', () => {
+        const queue = makeQueue('missed')
+        let paused = false
+        Object.assign(queue, {
+            options: { leaveOnEmpty: false, leaveOnEnd: false },
+            node: { isPaused: () => paused },
+        })
+        const run = jest.fn()
+        nextTrackTimers[0].schedule(queue, 1000, run)
+        paused = true
+        markPausedOnEmpty(queue)
+        jest.advanceTimersByTime(10_000)
+        expect(run).not.toHaveBeenCalled()
+        paused = false
+        setupHandlers().playerResume(queue)
+        jest.advanceTimersByTime(1)
+        expect(run).toHaveBeenCalledTimes(1)
+    })
+
+    it('freezes both countdowns across an empty hold and resumes each exactly once', () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue()
+        let paused = false
+        Object.assign(queue, {
+            options: { leaveOnEmpty: false, leaveOnEnd: false },
+            node: { isPaused: () => paused },
+        })
+        const run = jest.fn()
+        for (const timers of nextTrackTimers)
+            timers.schedule(queue, 15_000, run)
+        jest.advanceTimersByTime(5_000)
+        paused = true
+        handlers.playerPause(queue)
+        markPausedOnEmpty(queue)
+        jest.advanceTimersByTime(120_000)
+        expect(run).not.toHaveBeenCalled()
+        paused = false
+        handlers.playerResume(queue)
+        jest.advanceTimersByTime(9_999)
+        expect(run).not.toHaveBeenCalled()
+        handlers.playerResume(queue)
+        jest.advanceTimersByTime(1)
+        expect(run).toHaveBeenCalledTimes(2)
+    })
+
+    it('discards held work on deletion even if a late resume arrives', async () => {
+        const handlers = setupHandlers()
+        const queue = makeQueue()
+        Object.assign(queue, {
+            options: { leaveOnEmpty: false, leaveOnEnd: false },
+            node: { isPaused: () => true },
+        })
+        markPausedOnEmpty(queue)
+        const run = jest.fn()
+        for (const timers of nextTrackTimers) timers.schedule(queue, 1000, run)
+        await handlers.queueDelete(queue)
+        handlers.playerResume(queue)
+        jest.advanceTimersByTime(10_000)
+        expect(run).not.toHaveBeenCalled()
     })
 
     it('does not count paused time as played (stop after pause and resume)', async () => {

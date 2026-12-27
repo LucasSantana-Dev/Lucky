@@ -1,3 +1,4 @@
+import { markPausedOnEmpty } from '../../services/musicManagement/pausedOnEmpty'
 const mockIsYtDlpBlocked = jest.fn(() => false)
 const mockSearchYtDlpCandidates = jest.fn()
 const mockPickYouTubeCandidate = jest.fn()
@@ -431,6 +432,19 @@ describe('scheduleNextSpotifyPrefetch', () => {
 
     type Q = Parameters<typeof scheduleNextSpotifyPrefetch>[0]
     type T = Parameters<typeof scheduleNextSpotifyPrefetch>[1]
+
+    it('avoids the Spotify lookup while a restored 24/7 queue is held empty', () => {
+        const current = { durationMS: 200_000 }
+        const held = {
+            ...scheduleQueue(current),
+            options: { leaveOnEmpty: false, leaveOnEnd: false },
+            node: { isPaused: () => true },
+        }
+        markPausedOnEmpty(held)
+        scheduleNextSpotifyPrefetch(held as unknown as Q, current as T)
+        jest.advanceTimersByTime(120_000)
+        expect(held.tracks.at).not.toHaveBeenCalled()
+    })
 
     it('waits past the start of the track before prefetching', async () => {
         const current = { durationMS: 200_000 }

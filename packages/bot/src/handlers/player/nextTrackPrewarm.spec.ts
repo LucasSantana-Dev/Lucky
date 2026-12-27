@@ -1,3 +1,4 @@
+import { markPausedOnEmpty } from '../../services/musicManagement/pausedOnEmpty'
 import { PassThrough } from 'node:stream'
 
 const streamViaYtDlpMock = jest.fn()
@@ -72,6 +73,20 @@ describe('nextTrackPrewarm', () => {
     afterEach(() => {
         resetPrewarmForTests()
         jest.useRealTimers()
+    })
+
+    it('does not spawn a stream while a restored 24/7 queue is held empty', async () => {
+        const held = {
+            ...queue({ url: YT }),
+            options: { leaveOnEmpty: false, leaveOnEnd: false },
+            node: { isPaused: () => true },
+        }
+        markPausedOnEmpty(held)
+        streamViaYtDlpMock.mockResolvedValue(new PassThrough())
+        scheduleNextTrackPrewarm(held, { durationMS: 60_000 })
+        jest.advanceTimersByTime(120_000)
+        await flush()
+        expect(streamViaYtDlpMock).not.toHaveBeenCalled()
     })
 
     it('starts the next YouTube track PREWARM_LEAD_MS before the current ends and hands that stream over', async () => {

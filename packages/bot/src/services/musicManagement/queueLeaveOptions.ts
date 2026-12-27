@@ -1,3 +1,4 @@
+import { nextTrackTimers } from './nextTrackTimers'
 import type { GuildQueue } from 'discord-player'
 import { guildSettingsService } from '@lucky/shared/services'
 import { markPausedOnEmpty } from './pausedOnEmpty'
@@ -133,5 +134,8 @@ export function pauseInEmptyChannel(queue: GuildQueue): boolean {
     }
     if (!queue.node.isPaused() && !queue.node.setPaused(true)) return false
     markPausedOnEmpty(queue)
+    // Taking over an already paused restore emits no playerPause event.
+    // The event path can run too. Pausing an already held job is a no-op.
+    for (const timers of nextTrackTimers) timers.pause(queue)
     return true
 }
