@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.123.1](https://github.com/LucasSantana-Dev/Lucky/compare/v2.123.0...v2.123.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **backend:** skip early Discord Guild retries beyond the wait budget ([#3986](https://github.com/LucasSantana-Dev/Lucky/issues/3986)) ([9152e73](https://github.com/LucasSantana-Dev/Lucky/commit/9152e73ee44d6e3794f05086682a52c9801e9510))
+* **bot:** skip identical soundcloud searches after a typed miss ([#3988](https://github.com/LucasSantana-Dev/Lucky/issues/3988)) ([f75bec9](https://github.com/LucasSantana-Dev/Lucky/commit/f75bec918316df9133d1cfd59ea407fba79308f3))
+
+
+### Performance Improvements
+
+* **bot:** suspend next track timers during empty 24/7 holds ([#3987](https://github.com/LucasSantana-Dev/Lucky/issues/3987)) ([3cb7cd8](https://github.com/LucasSantana-Dev/Lucky/commit/3cb7cd85fa3a565c24b589f59cde4c5d3c23a437))
+
 ## [2.123.0](https://github.com/LucasSantana-Dev/Lucky/compare/v2.122.1...v2.123.0) (2026-12-26)
 
 
