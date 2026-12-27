@@ -1,12 +1,22 @@
+import { countCohortWrite } from '../utils/monitoring/cohortWrites'
 import type { Client, Guild } from 'discord.js'
 import { getPrismaClient, errorLog, infoLog } from '@lucky/shared/utils'
+
+function membershipClient(stage: 'join' | 'leave') {
+    try {
+        return getPrismaClient()
+    } catch (error) {
+        countCohortWrite(stage, 'failed')
+        throw error
+    }
+}
 
 /**
  * Records a guild join: upserts the Guild row with joinedAt (clearing any
  * leftAt) and appends an immutable JOIN event to the membership log.
  */
 export async function recordGuildJoin(guild: Guild): Promise<void> {
-    const prisma = getPrismaClient()
+    const prisma = membershipClient('join')
     const joinedAt = guild.joinedTimestamp
         ? new Date(guild.joinedTimestamp)
         : new Date()
@@ -39,7 +49,9 @@ export async function recordGuildJoin(guild: Guild): Promise<void> {
                 },
             }),
         ])
+        countCohortWrite('join', 'written')
     } catch (error) {
+        countCohortWrite('join', 'failed')
         errorLog({
             message: 'guildMembershipService: failed to record JOIN',
             data: { guildId: guild.id, name: guild.name },
@@ -56,7 +68,7 @@ export async function recordGuildLeave(
     guildDiscordId: string,
     guildNameInput?: string | null,
 ): Promise<void> {
-    const prisma = getPrismaClient()
+    const prisma = membershipClient('leave')
     const leftAt = new Date()
     let guildName = guildNameInput ?? ''
     if (!guildName) {
@@ -90,7 +102,9 @@ export async function recordGuildLeave(
                 },
             }),
         ])
+        countCohortWrite('leave', 'written')
     } catch (error) {
+        countCohortWrite('leave', 'failed')
         errorLog({
             message: 'guildMembershipService: failed to record LEAVE',
             data: { guildId: guildDiscordId, name: guildName },

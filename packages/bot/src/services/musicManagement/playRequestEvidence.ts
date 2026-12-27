@@ -1,3 +1,4 @@
+import { countCohortWrite } from '../../utils/monitoring/cohortWrites'
 import { randomUUID } from 'node:crypto'
 import type { SearchResult, Track } from 'discord-player'
 import { getPrismaClient, warnLog } from '@lucky/shared/utils'
@@ -29,8 +30,9 @@ async function record(
     { guildId, request }: Binding,
     start: Date | null,
 ): Promise<void> {
+    const stage = start ? 'start' : 'request'
     try {
-        await getPrismaClient().$executeRaw`
+        const rows = await getPrismaClient().$executeRaw`
             INSERT INTO play_requests ("requestKey", "guildId", source, "requestedAt", "firstStartedAt")
             VALUES (${request.key}::uuid, ${guildId}, ${request.source}, ${new Date(request.requestedAt)}, ${start})
             ON CONFLICT ("requestKey") DO UPDATE
@@ -41,11 +43,13 @@ async function record(
               AND EXCLUDED."firstStartedAt" IS NOT NULL
               AND (play_requests."firstStartedAt" IS NULL OR EXCLUDED."firstStartedAt" < play_requests."firstStartedAt")
         `
+        countCohortWrite(stage, rows === 0 ? 'unchanged' : 'written')
     } catch {
+        countCohortWrite(stage, 'failed')
         warnLog?.({
             message: 'Music request evidence write failed',
             data: {
-                stage: start ? 'start' : 'request',
+                stage,
                 source: request.source,
             },
         })
