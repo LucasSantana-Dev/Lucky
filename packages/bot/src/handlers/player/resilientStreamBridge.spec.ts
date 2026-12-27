@@ -78,7 +78,14 @@ jest.mock('./spotifyIsrc', () => ({
     trackIsrc: (track: { metadata?: unknown }) =>
         (track.metadata as { isrc?: string } | null)?.isrc ?? null,
 }))
+const mockSoundCloudSearch = jest.fn()
+jest.mock('play-dl', () => ({
+    search: (...args: unknown[]) => mockSoundCloudSearch(...args),
+}))
 jest.mock('../../utils/music/searchQueryCleaner', () => ({
+    ...jest.requireActual<
+        typeof import('../../utils/music/searchQueryCleaner')
+    >('../../utils/music/searchQueryCleaner'),
     cleanTitle: (...args: unknown[]) => mockCleanTitle(...args),
     cleanAuthor: (...args: unknown[]) => mockCleanAuthor(...args),
     cleanSearchQuery: (...args: unknown[]) => mockCleanSearchQuery(...args),
@@ -1048,11 +1055,75 @@ describe('fallback stage stamping', () => {
             mockStreamViaYtDlp.mockRejectedValue(new Error('yt-dlp failed'))
         })
 
+        describe('real SoundCloud matcher', () => {
+            const matcher = jest.requireActual<
+                typeof import('./soundcloudMatcher')
+            >('./soundcloudMatcher')
+            const mocked = jest.requireMock<
+                typeof import('./soundcloudMatcher')
+            >('./soundcloudMatcher')
+            const uploads = ['a', 'b'].map((id) => ({
+                name: 'Test Track',
+                durationInSec: 210,
+                url: 'https://example.test/' + id,
+                permalink: 'https://example.test/' + id,
+            }))
+            beforeEach(() => {
+                jest.spyOn(mocked, 'resolveViaSoundCloud').mockImplementation(
+                    matcher.resolveViaSoundCloud,
+                )
+            })
+            afterEach(() => {
+                jest.restoreAllMocks()
+                mockStreamViaYtDlp.mockReset()
+                matcher.__resetSoundCloudRefreshStateForTests()
+            })
+
+            it('uses the title fallback to select B once streaming excludes A', async () => {
+                mockSoundCloudSearch.mockResolvedValue(uploads)
+                mockStreamViaYtDlp
+                    .mockRejectedValueOnce(new Error('DRM protected'))
+                    .mockResolvedValueOnce(fakeStream)
+                await expect(
+                    createResilientStream(makeTrack({ author: '', url: '' })),
+                ).resolves.toBe(fakeStream)
+                expect(mockSoundCloudSearch.mock.calls.map(([q]) => q)).toEqual(
+                    ['Test Track', 'Test Track'],
+                )
+                expect(
+                    mockStreamViaYtDlp.mock.calls.map(([url]) => url),
+                ).toEqual(uploads.map((u) => u.permalink))
+                expect(mockStampFallbackStage).toHaveBeenCalledWith(
+                    expect.anything(),
+                    'soundcloud-title',
+                )
+            })
+
+            it('stops after one search when every result is already protected', async () => {
+                mockSoundCloudSearch.mockResolvedValue(
+                    uploads.map((upload) => ({
+                        ...upload,
+                        formats: [
+                            { format: { protocol: 'cbc-encrypted-hls' } },
+                        ],
+                    })),
+                )
+                await expect(
+                    createResilientStream(makeTrack({ author: '', url: '' })),
+                ).rejects.toThrow('Bridge exhausted')
+                expect(mockSoundCloudSearch).toHaveBeenCalledTimes(1)
+                expect(mockStreamViaYtDlp).not.toHaveBeenCalled()
+            })
+        })
+
         it.each(['SoundCloudNoMatchError', 'SoundCloudDrmError'])(
             'skips the duplicate after %s without reporting a title attempt',
             async (name) => {
                 mockStreamViaSoundCloud.mockRejectedValue(
-                    Object.assign(new Error('miss'), { name }),
+                    Object.assign(new Error('miss'), {
+                        name,
+                        reason: 'all-protected',
+                    }),
                 )
                 await expect(
                     createResilientStream(makeTrack({ author: 'VEVO' })),

@@ -739,10 +739,17 @@ async function attemptSoundCloud(
         // A search that matched nothing is expected while other stages may
         // still play the track; it surfaces in the exhausted line (#3275).
         const expectedMiss = recordSoundCloudMiss(track, stageLabel, error)
+        // Streaming can newly exclude the selected upload. The same search
+        // can then pick a different candidate even with unchanged policy.
+        const exhausted =
+            expectedMiss &&
+            error instanceof Error &&
+            (error.name === 'SoundCloudNoMatchError' ||
+                ('reason' in error && error.reason === 'all-protected'))
         const log = expectedMiss ? debugLog : warnLog
         log({
             message:
-                expectedMiss &&
+                exhausted &&
                 stageLabel === 'soundcloud-full' &&
                 query === cleanedTitle
                     ? 'Bridge: SoundCloud primary search missed, title query identical'
@@ -753,7 +760,7 @@ async function attemptSoundCloud(
                 durationMs,
             },
         })
-        return expectedMiss ? 'miss' : null
+        return exhausted ? 'miss' : null
     }
 }
 

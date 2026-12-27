@@ -157,7 +157,10 @@ const MAX_DRM_TRACKS = 500
 const drmTrackUrls = new Set<string>()
 
 export class SoundCloudDrmError extends Error {
-    constructor(message: string) {
+    constructor(
+        message: string,
+        readonly reason: 'all-protected' | 'upload-excluded',
+    ) {
         super(message)
         this.name = 'SoundCloudDrmError'
     }
@@ -338,6 +341,7 @@ export async function resolveViaSoundCloud(
     if (!playable.length) {
         throw new SoundCloudDrmError(
             `SoundCloud: only DRM-protected results for "${query}"`,
+            'all-protected',
         )
     }
 
@@ -425,6 +429,7 @@ async function streamMatch(
                 })
                 throw new SoundCloudDrmError(
                     `SoundCloud: "${match.name}" is DRM protected`,
+                    'upload-excluded',
                 )
             }
             warnLog({
