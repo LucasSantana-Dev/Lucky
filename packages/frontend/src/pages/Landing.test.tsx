@@ -374,32 +374,93 @@ describe('Landing after adding the bot', () => {
         return screen.getByRole('heading', { level: 1 })
     }
 
-    test('confirms the join and links to the server', async () => {
+    function expectRecovery() {
+        const invites = document.querySelectorAll('a[href*="/api/add"]')
+        expect(invites).toHaveLength(1)
+        expect(invites[0]).toHaveAttribute('href', '/api/add?source=landing')
+        expect(invites[0]).toHaveAttribute('rel', 'noopener noreferrer')
+    }
+
+    test('offers first play and a single recovery link on a simulated add callback', async () => {
         const heading = await open('?added=1&guild=123456789012345678')
-        expect(heading).toHaveTextContent('Lucky is in your server')
+        expect(heading).toHaveTextContent('Play your first song')
+        expect(
+            screen.getByText(/Type \/play and a song name/i),
+        ).toBeInTheDocument()
         expect(
             screen.getByRole('link', { name: 'Open your server' }),
         ).toHaveAttribute(
             'href',
             'https://discord.com/channels/123456789012345678',
         )
+        expectRecovery()
     })
 
+    test.each([
+        ['en', 'If Lucky is already on your server', 'Add Lucky to Discord'],
+        [
+            'pt-BR',
+            'Se o Lucky já estiver no servidor',
+            'Adicionar o Lucky ao Discord',
+        ],
+        ['es', 'Si Lucky ya está en tu servidor', 'Añadir Lucky a Discord'],
+    ])(
+        'a forged numeric guild is only a navigation hint in %s',
+        async (locale, condition, retry) => {
+            await i18n.changeLanguage(locale)
+            try {
+                await open(
+                    '?added=1&guild=999999999999999999&redirect=https://example.invalid',
+                )
+                expect(
+                    screen.getByText(condition, { exact: false }),
+                ).toBeInTheDocument()
+                expect(
+                    screen.getByRole('link', { name: retry }),
+                ).toHaveAttribute('href', '/api/add?source=landing')
+                expect(
+                    document.querySelector(
+                        'a[href="https://discord.com/channels/999999999999999999"]',
+                    ),
+                ).toBeInTheDocument()
+                expectRecovery()
+            } finally {
+                await i18n.changeLanguage('en')
+            }
+        },
+    )
+
     test.each(['?added=1', '?added=1&guild=../../evil'])(
-        'opens Discord itself without a valid server id (%s)',
+        'keeps one recovery option and opens only Discord without a usable id (%s)',
         async (search) => {
             await open(search)
             expect(
                 screen.getByRole('link', { name: 'Open Discord' }),
             ).toHaveAttribute('href', 'https://discord.com/channels/@me')
+            expectRecovery()
         },
     )
 
-    test.each(['', '?guild=123456789012345678'])(
-        'keeps the normal hero on other visits (%s)',
+    test.each([
+        '?added=1&guild=123456789012345678&error=auth_failed&message=access_denied',
+        '?added=1&added=0&guild=123456789012345678',
+        '?added=1&guild=123456789012345678&guild=999999999999999999',
+        '?error=auth_failed&message=access_denied',
+        '',
+        '?guild=123456789012345678',
+    ])(
+        'keeps the standard landing page on denied, conflicting or ordinary visits (%s)',
         async (search) => {
             const heading = await open(search)
-            expect(heading).not.toHaveTextContent('Lucky is in your server')
+            expect(heading).toHaveTextContent("Learns your server's taste")
+            expect(
+                document.querySelector(
+                    'a[href^="https://discord.com/channels/"]',
+                ),
+            ).toBeNull()
+            expect(
+                screen.getAllByRole('link', { name: /Add to Discord/i }),
+            ).toHaveLength(3)
         },
     )
 })

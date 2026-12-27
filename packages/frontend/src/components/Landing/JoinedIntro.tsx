@@ -1,12 +1,9 @@
+import { getLandingAddUrl } from '@/lib/discord'
 import { BrandIcon } from '@/components/ui/BrandIcon'
 import { useTranslation } from 'react-i18next'
 import type { Join } from '@/lib/joinedServer'
 
-/**
- * Hero text for someone who just added Lucky. They used to get the plain
- * landing back, and about one in seven pressed "Add to Discord" again
- * (9 to 23 December 2026).
- */
+/** Guide a possible add return without treating the URL as proof. */
 export function JoinedIntro({ guildId }: Join) {
     const { t } = useTranslation()
     return (
@@ -40,6 +37,17 @@ export function JoinedIntro({ guildId }: Join) {
                         : 'landing.joined.ctaDiscord',
                 )}
             </a>
+            <p className='mt-4 text-sm text-lucky-text-body'>
+                {t('landing.joined.missing')}{' '}
+                <a
+                    href={getLandingAddUrl()}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className='font-semibold text-lucky-brand-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4'
+                >
+                    {t('landing.joined.retry')}
+                </a>
+            </p>
         </>
     )
 }
