@@ -1,7 +1,7 @@
 import { reportError } from '@/lib/sentry'
 import { getLandingAddUrl } from '@/lib/discord'
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n'
-import { readJoin } from '@/lib/joinedServer'
+import { readJoin, type Join } from '@/lib/joinedServer'
 import { LANDING_PATHS } from '@/lib/localizedLanding'
 import { JoinedIntro } from '@/components/Landing/JoinedIntro'
 import { BrandIcon } from '@/components/ui/BrandIcon'
@@ -32,6 +32,9 @@ type PublicStats = {
 
 export default function Landing() {
     const login = useAuthStore((s) => s.login)
+    const [join] = useState(() => readJoin(window.location.search))
+    // A callback without a usable server link may still need a retry.
+    const showInvite = !join?.guildId
     const prefersReducedMotion = useReducedMotion()
     const { t } = useTranslation()
     const [stats, setStats] = useState<PublicStats>({
@@ -75,16 +78,17 @@ export default function Landing() {
 
     return (
         <div className='lucky-shell min-h-screen dark text-white bg-lucky-surface-canvas'>
-            <TopNav onOpenDashboard={login} />
+            <TopNav onOpenDashboard={login} showInvite={showInvite} />
             <main id='main'>
                 <Hero
+                    join={join}
                     stats={stats}
                     prefersReducedMotion={prefersReducedMotion ?? false}
                     onOpenDashboard={login}
                 />
                 <FeatureGrid />
                 <CommandList />
-                <ClosingCta />
+                {showInvite && <ClosingCta />}
             </main>
             <FooterSection />
         </div>
@@ -154,15 +158,20 @@ function OpenDashboardButton({ onClick }: { onClick: () => void }) {
 }
 
 type HeroProps = {
+    join: Join | null
     stats: PublicStats
     prefersReducedMotion: boolean
     onOpenDashboard: () => void
 }
 
-function Hero({ stats, prefersReducedMotion, onOpenDashboard }: HeroProps) {
+function Hero({
+    join,
+    stats,
+    prefersReducedMotion,
+    onOpenDashboard,
+}: HeroProps) {
     const { t, i18n } = useTranslation()
     const locale = i18n.resolvedLanguage ?? i18n.language
-    const [join] = useState(() => readJoin(window.location.search))
 
     const animProps = prefersReducedMotion
         ? {}
@@ -387,7 +396,13 @@ function ClosingButton() {
     )
 }
 
-function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
+function TopNav({
+    onOpenDashboard,
+    showInvite,
+}: {
+    onOpenDashboard: () => void
+    showInvite: boolean
+}) {
     const { t } = useTranslation()
     const botInviteUrl = getLandingAddUrl()
     return (
@@ -433,7 +448,7 @@ function TopNav({ onOpenDashboard }: { onOpenDashboard: () => void }) {
                             {t('ui.landing.navDashboardLong')}
                         </span>
                     </button>
-                    {botInviteUrl ? (
+                    {!showInvite ? null : botInviteUrl ? (
                         <a
                             href={botInviteUrl}
                             target='_blank'

@@ -385,6 +385,19 @@ describe('Landing after adding the bot', () => {
         )
     })
 
+    test('keeps the first play instructions without another install prompt on a server return', async () => {
+        await open('?added=1&guild=123456789012345678')
+        expect(
+            screen.getByText(/Type \/play and a song name/i),
+        ).toBeInTheDocument()
+        expect(
+            screen.getAllByRole('link', { name: 'Open your server' }),
+        ).toHaveLength(1)
+        expect(
+            screen.queryAllByRole('link', { name: /Add to Discord/i }),
+        ).toHaveLength(0)
+    })
+
     test.each(['?added=1', '?added=1&guild=../../evil'])(
         'opens Discord itself without a valid server id (%s)',
         async (search) => {
