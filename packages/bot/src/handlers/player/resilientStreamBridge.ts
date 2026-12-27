@@ -704,7 +704,7 @@ async function attemptSoundCloud(
     failureMessage: string,
     cleanedTitle: string,
     uploads: SoundCloudUploadRule,
-): Promise<Readable | null> {
+): Promise<Readable | 'miss' | null> {
     const startedAt = Date.now()
     try {
         const { stream, match } = await resolveViaSoundCloud(
@@ -738,18 +738,29 @@ async function attemptSoundCloud(
         )
         // A search that matched nothing is expected while other stages may
         // still play the track; it surfaces in the exhausted line (#3275).
-        const log = recordSoundCloudMiss(track, stageLabel, error)
-            ? debugLog
-            : warnLog
+        const expectedMiss = recordSoundCloudMiss(track, stageLabel, error)
+        // Streaming can newly exclude the selected upload. The same search
+        // can then pick a different candidate even with unchanged policy.
+        const exhausted =
+            expectedMiss &&
+            error instanceof Error &&
+            (error.name === 'SoundCloudNoMatchError' ||
+                ('reason' in error && error.reason === 'all-protected'))
+        const log = expectedMiss ? debugLog : warnLog
         log({
-            message: failureMessage,
+            message:
+                exhausted &&
+                stageLabel === 'soundcloud-full' &&
+                query === cleanedTitle
+                    ? 'Bridge: SoundCloud primary search missed, title query identical'
+                    : failureMessage,
             data: {
                 error: (error as Error).message,
                 cleanedTitle,
                 durationMs,
             },
         })
-        return null
+        return exhausted ? 'miss' : null
     }
 }
 
@@ -819,7 +830,7 @@ async function attemptCoreStageOrLogExhausted(
     track: BridgeTrack,
     cleanedTitle: string,
     cleanedAuthor: string,
-    youtubeStages: string[],
+    priorStages: string[],
     expectedArtists: readonly string[],
 ): Promise<Readable | null> {
     const coreTitle = computeCoreTitleCandidate(cleanedTitle, cleanedAuthor)
@@ -829,11 +840,7 @@ async function attemptCoreStageOrLogExhausted(
     ])
 
     if (!coreTitle || alreadyTriedQueries.has(coreTitle)) {
-        logAllStagesExhausted(track, cleanedTitle, [
-            ...youtubeStages,
-            'soundcloud-full',
-            'soundcloud-title',
-        ])
+        logAllStagesExhausted(track, cleanedTitle, priorStages)
         return null
     }
 
@@ -862,12 +869,7 @@ async function attemptCoreStageOrLogExhausted(
         logAllStagesExhausted(
             track,
             cleanedTitle,
-            [
-                ...youtubeStages,
-                'soundcloud-full',
-                'soundcloud-title',
-                'soundcloud-core',
-            ],
+            [...priorStages, 'soundcloud-core'],
             { coreTitle, error: coreError, durationMs: coreDurationMs },
         )
         return null
@@ -1196,18 +1198,26 @@ async function attemptSoundCloudSearches(
     cleanedAuthor: string,
     expectedArtists: readonly string[],
     allowReupload: boolean,
+    stages: Set<SoundCloudMissStage>,
 ): Promise<Readable | null> {
-    const fullSearchStream = await attemptSoundCloud(
-        cleanSearchQuery(cleanedTitle, cleanedAuthor),
+    const fullQuery = cleanSearchQuery(cleanedTitle, cleanedAuthor)
+    stages.add('soundcloud-full')
+    const full = await attemptSoundCloud(
+        fullQuery,
         track,
         'soundcloud-full',
         'Bridge: SoundCloud primary search failed, retrying with title only',
         cleanedTitle,
         { expectedArtists, allowReupload },
     )
-    if (fullSearchStream || raceWonByAnotherArm()) return fullSearchStream
+    if (full && full !== 'miss') return full
+    if (raceWonByAnotherArm()) return null
+    // A typed miss already evaluated the same candidates under this upload
+    // policy. Keep the fallback for transport errors and changed policies.
+    if (full === 'miss' && fullQuery === cleanedTitle) return null
 
-    return attemptSoundCloud(
+    stages.add('soundcloud-title')
+    const title = await attemptSoundCloud(
         cleanedTitle,
         track,
         'soundcloud-title',
@@ -1215,6 +1225,7 @@ async function attemptSoundCloudSearches(
         cleanedTitle,
         { expectedArtists, allowReupload },
     )
+    return title === 'miss' ? null : title
 }
 
 // Whether the race's SoundCloud searches turned down an upload only because
@@ -1240,7 +1251,7 @@ function raceYtDlpAndSoundCloud(
     cleanedAuthor: string,
     metadataOnly: boolean,
     spotifyCache: SpotifyCacheRead,
-    expectedArtists: readonly string[],
+    searchSoundCloud: () => Promise<Readable | null>,
 ): Promise<Readable | null> {
     return raceStreams([
         {
@@ -1257,14 +1268,7 @@ function raceYtDlpAndSoundCloud(
         },
         {
             name: 'soundcloud',
-            run: () =>
-                attemptSoundCloudSearches(
-                    track,
-                    cleanedTitle,
-                    cleanedAuthor,
-                    expectedArtists,
-                    false,
-                ),
+            run: searchSoundCloud,
         },
     ])
 }
@@ -1286,6 +1290,7 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
         },
     })
 
+    const soundCloudStages = new Set<SoundCloudMissStage>()
     let youtubeStages: string[] = []
     broadSearchTried.delete(track)
     keepCachedEntry.delete(track)
@@ -1324,6 +1329,15 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
         Boolean(cleanedTitle) &&
         providerHealthService.isAvailable('soundcloud')
     const expectedArtists = soundCloudArtists(cleanedTitle, cleanedAuthor)
+    const searchSoundCloud = (allowReupload: boolean) =>
+        attemptSoundCloudSearches(
+            track,
+            cleanedTitle,
+            cleanedAuthor,
+            expectedArtists,
+            allowReupload,
+            soundCloudStages,
+        )
 
     if (!ytDlpBlocked && track.url && !metadataOnly && !raceSoundCloud) {
         const stream = await attemptYtDlpUrl(track, cleanedTitle)
@@ -1360,7 +1374,7 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
             cleanedAuthor,
             metadataOnly,
             spotifyCache,
-            expectedArtists,
+            () => searchSoundCloud(false),
         )
         if (stream) return stream
         youtubeStages = metadataOnly
@@ -1421,13 +1435,7 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
     // re-uploads. YouTube has failed by now, so they run again only when a
     // re-upload was what they turned down.
     if (!raceSoundCloud || raceSkippedReupload(track)) {
-        const soundCloudStream = await attemptSoundCloudSearches(
-            track,
-            cleanedTitle,
-            cleanedAuthor,
-            expectedArtists,
-            true,
-        )
+        const soundCloudStream = await searchSoundCloud(true)
         if (soundCloudStream) return soundCloudStream
     }
 
@@ -1435,7 +1443,7 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
         track,
         cleanedTitle,
         cleanedAuthor,
-        youtubeStages,
+        [...youtubeStages, ...soundCloudStages],
         expectedArtists,
     )
     if (coreStream) return coreStream
