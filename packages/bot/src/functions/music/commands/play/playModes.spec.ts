@@ -76,6 +76,18 @@ jest.mock('./queryUtils', () => ({
     moveTrackToTop: (...a: unknown[]) => moveToTopMock(...a),
 }))
 
+jest.mock('../../../../utils/command/commandValidations', () => ({
+    requireVoiceChannel: async () => true,
+    requireDJRoleInGuild: async () => true,
+}))
+jest.mock('./handlers/playHandler', () => ({}))
+jest.mock('./serverPlaylistPlay', () => ({
+    SERVER_PLAYLIST_QUERY: 'server-playlist',
+}))
+jest.mock('../../../../services/onboarding/playOnVoiceJoin', () => ({}))
+
+import playCommand from './index'
+import { takeCommandOutcome } from '../../../../utils/monitoring/commandOutcome'
 import { getSessionFocus } from '../../../../services/musicRecommendation/autoplay/sessionFocus'
 import {
     djChoice,
@@ -204,6 +216,28 @@ describe('playMode', () => {
         pickMock.mockResolvedValue([first])
         reserveMock.mockResolvedValue({ commit, settle })
         replenishMock.mockResolvedValue(true)
+    })
+
+    it('reports a rejected first artist play even after the failure reply succeeds', async () => {
+        const interaction = interactionWith()
+        Object.assign(interaction.options, { getString: () => 'artist Queen' })
+        resolveQueueMock.mockReturnValue({ queue: null })
+        playMixMock.mockRejectedValueOnce(
+            new TypeError('voice connection failed'),
+        )
+
+        await playCommand.execute({ client, interaction })
+
+        expect(playMixMock).toHaveBeenCalledTimes(1)
+        expect(editReply).toHaveBeenCalledWith(
+            expect.objectContaining({ content: 'music.playMode.failed' }),
+        )
+        expect(commit).not.toHaveBeenCalled()
+        expect(settle).toHaveBeenCalledTimes(1)
+        expect(takeCommandOutcome(interaction)).toEqual({
+            outcome: 'error',
+            errorClass: 'TypeError',
+        })
     })
 
     it('starts a session that sticks to the artist', async () => {

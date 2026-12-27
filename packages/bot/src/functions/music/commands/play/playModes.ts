@@ -1,3 +1,5 @@
+import { markCommandOutcome } from '../../../../utils/monitoring/commandOutcome'
+import { classifyPlayFailure } from './handlers/playErrorMessage'
 import {
     beginRequest,
     bindTracks,
@@ -355,6 +357,7 @@ export async function playMode(
             ].join('\n'),
         )
     } catch (error) {
+        markCommandOutcome(interaction, classifyPlayFailure(error))
         errorLog({
             message: 'Play mode failed',
             error,
