@@ -7,6 +7,7 @@ import {
     type CollectFunction,
 } from '@prometheus-io/client'
 import { getPrismaClient, errorLog } from '@lucky/shared/utils'
+import { cohortWrites } from './cohortWrites'
 import { getStoredClient } from '../../bot/clientStore'
 import {
     isHeldForRestart,
@@ -33,6 +34,7 @@ import {
  * coherent scrape.
  */
 export const registry = new Registry()
+registry.registerMetric(cohortWrites)
 
 registry.setDefaultLabels({ service: 'lucky-bot' })
 collectDefaultMetrics({ register: registry })
