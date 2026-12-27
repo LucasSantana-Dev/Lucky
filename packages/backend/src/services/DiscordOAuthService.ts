@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { parseRetryAfterMs } from '@lucky/shared/utils/httpRetryStrategy'
 import { debugLog, errorLog, warnLog } from '@lucky/shared/utils'
 import { delay, withTimeout } from '@lucky/shared/utils/async'
 import { recordWithCooldown, emitAlert } from '@lucky/shared/utils/alerts'
@@ -71,17 +72,19 @@ class DiscordOAuthService {
     private readonly restTimeoutMs = 10_000
     private readonly maxRateLimitRetries = 1
 
-    /**
-     * Parse a Discord `Retry-After` header (seconds) into a bounded backoff in
-     * milliseconds. Falls back to 1s and is capped at 3s so a request thread is
-     * never blocked for long.
+    /** Keep the existing 3s wait budget. A longer Discord cooldown rules
+     * out this retry, since shortening it would hit the same limit again.
      */
-    private parseRetryAfterMs(response: Response): number {
-        const header = response.headers.get('retry-after')
-        const seconds = header ? Number.parseFloat(header) : Number.NaN
-        const ms =
-            Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 1000
-        return Math.min(ms, 3000)
+    private guildRetryDelayMs(response: Response): number | null {
+        const header = response.headers.get('retry-after')?.trim() ?? ''
+        // Discord also sends fractional seconds. Parse those before the
+        // shared HTTP-date parser can mistake them for calendar dates.
+        const ms = /^\d*\.\d+$/.test(header)
+            ? Math.ceil(Number(header) * 1000)
+            : parseRetryAfterMs(header)
+        // Keep the 1s fallback for missing, malformed or elapsed deadlines.
+        if (!ms) return 1000
+        return ms > 3000 ? null : ms
     }
 
     private normalizePermissionValue(value: unknown): string | null {
@@ -330,8 +333,11 @@ class DiscordOAuthService {
                             fields: [{ name: 'Endpoint', value: endpoint }],
                         })
                     }
-                    if (attempt < this.maxRateLimitRetries) {
-                        const retryAfterMs = this.parseRetryAfterMs(response)
+                    const retryAfterMs = this.guildRetryDelayMs(response)
+                    if (
+                        attempt < this.maxRateLimitRetries &&
+                        retryAfterMs !== null
+                    ) {
                         warnLog({
                             message:
                                 'Discord rate-limited the user guilds fetch; backing off',

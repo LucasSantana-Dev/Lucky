@@ -254,6 +254,82 @@ describe('DiscordOAuthService', () => {
             expect(mockFetch).toHaveBeenCalledTimes(2)
         })
 
+        const now = Date.UTC(2026, 11, 1, 12)
+        const httpDate = (offset: number) =>
+            new Date(now + offset).toUTCString()
+        test.each([
+            ['3', 3000],
+            ['0.0101', 11],
+            [httpDate(3000), 3000],
+            [httpDate(2000), 2000],
+            [httpDate(-60000), 1000],
+            ['not-a-date', 1000],
+            [null, 1000],
+        ] as const)(
+            'uses Retry-After %s or the fallback and retries once after %i ms',
+            async (header, waitMs) => {
+                jest.useFakeTimers({ now })
+                try {
+                    const mockFetch = jest
+                        .fn<typeof fetch>()
+                        .mockResolvedValueOnce(
+                            new Response('rate limited', {
+                                status: 429,
+                                headers:
+                                    header === null
+                                        ? undefined
+                                        : { 'Retry-After': header },
+                            }),
+                        )
+                        .mockResolvedValueOnce(new Response('[]'))
+                    global.fetch = mockFetch
+                    const request = discordOAuthService.getUserGuilds(
+                        MOCK_TOKEN_RESPONSE.access_token,
+                    )
+                    await jest.advanceTimersByTimeAsync(waitMs - 1)
+                    expect(mockFetch).toHaveBeenCalledTimes(1)
+                    await jest.advanceTimersByTimeAsync(1)
+                    await expect(request).resolves.toEqual([])
+                    expect(mockFetch).toHaveBeenCalledTimes(2)
+                } finally {
+                    jest.useRealTimers()
+                }
+            },
+        )
+
+        test.each(['3.0001', '60', httpDate(60000)])(
+            'does not retry before Retry-After %s when it exceeds the wait budget',
+            async (header) => {
+                jest.useFakeTimers({ now })
+                try {
+                    const mockFetch = jest
+                        .fn<typeof fetch>()
+                        .mockImplementation(
+                            async () =>
+                                new Response('rate limited', {
+                                    status: 429,
+                                    headers: { 'Retry-After': header },
+                                }),
+                        )
+                    global.fetch = mockFetch
+                    const rejected = expect(
+                        discordOAuthService.getUserGuilds(
+                            MOCK_TOKEN_RESPONSE.access_token,
+                        ),
+                    ).rejects.toMatchObject({
+                        statusCode: 429,
+                        endpoint: '/users/@me/guilds',
+                    })
+                    await jest.advanceTimersByTimeAsync(3000)
+                    await rejected
+                    expect(mockFetch).toHaveBeenCalledTimes(1)
+                    expect(recordWithCooldown).toHaveBeenCalledTimes(1)
+                } finally {
+                    jest.useRealTimers()
+                }
+            },
+        )
+
         test('throws after the 429 retry is exhausted', async () => {
             const rateLimited = {
                 ok: false,
