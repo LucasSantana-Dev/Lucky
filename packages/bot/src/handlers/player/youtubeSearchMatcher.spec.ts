@@ -23,6 +23,28 @@ const candidate = (
 ) => ({ id, title, channel, durationSec })
 
 describe('explicit artist credits', () => {
+    it.each([
+        ['AC/DC', 'ACDC'],
+        ['ACDC', 'AC/DC'],
+        ['M.I.A.', 'MIA'],
+        ['R.E.M.', 'REM'],
+        ['U2', 'U 2'],
+    ])('matches the full compact credit for %s and %s', (author, credit) => {
+        const song = target({
+            title: 'Thunderstruck',
+            sourceTitle: 'Thunderstruck',
+            author,
+            duration: '4:52',
+        })
+        const hit = candidate(
+            'studio',
+            credit + ' - Thunderstruck',
+            author + ' - Topic',
+            292,
+        )
+        expect(pickYouTubeCandidate(song, [hit]).pick?.id).toBe(hit.id)
+    })
+
     it('keeps a family-name-first upload on the credited Topic channel', () => {
         const lemon = target({
             title: 'Lemon',
@@ -58,6 +80,7 @@ describe('explicit artist credits', () => {
     it.each([
         ['Sia', 'Alessia Cara'],
         ['IU', 'Triumph'],
+        ['AC/DC', 'XACDC'],
     ])('does not find %s inside %s', (author, credit) => {
         const rain = target({
             title: 'Rain',

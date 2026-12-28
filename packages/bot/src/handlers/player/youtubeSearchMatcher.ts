@@ -636,7 +636,9 @@ function matchesArtistCredit(prefix: string, artist: string): boolean {
     if (hasPhrase(prefix, artist) || hasPhrase(artist, prefix)) return true
     const names = artist.split(' ')
     if (names.length === 2 && prefix === names[1] + ' ' + names[0]) return true
-    // Preserve romanization and spacing variants only for a full name.
+    // Exact spacing variants (AC/DC and ACDC) need no vowel folding.
+    if (names.join('') === prefix.replaceAll(' ', '')) return true
+    // Preserve romanization only for a full name.
     const folded = foldWords(artist).join('')
     return (
         folded.length >= FOLDED_ARTIST_MIN_LENGTH &&
