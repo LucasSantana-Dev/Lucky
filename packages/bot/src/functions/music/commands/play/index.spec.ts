@@ -1,6 +1,32 @@
 import { partial } from '../../../../../tests/utils/partial.js'
 import type { Track } from 'discord-player'
 import { EventEmitter } from 'node:events'
+import { PassThrough } from 'node:stream'
+import { streamSpotifyTrackViaBridge } from '../../../../handlers/player/resilientStreamBridge'
+
+const mockOpenStream = jest.fn()
+const mockSourceRead = jest.fn()
+jest.mock('../../../../handlers/player/ytdlpProcess', () => ({
+    streamViaYtDlp: (url: string) => mockOpenStream(url),
+}))
+jest.mock('../../../../handlers/player/youtubeSearch', () => ({
+    searchYouTubeCandidates: async () => ({
+        via: 'yt-dlp',
+        candidates: [
+            {
+                id: 'right',
+                title: 'Makka',
+                channel: 'Yuyoyuppe - Topic',
+                durationSec: 169,
+            },
+        ],
+    }),
+}))
+jest.mock('../../../../handlers/player/soundcloudMatcher', () => ({
+    resolveViaSoundCloud: async () => {
+        throw new Error('no match')
+    },
+}))
 
 const flushPromises = () =>
     new Promise<void>((resolve) => setImmediate(resolve))
@@ -138,6 +164,7 @@ jest.mock('../../../../utils/command/commandValidations', () => ({
 }))
 
 jest.mock('@lucky/shared/utils', () => ({
+    infoLog: jest.fn(),
     errorLog: (payload: unknown) => errorLogMock(payload),
     debugLog: (payload: unknown) => debugLogMock(payload),
     warnLog: (payload: unknown) => warnLogMock(payload),
@@ -149,6 +176,7 @@ jest.mock('@lucky/shared/utils/monitoring', () => ({
 }))
 
 jest.mock('@lucky/shared/services', () => ({
+    redisClient: { get: (key: string) => mockSourceRead(key), set: jest.fn() },
     guildSettingsService: {
         getGuildSettings: (guildId: string) => getGuildSettingsMock(guildId),
     },
@@ -451,6 +479,48 @@ describe('play command', () => {
         await playCommand.execute({ client, interaction } as any)
 
         expect((client.player.play as jest.Mock).mock.calls[0][1]).toBe(link)
+    })
+
+    it('resolves a pasted Spotify link past an old ISRC hit for another artist', async () => {
+        const url = 'https://open.spotify.com/track/4VZ6LDOzrd1S5vVidB2WlI'
+        const interaction = createInteraction('guild-1')
+        interaction.options.getString.mockImplementation((name: string) =>
+            name === 'query' ? url : null,
+        )
+        const track = partial<Track>({
+            source: 'spotify',
+            url,
+            title: 'Makka',
+            author: 'Yuyoyuppe',
+            duration: '2:49',
+            metadata: { isrc: 'ZZABC2600001' },
+            setMetadata: jest.fn(),
+        })
+        mockSourceRead.mockImplementation(async (key: string) =>
+            key.endsWith('isrc:ZZABC2600001')
+                ? JSON.stringify({
+                      source: 'youtube',
+                      id: 'tKuDuzjtseg',
+                      method: 'prefetch-ytdlp-search',
+                      matchedDurationSec: 181,
+                  })
+                : null,
+        )
+        mockOpenStream.mockResolvedValue(new PassThrough())
+        // Stand in for discord-player's Spotify extraction and voice transport.
+        const client = createClient(async () => {
+            await streamSpotifyTrackViaBridge(track)
+            return { track, searchResult: { playlist: null, tracks: [track] } }
+        })
+        await playCommand.execute({ client, interaction })
+        expect(client.player.play.mock.calls[0][1]).toBe(url)
+        expect(mockSourceRead).toHaveBeenCalledWith(
+            expect.stringContaining('isrc:ZZABC2600001'),
+        )
+        expect(mockOpenStream.mock.calls.map(([source]) => source)).toEqual([
+            'https://www.youtube.com/watch?v=right',
+        ])
+        expect(takeCommandOutcome(interaction)).toBeUndefined()
     })
 
     it('plays track and records contribution', async () => {

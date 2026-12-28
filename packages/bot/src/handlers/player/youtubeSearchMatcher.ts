@@ -27,7 +27,7 @@ export type RejectedYouTubeCandidate = {
     title: string
     channel: string
     durationSec: number | null
-    reason: 'title' | 'duration' | 'marker' | 'channel'
+    reason: 'title' | 'duration' | 'marker' | 'channel' | 'artist'
 }
 
 const TITLE_MATCH_THRESHOLD = 0.75
@@ -626,6 +626,33 @@ function passesTitleGate(
     )
 }
 
+// Only infer credits from "artist - exact song title". A channel alone,
+// a translated title or incomparable scripts cannot establish a conflict.
+function conflictingCredits(ctx: MatchContext, title: string): boolean {
+    const parts = title.replace(TAG_RE, ' ').split(/\s[-\u2013\u2014]\s/)
+    if (parts.length !== 2 || !ctx.artists.length || !ctx.gateTokens.length)
+        return false
+    const [credit, song] = parts
+    if (normalize(song) !== ctx.gateTokens.join(' ')) return false
+    if (!hasLatinLetter(credit) || hasNonLatinLetter(credit)) return false
+    const prefix = normalize(credit)
+    if (
+        !prefix ||
+        ['lyrics', 'audio', 'official audio', 'official video', 'mv'].includes(
+            prefix,
+        )
+    )
+        return false
+    if (isArtistChannel(ctx, credit)) return false
+    return ctx.artists.every(
+        (artist) =>
+            hasLatinLetter(artist) &&
+            !hasNonLatinLetter(artist) &&
+            !hasPhrase(prefix, artist) &&
+            !hasPhrase(artist, prefix),
+    )
+}
+
 function rejectionReason(
     ctx: MatchContext,
     candidate: YtSearchCandidate,
@@ -663,6 +690,8 @@ function rejectionReason(
     ) {
         return 'marker'
     }
+    // Before the length gate: only duration failures can be relaxed.
+    if (conflictingCredits(ctx, candidate.title)) return 'artist'
     // A hit without a duration is a live stream or an unknown upload: only
     // acceptable when there is no Spotify duration to compare.
     if (ctx.trackSec !== null) {
