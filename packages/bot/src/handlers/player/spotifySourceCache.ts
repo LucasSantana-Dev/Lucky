@@ -1,5 +1,6 @@
 import { redisClient } from '@lucky/shared/services'
 import { warnLog } from '@lucky/shared/utils'
+import { spotifyTrackIdFromUrl } from './spotifyIsrc'
 
 const L1_MAX_SIZE = 500
 const L1_TTL_MS = 4 * 60 * 60 * 1000 // 4 h
@@ -169,6 +170,18 @@ export async function getSpotifySource(
 ): Promise<SpotifySourceEntry | null> {
     for (const key of cacheKeys(spotifyUrl, isrc)) {
         const entry = await readKey(key)
+        // Old entries lack credits. Quarantine only the confirmed wrong
+        // recording pair, including ISRC hits and already warm L1 values.
+        // An older replica can still write it during rollout. Keep looking
+        // for a corrected URL hit and never write a negative for this miss.
+        if (
+            entry !== null &&
+            !isNegativeEntry(entry) &&
+            entry.source === 'youtube' &&
+            entry.id === 'tKuDuzjtseg' &&
+            spotifyTrackIdFromUrl(spotifyUrl) === '4VZ6LDOzrd1S5vVidB2WlI'
+        )
+            continue
         if (entry !== null) return entry
     }
     return null

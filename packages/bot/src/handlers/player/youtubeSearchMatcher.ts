@@ -27,7 +27,7 @@ export type RejectedYouTubeCandidate = {
     title: string
     channel: string
     durationSec: number | null
-    reason: 'title' | 'duration' | 'marker' | 'channel'
+    reason: 'title' | 'duration' | 'marker' | 'channel' | 'artist'
 }
 
 const TITLE_MATCH_THRESHOLD = 0.75
@@ -626,6 +626,45 @@ function passesTitleGate(
     )
 }
 
+// A format label describes the upload only when it is the entire prefix.
+const UPLOAD_LABEL =
+    /^(?:official )?(?:audio|lyrics|mv|(?:music |lyrics? )?video)$/
+
+function matchesArtistCredit(prefix: string, artist: string): boolean {
+    // Channel matching allows glued suffixes like VEVO. In a credit that
+    // substring rule would find Sia in Alessia and IU in Triumph.
+    if (hasPhrase(prefix, artist) || hasPhrase(artist, prefix)) return true
+    const names = artist.split(' ')
+    if (names.length === 2 && prefix === names[1] + ' ' + names[0]) return true
+    // Exact spacing variants (AC/DC and ACDC) need no vowel folding.
+    if (names.join('') === prefix.replaceAll(' ', '')) return true
+    // Preserve romanization only for a full name.
+    const folded = foldWords(artist).join('')
+    return (
+        folded.length >= FOLDED_ARTIST_MIN_LENGTH &&
+        folded === foldWords(prefix).join('')
+    )
+}
+
+// Only infer credits from "artist - exact song title". A channel alone,
+// a translated title or incomparable scripts cannot establish a conflict.
+function conflictingCredits(ctx: MatchContext, title: string): boolean {
+    const parts = title.replace(TAG_RE, ' ').split(/\s[-\u2013\u2014]\s/)
+    if (parts.length !== 2 || !ctx.artists.length || !ctx.gateTokens.length)
+        return false
+    const [credit, song] = parts
+    if (normalize(song) !== ctx.gateTokens.join(' ')) return false
+    if (!hasLatinLetter(credit) || hasNonLatinLetter(credit)) return false
+    const prefix = normalize(credit)
+    if (!prefix || UPLOAD_LABEL.test(prefix)) return false
+    return ctx.artists.every(
+        (artist) =>
+            hasLatinLetter(artist) &&
+            !hasNonLatinLetter(artist) &&
+            !matchesArtistCredit(prefix, artist),
+    )
+}
+
 function rejectionReason(
     ctx: MatchContext,
     candidate: YtSearchCandidate,
@@ -663,6 +702,8 @@ function rejectionReason(
     ) {
         return 'marker'
     }
+    // Before the length gate: only duration failures can be relaxed.
+    if (conflictingCredits(ctx, candidate.title)) return 'artist'
     // A hit without a duration is a live stream or an unknown upload: only
     // acceptable when there is no Spotify duration to compare.
     if (ctx.trackSec !== null) {

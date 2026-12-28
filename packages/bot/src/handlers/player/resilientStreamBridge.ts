@@ -102,6 +102,8 @@ const broadSearchTried = new WeakSet<object>()
 // switch, yt-dlp block): the entry is kept, so a SoundCloud match found
 // meanwhile does not replace it.
 const keepCachedEntry = new WeakSet<object>()
+// Rejecting a different recording does not prove this one is unavailable.
+const artistConflict = new WeakSet<BridgeTrack>()
 
 // Tracks whose all-exhausted event was already sent, so the final throw can
 // carry the marker that lets handlePlayerError skip its duplicate exception.
@@ -310,7 +312,11 @@ async function streamValidatedSearchHit(
         },
         candidates,
     )
-    if (ranked.length === 0) return { stream: null, rejected }
+    if (ranked.length === 0) {
+        if (rejected.some((hit) => hit.reason === 'artist'))
+            artistConflict.add(track)
+        return { stream: null, rejected }
+    }
     const tries = ranked.slice(0, MAX_UNPLAYABLE_PICK_TRIES)
     for (const [index, pick] of tries.entries()) {
         try {
@@ -1182,7 +1188,12 @@ async function attemptSpotifyViaYtDlp(
     // failures on every replay. A SoundCloud match found below overwrites it.
     // A probe never writes the cache real plays read (#2920).
     // A SoundCloud match that won the race already replaced the entry.
-    if (staleCache && !isPlayProbe() && !raceWonByAnotherArm()) {
+    if (
+        staleCache &&
+        !artistConflict.has(track) &&
+        !isPlayProbe() &&
+        !raceWonByAnotherArm()
+    ) {
         await setSpotifySourceNegative(spotifyUrl, trackIsrc(track))
     }
     return null
@@ -1294,6 +1305,7 @@ async function resolveResilientStream(track: BridgeTrack): Promise<Readable> {
     let youtubeStages: string[] = []
     broadSearchTried.delete(track)
     keepCachedEntry.delete(track)
+    artistConflict.delete(track)
     // The same Track instance can be played again: drop the previous play's
     // failure class so this play's event is fingerprinted by its own cause.
     firstYouTubeFailure.delete(track)
