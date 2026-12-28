@@ -22,6 +22,56 @@ const candidate = (
     durationSec: number | null,
 ) => ({ id, title, channel, durationSec })
 
+describe('explicit artist credits', () => {
+    it('keeps a family-name-first upload on the credited Topic channel', () => {
+        const lemon = target({
+            title: 'Lemon',
+            sourceTitle: 'Lemon',
+            author: 'Kenshi Yonezu',
+            duration: '4:16',
+        })
+        const hit = candidate(
+            'lemon',
+            'Yonezu Kenshi - Lemon',
+            'Kenshi Yonezu - Topic',
+            256,
+        )
+        expect(pickYouTubeCandidate(lemon, [hit]).pick?.id).toBe(hit.id)
+    })
+
+    it('treats a music video label as packaging, not an artist', () => {
+        const makka = target({
+            title: 'Makka',
+            sourceTitle: 'Makka',
+            author: 'Yuyoyuppe',
+            duration: '2:49',
+        })
+        const hit = candidate(
+            'mv',
+            'Official Music Video - Makka',
+            'Label',
+            169,
+        )
+        expect(pickYouTubeCandidate(makka, [hit]).pick?.id).toBe(hit.id)
+    })
+
+    it.each([
+        ['Sia', 'Alessia Cara'],
+        ['IU', 'Triumph'],
+    ])('does not find %s inside %s', (author, credit) => {
+        const rain = target({
+            title: 'Rain',
+            sourceTitle: 'Rain',
+            author,
+            duration: '3:00',
+        })
+        const hit = candidate('other', credit + ' - Rain', 'Label', 180)
+        const { ranked, rejected } = pickYouTubeCandidate(rain, [hit])
+        expect(ranked).toEqual([])
+        expect(rejected[0].reason).toBe('artist')
+    })
+})
+
 describe('pickYouTubeCandidate', () => {
     // Top 5 of the "official audio" query reported on 2026-10-14.
     const reported = [

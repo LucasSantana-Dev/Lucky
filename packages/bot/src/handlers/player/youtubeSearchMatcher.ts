@@ -626,6 +626,24 @@ function passesTitleGate(
     )
 }
 
+// A format label describes the upload only when it is the entire prefix.
+const UPLOAD_LABEL =
+    /^(?:official )?(?:audio|lyrics|mv|(?:music |lyrics? )?video)$/
+
+function matchesArtistCredit(prefix: string, artist: string): boolean {
+    // Channel matching allows glued suffixes like VEVO. In a credit that
+    // substring rule would find Sia in Alessia and IU in Triumph.
+    if (hasPhrase(prefix, artist) || hasPhrase(artist, prefix)) return true
+    const names = artist.split(' ')
+    if (names.length === 2 && prefix === names[1] + ' ' + names[0]) return true
+    // Preserve romanization and spacing variants only for a full name.
+    const folded = foldWords(artist).join('')
+    return (
+        folded.length >= FOLDED_ARTIST_MIN_LENGTH &&
+        folded === foldWords(prefix).join('')
+    )
+}
+
 // Only infer credits from "artist - exact song title". A channel alone,
 // a translated title or incomparable scripts cannot establish a conflict.
 function conflictingCredits(ctx: MatchContext, title: string): boolean {
@@ -636,20 +654,12 @@ function conflictingCredits(ctx: MatchContext, title: string): boolean {
     if (normalize(song) !== ctx.gateTokens.join(' ')) return false
     if (!hasLatinLetter(credit) || hasNonLatinLetter(credit)) return false
     const prefix = normalize(credit)
-    if (
-        !prefix ||
-        ['lyrics', 'audio', 'official audio', 'official video', 'mv'].includes(
-            prefix,
-        )
-    )
-        return false
-    if (isArtistChannel(ctx, credit)) return false
+    if (!prefix || UPLOAD_LABEL.test(prefix)) return false
     return ctx.artists.every(
         (artist) =>
             hasLatinLetter(artist) &&
             !hasNonLatinLetter(artist) &&
-            !hasPhrase(prefix, artist) &&
-            !hasPhrase(artist, prefix),
+            !matchesArtistCredit(prefix, artist),
     )
 }
 
