@@ -17,6 +17,11 @@ on:
             - main
     workflow_dispatch: {}
 
+# Each run reads live main. Keep a later push queued while publishing.
+concurrency:
+    group: release-please-main
+    cancel-in-progress: false
+
 permissions:
     contents: write
     pull-requests: write
@@ -43,6 +48,43 @@ jobs:
                   token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
                   config-file: release-please-config.json
                   manifest-file: .release-please-manifest.json
+                  skip-github-pull-request: true
+
+            # Release Tag Guard can publish independently. releases_created
+            # alone cannot tell us whether discovery would replay history.
+            - name: Check for commits after the manifest tag
+              id: discovery
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  REPO: ${{ github.repository }}
+              run: |
+                  set -euo pipefail
+                  tip=$(gh api "repos/$REPO/commits/main")
+                  if jq -e 'any(.files[]; .filename == ".release-please-manifest.json")' <<<"$tip" >/dev/null; then
+                    echo "::notice::Release commit at main tip. No next PR to build."
+                    exit 0
+                  fi
+                  sha=$(jq -er '.sha' <<<"$tip")
+                  tag=$(gh api "repos/$REPO/contents/.release-please-manifest.json?ref=$sha" -H 'Accept: application/vnd.github.raw+json' | jq -er '."." | "v" + .')
+                  # Check the same tag listing used by release-please's fallback.
+                  base=$(gh api "repos/$REPO/tags" | jq -r --arg tag "$tag" '.[] | select(.name == $tag) | .commit.sha')
+                  if [[ -z "$base" ]]; then
+                    echo "::error::$tag not visible yet. Rerun after Release Tag Guard completes."
+                    exit 1
+                  fi
+                  case "$(gh api "repos/$REPO/compare/$base...$sha" --jq .status)" in
+                    ahead) echo "ready=true" >> "$GITHUB_OUTPUT" ;;
+                    identical) exit 0 ;;
+                    *) echo "::error::Cannot confirm main descends from $tag"; exit 1 ;;
+                  esac
+
+            - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+              if: steps.discovery.outputs.ready == 'true'
+              with:
+                  token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+                  config-file: release-please-config.json
+                  manifest-file: .release-please-manifest.json
+                  skip-github-release: true
 
             # release-please rewrites package.json and package-lock.json from the
             # snapshot it held when it opened the release PR. When main later
