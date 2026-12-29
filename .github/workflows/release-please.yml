@@ -65,18 +65,46 @@ jobs:
                     exit 0
                   fi
                   sha=$(jq -er '.sha' <<<"$tip")
-                  tag=$(gh api "repos/$REPO/contents/.release-please-manifest.json?ref=$sha" -H 'Accept: application/vnd.github.raw+json' | jq -er '."." | "v" + .')
-                  # Check the same tag listing used by release-please's fallback.
+                  manifest=.release-please-manifest.json
+                  version_at() {
+                    gh api "repos/$REPO/contents/$manifest?ref=$1" -H 'Accept: application/vnd.github.raw+json' |
+                      jq -er '."." | select(type == "string" and test("^[0-9]+[.][0-9]+[.][0-9]+$"))'
+                  }
+                  version=$(version_at "$sha")
+                  tag="v$version"
+                  # The fallback lists commit SHAs for lightweight and annotated tags.
                   base=$(gh api "repos/$REPO/tags" | jq -r --arg tag "$tag" '.[] | select(.name == $tag) | .commit.sha')
-                  if [[ -z "$base" ]]; then
-                    echo "::error::$tag not visible yet. Rerun after Release Tag Guard completes."
+                  if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]]; then
+                    echo "::error::$tag missing or ambiguous. Rerun after Release Tag Guard completes."
                     exit 1
                   fi
-                  case "$(gh api "repos/$REPO/compare/$base...$sha" --jq .status)" in
-                    ahead) echo "ready=true" >> "$GITHUB_OUTPUT" ;;
-                    identical) exit 0 ;;
-                    *) echo "::error::Cannot confirm main descends from $tag"; exit 1 ;;
-                  esac
+                  # Path history rooted at the snapshot proves ancestry and identifies
+                  # the latest manifest edit. Lucky squash releases have one parent.
+                  history=$(gh api "repos/$REPO/commits?sha=$sha&path=$manifest&per_page=1")
+                  if ! parent=$(jq -er --arg base "$base" '
+                    select(length == 1 and .[0].sha == $base and (.[0].parents | length) == 1)
+                    | .[0].parents[0].sha | select(test("^[0-9a-f]{40}$"))' <<<"$history"); then
+                    echo "::error::$tag must point to the latest unambiguous manifest change on main"
+                    exit 1
+                  fi
+                  tagged=$version
+                  if [[ "$base" != "$sha" ]]; then tagged=$(version_at "$base"); fi
+                  prior=$(version_at "$parent")
+                  if [[ "$tagged" != "$version" || "$prior" == "$version" ]]; then
+                    echo "::error::$tag does not introduce the expected manifest version"
+                    exit 1
+                  fi
+                  if [[ "$base" == "$sha" ]]; then exit 0; fi
+
+                  # target-branch names the PR base, not an immutable snapshot.
+                  # Narrow the race before handing off to the action.
+                  current=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+                  [[ "$current" =~ ^[0-9a-f]{40}$ ]] || exit 1
+                  if [[ "$current" != "$sha" ]]; then
+                    echo "::notice::main advanced during validation. Defer to the queued push."
+                    exit 0
+                  fi
+                  echo "ready=true" >> "$GITHUB_OUTPUT"
 
             - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
               if: steps.discovery.outputs.ready == 'true'
@@ -84,6 +112,7 @@ jobs:
                   token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
                   config-file: release-please-config.json
                   manifest-file: .release-please-manifest.json
+                  target-branch: main
                   skip-github-release: true
 
             # release-please rewrites package.json and package-lock.json from the
