@@ -28,7 +28,7 @@
         "express-rate-limit": "^8.7.6",
         "express-session": "^1.19.0",
         "graphql": "^17.1.0",
-        "graphql-yoga": "^6.2.0",
+        "graphql-yoga": "^6.2.1",
         "helmet": "^8.3.1",
         "multer": "^2.5.0",
         "zod": "^4.6.7"
