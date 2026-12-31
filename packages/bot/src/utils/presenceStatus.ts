@@ -21,7 +21,7 @@ const DEFAULT_PRESENCE_ACTIVITY_TEMPLATES: PresenceActivityTemplate[] = [
     {
         type: ActivityType.Competing,
         template: '{activeMusicSessions} active music sessions',
-        fallback: 'Fast and safe moderation',
+        fallback: 'Free music for every server',
     },
     { type: ActivityType.Playing, template: '/help • {commandCount} commands' },
 ]

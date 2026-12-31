@@ -211,6 +211,17 @@ function isLive(queue: QueueLike): boolean {
     )
 }
 
+/** Live sessions with at least one person hearing them. */
+export function countSessionsWithListeners(
+    queues: Iterable<QueueLike>,
+): number {
+    let count = 0
+    for (const queue of queues) {
+        if (isLive(queue) && humanListeners(queue) > 0) count += 1
+    }
+    return count
+}
+
 function formatDuration(minutes: number): string {
     if (minutes < 60) return `${minutes}min`
     const hours = Math.floor(minutes / 60)

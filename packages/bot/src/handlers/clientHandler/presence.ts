@@ -6,6 +6,7 @@ import {
     getBotPresenceStatus,
 } from '../../utils/presenceStatus'
 import { isCommandAvailableInGuild } from '../../config/hostedCommands'
+import { countSessionsWithListeners } from '../../services/musicManagement/activeSessions'
 
 type PresenceActivity = {
     type: ActivityType
@@ -20,6 +21,9 @@ type PresenceActivityContext = {
 }
 
 export const PRESENCE_ROTATION_INTERVAL_MS = 45_000
+
+/** Below this, the session count reads as an empty bot: show the fallback. */
+const MIN_SESSIONS_TO_SHOW = 5
 
 export const nextPresenceIndex = (
     currentIndex: number,
@@ -36,27 +40,8 @@ export const getTotalMemberCount = (client: CustomClient): number => {
     return total
 }
 
-export const getActiveMusicSessions = (client: CustomClient): number => {
-    const nodes = (
-        client.player as {
-            nodes?: { cache?: { values: () => Iterable<unknown> } }
-        }
-    )?.nodes?.cache
-
-    if (!nodes?.values) {
-        return 0
-    }
-
-    let count = 0
-    for (const node of nodes.values()) {
-        const currentTrack = (node as { currentTrack?: unknown })?.currentTrack
-        if (currentTrack) {
-            count += 1
-        }
-    }
-
-    return count
-}
+export const getActiveMusicSessions = (client: CustomClient): number =>
+    countSessionsWithListeners(client.player?.nodes?.cache?.values() ?? [])
 
 export const buildPresenceActivities = ({
     guildCount,
@@ -79,7 +64,7 @@ const renderPresenceActivityName = (
     context: PresenceActivityContext,
 ): string => {
     const templateText =
-        context.activeMusicSessions === 0 && activity.fallback
+        context.activeMusicSessions < MIN_SESSIONS_TO_SHOW && activity.fallback
             ? activity.fallback
             : activity.template
 

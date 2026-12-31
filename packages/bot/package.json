@@ -41,7 +41,7 @@
         "play-dl": "^1.9.7",
         "rss-parser": "^3.13.0",
         "simple-ytdl-core": "^1.2.4",
-        "ws": "^8.23.2",
+        "ws": "^8.23.4",
         "youtube-dl-exec": "^3.1.20"
     },
     "devDependencies": {
