@@ -15,7 +15,7 @@ mockGetBotPresenceActivities.mockReturnValue([
     {
         type: ActivityType.Competing,
         template: '{activeMusicSessions} active music sessions',
-        fallback: 'Fast and safe moderation',
+        fallback: 'Free music for every server',
     },
     { type: ActivityType.Playing, template: '/help • {commandCount} commands' },
 ])
@@ -85,7 +85,7 @@ describe('presence', () => {
             {
                 type: ActivityType.Competing,
                 template: '{activeMusicSessions} active music sessions',
-                fallback: 'Fast and safe moderation',
+                fallback: 'Free music for every server',
             },
             {
                 type: ActivityType.Playing,
@@ -171,43 +171,39 @@ describe('presence', () => {
             expect(getActiveMusicSessions(client)).toBe(0)
         })
 
-        it('should count nodes with currentTrack', () => {
-            const client = createMockClient({
-                player: {
-                    nodes: {
-                        cache: {
-                            values: jest
-                                .fn()
-                                .mockReturnValue([
-                                    { currentTrack: { title: 'Song 1' } },
-                                    { currentTrack: null },
-                                    { currentTrack: { title: 'Song 2' } },
-                                ]),
-                        },
-                    },
+        it('counts only sessions with someone listening', () => {
+            const queue = (
+                members: Array<{ bot: boolean; deaf?: boolean }>,
+                currentTrack: object | null = { title: 'Song' },
+            ) => ({
+                currentTrack,
+                connection: {},
+                channel: {
+                    members: new Map(
+                        members.map(({ bot, deaf = false }, i) => [
+                            String(i),
+                            { user: { bot }, voice: { deaf } },
+                        ]),
+                    ),
                 },
+                node: { isPlaying: () => currentTrack !== null },
+                tracks: { size: 0 },
+            })
+            const lucky = { bot: true }
+            const queues = new Map(
+                [
+                    queue([lucky, { bot: false }]),
+                    queue([lucky, { bot: false }, { bot: false }]),
+                    queue([lucky]),
+                    queue([lucky, { bot: false, deaf: true }]),
+                    queue([lucky, { bot: false }], null),
+                ].map((entry, i) => [String(i), entry]),
+            )
+            const client = createMockClient({
+                player: { nodes: { cache: queues } },
             } as any)
 
             expect(getActiveMusicSessions(client)).toBe(2)
-        })
-
-        it('should return 0 when no nodes have currentTrack', () => {
-            const client = createMockClient({
-                player: {
-                    nodes: {
-                        cache: {
-                            values: jest
-                                .fn()
-                                .mockReturnValue([
-                                    { currentTrack: null },
-                                    { currentTrack: undefined },
-                                ]),
-                        },
-                    },
-                },
-            } as any)
-
-            expect(getActiveMusicSessions(client)).toBe(0)
         })
     })
 
@@ -256,15 +252,19 @@ describe('presence', () => {
             expect(activities[3].name).toBe('7 active music sessions')
         })
 
-        it('should show moderation message when no music sessions', () => {
+        it.each([
+            [0, 'Free music for every server'],
+            [4, 'Free music for every server'],
+            [5, '5 active music sessions'],
+        ])('with %i sessions shows "%s"', (activeMusicSessions, name) => {
             const activities = buildPresenceActivities({
                 guildCount: 10,
                 memberCount: 500,
                 commandCount: 50,
-                activeMusicSessions: 0,
+                activeMusicSessions,
             })
 
-            expect(activities[3].name).toBe('Fast and safe moderation')
+            expect(activities[3].name).toBe(name)
         })
 
         it('should include command count', () => {

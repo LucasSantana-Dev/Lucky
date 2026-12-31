@@ -5,7 +5,6 @@ jest.mock('@lucky/shared/utils', () => ({ warnLog: jest.fn() }))
 
 import {
     buildPresenceActivities,
-    getActiveMusicSessions,
     getTotalMemberCount,
     nextPresenceIndex,
     PRESENCE_ROTATION_INTERVAL_MS,
@@ -52,7 +51,7 @@ describe('bot presence', () => {
             guildCount: 12,
             memberCount: 430,
             commandCount: 24,
-            activeMusicSessions: 3,
+            activeMusicSessions: 6,
         })
 
         expect(activities).toEqual([
@@ -62,7 +61,7 @@ describe('bot presence', () => {
             },
             { type: ActivityType.Watching, name: '12 servers managed' },
             { type: ActivityType.Watching, name: '430 members protected' },
-            { type: ActivityType.Competing, name: '3 active music sessions' },
+            { type: ActivityType.Competing, name: '6 active music sessions' },
             { type: ActivityType.Playing, name: '/help • 24 commands' },
         ])
     })
@@ -77,7 +76,7 @@ describe('bot presence', () => {
 
         expect(activities[3]).toEqual({
             type: ActivityType.Competing,
-            name: 'Fast and safe moderation',
+            name: 'Free music for every server',
         })
     })
 
@@ -123,7 +122,7 @@ describe('bot presence', () => {
             {
                 type: ActivityType.Competing,
                 template: '{activeMusicSessions} active music sessions',
-                fallback: 'Fast and safe moderation',
+                fallback: 'Free music for every server',
             },
             {
                 type: ActivityType.Playing,
@@ -158,24 +157,6 @@ describe('bot presence', () => {
         expect(getTotalMemberCount(client as never)).toBe(5)
     })
 
-    it('calculates active music sessions defensively', () => {
-        const client = {
-            player: {
-                nodes: {
-                    cache: {
-                        values: () => [
-                            { currentTrack: { id: '1' } },
-                            { currentTrack: null },
-                            { currentTrack: { id: '2' } },
-                        ],
-                    },
-                },
-            },
-        }
-
-        expect(getActiveMusicSessions(client as never)).toBe(2)
-    })
-
     it('applies and rotates presence', () => {
         const setPresence = jest.fn()
         const client = {
@@ -190,7 +171,7 @@ describe('bot presence', () => {
             player: {
                 nodes: {
                     cache: {
-                        values: () => [{ currentTrack: { id: 'x' } }],
+                        values: () => [],
                     },
                 },
             },
